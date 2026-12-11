@@ -1,0 +1,5 @@
+type Health = record { version : text; canister : text };
+service : {
+  // Liveness check used by the deploy pipeline's smoke test.
+  health : () -> (Health) query;
+}

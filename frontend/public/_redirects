@@ -1,0 +1,4 @@
+# Unknown files under /assets get a real 404 instead of the app shell.
+/assets/*  /404.html    404
+# Single-page-app fallback: serve the shell for client-side routes.
+/*         /index.html  200

@@ -1,0 +1,28 @@
+# Editors and OS
+.vscode/
+.idea/
+**/*~
+.DS_Store
+
+# Secrets: never commit keys, PEM files or env files
+.env
+.env.*
+*.pem
+*.key
+seed*.txt
+
+# Rust
+target/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Build outputs and scratch
+artifacts/
+.release/
+.budget/
+release-header.md
+
+# icp-cli: cache is disposable. Do NOT ignore .icp/data/: it holds mainnet canister IDs.
+.icp/cache/
