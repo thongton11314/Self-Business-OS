@@ -1,0 +1,50 @@
+# Every merge to main deploys to the staging copy on ICP, if CI passed for that commit.
+# Spend is capped at about $2/month by scripts/staging-budget-guard.sh.
+name: Deploy staging
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to staging
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    environment:
+      name: staging
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Month for the budget baseline
+        id: month
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - name: Restore this month's staging budget baseline
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget
+          key: staging-budget-${{ steps.month.outputs.month }}-${{ github.run_id }}
+          restore-keys: staging-budget-${{ steps.month.outputs.month }}-
+      - name: Build and deploy
+        env:
+          ICP_STAGING_DEPLOYER_PEM: ${{ secrets.ICP_STAGING_DEPLOYER_PEM }}
+          STAGING_MONTHLY_CYCLES_CAP: ${{ vars.STAGING_MONTHLY_CYCLES_CAP }}
+        run: scripts/staging-deploy.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success()
+        with:
+          name: staging-wasm-${{ github.event.workflow_run.head_sha || github.sha }}
+          path: artifacts/
+          retention-days: 30

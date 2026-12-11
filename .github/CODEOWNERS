@@ -1,0 +1,6 @@
+# The owner is asked to review changes to hosting, release and security config.
+/.github/   @thongton11314
+/build/     @thongton11314
+/scripts/   @thongton11314
+/icp.yaml   @thongton11314
+/deny.toml  @thongton11314

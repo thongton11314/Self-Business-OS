@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["canisters/directory", "canisters/organization", "canisters/files"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+candid = "0.10.42"
+ic-cdk = "0.20.4"
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+# Settings chosen for small, reproducible canister Wasm.
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = "debuginfo"

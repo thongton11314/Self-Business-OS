@@ -1,0 +1,237 @@
+# Business OS hosting runbook
+
+This is how Business OS is built, hosted on the Internet Computer (ICP), and released. The steps marked **Owner** need the owner's own computer, keys, or money. Nobody else can do them, and no key or seed phrase ever goes into chat, email, or this repo.
+
+## How it fits together
+
+| Piece | Where | Who controls it |
+|---|---|---|
+| Code | GitHub, `thongton11314/Self-Business-OS` | Owner (admin). Claude opens PRs and may merge to `main` once CI passes |
+| Tests | GitHub Actions `CI` on every PR and push | Required checks: **Rust**, **Frontend**, **Security** |
+| Staging (test copy) | 4 canisters on the confidential subnet | Owner, the offline backup key, and the CI deploy key (staging only) |
+| Production (live app) | 4 canisters on the confidential subnet | The owner and the offline backup key only. CI has no production key |
+
+Canisters: `directory`, `organization` (the first organization; later, one per organization), `files`, and `frontend` (the web app, served by the certified static-site canister).
+
+Every canister lives on the **confidential (AMD SEV-SNP) subnet** `re2t4-faa75-v3vhk-kdmdr-uyrkl-aik2l-ixd6u-p3fyr-zlfkc-6c5af-zae`, where node operators cannot read memory. The ICP dashboard API confirmed it as `confidential` with 7 nodes on 2026-12-11. `scripts/create-canisters.sh` always creates canisters there.
+
+### Release flow
+
+```
+PR ──CI (Rust, Frontend, Security)──► merge to main ──► Deploy staging (automatic, $2/month cap)
+                                                          │
+             tag vX.Y.Z (or run "Release") ◄──────────────┘
+                     │
+                     ▼
+     Reproducible build + draft GitHub release (Wasm + SHA-256)
+                     │
+         Owner approves "production" in GitHub  ◄── GitHub emails you
+                     │
+                     ▼
+   Owner runs scripts/deploy-production.sh vX.Y.Z on their own computer
+   (rebuilds, compares hashes, snapshots, upgrades, smoke-tests)
+```
+
+### Notifications (email)
+
+GitHub sends these emails, so no extra mail service is needed:
+
+- **Production approval requests:** sent to required reviewers automatically.
+- **Failed builds and deploys:** turn this on under GitHub → Settings → Notifications → System → Actions → "Only notify for failed workflows", with Email checked.
+- **Release notes:** on the repo page, click Watch → Custom → Releases.
+
+---
+
+## One-time setup
+
+### 0. Tools on your computer (Owner)
+
+- Git, the [GitHub CLI](https://cli.github.com/) (`gh auth login`), Docker, and Node.js 22 or later.
+- The ICP CLI: `npm install -g @icp-sdk/icp-cli@1.10.0 @icp-sdk/ic-wasm@1.0.0`
+- Clone the repo: `gh repo clone thongton11314/Self-Business-OS && cd Self-Business-OS`
+
+### 1. GitHub settings (Owner, about 1 minute)
+
+Claude's environment isn't allowed to change repo settings, so you run this once:
+
+```bash
+scripts/setup-github.sh
+```
+
+It does the following:
+- Protects `main`: PRs are required, the Rust, Frontend and Security checks must pass, history stays linear, and force pushes and deletion are blocked. Admins (you) can still bypass in an emergency.
+- Creates the **staging** environment, which only deploys from protected branches.
+- Creates the **production** environment, with you as the only required reviewer. It runs for `v*` tags and for `main`.
+- Sets the `STAGING_MONTHLY_CYCLES_CAP` variable to 1.45T cycles, about $2.
+
+<details><summary>Doing it by clicking instead</summary>
+
+1. Settings → Branches → Add branch ruleset (or classic rule) for `main`: require a pull request (0 approvals), require the status checks `Rust`, `Frontend` and `Security` with "up to date" on, require linear history, block force pushes and deletion.
+2. Settings → Environments → New environment `staging`: Deployment branches = Protected branches.
+3. Settings → Environments → New environment `production`: Required reviewers = yourself. Deployment branches and tags = Selected: tag `v*`, branch `main`.
+4. Settings → Secrets and variables → Actions → Variables → New: `STAGING_MONTHLY_CYCLES_CAP` = `1450000000000`.
+</details>
+
+### 2. Your controller identities (Owner)
+
+Controllers can upgrade, stop, or delete a canister, so these are the most important keys.
+
+**Main identity:** your Internet Identity, protected by a passkey.
+
+```bash
+icp identity link web owner          # opens id.ai in your browser; sign in with your passkey
+icp identity principal --identity owner
+```
+
+If the sign-in session expires, run `icp identity reauth owner`. The principal stays the same.
+
+**Backup identity**, kept offline so a lost device never locks you out:
+
+```bash
+icp identity new owner-backup --storage password
+```
+
+1. Write the printed **seed phrase** on paper and store it somewhere safe, such as a safe or a bank box. Never photograph it or type it into a website or chat.
+2. Note its principal: `icp identity principal --identity owner-backup`
+3. Optional, for true offline storage: once the seed phrase is safe, run `icp identity delete owner-backup`. Re-create it when needed with `icp identity import owner-backup --read-seed-phrase`.
+
+You can share the two **principals** (they look like `abcde-...-cai`). They're public. Seed phrases and PEM files are not.
+
+### 3. Staging deploy key for GitHub Actions (Owner, about 2 minutes)
+
+This key can only deploy to staging and can be revoked anytime. It goes straight from your computer into a GitHub secret, and never into chat.
+
+```bash
+export ICP_HOME="$(mktemp -d)"                     # throwaway workspace
+icp identity new staging-deployer --storage plaintext >/dev/null
+icp identity principal --identity staging-deployer  # note this principal
+gh secret set ICP_STAGING_DEPLOYER_PEM --env staging -R thongton11314/Self-Business-OS \
+  < "$ICP_HOME/identity/keys/staging-deployer.pem"
+rm -rf "$ICP_HOME"; unset ICP_HOME                 # the only copy is now in GitHub
+```
+
+The seed phrase printed to `/dev/null` is discarded on purpose. If the key is ever lost, make a new one.
+
+### 4. Fund cycles (Owner, spends money)
+
+Canisters pay for compute and storage in cycles, which you convert from ICP tokens. 1T cycles costs about $1.35.
+
+```bash
+icp identity account-id --identity owner      # send ICP here from your exchange or wallet
+icp token balance -n ic --identity owner
+icp cycles mint --icp <amount> -n ic --identity owner
+icp cycles balance -n ic --identity owner
+```
+
+What to load the first time:
+
+| For | Cycles | About |
+|---|---|---|
+| Staging: 4 canisters × 1T | 4.1T | $5.50 one-time; the monthly cap of $2 then applies |
+| Production: 4 canisters × 2T | 8.2T | $11 one-time |
+| Reserve (6 months of production running costs) | 2T+ | $3+, and grows with data |
+
+Creating a canister costs about $0.70 or less. The rest of each canister's cycles stays as its balance. Storage costs about $13.70 per GiB per year.
+
+### 5. Create the canisters (Owner, spends cycles)
+
+```bash
+# Staging: you + backup + CI deploy key
+scripts/create-canisters.sh staging owner <backup-principal> <staging-deployer-principal>
+
+# Production: you + backup only
+scripts/create-canisters.sh production owner <backup-principal>
+```
+
+The script asks you to type the environment name before it spends anything. When it finishes, commit the canister ID files through a PR:
+
+```bash
+git checkout -b chore/canister-ids
+git add .icp/data/mappings/ && git commit -m "Add canister IDs" && git push -u origin HEAD
+gh pr create --fill
+```
+
+You can also paste the IDs into chat. **Canister IDs are public**, and Claude can open the PR.
+
+Once those files are on `main`, every merge deploys staging automatically. The staging app is at `https://<frontend-canister-id>.icp0.io`.
+
+---
+
+## Everyday operations
+
+### Ship to production
+
+1. Make sure staging looks right.
+2. Start a release: Actions → **Release** → Run workflow → version `v0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). Claude may start releases when a feature is done.
+3. GitHub emails you a review request. Open it, read the draft release notes and hashes, and click **Approve and deploy**. Approving publishes the release.
+4. On your computer:
+   ```bash
+   git checkout main && git pull
+   scripts/deploy-production.sh v0.2.0 owner
+   ```
+   The script checks that the release is approved, rebuilds it in the pinned Docker image, and stops if any hash differs from what CI built. It then snapshots every canister, upgrades them (it never reinstalls, so data is kept), checks the on-chain module hashes, and runs the smoke test. Each canister pauses for a few seconds while it is snapshotted.
+
+### Roll back
+
+```bash
+scripts/rollback-production.sh owner
+```
+
+This restores every production canister to the snapshot taken just before the last deploy. Anything written since then is lost, so use it for a broken release, not for undoing a single mistake.
+
+### Check health and cycles
+
+```bash
+icp canister status -e production --identity owner     # cycles, memory, module hash, controllers
+scripts/smoke-test.sh production --identity owner
+icp canister top-up <canister> --amount 1t -e production --identity owner
+```
+
+The admin portal will show cycles, burn, days left, and alerts at 90 and 30 days once that feature is built.
+
+### Staging budget
+
+`scripts/staging-budget-guard.sh` runs before every staging deploy. It compares this month's cycle use across the staging canisters with `STAGING_MONTHLY_CYCLES_CAP` and skips the deploy once the cap is reached. Each run's summary shows what's been spent. The CI key can't top up canisters or create new ones, so staging can never spend more than you loaded into it.
+
+### Revoke the CI deploy key
+
+```bash
+for c in directory organization files frontend; do
+  icp canister settings update "$c" -e staging --identity owner --remove-controller <staging-deployer-principal>
+done
+gh secret delete ICP_STAGING_DEPLOYER_PEM --env staging -R thongton11314/Self-Business-OS
+```
+
+To issue a new key, repeat step 3 and add it with `--add-controller`.
+
+### Change the owner later
+
+Add the new owner's principal as a controller on every canister with `--add-controller`, confirm they can run `icp canister status`, and then remove the old principal with `--remove-controller`. Always keep at least two controllers. For two-person approval later, the plan is a multi-approval wallet such as DFINITY's Orbit.
+
+### Custom domain (later)
+
+Start on the free `icp0.io` address. Before staff join, a custom domain can be pointed at the frontend canister (see the ICP custom domains guide).
+
+---
+
+## Secrets and keys
+
+| Secret | Lives in | Purpose | Rotation |
+|---|---|---|---|
+| Owner identity (Internet Identity passkey) | Your device or passkey manager | Controls staging and production | Passkeys can be added and removed in id.ai |
+| Backup identity seed phrase | Paper, offline | Recovery controller | Only if exposed: create a new one, swap controllers |
+| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging | Anytime: step 3, then swap controllers |
+| `GITHUB_TOKEN` | Issued by GitHub per run | Draft and publish releases | Automatic |
+
+Rules: no keys in the repo (`.gitignore` blocks `*.pem`, `.env*` and seed files), no keys in chat, and production keys never touch CI.
+
+## Reproducible builds
+
+`build/Dockerfile` pins every input: base images by digest, Rust via `rust-toolchain.toml`, crates via `Cargo.lock`, npm packages via `package-lock.json`, icp-cli 1.10.0 and ic-wasm 1.0.0, and recipe versions in `icp.yaml`. Builds run from `git archive HEAD` at fixed paths, so the same commit gives the same Wasm hashes on any machine:
+
+```bash
+scripts/reproducible-build.sh                         # writes artifacts/ and SHA256SUMS
+scripts/reproducible-build.sh --verify path/to/SHA256SUMS
+```
+
+Compare those hashes with `icp canister status` (module hash) to prove what is running on ICP.

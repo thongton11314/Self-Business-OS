@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=https://github.com/dfinity/icp-cli/raw/refs/tags/v1.10.0/docs/schemas/icp-yaml-schema.json
+#
+# Business OS canisters and deploy targets. See docs/hosting-runbook.md.
+#
+# Every mainnet canister must be created on the confidential (SEV) subnet. icp-cli
+# cannot pin a subnet in this file, so canister creation goes through
+# scripts/create-canisters.sh, which always passes --subnet. Later deploys keep
+# canisters where they are.
+
+canisters:
+  - name: directory
+    recipe:
+      type: "@dfinity/rust@v3.4.0"
+      configuration:
+        candid: canisters/directory/directory.did
+        locked: true
+        shrink: true
+
+  # Template for per-organization canisters. In production the Directory canister
+  # will create one of these per organization from this Wasm; the instance listed
+  # here is the first organization (yours) and the test copy in staging.
+  - name: organization
+    recipe:
+      type: "@dfinity/rust@v3.4.0"
+      configuration:
+        candid: canisters/organization/organization.did
+        locked: true
+        shrink: true
+
+  - name: files
+    recipe:
+      type: "@dfinity/rust@v3.4.0"
+      configuration:
+        candid: canisters/files/files.did
+        locked: true
+        shrink: true
+
+  - name: frontend
+    recipe:
+      type: "@dfinity/static-site@v1.0.0"
+      configuration:
+        dir: frontend/dist
+        build:
+          - npm ci --prefix frontend
+          - npm run build --prefix frontend
+
+environments:
+  # Test copy. Auto-deployed by GitHub Actions on every merge to main.
+  # Spend is capped at about $2/month by scripts/staging-budget-guard.sh.
+  - name: staging
+    network: ic
+    canisters: [directory, organization, files, frontend]
+    settings:
+      directory: &staging_backend
+        freezing_threshold: 30d
+        reserved_cycles_limit: 0
+        wasm_memory_limit: 512mib
+        log_visibility: controllers
+        snapshot_visibility: controllers
+        status_visibility: controllers
+      organization: *staging_backend
+      files: *staging_backend
+      frontend:
+        freezing_threshold: 30d
+        reserved_cycles_limit: 0
+
+  # Live app. Deployed only by the owner, from their own machine, after approving
+  # the release in GitHub (see scripts/deploy-production.sh).
+  - name: production
+    network: ic
+    canisters: [directory, organization, files, frontend]
+    settings:
+      directory: &prod_backend
+        freezing_threshold: 180d
+        wasm_memory_limit: 3gib
+        wasm_memory_threshold: 512mib
+        log_visibility: controllers
+        snapshot_visibility: controllers
+        status_visibility: controllers
+      organization: *prod_backend
+      files: *prod_backend
+      frontend:
+        freezing_threshold: 180d
