@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Deploys an approved release to production. Only the owner runs this, on their
+# Deploys a published release to production. Only the owner runs this, on their
 # own computer, signed in with their controller identity.
 #
 #   scripts/deploy-production.sh v0.1.0 [owner-identity]
 #
-# Steps: check the release was approved and published in GitHub, rebuild it in
+# Steps: check the release was published in GitHub, rebuild it in
 # the pinned image and compare hashes, snapshot every canister, upgrade, verify
 # the on-chain module hashes, and run the smoke test.
 set -euo pipefail
@@ -19,9 +19,9 @@ REPO="${REPO:-thongton11314/Self-Business-OS}"
 git fetch --tags origin
 git checkout --quiet "refs/tags/$TAG"
 
-# 1. The release exists, is published (not a draft), so it passed the production approval.
+# 1. The release exists, is published (not a draft), so the Release workflow finished.
 draft="$(gh release view "$TAG" -R "$REPO" --json isDraft --jq .isDraft)"
-[[ "$draft" == "false" ]] || { echo "Release $TAG is not approved and published yet." >&2; exit 1; }
+[[ "$draft" == "false" ]] || { echo "Release $TAG is not published yet." >&2; exit 1; }
 rm -rf .release && mkdir .release
 gh release download "$TAG" -R "$REPO" -p SHA256SUMS -D .release
 

@@ -31,4 +31,4 @@ scripts/update-candid.sh                # after changing a canister's public met
 
 ## Ship
 
-Each PR runs CI. A merge to `main` deploys to staging automatically. Production goes out only after the owner approves a release and deploys it from their own computer. See [docs/hosting-runbook.md](docs/hosting-runbook.md).
+Each PR runs CI. A merge to `main` deploys to staging automatically. Production goes out only when the owner deploys a published release from their own computer. See [docs/hosting-runbook.md](docs/hosting-runbook.md).

@@ -2,12 +2,11 @@
 # One-time GitHub settings for this repo. The owner runs this on their own
 # computer with the GitHub CLI signed in as a repo admin:  gh auth login
 #
-# It protects main, creates the staging and production environments, and makes
-# the owner the only person who can approve production.
+# It protects main and creates the staging and production environments.
+# Production has no required reviewer: that rule needs GitHub Enterprise on a
+# private repo. The owner's gate is running scripts/deploy-production.sh.
 set -euo pipefail
 REPO="${REPO:-thongton11314/Self-Business-OS}"
-OWNER_LOGIN="${OWNER_LOGIN:-thongton11314}"
-OWNER_ID="$(gh api "users/${OWNER_LOGIN}" --jq .id)"
 
 echo "Protecting main on ${REPO}"
 gh api -X PUT "repos/${REPO}/branches/main/protection" --input - <<JSON
@@ -32,15 +31,13 @@ gh api -X PUT "repos/${REPO}/environments/staging" --input - <<JSON
 {"deployment_branch_policy": {"protected_branches": true, "custom_branch_policies": false}}
 JSON
 
-echo "Creating environment: production (owner approval required)"
+echo "Creating environment: production (v* tags and main only)"
 gh api -X PUT "repos/${REPO}/environments/production" --input - <<JSON
 {
-  "reviewers": [{"type": "User", "id": ${OWNER_ID}}],
-  "prevent_self_review": false,
   "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}
 }
 JSON
-# Production approvals run for version tags (v1.2.3) and for releases started from main.
+# Production runs only for version tags (v1.2.3) and for releases started from main.
 for rule in "v*:tag" "main:branch"; do
   gh api -X POST "repos/${REPO}/environments/production/deployment-branch-policies" \
     -f name="${rule%%:*}" -f type="${rule##*:}" >/dev/null 2>&1 || true

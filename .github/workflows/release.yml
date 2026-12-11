@@ -2,10 +2,9 @@
 #
 # 1. Builds the tag in the pinned image and creates a DRAFT GitHub release with the
 #    Wasm modules and their SHA-256 hashes.
-# 2. Waits for the owner to approve the "production" environment. GitHub emails the
-#    owner a review request.
-# 3. On approval, publishes the release (watchers get release notes by email).
-# 4. The owner deploys from their own computer: scripts/deploy-production.sh <tag>.
+# 2. Publishes the release in the "production" environment, which only accepts v* tags
+#    and main (watchers get release notes by email). There is no reviewer step.
+# 3. The owner checks the notes and hashes, then deploys from their own computer: scripts/deploy-production.sh <tag>.
 #    CI never holds a production key.
 name: Release
 
@@ -66,26 +65,26 @@ jobs:
             cat artifacts/SHA256SUMS
             echo '```'
             echo
-            echo "Deploy after approval: \`scripts/deploy-production.sh $TAG\`"
+            echo "Deploy: \`scripts/deploy-production.sh $TAG\`"
           } > release-header.md
           gh release create "$TAG" --draft --verify-tag --title "$TAG" \
             --notes-file release-header.md --generate-notes \
             artifacts/SHA256SUMS artifacts/*.wasm
 
-  approve:
-    name: Owner approval
+  publish:
+    name: Publish release
     needs: build
     runs-on: ubuntu-24.04
     environment:
       name: production
     steps:
-      - name: Publish approved release
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
         run: |
           gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false
           {
-            echo "### $TAG approved"
+            echo "### $TAG published"
             echo "Deploy from your computer: \`scripts/deploy-production.sh $TAG\`"
           } >> "$GITHUB_STEP_SUMMARY"
