@@ -23,9 +23,9 @@ PR ──CI (Rust, Frontend, Security)──► merge to main ──► Deploy s
              tag vX.Y.Z (or run "Release") ◄──────────────┘
                      │
                      ▼
-     Reproducible build + draft GitHub release (Wasm + SHA-256)
+     Reproducible build + published GitHub release (Wasm + SHA-256)
                      │
-         Owner approves "production" in GitHub  ◄── GitHub emails you
+         Owner reads the release notes and hashes  ◄── GitHub emails watchers
                      │
                      ▼
    Owner runs scripts/deploy-production.sh vX.Y.Z on their own computer
@@ -36,7 +36,6 @@ PR ──CI (Rust, Frontend, Security)──► merge to main ──► Deploy s
 
 GitHub sends these emails, so no extra mail service is needed:
 
-- **Production approval requests:** sent to required reviewers automatically.
 - **Failed builds and deploys:** turn this on under GitHub → Settings → Notifications → System → Actions → "Only notify for failed workflows", with Email checked.
 - **Release notes:** on the repo page, click Watch → Custom → Releases.
 
@@ -52,7 +51,7 @@ GitHub sends these emails, so no extra mail service is needed:
 
 ### 1. GitHub settings (Owner, about 1 minute)
 
-Claude's environment isn't allowed to change repo settings, so you run this once:
+Done on 2026-12-11 (applied by hand in the GitHub settings pages). Re-run this only if the settings are ever lost:
 
 ```bash
 scripts/setup-github.sh
@@ -61,14 +60,14 @@ scripts/setup-github.sh
 It does the following:
 - Protects `main`: PRs are required, the Rust, Frontend and Security checks must pass, history stays linear, and force pushes and deletion are blocked. Admins (you) can still bypass in an emergency.
 - Creates the **staging** environment, which only deploys from protected branches.
-- Creates the **production** environment, with you as the only required reviewer. It runs for `v*` tags and for `main`.
+- Creates the **production** environment. It runs only for `v*` tags and for `main`. It has no required reviewer, because that rule needs GitHub Enterprise on a private repo. Your gate is that only you can run the production deploy.
 - Sets the `STAGING_MONTHLY_CYCLES_CAP` variable to 1.45T cycles, about $2.
 
 <details><summary>Doing it by clicking instead</summary>
 
 1. Settings → Branches → Add branch ruleset (or classic rule) for `main`: require a pull request (0 approvals), require the status checks `Rust`, `Frontend` and `Security` with "up to date" on, require linear history, block force pushes and deletion.
 2. Settings → Environments → New environment `staging`: Deployment branches = Protected branches.
-3. Settings → Environments → New environment `production`: Required reviewers = yourself. Deployment branches and tags = Selected: tag `v*`, branch `main`.
+3. Settings → Environments → New environment `production`: Deployment branches and tags = Selected: tag `v*`, branch `main`.
 4. Settings → Secrets and variables → Actions → Variables → New: `STAGING_MONTHLY_CYCLES_CAP` = `1450000000000`.
 </details>
 
@@ -163,13 +162,13 @@ Once those files are on `main`, every merge deploys staging automatically. The s
 
 1. Make sure staging looks right.
 2. Start a release: Actions → **Release** → Run workflow → version `v0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). Claude may start releases when a feature is done.
-3. GitHub emails you a review request. Open it, read the draft release notes and hashes, and click **Approve and deploy**. Approving publishes the release.
+3. When the Release workflow finishes, open the release on GitHub and read the notes and hashes. Nothing reaches production until you run the next step.
 4. On your computer:
    ```bash
    git checkout main && git pull
    scripts/deploy-production.sh v0.2.0 owner
    ```
-   The script checks that the release is approved, rebuilds it in the pinned Docker image, and stops if any hash differs from what CI built. It then snapshots every canister, upgrades them (it never reinstalls, so data is kept), checks the on-chain module hashes, and runs the smoke test. Each canister pauses for a few seconds while it is snapshotted.
+   The script checks that the release is published, rebuilds it in the pinned Docker image, and stops if any hash differs from what CI built. It then snapshots every canister, upgrades them (it never reinstalls, so data is kept), checks the on-chain module hashes, and runs the smoke test. Each canister pauses for a few seconds while it is snapshotted.
 
 ### Roll back
 
