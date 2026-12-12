@@ -15,7 +15,8 @@ import {
   type NodeView,
 } from "../bindings/organization/organization";
 import { ROLE_LABEL, assignableRoles, isDelayed, modesFor } from "../nav/roles";
-import { useNodes } from "../shell/data";
+import { useMe, useNodes } from "../shell/data";
+import { rolesAt } from "../nav/scope";
 
 const NS_PER_MS = 1_000_000n;
 
@@ -46,8 +47,16 @@ export function parseDollars(text: string): bigint | undefined | null {
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800";
 
-export function AdminPage({ roles, scope }: { roles: readonly RoleKey[]; scope?: bigint }) {
+export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigint }) {
   const nodes = useNodes(true).data ?? [];
+  // Managing access and limits needs operate mode (oversee only reads), so offer
+  // actions from the operate grants that apply here. The canister still decides.
+  const grants = useMe().data?.grants ?? [];
+  const roles = rolesAt(
+    grants.filter((g) => g.mode === AccessMode.Operate),
+    nodes,
+    scope,
+  );
   return (
     <section className="max-w-4xl space-y-10">
       <h1 className="text-2xl font-semibold">Admin</h1>
@@ -88,7 +97,7 @@ function AccessSection({ roles, scope, nodes }: { roles: readonly RoleKey[]; sco
       <td>{g.mode === AccessMode.Oversee ? "Oversee" : "Operate"}</td>
       <td>{action === "Cancel" ? `Starts ${formatNs(g.valid_from_ns)}` : g.valid_to_ns ? `Ends ${formatNs(g.valid_to_ns)}` : "No end"}</td>
       <td className="text-right">
-        {g.principal.toText() !== principal && (
+        {g.principal.toText() !== principal && assignable.includes(g.role) && (
           <button type="button" className={button} disabled={revoke.isPending} onClick={() => revoke.mutate(g.id)}>
             {action}
           </button>

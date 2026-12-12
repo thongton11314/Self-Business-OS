@@ -16,13 +16,13 @@ import { makeRouter } from "./router";
 
 const me = Principal.fromText("aaaaa-aa");
 
-function fakeApi(roles: RoleKey[]): Api {
+function fakeApi(roles: RoleKey[], mode: AccessMode = AccessMode.Operate): Api {
   const grants: GrantView[] = roles.map((role, i) => ({
     id: BigInt(i + 1),
     principal: me,
     role,
     node_id: 1n,
-    mode: AccessMode.Operate,
+    mode,
     valid_from_ns: 0n,
   }));
   const pending: GrantView[] = [];
@@ -159,4 +159,11 @@ test("a failed pending-grants load is shown, not hidden", async () => {
   };
   renderApp({ api }, "/admin");
   expect(await screen.findByText(/Couldn't load the grants waiting to start/)).toBeInTheDocument();
+});
+
+test("an owner in oversee mode reads access and limits but gets no actions", async () => {
+  renderApp({ api: fakeApi([RoleKey.Owner], AccessMode.Oversee) }, "/admin");
+  expect(await screen.findByText("$5,000.00")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Give access" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
 });
