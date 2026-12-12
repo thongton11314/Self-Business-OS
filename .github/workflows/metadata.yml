@@ -1,6 +1,6 @@
 # Enforces the reference metadata described in CLAUDE.md, so every issue and PR
 # can be traced to its release, area and design without asking anyone.
-#   PRs:    linked issue (Closes/Fixes/Resolves/Refs #N), a type label, a filled
+#   PRs:    conventional-commit title, linked issue (Closes/Fixes/Resolves/Refs #N), a type label, a filled
 #           "Risk and security impact" section, and a docs/ change when hosting,
 #           security, deploy workflows, icp.yaml or Candid change (unless labeled
 #           no-docs-needed). Fails the "Metadata" check.
@@ -39,6 +39,10 @@ jobs:
           body=$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH")
           labels=$(jq -r '.pull_request.labels[].name' "$GITHUB_EVENT_PATH")
           missing=()
+          title=$(jq -r '.pull_request.title' "$GITHUB_EVENT_PATH")
+          if ! grep -Eq '^(feat|fix|chore|docs|refactor|test|ci|build|perf|security|revert)(\([a-z0-9-]+\))?!?: .+' <<<"$title"; then
+            missing+=("a conventional-commit title, e.g. 'feat(expenses): add receipt upload'")
+          fi
           if ! grep -Eiq '(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?) #[0-9]+' <<<"$body"; then
             missing+=("a linked issue line, e.g. 'Closes #12'")
           fi
@@ -59,7 +63,7 @@ jobs:
             [[ -z "$batch" ]] && break
             files+="$batch"$'\n'
           done
-          governed=$(grep -E '^(icp\.yaml|deny\.toml|build/|scripts/|\.github/workflows/)|\.did$' <<<"$files" || true)
+          governed=$(grep -E '^(icp\.yaml|deny\.toml|build/|scripts/|\.github/workflows/)|\.did$' <<<"$files" | sort -u || true)
           if [[ -n "$governed" ]] && ! grep -q '^docs/' <<<"$files" && ! grep -qx 'no-docs-needed' <<<"$labels"; then
             missing+=("a docs/ update (decision record or STATUS.md) for changes to: $(tr '\n' ' ' <<<"$governed")")
           fi

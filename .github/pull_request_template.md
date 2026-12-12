@@ -1,4 +1,5 @@
-<!-- Every section is required. The "PR metadata" check fails if the linked issue,
+<!-- Title: conventional commit, e.g. feat(expenses): add receipt photo upload
+     Every section is required. The "PR metadata" check fails if the linked issue,
      a type label, or the risk section is missing. See CLAUDE.md. -->
 
 Closes #
@@ -11,6 +12,9 @@ Closes #
 - Area: <!-- e.g. area: frontend, area: organization -->
 - Milestone: <!-- e.g. Release 1 -->
 - Design or mockup: <!-- link to the approved mockup or doc section, or "n/a" -->
+
+## Choices I made
+<!-- Reversible decisions taken without asking, so the owner can overturn them. "None" if none. -->
 
 ## Acceptance criteria met
 <!-- Copy the criteria from the linked issue and tick each one. -->

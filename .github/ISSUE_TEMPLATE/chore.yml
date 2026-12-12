@@ -1,6 +1,6 @@
 name: Chore
 description: Maintenance, tooling, refactoring or infrastructure work.
-title: "[Chore] "
+title: "[Area] Verb object"
 labels: ["type: chore"]
 projects: ["thongton11314/15"]
 body:

@@ -1,6 +1,6 @@
 name: Bug
 description: Something is broken on staging or production.
-title: "[Bug] "
+title: "[Area] What is broken"
 labels: ["type: bug"]
 projects: ["thongton11314/15"]
 body:
