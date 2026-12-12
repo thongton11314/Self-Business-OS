@@ -11,6 +11,7 @@ mod bench;
 pub mod books_api;
 pub mod db;
 pub mod guard;
+pub mod invoices_api;
 pub mod mailer;
 pub mod money_in;
 pub mod outcall;
@@ -22,6 +23,7 @@ use bos_core::access::{self, GrantInput};
 use bos_core::ledger::{self, AccountInput, JournalInput};
 use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 use bos_core::period;
+use invoices_api::*;
 
 /// Name reported by `health`, used by smoke tests after each deploy.
 pub const CANISTER_NAME: &str = "organization";
@@ -731,6 +733,175 @@ fn statement(req: StatementRequest) -> ApiResult<StatementView> {
     })
 }
 
+/// A company's business clients, by name.
+#[ic_cdk::query]
+fn list_clients(legal_entity_id: u64) -> ApiResult<Vec<ClientView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_clients", |c, ctx| {
+        Ok(bos_core::invoices::list_clients(c, ctx, entity)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds (`id` 0) or changes a business client. Returns its id.
+#[ic_cdk::update]
+fn save_client(client: ClientView) -> ApiResult<u64> {
+    let core = client.to_core()?;
+    guard::update("save_client", Some(core.legal_entity_id), |c, ctx| {
+        bos_core::invoices::save_client(c, ctx, &core).map(|id| id as u64)
+    })
+}
+
+/// A company's invoices, newest first, a page at a time.
+#[ic_cdk::query]
+fn list_invoices(req: InvoiceListRequest) -> ApiResult<Vec<InvoiceView>> {
+    let entity = id(req.legal_entity_id)?;
+    let before = req.before_id.map(id).transpose()?;
+    guard::query("list_invoices", |c, ctx| {
+        Ok(bos_core::invoices::list_invoices(
+            c,
+            ctx,
+            entity,
+            req.status.map(Into::into),
+            before,
+            req.limit,
+        )?
+        .into_iter()
+        .map(Into::into)
+        .collect())
+    })
+}
+
+/// One invoice with its lines, payments and credits.
+#[ic_cdk::query]
+fn get_invoice(invoice_id: u64) -> ApiResult<InvoiceView> {
+    let invoice = id(invoice_id)?;
+    guard::query("get_invoice", |c, ctx| {
+        bos_core::invoices::get_invoice(c, ctx, invoice).map(Into::into)
+    })
+}
+
+/// Starts a draft invoice for a client. Returns its id.
+#[ic_cdk::update]
+fn create_invoice(draft: InvoiceDraft) -> ApiResult<u64> {
+    let core = draft.to_core()?;
+    guard::update("create_invoice", None, |c, ctx| {
+        bos_core::invoices::create_invoice(c, ctx, &core).map(|id| id as u64)
+    })
+}
+
+/// Replaces a draft's memo and lines.
+#[ic_cdk::update]
+fn update_invoice_draft(invoice_id: u64, draft: InvoiceDraft) -> ApiResult<()> {
+    let invoice = id(invoice_id)?;
+    let core = draft.to_core()?;
+    guard::update("update_invoice_draft", None, |c, ctx| {
+        bos_core::invoices::update_draft(c, ctx, invoice, &core)
+    })
+}
+
+/// Voids a draft that was never sent.
+#[ic_cdk::update]
+fn void_invoice_draft(invoice_id: u64) -> ApiResult<()> {
+    let invoice = id(invoice_id)?;
+    guard::update("void_invoice_draft", None, |c, ctx| {
+        bos_core::invoices::void_draft(c, ctx, invoice)
+    })
+}
+
+/// Sends a draft: numbers it, posts it to the books, emails the client when they
+/// have an email, and returns the private link once.
+#[ic_cdk::update]
+async fn send_invoice(req: SendInvoiceRequest) -> ApiResult<SentInvoice> {
+    let invoice = id(req.invoice_id)?;
+    let code = random_code().await?;
+    let out = guard::update("send_invoice", None, |c, ctx| {
+        let sent = bos_core::invoices::send_invoice(
+            c,
+            ctx,
+            invoice,
+            &req.issue_date,
+            &code,
+            &req.app_origin,
+        )?;
+        Ok(SentInvoice {
+            number: sent.number as u64,
+            journal_id: sent.journal_id as u64,
+            emailed: sent.emailed,
+            link: bos_core::invoices::link_url(&req.app_origin, &code),
+        })
+    });
+    mailer::kick();
+    out
+}
+
+/// Records a client payment (partial is fine) and posts it.
+#[ic_cdk::update]
+fn record_invoice_payment(req: InvoicePaymentRequest) -> ApiResult<u64> {
+    let invoice = id(req.invoice_id)?;
+    let amount = req.amount()?;
+    let deposit = req.deposit()?;
+    guard::update("record_invoice_payment", None, |c, ctx| {
+        bos_core::invoices::record_payment(c, ctx, invoice, &req.paid_on, amount, deposit)
+            .map(|id| id as u64)
+    })
+}
+
+/// Credits or writes off part of an invoice. Over $500 it waits for the owner.
+#[ic_cdk::update]
+fn credit_invoice(req: InvoiceCreditRequest) -> ApiResult<CreditOutcome> {
+    let invoice = id(req.invoice_id)?;
+    let amount = req.amount()?;
+    let out = guard::update("credit_invoice", None, |c, ctx| {
+        bos_core::invoices::credit_invoice(c, ctx, invoice, amount, &req.reason, &req.date)
+            .map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// The owner approves or declines a credit over the accountant's limit.
+#[ic_cdk::update]
+fn decide_invoice_credit(req: CreditDecision) -> ApiResult<()> {
+    let credit = id(req.credit_id)?;
+    guard::update("decide_invoice_credit", None, |c, ctx| {
+        bos_core::invoices::decide_credit(c, ctx, credit, req.approve, &req.date)
+    })
+}
+
+/// Emails an overdue invoice's client a reminder.
+#[ic_cdk::update]
+fn send_invoice_reminder(invoice_id: u64, today: String, app_origin: String) -> ApiResult<()> {
+    let invoice = id(invoice_id)?;
+    let out = guard::update("send_invoice_reminder", None, |c, ctx| {
+        bos_core::invoices::send_reminder(c, ctx, invoice, &today, &app_origin)
+    });
+    mailer::kick();
+    out
+}
+
+/// What clients owe on `today`, by how late it is.
+#[ic_cdk::query]
+fn invoice_aging(legal_entity_id: u64, today: String) -> ApiResult<Vec<AgingRowView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("invoice_aging", |c, ctx| {
+        Ok(bos_core::invoices::aging(c, ctx, entity, &today)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// An invoice for the client holding its private link; no sign-in needed.
+#[ic_cdk::query]
+fn view_shared_invoice(code: String) -> ApiResult<PublicInvoiceView> {
+    guard::link_holder("view_shared_invoice", |c| {
+        bos_core::invoices::by_link(c, &code).map(Into::into)
+    })
+}
+
 /// A company's months, newest first, with their close status and checklist
 /// progress. `current_period` (YYYYMM) is always listed.
 #[ic_cdk::query]
@@ -1192,6 +1363,9 @@ mod tests {
                 }
                 Some(guard::Access::SignedIn) => {
                     body.contains(&format!("guard::signed_in(\"{name}\""))
+                }
+                Some(guard::Access::LinkHolder) => {
+                    body.contains(&format!("guard::link_holder(\"{name}\""))
                 }
                 Some(guard::Access::Guarded) => {
                     body.contains(&format!("guard::update(\"{name}\""))

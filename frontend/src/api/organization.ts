@@ -81,12 +81,35 @@ export type Api = Pick<
   | "enter_opening_balances"
   | "report_scopes"
   | "statement"
+  | "list_clients"
+  | "save_client"
+  | "list_invoices"
+  | "get_invoice"
+  | "create_invoice"
+  | "update_invoice_draft"
+  | "void_invoice_draft"
+  | "send_invoice"
+  | "record_invoice_payment"
+  | "credit_invoice"
+  | "decide_invoice_credit"
+  | "send_invoice_reminder"
+  | "invoice_aging"
 >;
+
+/** What a client holding an invoice's private link may call, without signing in. */
+export type PublicApi = Pick<Organization, "view_shared_invoice">;
 
 export function organizationApi(identity: Identity): Api {
   const id = organizationCanisterId();
   if (!id) throw new Error("The organization canister id is not configured.");
   return createActor(id, { agentOptions: { identity } });
+}
+
+/** An anonymous connection, for pages opened from a private link (#86). */
+export function publicApi(): PublicApi {
+  const id = organizationCanisterId();
+  if (!id) throw new Error("The organization canister id is not configured.");
+  return createActor(id);
 }
 
 type Res<T> = { __kind__: "Ok"; Ok: T } | { __kind__: "Err"; Err: ApiError };

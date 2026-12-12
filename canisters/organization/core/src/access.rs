@@ -133,6 +133,13 @@ pub mod cap {
         kind: Operate,
     };
 
+    /// Approve a client invoice credit or write-off over the accountant's $500
+    /// (owner only, design doc "Suggested approval limits"; #86).
+    pub const INVOICE_CREDIT_APPROVE: Cap = Cap {
+        key: "invoice.credit_approve",
+        kind: Review,
+    };
+
     pub const ALL: &[Cap] = &[
         ORG_READ,
         ORG_TAX_ID_READ,
@@ -155,6 +162,7 @@ pub mod cap {
         FINANCE_PLAN,
         BANK_READ,
         BANK_OPERATE,
+        INVOICE_CREDIT_APPROVE,
     ];
 }
 

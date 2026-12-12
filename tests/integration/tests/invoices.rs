@@ -1,0 +1,321 @@
+//! Business-client invoices through the real canister: send with a private link,
+//! the client reads it without signing in, partial payment, a credit over $500
+//! waiting for the owner, aging, and who may see invoices (#86).
+#![cfg(not(target_arch = "wasm32"))]
+#![allow(dead_code)]
+
+use candid::Principal;
+use integration_tests::*;
+use organization::api::*;
+use organization::invoices_api::*;
+use pocket_ic::PocketIc;
+
+const ORIGIN: &str = "https://abcde-aaaaa-aaaaa-aaaaa-cai.icp0.io";
+
+struct Books {
+    pic: PocketIc,
+    id: Principal,
+    controller: Principal,
+    company: u64,
+    location: u64,
+    cash: u64,
+    supplies: u64,
+}
+
+fn owner() -> Principal {
+    user("owner")
+}
+fn accountant() -> Principal {
+    user("accountant")
+}
+fn controller_role() -> Principal {
+    user("finance-controller")
+}
+
+fn setup() -> Books {
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    call_update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner: owner(),
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let company = call_update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner(),
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let location = call_update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner(),
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "Location 1".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+    for (who, role, mode) in [
+        (accountant(), RoleKey::Accountant, AccessMode::Operate),
+        (
+            controller_role(),
+            RoleKey::FinanceController,
+            AccessMode::Oversee,
+        ),
+    ] {
+        call_update::<ApiResult<u64>>(
+            &pic,
+            id,
+            owner(),
+            "grant_access",
+            (GrantRequest {
+                principal: who,
+                role,
+                node_id: company,
+                mode,
+                valid_from_ns: None,
+                valid_to_ns: None,
+            },),
+        )
+        .unwrap();
+    }
+    let accounts: Vec<AccountView> =
+        call_query::<ApiResult<_>>(&pic, id, accountant(), "list_accounts", (company,)).unwrap();
+    let code = |c: &str| accounts.iter().find(|a| a.code == c).unwrap().id;
+    let (cash, supplies) = (code("1000"), code("6200"));
+    Books {
+        pic,
+        id,
+        controller,
+        company,
+        location,
+        cash,
+        supplies,
+    }
+}
+
+fn client(b: &Books) -> u64 {
+    call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "save_client",
+        (ClientView {
+            id: 0,
+            legal_entity_id: b.company,
+            name: "Acme Studio".into(),
+            email: String::new(),
+            billing_method: BillingMethod::Fixed,
+            hourly_rate_cents: 0,
+            terms_days: 30,
+            delivery: InvoiceDelivery::Link,
+            unit_id: b.location,
+            business_line_id: None,
+            archived: false,
+        },),
+    )
+    .unwrap()
+}
+
+fn invoice(b: &Books, who: Principal, id: u64) -> ApiResult<InvoiceView> {
+    call_query(&b.pic, b.id, who, "get_invoice", (id,))
+}
+
+#[test]
+fn send_share_pay_and_credit() {
+    let b = setup();
+    let client = client(&b);
+    let draft = call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "create_invoice",
+        (InvoiceDraft {
+            client_id: client,
+            memo: "November".into(),
+            lines: vec![InvoiceLineInput {
+                description: "Design work".into(),
+                quantity_milli: 2_000,
+                unit_price_cents: 60_000,
+                account_id: None,
+            }],
+        },),
+    )
+    .unwrap();
+    let sent = call_update::<ApiResult<SentInvoice>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "send_invoice",
+        (SendInvoiceRequest {
+            invoice_id: draft,
+            issue_date: "2026-11-01".into(),
+            app_origin: ORIGIN.into(),
+        },),
+    )
+    .unwrap();
+    assert_eq!(sent.number, 1);
+    assert!(!sent.emailed, "no email: link only");
+    let code = sent.link.split('#').nth(1).unwrap().to_string();
+
+    // The client opens the link without signing in.
+    let public = call_query::<ApiResult<PublicInvoiceView>>(
+        &b.pic,
+        b.id,
+        Principal::anonymous(),
+        "view_shared_invoice",
+        (code.clone(),),
+    )
+    .unwrap();
+    assert_eq!(public.total_cents, 120_000);
+    assert_eq!(public.company_name, "Company A");
+    let wrong = "0".repeat(64);
+    assert!(call_query::<ApiResult<PublicInvoiceView>>(
+        &b.pic,
+        b.id,
+        Principal::anonymous(),
+        "view_shared_invoice",
+        (wrong,),
+    )
+    .is_err());
+
+    // Partial payment, then a $700 credit that waits for the owner.
+    call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "record_invoice_payment",
+        (InvoicePaymentRequest {
+            invoice_id: draft,
+            paid_on: "2026-11-10".into(),
+            amount_cents: 50_000,
+            deposit_account_id: None,
+        },),
+    )
+    .unwrap();
+    let outcome = call_update::<ApiResult<CreditOutcome>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "credit_invoice",
+        (InvoiceCreditRequest {
+            invoice_id: draft,
+            amount_cents: 70_000,
+            reason: "Scope cut".into(),
+            date: "2026-11-12".into(),
+        },),
+    )
+    .unwrap();
+    assert_eq!(outcome, CreditOutcome::WaitingOwner);
+    let credit = invoice(&b, accountant(), draft).unwrap().credits[0].id;
+    let decision = CreditDecision {
+        credit_id: credit,
+        approve: true,
+        date: "2026-11-13".into(),
+    };
+    assert!(matches!(
+        call_update::<ApiResult<()>>(
+            &b.pic,
+            b.id,
+            controller_role(),
+            "decide_invoice_credit",
+            (decision.clone(),)
+        ),
+        Err(ApiError::Denied(_))
+    ));
+    call_update::<ApiResult<()>>(&b.pic, b.id, owner(), "decide_invoice_credit", (decision,))
+        .unwrap();
+    let paid = invoice(&b, accountant(), draft).unwrap();
+    assert_eq!(paid.status, InvoiceStatus::Paid);
+    assert_eq!(paid.balance_cents, 0);
+    let public = call_query::<ApiResult<PublicInvoiceView>>(
+        &b.pic,
+        b.id,
+        Principal::anonymous(),
+        "view_shared_invoice",
+        (code,),
+    )
+    .unwrap();
+    assert!(public.paid);
+}
+
+#[test]
+fn aging_and_who_sees_invoices() {
+    let b = setup();
+    let client = client(&b);
+    let draft = call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "create_invoice",
+        (InvoiceDraft {
+            client_id: client,
+            memo: String::new(),
+            lines: vec![InvoiceLineInput {
+                description: "Retainer".into(),
+                quantity_milli: 1_000,
+                unit_price_cents: 25_000,
+                account_id: None,
+            }],
+        },),
+    )
+    .unwrap();
+    call_update::<ApiResult<SentInvoice>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "send_invoice",
+        (SendInvoiceRequest {
+            invoice_id: draft,
+            issue_date: "2026-09-01".into(),
+            app_origin: ORIGIN.into(),
+        },),
+    )
+    .unwrap();
+    let rows = call_query::<ApiResult<Vec<AgingRowView>>>(
+        &b.pic,
+        b.id,
+        controller_role(),
+        "invoice_aging",
+        (b.company, "2026-11-15".to_string()),
+    )
+    .unwrap();
+    assert_eq!(rows[0].days_31_60_cents, 25_000);
+    for who in [user("stranger"), Principal::anonymous()] {
+        assert!(invoice(&b, who, draft).is_err());
+    }
+    assert!(call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        controller_role(),
+        "create_invoice",
+        (InvoiceDraft {
+            client_id: client,
+            memo: String::new(),
+            lines: vec![],
+        },),
+    )
+    .is_err());
+}

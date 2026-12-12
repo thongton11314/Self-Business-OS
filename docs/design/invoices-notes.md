@@ -1,0 +1,29 @@
+# Business-client invoices (#86)
+
+Invoices are for the occasional business customer ([0014](../decisions/0014-b2c-customers.md)); day-to-day sales come from Square. Code: `bos_core::invoices`, migration `invoices` (tables `client`, `invoice`, `invoice_line`, `invoice_payment`, `invoice_credit`), Candid types in `invoices_api.rs`, screen `frontend/src/invoices/`, client page `/invoice#<code>`.
+
+## Rules
+
+| Rule | How |
+|---|---|
+| Who | Accountants work invoices (`ledger.draft` for clients and drafts, `ledger.post` to send, record payments, credit and remind). Anyone with `ledger.read` at the company sees them (controller, CPA, owner). |
+| Sending | No approval to send ([0016](../decisions/0016-design-review-answers.md)). Sending gives the company's next number, sets the due date from the client's terms and posts Dr 1100 receivables, Cr revenue per line account (4000 unless a line names another revenue account), at the client's location, source `invoice`. |
+| Closed months | Invoice, payment and credit entries go through the normal post path, so a soft- or hard-closed month refuses them ([ledger notes](ledger-notes.md#periods-and-close-95)). Pick an open month's date. |
+| Payments | Partial payments allowed; more than is owed is refused. Dr the deposit account (1000 unless given), Cr 1100, source `invoice_payment`. Matching a bank line to a payment comes with bank matching (#89). |
+| Credits | Up to $500 (`CREDIT_LIMIT_CENTS`) the accountant applies at once; above, it waits for the owner (`invoice.credit_approve`, owner only) and the owner gets an alert. Dr 4800 discounts and credits, Cr 1100, source `invoice_credit`. The owner's approval posts through `ledger::post_approved_journal`, because the owner oversees and has no `ledger.post` in a company. The requester can't approve their own credit. |
+| Private link | 32 bytes from `raw_rand` per sent invoice; only the SHA-256 of its hex is stored (`invoice.link_sha256`). The link is returned once to the sender and put in the email. `view_shared_invoice` is a query any caller may make (guard kind `LinkHolder`); drafts, voided invoices and unknown codes all answer "not valid". The page shows company, client, lines and totals, with no internal ids or people. |
+| Email | Queued in the outbox when the client has an email and isn't "link only": the lines in text and the link to view, print or save as PDF. |
+| Reminders | Manual, for sent invoices past due with an email. Records the time sent. |
+| Aging | Per client: not yet due, 1 to 30, 31 to 60 and over 60 days late, from unpaid sent invoices. |
+| Drafts | Editable and voidable until sent. A sent invoice is never edited; credit it instead. |
+
+## Choices made (reversible)
+
+- "PDF" delivery is the email with the invoice in text and the link, where the client prints or saves the PDF. The outbox has no attachments yet; a real PDF attachment can follow.
+- "Link only" clients never get an email even if one is on file.
+- No location-manager approval step: the design's roles table lists it, but 0016 says no approval to send, so it was left out.
+- Quantities are thousandths and line amounts round half up to the cent, the same in the screen and the canister.
+
+## Waiting on others
+
+- Hourly lines from approved, tagged time: `time::approved_entries` and `mark_billed` / `unmark_billed` arrive with #82. The client table here is the one time entries reference.
