@@ -11,7 +11,7 @@ Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0
 | Rust unit tests | `cargo test` | `canisters/*/src` and the domain core `canisters/organization/core` (`#[cfg(test)]`, native SQLite) | Rust job | Ready |
 | Candid file matches the code | unit test per canister | `candid_interface_matches_committed_file` | Rust job | Ready (`scripts/update-candid.sh` regenerates) |
 | Canister integration tests | PocketIC (`pocket-ic` crate) | `tests/integration` | Rust job | Ready: install and `health` for every backend canister; the organization canister's SQLite database survives upgrades |
-| Upgrade tests | PocketIC | `tests/integration/tests/canisters.rs` | Rust job | Ready: upgrade to itself, and from the last release once one exists (#36). Seeded-data survival lands with the first schema |
+| Upgrade tests | PocketIC | `tests/integration/tests/canisters.rs` | Rust job | Ready: upgrade to itself, and from the last release once one exists (#36). The organization canister's schema and audit trail survive upgrades and no migration runs twice (#66) |
 | Candid backward compatibility | `candid_parser` | same | Rust job | Ready: each `.did` checked against `main` (on PRs) and the last release; names the broken method |
 | Instruction benchmarks, 3-year dataset | canbench or PocketIC counters | | | Missing: #38, before the first ledger PR |
 | Authorization matrix | Rust tests | | | Missing: #39, with the first guarded method |
