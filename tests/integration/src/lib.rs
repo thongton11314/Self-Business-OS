@@ -42,8 +42,9 @@ pub fn repo_root() -> PathBuf {
 
 /// Path of a canister's freshly built Wasm.
 pub fn built_wasm_path(name: &str) -> PathBuf {
+    // A relative CARGO_TARGET_DIR is relative to the workspace root, where the build runs.
     let target = std::env::var_os("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
+        .map(|d| repo_root().join(d))
         .unwrap_or_else(|| repo_root().join("target"));
     target
         .join("wasm32-unknown-unknown/release")
