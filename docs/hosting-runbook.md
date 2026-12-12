@@ -204,6 +204,16 @@ gh secret delete ICP_STAGING_DEPLOYER_PEM --env staging -R thongton11314/Self-Bu
 
 To issue a new key, repeat step 3 and add it with `--add-controller`.
 
+### First owner sign-in
+
+A new organization has no owner until a controller invites one (#69). A controller runs:
+
+```bash
+icp canister call organization create_owner_invite -e staging   # or -e production, --identity owner
+```
+
+It returns a 64-character code that works once, for 24 hours. Send the owner `https://<frontend-canister-id>.icp0.io/welcome#<code>` (staging: `https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io/welcome#<code>`). They sign in with a passkey, name the business and pick its time zone, and become the owner. A new invite cancels the old one; once an owner exists no invite can be made.
+
 ### Change the owner later
 
 Add the new owner's principal as a controller on every canister with `--add-controller`, confirm they can run `icp canister status`, and then remove the old principal with `--remove-controller`. Always keep at least two controllers. For two-person approval later, the plan is a multi-approval wallet such as DFINITY's Orbit.

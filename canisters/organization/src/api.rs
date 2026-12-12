@@ -156,6 +156,31 @@ pub struct BootstrapRequest {
     pub time_zone: String,
 }
 
+/// A one-time owner invite: put `code` in the welcome link. Works once, until
+/// `expires_at_ns`.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct OwnerInvite {
+    pub code: String,
+    pub expires_at_ns: u64,
+}
+
+impl From<bos_core::invite::NewInvite> for OwnerInvite {
+    fn from(i: bos_core::invite::NewInvite) -> Self {
+        Self {
+            code: i.code,
+            expires_at_ns: i.expires_at_ns,
+        }
+    }
+}
+
+/// What the owner enters on the welcome screen.
+#[derive(CandidType, Deserialize, Clone, Debug)]
+pub struct RedeemInvite {
+    pub code: String,
+    pub organization_name: String,
+    pub time_zone: String,
+}
+
 #[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NodeKindKey {
     Organization,

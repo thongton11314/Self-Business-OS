@@ -1,0 +1,84 @@
+// Sign-in with Internet Identity and the signed-in person's API.
+import { AuthClient } from "@icp-sdk/auth/client";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { organizationApi, type Api } from "../api/organization";
+import { derivationOrigin } from "../config";
+import { HOUR_MS, PRIVILEGED_HOURS, hoursToRequest, longerThanVerified, readSession, writeSession } from "./session";
+
+export interface Auth {
+  state: "loading" | "signed-out" | "signed-in";
+  /** Principal text of the signed-in person. */
+  principal?: string;
+  api?: Api;
+  /** Shown on the sign-in screen, such as why the last session ended. */
+  notice?: string;
+  signIn(): Promise<void>;
+  signOut(notice?: string): Promise<void>;
+}
+
+const AuthContext = createContext<Auth | null>(null);
+
+export function useAuth(): Auth {
+  const a = useContext(AuthContext);
+  if (!a) throw new Error("useAuth outside AuthProvider");
+  return a;
+}
+
+/** For tests and previews: provide a ready-made Auth. */
+export const AuthValueProvider = AuthContext.Provider;
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const client = useMemo(() => new AuthClient({ derivationOrigin: derivationOrigin() }), []);
+  const [auth, setAuth] = useState<Omit<Auth, "signIn" | "signOut">>({ state: "loading" });
+
+  const load = useCallback(
+    async (notice?: string) => {
+      await client.ready();
+      if (!client.isAuthenticated()) {
+        setAuth({ state: "signed-out", notice });
+        return;
+      }
+      const identity = await client.getIdentity();
+      setAuth({
+        state: "signed-in",
+        principal: identity.getPrincipal().toText(),
+        api: organizationApi(identity),
+      });
+    },
+    [client],
+  );
+
+  useEffect(() => {
+    load().catch(() => setAuth({ state: "signed-out", notice: "Sign-in could not start. Reload to try again." }));
+    return client.subscribe(() => {
+      load().catch(() => setAuth({ state: "signed-out" }));
+    });
+  }, [client, load]);
+
+  const signIn = useCallback(async () => {
+    const hours = hoursToRequest();
+    const identity = await client.signIn({ maxTimeToLive: BigInt(hours * HOUR_MS) * 1_000_000n });
+    const principal = identity.getPrincipal().toText();
+    const before = readSession();
+    if (longerThanVerified(before, hours, principal)) {
+      // Another account on this device: its roles aren't known yet, so start over at 1 hour.
+      writeSession({ startedAtMs: Date.now(), hours: PRIVILEGED_HOURS, privileged: true });
+      await client.signOut();
+      await load("This device was last used by someone else. Please sign in once more.");
+      return;
+    }
+    writeSession({ startedAtMs: Date.now(), hours, privileged: before?.privileged ?? true, principal });
+    await load();
+  }, [client, load]);
+
+  const signOut = useCallback(
+    async (notice?: string) => {
+      await client.signOut();
+      await load(notice);
+    },
+    [client, load],
+  );
+
+  const value = useMemo(() => ({ ...auth, signIn, signOut }), [auth, signIn, signOut]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}

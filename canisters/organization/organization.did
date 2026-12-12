@@ -160,16 +160,26 @@ type NodeView = record {
   parent_id : opt nat64;
   archived : bool;
 };
+// A one-time owner invite: put `code` in the welcome link. Works once, until
+// `expires_at_ns`.
+type OwnerInvite = record { code : text; expires_at_ns : nat64 };
+// What the owner enters on the welcome screen.
+type RedeemInvite = record {
+  time_zone : text;
+  code : text;
+  organization_name : text;
+};
 type Result = variant { Ok : Approval; Err : ApiError };
 type Result_1 = variant { Ok; Err : ApiError };
+type Result_10 = variant { Ok : Me; Err : ApiError };
 type Result_2 = variant { Ok : nat64; Err : ApiError };
-type Result_3 = variant { Ok : JournalView; Err : ApiError };
-type Result_4 = variant { Ok : vec AccountView; Err : ApiError };
-type Result_5 = variant { Ok : vec GrantView; Err : ApiError };
-type Result_6 = variant { Ok : vec JournalView; Err : ApiError };
-type Result_7 = variant { Ok : vec NodeView; Err : ApiError };
-type Result_8 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_9 = variant { Ok : Me; Err : ApiError };
+type Result_3 = variant { Ok : OwnerInvite; Err : ApiError };
+type Result_4 = variant { Ok : JournalView; Err : ApiError };
+type Result_5 = variant { Ok : vec AccountView; Err : ApiError };
+type Result_6 = variant { Ok : vec GrantView; Err : ApiError };
+type Result_7 = variant { Ok : vec JournalView; Err : ApiError };
+type Result_8 = variant { Ok : vec NodeView; Err : ApiError };
+type Result_9 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
 type ReviewDecision = variant {
   Approved;
   // Sent back to the maker; the note says why.
@@ -218,27 +228,32 @@ service : () -> {
   create_journal : (NewJournal) -> (Result_2);
   // Adds a company or holding company.
   create_legal_entity : (NewLegalEntity) -> (Result_2);
+  // Creates a one-time owner invite, valid for 24 hours; an earlier unused one stops
+  // working. Controllers only, and only while the organization has no owner.
+  create_owner_invite : () -> (Result_3);
   // Adds a location, head office or holding office to a company.
   create_unit : (NewUnit) -> (Result_2);
   // One journal with its lines.
-  get_journal : (nat64) -> (Result_3) query;
+  get_journal : (nat64) -> (Result_4) query;
   // Gives a person a role at a place, operate or oversee, with optional dates.
   grant_access : (GrantRequest) -> (Result_2);
   // Liveness check used by the deploy pipeline's smoke test.
   health : () -> (Health) query;
   // A journal read through consensus, for approval cards: the amount shown is
   // verified (decision 0003 #13). Pass its total to approve_journal.
-  journal_for_review : (nat64) -> (Result_3);
+  journal_for_review : (nat64) -> (Result_4);
   // A company's chart of accounts.
-  list_accounts : (nat64) -> (Result_4) query;
+  list_accounts : (nat64) -> (Result_5) query;
   // Grants in force at a place and everything under it.
-  list_grants : (nat64) -> (Result_5) query;
+  list_grants : (nat64) -> (Result_6) query;
   // A company's journals, newest first. Pass the last id you saw to get the next page.
   list_journals : (nat64, opt JournalStatus, opt nat64, nat32) -> (
-      Result_6,
+      Result_7,
     ) query;
   // The organization, companies and locations you can see.
-  list_nodes : () -> (Result_7) query;
+  list_nodes : () -> (Result_8) query;
+  // Accepts an owner invite: you become the owner of a new organization.
+  redeem_owner_invite : (RedeemInvite) -> (Result_2);
   // Sends a journal back to its maker with a note.
   reject_journal : (nat64, text) -> (Result_1);
   // Restores an archived account.
@@ -251,10 +266,12 @@ service : () -> {
   revoke_access : (nat64) -> (Result_1);
   // Submits your draft journal for approval.
   submit_journal : (nat64) -> (Result_1);
+  // Time zones a company or location can use.
+  time_zones : () -> (vec text) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_8) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_9) query;
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_1);
   // Who you are and the access you have now.
-  whoami : () -> (Result_9) query;
+  whoami : () -> (Result_10) query;
 }

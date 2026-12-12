@@ -1,0 +1,62 @@
+// Routes: the welcome link, then every menu screen inside the signed-in shell.
+import { QueryClient } from "@tanstack/react-query";
+import {
+  Navigate,
+  Outlet,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  type RouterHistory,
+} from "@tanstack/react-router";
+import { useAuth } from "./auth/auth";
+import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
+import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
+import { Centered, SignInPage } from "./pages/SignInPage";
+import { WelcomePage } from "./pages/WelcomePage";
+import { Shell, useRoles } from "./shell/Shell";
+
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } },
+});
+
+const rootRoute = createRootRoute({ component: Outlet });
+
+const welcomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/welcome", component: WelcomePage });
+
+function SignedIn() {
+  const { state } = useAuth();
+  if (state === "loading") return <Centered>Loading…</Centered>;
+  if (state === "signed-out") return <SignInPage />;
+  return <Shell />;
+}
+
+const appRoute = createRoute({ getParentRoute: () => rootRoute, id: "app", component: SignedIn });
+
+function Landing() {
+  return <Navigate to={homePath(useRoles())} replace />;
+}
+
+const indexRoute = createRoute({ getParentRoute: () => appRoute, path: "/", component: Landing });
+
+const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item) =>
+  createRoute({
+    getParentRoute: () => appRoute,
+    path: item.path,
+    component: () => {
+      const roles = useRoles();
+      if (item.id === "more") return <MorePage roles={roles} />;
+      if (item.id === "me") return <MePage roles={roles} />;
+      return <PlaceholderPage item={item} />;
+    },
+  }),
+);
+
+const routeTree = rootRoute.addChildren([welcomeRoute, appRoute.addChildren([indexRoute, ...screenRoutes])]);
+
+export function makeRouter(history?: RouterHistory) {
+  return createRouter({
+    routeTree,
+    history,
+    defaultNotFoundComponent: () => <Navigate to="/" replace />,
+  });
+}

@@ -119,6 +119,52 @@ fn bootstrap_owner(req: BootstrapRequest) -> ApiResult<u64> {
     })
 }
 
+/// Time zones a company or location can use.
+#[ic_cdk::query]
+fn time_zones() -> Vec<String> {
+    guard::public("time_zones", || {
+        org::TIME_ZONES.iter().map(|z| z.to_string()).collect()
+    })
+}
+
+/// Creates a one-time owner invite, valid for 24 hours; an earlier unused one stops
+/// working. Controllers only, and only while the organization has no owner.
+#[ic_cdk::update]
+async fn create_owner_invite() -> ApiResult<OwnerInvite> {
+    guard::require_controller("create_owner_invite")?;
+    let random = random_code().await?;
+    guard::controller("create_owner_invite", |c, ctx| {
+        bos_core::invite::create(c, ctx, random).map(Into::into)
+    })
+}
+
+/// Accepts an owner invite: you become the owner of a new organization.
+#[ic_cdk::update]
+fn redeem_owner_invite(req: RedeemInvite) -> ApiResult<u64> {
+    guard::invite("redeem_owner_invite", |c, ctx| {
+        bos_core::invite::redeem(c, ctx, &req.code, &req.organization_name, &req.time_zone)
+            .map(|id| id as u64)
+    })
+}
+
+/// 32 bytes of randomness from the management canister (unpredictable to any
+/// single replica).
+#[cfg(target_arch = "wasm32")]
+async fn random_code() -> ApiResult<[u8; bos_core::invite::CODE_BYTES]> {
+    let fail =
+        |what: &str| ApiError::Invalid(format!("could not get randomness ({what}); try again"));
+    let reply = ic_cdk::call::Call::bounded_wait(Principal::management_canister(), "raw_rand")
+        .await
+        .map_err(|_| fail("call"))?;
+    let bytes: Vec<u8> = reply.candid().map_err(|_| fail("decode"))?;
+    bytes.try_into().map_err(|_| fail("length"))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn random_code() -> ApiResult<[u8; bos_core::invite::CODE_BYTES]> {
+    Ok([0; bos_core::invite::CODE_BYTES])
+}
+
 /// Who you are and the access you have now.
 #[ic_cdk::query]
 fn whoami() -> ApiResult<Me> {
@@ -502,17 +548,28 @@ mod tests {
             let attr_end = rest.find(']').unwrap();
             let attr = &rest[..attr_end];
             let is_endpoint = attr.contains("::query") || attr.contains("::update");
-            let fn_at = rest.find("\nfn ").map(|p| p + 1).unwrap_or(rest.len());
+            // The next function after the attribute, sync or async.
+            let fn_at = [rest.find("\nfn "), rest.find("\nasync fn ")]
+                .into_iter()
+                .flatten()
+                .min()
+                .map(|p| p + 1)
+                .unwrap_or(rest.len());
             rest = &rest[fn_at.min(rest.len())..];
             if !is_endpoint || rest.is_empty() {
                 continue;
             }
-            let name = rest[3..].split('(').next().unwrap().trim();
+            let after_fn = rest.strip_prefix("async ").unwrap_or(rest);
+            let name = after_fn[3..].split('(').next().unwrap().trim();
             let body_end = rest.find("\n}\n").unwrap_or(rest.len());
             let body = &rest[..body_end];
             found += 1;
             let wrapped = match guard::access_of(name) {
-                Some(guard::Access::Public) => body.contains("health_report()"),
+                Some(guard::Access::Public) => {
+                    body.contains("health_report()")
+                        || body.contains(&format!("guard::public(\"{name}\""))
+                }
+                Some(guard::Access::Invite) => body.contains(&format!("guard::invite(\"{name}\"")),
                 Some(guard::Access::Controller) => {
                     body.contains(&format!("guard::controller(\"{name}\""))
                 }

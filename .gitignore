@@ -26,3 +26,6 @@ release-header.md
 
 # icp-cli: cache is disposable. Do NOT ignore .icp/data/: it holds mainnet canister IDs.
 .icp/cache/
+
+# Generated Candid bindings (npm run bindings)
+frontend/src/bindings/
