@@ -33,8 +33,27 @@ pub const RESEND: Service = Service {
     delayed: false,
 };
 
-/// Services with a card. Banks, Square, Anthropic and the map join with their issues.
-pub const SERVICES: &[Service] = &[RESEND];
+/// Square, read-only (#90): sales, refunds, tips and card fees. A personal
+/// access token from the Square developer dashboard with ORDERS_READ,
+/// MERCHANT_PROFILE_READ and CUSTOMERS_READ. Read-only, so no 24-hour wait.
+pub const SQUARE: Service = Service {
+    key: "square",
+    name: "Square",
+    needs_sender: false,
+    delayed: false,
+};
+
+/// Square's sandbox, for trying the connection with test data. Used only while
+/// the live Square card isn't connected.
+pub const SQUARE_SANDBOX: Service = Service {
+    key: "square-sandbox",
+    name: "Square sandbox (test data)",
+    needs_sender: false,
+    delayed: false,
+};
+
+/// Services with a card. Banks, Anthropic and the map join with their issues.
+pub const SERVICES: &[Service] = &[RESEND, SQUARE, SQUARE_SANDBOX];
 
 /// A bank-like service used only by tests of the 24-hour wait.
 #[cfg(test)]

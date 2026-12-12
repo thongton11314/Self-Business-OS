@@ -132,6 +132,16 @@ pub mod cap {
         key: "bank.operate",
         kind: Operate,
     };
+    /// Sales from the point of sale (#90): read at a place, its company or the
+    /// organization; connect a location's point of sale (owner and admins).
+    pub const SALES_READ: Cap = Cap {
+        key: "sales.read",
+        kind: Read,
+    };
+    pub const SALES_CONNECT: Cap = Cap {
+        key: "sales.connect",
+        kind: Manage,
+    };
 
     pub const ALL: &[Cap] = &[
         ORG_READ,
@@ -155,6 +165,8 @@ pub mod cap {
         FINANCE_PLAN,
         BANK_READ,
         BANK_OPERATE,
+        SALES_READ,
+        SALES_CONNECT,
     ];
 }
 
@@ -234,6 +246,7 @@ impl Role {
                 ACCESS_READ,
                 ACCESS_GRANT,
                 INTEGRATIONS_MANAGE,
+                SALES_CONNECT,
             ],
             // No tax ids: admin, accountant, owner and CPA only (#67).
             Role::FinanceController => &[
@@ -243,6 +256,7 @@ impl Role {
                 PERIOD_SIGNOFF,
                 AUDIT_READ,
                 BANK_READ,
+                SALES_READ,
             ],
             Role::Accountant => &[
                 ORG_READ,
@@ -254,9 +268,16 @@ impl Role {
                 PERIOD_CLOSE,
                 BANK_READ,
                 BANK_OPERATE,
+                SALES_READ,
             ],
             Role::HrManager => &[ORG_READ, ACCESS_READ],
-            Role::LocationManager => &[ORG_READ, ACCESS_READ, ACCESS_GRANT, REPORTS_READ],
+            Role::LocationManager => &[
+                ORG_READ,
+                ACCESS_READ,
+                ACCESS_GRANT,
+                REPORTS_READ,
+                SALES_READ,
+            ],
             Role::Staff => &[ORG_READ, SELF_SERVICE],
             Role::Cpa => &[
                 ORG_READ,

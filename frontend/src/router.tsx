@@ -13,6 +13,7 @@ import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
 import { AdminPage } from "./pages/AdminPage";
 import { BankPage } from "./pages/BankPage";
 import { BooksPage } from "./pages/BooksPage";
+import { SalesPage } from "./pages/SalesPage";
 import { BusinessSetupPage } from "./pages/BusinessSetupPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { HomePage } from "./pages/HomePage";
@@ -63,6 +64,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "more") return <MorePage roles={roles} />;
       if (item.id === "me") return <MePage roles={roles} />;
       if (item.id === "bank") return <BankPage />;
+      if (item.id === "sales") return <SalesPage />;
       return <PlaceholderPage item={item} />;
     },
   }),

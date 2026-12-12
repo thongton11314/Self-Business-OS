@@ -14,6 +14,7 @@ pub mod guard;
 pub mod mailer;
 pub mod money_in;
 pub mod outcall;
+pub mod pos_sync;
 pub mod probe;
 
 use api::*;
@@ -84,6 +85,7 @@ fn init() {
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
     db::migrate(now_ns());
     probe::arm();
+    pos_sync::arm();
     mailer::kick();
 }
 
@@ -93,6 +95,7 @@ fn post_upgrade() {
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
     db::migrate(now_ns());
     probe::arm();
+    pos_sync::arm();
     mailer::kick();
 }
 
@@ -868,6 +871,7 @@ fn connect_integration(req: ConnectIntegration) -> ApiResult<IntegrationCard> {
             .map(Into::into)
     });
     mailer::kick();
+    pos_sync::kick();
     out
 }
 
@@ -900,6 +904,16 @@ async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
                 | bos_core::email::resend::Outcome::DomainNotVerified(m)
                 | bos_core::email::resend::Outcome::Permanent(m)
                 | bos_core::email::resend::Outcome::Retry(m) => Err(m),
+            }
+        }
+        "square" | "square-sandbox" => {
+            match pos_sync::locations(&key, service == "square-sandbox").await {
+                Ok(l) => Ok(format!(
+                    "Square accepted the token and shows {} location{}.",
+                    l.len(),
+                    if l.len() == 1 { "" } else { "s" }
+                )),
+                Err(m) => Err(m),
             }
         }
         _ => Err("this service has no test yet".to_string()),
@@ -1103,6 +1117,105 @@ fn list_bank_lines(legal_entity_id: u64, filter: BankLineFilter) -> ApiResult<Ve
     let f = filter.to_core()?;
     guard::query("list_bank_lines", |c, ctx| {
         Ok(bos_core::bank::list_lines(c, ctx, entity, &f)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Point-of-sale connections the caller may see, and how the Square read is going.
+#[ic_cdk::query]
+fn list_pos_connections() -> ApiResult<PosConnectionsView> {
+    guard::query("list_pos_connections", |c, ctx| {
+        let connections: Vec<PosConnectionView> = bos_core::sales::list_connections(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect();
+        let feed = if connections.is_empty() {
+            None
+        } else {
+            bos_core::sync::status(c, ctx.now_ns, bos_core::sales::SQUARE_FEED)?
+        };
+        Ok(PosConnectionsView {
+            connections,
+            square_last_read_ns: feed.as_ref().and_then(|f| f.last_run_ns),
+            square_error: feed.and_then(|f| f.last_error),
+        })
+    })
+}
+
+/// Picks a location's point of sale. Admins and the owner.
+#[ic_cdk::update]
+fn save_pos_connection(req: SavePosConnection) -> ApiResult<()> {
+    let input = req.to_core()?;
+    let out = guard::update("save_pos_connection", None, |c, ctx| {
+        bos_core::sales::save_connection(c, ctx, &input)
+    });
+    if out.is_ok() {
+        pos_sync::kick();
+    }
+    out
+}
+
+/// Stops reading a location's point of sale; stored sales stay.
+#[ic_cdk::update]
+fn remove_pos_connection(unit_id: u64) -> ApiResult<()> {
+    let unit = id(unit_id)?;
+    guard::update("remove_pos_connection", None, |c, ctx| {
+        bos_core::sales::remove_connection(c, ctx, unit)
+    })
+}
+
+/// The Square locations the connected token sees, for the connection picker.
+#[ic_cdk::update]
+async fn list_square_locations() -> ApiResult<Vec<SquareLocationView>> {
+    let token = guard::update("list_square_locations", None, |c, ctx| {
+        bos_core::sales::require_connect_anywhere(c, ctx)?;
+        bos_core::sales::square_token(c, ctx.now_ns)
+    })?;
+    let Some((token, sandbox)) = token else {
+        return Err(ApiError::Invalid(
+            "connect Square in Integrations first".into(),
+        ));
+    };
+    let found = pos_sync::locations(&token, sandbox)
+        .await
+        .map_err(ApiError::Invalid)?;
+    Ok(found
+        .into_iter()
+        .map(|l| SquareLocationView {
+            id: l.id,
+            name: l.name,
+        })
+        .collect())
+}
+
+/// Menu items seen on the point of sale, untagged first.
+#[ic_cdk::query]
+fn list_pos_items() -> ApiResult<Vec<PosItemView>> {
+    guard::query("list_pos_items", |c, ctx| {
+        Ok(bos_core::sales::list_items(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Tags a menu item with a business line; its sales carry it from now on.
+#[ic_cdk::update]
+fn set_pos_item_line(item_key: String, business_line_id: Option<u64>) -> ApiResult<()> {
+    let line = business_line_id.map(id).transpose()?;
+    guard::update("set_pos_item_line", None, |c, ctx| {
+        bos_core::sales::set_item_line(c, ctx, &item_key, line)
+    })
+}
+
+/// Sales for a day (YYYY-MM-DD) at every location the caller may read, or one.
+#[ic_cdk::query]
+fn list_sales_days(day: String, unit_id: Option<u64>) -> ApiResult<Vec<SalesDayView>> {
+    let unit = unit_id.map(id).transpose()?;
+    guard::query("list_sales_days", |c, ctx| {
+        Ok(bos_core::sales::day_summaries(c, ctx, &day, unit)?
             .into_iter()
             .map(Into::into)
             .collect())

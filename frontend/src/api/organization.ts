@@ -79,6 +79,13 @@ export type Api = Pick<
   | "decide_period_reopen"
   | "cancel_period_reopen"
   | "enter_opening_balances"
+  | "list_pos_connections"
+  | "save_pos_connection"
+  | "remove_pos_connection"
+  | "list_square_locations"
+  | "list_pos_items"
+  | "set_pos_item_line"
+  | "list_sales_days"
   | "report_scopes"
   | "statement"
 >;
