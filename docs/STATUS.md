@@ -19,6 +19,8 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Customer side redesigned for B2C (Square point of sale, booking, rewards, privacy, cash drawers, cash or split pay); mockup boards 16, 18 to 21 | #25, [0014](decisions/0014-b2c-customers.md) |
 | 2026-12-12 | Pre-production review: prioritized must-fix, should-fix and later list (performance, scale, cycles, backups, upgrades, security, observability); fixes filed under epic #31; owner answered the six questions (readable contacts with logged views, files canister per organization, offsite encrypted backups, owner-only drill canister, read-only monitor key; security review quotes later dropped for an automated review by [0018](decisions/0018-automated-security-review.md)) | [review](design/production-readiness-review-2026-12-12.md), #31, #32, [0017](decisions/0017-pre-production-review-answers.md) |
 | 2026-12-12 | Release 1 mockups approved, with the performance and security plans; feature work unblocked | #7, [0019](decisions/0019-release-1-mockups-approved.md) |
+| 2026-12-12 | CI runs canisters in PocketIC: install, upgrade (from the last release once one exists) and Candid backward compatibility | #53, [testing.md](testing.md) |
+| 2026-12-12 | Outside services chosen (Resend, SimpleFIN and Plaid, Google map at $0), keys stay in the canister, test-only CI merges allowed | [0020](decisions/0020-integrations-and-test-merges.md), [integrations.md](integrations.md) |
 | 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 
@@ -26,7 +28,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
-| CI test harness: PocketIC integration, upgrade and Candid compatibility tests | #36 | Harness in CI; seeded-data upgrade checks land with the first schema. Test layers and gaps: [testing.md](testing.md) |
+| Seeded-data upgrade checks | #36 | Lands with the first books schema |
 
 ## Blocked or open
 
@@ -35,6 +37,9 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | Offline backup key as a staging controller | Owner (#33) | Runbook step 2; staging has only the owner identity and the CI key. Must be done before production is created |
 | Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend. Creating them comes first (the sign-in origin, backups and monitoring in #31 need them); real data and staff wait until the must-fix items in #31 are done, including the automated security review (#48, [0018](decisions/0018-automated-security-review.md)) |
 | Bank choice for feeds | Owner | Open question in the design doc: which US banks |
+| Payroll route for Release 2 | Owner, before Release 2 | Gusto's API is partner-only and does not support a company connecting its own account (0020) |
+| Google Maps key | Locations map feature | Owner created the key (2026-12-12, staging address only); paste it into the staging Integrations page when the map ships ([integrations.md](integrations.md)) |
+| Email sending domain | Owner, before invitations ship | Resend needs a domain the owner controls |
 
 ## Next
 

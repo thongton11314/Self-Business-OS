@@ -77,7 +77,8 @@ The "Issue triage" check labels incomplete issues `needs-triage` and comments wi
 - Add the same `type:` label as the issue. Area labels are added automatically from changed files.
 - Fill **Risk and security impact**: data or permission changes, Candid compatibility, cycles cost; "Low: <why>" if none.
 - The `Metadata` check fails without the linked issue, a type label or the risk section.
-- Changes under `.github/`, `build/`, `scripts/`, `icp.yaml`, `deny.toml` request the owner's review (CODEOWNERS); wait for it.
+- Changes under `.github/`, `build/`, `scripts/`, `icp.yaml`, `deny.toml` request the owner's review (CODEOWNERS); wait for it. Exception ([0020](docs/decisions/0020-integrations-and-test-merges.md)): a PR that changes CI only to add tests or checks may merge once checks pass, unless it adds secret access, a deployment environment or broader token permissions. Deploy, release, hosting and security config always wait.
+- Outside-service keys the app uses (Square, banks, email, Claude, maps) never go in chat, issues or GitHub secrets; the owner pastes them into the app ([docs/integrations.md](docs/integrations.md)).
 - Squash merge only. Claude reviews and merges to `main` once CI and `Metadata` pass; merge deploys to staging.
 
 ## Working with GitHub Copilot
