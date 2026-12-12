@@ -426,7 +426,7 @@ Insights answer the questions an owner of a multi-location services business ask
 | Question it answers | Insight | Needs | Release |
 | --- | --- | --- | --- |
 | Which locations make money? | Profit and margin by location, ranked, with trend | Books | 1 |
-| Will we have enough cash? | Cash for the next 30 days from invoices due, bills due and payroll | Invoices, bills | 1 |
+| Will we have enough cash? | Cash for the next 13 weeks from invoices due, bills due, payroll and loan payments | Invoices, bills | 1 |
 | Who pays us slowly? | Days to get paid by client, and overdue amounts | Invoices | 1 |
 | Are we too dependent on one client? | Share of revenue from the top client and top five, with an alert above 25% | Invoices | 1 |
 | Where is money going? | Spend by category and vendor, versus last month and last year | Bills, bank | 1 |
@@ -435,12 +435,12 @@ Insights answer the questions an owner of a multi-location services business ask
 | Are staff busy enough? | Utilization: billable hours versus available hours, by person and location | Time on clients | 2 |
 | What does labor cost us? | Labor as a share of revenue by location; revenue per employee | Payroll | 2 |
 | Are we on plan? | Budget versus actual and a 13-week cash forecast | Plans | 2 |
-| What if we open a location or hire two people? | Scenario that shows the effect on cash and profit | Plans | Later |
+| What if we open a location, hire two people or borrow to start a business line? | Scenario that shows the effect on cash and profit, including loan repayments and interest | Plans | 2 (see decision 0013) |
 | Anything else | Ask your business in plain English | AI service | Later |
 
 **Privacy note on AI features:** receipt reading and plain-English questions would send data to an outside AI service such as Claude, outside the confidential subnet. These features would stay off until the owner turns them on, send only what each answer needs, and show which data was sent.
 
-**Recommended for Release 1:** profit by location, 30-day cash outlook, days to get paid, client concentration, spend trends and odd-spend alerts. All six come from data Release 1 already collects, so they cost no extra setup.
+**Recommended for Release 1:** profit by location, 13-week cash outlook, days to get paid, client concentration, spend trends and odd-spend alerts. All six come from data Release 1 already collects, so they cost no extra setup.
 
 ### Decisions from the experience review
 
@@ -471,7 +471,7 @@ Dashboards are made of widgets. An admin picks widgets from a library, arranges 
 | Widget | Chart | Shows | Release |
 | --- | --- | --- | --- |
 | Cash today | Big number with a 90-day sparkline | Bank balances across all accounts | 1 |
-| Cash outlook | Line with a shaded band | Expected cash for the next 30 days from invoices, bills and payroll | 1 |
+| Cash outlook | Line with a shaded band | Expected cash for the next 13 weeks from invoices, bills, payroll and loan payments | 1 |
 | Revenue and expenses | Grouped bars by month | Money in versus money out, 12 months | 1 |
 | Profit by location | Ranked horizontal bars | Margin per location, this period versus last | 1 |
 | Location health | Grid of colored tiles | Green, amber or red per location with the reason | 1 |
@@ -509,7 +509,7 @@ The owner asked how Business OS shows performance, ROI, history over 1 to 3 year
 ### Data model additions
 
 - **Two tags on every transaction line:** business line and program, beside the company and location already there. They fill in automatically: from the client's usual business line, and from any program whose dates and scope match. Staff see no extra field unless the admin turns it on. Running balances and daily metrics roll up by both tags.
-- **Catalogs the admin manages** (Admin, Business setup), archived and never deleted:
+- **Catalogs in Admin, Business setup**, archived and never deleted. Admins manage job titles, business lines and programs. Loans and past-year totals are money data, so only the owner adds or edits them (admins are not bankers):
 
 | Catalog | Fields |
 | --- | --- |
@@ -533,7 +533,7 @@ The owner asked how Business OS shows performance, ROI, history over 1 to 3 year
 - Owner home (phone and desktop): an annual run-rate figure; "same month last year" in the Compare menu; a Location or Business line switch on profit.
 - Dashboard builder: new widgets for run rate, year over year, profit by business line, client loyalty, ROI by program and what-if.
 - Create invoice: business line shown, taken from the client. Promotion discount lines are added automatically (Release 2).
-- Cash outlook: the 13-week outlook shown in the mockups is the Release 1 widget (the earlier 30-day wording is replaced).
+- Cash outlook: the Release 1 widget covers 13 weeks from invoices, bills, payroll and loan payments. The Release 2 forecast adds budgets and history.
 
 ## Locations map and interactivity (proposed)
 
@@ -769,7 +769,8 @@ Release 1 is everything needed to run the business day to day on Business OS. Re
 - Release 2: budgets per location and company by month, with versions and approval
 - Release 2: budget versus actual; forecast that rolls actuals forward
 - Release 2: cash flow forecast
-- Later: scenarios and driver-based plans (headcount, rates)
+- Release 2: what-if scenarios, including a new business line paid for with a loan (decision 0013)
+- Later: full driver-based budgets (headcount, rates)
 
 ### Not planned
 
