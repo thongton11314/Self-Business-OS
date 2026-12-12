@@ -1185,3 +1185,157 @@ impl From<cat::Catalogs> for CatalogsView {
         }
     }
 }
+
+// ---- Loans and past years (#74 part 3, owner only) ----
+
+/// Rate and payment from a date on. No `payment_cents` means interest only.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct LoanTermsView {
+    pub effective_on: String,
+    /// Yearly rate in basis points (7.5% = 750).
+    pub rate_bp: u32,
+    pub payment_cents: Option<u64>,
+}
+
+/// A loan. No `id` adds a new one, which needs its first terms in `terms`;
+/// changing an existing loan's terms goes through `set_loan_terms`.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct LoanView {
+    pub id: Option<u64>,
+    pub name: String,
+    pub lender: String,
+    pub balance_cents: u64,
+    pub credit_limit_cents: Option<u64>,
+    pub variable_rate: bool,
+    pub ends_on: Option<String>,
+    pub pays_for: String,
+    pub archived: bool,
+    /// Oldest first.
+    pub terms: Vec<LoanTermsView>,
+}
+
+impl From<bos_core::loans::Terms> for LoanTermsView {
+    fn from(t: bos_core::loans::Terms) -> Self {
+        Self {
+            effective_on: t.effective_on,
+            rate_bp: t.rate_bp.max(0) as u32,
+            payment_cents: to_u(t.payment_cents),
+        }
+    }
+}
+
+impl LoanTermsView {
+    pub fn to_core(&self) -> bos_core::loans::Terms {
+        bos_core::loans::Terms {
+            effective_on: self.effective_on.clone(),
+            rate_bp: i32::try_from(self.rate_bp).unwrap_or(i32::MAX),
+            payment_cents: to_i(self.payment_cents),
+        }
+    }
+}
+
+impl From<bos_core::loans::Loan> for LoanView {
+    fn from(l: bos_core::loans::Loan) -> Self {
+        Self {
+            id: to_u(l.id),
+            name: l.name,
+            lender: l.lender,
+            balance_cents: l.balance_cents.max(0) as u64,
+            credit_limit_cents: to_u(l.credit_limit_cents),
+            variable_rate: l.variable_rate,
+            ends_on: l.ends_on,
+            pays_for: l.pays_for,
+            archived: l.archived,
+            terms: l.terms.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl LoanView {
+    pub fn to_core(&self) -> Result<bos_core::loans::Loan, ApiError> {
+        Ok(bos_core::loans::Loan {
+            id: to_id(self.id)?,
+            name: self.name.clone(),
+            lender: self.lender.clone(),
+            balance_cents: i64::try_from(self.balance_cents).unwrap_or(i64::MAX),
+            credit_limit_cents: to_i(self.credit_limit_cents),
+            variable_rate: self.variable_rate,
+            ends_on: self.ends_on.clone(),
+            pays_for: self.pays_for.clone(),
+            archived: false,
+            terms: self.terms.iter().map(LoanTermsView::to_core).collect(),
+        })
+    }
+}
+
+/// One month at one location from before go-live. Costs are positive amounts.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PastMonthRow {
+    /// YYYYMM.
+    pub period: u32,
+    pub node_id: u64,
+    pub revenue_cents: u64,
+    pub labor_cents: u64,
+    pub rent_cents: u64,
+    pub other_costs_cents: u64,
+    pub customers: Option<u64>,
+    pub staff: Option<u64>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PastYearTotals {
+    pub year: u32,
+    pub months: u32,
+    pub revenue_cents: i64,
+    pub labor_cents: i64,
+    pub rent_cents: i64,
+    pub other_costs_cents: i64,
+    pub profit_cents: i64,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PastYearsSummary {
+    pub months: u32,
+    pub first: Option<u32>,
+    pub last: Option<u32>,
+    pub years: Vec<PastYearTotals>,
+}
+
+impl From<bos_core::past_years::Summary> for PastYearsSummary {
+    fn from(s: bos_core::past_years::Summary) -> Self {
+        Self {
+            months: s.months,
+            first: s.first,
+            last: s.last,
+            years: s
+                .years
+                .into_iter()
+                .map(|y| PastYearTotals {
+                    year: y.year,
+                    months: y.months,
+                    revenue_cents: y.revenue_cents,
+                    labor_cents: y.labor_cents,
+                    rent_cents: y.rent_cents,
+                    other_costs_cents: y.other_costs_cents,
+                    profit_cents: y.profit_cents(),
+                })
+                .collect(),
+        }
+    }
+}
+
+impl PastMonthRow {
+    pub fn to_core(&self) -> Result<bos_core::past_years::MonthRow, ApiError> {
+        let i = |v: u64| i64::try_from(v).unwrap_or(i64::MAX);
+        Ok(bos_core::past_years::MonthRow {
+            period: self.period,
+            node_id: id(self.node_id)?,
+            revenue_cents: i(self.revenue_cents),
+            labor_cents: i(self.labor_cents),
+            rent_cents: i(self.rent_cents),
+            other_costs_cents: i(self.other_costs_cents),
+            customers: self.customers.map(i),
+            staff: self.staff.map(i),
+        })
+    }
+}

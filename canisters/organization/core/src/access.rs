@@ -106,6 +106,12 @@ pub mod cap {
         kind: Manage,
     };
 
+    /// Loans and past-year totals: money data, owner only (decision 0013).
+    pub const FINANCE_PLAN: Cap = Cap {
+        key: "finance.plan",
+        kind: Manage,
+    };
+
     pub const ALL: &[Cap] = &[
         ORG_READ,
         ORG_TAX_ID_READ,
@@ -123,6 +129,7 @@ pub mod cap {
         SELF_SERVICE,
         INTEGRATIONS_MANAGE,
         OWNER_ALERTS,
+        FINANCE_PLAN,
     ];
 }
 
