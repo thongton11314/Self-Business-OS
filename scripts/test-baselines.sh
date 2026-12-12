@@ -24,9 +24,12 @@ if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
   echo "Candid baseline: main"
 fi
 
-tag="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+# Latest published release with a version tag (vX.Y.Z) and Wasm assets; other releases are ignored.
+tag="$(gh api "repos/${GITHUB_REPOSITORY:?}/releases?per_page=100" --jq \
+  '[.[] | select(.draft == false and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))
+        and ([.assets[].name | select(endswith(".wasm"))] | length > 0))][0].tag_name // empty')"
 if [[ -z "$tag" ]]; then
-  echo "::notice::No published release yet; upgrade-from-release and release Candid checks skipped."
+  echo "::notice::No published vX.Y.Z release with Wasm yet; upgrade-from-release and release Candid checks skipped."
   exit 0
 fi
 git fetch --quiet --depth=1 origin "refs/tags/$tag:refs/tags/$tag"
