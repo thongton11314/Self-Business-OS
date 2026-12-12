@@ -6,8 +6,8 @@
 #   closed or merged -> Done; issue reopened -> Ready
 # Issues labeled needs-owner or blocked keep that status until the label goes or they close.
 #
-# Needs the GH_PROJECT_KEY repo secret: a fine-grained token owned by thongton11314 with
-# Projects read and write, plus Issues and Pull requests read-only on this repo
+# Needs the GH_PROJECT_KEY repo secret: a classic token owned by thongton11314 with only the
+# `project` scope. Fine-grained tokens can't reach a user-owned project
 # (see docs/hosting-runbook.md). Without it the job skips with a notice.
 #
 # pull_request_target is safe here: the job never checks out or runs PR code.
