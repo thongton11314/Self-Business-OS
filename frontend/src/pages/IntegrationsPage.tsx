@@ -39,6 +39,17 @@ const STEPS: Record<string, string[]> = {
     "Under API Keys, create a key with Sending access only.",
     "Paste the key and your sender address here, save, then press Test connection.",
   ],
+  square: [
+    "In the Square Developer Dashboard, create an app on your business's Square account.",
+    "Open Credentials, Production, and copy the personal access token (it can read orders and your locations).",
+    "Paste it here, save, then press Test connection: it lists your Square locations.",
+    "On the Sales screen, Point of sale tab, pick each location's Square location.",
+  ],
+  "square-sandbox": [
+    "For trying things with test data. In the Square Developer Dashboard, open your app's Credentials, Sandbox.",
+    "Copy the sandbox access token, paste it here, save, then press Test connection.",
+    "It is used only while the live Square card isn't connected.",
+  ],
 };
 
 type Actions = {

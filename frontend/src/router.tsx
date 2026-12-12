@@ -15,6 +15,7 @@ import { BankPage } from "./pages/BankPage";
 import { BillsPage } from "./pages/BillsPage";
 import { BooksPage } from "./pages/BooksPage";
 import { SharedInvoicePage } from "./pages/SharedInvoicePage";
+import { SalesPage } from "./pages/SalesPage";
 import { BusinessSetupPage } from "./pages/BusinessSetupPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { HomePage } from "./pages/HomePage";
@@ -68,6 +69,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "me") return <MePage roles={roles} />;
       if (item.id === "bank") return <BankPage />;
       if (item.id === "bills") return <BillsPage />;
+      if (item.id === "sales") return <SalesPage />;
       return <PlaceholderPage item={item} />;
     },
   }),

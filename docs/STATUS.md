@@ -41,6 +41,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Metadata check: rules moved to `scripts/check-pr-metadata.sh` (run locally before pushing), waits 60 s for the type label so PRs stop failing on open, prints the fix for each miss | #130 |
 | 2026-12-12 | Direction: one business per install so Business OS can later be sold to many businesses or outright; new-customer provisioning after Release 1 | [0022](decisions/0022-one-business-per-install.md), #126 |
 | 2026-12-12 | Bank accounts and the bank inbox: accounts per company with a dated location, CSV, OFX and Excel import with a saved column mapping, batches that resume, duplicates removed | #87; [money-in-notes.md](design/money-in-notes.md) |
+| 2026-12-12 | Square sales: the owner pastes a Square token, admins pick each location's Square location, sales are read every 15 minutes and each closed day posts once per location (sales by business line, tax, tips, card, cash, fees, refunds) with the card deposit to expect; Sales screen | #90; [money-in-notes.md](design/money-in-notes.md#square-sales-and-daily-posting-90) |
 | 2026-12-12 | Periods: soft and hard close, close checklist per location, owner-only reopen with a 24-hour wait, opening balances; posts into a closed month are denied | #95; [ledger-notes.md](design/ledger-notes.md#periods-and-close-95) |
 | 2026-12-12 | Books screens: chart of accounts (add, rename, archive), journal entry with keyboard shortcuts and a live balance check, journals with approve, send back and reverse, trial balance, general ledger with keyset paging, Periods with the close checklist and reopen, opening balances from a trial balance file | #96 |
 | 2026-12-12 | Statements: P&L (accrual or cash basis), balance sheet and cash flow by location, company or the whole organization, from running balances, with drill-down to ledger lines; location managers see only their location; Reports screen | #97; [reports-notes.md](design/reports-notes.md) |
@@ -51,8 +52,8 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | What | Issue | Notes |
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
-| Step 3 of the plan, money in: Square (#90), customers (#93), cash drawers (#92), point-of-sale file import (#91), feeds (#88), matching (#89) | #87 to #93 | Bank inbox done (#87); the rest in plan order |
-| Step 4, month-end: hourly invoice lines from approved time (#86, after #82), then share links (#80, after files #79) and the CPA package with sales tax (#98, after Square #90) | #95 to #98, #80, #86 | Built in their own thread, one PR per issue |
+| Step 3 of the plan, money in: customers (#93), cash drawers (#92), point-of-sale file import (#91), feeds (#88), matching (#89) | #87 to #93 | Bank inbox (#87) and Square (#90) done; the rest in plan order. Staging check of Square waits for the owner's sandbox token |
+| Step 4, month-end: hourly invoice lines from approved time (#86, after #82), then share links (#80, after files #79) and the CPA package with sales tax (#98) | #95 to #98, #80, #86 | Built in their own thread, one PR per issue |
 
 ## Blocked or open
 

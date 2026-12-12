@@ -482,6 +482,60 @@ fn insert_journal(
     Ok(id)
 }
 
+/// The id of a company's account by its code (for system postings that follow
+/// the template chart).
+pub(crate) fn account_id_by_code(conn: &Connection, entity: i64, code: &str) -> CoreResult<i64> {
+    let row: Option<(i64, String)> = conn
+        .query_row(
+            "SELECT id, status FROM account WHERE legal_entity_id = ?1 AND code = ?2",
+            (entity, code),
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    match row {
+        Some((id, s)) if s == "active" => Ok(id),
+        Some(_) => Err(CoreError::Invalid(format!(
+            "account {code} is archived; restore it so sales can post"
+        ))),
+        None => Err(CoreError::Invalid(format!(
+            "account {code} is missing from the chart; add it so sales can post"
+        ))),
+    }
+}
+
+/// Posts a journal the system makes from a read-only outside source (a
+/// point-of-sale day, #90). There is no human maker, so there is nobody to
+/// approve it under four eyes; the control is matching the deposit in the bank
+/// inbox. Only the system actor (timers) can call it, so no person's path skips
+/// approval. Lines are checked like any journal.
+pub(crate) fn post_system_journal(
+    conn: &Connection,
+    ctx: &Ctx,
+    j: &JournalInput,
+    source: &str,
+) -> CoreResult<i64> {
+    if ctx.actor != audit::SYSTEM_ACTOR {
+        return Err(CoreError::Denied(
+            "only the system posts journals without approval".into(),
+        ));
+    }
+    require_legal_entity(conn, j.legal_entity_id)?;
+    let total = validate_lines(conn, j.legal_entity_id, &j.lines)?;
+    let id = insert_journal(
+        conn,
+        ctx,
+        &JournalInput {
+            submit: true,
+            ..j.clone()
+        },
+        total,
+        None,
+        source,
+    )?;
+    post(conn, ctx, id)?;
+    Ok(id)
+}
+
 /// Creates a journal (draft, or submitted for approval).
 pub fn create_journal(conn: &Connection, ctx: &Ctx, j: &JournalInput) -> CoreResult<i64> {
     create_journal_with_source(conn, ctx, j, "manual")

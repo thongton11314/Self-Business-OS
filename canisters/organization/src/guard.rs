@@ -124,6 +124,13 @@ pub const METHODS: &[(&str, Access)] = &[
     ("start_bank_import", Access::Guarded),
     ("import_bank_batch", Access::Guarded),
     ("list_bank_lines", Access::Guarded),
+    ("list_pos_connections", Access::Guarded),
+    ("save_pos_connection", Access::Guarded),
+    ("remove_pos_connection", Access::Guarded),
+    ("list_square_locations", Access::Guarded),
+    ("list_pos_items", Access::Guarded),
+    ("set_pos_item_line", Access::Guarded),
+    ("list_sales_days", Access::Guarded),
 ];
 
 /// Benchmark methods (the `bench` feature only; never in a release build).
