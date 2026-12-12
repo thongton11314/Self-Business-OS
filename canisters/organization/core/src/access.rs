@@ -1,0 +1,1041 @@
+//! Access: roles, grants and the central guard (design doc "Access model", "Roles";
+//! decisions 0003 #4 to #7).
+//!
+//! A grant places a role on one node as **operate** (do the work, exact node only)
+//! or **oversee** (read and review the node and everything under it). Every public
+//! canister method calls [`authorize`] first; deny is the default.
+
+use crate::{audit, CoreError, CoreResult, Ctx};
+use rusqlite::{Connection, OptionalExtension};
+
+/// The anonymous principal. Never granted anything.
+pub const ANONYMOUS: &str = "2vxsx-fae";
+
+/// What kind of thing a capability lets you do, which decides how modes apply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// See data. Operate: exact node. Oversee: node and everything under it.
+    Read,
+    /// Approve, sign off, request corrections. Same reach as Read.
+    Review,
+    /// Create and change records. Operate only, exact node.
+    Operate,
+    /// Settings over a part of the organization (companies, locations, people).
+    /// Operate only, node and everything under it.
+    Manage,
+    /// See the structure, settings and people of a place and everything under it,
+    /// in either mode (an admin operating the organization must see its locations).
+    Browse,
+}
+
+/// A named permission, such as `ledger.post`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cap {
+    pub key: &'static str,
+    pub kind: Kind,
+}
+
+/// Every capability. Modules add theirs here as they arrive.
+pub mod cap {
+    use super::{Cap, Kind::*};
+    pub const ORG_READ: Cap = Cap {
+        key: "org.read",
+        kind: Browse,
+    };
+    pub const ORG_TAX_ID_READ: Cap = Cap {
+        key: "org.tax_id.read",
+        kind: Browse,
+    };
+    pub const ORG_MANAGE: Cap = Cap {
+        key: "org.manage",
+        kind: Manage,
+    };
+    pub const ACCESS_READ: Cap = Cap {
+        key: "access.read",
+        kind: Browse,
+    };
+    pub const ACCESS_GRANT: Cap = Cap {
+        key: "access.grant",
+        kind: Manage,
+    };
+    pub const AUDIT_READ: Cap = Cap {
+        key: "audit.read",
+        kind: Read,
+    };
+    pub const LEDGER_READ: Cap = Cap {
+        key: "ledger.read",
+        kind: Read,
+    };
+    pub const LEDGER_DRAFT: Cap = Cap {
+        key: "ledger.draft",
+        kind: Operate,
+    };
+    pub const LEDGER_POST: Cap = Cap {
+        key: "ledger.post",
+        kind: Operate,
+    };
+    pub const LEDGER_APPROVE: Cap = Cap {
+        key: "ledger.approve",
+        kind: Review,
+    };
+    pub const PERIOD_CLOSE: Cap = Cap {
+        key: "period.close",
+        kind: Operate,
+    };
+    pub const PERIOD_SIGNOFF: Cap = Cap {
+        key: "period.signoff",
+        kind: Review,
+    };
+    pub const SELF_SERVICE: Cap = Cap {
+        key: "self.service",
+        kind: Operate,
+    };
+
+    pub const ALL: &[Cap] = &[
+        ORG_READ,
+        ORG_TAX_ID_READ,
+        ORG_MANAGE,
+        ACCESS_READ,
+        ACCESS_GRANT,
+        AUDIT_READ,
+        LEDGER_READ,
+        LEDGER_DRAFT,
+        LEDGER_POST,
+        LEDGER_APPROVE,
+        PERIOD_CLOSE,
+        PERIOD_SIGNOFF,
+        SELF_SERVICE,
+    ];
+}
+
+/// The eight built-in roles (design doc "Roles").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Owner,
+    Admin,
+    FinanceController,
+    Accountant,
+    HrManager,
+    LocationManager,
+    Staff,
+    Cpa,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Operate,
+    Oversee,
+}
+
+impl Mode {
+    pub fn key(self) -> &'static str {
+        match self {
+            Mode::Operate => "operate",
+            Mode::Oversee => "oversee",
+        }
+    }
+    pub fn from_key(k: &str) -> Option<Self> {
+        match k {
+            "operate" => Some(Mode::Operate),
+            "oversee" => Some(Mode::Oversee),
+            _ => None,
+        }
+    }
+}
+
+impl Role {
+    pub const ALL: [Role; 8] = [
+        Role::Owner,
+        Role::Admin,
+        Role::FinanceController,
+        Role::Accountant,
+        Role::HrManager,
+        Role::LocationManager,
+        Role::Staff,
+        Role::Cpa,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Role::Owner => "owner",
+            Role::Admin => "admin",
+            Role::FinanceController => "finance_controller",
+            Role::Accountant => "accountant",
+            Role::HrManager => "hr_manager",
+            Role::LocationManager => "location_manager",
+            Role::Staff => "staff",
+            Role::Cpa => "cpa",
+        }
+    }
+
+    pub fn from_key(k: &str) -> Option<Self> {
+        Role::ALL.into_iter().find(|r| r.key() == k)
+    }
+
+    /// Capabilities the role carries. Admins are not bankers: no ledger access.
+    pub fn caps(self) -> &'static [Cap] {
+        use cap::*;
+        match self {
+            Role::Owner => cap::ALL,
+            Role::Admin => &[
+                ORG_READ,
+                ORG_TAX_ID_READ,
+                ORG_MANAGE,
+                ACCESS_READ,
+                ACCESS_GRANT,
+            ],
+            // No tax ids: admin, accountant, owner and CPA only (#67).
+            Role::FinanceController => &[
+                ORG_READ,
+                LEDGER_READ,
+                LEDGER_APPROVE,
+                PERIOD_SIGNOFF,
+                AUDIT_READ,
+            ],
+            Role::Accountant => &[
+                ORG_READ,
+                ORG_TAX_ID_READ,
+                LEDGER_READ,
+                LEDGER_DRAFT,
+                LEDGER_POST,
+                LEDGER_APPROVE,
+                PERIOD_CLOSE,
+            ],
+            Role::HrManager => &[ORG_READ, ACCESS_READ],
+            Role::LocationManager => &[ORG_READ, ACCESS_READ, ACCESS_GRANT],
+            Role::Staff => &[ORG_READ, SELF_SERVICE],
+            Role::Cpa => &[ORG_READ, ORG_TAX_ID_READ, LEDGER_READ, AUDIT_READ],
+        }
+    }
+
+    pub fn has(self, c: Cap) -> bool {
+        self.caps().iter().any(|x| x.key == c.key)
+    }
+
+    /// Roles this role may hand out (with `access.grant`). Owner and Admin grants
+    /// are the owner's alone (design doc "Admin portal"); a location manager adds
+    /// staff at their own location.
+    pub fn may_assign(self, other: Role) -> bool {
+        match self {
+            Role::Owner => true,
+            Role::Admin => !matches!(other, Role::Owner | Role::Admin),
+            Role::LocationManager => other == Role::Staff,
+            _ => false,
+        }
+    }
+
+    /// Modes allowed for the role (design doc "Roles" table).
+    pub fn allows_mode(self, mode: Mode) -> bool {
+        match self {
+            Role::Owner => true,
+            Role::FinanceController | Role::Cpa => mode == Mode::Oversee,
+            _ => mode == Mode::Operate,
+        }
+    }
+}
+
+/// Does a grant of `mode` at `grant_node` give `cap` at `target`, given the
+/// target's ancestors (target first, root last)?
+pub fn mode_covers(mode: Mode, cap: Cap, grant_node: i64, ancestors_of_target: &[i64]) -> bool {
+    let exact = ancestors_of_target.first() == Some(&grant_node);
+    let subtree = ancestors_of_target.contains(&grant_node);
+    match (mode, cap.kind) {
+        (Mode::Operate, Kind::Read | Kind::Review | Kind::Operate) => exact,
+        (Mode::Operate, Kind::Manage) => subtree,
+        (_, Kind::Browse) => subtree,
+        (Mode::Oversee, Kind::Read | Kind::Review) => subtree,
+        (Mode::Oversee, Kind::Operate | Kind::Manage) => false,
+    }
+}
+
+/// The node and its ancestors, nearest first. Empty if the node does not exist.
+pub fn ancestors(conn: &Connection, node_id: i64) -> CoreResult<Vec<i64>> {
+    let mut stmt = conn.prepare_cached(
+        "WITH RECURSIVE up(id, parent_id, depth) AS (
+             SELECT id, parent_id, 0 FROM node WHERE id = ?1
+             UNION ALL
+             SELECT n.id, n.parent_id, up.depth + 1 FROM node n JOIN up ON n.id = up.parent_id
+         )
+         SELECT id FROM up ORDER BY depth",
+    )?;
+    let ids = stmt
+        .query_map([node_id], |r| r.get(0))?
+        .collect::<Result<Vec<i64>, _>>()?;
+    Ok(ids)
+}
+
+/// One grant row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Grant {
+    pub id: i64,
+    pub principal: String,
+    pub role: Role,
+    pub node_id: i64,
+    pub mode: Mode,
+    pub valid_from_ns: u64,
+    pub valid_to_ns: Option<u64>,
+}
+
+fn row_to_grant(r: &rusqlite::Row<'_>) -> rusqlite::Result<Option<Grant>> {
+    let role: String = r.get(2)?;
+    let mode: String = r.get(4)?;
+    let (Some(role), Some(mode)) = (Role::from_key(&role), Mode::from_key(&mode)) else {
+        return Ok(None); // unknown role key from a newer version: grants nothing
+    };
+    Ok(Some(Grant {
+        id: r.get(0)?,
+        principal: r.get(1)?,
+        role,
+        node_id: r.get(3)?,
+        mode,
+        valid_from_ns: r.get::<_, i64>(5)? as u64,
+        valid_to_ns: r.get::<_, Option<i64>>(6)?.map(|v| v as u64),
+    }))
+}
+
+const GRANT_COLUMNS: &str =
+    "id, principal, role, node_id, mode, valid_from_ns, valid_to_ns FROM access_grant";
+
+/// Grants in force for `principal` at `now_ns`: started, not ended, not revoked.
+pub fn active_grants(conn: &Connection, principal: &str, now_ns: u64) -> CoreResult<Vec<Grant>> {
+    let mut stmt = conn.prepare_cached(&format!(
+        "SELECT {GRANT_COLUMNS}
+         WHERE principal = ?1 AND revoked_at_ns IS NULL
+           AND valid_from_ns <= ?2 AND (valid_to_ns IS NULL OR valid_to_ns > ?2)
+         ORDER BY id"
+    ))?;
+    let rows = stmt.query_map((principal, now_ns as i64), row_to_grant)?;
+    let mut out = Vec::new();
+    for g in rows {
+        if let Some(g) = g? {
+            out.push(g);
+        }
+    }
+    Ok(out)
+}
+
+/// The central guard. Returns the grant that allows `cap` at `node_id` for the
+/// caller, or `Denied`. Every public method calls this (or a wrapper) first.
+pub fn authorize(conn: &Connection, ctx: &Ctx, c: Cap, node_id: i64) -> CoreResult<Grant> {
+    if ctx.actor == ANONYMOUS || ctx.actor == audit::SYSTEM_ACTOR {
+        return Err(CoreError::Denied(format!(
+            "{} needs a signed-in user",
+            c.key
+        )));
+    }
+    let anc = ancestors(conn, node_id)?;
+    if anc.is_empty() {
+        return Err(CoreError::Denied(format!("{} at an unknown place", c.key)));
+    }
+    active_grants(conn, &ctx.actor, ctx.now_ns)?
+        .into_iter()
+        .find(|g| g.role.has(c) && mode_covers(g.mode, c, g.node_id, &anc))
+        .ok_or_else(|| CoreError::Denied(format!("{} at node {node_id}", c.key)))
+}
+
+/// True if one of `grants` gives `c` at a node with these ancestors (nearest
+/// first). For lists: load the caller's grants once, then check each row.
+pub fn grants_allow(grants: &[Grant], c: Cap, ancestors_of_target: &[i64]) -> bool {
+    !ancestors_of_target.is_empty()
+        && grants
+            .iter()
+            .any(|g| g.role.has(c) && mode_covers(g.mode, c, g.node_id, ancestors_of_target))
+}
+
+/// True if the caller holds `cap` at `node_id` (no audit; for filtering lists).
+pub fn allows(conn: &Connection, ctx: &Ctx, c: Cap, node_id: i64) -> bool {
+    authorize(conn, ctx, c, node_id).is_ok()
+}
+
+/// Records a denied action. Call it outside the failed transaction so the denial
+/// is kept even though the change was rolled back.
+pub fn audit_denied(conn: &Connection, ctx: &Ctx, action: &str, node_id: Option<i64>) {
+    let mut ev = audit::Event::denied(action);
+    ev.node_id = node_id;
+    // A failure to audit must not hide the denial from the caller.
+    let _ = audit::record(conn, ctx, &ev);
+}
+
+/// Request to give someone a role at a place.
+#[derive(Clone, Debug)]
+pub struct GrantInput {
+    pub principal: String,
+    pub role: Role,
+    pub node_id: i64,
+    pub mode: Mode,
+    pub valid_from_ns: Option<u64>,
+    pub valid_to_ns: Option<u64>,
+}
+
+fn grant_digest(principal: &str, role: Role, node: i64, mode: Mode, to: Option<u64>) -> Vec<u8> {
+    format!("{principal}|{}|{node}|{}|{to:?}", role.key(), mode.key()).into_bytes()
+}
+
+fn node_is_active(conn: &Connection, node_id: i64) -> CoreResult<bool> {
+    let status: Option<String> = conn
+        .query_row("SELECT status FROM node WHERE id = ?1", [node_id], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    Ok(status.as_deref() == Some("active"))
+}
+
+/// Checks that the caller may hand out `role` at `node_id`: holds `access.grant`
+/// there through a role that may assign it (delegation rule, 0003 #6).
+fn check_delegation(conn: &Connection, ctx: &Ctx, role: Role, node_id: i64) -> CoreResult<()> {
+    let anc = ancestors(conn, node_id)?;
+    let ok = active_grants(conn, &ctx.actor, ctx.now_ns)?
+        .into_iter()
+        .any(|g| {
+            g.role.has(cap::ACCESS_GRANT)
+                && g.role.may_assign(role)
+                && mode_covers(g.mode, cap::ACCESS_GRANT, g.node_id, &anc)
+                // A location manager hands out access at their own location only.
+                && (g.role != Role::LocationManager || g.node_id == node_id)
+        });
+    if ok {
+        Ok(())
+    } else {
+        Err(CoreError::Denied(format!(
+            "you cannot give the {} role here",
+            role.key()
+        )))
+    }
+}
+
+/// Gives someone a role at a place. Nobody can grant themselves anything.
+pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64> {
+    authorize(conn, ctx, cap::ACCESS_GRANT, input.node_id)?;
+    if input.principal == ctx.actor {
+        return Err(CoreError::Denied(
+            "you cannot change your own access".into(),
+        ));
+    }
+    check_delegation(conn, ctx, input.role, input.node_id)?;
+    validate_grant(conn, input, ctx.now_ns)?;
+    let from = input.valid_from_ns.unwrap_or(ctx.now_ns);
+    conn.execute(
+        "INSERT INTO access_grant
+             (principal, role, node_id, mode, valid_from_ns, valid_to_ns, created_by, created_at_ns)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        (
+            &input.principal,
+            input.role.key(),
+            input.node_id,
+            input.mode.key(),
+            from as i64,
+            input.valid_to_ns.map(|v| v as i64),
+            &ctx.actor,
+            ctx.now_ns as i64,
+        ),
+    )?;
+    let id = conn.last_insert_rowid();
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("access.grant")
+            .node(input.node_id)
+            .record(&format!("grant:{id}"))
+            .after(&grant_digest(
+                &input.principal,
+                input.role,
+                input.node_id,
+                input.mode,
+                input.valid_to_ns,
+            )),
+    )?;
+    Ok(id)
+}
+
+fn validate_grant(conn: &Connection, input: &GrantInput, now_ns: u64) -> CoreResult<()> {
+    if input.principal.is_empty() || input.principal == ANONYMOUS {
+        return Err(CoreError::Invalid("a signed-in person is required".into()));
+    }
+    if !input.role.allows_mode(input.mode) {
+        return Err(CoreError::Invalid(format!(
+            "the {} role cannot be given in {} mode",
+            input.role.key(),
+            input.mode.key()
+        )));
+    }
+    if input.role == Role::Cpa && input.valid_to_ns.is_none() {
+        return Err(CoreError::Invalid("CPA access needs an end date".into()));
+    }
+    let from = input.valid_from_ns.unwrap_or(now_ns);
+    // Stored as SQLite integers: larger values would wrap and change meaning.
+    if from > i64::MAX as u64 || input.valid_to_ns.is_some_and(|t| t > i64::MAX as u64) {
+        return Err(CoreError::Invalid("that date is out of range".into()));
+    }
+    let kind: Option<String> = conn
+        .query_row(
+            "SELECT kind FROM node WHERE id = ?1",
+            [input.node_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    match (input.role, kind.as_deref()) {
+        (Role::Owner, Some(k)) if k != "organization" => {
+            return Err(CoreError::Invalid(
+                "the owner role is given for the whole organization".into(),
+            ))
+        }
+        (Role::LocationManager, Some(k)) if k != "location" => {
+            return Err(CoreError::Invalid(
+                "a location manager is given at a location".into(),
+            ))
+        }
+        _ => {}
+    }
+    if let Some(to) = input.valid_to_ns {
+        if to <= from || to <= now_ns {
+            return Err(CoreError::Invalid(
+                "the end date must be in the future".into(),
+            ));
+        }
+    }
+    if !node_is_active(conn, input.node_id)? {
+        return Err(CoreError::Invalid(
+            "that place is archived or missing".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Ends a grant now. The caller needs the same right as to give it. The last
+/// owner grant can never be revoked, so the organization always has an owner.
+pub fn revoke(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
+    let g = conn
+        .query_row(
+            &format!("SELECT {GRANT_COLUMNS} WHERE id = ?1 AND revoked_at_ns IS NULL"),
+            [grant_id],
+            row_to_grant,
+        )
+        .optional()?
+        .flatten()
+        .ok_or_else(|| CoreError::NotFound(format!("grant {grant_id}")))?;
+    authorize(conn, ctx, cap::ACCESS_GRANT, g.node_id)?;
+    if g.principal == ctx.actor {
+        return Err(CoreError::Denied(
+            "you cannot change your own access".into(),
+        ));
+    }
+    check_delegation(conn, ctx, g.role, g.node_id)?;
+    if g.role == Role::Owner {
+        // Someone must keep a started, permanent owner grant that can manage
+        // access (operate mode), or the organization could lock itself out when
+        // a temporary owner's grant ends.
+        let keepers: i64 = conn.query_row(
+            "SELECT COUNT(DISTINCT principal) FROM access_grant
+             WHERE role = 'owner' AND mode = 'operate' AND revoked_at_ns IS NULL
+               AND valid_from_ns <= ?1 AND valid_to_ns IS NULL AND id != ?2",
+            (ctx.now_ns as i64, grant_id),
+            |r| r.get(0),
+        )?;
+        if keepers == 0 {
+            return Err(CoreError::Invalid(
+                "the organization must keep an owner".into(),
+            ));
+        }
+    }
+    conn.execute(
+        "UPDATE access_grant SET revoked_at_ns = ?2, revoked_by = ?3 WHERE id = ?1",
+        (grant_id, ctx.now_ns as i64, &ctx.actor),
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("access.revoke")
+            .node(g.node_id)
+            .record(&format!("grant:{grant_id}")),
+    )?;
+    Ok(())
+}
+
+/// Grants in force at or under `node_id`, for people with `access.read` there.
+pub fn list_grants(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreResult<Vec<Grant>> {
+    authorize(conn, ctx, cap::ACCESS_READ, node_id)?;
+    let mut stmt = conn.prepare_cached(&format!(
+        "WITH RECURSIVE sub(id) AS (
+             SELECT ?2
+             UNION ALL
+             SELECT n.id FROM node n JOIN sub ON n.parent_id = sub.id
+         )
+         SELECT {GRANT_COLUMNS}
+         WHERE node_id IN (SELECT id FROM sub)
+           AND revoked_at_ns IS NULL AND valid_from_ns <= ?1
+           AND (valid_to_ns IS NULL OR valid_to_ns > ?1)
+         ORDER BY id"
+    ))?;
+    let rows = stmt.query_map((ctx.now_ns as i64, node_id), row_to_grant)?;
+    let mut out = Vec::new();
+    for g in rows {
+        if let Some(g) = g? {
+            out.push(g);
+        }
+    }
+    Ok(out)
+}
+
+/// Makes `principal` the owner of a new organization: creates the root node and
+/// gives the owner role in oversee and operate mode there. Only works once, while
+/// no owner exists. The canister allows it only for a controller.
+pub fn bootstrap_owner(
+    conn: &Connection,
+    ctx: &Ctx,
+    principal: &str,
+    org_name: &str,
+    time_zone: &str,
+) -> CoreResult<i64> {
+    let has_owner: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM access_grant WHERE role = 'owner' AND revoked_at_ns IS NULL",
+        [],
+        |r| r.get(0),
+    )?;
+    if has_owner > 0 {
+        return Err(CoreError::Invalid(
+            "this organization already has an owner".into(),
+        ));
+    }
+    if principal.is_empty() || principal == ANONYMOUS {
+        return Err(CoreError::Invalid("a signed-in person is required".into()));
+    }
+    let root = match crate::org::root(conn)? {
+        Some(id) => id,
+        None => crate::org::create_root(conn, ctx, org_name, time_zone)?,
+    };
+    for mode in [Mode::Oversee, Mode::Operate] {
+        conn.execute(
+            "INSERT INTO access_grant
+                 (principal, role, node_id, mode, valid_from_ns, created_by, created_at_ns)
+             VALUES (?1, 'owner', ?2, ?3, ?4, ?5, ?4)",
+            (principal, root, mode.key(), ctx.now_ns as i64, &ctx.actor),
+        )?;
+        let id = conn.last_insert_rowid();
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok("access.bootstrap_owner")
+                .node(root)
+                .record(&format!("grant:{id}"))
+                .after(&grant_digest(principal, Role::Owner, root, mode, None)),
+        )?;
+    }
+    Ok(root)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixture::*;
+
+    fn denied<T: std::fmt::Debug>(r: CoreResult<T>) -> bool {
+        matches!(r, Err(CoreError::Denied(_)))
+    }
+
+    #[test]
+    fn staff_cannot_read_another_location() {
+        let s = sample();
+        assert!(authorize(&s.conn, &ctx(STAFF), cap::ORG_READ, s.location_1).is_ok());
+        assert!(denied(authorize(
+            &s.conn,
+            &ctx(STAFF),
+            cap::ORG_READ,
+            s.location_2
+        )));
+        assert!(denied(authorize(
+            &s.conn,
+            &ctx(STAFF),
+            cap::ORG_READ,
+            s.company_a
+        )));
+    }
+
+    #[test]
+    fn oversee_reads_and_reviews_below_but_never_posts() {
+        let s = sample();
+        let c = ctx(CONTROLLER);
+        assert!(authorize(&s.conn, &c, cap::LEDGER_READ, s.location_1).is_ok());
+        assert!(authorize(&s.conn, &c, cap::LEDGER_APPROVE, s.location_2).is_ok());
+        assert!(denied(authorize(
+            &s.conn,
+            &c,
+            cap::LEDGER_POST,
+            s.location_1
+        )));
+        assert!(denied(authorize(
+            &s.conn,
+            &c,
+            cap::LEDGER_POST,
+            s.company_a
+        )));
+        assert!(denied(authorize(
+            &s.conn,
+            &c,
+            cap::LEDGER_READ,
+            s.location_3
+        )));
+    }
+
+    #[test]
+    fn operate_is_exact_node_only() {
+        let s = sample();
+        let a = ctx(ACCOUNTANT);
+        assert!(authorize(&s.conn, &a, cap::LEDGER_POST, s.company_a).is_ok());
+        assert!(denied(authorize(
+            &s.conn,
+            &a,
+            cap::LEDGER_POST,
+            s.location_1
+        )));
+        assert!(denied(authorize(
+            &s.conn,
+            &a,
+            cap::LEDGER_POST,
+            s.company_b
+        )));
+    }
+
+    #[test]
+    fn owner_oversees_everything_but_needs_operate_to_post() {
+        let s = sample();
+        let o = ctx(OWNER);
+        assert!(authorize(&s.conn, &o, cap::LEDGER_READ, s.location_3).is_ok());
+        assert!(authorize(&s.conn, &o, cap::ORG_MANAGE, s.location_3).is_ok());
+        assert!(denied(authorize(
+            &s.conn,
+            &o,
+            cap::LEDGER_POST,
+            s.company_a
+        )));
+    }
+
+    #[test]
+    fn admins_are_not_bankers() {
+        let s = sample();
+        assert!(denied(authorize(
+            &s.conn,
+            &ctx(ADMIN),
+            cap::LEDGER_READ,
+            s.company_a
+        )));
+        assert!(authorize(&s.conn, &ctx(ADMIN), cap::ORG_MANAGE, s.location_2).is_ok());
+    }
+
+    #[test]
+    fn anonymous_system_and_strangers_are_denied() {
+        let s = sample();
+        for who in [ANONYMOUS, audit::SYSTEM_ACTOR, STRANGER] {
+            assert!(
+                denied(authorize(&s.conn, &ctx(who), cap::ORG_READ, s.root)),
+                "{who}"
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_node_is_denied() {
+        let s = sample();
+        assert!(denied(authorize(
+            &s.conn,
+            &ctx(OWNER),
+            cap::ORG_READ,
+            99_999
+        )));
+    }
+
+    #[test]
+    fn expired_and_revoked_grants_stop_on_the_next_call() {
+        let s = sample();
+        let later = Ctx {
+            actor: CPA.into(),
+            now_ns: LATER + 1,
+        };
+        assert!(authorize(&s.conn, &ctx(CPA), cap::LEDGER_READ, s.company_a).is_ok());
+        assert!(denied(authorize(
+            &s.conn,
+            &later,
+            cap::LEDGER_READ,
+            s.company_a
+        )));
+
+        let g = active_grants(&s.conn, STAFF, NOW).unwrap()[0].id;
+        revoke(&s.conn, &ctx(MANAGER), g).unwrap();
+        assert!(denied(authorize(
+            &s.conn,
+            &ctx(STAFF),
+            cap::ORG_READ,
+            s.location_1
+        )));
+    }
+
+    #[test]
+    fn grants_from_the_future_do_not_count_yet() {
+        let s = sample();
+        grant(
+            &s.conn,
+            &ctx(MANAGER),
+            &GrantInput {
+                principal: STRANGER.into(),
+                role: Role::Staff,
+                node_id: s.location_1,
+                mode: Mode::Operate,
+                valid_from_ns: Some(NOW + 10),
+                valid_to_ns: None,
+            },
+        )
+        .unwrap();
+        assert!(denied(authorize(
+            &s.conn,
+            &ctx(STRANGER),
+            cap::ORG_READ,
+            s.location_1
+        )));
+        let then = Ctx {
+            actor: STRANGER.into(),
+            now_ns: NOW + 10,
+        };
+        assert!(authorize(&s.conn, &then, cap::ORG_READ, s.location_1).is_ok());
+    }
+
+    fn try_give(s: &Sample, by: &str, role: Role, node: i64, mode: Mode) -> CoreResult<i64> {
+        grant(
+            &s.conn,
+            &ctx(by),
+            &GrantInput {
+                principal: STRANGER.into(),
+                role,
+                node_id: node,
+                mode,
+                valid_from_ns: None,
+                valid_to_ns: (role == Role::Cpa).then_some(LATER),
+            },
+        )
+    }
+
+    #[test]
+    fn delegation_rules() {
+        let s = sample();
+        // Only the owner hands out Owner and Admin.
+        assert!(denied(try_give(
+            &s,
+            ADMIN,
+            Role::Admin,
+            s.root,
+            Mode::Operate
+        )));
+        assert!(denied(try_give(
+            &s,
+            ADMIN,
+            Role::Owner,
+            s.root,
+            Mode::Oversee
+        )));
+        // A location manager adds staff at their own location only.
+        assert!(try_give(&s, MANAGER, Role::Staff, s.location_1, Mode::Operate).is_ok());
+        assert!(denied(try_give(
+            &s,
+            MANAGER,
+            Role::Staff,
+            s.location_2,
+            Mode::Operate
+        )));
+        assert!(denied(try_give(
+            &s,
+            MANAGER,
+            Role::Accountant,
+            s.location_1,
+            Mode::Operate
+        )));
+        // Roles without access.grant hand out nothing.
+        for who in [ACCOUNTANT, CONTROLLER, HR, STAFF, CPA] {
+            assert!(
+                denied(try_give(&s, who, Role::Staff, s.location_1, Mode::Operate)),
+                "{who}"
+            );
+        }
+    }
+
+    #[test]
+    fn nobody_changes_their_own_access() {
+        let s = sample();
+        let r = grant(
+            &s.conn,
+            &ctx(ADMIN),
+            &GrantInput {
+                principal: ADMIN.into(),
+                role: Role::Accountant,
+                node_id: s.company_a,
+                mode: Mode::Operate,
+                valid_from_ns: None,
+                valid_to_ns: None,
+            },
+        );
+        assert!(denied(r));
+        let own = active_grants(&s.conn, MANAGER, NOW).unwrap()[0].id;
+        assert!(denied(revoke(&s.conn, &ctx(MANAGER), own)));
+    }
+
+    #[test]
+    fn modes_and_end_dates_follow_the_roles_table() {
+        let s = sample();
+        assert!(matches!(
+            try_give(&s, ADMIN, Role::Accountant, s.company_a, Mode::Oversee),
+            Err(CoreError::Invalid(_))
+        ));
+        let no_end = grant(
+            &s.conn,
+            &ctx(ADMIN),
+            &GrantInput {
+                principal: STRANGER.into(),
+                role: Role::Cpa,
+                node_id: s.company_a,
+                mode: Mode::Oversee,
+                valid_from_ns: None,
+                valid_to_ns: None,
+            },
+        );
+        assert!(matches!(no_end, Err(CoreError::Invalid(_))));
+    }
+
+    #[test]
+    fn owners_hand_over_but_never_leave_none() {
+        let s = sample();
+        let o2 = "owner-two";
+        give(&s.conn, OWNER, o2, Role::Owner, s.root, Mode::Operate);
+        // The second owner removes the first; one owner remains.
+        for g in active_grants(&s.conn, OWNER, NOW).unwrap() {
+            revoke(&s.conn, &ctx(o2), g.id).unwrap();
+        }
+        assert!(active_grants(&s.conn, OWNER, NOW).unwrap().is_empty());
+        // The remaining owner can't remove themselves, and nobody else can.
+        let last = active_grants(&s.conn, o2, NOW).unwrap()[0].id;
+        assert!(denied(revoke(&s.conn, &ctx(o2), last)));
+        assert!(denied(revoke(&s.conn, &ctx(ADMIN), last)));
+    }
+
+    #[test]
+    fn bootstrap_works_once() {
+        let s = sample();
+        let r = bootstrap_owner(
+            &s.conn,
+            &Ctx::system(NOW),
+            STRANGER,
+            "Other",
+            "America/Chicago",
+        );
+        assert!(matches!(r, Err(CoreError::Invalid(_))));
+    }
+
+    #[test]
+    fn grants_and_revokes_are_audited() {
+        let s = sample();
+        let before = audit::count(&s.conn).unwrap();
+        let id = try_give(&s, MANAGER, Role::Staff, s.location_1, Mode::Operate).unwrap();
+        revoke(&s.conn, &ctx(MANAGER), id).unwrap();
+        assert_eq!(audit::count(&s.conn).unwrap(), before + 2);
+    }
+
+    #[test]
+    fn list_grants_shows_the_subtree() {
+        let s = sample();
+        let at_l1 = list_grants(&s.conn, &ctx(MANAGER), s.location_1).unwrap();
+        assert!(at_l1.iter().all(|g| g.node_id == s.location_1));
+        assert!(at_l1.iter().any(|g| g.principal == STAFF));
+        assert!(denied(list_grants(&s.conn, &ctx(MANAGER), s.company_a)));
+        assert!(denied(list_grants(&s.conn, &ctx(STAFF), s.location_1)));
+    }
+
+    fn grant_input(role: Role, node: i64, from: Option<u64>, to: Option<u64>) -> GrantInput {
+        GrantInput {
+            principal: STRANGER.into(),
+            role,
+            node_id: node,
+            mode: Mode::Operate,
+            valid_from_ns: from,
+            valid_to_ns: to,
+        }
+    }
+
+    #[test]
+    fn a_temporary_owner_cannot_remove_the_permanent_ones() {
+        let s = sample();
+        let temp = "owner-temp";
+        grant(
+            &s.conn,
+            &ctx(OWNER),
+            &GrantInput {
+                principal: temp.into(),
+                ..grant_input(Role::Owner, s.root, None, Some(LATER))
+            },
+        )
+        .unwrap();
+        let grants = active_grants(&s.conn, OWNER, NOW).unwrap();
+        let operate = grants.iter().find(|g| g.mode == Mode::Operate).unwrap();
+        let r = revoke(&s.conn, &ctx(temp), operate.id);
+        assert!(matches!(r, Err(CoreError::Invalid(_))), "{r:?}");
+    }
+
+    #[test]
+    fn owner_and_manager_roles_fit_their_place() {
+        let s = sample();
+        let o = ctx(OWNER);
+        let at = |role, node| grant(&s.conn, &o, &grant_input(role, node, None, None));
+        assert!(matches!(
+            at(Role::Owner, s.company_a),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            at(Role::LocationManager, s.company_a),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(at(Role::LocationManager, s.location_2).is_ok());
+    }
+
+    #[test]
+    fn a_manager_hands_out_access_only_at_their_location() {
+        let s = sample();
+        assert!(try_give(&s, MANAGER, Role::Staff, s.location_1, Mode::Operate).is_ok());
+        assert!(denied(try_give(
+            &s,
+            MANAGER,
+            Role::Staff,
+            s.location_2,
+            Mode::Operate
+        )));
+        assert!(denied(try_give(
+            &s,
+            MANAGER,
+            Role::Staff,
+            s.company_a,
+            Mode::Operate
+        )));
+    }
+
+    #[test]
+    fn dates_beyond_the_stored_range_are_refused() {
+        let s = sample();
+        let o = ctx(OWNER);
+        let far = 1u64 << 63;
+        for (from, to) in [(Some(far), None), (None, Some(far))] {
+            let r = grant(
+                &s.conn,
+                &o,
+                &grant_input(Role::Staff, s.location_1, from, to),
+            );
+            assert!(matches!(r, Err(CoreError::Invalid(_))), "{r:?}");
+        }
+    }
+
+    #[test]
+    fn scheduled_grants_are_not_listed_until_they_start() {
+        let s = sample();
+        grant(
+            &s.conn,
+            &ctx(OWNER),
+            &grant_input(Role::Staff, s.location_1, Some(LATER), None),
+        )
+        .unwrap();
+        let listed = list_grants(&s.conn, &ctx(OWNER), s.location_1).unwrap();
+        assert!(listed.iter().all(|g| g.principal != STRANGER));
+    }
+}

@@ -14,7 +14,7 @@ Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0
 | Upgrade tests | PocketIC | `tests/integration/tests/canisters.rs` | Rust job | Ready: upgrade to itself, and from the last release once one exists (#36). The organization canister's schema and audit trail survive upgrades and no migration runs twice (#66) |
 | Candid backward compatibility | `candid_parser` | same | Rust job | Ready: each `.did` checked against `main` (on PRs) and the last release; names the broken method |
 | Instruction benchmarks, 3-year dataset | canbench or PocketIC counters | | | Missing: #38, before the first ledger PR |
-| Authorization matrix | Rust tests | | | Missing: #39, with the first guarded method |
+| Authorization matrix | Rust tests | `canisters/organization/core/src/matrix.rs` (every role × capability × place, expected table written by hand); `guard` tests in the canister (every Candid method declared and wrapped); PocketIC `tests/organization_access.rs` | Rust job | Ready (#39). Add each new capability to the table and each new method to `guard::METHODS` |
 | Frontend unit and component tests | Vitest, Testing Library, jsdom | `frontend/src/*.test.tsx` | Frontend job | Ready |
 | Frontend lint, coverage, bundle size | ESLint, Prettier, coverage | | | Missing: #52 |
 | End-to-end browser tests, accessibility | Playwright, axe | | | Missing: #51, with the first sign-in screen |

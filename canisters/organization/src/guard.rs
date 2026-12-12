@@ -1,0 +1,149 @@
+//! How every public method reaches the domain core.
+//!
+//! Each `#[query]` or `#[update]` in `lib.rs` goes through exactly one of these
+//! wrappers, named after the method. The core's functions call the central guard
+//! (`bos_core::access::authorize`) before touching data, deny by default. The
+//! wrappers add the caller and time, run updates in one transaction, and record
+//! denied updates in the audit trail. Tests check that every method in the Candid
+//! file is listed in [`METHODS`] and uses a wrapper (see `tests` in lib.rs).
+//!
+//! `inspect_message` is a cost filter only: it runs on one replica and never for
+//! queries, so it is not a security check (pre-production review P8).
+
+use crate::api::{ApiError, ApiResult};
+use crate::db;
+use bos_core::{access, rusqlite::Connection, CoreResult, Ctx};
+
+/// How a method is protected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    /// Anyone, no data: liveness only.
+    Public,
+    /// Canister controllers only (setup before any owner exists).
+    Controller,
+    /// Any signed-in caller; returns only the caller's own data.
+    SignedIn,
+    /// The core checks a capability at a place (central guard).
+    Guarded,
+}
+
+/// Every public method and its protection. Must match the Candid file.
+pub const METHODS: &[(&str, Access)] = &[
+    ("health", Access::Public),
+    ("bootstrap_owner", Access::Controller),
+    ("whoami", Access::SignedIn),
+    ("list_nodes", Access::Guarded),
+    ("create_legal_entity", Access::Guarded),
+    ("create_unit", Access::Guarded),
+    ("update_node", Access::Guarded),
+    ("archive_node", Access::Guarded),
+    ("restore_node", Access::Guarded),
+    ("grant_access", Access::Guarded),
+    ("revoke_access", Access::Guarded),
+    ("list_grants", Access::Guarded),
+];
+
+pub fn access_of(method: &str) -> Option<Access> {
+    METHODS.iter().find(|(m, _)| *m == method).map(|(_, a)| *a)
+}
+
+/// The caller and the time.
+pub fn ctx() -> Ctx {
+    #[cfg(target_arch = "wasm32")]
+    {
+        Ctx {
+            actor: ic_cdk::api::msg_caller().to_text(),
+            now_ns: ic_cdk::api::time(),
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Ctx {
+            actor: access::ANONYMOUS.to_string(),
+            now_ns: 0,
+        }
+    }
+}
+
+fn reject_anonymous(method: &str, ctx: &Ctx) -> ApiResult<()> {
+    if ctx.actor == access::ANONYMOUS {
+        return Err(ApiError::Denied(format!("{method} needs a signed-in user")));
+    }
+    Ok(())
+}
+
+/// A guarded change: one transaction; a denial is rolled back, then audited.
+pub fn update<R>(
+    method: &str,
+    node: Option<i64>,
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::Guarded), "{method}");
+    let ctx = ctx();
+    reject_anonymous(method, &ctx)?;
+    db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
+        Ok(r) => Ok(r),
+        Err(e @ bos_core::CoreError::Denied(_)) => {
+            access::audit_denied(c, &ctx, method, node);
+            Err(e.into())
+        }
+        Err(e) => Err(e.into()),
+    })
+}
+
+/// A guarded read. Queries can't store anything, so denied reads are refused but
+/// not audited; reads that must be logged (contact details, salaries) are updates.
+pub fn query<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::Guarded), "{method}");
+    let ctx = ctx();
+    reject_anonymous(method, &ctx)?;
+    db::with_conn(|c| f(c, &ctx).map_err(Into::into))
+}
+
+/// A read of the caller's own data.
+pub fn signed_in<R>(
+    method: &str,
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::SignedIn), "{method}");
+    let ctx = ctx();
+    reject_anonymous(method, &ctx)?;
+    db::with_conn(|c| f(c, &ctx).map_err(Into::into))
+}
+
+/// A change only canister controllers may make.
+pub fn controller<R>(
+    method: &str,
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::Controller), "{method}");
+    let ctx = ctx();
+    #[cfg(target_arch = "wasm32")]
+    if !ic_cdk::api::is_controller(&ic_cdk::api::msg_caller()) {
+        // inspect_message doesn't run for calls from other canisters, so this
+        // can be reached: record it like any denied change.
+        db::with_conn(|c| access::audit_denied(c, &ctx, method, None));
+        return Err(ApiError::Denied(format!(
+            "{method} is for canister controllers"
+        )));
+    }
+    db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
+}
+
+/// Cost filter for update calls (not a security check): drop calls from the
+/// anonymous principal and from principals with no grant before they cost cycles.
+pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, now_ns: u64) -> bool {
+    match access_of(method) {
+        None => false,
+        Some(Access::Public) => true,
+        Some(Access::Controller) => caller_is_controller,
+        Some(Access::SignedIn | Access::Guarded) => {
+            caller != access::ANONYMOUS
+                && db::with_conn(|c| {
+                    access::active_grants(c, caller, now_ns)
+                        .map(|g| !g.is_empty())
+                        .unwrap_or(false)
+                })
+        }
+    }
+}

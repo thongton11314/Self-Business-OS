@@ -9,7 +9,11 @@ use crate::{audit, CoreResult, Ctx};
 use rusqlite::Connection;
 
 /// Every migration, in order. The number is the schema version it produces.
-pub const MIGRATIONS: &[(u32, &str)] = &[(1, include_str!("migrations/0001_audit.sql"))];
+pub const MIGRATIONS: &[(u32, &str)] = &[
+    (1, include_str!("migrations/0001_audit.sql")),
+    (2, include_str!("migrations/0002_organization.sql")),
+    (3, include_str!("migrations/0003_access.sql")),
+];
 
 /// Latest schema version this code knows.
 pub fn latest() -> u32 {
