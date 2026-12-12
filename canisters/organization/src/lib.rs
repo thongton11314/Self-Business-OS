@@ -11,6 +11,7 @@ pub mod guard;
 
 use api::*;
 use bos_core::access::{self, GrantInput};
+use bos_core::ledger::{self, AccountInput, JournalInput};
 use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 
 /// Name reported by `health`, used by smoke tests after each deploy.
@@ -257,6 +258,189 @@ fn list_grants(node_id: u64) -> ApiResult<Vec<GrantView>> {
             .into_iter()
             .map(Into::into)
             .collect())
+    })
+}
+
+/// A company's chart of accounts.
+#[ic_cdk::query]
+fn list_accounts(legal_entity_id: u64) -> ApiResult<Vec<AccountView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_accounts", |c, ctx| {
+        Ok(ledger::list_accounts(c, ctx, entity)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds an account to a company's chart.
+#[ic_cdk::update]
+fn create_account(input: NewAccount) -> ApiResult<u64> {
+    let entity = id(input.legal_entity_id)?;
+    guard::update("create_account", Some(entity), |c, ctx| {
+        ledger::create_account(
+            c,
+            ctx,
+            &AccountInput {
+                legal_entity_id: entity,
+                code: input.code,
+                name: input.name,
+                account_type: input.account_type.into(),
+            },
+        )
+        .map(|id| id as u64)
+    })
+}
+
+/// Archives an account: no new lines; history and balances stay.
+#[ic_cdk::update]
+fn archive_account(account_id: u64) -> ApiResult<()> {
+    let account = id(account_id)?;
+    guard::update("archive_account", None, |c, ctx| {
+        ledger::set_account_archived(c, ctx, account, true)
+    })
+}
+
+/// Restores an archived account.
+#[ic_cdk::update]
+fn restore_account(account_id: u64) -> ApiResult<()> {
+    let account = id(account_id)?;
+    guard::update("restore_account", None, |c, ctx| {
+        ledger::set_account_archived(c, ctx, account, false)
+    })
+}
+
+/// Creates a journal entry, as a draft or submitted for approval.
+#[ic_cdk::update]
+fn create_journal(input: NewJournal) -> ApiResult<u64> {
+    let entity = id(input.legal_entity_id)?;
+    let lines = input
+        .lines
+        .into_iter()
+        .map(line_in)
+        .collect::<Result<Vec<_>, _>>()?;
+    guard::update("create_journal", Some(entity), |c, ctx| {
+        ledger::create_journal(
+            c,
+            ctx,
+            &JournalInput {
+                legal_entity_id: entity,
+                entry_date: input.entry_date,
+                memo: input.memo,
+                lines,
+                submit: input.submit,
+            },
+        )
+        .map(|id| id as u64)
+    })
+}
+
+/// Submits your draft journal for approval.
+#[ic_cdk::update]
+fn submit_journal(journal_id: u64) -> ApiResult<()> {
+    let journal = id(journal_id)?;
+    guard::update("submit_journal", None, |c, ctx| {
+        ledger::submit_journal(c, ctx, journal)
+    })
+}
+
+/// A journal read through consensus, for approval cards: the amount shown is
+/// verified (decision 0003 #13). Pass its total to approve_journal.
+#[ic_cdk::update]
+fn journal_for_review(journal_id: u64) -> ApiResult<JournalView> {
+    let journal = id(journal_id)?;
+    guard::update("journal_for_review", None, |c, ctx| {
+        ledger::get_journal(c, ctx, journal).map(Into::into)
+    })
+}
+
+/// Approves a journal you didn't make, if its total is still the one you saw.
+/// Within your limit it posts; over it, it goes to the next level.
+#[ic_cdk::update]
+fn approve_journal(
+    journal_id: u64,
+    expected_total_cents: u64,
+    note: String,
+) -> ApiResult<Approval> {
+    let journal = id(journal_id)?;
+    let expected = i64::try_from(expected_total_cents)
+        .map_err(|_| ApiError::Invalid("amount too large".into()))?;
+    guard::update("approve_journal", None, |c, ctx| {
+        ledger::approve_journal_checked(c, ctx, journal, Some(expected), &note).map(|o| match o {
+            ledger::ApprovalOutcome::Posted => Approval::Posted,
+            ledger::ApprovalOutcome::Escalated => Approval::Escalated,
+        })
+    })
+}
+
+/// Sends a journal back to its maker with a note.
+#[ic_cdk::update]
+fn reject_journal(journal_id: u64, note: String) -> ApiResult<()> {
+    let journal = id(journal_id)?;
+    guard::update("reject_journal", None, |c, ctx| {
+        ledger::reject_journal(c, ctx, journal, &note)
+    })
+}
+
+/// Starts a reversal of a posted journal; it posts through normal approval.
+#[ic_cdk::update]
+fn reverse_journal(journal_id: u64, entry_date: String, memo: String) -> ApiResult<u64> {
+    let journal = id(journal_id)?;
+    guard::update("reverse_journal", None, |c, ctx| {
+        ledger::reverse_journal(c, ctx, journal, &entry_date, &memo).map(|id| id as u64)
+    })
+}
+
+/// One journal with its lines.
+#[ic_cdk::query]
+fn get_journal(journal_id: u64) -> ApiResult<JournalView> {
+    let journal = id(journal_id)?;
+    guard::query("get_journal", |c, ctx| {
+        ledger::get_journal(c, ctx, journal).map(Into::into)
+    })
+}
+
+/// A company's journals, newest first. Pass the last id you saw to get the next page.
+#[ic_cdk::query]
+fn list_journals(
+    legal_entity_id: u64,
+    status: Option<JournalStatus>,
+    before_id: Option<u64>,
+    limit: u32,
+) -> ApiResult<Vec<JournalView>> {
+    let entity = id(legal_entity_id)?;
+    let before = before_id.map(id).transpose()?;
+    guard::query("list_journals", |c, ctx| {
+        Ok(
+            ledger::list_journals(c, ctx, entity, status.map(Into::into), before, limit)?
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+        )
+    })
+}
+
+/// Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
+#[ic_cdk::query]
+fn trial_balance(
+    legal_entity_id: u64,
+    unit_id: Option<u64>,
+    from_period: u32,
+    to_period: u32,
+) -> ApiResult<Vec<TrialBalanceRow>> {
+    let entity = id(legal_entity_id)?;
+    let unit = unit_id.map(id).transpose()?;
+    guard::query("trial_balance", |c, ctx| {
+        Ok(
+            ledger::trial_balance(c, ctx, entity, unit, from_period, to_period)?
+                .into_iter()
+                .map(|r| TrialBalanceRow {
+                    account_id: r.account_id as u64,
+                    debit_cents: r.debit_cents as u64,
+                    credit_cents: r.credit_cents as u64,
+                })
+                .collect(),
+        )
     })
 }
 

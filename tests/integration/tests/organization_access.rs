@@ -5,37 +5,8 @@ use candid::{decode_one, encode_args, CandidType, Principal};
 use integration_tests::*;
 use organization::api::*;
 use pocket_ic::PocketIc;
-use serde::de::DeserializeOwned;
 
-fn user(name: &str) -> Principal {
-    Principal::self_authenticating(format!("business-os-test-user-{name}").as_bytes())
-}
-
-fn update<R: DeserializeOwned + CandidType>(
-    pic: &PocketIc,
-    id: Principal,
-    caller: Principal,
-    method: &str,
-    args: impl candid::utils::ArgumentEncoder,
-) -> R {
-    let bytes = pic
-        .update_call(id, caller, method, encode_args(args).unwrap())
-        .unwrap_or_else(|e| panic!("{method} rejected: {e:?}"));
-    decode_one(&bytes).unwrap_or_else(|e| panic!("decode {method}: {e}"))
-}
-
-fn query<R: DeserializeOwned + CandidType>(
-    pic: &PocketIc,
-    id: Principal,
-    caller: Principal,
-    method: &str,
-    args: impl candid::utils::ArgumentEncoder,
-) -> R {
-    let bytes = pic
-        .query_call(id, caller, method, encode_args(args).unwrap())
-        .unwrap_or_else(|e| panic!("{method} rejected: {e:?}"));
-    decode_one(&bytes).unwrap_or_else(|e| panic!("decode {method}: {e}"))
-}
+use integration_tests::{call_query as query, call_update as update};
 
 #[derive(CandidType, serde::Deserialize)]
 struct Storage {

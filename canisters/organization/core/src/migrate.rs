@@ -13,6 +13,7 @@ pub const MIGRATIONS: &[(u32, &str)] = &[
     (1, include_str!("migrations/0001_audit.sql")),
     (2, include_str!("migrations/0002_organization.sql")),
     (3, include_str!("migrations/0003_access.sql")),
+    (4, include_str!("migrations/0004_ledger.sql")),
 ];
 
 /// Latest schema version this code knows.

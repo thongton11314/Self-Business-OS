@@ -41,6 +41,19 @@ pub const METHODS: &[(&str, Access)] = &[
     ("grant_access", Access::Guarded),
     ("revoke_access", Access::Guarded),
     ("list_grants", Access::Guarded),
+    ("list_accounts", Access::Guarded),
+    ("create_account", Access::Guarded),
+    ("archive_account", Access::Guarded),
+    ("restore_account", Access::Guarded),
+    ("create_journal", Access::Guarded),
+    ("submit_journal", Access::Guarded),
+    ("journal_for_review", Access::Guarded),
+    ("approve_journal", Access::Guarded),
+    ("reject_journal", Access::Guarded),
+    ("reverse_journal", Access::Guarded),
+    ("get_journal", Access::Guarded),
+    ("list_journals", Access::Guarded),
+    ("trial_balance", Access::Guarded),
 ];
 
 pub fn access_of(method: &str) -> Option<Access> {
