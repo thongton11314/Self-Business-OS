@@ -18,7 +18,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0012](0012-classic-project-token.md) | Board token is a classic token with only the project scope | 2026-12-12 | Accepted |
 | [0013](0013-owner-insights-and-growth.md) | Owner insights and growth tools: trends, run rate, ROI, loyalty, loans | 2026-12-12 | Accepted (loyalty row and customer parts of the release split superseded by 0014) |
 | [0014](0014-b2c-customers.md) | Customers are mostly people: Square point of sale, booking, rewards, privacy | 2026-12-12 | Accepted |
-| [0015](0015-ai-assistant.md) | AI assistant: ask, open the screen, draft; manual stays complete | 2026-12-12 | Accepted |
+| [0015](0015-ai-assistant.md) | AI assistant: ask, open the screen, draft; manual stays complete | 2026-12-12 | Accepted (schedule-change drafts moved to Release 2 by 0016) |
 | [0016](0016-design-review-answers.md) | Design review answers: role menus, win-back offers in R2, shifts in R2, sales tax report in R1, no auto-approval | 2026-12-12 | Accepted |
 
 ## Adding or changing a decision

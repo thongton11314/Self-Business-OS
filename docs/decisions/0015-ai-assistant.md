@@ -1,6 +1,6 @@
 # 0015. AI assistant: ask, open the screen, draft; manual stays complete
 
-- Status: Accepted
+- Status: Accepted (schedule-change drafts wait for shift schedules in Release 2, per [0016](0016-design-review-answers.md))
 - Approved: 2026-12-12 by the owner, on decision cards in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSd3tPvYTC1BSdZhS26jRmcrp) (owner access only), for issue #27. Amends [0003](0003-security-by-design.md) (a new outside service and its controls) and [0004](0004-functionality-and-releases.md) (a new module).
 
 ## Decision
