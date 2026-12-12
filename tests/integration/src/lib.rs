@@ -4,7 +4,7 @@
 //! Wasm first, then run them:
 //!
 //! ```sh
-//! cargo build --workspace --exclude organization --target wasm32-unknown-unknown --release --locked
+//! cargo build --workspace --exclude organization --exclude bos-core --exclude integration-tests --target wasm32-unknown-unknown --release --locked
 //! scripts/build-organization.sh     # SQLite canister: wasm32-wasip1 plus wasi2ic
 //! cargo test -p integration-tests --locked
 //! ```
@@ -62,7 +62,7 @@ pub fn built_wasm(name: &str) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|e| {
         panic!(
             "cannot read {} ({e}). Build the Wasm first: \
-             cargo build --workspace --exclude organization --target wasm32-unknown-unknown --release --locked \
+             cargo build --workspace --exclude organization --exclude bos-core --exclude integration-tests --target wasm32-unknown-unknown --release --locked \
              && scripts/build-organization.sh",
             path.display()
         )
@@ -132,4 +132,37 @@ pub fn health_raw(pic: &PocketIc, id: Principal) -> Vec<u8> {
 /// A stable, made-up controller principal for tests.
 pub fn test_controller() -> Principal {
     Principal::self_authenticating(b"business-os-integration-test-controller")
+}
+
+/// A stable test identity (self-authenticating, so not anonymous).
+pub fn user(name: &str) -> Principal {
+    Principal::self_authenticating(format!("business-os-test-user-{name}").as_bytes())
+}
+
+/// Calls an update method and decodes its single reply; panics on a reject.
+pub fn call_update<R: serde::de::DeserializeOwned + CandidType>(
+    pic: &PocketIc,
+    id: Principal,
+    caller: Principal,
+    method: &str,
+    args: impl candid::utils::ArgumentEncoder,
+) -> R {
+    let bytes = pic
+        .update_call(id, caller, method, encode_args(args).unwrap())
+        .unwrap_or_else(|e| panic!("{method} rejected: {e:?}"));
+    decode_one(&bytes).unwrap_or_else(|e| panic!("decode {method}: {e}"))
+}
+
+/// Calls a query method and decodes its single reply; panics on a reject.
+pub fn call_query<R: serde::de::DeserializeOwned + CandidType>(
+    pic: &PocketIc,
+    id: Principal,
+    caller: Principal,
+    method: &str,
+    args: impl candid::utils::ArgumentEncoder,
+) -> R {
+    let bytes = pic
+        .query_call(id, caller, method, encode_args(args).unwrap())
+        .unwrap_or_else(|e| panic!("{method} rejected: {e:?}"));
+    decode_one(&bytes).unwrap_or_else(|e| panic!("decode {method}: {e}"))
 }

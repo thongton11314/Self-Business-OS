@@ -13,7 +13,18 @@ pub const MIGRATIONS: &[(u32, &str)] = &[
     (1, include_str!("migrations/0001_audit.sql")),
     (2, include_str!("migrations/0002_organization.sql")),
     (3, include_str!("migrations/0003_access.sql")),
+    (4, include_str!("migrations/0004_ledger.sql")),
 ];
+
+/// Data steps that need Rust, run right after a migration's SQL in the same
+/// transaction.
+fn after(tx: &Connection, ctx: &Ctx, version: u32) -> CoreResult<()> {
+    if version == 4 {
+        // Companies created before the ledger get the template chart.
+        crate::ledger::seed_missing_charts(tx, ctx)?;
+    }
+    Ok(())
+}
 
 /// Latest schema version this code knows.
 pub fn latest() -> u32 {
@@ -54,6 +65,7 @@ fn run_list(conn: &mut Connection, ctx: &Ctx, list: &[(u32, &str)]) -> CoreResul
     for (version, sql) in list.iter().filter(|(v, _)| *v > from) {
         crate::with_tx(conn, |tx| {
             tx.execute_batch(sql)?;
+            after(tx, ctx, *version)?;
             tx.execute(
                 "INSERT INTO schema_migration (version, applied_at_ns) VALUES (?1, ?2)",
                 (version, ctx.now_ns as i64),

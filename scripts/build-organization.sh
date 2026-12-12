@@ -5,6 +5,9 @@
 #
 #   scripts/build-organization.sh [OUTPUT.wasm]
 #
+# ORGANIZATION_FEATURES=bench builds the benchmark variant (CI only; set
+# CARGO_TARGET_DIR too so it doesn't replace the normal build).
+#
 # Needs: scripts/install-wasi-sdk.sh (WASI_SDK_PATH, default /opt/wasi-sdk) and
 # `cargo install wasi2ic --version 0.2.16 --locked`. Without OUTPUT the module is
 # left at target/wasm32-wasip1/release/organization_ic.wasm (used by the PocketIC tests).
@@ -20,7 +23,9 @@ export CC_wasm32_wasip1="$WASI_SDK_PATH/bin/clang"
 export AR_wasm32_wasip1="$WASI_SDK_PATH/bin/llvm-ar"
 export CFLAGS_wasm32_wasip1="--sysroot=$WASI_SDK_PATH/share/wasi-sysroot"
 
-cargo build -p organization --target wasm32-wasip1 --release --locked
+features=()
+[[ -n "${ORGANIZATION_FEATURES:-}" ]] && features=(--features "$ORGANIZATION_FEATURES")
+cargo build -p organization --target wasm32-wasip1 --release --locked "${features[@]}"
 
 target_dir="$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')"
 out_dir="$target_dir/wasm32-wasip1/release"

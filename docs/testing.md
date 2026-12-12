@@ -13,7 +13,7 @@ Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0
 | Canister integration tests | PocketIC (`pocket-ic` crate) | `tests/integration` | Rust job | Ready: install and `health` for every backend canister; the organization canister's SQLite database survives upgrades |
 | Upgrade tests | PocketIC | `tests/integration/tests/canisters.rs` | Rust job | Ready: upgrade to itself, and from the last release once one exists (#36). The organization canister's schema and audit trail survive upgrades and no migration runs twice (#66) |
 | Candid backward compatibility | `candid_parser` | same | Rust job | Ready: each `.did` checked against `main` (on PRs) and the last release; names the broken method |
-| Instruction benchmarks, 3-year dataset | canbench or PocketIC counters | | | Missing: #38, before the first ledger PR |
+| Instruction benchmarks, 3-year dataset | PocketIC plus the canister's instruction counter (`bench` feature, never released) | `canisters/organization/core/src/bench.rs` (dataset and scenarios), `tests/integration/tests/benchmarks.rs`, baseline `benchmarks/organization.md` | Benchmarks job | Ready (#38): fails over budget (screens 1B, writes 4B), and fails if the canary scan of journal lines stays under 1B. Add a scenario for each new screen or write |
 | Authorization matrix | Rust tests | `canisters/organization/core/src/matrix.rs` (every role × capability × place, expected table written by hand); `guard` tests in the canister (every Candid method declared and wrapped); PocketIC `tests/organization_access.rs` | Rust job | Ready (#39). Add each new capability to the table and each new method to `guard::METHODS` |
 | Frontend unit and component tests | Vitest, Testing Library, jsdom | `frontend/src/*.test.tsx` | Frontend job | Ready |
 | Frontend lint, coverage, bundle size | ESLint, Prettier, coverage | | | Missing: #52 |
@@ -26,7 +26,7 @@ Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0
 
 ```sh
 cargo test --workspace --exclude integration-tests
-cargo build --workspace --exclude organization --exclude integration-tests --target wasm32-unknown-unknown --release --locked
+cargo build --workspace --exclude organization --exclude bos-core --exclude integration-tests --target wasm32-unknown-unknown --release --locked
 scripts/install-wasi-sdk.sh ~/.cache/wasi-sdk && cargo install wasi2ic --version 0.2.16 --locked   # once
 WASI_SDK_PATH=~/.cache/wasi-sdk scripts/build-organization.sh   # SQLite canister: wasm32-wasip1 plus wasi2ic
 cargo test -p integration-tests --locked     # downloads the PocketIC server on first run
@@ -51,3 +51,15 @@ Branch protection requires Rust, Frontend, Security and Metadata, with linear hi
 ## Schema migrations
 
 The organization canister's tables are created by numbered migrations in `canisters/organization/core/src/migrations/`, applied in `init` and `post_upgrade` (`bos_core::migrate`). Never edit or reorder a released migration; add the next number. Each migration must stay far below the 300B-instruction upgrade limit; big data rewrites run as timer jobs. A failed migration traps, and ICP keeps the old code and data.
+
+## Benchmarks
+
+`bos_core::bench` builds a synthetic organization the size of year three (10 locations, 100 staff, 100,000 journals with 300,000 lines, 2,000,000 audit events) from a fixed seed, in steps that each fit one update call. The canister's `bench` feature (CI only; the Candid file and release builds don't have it) seeds it and measures each scenario with `performance_counter`. Counts are deterministic, so a change in the table is a real change.
+
+```sh
+CARGO_TARGET_DIR=target/bench ORGANIZATION_FEATURES=bench scripts/build-organization.sh
+cargo test -p integration-tests --test benchmarks --release -- --ignored --nocapture
+UPDATE_BENCHMARKS=1 cargo test ...   # same command; rewrites benchmarks/organization.md
+```
+
+Each scenario runs inside an update transaction, so the numbers include a fixed cost of about 0.1B instructions per call (see the `noop` row); real query calls cost less. Timer-step budgets (20B) get scenarios when the first timer job lands. Visits are not in the dataset yet; they join when the visits table does.

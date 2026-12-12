@@ -311,3 +311,236 @@ pub struct NodeChanges {
 pub fn id(v: u64) -> Result<i64, ApiError> {
     i64::try_from(v).map_err(|_| ApiError::NotFound(format!("id {v}")))
 }
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccountTypeKey {
+    Asset,
+    Liability,
+    Equity,
+    Revenue,
+    Expense,
+}
+
+impl From<AccountTypeKey> for bos_core::ledger::AccountType {
+    fn from(k: AccountTypeKey) -> Self {
+        use bos_core::ledger::AccountType as T;
+        match k {
+            AccountTypeKey::Asset => T::Asset,
+            AccountTypeKey::Liability => T::Liability,
+            AccountTypeKey::Equity => T::Equity,
+            AccountTypeKey::Revenue => T::Revenue,
+            AccountTypeKey::Expense => T::Expense,
+        }
+    }
+}
+
+impl From<bos_core::ledger::AccountType> for AccountTypeKey {
+    fn from(k: bos_core::ledger::AccountType) -> Self {
+        use bos_core::ledger::AccountType as T;
+        match k {
+            T::Asset => AccountTypeKey::Asset,
+            T::Liability => AccountTypeKey::Liability,
+            T::Equity => AccountTypeKey::Equity,
+            T::Revenue => AccountTypeKey::Revenue,
+            T::Expense => AccountTypeKey::Expense,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct AccountView {
+    pub id: u64,
+    pub legal_entity_id: u64,
+    pub code: String,
+    pub name: String,
+    pub account_type: AccountTypeKey,
+    pub archived: bool,
+}
+
+impl From<bos_core::ledger::Account> for AccountView {
+    fn from(a: bos_core::ledger::Account) -> Self {
+        AccountView {
+            id: a.id as u64,
+            legal_entity_id: a.legal_entity_id as u64,
+            code: a.code,
+            name: a.name,
+            account_type: a.account_type.into(),
+            archived: a.archived,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug)]
+pub struct NewAccount {
+    pub legal_entity_id: u64,
+    pub code: String,
+    pub name: String,
+    pub account_type: AccountTypeKey,
+}
+
+/// One journal line. Amounts are whole cents; a line has a debit or a credit.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JournalLine {
+    pub account_id: u64,
+    /// The location or office the line belongs to.
+    pub unit_id: u64,
+    pub debit_cents: u64,
+    pub credit_cents: u64,
+    pub memo: String,
+    pub business_line_id: Option<u64>,
+    pub program_id: Option<u64>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug)]
+pub struct NewJournal {
+    pub legal_entity_id: u64,
+    /// YYYY-MM-DD.
+    pub entry_date: String,
+    pub memo: String,
+    pub lines: Vec<JournalLine>,
+    /// Submit for approval now; otherwise it stays a draft.
+    pub submit: bool,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JournalStatus {
+    Draft,
+    Submitted,
+    /// Over the last approver's limit; waits for a higher level.
+    Escalated,
+    Posted,
+    /// Sent back with a note.
+    Rejected,
+}
+
+impl From<bos_core::ledger::Status> for JournalStatus {
+    fn from(s: bos_core::ledger::Status) -> Self {
+        use bos_core::ledger::Status as S;
+        match s {
+            S::Draft => JournalStatus::Draft,
+            S::Submitted => JournalStatus::Submitted,
+            S::Escalated => JournalStatus::Escalated,
+            S::Posted => JournalStatus::Posted,
+            S::Rejected => JournalStatus::Rejected,
+        }
+    }
+}
+
+impl From<JournalStatus> for bos_core::ledger::Status {
+    fn from(s: JournalStatus) -> Self {
+        use bos_core::ledger::Status as S;
+        match s {
+            JournalStatus::Draft => S::Draft,
+            JournalStatus::Submitted => S::Submitted,
+            JournalStatus::Escalated => S::Escalated,
+            JournalStatus::Posted => S::Posted,
+            JournalStatus::Rejected => S::Rejected,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JournalView {
+    pub id: u64,
+    pub legal_entity_id: u64,
+    pub entry_date: String,
+    pub period: u32,
+    pub memo: String,
+    pub status: JournalStatus,
+    pub total_cents: u64,
+    pub created_by: Principal,
+    pub reverses_journal_id: Option<u64>,
+    pub reversed_by_journal_id: Option<u64>,
+    pub lines: Vec<JournalLine>,
+    /// Approvals, escalations and send-backs with their notes, oldest first.
+    pub reviews: Vec<JournalReview>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReviewDecision {
+    Approved,
+    Escalated,
+    /// Sent back to the maker; the note says why.
+    Rejected,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JournalReview {
+    pub reviewer: Principal,
+    pub decision: ReviewDecision,
+    pub note: String,
+    pub at_ns: u64,
+}
+
+impl From<bos_core::ledger::Journal> for JournalView {
+    fn from(j: bos_core::ledger::Journal) -> Self {
+        JournalView {
+            id: j.id as u64,
+            legal_entity_id: j.legal_entity_id as u64,
+            entry_date: j.entry_date,
+            period: j.period,
+            memo: j.memo,
+            status: j.status.into(),
+            total_cents: j.total_cents as u64,
+            created_by: Principal::from_text(&j.created_by).unwrap_or(Principal::anonymous()),
+            reverses_journal_id: j.reverses_journal_id.map(|v| v as u64),
+            reversed_by_journal_id: j.reversed_by_journal_id.map(|v| v as u64),
+            reviews: j
+                .reviews
+                .into_iter()
+                .map(|r| JournalReview {
+                    reviewer: Principal::from_text(&r.reviewer).unwrap_or(Principal::anonymous()),
+                    decision: match r.decision.as_str() {
+                        "approved" => ReviewDecision::Approved,
+                        "escalated" => ReviewDecision::Escalated,
+                        _ => ReviewDecision::Rejected,
+                    },
+                    note: r.note,
+                    at_ns: r.at_ns,
+                })
+                .collect(),
+            lines: j
+                .lines
+                .into_iter()
+                .map(|l| JournalLine {
+                    account_id: l.account_id as u64,
+                    unit_id: l.unit_id as u64,
+                    debit_cents: l.debit_cents as u64,
+                    credit_cents: l.credit_cents as u64,
+                    memo: l.memo,
+                    business_line_id: l.business_line_id.map(|v| v as u64),
+                    program_id: l.program_id.map(|v| v as u64),
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Approval {
+    /// Within your limit: posted.
+    Posted,
+    /// Over your limit: sent to the next level.
+    Escalated,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrialBalanceRow {
+    pub account_id: u64,
+    pub debit_cents: u64,
+    pub credit_cents: u64,
+}
+
+/// Converts a line from Candid, rejecting amounts SQLite can't hold.
+pub fn line_in(l: JournalLine) -> Result<bos_core::ledger::LineInput, ApiError> {
+    let cents = |v: u64| i64::try_from(v).map_err(|_| ApiError::Invalid("amount too large".into()));
+    Ok(bos_core::ledger::LineInput {
+        account_id: id(l.account_id)?,
+        unit_id: id(l.unit_id)?,
+        debit_cents: cents(l.debit_cents)?,
+        credit_cents: cents(l.credit_cents)?,
+        memo: l.memo,
+        business_line_id: l.business_line_id.map(id).transpose()?,
+        program_id: l.program_id.map(id).transpose()?,
+    })
+}

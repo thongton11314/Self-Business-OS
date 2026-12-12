@@ -237,6 +237,7 @@ pub fn create_legal_entity(conn: &Connection, ctx: &Ctx, input: &EntityInput) ->
             input.basis.key(),
         ),
     )?;
+    crate::ledger::seed_chart(conn, ctx, id)?;
     audit::record(
         conn,
         ctx,

@@ -13,3 +13,5 @@ sha2 = "0.10"
 [features]
 # Exposes `test_db()` to other crates' tests.
 test-util = []
+# Benchmark dataset and scenarios (canister `bench` feature; never in a release).
+bench = []

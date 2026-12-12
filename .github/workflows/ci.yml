@@ -30,7 +30,7 @@ jobs:
       - name: Unit tests (includes Candid interface check)
         run: cargo test --workspace --exclude integration-tests --locked
       - name: Build canister Wasm
-        run: cargo build --workspace --exclude organization --exclude integration-tests --target wasm32-unknown-unknown --release --locked
+        run: cargo build --workspace --exclude organization --exclude bos-core --exclude integration-tests --target wasm32-unknown-unknown --release --locked
       - name: Install WASI SDK and wasi2ic (SQLite in the organization canister)
         run: |
           sudo scripts/install-wasi-sdk.sh /opt/wasi-sdk
@@ -50,6 +50,31 @@ jobs:
             export PREVIOUS_RELEASE_CANDID_DIR="$RUNNER_TEMP/baselines/candid/release"
           fi
           cargo test -p integration-tests --locked
+
+  benchmarks:
+    # Instruction counts on the year-three dataset (issue #38). Fails when a
+    # screen or write goes over its budget; the table is in the job summary.
+    name: Benchmarks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: benchmarks
+      - name: Install WASI SDK and wasi2ic
+        run: |
+          sudo scripts/install-wasi-sdk.sh /opt/wasi-sdk
+          cargo install wasi2ic --version 0.2.16 --locked
+      - name: Build the benchmark variant of the organization canister
+        env:
+          CARGO_TARGET_DIR: target/bench
+          ORGANIZATION_FEATURES: bench
+        run: scripts/build-organization.sh
+      - name: Seed three years of data and check every budget
+        run: cargo test -p integration-tests --test benchmarks --release --locked -- --ignored --nocapture
 
   frontend:
     name: Frontend
