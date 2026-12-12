@@ -41,14 +41,26 @@ fn every_canister_upgrades_from_the_last_release() {
     };
     let pic = new_pic();
     let controller = test_controller();
+    // A canister counts as new only if the release tag had no .did for it.
+    let release_dids = std::env::var_os("PREVIOUS_RELEASE_CANDID_DIR").map(PathBuf::from);
     for name in BACKEND_CANISTERS {
         let old = dir.join(format!("{name}.wasm"));
-        let Ok(old_wasm) = std::fs::read(&old) else {
-            println!(
-                "::notice::{} is not in the last release; it is new, so there is nothing to upgrade from.",
-                name
-            );
-            continue;
+        let old_wasm = match std::fs::read(&old) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let existed = release_dids
+                    .as_ref()
+                    .is_none_or(|d| d.join(format!("{name}.did")).exists());
+                assert!(
+                    !existed,
+                    "{name} existed in the last release but its Wasm is missing from the release assets"
+                );
+                println!(
+                    "::notice::{name} is new since the last release; nothing to upgrade from."
+                );
+                continue;
+            }
+            Err(e) => panic!("cannot read {}: {e}", old.display()),
         };
         let id = install(&pic, controller, old_wasm);
         upgrade(&pic, controller, id, built_wasm(name));

@@ -41,6 +41,7 @@ jobs:
         run: |
           if [[ -d "$RUNNER_TEMP/baselines/release-wasm" ]]; then
             export PREVIOUS_RELEASE_WASM_DIR="$RUNNER_TEMP/baselines/release-wasm"
+            export PREVIOUS_RELEASE_CANDID_DIR="$RUNNER_TEMP/baselines/candid/release"
           fi
           cargo test -p integration-tests --locked
 
