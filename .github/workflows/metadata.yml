@@ -1,7 +1,9 @@
 # Enforces the reference metadata described in CLAUDE.md, so every issue and PR
 # can be traced to its release, area and design without asking anyone.
-#   PRs:    linked issue (Closes/Fixes/Resolves/Refs #N), a type label, and a
-#           filled "Risk and security impact" section. Fails the "Metadata" check.
+#   PRs:    linked issue (Closes/Fixes/Resolves/Refs #N), a type label, a filled
+#           "Risk and security impact" section, and a docs/ change when hosting,
+#           security, deploy workflows, icp.yaml or Candid change (unless labeled
+#           no-docs-needed). Fails the "Metadata" check.
 #   Issues: a type label, a milestone, and an area label (epics skip the area;
 #           needs-owner decisions skip all three). Missing items get the needs-triage label and a comment.
 name: PR and issue metadata
@@ -20,9 +22,14 @@ jobs:
     name: Metadata
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Check PR metadata
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           author=$(jq -r '.pull_request.user.login' "$GITHUB_EVENT_PATH")
@@ -43,6 +50,18 @@ jobs:
             | perl -0pe 's/<!--.*?-->//gs' | grep -v '^[[:space:]]*$' || true)
           if [[ -z "$risk" ]]; then
             missing+=("a filled 'Risk and security impact' section")
+          fi
+          # Governed paths need a docs/ change in the same PR (decision record or STATUS).
+          n=$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH")
+          files=""
+          for page in 1 2 3 4 5 6 7 8 9 10; do
+            batch=$(gh api "repos/$REPO/pulls/$n/files?per_page=100&page=$page" --jq '.[].filename')
+            [[ -z "$batch" ]] && break
+            files+="$batch"$'\n'
+          done
+          governed=$(grep -E '^(icp\.yaml|deny\.toml|build/|scripts/|\.github/workflows/)|\.did$' <<<"$files" || true)
+          if [[ -n "$governed" ]] && ! grep -q '^docs/' <<<"$files" && ! grep -qx 'no-docs-needed' <<<"$labels"; then
+            missing+=("a docs/ update (decision record or STATUS.md) for changes to: $(tr '\n' ' ' <<<"$governed")")
           fi
           if (( ${#missing[@]} )); then
             echo "::error::This PR is missing: $(IFS=';'; echo "${missing[*]}"). See CLAUDE.md."

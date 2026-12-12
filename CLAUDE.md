@@ -1,6 +1,20 @@
 # Working rules for Claude sessions
 
-Business OS is the owner's ICP + Rust back-office app. Architecture, security and functionality are approved. Read `README.md` and `docs/hosting-runbook.md` before changing hosting, release or security config.
+Business OS is the owner's ICP + Rust back-office app. Chat history and Claude memory are not kept between sessions, so **this repo is the only memory**. Anything decided or learned that a later session needs goes into the repo, in the same PR.
+
+## Read first, every session
+
+1. `docs/STATUS.md`: where the project is, what's blocked, what's next.
+2. `docs/decisions/README.md` and the records it lists: what the owner approved. Don't contradict them; propose a new record instead.
+3. `docs/design/business-os-design.md`: full design detail (snapshot of the live design doc).
+4. `docs/hosting-runbook.md` before touching hosting, release or security config.
+
+## Keep the memory current
+
+- A decision changed or was made: add a record in `docs/decisions/` (copy `template.md`; supersede, don't rewrite). Only the owner approves decisions; link where they did.
+- Project state changed (something done, started, blocked or unblocked): update `docs/STATUS.md`.
+- The live design doc changed: refresh the snapshot in `docs/design/` in the same PR.
+- The `Metadata` check fails a PR that touches `icp.yaml`, `deny.toml`, `build/`, `scripts/`, `.github/workflows/`, or a `.did` file without also changing `docs/`. Only add the `no-docs-needed` label when nothing in the docs is affected, and say why in the PR.
 
 ## Gates you must respect
 

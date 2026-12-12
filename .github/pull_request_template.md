@@ -20,6 +20,11 @@ Closes #
 <!-- What could break, data or permission changes, Candid compatibility, cycles cost.
      Write "Low: <why>" if there is none. -->
 
+## Docs and decisions
+<!-- Required when this PR touches hosting, security, deploy workflows, icp.yaml or Candid. -->
+- [ ] `docs/STATUS.md` updated, or nothing in it changed
+- [ ] Decision record added in `docs/decisions/`, or no decision changed
+
 ## How it was tested
 - [ ] CI passes (Rust, Frontend, Security)
 - [ ] Candid changes are backward compatible (or the PR says why not)
