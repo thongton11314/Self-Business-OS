@@ -8,7 +8,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0002](0002-architecture.md) | Architecture: the 16 decisions and the admin portal | 2026-12-11 | Accepted (data model amended by 0013; backups #6 and scale #8 amended by 0017) |
 | [0003](0003-security-by-design.md) | Security by design: the 24 controls | 2026-12-11 | Accepted (#19 amended by 0009; AI assistant controls added by 0015; #21 and #23 drills amended by 0017; #24 superseded by 0018) |
 | [0004](0004-functionality-and-releases.md) | Functionality and release scope | 2026-12-11 | Accepted (amended by 0013, 0015 and 0016; module 7 B2B customer scope superseded by 0014) |
-| [0005](0005-brand-and-mockups-gate.md) | Brand, and no feature work before mockups are approved | 2026-12-11 | Accepted (mockups in review) |
+| [0005](0005-brand-and-mockups-gate.md) | Brand, and no feature work before mockups are approved | 2026-12-11 | Accepted (gate opened by 0019) |
 | [0006](0006-ci-cd-and-releases.md) | CI/CD and release pipeline | 2026-12-11 | Accepted |
 | [0007](0007-hosting-setup.md) | Hosting setup: confidential subnet, controllers, keys | 2026-12-11 | Accepted |
 | [0008](0008-project-management-and-repo-memory.md) | Project management, and the repo as the source of truth | 2026-12-12 | Accepted |
@@ -22,6 +22,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0016](0016-design-review-answers.md) | Design review answers: role menus, win-back offers in R2, shifts in R2, sales tax report in R1, no auto-approval | 2026-12-12 | Accepted |
 | [0017](0017-pre-production-review-answers.md) | Pre-production review answers: readable contacts with logged views, files canister per organization, offsite encrypted backups, owner-only drill canister, read-only monitor key, security review quotes now | 2026-12-12 | Accepted (#6 superseded by 0018) |
 | [0018](0018-automated-security-review.md) | Security review before go-live is automated and in depth, not an outside reviewer | 2026-12-12 | Accepted |
+| [0019](0019-release-1-mockups-approved.md) | Release 1 mockups approved; feature development starts | 2026-12-12 | Accepted |
 
 ## Adding or changing a decision
 
