@@ -5,7 +5,7 @@
 // items with a business line. Square is read every 15 minutes and each closed
 // day posts to the books on its own. The canister decides who may do what.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import {
@@ -21,6 +21,7 @@ import {
 } from "../bindings/organization/organization";
 import { useNodes } from "../shell/data";
 import { dollars } from "./AdminPage";
+import { CustomersSection } from "./CustomersSection";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -100,6 +101,7 @@ export function SalesPage() {
           lines={catalogs.data?.business_lines ?? []}
           items={items.data}
           actions={actions}
+          customers={<CustomersSection units={nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived)} />}
         />
       )}
     </section>
@@ -114,10 +116,14 @@ export function SalesScreen(p: {
   /** Undefined when the caller can't manage points of sale. */
   items: PosItemView[] | undefined;
   actions: SalesActions;
+  /** The customers tab (#93), when given. */
+  customers?: ReactNode;
 }) {
-  const [tab, setTab] = useState<"day" | "setup">("day");
+  const [tab, setTab] = useState<"day" | "customers" | "setup">("day");
   const canManage = p.items !== undefined;
-  const tabs: [typeof tab, string][] = canManage ? [["day", "The day"], ["setup", "Point of sale"]] : [["day", "The day"]];
+  const tabs: [typeof tab, string][] = [["day", "The day"]];
+  if (p.customers) tabs.push(["customers", "Customers"]);
+  if (canManage) tabs.push(["setup", "Point of sale"]);
   return (
     <div className="mt-4">
       {tabs.length > 1 && (
@@ -138,6 +144,7 @@ export function SalesScreen(p: {
       )}
       <div className="mt-4">
         {tab === "day" && <Day days={p.days} lines={p.lines} connections={p.connections} />}
+        {tab === "customers" && p.customers}
         {tab === "setup" && canManage && <Setup {...p} items={p.items!} />}
       </div>
     </div>

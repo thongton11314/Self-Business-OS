@@ -15,6 +15,7 @@ pub mod bank;
 pub mod bench;
 pub mod catalogs;
 pub mod chart;
+pub mod customers;
 pub mod email;
 pub mod error;
 pub mod integrations;

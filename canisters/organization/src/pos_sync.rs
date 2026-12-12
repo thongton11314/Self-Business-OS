@@ -15,7 +15,7 @@
 
 use crate::outcall::{self, Mode, Request};
 use crate::{db, now_ns};
-use bos_core::{integrations, sales, square, sync, Ctx};
+use bos_core::{customers, integrations, sales, square, sync, Ctx};
 
 /// How often Square is read.
 pub const INTERVAL: std::time::Duration = std::time::Duration::from_secs(15 * 60);
@@ -46,6 +46,7 @@ async fn run() {
     }
     RUNNING.set(true);
     let _ = read_square().await;
+    let _ = link_customers().await;
     // Each day posts in its own transaction (see `post_closed_days`).
     let _ = db::with_conn(|c| sales::post_closed_days(c, &Ctx::system(now_ns())));
     RUNNING.set(false);
@@ -157,6 +158,64 @@ async fn read_square() -> Result<(), ()> {
         }
     }
     Ok(())
+}
+
+/// The Bulk retrieve customers request. One node is enough: names and contact
+/// details are not money, and the reply only fills customer records (#93).
+pub fn customers_request(token: &str, sandbox: bool, ids: &[String]) -> Request {
+    Request {
+        url: format!("{}/v2/customers/bulk-retrieve", square::base_url(sandbox)),
+        post_body: Some(square::customers_body(ids)),
+        headers: square::headers(token),
+        mode: Mode::NonReplicated,
+        max_response_bytes: outcall::MAX_RESPONSE_BYTES,
+        expected_ms: 10_000,
+    }
+}
+
+/// Matches the Square customers seen on new sales to customer records, up to
+/// 100 a run (#93). Makes the blind index key first if there is none.
+#[allow(dead_code)]
+async fn link_customers() -> Result<(), ()> {
+    let now = now_ns();
+    let (token, refs, has_key) = db::with_conn(|c| {
+        Ok::<_, bos_core::CoreError>((
+            sales::square_token(c, now)?,
+            customers::unlinked_refs(c, square::CUSTOMERS_PER_CALL as u32)?,
+            customers::index_key(c)?.is_some(),
+        ))
+    })
+    .map_err(|_| ())?;
+    let Some((token, sandbox)) = token else {
+        return Ok(());
+    };
+    if refs.is_empty() {
+        return Ok(());
+    }
+    if !has_key {
+        let key = crate::random_code().await.map_err(|_| ())?;
+        db::with_conn(|c| customers::set_index_key(c, &key)).map_err(|_| ())?;
+    }
+    let found = match outcall::send(&customers_request(&token, sandbox, &refs)).await {
+        Ok((resp, _)) => square::parse_customers(resp.status, &resp.body),
+        Err(e) => Err(e),
+    };
+    match found {
+        Ok(found) => {
+            let _ = db::with_conn(|c| {
+                bos_core::with_tx(c, |tx| {
+                    let ctx = Ctx::system(now_ns());
+                    customers::mark_missing(tx, &ctx, &refs, &found)?;
+                    customers::link_pos_customers(tx, &ctx, &found)
+                })
+            });
+            Ok(())
+        }
+        Err(msg) => {
+            record_card(sandbox, false, &msg);
+            Err(())
+        }
+    }
 }
 
 #[cfg(test)]

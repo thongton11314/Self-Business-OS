@@ -9,6 +9,7 @@ pub mod api;
 #[cfg(feature = "bench")]
 mod bench;
 pub mod books_api;
+pub mod customers_api;
 pub mod db;
 pub mod guard;
 pub mod mailer;
@@ -1219,6 +1220,86 @@ fn list_sales_days(day: String, unit_id: Option<u64>) -> ApiResult<Vec<SalesDayV
             .into_iter()
             .map(Into::into)
             .collect())
+    })
+}
+
+/// Customers the caller may see, most recent visit first: first name, last
+/// initial and visits.
+#[ic_cdk::query]
+fn list_customers(filter: CustomerFilter) -> ApiResult<Vec<CustomerSummaryView>> {
+    let f = filter.to_core()?;
+    guard::query("list_customers", |c, ctx| {
+        Ok(bos_core::customers::list(c, ctx, &f)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// One customer as staff see it, with their visits.
+#[ic_cdk::query]
+fn get_customer(customer_id: u64) -> ApiResult<CustomerView> {
+    let cid = id(customer_id)?;
+    guard::query("get_customer", |c, ctx| {
+        let (s, v) = bos_core::customers::get(c, ctx, cid)?;
+        Ok(CustomerView {
+            summary: s.into(),
+            visits: v.into_iter().map(Into::into).collect(),
+        })
+    })
+}
+
+/// Opens a customer's contact details. An update so the view is logged.
+#[ic_cdk::update]
+fn open_customer_contact(customer_id: u64) -> ApiResult<CustomerContactView> {
+    let cid = id(customer_id)?;
+    guard::update("open_customer_contact", None, |c, ctx| {
+        bos_core::customers::contact(c, ctx, cid).map(Into::into)
+    })
+}
+
+/// Finds customers by phone or email. An update so the search is logged.
+#[ic_cdk::update]
+fn find_customers_by_contact(text: String) -> ApiResult<Vec<CustomerSummaryView>> {
+    guard::update("find_customers_by_contact", None, |c, ctx| {
+        Ok(bos_core::customers::find_by_contact(c, ctx, &text)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds or changes a customer by hand. Managers and the owner.
+#[ic_cdk::update]
+async fn save_customer(req: SaveCustomer) -> ApiResult<u64> {
+    let input = req.to_core()?;
+    let has_key = db::with_conn(|c| bos_core::customers::index_key(c))
+        .map_err(ApiError::from)?
+        .is_some();
+    if !has_key {
+        let key = random_code().await?;
+        db::with_conn(|c| bos_core::customers::set_index_key(c, &key)).map_err(ApiError::from)?;
+    }
+    guard::update("save_customer", None, |c, ctx| {
+        bos_core::customers::save(c, ctx, &input).map(|i| i as u64)
+    })
+}
+
+/// Everything kept about a customer, for a request to see their data.
+#[ic_cdk::update]
+fn export_customer(customer_id: u64) -> ApiResult<CustomerExport> {
+    let cid = id(customer_id)?;
+    guard::update("export_customer", None, |c, ctx| {
+        bos_core::customers::export(c, ctx, cid).map(Into::into)
+    })
+}
+
+/// Deletes a customer on request: name and contact wiped, visits kept.
+#[ic_cdk::update]
+fn erase_customer(customer_id: u64) -> ApiResult<()> {
+    let cid = id(customer_id)?;
+    guard::update("erase_customer", None, |c, ctx| {
+        bos_core::customers::erase(c, ctx, cid)
     })
 }
 

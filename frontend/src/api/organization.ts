@@ -86,6 +86,13 @@ export type Api = Pick<
   | "list_pos_items"
   | "set_pos_item_line"
   | "list_sales_days"
+  | "list_customers"
+  | "get_customer"
+  | "open_customer_contact"
+  | "find_customers_by_contact"
+  | "save_customer"
+  | "export_customer"
+  | "erase_customer"
   | "report_scopes"
   | "statement"
 >;
