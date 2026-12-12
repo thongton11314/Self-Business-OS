@@ -1,6 +1,6 @@
 # Outside accounts and keys
 
-What the owner provides, when, and how. Keys are never put in chat, issues or GitHub secrets: the owner pastes them into the admin Integrations page, which stores them in the organization canister ([0020](decisions/0020-integrations-and-test-merges.md)). Owner-facing version: [accounts and keys doc](https://claude.ai/artifact/SRW3gzGeKWbFooLiURTxBn).
+What the owner provides, when, and how. Outside-service keys the app uses (Square, banks, email, Claude, maps) are never put in chat, issues or GitHub secrets: the owner pastes them into the admin Integrations page, which stores them in the organization canister ([0020](decisions/0020-integrations-and-test-merges.md)). Owner-facing version: [accounts and keys doc](https://claude.ai/artifact/SRW3gzGeKWbFooLiURTxBn).
 
 Checked 2026-12-12.
 

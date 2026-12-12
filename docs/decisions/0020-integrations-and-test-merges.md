@@ -10,8 +10,8 @@
 | 1 | Email service | **Resend** sends invitations, the Monday digest, reminders and security alerts. Free up to 3,000 emails a month. Needs a sending domain the owner controls. |
 | 2 | Bank feeds | **SimpleFIN and Plaid both ship in Release 1**, chosen per bank account, with file import as the fallback (as the design says). Plaid starts on its free Trial (10 banks); applying for Plaid Production cannot be undone and starts billing, so it waits for the owner. |
 | 3 | Locations map | **Google Maps** (Maps JavaScript, Places API (New), Geocoding), at $0: one browser key limited to our web addresses and those three APIs, a daily cap of about 300 requests per API (under the 10,000 free a month), and a $1 budget alert. The owner first picked the open map, then chose Google "if it's free". The open map stays as the admin fallback setting. |
-| 4 | Where keys live | Outside-service keys are pasted by the owner into the admin Integrations page and stored in the organization canister (0002 #12, threat #5). Never in chat, issues or GitHub secrets. Sandbox or demo keys go to staging; live keys to production at go-live. GitHub secrets are only for the read-only monitor key (#40) and the Release 3 translation key. |
-| 5 | Test-only CI merges | Claude may merge a PR that changes CI only to add tests or checks once the required checks pass, without the owner's GitHub review. Deploy, release, hosting and security config (`build/`, `scripts/` deploy and release scripts, `icp.yaml`, deploy and release workflows, branch protection) still wait for the owner's review. |
+| 4 | Where keys live | Outside-service keys are pasted by the owner into the admin Integrations page and stored in the organization canister (0002 #12, threat #5). Never in chat, issues or GitHub secrets. Sandbox or demo keys go to staging; live keys to production at go-live. This covers outside-service keys the app uses at run time. GitHub keeps only infrastructure credentials: the existing staging deploy key (`ICP_STAGING_DEPLOYER_PEM`) and board token (`GH_PROJECT_KEY`), plus the read-only monitor key (#40) and the Release 3 translation key. |
+| 5 | Test-only CI merges | Claude may merge a PR that changes CI only to add tests or checks once the required checks pass, without the owner's GitHub review. Deploy, release, hosting and security config (`build/`, `scripts/` deploy and release scripts, `icp.yaml`, deploy and release workflows, branch protection) still wait for the owner's review, and so does any CI change that adds access to a secret, a deployment environment or broader token permissions. A merge still deploys staging as usual. |
 
 List of accounts, timing and steps: [docs/integrations.md](../integrations.md).
 
@@ -21,7 +21,7 @@ List of accounts, timing and steps: [docs/integrations.md](../integrations.md).
 - The owner wants both feed providers so every bank works on day one.
 - Google gives business-name search and matches the approved mockups; daily caps keep it free.
 - Keys in GitHub would sit one leaked CI secret away from exposure; the canister on the confidential subnet is the approved place.
-- The owner is the only developer; test-only CI changes cannot deploy or reach keys.
+- The owner is the only developer; a change that only adds tests or checks, and no secret access, deployment or permissions, does not change what CI can reach.
 
 ## Rejected alternatives
 
