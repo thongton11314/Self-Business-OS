@@ -1,5 +1,5 @@
 // Admin > Business setup (#74; mockup board 17): companies and their offices and
-// locations. Catalogs, loans and past years join this page in later parts of #74.
+// locations, then the catalogs. Loans and past years join this page in part 3 of #74.
 // Nothing is deleted: companies and locations are archived and can be restored.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -13,7 +13,9 @@ import {
   type NewUnit,
   type NodeView,
 } from "../bindings/organization/organization";
-import { useNodes } from "../shell/data";
+import { managesOrganization } from "../setup/steps";
+import { useMe, useNodes } from "../shell/data";
+import { CatalogsSection } from "./CatalogsSection";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -58,6 +60,7 @@ export function BusinessSetupPage() {
   const { api, principal } = useAuth();
   const qc = useQueryClient();
   const nodes = useNodes(true);
+  const me = useMe();
   const zones = useQuery({ queryKey: ["time_zones"], enabled: !!api, queryFn: () => api!.time_zones() });
   const refresh = () =>
     Promise.all([qc.invalidateQueries({ queryKey: ["nodes", principal] }), qc.invalidateQueries({ queryKey: ["setup", principal] })]);
@@ -74,7 +77,15 @@ export function BusinessSetupPage() {
   };
   if (nodes.isLoading) return <p>Loading…</p>;
   if (nodes.error) return <p role="alert">{nodes.error.message}</p>;
-  return <BusinessSetupScreen nodes={nodes.data ?? []} zones={zones.data ?? []} actions={actions} />;
+  const canEdit = managesOrganization(me.data?.grants ?? [], nodes.data ?? []);
+  return (
+    <>
+      <BusinessSetupScreen nodes={nodes.data ?? []} zones={zones.data ?? []} actions={actions} />
+      <div className="mt-10 max-w-5xl">
+        <CatalogsSection canEdit={canEdit} />
+      </div>
+    </>
+  );
 }
 
 export function BusinessSetupScreen({ nodes, zones, actions }: { nodes: readonly NodeView[]; zones: readonly string[]; actions: BusinessActions }) {

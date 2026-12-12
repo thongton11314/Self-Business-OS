@@ -943,3 +943,245 @@ impl From<bos_core::invitations::Joined> for JoinedTeam {
         }
     }
 }
+
+// ---- Business setup catalogs (#74) ----
+
+use bos_core::catalogs as cat;
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PayTypeKey {
+    Hourly,
+    Salary,
+}
+
+/// A job title: what someone is called and paid. Money in cents (pay per hour
+/// for hourly titles, per year for salaried ones). No `id` adds a new one.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JobTitleView {
+    pub id: Option<u64>,
+    pub name: String,
+    pub pay_type: PayTypeKey,
+    pub pay_min_cents: Option<u64>,
+    pub pay_max_cents: Option<u64>,
+    pub billable: bool,
+    pub bill_rate_cents: Option<u64>,
+    pub cost_rate_cents: Option<u64>,
+    /// The app role suggested when inviting someone with this title.
+    pub default_role: RoleKey,
+    pub archived: bool,
+}
+
+/// A business line. Percentages in basis points (1% = 100); planning settings
+/// left empty come from the last 12 months of actuals. No `id` adds a new one.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BusinessLineView {
+    pub id: Option<u64>,
+    pub name: String,
+    /// YYYY-MM-DD; for a planned line, the planned start.
+    pub started_on: Option<String>,
+    pub manager: Option<String>,
+    pub planned: bool,
+    pub target_margin_bp: Option<i32>,
+    pub growth_bp: Option<i32>,
+    pub plan_margin_bp: Option<i32>,
+    pub archived: bool,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProgramKindKey {
+    Promotion,
+    Campaign,
+    Launch,
+    NewLocation,
+    HiringPush,
+    Loyalty,
+    Membership,
+}
+
+/// A program: promotion, campaign, launch, loyalty reward... No `ends_on` means
+/// open-ended or ongoing. No `id` adds a new one.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ProgramView {
+    pub id: Option<u64>,
+    pub name: String,
+    pub kind: ProgramKindKey,
+    pub starts_on: Option<String>,
+    pub ends_on: Option<String>,
+    pub budget_cents: Option<u64>,
+    pub applies_to: String,
+    pub owner_name: Option<String>,
+    pub archived: bool,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CatalogsView {
+    pub job_titles: Vec<JobTitleView>,
+    pub business_lines: Vec<BusinessLineView>,
+    pub programs: Vec<ProgramView>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CatalogKey {
+    JobTitle,
+    BusinessLine,
+    Program,
+}
+
+impl From<CatalogKey> for cat::Catalog {
+    fn from(k: CatalogKey) -> Self {
+        match k {
+            CatalogKey::JobTitle => Self::JobTitle,
+            CatalogKey::BusinessLine => Self::BusinessLine,
+            CatalogKey::Program => Self::Program,
+        }
+    }
+}
+
+fn to_u(v: Option<i64>) -> Option<u64> {
+    v.map(|c| c as u64)
+}
+
+/// Candid amounts to database cents; anything over i64 is rejected by the core's range check.
+fn to_i(v: Option<u64>) -> Option<i64> {
+    v.map(|c| i64::try_from(c).unwrap_or(i64::MAX))
+}
+
+fn to_id(v: Option<u64>) -> Result<Option<i64>, ApiError> {
+    v.map(id).transpose()
+}
+
+impl From<cat::JobTitle> for JobTitleView {
+    fn from(t: cat::JobTitle) -> Self {
+        Self {
+            id: to_u(t.id),
+            name: t.name,
+            pay_type: match t.pay_type {
+                cat::PayType::Hourly => PayTypeKey::Hourly,
+                cat::PayType::Salary => PayTypeKey::Salary,
+            },
+            pay_min_cents: to_u(t.pay_min_cents),
+            pay_max_cents: to_u(t.pay_max_cents),
+            billable: t.billable,
+            bill_rate_cents: to_u(t.bill_rate_cents),
+            cost_rate_cents: to_u(t.cost_rate_cents),
+            default_role: t.default_role.into(),
+            archived: t.archived,
+        }
+    }
+}
+
+impl JobTitleView {
+    pub fn to_core(&self) -> Result<cat::JobTitle, ApiError> {
+        Ok(cat::JobTitle {
+            id: to_id(self.id)?,
+            name: self.name.clone(),
+            pay_type: match self.pay_type {
+                PayTypeKey::Hourly => cat::PayType::Hourly,
+                PayTypeKey::Salary => cat::PayType::Salary,
+            },
+            pay_min_cents: to_i(self.pay_min_cents),
+            pay_max_cents: to_i(self.pay_max_cents),
+            billable: self.billable,
+            bill_rate_cents: to_i(self.bill_rate_cents),
+            cost_rate_cents: to_i(self.cost_rate_cents),
+            default_role: self.default_role.into(),
+            archived: false,
+        })
+    }
+}
+
+impl From<cat::BusinessLine> for BusinessLineView {
+    fn from(l: cat::BusinessLine) -> Self {
+        Self {
+            id: to_u(l.id),
+            name: l.name,
+            started_on: l.started_on,
+            manager: l.manager,
+            planned: l.planned,
+            target_margin_bp: l.target_margin_bp,
+            growth_bp: l.growth_bp,
+            plan_margin_bp: l.plan_margin_bp,
+            archived: l.archived,
+        }
+    }
+}
+
+impl BusinessLineView {
+    pub fn to_core(&self) -> Result<cat::BusinessLine, ApiError> {
+        Ok(cat::BusinessLine {
+            id: to_id(self.id)?,
+            name: self.name.clone(),
+            started_on: self.started_on.clone(),
+            manager: self.manager.clone(),
+            planned: self.planned,
+            target_margin_bp: self.target_margin_bp,
+            growth_bp: self.growth_bp,
+            plan_margin_bp: self.plan_margin_bp,
+            archived: false,
+        })
+    }
+}
+
+fn kind_to_key(k: cat::ProgramKind) -> ProgramKindKey {
+    use cat::ProgramKind as P;
+    match k {
+        P::Promotion => ProgramKindKey::Promotion,
+        P::Campaign => ProgramKindKey::Campaign,
+        P::Launch => ProgramKindKey::Launch,
+        P::NewLocation => ProgramKindKey::NewLocation,
+        P::HiringPush => ProgramKindKey::HiringPush,
+        P::Loyalty => ProgramKindKey::Loyalty,
+        P::Membership => ProgramKindKey::Membership,
+    }
+}
+
+impl From<cat::Program> for ProgramView {
+    fn from(p: cat::Program) -> Self {
+        Self {
+            id: to_u(p.id),
+            name: p.name,
+            kind: kind_to_key(p.kind),
+            starts_on: p.starts_on,
+            ends_on: p.ends_on,
+            budget_cents: to_u(p.budget_cents),
+            applies_to: p.applies_to,
+            owner_name: p.owner_name,
+            archived: p.archived,
+        }
+    }
+}
+
+impl ProgramView {
+    pub fn to_core(&self) -> Result<cat::Program, ApiError> {
+        use cat::ProgramKind as P;
+        Ok(cat::Program {
+            id: to_id(self.id)?,
+            name: self.name.clone(),
+            kind: match self.kind {
+                ProgramKindKey::Promotion => P::Promotion,
+                ProgramKindKey::Campaign => P::Campaign,
+                ProgramKindKey::Launch => P::Launch,
+                ProgramKindKey::NewLocation => P::NewLocation,
+                ProgramKindKey::HiringPush => P::HiringPush,
+                ProgramKindKey::Loyalty => P::Loyalty,
+                ProgramKindKey::Membership => P::Membership,
+            },
+            starts_on: self.starts_on.clone(),
+            ends_on: self.ends_on.clone(),
+            budget_cents: to_i(self.budget_cents),
+            applies_to: self.applies_to.clone(),
+            owner_name: self.owner_name.clone(),
+            archived: false,
+        })
+    }
+}
+
+impl From<cat::Catalogs> for CatalogsView {
+    fn from(c: cat::Catalogs) -> Self {
+        Self {
+            job_titles: c.job_titles.into_iter().map(Into::into).collect(),
+            business_lines: c.business_lines.into_iter().map(Into::into).collect(),
+            programs: c.programs.into_iter().map(Into::into).collect(),
+        }
+    }
+}

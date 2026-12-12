@@ -365,6 +365,50 @@ fn set_approval_limit(req: SetApprovalLimit) -> ApiResult<()> {
     })
 }
 
+/// Job titles, business lines and programs, archived ones included.
+#[ic_cdk::query]
+fn list_catalogs() -> ApiResult<CatalogsView> {
+    guard::query("list_catalogs", |c, ctx| {
+        Ok(bos_core::catalogs::list(c, ctx)?.into())
+    })
+}
+
+/// Adds a job title (no id) or changes one; returns its id. Owner and admins.
+#[ic_cdk::update]
+fn save_job_title(t: JobTitleView) -> ApiResult<u64> {
+    let core = t.to_core()?;
+    guard::update("save_job_title", None, |c, ctx| {
+        bos_core::catalogs::save_job_title(c, ctx, &core).map(|id| id as u64)
+    })
+}
+
+/// Adds a business line (no id) or changes one; returns its id. Owner and admins.
+#[ic_cdk::update]
+fn save_business_line(l: BusinessLineView) -> ApiResult<u64> {
+    let core = l.to_core()?;
+    guard::update("save_business_line", None, |c, ctx| {
+        bos_core::catalogs::save_business_line(c, ctx, &core).map(|id| id as u64)
+    })
+}
+
+/// Adds a program (no id) or changes one; returns its id. Owner and admins.
+#[ic_cdk::update]
+fn save_program(p: ProgramView) -> ApiResult<u64> {
+    let core = p.to_core()?;
+    guard::update("save_program", None, |c, ctx| {
+        bos_core::catalogs::save_program(c, ctx, &core).map(|id| id as u64)
+    })
+}
+
+/// Archives or restores a catalog item; nothing is deleted.
+#[ic_cdk::update]
+fn archive_catalog_item(catalog: CatalogKey, item_id: u64, archived: bool) -> ApiResult<()> {
+    let item = id(item_id)?;
+    guard::update("archive_catalog_item", None, |c, ctx| {
+        bos_core::catalogs::set_archived(c, ctx, catalog.into(), item, archived)
+    })
+}
+
 /// The guided setup checklist, for people who manage the organization.
 #[ic_cdk::query]
 fn setup_progress() -> ApiResult<Vec<SetupStepView>> {
