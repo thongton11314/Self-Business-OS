@@ -1,5 +1,5 @@
 <!--
-Snapshot of the living design doc, exported 2026-12-12 (doc revision 124).
+Snapshot of the living design doc, exported 2026-12-12 (doc revision 128).
 Live doc: https://claude.ai/artifact/RZhUdcj9AdoHucz92G2pNa
 Mockups:  https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd
 The three diagrams in the live doc are not included here. The live doc wins if
@@ -200,7 +200,7 @@ A scope switcher at the top picks the organization, company or location; every s
 | Tasks | Approvals, directives, reviews, corrections |
 | Settings | Companies, locations, roles, invitations, bank connections, approval limits |
 
-On a phone the menu collapses to a bottom bar shaped by role: owners and managers get Home, Tasks, Ask, Reports and More; staff get Time, Expenses, Ask, Tasks and Me; every screen works at phone width, and the site can be added to the home screen like an app, with no app store.
+On a phone the menu collapses to a bottom bar shaped by role: owners and managers get Home, Tasks, Ask, Reports and More; staff get Time, Expenses, Ask, Tasks and Me (decision 0016); every screen works at phone width, and the site can be added to the home screen like an app, with no app store.
 
 ### First-time setup (owner, about 30 minutes)
 
@@ -548,10 +548,10 @@ The owner's customers are mostly people who pay at the time of service ([decisio
 | Cash tips | Staff enter cash tips at clock-out; payroll reports them for taxes. Card tips are paid through payroll. | 1 (entry), 2 (payroll) |
 | Customer records | Name, phone or email, home location, visit history, consent flags, matched to point-of-sale customers by phone or email. Staff see first name, last initial and visit history; managers and the owner can open full contact details, encrypted with vetKeys, with each view logged. Export or delete on request. | 1 |
 | Loyalty measures | Repeat rate (came back within 90 days), visits per customer, average sale, lifetime value, at-risk customers (twice their usual gap overdue, or three cancellations in a row), new versus returning by month. Replaces the client concentration insight. | 1 |
-| Rewards | Visit or spend rewards, prepaid packages (unused balances owed in the books), memberships, referral rewards. Staff apply them at checkout; each type is a program in Programs and ROI. Marketing only with recorded consent. | 2 |
+| Rewards | Visit or spend rewards, prepaid packages (unused balances owed in the books), memberships, referral rewards. Staff apply them at checkout; each type is a program in Programs and ROI. Marketing only with recorded consent. Win-back offers to at-risk customers ship here too (decision 0016). | 2 |
 | Retention by joining month | Share of customers still coming back after 3, 6 and 12 months. | 2 |
 | Cash or split pay | Each person is paid by direct deposit, cash, or a split. Every dollar runs through payroll with taxes withheld; the cash part comes from the location's safe and the person signs on their phone. Only the owner or HR manager changes it, with a 24-hour wait. Setup warns where a state limits cash wages. How Gusto records the cash part is confirmed before Release 2. | 2 |
-| Booking | Calendar per location and staff member, public booking link per location, reminders with consent, members and package holders book without paying again. Booked hours feed utilization. | 2 |
+| Booking | Calendar per location and staff member, public booking link per location, reminders with consent, members and package holders book without paying again. Booked hours feed utilization. Staff shift schedules live on the same calendar, with swaps the manager approves (decision 0016). | 2 |
 | Own checkout (option, not approved) | Checkout inside Business OS with an interchange-plus processor's SDK and Tap to Pay on iPhone or Android, plus pay by bank for memberships. Needs its own owner decision (PCI scope, uptime, "never moves money"). Revisit above about $25k a month in card sales. | Later, if approved |
 
 Mockup boards: 16 (customers and loyalty), 18 (sales and cash drawers), 19 (booking), 20 (close the cash drawer), 21 (payroll with cash or split pay), with changes to owner home, digest, location drill-down, guided setup, dashboard builder and invoice.
@@ -768,7 +768,7 @@ Release 1 is everything needed to run the business day to day on Business OS. Re
 - Release 1: by location, by company, or combined for the whole organization
 - Release 1: drill from any number to transactions and receipts
 - Release 1: frozen month-end versions with owner sign-off
-- Release 1: CPA read-only role and CPA package as PDF and Excel, downloaded or shared by expiring link
+- Release 1: CPA read-only role and CPA package as PDF and Excel, downloaded or shared by expiring link; sales tax collected by state and location, from point-of-sale data (decision 0016)
 - Release 2: consolidation with intercompany eliminations; custom layouts
 - Later: scheduled report emails; month-in-review summary
 

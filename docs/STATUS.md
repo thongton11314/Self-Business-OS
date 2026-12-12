@@ -18,14 +18,13 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 | 2026-12-12 | Owner insights and growth tools designed and added to the mockups (boards 13 to 17) | #23, [0013](decisions/0013-owner-insights-and-growth.md) |
 | 2026-12-12 | Customer side redesigned for B2C (Square point of sale, booking, rewards, privacy, cash drawers, cash or split pay); mockup boards 16, 18 to 21 | #25, [0014](decisions/0014-b2c-customers.md) |
 | 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
-| 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other; numbers, names, roles, releases and links made consistent | #29, [mockups](https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd) |
+| 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
 | Owner review of Release 1 mockups | #7 | [Mockups](https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd) |
-| Owner answers on six design-review questions (navigation, win-back offers, shift schedules, sales tax report, auto-approved expenses, invoice approval) | #29 | Answer with #7; questions 1 and 2 have defaults already shown in the mockups |
 
 ## Blocked or open
 
@@ -38,6 +37,6 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 
 ## Next
 
-1. Owner approves or revises the mockups (#7) and answers #29; record the answers in `docs/decisions/`.
+1. Owner approves or revises the mockups (#7).
 2. Break each Release 1 epic into sub-issues with full metadata (see CLAUDE.md).
 3. Build Release 1 module by module; each merge lands on staging.
