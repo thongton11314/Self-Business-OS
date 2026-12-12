@@ -28,9 +28,21 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Unit tests (includes Candid interface check)
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --exclude integration-tests --locked
       - name: Build canister Wasm
         run: cargo build --workspace --target wasm32-unknown-unknown --release --locked
+      - name: Baselines for upgrade and Candid compatibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/test-baselines.sh "$RUNNER_TEMP/baselines"
+      - name: Integration, upgrade and Candid compatibility tests (PocketIC)
+        env:
+          CANDID_BASELINE_DIR: ${{ runner.temp }}/baselines/candid
+        run: |
+          if [[ -d "$RUNNER_TEMP/baselines/release-wasm" ]]; then
+            export PREVIOUS_RELEASE_WASM_DIR="$RUNNER_TEMP/baselines/release-wasm"
+          fi
+          cargo test -p integration-tests --locked
 
   frontend:
     name: Frontend

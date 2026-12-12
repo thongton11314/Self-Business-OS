@@ -1,0 +1,105 @@
+//! Shared helpers for the PocketIC integration tests.
+//!
+//! The tests run the real canister Wasm in a local replica (PocketIC). Build the
+//! Wasm first, then run them:
+//!
+//! ```sh
+//! cargo build --workspace --target wasm32-unknown-unknown --release --locked
+//! cargo test -p integration-tests --locked
+//! ```
+//!
+//! Optional inputs, set by CI:
+//! - `PREVIOUS_RELEASE_WASM_DIR`: Wasm from the last GitHub release, for the upgrade test.
+//! - `CANDID_BASELINE_DIR`: folders of `.did` files to stay compatible with
+//!   (for example `main/` and `release/`), for the Candid compatibility test.
+#![cfg(not(target_arch = "wasm32"))]
+
+use std::path::{Path, PathBuf};
+
+use candid::{decode_one, encode_args, CandidType, Principal};
+use pocket_ic::{PocketIc, PocketIcBuilder};
+use serde::Deserialize;
+
+/// Backend canisters, as in `scripts/config.sh` BACKEND_CANISTERS.
+pub const BACKEND_CANISTERS: [&str; 3] = ["directory", "organization", "files"];
+
+/// Cycles given to each test canister (test-only, not real cycles).
+const TEST_CYCLES: u128 = 2_000_000_000_000;
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Health {
+    pub canister: String,
+    pub version: String,
+}
+
+/// Repository root (two levels above this crate).
+pub fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("repo root")
+}
+
+/// Path of a canister's freshly built Wasm.
+pub fn built_wasm_path(name: &str) -> PathBuf {
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| repo_root().join("target"));
+    target
+        .join("wasm32-unknown-unknown/release")
+        .join(format!("{name}.wasm"))
+}
+
+/// Reads the freshly built Wasm, with a clear message if it was not built.
+pub fn built_wasm(name: &str) -> Vec<u8> {
+    let path = built_wasm_path(name);
+    std::fs::read(&path).unwrap_or_else(|e| {
+        panic!(
+            "cannot read {} ({e}). Build the Wasm first: \
+             cargo build --workspace --target wasm32-unknown-unknown --release --locked",
+            path.display()
+        )
+    })
+}
+
+/// Path of a canister's committed Candid file.
+pub fn committed_did(name: &str) -> PathBuf {
+    repo_root().join(format!("canisters/{name}/{name}.did"))
+}
+
+/// A fresh local replica with one application subnet.
+pub fn new_pic() -> PocketIc {
+    PocketIcBuilder::new().with_application_subnet().build()
+}
+
+/// Creates a canister controlled by `controller` and installs `wasm` into it.
+pub fn install(pic: &PocketIc, controller: Principal, wasm: Vec<u8>) -> Principal {
+    let id = pic.create_canister_with_settings(Some(controller), None);
+    pic.add_cycles(id, TEST_CYCLES);
+    pic.install_canister(id, wasm, encode_args(()).unwrap(), Some(controller));
+    id
+}
+
+/// Upgrades `id` to `wasm`, keeping stable memory.
+pub fn upgrade(pic: &PocketIc, controller: Principal, id: Principal, wasm: Vec<u8>) {
+    pic.upgrade_canister(id, wasm, encode_args(()).unwrap(), Some(controller))
+        .unwrap_or_else(|e| panic!("upgrade of {id} failed: {e:?}"));
+}
+
+/// Calls the `health` query.
+pub fn health(pic: &PocketIc, id: Principal) -> Health {
+    let bytes = pic
+        .query_call(
+            id,
+            Principal::anonymous(),
+            "health",
+            encode_args(()).unwrap(),
+        )
+        .unwrap_or_else(|e| panic!("health query on {id} failed: {e:?}"));
+    decode_one(&bytes).expect("decode Health")
+}
+
+/// A stable, made-up controller principal for tests.
+pub fn test_controller() -> Principal {
+    Principal::self_authenticating(b"business-os-integration-test-controller")
+}
