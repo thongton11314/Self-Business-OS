@@ -42,6 +42,10 @@ impl AccountType {
 pub const MAX_LINES: usize = 500;
 /// Largest page of lines or journals a read returns.
 pub const MAX_PAGE: u32 = 200;
+/// A page stops adding journals once it holds this many lines, so a reply stays
+/// well under ICP's 2 MiB limit (about 150 bytes a line in Candid). It always
+/// holds at least one journal (at most MAX_LINES lines).
+pub const MAX_PAGE_LINES: usize = 5_000;
 /// Largest amount on one line: $1 billion, far above any real entry.
 pub const MAX_LINE_CENTS: i64 = 100_000_000_000;
 
@@ -819,9 +823,17 @@ pub fn list_journals(
             |r| r.get(0),
         )?
         .collect::<Result<_, _>>()?;
-    ids.into_iter()
-        .map(|id| get_journal_unchecked(conn, id))
-        .collect()
+    let mut page = Vec::new();
+    let mut lines = 0;
+    for id in ids {
+        let j = get_journal_unchecked(conn, id)?;
+        if !page.is_empty() && lines + j.lines.len() > MAX_PAGE_LINES {
+            break;
+        }
+        lines += j.lines.len();
+        page.push(j);
+    }
+    Ok(page)
 }
 
 /// A trial balance row: one account's totals over the periods asked.
@@ -1286,5 +1298,41 @@ mod tests {
             .unwrap();
         assert!(!per_unit_period.is_empty());
         assert!(per_unit_period.iter().all(|(d, c)| d == c));
+    }
+
+    #[test]
+    fn a_page_stops_before_it_gets_too_big_for_a_reply() {
+        let s = sample();
+        let a = |code| acct(&s, s.company_a, code);
+        let big = |n: usize| JournalInput {
+            legal_entity_id: s.company_a,
+            entry_date: "2026-11-15".into(),
+            memo: "Big".into(),
+            lines: (0..n)
+                .map(|i| {
+                    if i % 2 == 0 {
+                        line(a("6200"), s.location_1, 100, 0)
+                    } else {
+                        line(a("1000"), s.location_1, 0, 100)
+                    }
+                })
+                .collect(),
+            submit: false,
+        };
+        for _ in 0..12 {
+            create_journal(&s.conn, &ctx(ACCOUNTANT), &big(MAX_LINES)).unwrap();
+        }
+        let page = list_journals(&s.conn, &ctx(ACCOUNTANT), s.company_a, None, None, 50).unwrap();
+        assert_eq!(page.len(), MAX_PAGE_LINES / MAX_LINES);
+        let next = list_journals(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            s.company_a,
+            None,
+            page.last().map(|j| j.id),
+            50,
+        )
+        .unwrap();
+        assert_eq!(next.len(), 2, "the rest come on the next page");
     }
 }
