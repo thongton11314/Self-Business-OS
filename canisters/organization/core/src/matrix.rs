@@ -10,9 +10,9 @@ use crate::fixture::{ctx, give, sample, OWNER};
 
 /// role | target | allowed capabilities ("-" for none).
 const EXPECTED: &str = "
-owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff self.service integrations.manage owner.alerts
-owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant integrations.manage owner.alerts
-owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant integrations.manage owner.alerts
+owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff limits.manage self.service integrations.manage owner.alerts
+owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts
+owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts
 owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff
 owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff
 owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff
@@ -221,6 +221,25 @@ fn every_guarded_operation_denies_an_outsider() {
             (
                 "list_grants",
                 access::list_grants(&s.conn, &c, target).map(|_| ()),
+            ),
+            (
+                "list_pending_grants",
+                access::list_pending_grants(&s.conn, &c, target).map(|_| ()),
+            ),
+            (
+                "list_approval_limits",
+                crate::limits::list(&s.conn, &c, s.company_b).map(|_| ()),
+            ),
+            (
+                "set_approval_limit",
+                crate::limits::set(
+                    &s.conn,
+                    &c,
+                    s.company_b,
+                    crate::limits::LimitKind::Journal,
+                    Role::Accountant,
+                    Some(1),
+                ),
             ),
             (
                 "list_accounts",

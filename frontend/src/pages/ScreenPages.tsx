@@ -3,6 +3,7 @@ import type { RoleKey } from "../bindings/organization/organization";
 import { useAuth } from "../auth/auth";
 import { moreMenu, type MenuItem } from "../nav/menus";
 import { ThemeToggle } from "../shell/ThemeToggle";
+import { ROLE_LABEL } from "../nav/roles";
 
 /** A screen whose features arrive with their own Release 1 issue. */
 export function PlaceholderPage({ item }: { item: MenuItem }) {
@@ -37,16 +38,7 @@ export function MorePage({ roles }: { roles: readonly RoleKey[] }) {
   );
 }
 
-const ROLE_LABEL: Record<RoleKey, string> = {
-  Owner: "Owner",
-  Admin: "Admin",
-  FinanceController: "Finance controller",
-  Accountant: "Accountant",
-  HrManager: "HR manager",
-  LocationManager: "Location manager",
-  Staff: "Staff",
-  Cpa: "CPA",
-} as Record<RoleKey, string>;
+
 
 export function MePage({ roles }: { roles: readonly RoleKey[] }) {
   const { principal, signOut } = useAuth();

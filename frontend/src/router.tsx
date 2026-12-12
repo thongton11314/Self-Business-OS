@@ -10,13 +10,14 @@ import {
 } from "@tanstack/react-router";
 import { useAuth } from "./auth/auth";
 import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
+import { AdminPage } from "./pages/AdminPage";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { InvitationsPage } from "./pages/InvitationsPage";
 import { JoinPage } from "./pages/JoinPage";
 import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
 import { Centered, SignInPage } from "./pages/SignInPage";
 import { WelcomePage } from "./pages/WelcomePage";
-import { Shell, useRoles } from "./shell/Shell";
+import { Shell, useRoles, useScope } from "./shell/Shell";
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } },
@@ -48,6 +49,8 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
     path: item.path,
     component: () => {
       const roles = useRoles();
+      const scope = useScope();
+      if (item.id === "admin") return <AdminPage roles={roles} scope={scope} />;
       if (item.id === "more") return <MorePage roles={roles} />;
       if (item.id === "me") return <MePage roles={roles} />;
       return <PlaceholderPage item={item} />;

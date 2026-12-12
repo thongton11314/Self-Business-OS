@@ -29,6 +29,14 @@ type Approval = variant {
   // Over your limit: sent to the next level.
   Escalated;
 };
+// One role's approval limit at a company. No `limit_cents` means no limit.
+type ApprovalLimitView = record {
+  kind : LimitKindKey;
+  role : RoleKey;
+  // True while it is still the suggested default.
+  is_default : bool;
+  limit_cents : opt nat64;
+};
 type BasisKey = variant { Cash; Accrual };
 type BootstrapRequest = record {
   time_zone : text;
@@ -198,6 +206,13 @@ type JournalView = record {
   total_cents : nat64;
   reverses_journal_id : opt nat64;
 };
+// What an approval limit applies to.
+type LimitKindKey = variant {
+  // Manual journal entries.
+  Journal;
+  // Expense claims and vendor bills.
+  Expense;
+};
 // The caller and their grants in force.
 type Me = record { "principal" : principal; grants : vec GrantView };
 type NewAccount = record {
@@ -289,20 +304,21 @@ type RedeemInvite = record {
 };
 type Result = variant { Ok : InviteIssued; Err : ApiError };
 type Result_1 = variant { Ok : Approval; Err : ApiError };
-type Result_10 = variant { Ok : vec InviteView; Err : ApiError };
-type Result_11 = variant { Ok : vec JournalView; Err : ApiError };
-type Result_12 = variant { Ok : vec NodeView; Err : ApiError };
-type Result_13 = variant { Ok : JoinedTeam; Err : ApiError };
-type Result_14 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_15 = variant { Ok : Me; Err : ApiError };
+type Result_10 = variant { Ok : IntegrationsView; Err : ApiError };
+type Result_11 = variant { Ok : vec InviteView; Err : ApiError };
+type Result_12 = variant { Ok : vec JournalView; Err : ApiError };
+type Result_13 = variant { Ok : vec NodeView; Err : ApiError };
+type Result_14 = variant { Ok : JoinedTeam; Err : ApiError };
+type Result_15 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_16 = variant { Ok : Me; Err : ApiError };
 type Result_2 = variant { Ok; Err : ApiError };
 type Result_3 = variant { Ok : nat64; Err : ApiError };
 type Result_4 = variant { Ok : IntegrationCard; Err : ApiError };
 type Result_5 = variant { Ok : OwnerInvite; Err : ApiError };
 type Result_6 = variant { Ok : JournalView; Err : ApiError };
 type Result_7 = variant { Ok : vec AccountView; Err : ApiError };
-type Result_8 = variant { Ok : vec GrantView; Err : ApiError };
-type Result_9 = variant { Ok : IntegrationsView; Err : ApiError };
+type Result_8 = variant { Ok : vec ApprovalLimitView; Err : ApiError };
+type Result_9 = variant { Ok : vec GrantView; Err : ApiError };
 type ReviewDecision = variant {
   Approved;
   // Sent back to the maker; the note says why.
@@ -318,6 +334,14 @@ type RoleKey = variant {
   LocationManager;
   Owner;
   Accountant;
+};
+// A change to one role's approval limit at a company.
+type SetApprovalLimit = record {
+  legal_entity_id : nat64;
+  kind : LimitKindKey;
+  role : RoleKey;
+  // None for no limit.
+  limit_cents : opt nat64;
 };
 type Storage = record {
   // Schema version (number of migrations applied).
@@ -379,22 +403,27 @@ service : () -> {
   journal_for_review : (nat64) -> (Result_6);
   // A company's chart of accounts.
   list_accounts : (nat64) -> (Result_7) query;
+  // A company's approval limits per role, journals and expenses.
+  list_approval_limits : (nat64) -> (Result_8) query;
   // Grants in force at a place and everything under it.
-  list_grants : (nat64) -> (Result_8) query;
+  list_grants : (nat64) -> (Result_9) query;
   // The Integrations page: a card per service (never the key) and email delivery
   // facts. Owner and admins.
-  list_integrations : () -> (Result_9) query;
+  list_integrations : () -> (Result_10) query;
   // Invites at a place and everything under it, newest first.
-  list_invites : (nat64) -> (Result_10) query;
+  list_invites : (nat64) -> (Result_11) query;
   // A company's journals, newest first. Pass the last id you saw to get the next page.
   list_journals : (nat64, opt JournalStatus, opt nat64, nat32) -> (
-      Result_11,
+      Result_12,
     ) query;
   // The organization, companies and locations you can see.
-  list_nodes : () -> (Result_12) query;
+  list_nodes : () -> (Result_13) query;
+  // Grants made but not started yet at a place and under it: Admin and Owner
+  // grants wait 24 hours, and the owner can cancel them with revoke_access.
+  list_pending_grants : (nat64) -> (Result_9) query;
   // Accepts an invite with its code: your sign-in gets the role and place it
   // offers. Works once; wrong codes are counted and slowed down.
-  redeem_invite : (text) -> (Result_13);
+  redeem_invite : (text) -> (Result_14);
   // Accepts an owner invite: you become the owner of a new organization.
   redeem_owner_invite : (RedeemInvite) -> (Result_3);
   // Sends a journal back to its maker with a note.
@@ -409,6 +438,9 @@ service : () -> {
   revoke_access : (nat64) -> (Result_2);
   // Cancels an invite before it is used.
   revoke_invite : (nat64) -> (Result_2);
+  // Changes one role's approval limit at a company (owner only). No limit_cents
+  // means no limit.
+  set_approval_limit : (SetApprovalLimit) -> (Result_2);
   // Sets where the owner's alerts go; the old and new addresses are both told.
   // Owner only.
   set_owner_alert_address : (text) -> (Result_2);
@@ -420,9 +452,9 @@ service : () -> {
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_14) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_15) query;
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_2);
   // Who you are and the access you have now.
-  whoami : () -> (Result_15) query;
+  whoami : () -> (Result_16) query;
 }

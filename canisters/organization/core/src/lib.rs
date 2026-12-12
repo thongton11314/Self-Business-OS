@@ -19,6 +19,7 @@ pub mod integrations;
 pub mod invitations;
 pub mod invite;
 pub mod ledger;
+pub mod limits;
 pub mod migrate;
 pub mod org;
 pub mod sync;
