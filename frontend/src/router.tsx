@@ -11,6 +11,8 @@ import {
 import { useAuth } from "./auth/auth";
 import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
+import { InvitationsPage } from "./pages/InvitationsPage";
+import { JoinPage } from "./pages/JoinPage";
 import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
 import { Centered, SignInPage } from "./pages/SignInPage";
 import { WelcomePage } from "./pages/WelcomePage";
@@ -23,6 +25,7 @@ export const queryClient = new QueryClient({
 const rootRoute = createRootRoute({ component: Outlet });
 
 const welcomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/welcome", component: WelcomePage });
+const joinRoute = createRoute({ getParentRoute: () => rootRoute, path: "/join", component: JoinPage });
 
 function SignedIn() {
   const { state } = useAuth();
@@ -54,10 +57,12 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
 
 // Admin sub-pages (reached from Admin; the canister decides who may use them).
 const integrationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/integrations", component: IntegrationsPage });
+const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/invitations", component: InvitationsPage });
 
 const routeTree = rootRoute.addChildren([
   welcomeRoute,
-  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute]),
+  joinRoute,
+  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute]),
 ]);
 
 export function makeRouter(history?: RouterHistory) {

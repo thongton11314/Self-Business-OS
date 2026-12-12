@@ -18,6 +18,11 @@ export type Api = Pick<
   | "test_integration"
   | "disconnect_integration"
   | "set_owner_alert_address"
+  | "create_invite"
+  | "approve_invite"
+  | "revoke_invite"
+  | "list_invites"
+  | "redeem_invite"
 >;
 
 export function organizationApi(identity: Identity): Api {

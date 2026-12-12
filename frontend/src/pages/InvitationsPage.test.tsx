@@ -1,0 +1,96 @@
+import { Principal } from "@icp-sdk/core/principal";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  AccessMode,
+  InviteEmail,
+  InviteStatus,
+  NodeKindKey,
+  RoleKey,
+  type InviteView,
+  type NodeView,
+} from "../bindings/organization/organization";
+import { assignableRoles } from "../nav/roles-label";
+import { InvitationsScreen, inviteLine, placesFor, qrDataUrl } from "./InvitationsPage";
+
+const node = (id: bigint, name: string, kind: NodeKindKey): NodeView => ({ id, name, kind, time_zone: "America/Chicago", archived: false });
+const NODES = [node(1n, "Sample Org", NodeKindKey.Organization), node(2n, "Company A", NodeKindKey.LegalEntity), node(3n, "Location 1", NodeKindKey.Location)];
+const me = Principal.fromText("aaaaa-aa");
+const other = Principal.fromText("2vxsx-fae");
+
+const invite = (v: Partial<InviteView>): InviteView => ({
+  id: 1n,
+  role: RoleKey.Staff,
+  node_id: 3n,
+  mode: AccessMode.Operate,
+  status: InviteStatus.Open,
+  expires_at_ns: 0n,
+  created_by: other,
+  created_at_ns: 0n,
+  ...v,
+});
+
+function show(held: RoleKey[], invites: InviteView[] = []) {
+  const actions = {
+    create: vi.fn(async () => ({ id: 9n, status: InviteStatus.Open, code: "c".repeat(64), link: `https://x.icp0.io/join#${"c".repeat(64)}`, expires_at_ns: 0n, emailed: false })),
+    approve: vi.fn(async () => ({ id: 1n, status: InviteStatus.Open, expires_at_ns: 0n, emailed: true, link: "https://x.icp0.io/join#abc" })),
+    revoke: vi.fn(async () => {}),
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <InvitationsScreen me={me.toText()} held={held} nodes={NODES} invites={invites} listAt={3n} onListAt={() => {}} actions={actions} />
+    </QueryClientProvider>,
+  );
+  return actions;
+}
+
+test("roles you can invite follow the delegation rule", () => {
+  expect(assignableRoles([RoleKey.LocationManager])).toEqual([RoleKey.Staff]);
+  expect(assignableRoles([RoleKey.Admin])).not.toContain(RoleKey.Admin);
+  expect(assignableRoles([RoleKey.Owner])).toContain(RoleKey.Owner);
+  expect(assignableRoles([RoleKey.Staff])).toEqual([]);
+  expect(placesFor(RoleKey.LocationManager, NODES).map((n) => n.name)).toEqual(["Location 1"]);
+  expect(placesFor(RoleKey.Owner, NODES).map((n) => n.name)).toEqual(["Sample Org"]);
+});
+
+test("a manager invites staff and gets a QR code for the link", async () => {
+  const actions = show([RoleKey.LocationManager]);
+  const roleSelect = screen.getByLabelText("Role");
+  expect(within(roleSelect).getAllByRole("option").map((o) => o.textContent)).toEqual(["Staff"]);
+  fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+  await waitFor(() => expect(actions.create).toHaveBeenCalled());
+  const req = (actions.create.mock.calls[0] as unknown[])[0] as { role: RoleKey; mode: AccessMode; email?: string };
+  expect(req.role).toBe(RoleKey.Staff);
+  expect(req.mode).toBe(AccessMode.Operate);
+  expect(req.email).toBeUndefined();
+  const img = await screen.findByAltText("Invite QR code");
+  expect(img.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
+  expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+});
+
+test("staff can't invite anyone", () => {
+  show([RoleKey.Staff]);
+  expect(screen.getByText("Your role can't invite people.")).toBeInTheDocument();
+});
+
+test("the list shows status, delivery problems, and approve only for others' invites", async () => {
+  const actions = show(
+    [RoleKey.Owner],
+    [
+      invite({ id: 1n, status: InviteStatus.AwaitingApproval, email: "a@example.com" }),
+      invite({ id: 2n, status: InviteStatus.AwaitingApproval, created_by: me }),
+      invite({ id: 3n, status: InviteStatus.Expired }),
+    ],
+  );
+  expect(screen.getAllByRole("button", { name: "Approve" })).toHaveLength(1);
+  expect(screen.getByText(/QR code · Staff at Location 1 · Expired/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await waitFor(() => expect(actions.approve).toHaveBeenCalledWith(1n));
+  expect(inviteLine(invite({ email: "b@example.com", email_state: InviteEmail.Failed }), new Map([[3n, "Location 1"]]))).toMatch(
+    /email could not be delivered/,
+  );
+});
+
+test("QR codes encode the link", () => {
+  expect(decodeURIComponent(qrDataUrl("https://x.icp0.io/join#abc"))).toContain("<svg");
+});

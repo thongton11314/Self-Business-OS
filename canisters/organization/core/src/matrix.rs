@@ -304,6 +304,28 @@ fn every_guarded_operation_denies_an_outsider() {
                 crate::integrations::disconnect(&s.conn, &c, "resend"),
             ),
             (
+                "create_invite",
+                crate::invitations::create(
+                    &s.conn,
+                    &c,
+                    &crate::invitations::InviteInput {
+                        email: None,
+                        role: crate::access::Role::Staff,
+                        node_id: s.location_3,
+                        mode: crate::access::Mode::Operate,
+                        grant_valid_to_ns: None,
+                        needs_approval: false,
+                        app_origin: "https://a.icp0.io".into(),
+                    },
+                    [0; 32],
+                )
+                .map(|_| ()),
+            ),
+            (
+                "list_invites",
+                crate::invitations::list(&s.conn, &c, s.location_3).map(|_| ()),
+            ),
+            (
                 "set_owner_alert_address",
                 crate::integrations::set_owner_alert_address(&s.conn, &c, "x@example.com"),
             ),

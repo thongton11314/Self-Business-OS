@@ -637,3 +637,146 @@ pub struct IntegrationsView {
     /// Emails given up after retries.
     pub emails_failed: u64,
 }
+
+/// An invitation: the grant it becomes, and how it reaches the person.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NewInvite {
+    /// Email the link here; leave empty to show a QR code only.
+    pub email: Option<String>,
+    pub role: RoleKey,
+    pub node_id: u64,
+    pub mode: AccessMode,
+    /// End of the access (required for the CPA role).
+    pub grant_valid_to_ns: Option<u64>,
+    /// Wait for someone else with the right to grant this to approve it first.
+    pub needs_approval: bool,
+    /// The app's address for the link, for example https://<frontend>.icp0.io.
+    pub app_origin: String,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InviteStatus {
+    AwaitingApproval,
+    Open,
+    Redeemed,
+    Revoked,
+    Expired,
+}
+
+impl From<bos_core::invitations::Status> for InviteStatus {
+    fn from(s: bos_core::invitations::Status) -> Self {
+        use bos_core::invitations::Status::*;
+        match s {
+            AwaitingApproval => InviteStatus::AwaitingApproval,
+            Open => InviteStatus::Open,
+            Redeemed => InviteStatus::Redeemed,
+            Revoked => InviteStatus::Revoked,
+            Expired => InviteStatus::Expired,
+        }
+    }
+}
+
+/// A new or approved invite. The code and link are shown this once (for the QR
+/// code); only a hash is kept.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct InviteIssued {
+    pub id: u64,
+    pub status: InviteStatus,
+    pub code: Option<String>,
+    pub link: Option<String>,
+    pub expires_at_ns: u64,
+    /// The link was queued to the invitee's email.
+    pub emailed: bool,
+}
+
+impl From<bos_core::invitations::Issued> for InviteIssued {
+    fn from(i: bos_core::invitations::Issued) -> Self {
+        Self {
+            id: i.id as u64,
+            status: i.status.into(),
+            code: i.code,
+            link: i.link,
+            expires_at_ns: i.expires_at_ns,
+            emailed: i.emailed,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InviteEmail {
+    Queued,
+    Sent,
+    /// Could not be delivered (for example the address bounced).
+    Failed,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct InviteView {
+    pub id: u64,
+    pub email: Option<String>,
+    pub role: RoleKey,
+    pub node_id: u64,
+    pub mode: AccessMode,
+    pub grant_valid_to_ns: Option<u64>,
+    pub status: InviteStatus,
+    pub expires_at_ns: u64,
+    pub created_by: Principal,
+    pub created_at_ns: u64,
+    pub approved_by: Option<Principal>,
+    pub redeemed_by: Option<Principal>,
+    pub redeemed_at_ns: Option<u64>,
+    pub email_state: Option<InviteEmail>,
+}
+
+fn principal(text: &str) -> Principal {
+    Principal::from_text(text).unwrap_or(Principal::anonymous())
+}
+
+impl From<bos_core::invitations::Invite> for InviteView {
+    fn from(i: bos_core::invitations::Invite) -> Self {
+        use bos_core::invitations::EmailState;
+        Self {
+            id: i.id as u64,
+            email: i.email,
+            role: i.role.into(),
+            node_id: i.node_id as u64,
+            mode: i.mode.into(),
+            grant_valid_to_ns: i.grant_valid_to_ns,
+            status: i.status.into(),
+            expires_at_ns: i.expires_at_ns,
+            created_by: principal(&i.created_by),
+            created_at_ns: i.created_at_ns,
+            approved_by: i.approved_by.as_deref().map(principal),
+            redeemed_by: i.redeemed_by.as_deref().map(principal),
+            redeemed_at_ns: i.redeemed_at_ns,
+            email_state: i.email_state.map(|e| match e {
+                EmailState::Queued => InviteEmail::Queued,
+                EmailState::Sent => InviteEmail::Sent,
+                EmailState::Failed => InviteEmail::Failed,
+            }),
+        }
+    }
+}
+
+/// What the person who accepted an invite now has.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JoinedTeam {
+    pub role: RoleKey,
+    pub node_id: u64,
+    pub place: String,
+    pub organization: String,
+    /// Admin access starts 24 hours after it is given.
+    pub starts_at_ns: u64,
+}
+
+impl From<bos_core::invitations::Joined> for JoinedTeam {
+    fn from(j: bos_core::invitations::Joined) -> Self {
+        Self {
+            role: j.role.into(),
+            node_id: j.node_id as u64,
+            place: j.place,
+            organization: j.organization,
+            starts_at_ns: j.starts_at_ns,
+        }
+    }
+}

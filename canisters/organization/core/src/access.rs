@@ -395,7 +395,7 @@ fn node_is_active(conn: &Connection, node_id: i64) -> CoreResult<bool> {
 
 /// Checks that the caller may hand out `role` at `node_id`: holds `access.grant`
 /// there through a role that may assign it (delegation rule, 0003 #6).
-fn check_delegation(conn: &Connection, ctx: &Ctx, role: Role, node_id: i64) -> CoreResult<()> {
+pub fn check_delegation(conn: &Connection, ctx: &Ctx, role: Role, node_id: i64) -> CoreResult<()> {
     let anc = ancestors(conn, node_id)?;
     let ok = active_grants(conn, &ctx.actor, ctx.now_ns)?
         .into_iter()
@@ -460,7 +460,7 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
     Ok(id)
 }
 
-fn validate_grant(conn: &Connection, input: &GrantInput, now_ns: u64) -> CoreResult<()> {
+pub fn validate_grant(conn: &Connection, input: &GrantInput, now_ns: u64) -> CoreResult<()> {
     if input.principal.is_empty() || input.principal == ANONYMOUS {
         return Err(CoreError::Invalid("a signed-in person is required".into()));
     }
