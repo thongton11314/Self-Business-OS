@@ -38,6 +38,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend. Creating them comes first (the sign-in origin, backups and monitoring in #31 need them); real data and staff wait until the must-fix items in #31 are done, including the automated security review (#48, [0018](decisions/0018-automated-security-review.md)) |
 | Bank choice for feeds | Owner | Open question in the design doc: which US banks |
 | Payroll route for Release 2 | Owner, before Release 2 | Gusto's API is partner-only and does not support a company connecting its own account (0020) |
+| Google Maps key | Locations map feature | Owner created the key (2026-12-12, staging address only); paste it into the staging Integrations page when the map ships ([integrations.md](integrations.md)) |
 | Email sending domain | Owner, before invitations ship | Resend needs a domain the owner controls |
 
 ## Next
