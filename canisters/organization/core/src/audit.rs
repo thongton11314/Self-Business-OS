@@ -100,9 +100,13 @@ pub fn record(conn: &Connection, ctx: &Ctx, ev: &Event<'_>) -> CoreResult<i64> {
     Ok(conn.last_insert_rowid())
 }
 
-/// Number of audit events (for metrics and upgrade tests).
+/// Number of audit events (for metrics and upgrade tests). Rows are never
+/// deleted and ids are assigned in order, so the highest id is the count: one
+/// index lookup instead of a scan of millions of rows.
 pub fn count(conn: &Connection) -> CoreResult<u64> {
-    let n: i64 = conn.query_row("SELECT COUNT(*) FROM audit_event", [], |r| r.get(0))?;
+    let n: i64 = conn.query_row("SELECT COALESCE(MAX(id), 0) FROM audit_event", [], |r| {
+        r.get(0)
+    })?;
     Ok(n as u64)
 }
 
@@ -149,10 +153,26 @@ mod tests {
     fn rejects_update_and_delete() {
         let c = test_db();
         record(&c, &ctx(), &Event::denied("test.read")).unwrap();
+        let before = count(&c).unwrap();
         assert!(c
             .execute("UPDATE audit_event SET actor = 'someone-else'", [])
             .is_err());
         assert!(c.execute("DELETE FROM audit_event", []).is_err());
+        // REPLACE deletes the old row without firing DELETE triggers.
+        assert!(c
+            .execute(
+                "INSERT OR REPLACE INTO audit_event (id, at_ns, actor, action, outcome)
+                 VALUES (1, 0, 'someone-else', 'x', 'ok')",
+                [],
+            )
+            .is_err());
+        let actor: String = c
+            .query_row("SELECT actor FROM audit_event WHERE id = 1", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_ne!(actor, "someone-else");
+        assert_eq!(count(&c).unwrap(), before);
     }
 
     #[test]

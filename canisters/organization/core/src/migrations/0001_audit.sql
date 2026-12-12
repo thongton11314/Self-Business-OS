@@ -19,3 +19,7 @@ CREATE TRIGGER audit_event_no_update BEFORE UPDATE ON audit_event
 BEGIN SELECT RAISE(ABORT, 'audit trail is append-only'); END;
 CREATE TRIGGER audit_event_no_delete BEFORE DELETE ON audit_event
 BEGIN SELECT RAISE(ABORT, 'audit trail is append-only'); END;
+-- INSERT OR REPLACE would delete an old row without firing the DELETE trigger.
+CREATE TRIGGER audit_event_no_replace BEFORE INSERT ON audit_event
+WHEN NEW.id IS NOT NULL AND EXISTS (SELECT 1 FROM audit_event WHERE id = NEW.id)
+BEGIN SELECT RAISE(ABORT, 'audit trail is append-only'); END;
