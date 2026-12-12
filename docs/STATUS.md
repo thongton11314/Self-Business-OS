@@ -33,7 +33,7 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 |---|---|---|
 | All Release 1 feature work | Mockups approval (#7) | Epics #8 to #11 are blocked by #7 |
 | Offline backup key as a staging controller | Owner (#33) | Runbook step 2; staging has only the owner identity and the CI key. Must be done before production is created |
-| Production canisters | Owner, after Release 1 is ready and the must-fix items in #31 are done | Runbook step 5; owner-only spend |
+| Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend. Creating them comes first (the sign-in origin, backups and monitoring in #31 need them); real data and staff wait until the must-fix items in #31 are done, including the security review (#48) |
 | Bank choice for feeds | Owner | Open question in the design doc: which US banks |
 
 ## Next
