@@ -23,15 +23,14 @@ jobs:
     steps:
       - name: Check PR metadata
         env:
-          EVENT: ${{ github.event_path }}
         run: |
           set -euo pipefail
-          author=$(jq -r '.pull_request.user.login' "$EVENT")
+          author=$(jq -r '.pull_request.user.login' "$GITHUB_EVENT_PATH")
           if [[ "$author" == "dependabot[bot]" ]]; then
             echo "Dependabot PR: metadata not required."; exit 0
           fi
-          body=$(jq -r '.pull_request.body // ""' "$EVENT")
-          labels=$(jq -r '.pull_request.labels[].name' "$EVENT")
+          body=$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH")
+          labels=$(jq -r '.pull_request.labels[].name' "$GITHUB_EVENT_PATH")
           missing=()
           if ! grep -Eiq '(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?) #[0-9]+' <<<"$body"; then
             missing+=("a linked issue line, e.g. 'Closes #12'")
@@ -61,13 +60,12 @@ jobs:
       - name: Check issue metadata
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_path }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          n=$(jq -r '.issue.number' "$EVENT")
-          labels=$(jq -r '.issue.labels[].name' "$EVENT")
-          milestone=$(jq -r '.issue.milestone.title // ""' "$EVENT")
+          n=$(jq -r '.issue.number' "$GITHUB_EVENT_PATH")
+          labels=$(jq -r '.issue.labels[].name' "$GITHUB_EVENT_PATH")
+          milestone=$(jq -r '.issue.milestone.title // ""' "$GITHUB_EVENT_PATH")
           missing=()
           # Owner decisions only need to be clear to the owner; skip the checks.
           if ! grep -Eq '^needs-owner$' <<<"$labels"; then
