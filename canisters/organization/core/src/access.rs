@@ -90,6 +90,16 @@ pub mod cap {
         key: "self.service",
         kind: Operate,
     };
+    /// Connect, test and disconnect outside services (#70).
+    pub const INTEGRATIONS_MANAGE: Cap = Cap {
+        key: "integrations.manage",
+        kind: Manage,
+    };
+    /// Where the owner's alerts go; owner only, so an admin can't redirect them.
+    pub const OWNER_ALERTS: Cap = Cap {
+        key: "owner.alerts",
+        kind: Manage,
+    };
 
     pub const ALL: &[Cap] = &[
         ORG_READ,
@@ -105,6 +115,8 @@ pub mod cap {
         PERIOD_CLOSE,
         PERIOD_SIGNOFF,
         SELF_SERVICE,
+        INTEGRATIONS_MANAGE,
+        OWNER_ALERTS,
     ];
 }
 
@@ -183,6 +195,7 @@ impl Role {
                 ORG_MANAGE,
                 ACCESS_READ,
                 ACCESS_GRANT,
+                INTEGRATIONS_MANAGE,
             ],
             // No tax ids: admin, accountant, owner and CPA only (#67).
             Role::FinanceController => &[

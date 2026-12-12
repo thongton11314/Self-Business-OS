@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { useAuth } from "./auth/auth";
 import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
+import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
 import { Centered, SignInPage } from "./pages/SignInPage";
 import { WelcomePage } from "./pages/WelcomePage";
@@ -51,7 +52,13 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
   }),
 );
 
-const routeTree = rootRoute.addChildren([welcomeRoute, appRoute.addChildren([indexRoute, ...screenRoutes])]);
+// Admin sub-pages (reached from Admin; the canister decides who may use them).
+const integrationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/integrations", component: IntegrationsPage });
+
+const routeTree = rootRoute.addChildren([
+  welcomeRoute,
+  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute]),
+]);
 
 export function makeRouter(history?: RouterHistory) {
   return createRouter({

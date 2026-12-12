@@ -10,15 +10,15 @@ use crate::fixture::{ctx, give, sample, OWNER};
 
 /// role | target | allowed capabilities ("-" for none).
 const EXPECTED: &str = "
-owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff self.service
-owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant
-owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant
+owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff self.service integrations.manage owner.alerts
+owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant integrations.manage owner.alerts
+owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant integrations.manage owner.alerts
 owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff
 owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff
 owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff
-admin      | root | org.read org.tax_id.read org.manage access.read access.grant
-admin      | A    | org.read org.tax_id.read org.manage access.read access.grant
-admin      | L1   | org.read org.tax_id.read org.manage access.read access.grant
+admin      | root | org.read org.tax_id.read org.manage access.read access.grant integrations.manage
+admin      | A    | org.read org.tax_id.read org.manage access.read access.grant integrations.manage
+admin      | L1   | org.read org.tax_id.read org.manage access.read access.grant integrations.manage
 controller | root | -
 controller | A    | org.read audit.read ledger.read ledger.approve period.signoff
 controller | L1   | org.read audit.read ledger.read ledger.approve period.signoff
@@ -279,6 +279,33 @@ fn every_guarded_operation_denies_an_outsider() {
             (
                 "trial_balance",
                 ledger::trial_balance(&s.conn, &c, s.company_b, None, 202_601, 202_612).map(|_| ()),
+            ),
+            (
+                "list_integrations",
+                crate::integrations::list(&s.conn, &c).map(|_| ()),
+            ),
+            (
+                "connect_integration",
+                crate::integrations::connect(
+                    &s.conn,
+                    &c,
+                    "resend",
+                    "re_abcdefgh",
+                    Some("a@example.com"),
+                )
+                .map(|_| ()),
+            ),
+            (
+                "test_integration",
+                crate::integrations::begin_test(&s.conn, &c, "resend").map(|_| ()),
+            ),
+            (
+                "disconnect_integration",
+                crate::integrations::disconnect(&s.conn, &c, "resend"),
+            ),
+            (
+                "set_owner_alert_address",
+                crate::integrations::set_owner_alert_address(&s.conn, &c, "x@example.com"),
             ),
         ];
         for (op, r) in checks {

@@ -59,6 +59,11 @@ pub const METHODS: &[(&str, Access)] = &[
     ("get_journal", Access::Guarded),
     ("list_journals", Access::Guarded),
     ("trial_balance", Access::Guarded),
+    ("list_integrations", Access::Guarded),
+    ("connect_integration", Access::Guarded),
+    ("test_integration", Access::Guarded),
+    ("disconnect_integration", Access::Guarded),
+    ("set_owner_alert_address", Access::Guarded),
 ];
 
 /// Benchmark methods (the `bench` feature only; never in a release build).

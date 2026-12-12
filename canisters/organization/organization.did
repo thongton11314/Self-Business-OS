@@ -35,6 +35,14 @@ type BootstrapRequest = record {
   owner : principal;
   organization_name : text;
 };
+// What you paste into an Integrations card. The key is stored and never shown again.
+type ConnectIntegration = record {
+  key : text;
+  // Service key, for example "resend".
+  "service" : text;
+  // Email services: the sender, for example "Business OS <hello@yourdomain.com>".
+  sender : opt text;
+};
 type EntityTypeKey = variant { Company; Holding };
 type EntityView = record {
   // Empty unless you may see tax ids.
@@ -69,6 +77,36 @@ type Health = record {
   canister : text;
   // Outcall measurements (staging only, #41 spike); absent elsewhere.
   probe : opt vec OutcallSample;
+};
+// One Integrations card. Never contains the key, only its last four characters.
+type IntegrationCard = record {
+  "service" : text;
+  status : opt IntegrationStatus;
+  status_detail : opt text;
+  name : text;
+  sender : opt text;
+  // A bank or payroll connection waiting its 24 hours starts at this time.
+  starts_at_ns : opt nat64;
+  last_test_ns : opt nat64;
+  connected : bool;
+  key_last4 : opt text;
+  needs_sender : bool;
+};
+type IntegrationStatus = variant {
+  Ok;
+  // The last test or send failed; `status_detail` says why.
+  Error;
+  // Saved, not tested yet.
+  Untested;
+};
+// The Integrations page: a card per service, plus email delivery facts.
+type IntegrationsView = record {
+  emails_queued : nat64;
+  // Emails given up after retries.
+  emails_failed : nat64;
+  // Where owner alerts go (set by the owner).
+  owner_alert_address : opt text;
+  cards : vec IntegrationCard;
 };
 // One journal line. Amounts are whole cents; a line has a debit or a credit.
 type JournalLine = record {
@@ -188,15 +226,17 @@ type RedeemInvite = record {
 };
 type Result = variant { Ok : Approval; Err : ApiError };
 type Result_1 = variant { Ok; Err : ApiError };
-type Result_10 = variant { Ok : Me; Err : ApiError };
+type Result_10 = variant { Ok : vec NodeView; Err : ApiError };
+type Result_11 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_12 = variant { Ok : Me; Err : ApiError };
 type Result_2 = variant { Ok : nat64; Err : ApiError };
-type Result_3 = variant { Ok : OwnerInvite; Err : ApiError };
-type Result_4 = variant { Ok : JournalView; Err : ApiError };
-type Result_5 = variant { Ok : vec AccountView; Err : ApiError };
-type Result_6 = variant { Ok : vec GrantView; Err : ApiError };
-type Result_7 = variant { Ok : vec JournalView; Err : ApiError };
-type Result_8 = variant { Ok : vec NodeView; Err : ApiError };
-type Result_9 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_3 = variant { Ok : IntegrationCard; Err : ApiError };
+type Result_4 = variant { Ok : OwnerInvite; Err : ApiError };
+type Result_5 = variant { Ok : JournalView; Err : ApiError };
+type Result_6 = variant { Ok : vec AccountView; Err : ApiError };
+type Result_7 = variant { Ok : vec GrantView; Err : ApiError };
+type Result_8 = variant { Ok : IntegrationsView; Err : ApiError };
+type Result_9 = variant { Ok : vec JournalView; Err : ApiError };
 type ReviewDecision = variant {
   Approved;
   // Sent back to the maker; the note says why.
@@ -239,6 +279,9 @@ service : () -> {
   // Makes `owner` the owner of this organization and creates it. Controllers only,
   // and only while the organization has no owner (first-time setup).
   bootstrap_owner : (BootstrapRequest) -> (Result_2);
+  // Saves a service's key (replacing an earlier one). The key is never shown
+  // again; the owner is emailed. Owner and admins.
+  connect_integration : (ConnectIntegration) -> (Result_3);
   // Adds an account to a company's chart.
   create_account : (NewAccount) -> (Result_2);
   // Creates a journal entry, as a draft or submitted for approval.
@@ -247,28 +290,34 @@ service : () -> {
   create_legal_entity : (NewLegalEntity) -> (Result_2);
   // Creates a one-time owner invite, valid for 24 hours; an earlier unused one stops
   // working. Controllers only, and only while the organization has no owner.
-  create_owner_invite : () -> (Result_3);
+  create_owner_invite : () -> (Result_4);
   // Adds a location, head office or holding office to a company.
   create_unit : (NewUnit) -> (Result_2);
+  // Removes a connection and its key (also cancels one still waiting its 24
+  // hours). The owner is emailed. Owner and admins.
+  disconnect_integration : (text) -> (Result_1);
   // One journal with its lines.
-  get_journal : (nat64) -> (Result_4) query;
+  get_journal : (nat64) -> (Result_5) query;
   // Gives a person a role at a place, operate or oversee, with optional dates.
   grant_access : (GrantRequest) -> (Result_2);
   // Liveness check used by the deploy pipeline's smoke test.
   health : () -> (Health) query;
   // A journal read through consensus, for approval cards: the amount shown is
   // verified (decision 0003 #13). Pass its total to approve_journal.
-  journal_for_review : (nat64) -> (Result_4);
+  journal_for_review : (nat64) -> (Result_5);
   // A company's chart of accounts.
-  list_accounts : (nat64) -> (Result_5) query;
+  list_accounts : (nat64) -> (Result_6) query;
   // Grants in force at a place and everything under it.
-  list_grants : (nat64) -> (Result_6) query;
+  list_grants : (nat64) -> (Result_7) query;
+  // The Integrations page: a card per service (never the key) and email delivery
+  // facts. Owner and admins.
+  list_integrations : () -> (Result_8) query;
   // A company's journals, newest first. Pass the last id you saw to get the next page.
   list_journals : (nat64, opt JournalStatus, opt nat64, nat32) -> (
-      Result_7,
+      Result_9,
     ) query;
   // The organization, companies and locations you can see.
-  list_nodes : () -> (Result_8) query;
+  list_nodes : () -> (Result_10) query;
   // Accepts an owner invite: you become the owner of a new organization.
   redeem_owner_invite : (RedeemInvite) -> (Result_2);
   // Sends a journal back to its maker with a note.
@@ -281,14 +330,20 @@ service : () -> {
   reverse_journal : (nat64, text, text) -> (Result_2);
   // Ends a grant now; the person's next call is denied.
   revoke_access : (nat64) -> (Result_1);
+  // Sets where the owner's alerts go; the old and new addresses are both told.
+  // Owner only.
+  set_owner_alert_address : (text) -> (Result_1);
   // Submits your draft journal for approval.
   submit_journal : (nat64) -> (Result_1);
+  // Tests a connection with a real call (for email: a message to Resend's test
+  // inbox) and shows the result on the card. Owner and admins.
+  test_integration : (text) -> (Result_3);
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_9) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_11) query;
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_1);
   // Who you are and the access you have now.
-  whoami : () -> (Result_10) query;
+  whoami : () -> (Result_12) query;
 }

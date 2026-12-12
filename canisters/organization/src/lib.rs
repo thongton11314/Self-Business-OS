@@ -10,6 +10,7 @@ pub mod api;
 mod bench;
 pub mod db;
 pub mod guard;
+pub mod mailer;
 pub mod outcall;
 pub mod probe;
 
@@ -62,7 +63,7 @@ pub fn health_report() -> Health {
 }
 
 /// Current time in nanoseconds (0 in native unit tests).
-fn now_ns() -> u64 {
+pub(crate) fn now_ns() -> u64 {
     #[cfg(target_arch = "wasm32")]
     {
         ic_cdk::api::time()
@@ -79,6 +80,7 @@ fn init() {
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
     db::migrate(now_ns());
     probe::arm();
+    mailer::kick();
 }
 
 #[ic_cdk::post_upgrade]
@@ -87,6 +89,7 @@ fn post_upgrade() {
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
     db::migrate(now_ns());
     probe::arm();
+    mailer::kick();
 }
 
 /// Liveness check used by the deploy pipeline's smoke test.
@@ -497,6 +500,100 @@ fn trial_balance(
                 .collect(),
         )
     })
+}
+
+/// The Integrations page: a card per service (never the key) and email delivery
+/// facts. Owner and admins.
+#[ic_cdk::query]
+fn list_integrations() -> ApiResult<IntegrationsView> {
+    guard::query("list_integrations", |c, ctx| {
+        let cards = bos_core::integrations::list(c, ctx)?;
+        let email = bos_core::integrations::email_summary(c, ctx)?;
+        Ok(IntegrationsView {
+            cards: cards.into_iter().map(Into::into).collect(),
+            owner_alert_address: email.owner_alert_address,
+            emails_queued: email.queued,
+            emails_failed: email.failed,
+        })
+    })
+}
+
+/// Saves a service's key (replacing an earlier one). The key is never shown
+/// again; the owner is emailed. Owner and admins.
+#[ic_cdk::update]
+fn connect_integration(req: ConnectIntegration) -> ApiResult<IntegrationCard> {
+    let out = guard::update("connect_integration", None, |c, ctx| {
+        bos_core::integrations::connect(c, ctx, &req.service, &req.key, req.sender.as_deref())
+            .map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Tests a connection with a real call (for email: a message to Resend's test
+/// inbox) and shows the result on the card. Owner and admins.
+#[ic_cdk::update]
+async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
+    let (key, sender) = guard::update("test_integration", None, |c, ctx| {
+        bos_core::integrations::begin_test(c, ctx, &service)
+    })?;
+    let ok_detail = match service.as_str() {
+        "resend" => {
+            let Some(from) = sender else {
+                return Err(ApiError::Invalid("add a sender address first".into()));
+            };
+            let test = bos_core::email::OutboxEmail {
+                id: 0,
+                to: bos_core::email::TEST_INBOX.into(),
+                subject: "Business OS connection test".into(),
+                text: "This is a test from Business OS. Nobody receives it.".into(),
+                html: None,
+                attempts: 0,
+            };
+            let idem = format!("{}-{}", mailer::idempotency_key(0), now_ns());
+            match mailer::deliver(&key, &from, &idem, &test).await {
+                bos_core::email::resend::Outcome::Sent(_) => {
+                    Ok("Test email accepted by Resend.".to_string())
+                }
+                bos_core::email::resend::Outcome::KeyRejected(m)
+                | bos_core::email::resend::Outcome::DomainNotVerified(m)
+                | bos_core::email::resend::Outcome::Permanent(m)
+                | bos_core::email::resend::Outcome::Retry(m) => Err(m),
+            }
+        }
+        _ => Err("this service has no test yet".to_string()),
+    };
+    let out = guard::update("test_integration", None, |c, ctx| {
+        let (ok, detail) = match &ok_detail {
+            Ok(d) => (true, d.as_str()),
+            Err(d) => (false, d.as_str()),
+        };
+        bos_core::integrations::record_status(c, ctx, &service, ok, detail).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Removes a connection and its key (also cancels one still waiting its 24
+/// hours). The owner is emailed. Owner and admins.
+#[ic_cdk::update]
+fn disconnect_integration(service: String) -> ApiResult<()> {
+    let out = guard::update("disconnect_integration", None, |c, ctx| {
+        bos_core::integrations::disconnect(c, ctx, &service)
+    });
+    mailer::kick();
+    out
+}
+
+/// Sets where the owner's alerts go; the old and new addresses are both told.
+/// Owner only.
+#[ic_cdk::update]
+fn set_owner_alert_address(address: String) -> ApiResult<()> {
+    let out = guard::update("set_owner_alert_address", None, |c, ctx| {
+        bos_core::integrations::set_owner_alert_address(c, ctx, &address)
+    });
+    mailer::kick();
+    out
 }
 
 ic_cdk::export_candid!();

@@ -26,7 +26,7 @@ function fakeApi(roles: RoleKey[]): Api {
     }),
     time_zones: async () => ["America/Chicago"],
     redeem_owner_invite: async () => ({ __kind__: "Ok", Ok: 1n }),
-  } as Api;
+  } as unknown as Api;
 }
 
 function renderApp(auth: Partial<Auth>, path = "/") {
