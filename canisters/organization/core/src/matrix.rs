@@ -181,6 +181,7 @@ fn every_guarded_operation_denies_an_outsider() {
                         kind: NodeKind::Location,
                         name: "X".into(),
                         time_zone: "America/Chicago".into(),
+                        address: None,
                     },
                 )
                 .map(|_| ()),
@@ -197,6 +198,7 @@ fn every_guarded_operation_denies_an_outsider() {
                         tax_id: None,
                         fiscal_year_start_month: None,
                         basis: None,
+                        address: None,
                     },
                 ),
             ),
@@ -239,6 +241,19 @@ fn every_guarded_operation_denies_an_outsider() {
                     crate::limits::LimitKind::Journal,
                     Role::Accountant,
                     Some(1),
+                ),
+            ),
+            (
+                "setup_progress",
+                crate::setup::progress(&s.conn, &c).map(|_| ()),
+            ),
+            (
+                "change_setup_step",
+                crate::setup::change(
+                    &s.conn,
+                    &c,
+                    crate::setup::Step::Banks,
+                    crate::setup::StepChange::Skip,
                 ),
             ),
             (

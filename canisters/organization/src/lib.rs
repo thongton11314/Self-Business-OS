@@ -233,6 +233,7 @@ fn create_unit(input: NewUnit) -> ApiResult<u64> {
                 kind: input.kind.into(),
                 name: input.name,
                 time_zone: input.time_zone,
+                address: input.address,
             },
         )
         .map(|id| id as u64)
@@ -254,6 +255,7 @@ fn update_node(node_id: u64, changes: NodeChanges) -> ApiResult<()> {
                 tax_id: changes.tax_id,
                 fiscal_year_start_month: changes.fiscal_year_start_month,
                 basis: changes.basis.map(Into::into),
+                address: changes.address,
             },
         )
     })
@@ -360,6 +362,25 @@ fn set_approval_limit(req: SetApprovalLimit) -> ApiResult<()> {
         .transpose()?;
     guard::update("set_approval_limit", Some(entity), |c, ctx| {
         bos_core::limits::set(c, ctx, entity, req.kind.into(), req.role.into(), cents)
+    })
+}
+
+/// The guided setup checklist, for people who manage the organization.
+#[ic_cdk::query]
+fn setup_progress() -> ApiResult<Vec<SetupStepView>> {
+    guard::query("setup_progress", |c, ctx| {
+        Ok(bos_core::setup::progress(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Skips a guided setup step, marks it done by hand, or reopens it.
+#[ic_cdk::update]
+fn change_setup_step(step: SetupStepKey, change: SetupChange) -> ApiResult<()> {
+    guard::update("change_setup_step", None, |c, ctx| {
+        bos_core::setup::change(c, ctx, step.into(), change.into())
     })
 }
 

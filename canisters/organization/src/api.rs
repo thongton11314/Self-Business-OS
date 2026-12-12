@@ -214,6 +214,104 @@ pub struct SetApprovalLimit {
     pub limit_cents: Option<u64>,
 }
 
+/// A guided setup step (design doc "Guided setup").
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetupStepKey {
+    Entities,
+    Locations,
+    Banks,
+    OpeningBalances,
+    Team,
+    Limits,
+    PointOfSale,
+    Dashboard,
+}
+
+impl From<SetupStepKey> for bos_core::setup::Step {
+    fn from(k: SetupStepKey) -> Self {
+        use bos_core::setup::Step as S;
+        match k {
+            SetupStepKey::Entities => S::Entities,
+            SetupStepKey::Locations => S::Locations,
+            SetupStepKey::Banks => S::Banks,
+            SetupStepKey::OpeningBalances => S::OpeningBalances,
+            SetupStepKey::Team => S::Team,
+            SetupStepKey::Limits => S::Limits,
+            SetupStepKey::PointOfSale => S::PointOfSale,
+            SetupStepKey::Dashboard => S::Dashboard,
+        }
+    }
+}
+
+impl From<bos_core::setup::Step> for SetupStepKey {
+    fn from(k: bos_core::setup::Step) -> Self {
+        use bos_core::setup::Step as S;
+        match k {
+            S::Entities => Self::Entities,
+            S::Locations => Self::Locations,
+            S::Banks => Self::Banks,
+            S::OpeningBalances => Self::OpeningBalances,
+            S::Team => Self::Team,
+            S::Limits => Self::Limits,
+            S::PointOfSale => Self::PointOfSale,
+            S::Dashboard => Self::Dashboard,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetupStatus {
+    NotStarted,
+    Done,
+    Skipped,
+}
+
+/// One step of the guided setup checklist.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SetupStepView {
+    pub step: SetupStepKey,
+    pub status: SetupStatus,
+    /// False while the step's feature hasn't shipped; it can only be skipped.
+    pub available: bool,
+    pub skippable: bool,
+    /// True when the owner finishes it by hand (accepting suggested limits).
+    pub manual_done: bool,
+}
+
+impl From<bos_core::setup::StepState> for SetupStepView {
+    fn from(s: bos_core::setup::StepState) -> Self {
+        use bos_core::setup::StepStatus as T;
+        Self {
+            step: s.step.into(),
+            status: match s.status {
+                T::NotStarted => SetupStatus::NotStarted,
+                T::Done => SetupStatus::Done,
+                T::Skipped => SetupStatus::Skipped,
+            },
+            available: s.available,
+            skippable: s.skippable,
+            manual_done: s.manual_done,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetupChange {
+    Skip,
+    MarkDone,
+    Reopen,
+}
+
+impl From<SetupChange> for bos_core::setup::StepChange {
+    fn from(c: SetupChange) -> Self {
+        match c {
+            SetupChange::Skip => Self::Skip,
+            SetupChange::MarkDone => Self::MarkDone,
+            SetupChange::Reopen => Self::Reopen,
+        }
+    }
+}
+
 /// A one-time owner invite: put `code` in the welcome link. Works once, until
 /// `expires_at_ns`.
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -340,6 +438,8 @@ pub struct NodeView {
     pub time_zone: String,
     pub archived: bool,
     pub entity: Option<EntityView>,
+    /// Street address of an office or location.
+    pub address: Option<String>,
 }
 
 impl From<Node> for NodeView {
@@ -359,6 +459,7 @@ impl From<Node> for NodeView {
                 fiscal_year_start_month: e.fiscal_year_start_month,
                 basis: e.basis.into(),
             }),
+            address: n.address,
         }
     }
 }
@@ -379,6 +480,8 @@ pub struct NewUnit {
     pub kind: NodeKindKey,
     pub name: String,
     pub time_zone: String,
+    /// Street address, typed by hand.
+    pub address: Option<String>,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, Default)]
@@ -388,6 +491,8 @@ pub struct NodeChanges {
     pub tax_id: Option<String>,
     pub fiscal_year_start_month: Option<u8>,
     pub basis: Option<BasisKey>,
+    /// An empty text clears the address.
+    pub address: Option<String>,
 }
 
 /// Converts a Candid id to a database id, rejecting values SQLite can't hold.

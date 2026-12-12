@@ -68,6 +68,7 @@ fn setup() -> Books {
             kind: NodeKindKey::Location,
             name: "Location 1".into(),
             time_zone: "America/Chicago".into(),
+            address: None,
         },),
     )
     .unwrap();

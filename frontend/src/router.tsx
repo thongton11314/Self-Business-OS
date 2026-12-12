@@ -11,6 +11,9 @@ import {
 import { useAuth } from "./auth/auth";
 import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
 import { AdminPage } from "./pages/AdminPage";
+import { BusinessSetupPage } from "./pages/BusinessSetupPage";
+import { HomePage } from "./pages/HomePage";
+import { SetupPage } from "./pages/SetupPage";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { InvitationsPage } from "./pages/InvitationsPage";
 import { JoinPage } from "./pages/JoinPage";
@@ -50,6 +53,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
     component: () => {
       const roles = useRoles();
       const scope = useScope();
+      if (item.id === "home") return <HomePage />;
       if (item.id === "admin") return <AdminPage roles={roles} scope={scope} />;
       if (item.id === "more") return <MorePage roles={roles} />;
       if (item.id === "me") return <MePage roles={roles} />;
@@ -61,11 +65,13 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
 // Admin sub-pages (reached from Admin; the canister decides who may use them).
 const integrationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/integrations", component: IntegrationsPage });
 const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/invitations", component: InvitationsPage });
+const businessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/business", component: BusinessSetupPage });
+const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup", component: SetupPage });
 
 const routeTree = rootRoute.addChildren([
   welcomeRoute,
   joinRoute,
-  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute]),
+  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute, businessRoute, setupRoute]),
 ]);
 
 export function makeRouter(history?: RouterHistory) {

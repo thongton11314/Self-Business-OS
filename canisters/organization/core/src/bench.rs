@@ -231,6 +231,7 @@ fn structure(conn: &Connection, plan: &Plan) -> CoreResult<()> {
                     kind: NodeKind::Location,
                     name: format!("Location {}-{}", c + 1, l + 1),
                     time_zone: "America/Chicago".into(),
+                    address: None,
                 },
             )?);
         }

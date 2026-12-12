@@ -74,6 +74,7 @@ fn setup() -> Org {
                 kind: NodeKindKey::Location,
                 name: name.into(),
                 time_zone: "America/Chicago".into(),
+                address: None,
             },),
         )
         .unwrap()

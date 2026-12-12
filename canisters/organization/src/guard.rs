@@ -49,6 +49,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("list_pending_grants", Access::Guarded),
     ("list_approval_limits", Access::Guarded),
     ("set_approval_limit", Access::Guarded),
+    ("setup_progress", Access::Guarded),
+    ("change_setup_step", Access::Guarded),
     ("list_accounts", Access::Guarded),
     ("create_account", Access::Guarded),
     ("archive_account", Access::Guarded),

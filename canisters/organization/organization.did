@@ -257,11 +257,15 @@ type NewUnit = record {
   time_zone : text;
   kind : NodeKindKey;
   name : text;
+  // Street address, typed by hand.
+  address : opt text;
 };
 type NodeChanges = record {
   time_zone : opt text;
   name : opt text;
   tax_id : opt text;
+  // An empty text clears the address.
+  address : opt text;
   basis : opt BasisKey;
   fiscal_year_start_month : opt nat8;
 };
@@ -280,6 +284,8 @@ type NodeView = record {
   kind : NodeKindKey;
   name : text;
   parent_id : opt nat64;
+  // Street address of an office or location.
+  address : opt text;
   archived : bool;
 };
 type OutcallSample = record {
@@ -309,8 +315,9 @@ type Result_11 = variant { Ok : vec InviteView; Err : ApiError };
 type Result_12 = variant { Ok : vec JournalView; Err : ApiError };
 type Result_13 = variant { Ok : vec NodeView; Err : ApiError };
 type Result_14 = variant { Ok : JoinedTeam; Err : ApiError };
-type Result_15 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_16 = variant { Ok : Me; Err : ApiError };
+type Result_15 = variant { Ok : vec SetupStepView; Err : ApiError };
+type Result_16 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_17 = variant { Ok : Me; Err : ApiError };
 type Result_2 = variant { Ok; Err : ApiError };
 type Result_3 = variant { Ok : nat64; Err : ApiError };
 type Result_4 = variant { Ok : IntegrationCard; Err : ApiError };
@@ -343,6 +350,29 @@ type SetApprovalLimit = record {
   // None for no limit.
   limit_cents : opt nat64;
 };
+type SetupChange = variant { Skip; Reopen; MarkDone };
+type SetupStatus = variant { Skipped; Done; NotStarted };
+// A guided setup step (design doc "Guided setup").
+type SetupStepKey = variant {
+  OpeningBalances;
+  PointOfSale;
+  Limits;
+  Team;
+  Banks;
+  Locations;
+  Entities;
+  Dashboard;
+};
+// One step of the guided setup checklist.
+type SetupStepView = record {
+  status : SetupStatus;
+  skippable : bool;
+  step : SetupStepKey;
+  // True when the owner finishes it by hand (accepting suggested limits).
+  manual_done : bool;
+  // False while the step's feature hasn't shipped; it can only be skipped.
+  available : bool;
+};
 type Storage = record {
   // Schema version (number of migrations applied).
   schema : nat32;
@@ -372,6 +402,8 @@ service : () -> {
   // Makes `owner` the owner of this organization and creates it. Controllers only,
   // and only while the organization has no owner (first-time setup).
   bootstrap_owner : (BootstrapRequest) -> (Result_3);
+  // Skips a guided setup step, marks it done by hand, or reopens it.
+  change_setup_step : (SetupStepKey, SetupChange) -> (Result_2);
   // Saves a service's key (replacing an earlier one). The key is never shown
   // again; the owner is emailed. Owner and admins.
   connect_integration : (ConnectIntegration) -> (Result_4);
@@ -444,6 +476,8 @@ service : () -> {
   // Sets where the owner's alerts go; the old and new addresses are both told.
   // Owner only.
   set_owner_alert_address : (text) -> (Result_2);
+  // The guided setup checklist, for people who manage the organization.
+  setup_progress : () -> (Result_15) query;
   // Submits your draft journal for approval.
   submit_journal : (nat64) -> (Result_2);
   // Tests a connection with a real call (for email: a message to Resend's test
@@ -452,9 +486,9 @@ service : () -> {
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_15) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_16) query;
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_2);
   // Who you are and the access you have now.
-  whoami : () -> (Result_16) query;
+  whoami : () -> (Result_17) query;
 }

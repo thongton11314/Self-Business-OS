@@ -11,6 +11,13 @@ export type Api = Pick<
   Organization,
   | "whoami"
   | "list_nodes"
+  | "create_legal_entity"
+  | "create_unit"
+  | "update_node"
+  | "archive_node"
+  | "restore_node"
+  | "setup_progress"
+  | "change_setup_step"
   | "time_zones"
   | "redeem_owner_invite"
   | "list_grants"

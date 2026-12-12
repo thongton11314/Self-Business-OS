@@ -33,13 +33,14 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Invitations by email link or QR code: delegation rule, one-time 7-day codes, optional approval, owner email for Admin invites, join page | #71, PR 115; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
 | 2026-12-12 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen; live on staging | #69, PR #111 |
+| 2026-12-12 | Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75, PR #112; owner email for the wait in #118; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75 | Owner email for the wait added in #118 (queued with the grant, sent once the owner sets an alert address) |
+| Guided setup and business setup: Home checklist (8 steps, skippable, progress saved), Business setup with companies and locations (typed address); catalogs, then loans and past years, follow in the same issue | #74 | Part 1 in review. Bank, opening balance, point-of-sale and dashboard steps say they arrive with their screens and can be skipped |
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 
 ## Blocked or open
