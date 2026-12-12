@@ -183,15 +183,31 @@ impl Books {
     }
 }
 
+#[derive(candid::CandidType, serde::Deserialize)]
+struct Storage {
+    audit_events: u64,
+}
+#[derive(candid::CandidType, serde::Deserialize)]
+struct H {
+    storage: Option<Storage>,
+}
+
+fn audit_events(b: &Books) -> u64 {
+    let h: H = candid::decode_one(&health_raw(&b.pic, b.id)).unwrap();
+    h.storage.unwrap().audit_events
+}
+
 #[test]
 fn a_journal_posts_only_after_someone_else_approves_it() {
     let b = setup();
     let j = b.create(12_000);
     assert_eq!(b.status(j), JournalStatus::Submitted);
+    let before = audit_events(&b);
     assert!(matches!(
         b.approve(accountant(), j, 12_000),
         Err(ApiError::Denied(_))
     ));
+    assert_eq!(audit_events(&b), before + 1, "self-approval is audited");
     assert_eq!(b.balance(b.supplies), 0, "nothing posted yet");
     assert_eq!(
         b.approve(controller_role(), j, 12_000),
