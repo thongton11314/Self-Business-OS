@@ -343,3 +343,52 @@ fn opening_balances_that_do_not_balance_are_refused() {
     let id = enter(vec![line(b.cash, 5_000, 0), line(b.supplies, 0, 5_000)]).unwrap();
     assert_eq!(b.status_of(id), JournalStatus::Submitted);
 }
+
+#[test]
+fn the_general_ledger_pages_posted_lines_and_accounts_can_be_renamed() {
+    let b = setup();
+    for _ in 0..3 {
+        let j = b.create(1_000);
+        call_update::<ApiResult<Approval>>(
+            &b.pic,
+            b.id,
+            controller_role(),
+            "approve_journal",
+            (j, 1_000u64, String::new()),
+        )
+        .unwrap();
+    }
+    let page = |before: Option<u64>| -> Vec<LedgerLineView> {
+        call_query::<ApiResult<_>>(
+            &b.pic,
+            b.id,
+            accountant(),
+            "general_ledger",
+            (LedgerQueryView {
+                legal_entity_id: b.company,
+                account_id: Some(b.cash),
+                unit_id: None,
+                from_period: NOV,
+                to_period: NOV,
+                before_line_id: before,
+                limit: 2,
+            },),
+        )
+        .unwrap()
+    };
+    let first = page(None);
+    assert_eq!(first.len(), 2);
+    assert_eq!(page(Some(first[1].line_id)).len(), 1);
+    call_update::<ApiResult<()>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "rename_account",
+        (b.cash, "Main checking".to_string()),
+    )
+    .unwrap();
+    let accounts: Vec<AccountView> =
+        call_query::<ApiResult<_>>(&b.pic, b.id, accountant(), "list_accounts", (b.company,))
+            .unwrap();
+    assert!(accounts.iter().any(|a| a.name == "Main checking"));
+}

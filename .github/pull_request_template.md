@@ -1,5 +1,5 @@
 <!-- Title: conventional commit, e.g. feat(expenses): add receipt photo upload
-     Every section is required. The "PR metadata" check fails if the linked issue,
+     Every section is required. The "Metadata" check (scripts/check-pr-metadata.sh, run it before pushing) fails if the linked issue,
      a type label, or the risk section is missing. See CLAUDE.md. -->
 
 Closes #

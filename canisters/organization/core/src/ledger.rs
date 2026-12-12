@@ -1000,6 +1000,158 @@ pub fn trial_balance(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// One posted line in the general ledger.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LedgerLine {
+    pub line_id: i64,
+    pub journal_id: i64,
+    pub entry_date: String,
+    pub period: u32,
+    pub source: String,
+    pub journal_memo: String,
+    pub line_memo: String,
+    pub account_id: i64,
+    pub unit_id: i64,
+    pub debit_cents: i64,
+    pub credit_cents: i64,
+}
+
+/// Filter for [`general_ledger`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LedgerQuery {
+    pub legal_entity_id: i64,
+    /// One account, or every account.
+    pub account_id: Option<i64>,
+    /// One office or location, or the whole company.
+    pub unit_id: Option<i64>,
+    pub from_period: u32,
+    pub to_period: u32,
+    /// Keyset paging: the last line id you saw.
+    pub before_line_id: Option<i64>,
+    pub limit: u32,
+}
+
+/// Checks a unit belongs to the company.
+pub fn require_unit_of(conn: &Connection, entity: i64, unit_id: i64) -> CoreResult<()> {
+    let le: Option<Option<i64>> = conn
+        .query_row(
+            "SELECT legal_entity_id FROM node WHERE id = ?1",
+            [unit_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if le.flatten() != Some(entity) {
+        return Err(CoreError::Invalid(
+            "that location is not in this company".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Posted lines, newest first, a page at a time (at most [`MAX_PAGE`] lines).
+/// Callers check access first; [`general_ledger`] is the guarded version.
+pub fn ledger_lines_unchecked(conn: &Connection, q: &LedgerQuery) -> CoreResult<Vec<LedgerLine>> {
+    if let Some(a) = q.account_id {
+        let (entity, _) = entity_of_account(conn, a)?;
+        if entity != q.legal_entity_id {
+            return Err(CoreError::Invalid(
+                "that account is in another company".into(),
+            ));
+        }
+    }
+    let limit = q.limit.clamp(1, MAX_PAGE);
+    let mut stmt = conn.prepare_cached(
+        "SELECT l.id, j.id, j.entry_date, j.period, j.source, j.memo, l.memo, l.account_id,
+                l.unit_id, l.debit_cents, l.credit_cents
+         FROM journal_line l JOIN journal j ON j.id = l.journal_id
+         WHERE j.legal_entity_id = ?1 AND j.status = 'posted'
+           AND j.period BETWEEN ?2 AND ?3
+           AND (?4 IS NULL OR l.account_id = ?4)
+           AND (?5 IS NULL OR l.unit_id = ?5)
+           AND l.id < ?6
+         ORDER BY l.id DESC LIMIT ?7",
+    )?;
+    let rows = stmt.query_map(
+        (
+            q.legal_entity_id,
+            q.from_period,
+            q.to_period,
+            q.account_id,
+            q.unit_id,
+            q.before_line_id.unwrap_or(i64::MAX),
+            limit,
+        ),
+        |r| {
+            Ok(LedgerLine {
+                line_id: r.get(0)?,
+                journal_id: r.get(1)?,
+                entry_date: r.get(2)?,
+                period: r.get(3)?,
+                source: r.get(4)?,
+                journal_memo: r.get(5)?,
+                line_memo: r.get(6)?,
+                account_id: r.get(7)?,
+                unit_id: r.get(8)?,
+                debit_cents: r.get(9)?,
+                credit_cents: r.get(10)?,
+            })
+        },
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The general ledger of a company or one of its locations: posted lines,
+/// newest first, keyset paged.
+pub fn general_ledger(
+    conn: &Connection,
+    ctx: &Ctx,
+    q: &LedgerQuery,
+) -> CoreResult<Vec<LedgerLine>> {
+    access::authorize(
+        conn,
+        ctx,
+        cap::LEDGER_READ,
+        q.unit_id.unwrap_or(q.legal_entity_id),
+    )
+    .or_else(|_| access::authorize(conn, ctx, cap::LEDGER_READ, q.legal_entity_id))?;
+    if let Some(u) = q.unit_id {
+        require_unit_of(conn, q.legal_entity_id, u)?;
+    }
+    ledger_lines_unchecked(conn, q)
+}
+
+/// Renames an account. Accountant.
+pub fn rename_account(conn: &Connection, ctx: &Ctx, account_id: i64, name: &str) -> CoreResult<()> {
+    let (entity, _) = entity_of_account(conn, account_id)?;
+    access::authorize(conn, ctx, cap::LEDGER_DRAFT, entity)?;
+    require_legal_entity(conn, entity)?;
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 120 {
+        return Err(CoreError::Invalid(
+            "an account name of 1 to 120 characters is required".into(),
+        ));
+    }
+    let before: String = conn.query_row(
+        "SELECT name FROM account WHERE id = ?1",
+        [account_id],
+        |r| r.get(0),
+    )?;
+    conn.execute(
+        "UPDATE account SET name = ?2 WHERE id = ?1",
+        (account_id, name),
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("ledger.rename_account")
+            .node(entity)
+            .record(&format!("account:{account_id}"))
+            .before(before.as_bytes())
+            .after(name.as_bytes()),
+    )?;
+    Ok(())
+}
+
 /// Sum of all debits minus all credits in the running balances. Always zero
 /// unless something is badly wrong (post-deploy invariant, review S10).
 pub fn imbalance_cents(conn: &Connection) -> CoreResult<i64> {
@@ -1623,5 +1775,97 @@ mod tests {
         ] {
             assert!(matches!(r, Err(CoreError::Invalid(_))), "{r:?}");
         }
+    }
+
+    #[test]
+    fn general_ledger_pages_posted_lines_newest_first() {
+        let s = sample();
+        let (cash, rent) = (acct(&s, s.company_a, "1000"), acct(&s, s.company_a, "6100"));
+        for i in 0..5 {
+            let id = create_journal(
+                &s.conn,
+                &ctx(ACCOUNTANT),
+                &JournalInput {
+                    legal_entity_id: s.company_a,
+                    entry_date: "2026-11-02".into(),
+                    memo: format!("rent {i}"),
+                    lines: vec![
+                        line(
+                            rent,
+                            if i % 2 == 0 {
+                                s.location_1
+                            } else {
+                                s.location_2
+                            },
+                            100,
+                            0,
+                        ),
+                        line(cash, s.location_1, 0, 100),
+                    ],
+                    submit: true,
+                },
+            )
+            .unwrap();
+            if i < 4 {
+                approve_journal(&s.conn, &ctx(CONTROLLER), id, "").unwrap();
+            }
+        }
+        let q = LedgerQuery {
+            legal_entity_id: s.company_a,
+            account_id: Some(rent),
+            from_period: 202611,
+            to_period: 202611,
+            limit: 3,
+            ..Default::default()
+        };
+        let page = general_ledger(&s.conn, &ctx(CPA), &q).unwrap();
+        assert_eq!(page.len(), 3, "only posted lines, three to a page");
+        assert_eq!(page[0].journal_memo, "rent 3");
+        let next = general_ledger(
+            &s.conn,
+            &ctx(CPA),
+            &LedgerQuery {
+                before_line_id: Some(page[2].line_id),
+                ..q.clone()
+            },
+        )
+        .unwrap();
+        assert_eq!(next.len(), 1);
+        let l2 = general_ledger(
+            &s.conn,
+            &ctx(CPA),
+            &LedgerQuery {
+                unit_id: Some(s.location_2),
+                ..q.clone()
+            },
+        )
+        .unwrap();
+        assert_eq!(l2.len(), 2);
+        assert!(general_ledger(&s.conn, &ctx(STAFF), &q).is_err());
+        assert!(general_ledger(
+            &s.conn,
+            &ctx(CPA),
+            &LedgerQuery {
+                unit_id: Some(s.location_3),
+                ..q
+            }
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn accounts_can_be_renamed_by_the_accountant() {
+        let s = sample();
+        let rent = acct(&s, s.company_a, "6100");
+        rename_account(&s.conn, &ctx(ACCOUNTANT), rent, "Rent and CAM").unwrap();
+        assert!(rename_account(&s.conn, &ctx(CPA), rent, "x").is_err());
+        assert!(rename_account(&s.conn, &ctx(ACCOUNTANT), rent, " ").is_err());
+        let name: String = s
+            .conn
+            .query_row("SELECT name FROM account WHERE id = ?1", [rent], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(name, "Rent and CAM");
     }
 }

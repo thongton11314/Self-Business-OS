@@ -13,7 +13,8 @@ Business OS is an ICP + Rust back-office app (Rust canisters under `canisters/`,
 - Do only what the issue's scope and acceptance criteria say. If something is unclear or needs a decision, stop and say so in the PR instead of guessing.
 - PR title: conventional commit, `type(scope): summary` (types: feat, fix, chore, docs, refactor, test, ci, build, perf, security).
 - PR body: fill every section of `.github/pull_request_template.md`. First line `Closes #<issue>`. Fill "Risk and security impact" ("Low: <why>" if none).
-- Add the same `type:` label as the issue.
+- Add the same `type:` label as the issue, right after the PR is created.
+- Before pushing, run `scripts/check-pr-metadata.sh --title "..." --body-file <body> --labels "type: ..."`; it runs the same rules as the required Metadata check.
 - Add tests for new behavior. Run `cargo test --workspace` and, in `frontend/`, `npm run typecheck` and `npm test` before finishing.
 - Never touch `scripts/deploy-production.sh`, release tags, `icp.yaml`, `deny.toml`, `.github/workflows/`, or anything holding keys. Never add secrets, PEM files or seed phrases.
 - Don't merge. Claude reviews and merges.

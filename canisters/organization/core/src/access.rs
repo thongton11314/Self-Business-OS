@@ -133,6 +133,15 @@ pub mod cap {
         key: "people.manage",
         kind: Manage,
     };
+    /// Bank accounts and the bank inbox (#87): read, and operate (accountants).
+    pub const BANK_READ: Cap = Cap {
+        key: "bank.read",
+        kind: Read,
+    };
+    pub const BANK_OPERATE: Cap = Cap {
+        key: "bank.operate",
+        kind: Operate,
+    };
 
     pub const ALL: &[Cap] = &[
         ORG_READ,
@@ -156,6 +165,8 @@ pub mod cap {
         PEOPLE_READ,
         PEOPLE_PERSONAL_READ,
         PEOPLE_MANAGE,
+        BANK_READ,
+        BANK_OPERATE,
     ];
 }
 
@@ -244,6 +255,7 @@ impl Role {
                 LEDGER_APPROVE,
                 PERIOD_SIGNOFF,
                 AUDIT_READ,
+                BANK_READ,
             ],
             Role::Accountant => &[
                 ORG_READ,
@@ -253,6 +265,8 @@ impl Role {
                 LEDGER_POST,
                 LEDGER_APPROVE,
                 PERIOD_CLOSE,
+                BANK_READ,
+                BANK_OPERATE,
             ],
             Role::HrManager => &[
                 ORG_READ,
@@ -263,7 +277,13 @@ impl Role {
             ],
             Role::LocationManager => &[ORG_READ, ACCESS_READ, ACCESS_GRANT, PEOPLE_READ],
             Role::Staff => &[ORG_READ, SELF_SERVICE],
-            Role::Cpa => &[ORG_READ, ORG_TAX_ID_READ, LEDGER_READ, AUDIT_READ],
+            Role::Cpa => &[
+                ORG_READ,
+                ORG_TAX_ID_READ,
+                LEDGER_READ,
+                AUDIT_READ,
+                BANK_READ,
+            ],
         }
     }
 
