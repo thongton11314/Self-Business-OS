@@ -6,7 +6,7 @@
 ## Decision
 
 - The `Project board` workflow (`.github/workflows/project-board.yml`) adds every issue and PR to [project 15](https://github.com/users/thongton11314/projects/15) and sets Status: new issue to Backlog, `needs-owner` to Needs owner, `blocked` to Blocked, draft PR to In Progress, PR ready (and the issues it closes) to Review, changes requested to Pushback, closed or merged to Done, issue reopened to Ready.
-- It authenticates with the `PROJECT_TOKEN` repo secret: a fine-grained token the owner creates and stores themselves, with Projects read and write plus Issues and Pull requests read-only on this repo. It never appears in chat, code or logs.
+- It authenticates with the `GH_PROJECT_KEY` repo secret: a fine-grained token the owner creates and stores themselves, with Projects read and write plus Issues and Pull requests read-only on this repo. It never appears in chat, code or logs.
 - Built-in project workflows may stay on; the Actions workflow sets the same statuses, so they agree.
 
 ## Why

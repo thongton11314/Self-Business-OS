@@ -6,7 +6,7 @@
 #   closed or merged -> Done; issue reopened -> Ready
 # Issues labeled needs-owner or blocked keep that status until the label goes or they close.
 #
-# Needs the PROJECT_TOKEN repo secret: a fine-grained token owned by thongton11314 with
+# Needs the GH_PROJECT_KEY repo secret: a fine-grained token owned by thongton11314 with
 # Projects read and write, plus Issues and Pull requests read-only on this repo
 # (see docs/hosting-runbook.md). Without it the job skips with a notice.
 #
@@ -45,10 +45,10 @@ jobs:
       - name: Check for the token
         id: token
         env:
-          HAS_TOKEN: ${{ secrets.PROJECT_TOKEN != '' }}
+          HAS_TOKEN: ${{ secrets.GH_PROJECT_KEY != '' }}
         run: |
           if [[ "$HAS_TOKEN" != "true" ]]; then
-            echo "::notice::PROJECT_TOKEN secret is not set; skipping board update."
+            echo "::notice::GH_PROJECT_KEY secret is not set; skipping board update."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
@@ -63,7 +63,7 @@ jobs:
           INPUT_NUMBER: ${{ inputs.number }}
           INPUT_STATUS: ${{ inputs.status }}
         with:
-          github-token: ${{ secrets.PROJECT_TOKEN }}
+          github-token: ${{ secrets.GH_PROJECT_KEY }}
           script: |
             const { owner, repo } = context.repo;
             const ev = context.payload;
