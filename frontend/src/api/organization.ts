@@ -19,6 +19,11 @@ export type Api = Pick<
   | "revoke_access"
   | "list_approval_limits"
   | "set_approval_limit"
+  | "list_integrations"
+  | "connect_integration"
+  | "test_integration"
+  | "disconnect_integration"
+  | "set_owner_alert_address"
 >;
 
 export function organizationApi(identity: Identity): Api {

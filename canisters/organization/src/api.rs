@@ -627,3 +627,71 @@ pub fn line_in(l: JournalLine) -> Result<bos_core::ledger::LineInput, ApiError> 
         program_id: l.program_id.map(id).transpose()?,
     })
 }
+
+/// What you paste into an Integrations card. The key is stored and never shown again.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ConnectIntegration {
+    /// Service key, for example "resend".
+    pub service: String,
+    pub key: String,
+    /// Email services: the sender, for example "Business OS <hello@yourdomain.com>".
+    pub sender: Option<String>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IntegrationStatus {
+    /// Saved, not tested yet.
+    Untested,
+    Ok,
+    /// The last test or send failed; `status_detail` says why.
+    Error,
+}
+
+/// One Integrations card. Never contains the key, only its last four characters.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct IntegrationCard {
+    pub service: String,
+    pub name: String,
+    pub needs_sender: bool,
+    pub connected: bool,
+    pub key_last4: Option<String>,
+    pub sender: Option<String>,
+    pub status: Option<IntegrationStatus>,
+    pub status_detail: Option<String>,
+    pub last_test_ns: Option<u64>,
+    /// A bank or payroll connection waiting its 24 hours starts at this time.
+    pub starts_at_ns: Option<u64>,
+}
+
+impl From<bos_core::integrations::Card> for IntegrationCard {
+    fn from(c: bos_core::integrations::Card) -> Self {
+        use bos_core::integrations::Status;
+        Self {
+            service: c.service.into(),
+            name: c.name.into(),
+            needs_sender: c.needs_sender,
+            connected: c.connected,
+            key_last4: c.key_last4,
+            sender: c.sender,
+            status: c.status.map(|s| match s {
+                Status::Untested => IntegrationStatus::Untested,
+                Status::Ok => IntegrationStatus::Ok,
+                Status::Error => IntegrationStatus::Error,
+            }),
+            status_detail: c.status_detail,
+            last_test_ns: c.last_test_ns,
+            starts_at_ns: c.starts_at_ns,
+        }
+    }
+}
+
+/// The Integrations page: a card per service, plus email delivery facts.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct IntegrationsView {
+    pub cards: Vec<IntegrationCard>,
+    /// Where owner alerts go (set by the owner).
+    pub owner_alert_address: Option<String>,
+    pub emails_queued: u64,
+    /// Emails given up after retries.
+    pub emails_failed: u64,
+}

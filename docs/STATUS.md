@@ -36,9 +36,9 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
-| Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75 | Owner email for the wait hooks in once #70 lands |
-| Outcalls and chunked imports spike: outcall module (pricing version 2, both modes, size caps), sync skeleton, browser CSV batches, staging measurement | #41 | [outcalls-spike.md](design/outcalls-spike.md); measured numbers land after the first staging deploy |
-| Email and Integrations page, invitations | #70, #71 | Parallel thread |
+| Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75 | Owner email for the wait is wired with invitations (#71) |
+| Outcalls and chunked imports spike: outcall module (pricing version 2, both modes, size caps), sync skeleton, browser CSV batches, staging measurement | #41 | Code merged (PR 113); [outcalls-spike.md](design/outcalls-spike.md) gets the measured staging numbers next |
+| Email and the Integrations page: write-only keys, Resend sending by timer with retries, owner alert address, Test connection | #70 | [integrations.md](integrations.md#connecting-a-service-integrations-page). The owner pastes the Resend key on staging once a sending domain is verified |
 
 ## Blocked or open
 

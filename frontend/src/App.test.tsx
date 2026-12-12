@@ -11,6 +11,8 @@ import {
   RoleKey,
   type ApprovalLimitView,
   type GrantView,
+  type GrantRequest,
+  type SetApprovalLimit,
 } from "./bindings/organization/organization";
 import { makeRouter } from "./router";
 
@@ -42,17 +44,17 @@ function fakeApi(roles: RoleKey[], mode: AccessMode = AccessMode.Operate): Api {
     redeem_owner_invite: async () => ({ __kind__: "Ok", Ok: 1n }),
     list_grants: async () => ({ __kind__: "Ok", Ok: grants }),
     list_pending_grants: async () => ({ __kind__: "Ok", Ok: [...pending] }),
-    grant_access: async (req) => {
+    grant_access: async (req: GrantRequest) => {
       pending.push({ ...req, id: 99n, valid_from_ns: 86_400_000_000_000n, valid_to_ns: req.valid_to_ns });
       return { __kind__: "Ok", Ok: 99n };
     },
     revoke_access: async () => ({ __kind__: "Ok", Ok: null }),
     list_approval_limits: async () => ({ __kind__: "Ok", Ok: limits.map((l) => ({ ...l })) }),
-    set_approval_limit: async (req) => {
+    set_approval_limit: async (req: SetApprovalLimit) => {
       limits[0] = { ...limits[0], limit_cents: req.limit_cents, is_default: false };
       return { __kind__: "Ok", Ok: null };
     },
-  } as Api;
+  } as unknown as Api;
 }
 
 function renderApp(auth: Partial<Auth>, path = "/") {

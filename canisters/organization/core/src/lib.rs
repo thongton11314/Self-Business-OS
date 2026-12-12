@@ -13,7 +13,9 @@ pub mod audit;
 #[cfg(any(test, feature = "bench"))]
 pub mod bench;
 pub mod chart;
+pub mod email;
 pub mod error;
+pub mod integrations;
 pub mod invite;
 pub mod ledger;
 pub mod limits;
