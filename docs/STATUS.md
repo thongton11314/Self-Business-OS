@@ -28,6 +28,9 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Seeded-data upgrade checks: companies, locations and grants survive an upgrade | #36 |
 | 2026-12-12 | Ledger core: US chart of accounts per company, journals with four-eyes approval and limits ($5,000 / $25,000 / owner), verified approval amounts, reversal-only corrections, running balances | #68; [ledger-notes.md](design/ledger-notes.md) |
 | 2026-12-12 | Instruction benchmarks on a three-year dataset (10 locations, 100 staff, 300,000 journal lines, 2M audit events) in CI; every screen and write is under a quarter of its budget | #38; [testing.md](testing.md#benchmarks), [baseline](../benchmarks/organization.md) |
+| 2026-12-12 | Outcalls and chunked imports spike: outcall module (pricing version 2), sync skeleton, browser CSV batches; measured on staging: replicated ~38M cycles and 3 to 4 s, non-replicated ~9M cycles and 2 s | #41, [outcalls-spike.md](design/outcalls-spike.md) |
+| 2026-12-12 | Email and the Integrations page: write-only keys (last 4 shown), Resend sending by timer with retries and idempotency keys, owner alert address, Test connection | #70, PR 114; [integrations.md](integrations.md#connecting-a-service-integrations-page) |
+| 2026-12-12 | Invitations by email link or QR code: delegation rule, one-time 7-day codes, optional approval, owner email for Admin invites, join page | #71, PR 115; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 
@@ -35,9 +38,6 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
-| Outcalls and chunked imports spike: outcall module (pricing version 2, both modes, size caps), sync skeleton, browser CSV batches, staging measurement | #41 | Code merged (PR 113); [outcalls-spike.md](design/outcalls-spike.md) gets the measured staging numbers next |
-| Email and the Integrations page: write-only keys, Resend sending by timer with retries, owner alert address, Test connection | #70 | Merged (PR 114); [integrations.md](integrations.md#connecting-a-service-integrations-page). The owner pastes the Resend key on staging once a sending domain is verified |
-| Invitations by email link or QR code: delegation, one-time 7-day codes, optional approval, owner email for Admin invites, join page | #71 | [access-model-notes.md](design/access-model-notes.md); email invites go out once Resend is connected, QR works now |
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 
 ## Blocked or open
@@ -54,5 +54,5 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 ## Next
 
 1. Owner creates the offline backup key (#33).
-2. Step 1 of the plan: outcalls spike (#41), email (#70), invitations (#71), guided setup (#74), grants and limits (#75).
+2. Step 1 of the plan: guided setup (#74), grants and limits (#75). Owner: verify a sending domain in Resend and paste the key on the staging Integrations page, so invitation and alert emails go out.
 3. Build the rest of Release 1 in the order of [release-1-plan.md](release-1-plan.md); each merge lands on staging.
