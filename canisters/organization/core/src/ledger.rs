@@ -1060,17 +1060,31 @@ pub fn ledger_lines_unchecked(conn: &Connection, q: &LedgerQuery) -> CoreResult<
         }
     }
     let limit = q.limit.clamp(1, MAX_PAGE);
-    let mut stmt = conn.prepare_cached(
+    // Walk the lines newest first: by account through its index, otherwise by
+    // line id. Either way the scan stops after one page (benchmarked, #97).
+    // Plain equality (not "?4 IS NULL OR ..."), so SQLite can seek the index.
+    let (from, account) = if q.account_id.is_some() {
+        (
+            "journal_line l INDEXED BY journal_line_account CROSS JOIN journal j ON j.id = l.journal_id",
+            "l.account_id = ?4",
+        )
+    } else {
+        (
+            "journal_line l CROSS JOIN journal j ON j.id = l.journal_id",
+            "?4 IS NULL",
+        )
+    };
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT l.id, j.id, j.entry_date, j.period, j.source, j.memo, l.memo, l.account_id,
                 l.unit_id, l.debit_cents, l.credit_cents
-         FROM journal_line l JOIN journal j ON j.id = l.journal_id
+         FROM {from}
          WHERE j.legal_entity_id = ?1 AND j.status = 'posted'
            AND j.period BETWEEN ?2 AND ?3
-           AND (?4 IS NULL OR l.account_id = ?4)
+           AND {account}
            AND (?5 IS NULL OR l.unit_id = ?5)
            AND l.id < ?6
-         ORDER BY l.id DESC LIMIT ?7",
-    )?;
+         ORDER BY l.id DESC LIMIT ?7"
+    ))?;
     let rows = stmt.query_map(
         (
             q.legal_entity_id,
@@ -1107,15 +1121,15 @@ pub fn general_ledger(
     ctx: &Ctx,
     q: &LedgerQuery,
 ) -> CoreResult<Vec<LedgerLine>> {
-    access::authorize(
-        conn,
-        ctx,
-        cap::LEDGER_READ,
-        q.unit_id.unwrap_or(q.legal_entity_id),
-    )
-    .or_else(|_| access::authorize(conn, ctx, cap::LEDGER_READ, q.legal_entity_id))?;
-    if let Some(u) = q.unit_id {
-        require_unit_of(conn, q.legal_entity_id, u)?;
+    // A location manager drills down at their own location (`reports.read`, #97).
+    match q.unit_id {
+        Some(u) => {
+            crate::reports::authorize_unit(conn, ctx, u)?;
+            require_unit_of(conn, q.legal_entity_id, u)?;
+        }
+        None => {
+            access::authorize(conn, ctx, cap::LEDGER_READ, q.legal_entity_id)?;
+        }
     }
     ledger_lines_unchecked(conn, q)
 }

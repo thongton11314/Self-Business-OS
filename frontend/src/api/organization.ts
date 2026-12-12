@@ -85,6 +85,8 @@ export type Api = Pick<
   | "decide_period_reopen"
   | "cancel_period_reopen"
   | "enter_opening_balances"
+  | "report_scopes"
+  | "statement"
 >;
 
 export function organizationApi(identity: Identity): Api {

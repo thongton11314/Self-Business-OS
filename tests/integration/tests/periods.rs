@@ -392,3 +392,62 @@ fn the_general_ledger_pages_posted_lines_and_accounts_can_be_renamed() {
             .unwrap();
     assert!(accounts.iter().any(|a| a.name == "Main checking"));
 }
+
+#[test]
+fn statements_come_from_balances_and_a_manager_sees_only_their_location() {
+    let b = setup();
+    let j = b.create(2_500);
+    call_update::<ApiResult<Approval>>(
+        &b.pic,
+        b.id,
+        controller_role(),
+        "approve_journal",
+        (j, 2_500u64, String::new()),
+    )
+    .unwrap();
+    let pnl = |who: Principal, scope: ReportScopeKey| -> ApiResult<StatementView> {
+        call_query(
+            &b.pic,
+            b.id,
+            who,
+            "statement",
+            (StatementRequest {
+                scope,
+                kind: StatementKind::ProfitAndLoss,
+                basis: ReportBasis::Accrual,
+                from_period: NOV,
+                to_period: NOV,
+            },),
+        )
+    };
+    let st = pnl(accountant(), ReportScopeKey::Company(b.company)).unwrap();
+    let net = st.totals.iter().find(|t| t.name == "net_income").unwrap();
+    assert_eq!(net.amount_cents, -2_500, "supplies expense");
+    assert_eq!(st.lines[0].drill[0].account_id, b.supplies);
+
+    let manager = user("manager");
+    call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        owner(),
+        "grant_access",
+        (GrantRequest {
+            principal: manager,
+            role: RoleKey::LocationManager,
+            node_id: b.location,
+            mode: AccessMode::Operate,
+            valid_from_ns: None,
+            valid_to_ns: None,
+        },),
+    )
+    .unwrap();
+    let scopes: Vec<ReportScopeView> =
+        call_query::<ApiResult<_>>(&b.pic, b.id, manager, "report_scopes", ()).unwrap();
+    assert_eq!(scopes.len(), 1);
+    assert_eq!(scopes[0].scope, ReportScopeKey::Unit(b.location));
+    assert!(pnl(manager, ReportScopeKey::Unit(b.location)).is_ok());
+    assert!(matches!(
+        pnl(manager, ReportScopeKey::Company(b.company)),
+        Err(ApiError::Denied(_))
+    ));
+}

@@ -10,12 +10,12 @@ use crate::fixture::{ctx, give, sample, OWNER};
 
 /// role | target | allowed capabilities ("-" for none).
 const EXPECTED: &str = "
-owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen limits.manage self.service integrations.manage owner.alerts finance.plan bank.read bank.operate people.read people.personal.read people.manage
+owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen reports.read limits.manage self.service integrations.manage owner.alerts finance.plan bank.read bank.operate people.read people.personal.read people.manage
 owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan people.read people.personal.read people.manage
 owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan people.read people.personal.read people.manage
-owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen bank.read people.read people.personal.read
-owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen bank.read people.read people.personal.read
-owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen bank.read people.read people.personal.read
+owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read people.read people.personal.read
+owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read people.read people.personal.read
+owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read people.read people.personal.read
 admin      | root | org.read org.tax_id.read org.manage access.read access.grant integrations.manage people.read
 admin      | A    | org.read org.tax_id.read org.manage access.read access.grant integrations.manage people.read
 admin      | L1   | org.read org.tax_id.read org.manage access.read access.grant integrations.manage people.read
@@ -30,7 +30,7 @@ hr         | A    | org.read access.read people.read people.personal.read people
 hr         | L1   | org.read access.read people.read people.personal.read people.manage
 manager    | root | -
 manager    | A    | -
-manager    | L1   | org.read access.read access.grant people.read
+manager    | L1   | org.read access.read access.grant reports.read people.read
 staff      | root | -
 staff      | A    | -
 staff      | L1   | org.read self.service

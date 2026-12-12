@@ -453,6 +453,13 @@ pub const SCENARIOS: &[(&str, Budget)] = &[
     ("trial_balance.company.year", Budget::Query),
     ("trial_balance.company.three_years", Budget::Query),
     ("trial_balance.location.three_years", Budget::Query),
+    ("statement.pnl.company.year", Budget::Query),
+    ("statement.pnl.company.three_years", Budget::Query),
+    ("statement.pnl.location.three_years", Budget::Query),
+    ("statement.pnl.organization.three_years", Budget::Query),
+    ("statement.balance_sheet.organization", Budget::Query),
+    ("statement.cash_flow.company.year", Budget::Query),
+    ("general_ledger.account.first_page", Budget::Query),
     ("list_journals.first_page", Budget::Query),
     ("list_journals.posted.deep_page", Budget::Query),
     ("get_journal", Budget::Query),
@@ -510,6 +517,55 @@ pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
                 Some(c.locations[0]),
                 first_period,
                 last_period,
+            )?;
+        }
+        "statement.pnl.company.year"
+        | "statement.pnl.company.three_years"
+        | "statement.pnl.location.three_years"
+        | "statement.pnl.organization.three_years"
+        | "statement.balance_sheet.organization"
+        | "statement.cash_flow.company.year" => {
+            use crate::reports::{statement, Basis, Kind, Scope};
+            let owner = as_actor(OWNER);
+            let (scope, kind, from) = match name {
+                "statement.pnl.company.year" => {
+                    (Scope::Company(c.id), Kind::ProfitAndLoss, last_year_from)
+                }
+                "statement.pnl.company.three_years" => {
+                    (Scope::Company(c.id), Kind::ProfitAndLoss, first_period)
+                }
+                "statement.pnl.location.three_years" => (
+                    Scope::Unit(c.locations[0]),
+                    Kind::ProfitAndLoss,
+                    first_period,
+                ),
+                "statement.pnl.organization.three_years" => {
+                    (Scope::Organization, Kind::ProfitAndLoss, first_period)
+                }
+                "statement.balance_sheet.organization" => {
+                    (Scope::Organization, Kind::BalanceSheet, first_period)
+                }
+                _ => (Scope::Company(c.id), Kind::CashFlow, last_year_from),
+            };
+            statement(conn, &owner, scope, kind, Basis::Accrual, from, last_period)?;
+        }
+        "general_ledger.account.first_page" => {
+            let cash: i64 = conn.query_row(
+                "SELECT id FROM account WHERE legal_entity_id = ?1 AND code = '1000'",
+                [c.id],
+                |r| r.get(0),
+            )?;
+            ledger::general_ledger(
+                conn,
+                &acct,
+                &ledger::LedgerQuery {
+                    legal_entity_id: c.id,
+                    account_id: Some(cash),
+                    from_period: first_period,
+                    to_period: last_period,
+                    limit: 200,
+                    ..Default::default()
+                },
             )?;
         }
         "list_journals.first_page" => {
