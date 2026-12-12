@@ -39,12 +39,14 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Guided setup and business setup: Home checklist (8 steps, skippable), companies and locations with addresses, job titles, business lines and programs, owner-only loans and past years (charts only, never the books) | #74, PRs 117, 122 and 123; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 | 2026-12-12 | Direction: one business per install so Business OS can later be sold to many businesses or outright; new-customer provisioning after Release 1 | [0022](decisions/0022-one-business-per-install.md), #126 |
+| 2026-12-12 | Periods: soft and hard close, close checklist per location, owner-only reopen with a 24-hour wait, opening balances; posts into a closed month are denied | #95; [ledger-notes.md](design/ledger-notes.md#periods-and-close-95) |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
+| Step 4, month-end: books screens (#96), statements (#97), invoices (#86), then share links (#80, after files #79) and the CPA package with sales tax (#98, after Square #90) | #95 to #98, #80, #86 | Built in their own thread, one PR per issue |
 
 ## Blocked or open
 

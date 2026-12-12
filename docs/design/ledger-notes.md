@@ -16,5 +16,19 @@ How the books core (issue #68) reads the design doc's "Books" module, decisions 
 | Upgrades | Companies that existed before the ledger get the template chart when migration 4 runs. |
 | Corrections | Reversal only: `reverse_journal` creates a submitted journal with the sides swapped that goes through normal approval. Both stay visible and linked; a journal is reversed at most once. Posted lines can't change, be added to or be moved into (database triggers). |
 | Paging | Journals are paged newest first by id (keyset, `before_id`). A page stops at 5,000 lines or about 1 MB of estimated reply, whichever comes first, so replies stay well under 2 MiB. Line memos are at most 200 characters and journal memos 500. |
-| Periods | Period is the YYYYMM of the entry date. Closing periods, and refusing posts into closed ones, comes with #95. |
+| Periods | Period is the YYYYMM of the entry date. Closing and reopening are in "Periods and close" below (#95). |
 | Who | Accountants draft, submit, post and approve at their company; controllers approve (oversee); owner everything; CPA reads. Every step is audited. |
+
+## Periods and close (#95)
+
+How `bos_core::period` reads the design doc's "Month-end close" and module 10. Choices the owner can overturn are marked *choice*.
+
+| Topic | What the code does |
+|---|---|
+| States | A company's month is open, soft closed or hard closed. A month with no record is open. |
+| Soft close | The accountant (`period.close`) soft closes once every active office and location has its three checklist items ticked (drawers closed, bank reconciled, documents approved) and no journal in the month waits for approval. A soft-closed month takes only the accountant's manual and opening entries; journals from imports, bills, claims and other sources are refused (*choice*). The accountant can take back a soft close without the owner (*choice*: the owner-only rule applies to locked months). |
+| Checklist | Ticked by hand in Release 1, each tick audited with who and when. "Not needed" needs a note (a location with no drawer). The items become automatic as the drawer, bank and document modules land; until then the accountant ticks them (*choice*). |
+| Hard close | A controller or the owner (`period.signoff`), never the person who soft closed it (four eyes, *choice*). Every earlier month with activity must be hard closed first, so a closed balance sheet can't move (*choice*). Nothing posts into a hard-closed month: creating, submitting, approving or reversing a journal dated in it is denied and audited. The check runs again at posting, so a journal waiting when the month closed can't slip in. |
+| Reopen | Only for hard-closed months. The accountant asks with a reason; the owner (`period.reopen`, owner role only) approves or declines; the owner's own request is approved at once. An approved reopen takes effect 24 hours later and the owner can cancel it until then (0003 #9, like Admin grants). The owner gets an email for each request and approval. Closing the month again later wins over the old reopen. |
+| Opening balances | One journal per company with source `opening`, dated the day before the books start, entered by the accountant. It must balance (refused otherwise) and goes through the normal approval. A company has one; to change it, reverse it and enter a new one. The screen can import them from a trial balance file. |
+| Journal sources | Other modules create journals with `ledger::create_journal_with_source` and a short source name (`bank_import`, `bill`, ...). The month's status decides whether that source may post. |
