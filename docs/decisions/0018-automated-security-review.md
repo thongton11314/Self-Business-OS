@@ -1,7 +1,7 @@
 # 0018. Security review before go-live is automated and in depth, not an outside reviewer
 
 - Status: Accepted. Supersedes [0003](0003-security-by-design.md) #24 and [0017](0017-pre-production-review-answers.md) #6.
-- Approved: 2026-12-12 by the owner, in the project chat ("Yes" to dropping the outside security review in favor of an in-depth automated review plus Claude's checks, since the owner is the only developer), for issue #48
+- Approved: 2026-12-12 by the owner, in the [project chat](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd) ("Yes" to dropping the outside security review in favor of an in-depth automated review plus Claude's checks, since the owner is the only developer). The owner's words are copied on [#48](https://github.com/thongton11314/Self-Business-OS/issues/48) as the durable record
 
 ## Decision
 
@@ -31,4 +31,5 @@ The owner is the only developer and wants to avoid the cost of an outside review
 
 - Residual risk: no independent human checks the code, so mistakes shared by the author and the automated reviewers can go unnoticed. Worth revisiting before a second organization joins (multi-tenant) or if the app ever handles payments.
 - #48 becomes the automated review task; it still blocks real data in production.
+- The design doc's threat table (#4), "Before go-live" list and security decision #24 now point here.
 - The paid code scanning option (0010) stays a separate spending decision.
