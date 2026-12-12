@@ -1,5 +1,5 @@
 <!--
-Snapshot of the living design doc, exported 2026-12-12 (doc revision 102).
+Snapshot of the living design doc, exported 2026-12-12 (doc revision 124).
 Live doc: https://claude.ai/artifact/RZhUdcj9AdoHucz92G2pNa
 Mockups:  https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd
 The three diagrams in the live doc are not included here. The live doc wins if
@@ -58,7 +58,7 @@ The browser talks to the canisters directly with the user's signed session. Bank
 | Files canister | Receipts, bank statements, exports, uploaded in 1 MiB chunks | Rust, stable structures |
 | Directory canister | Maps each signed-in user to their organization; creates organization canisters | Rust, stable structures |
 | Timers | Bank sync, recurring documents, deadlines and reminders | ICP canister timers inside the organization canister |
-| Outside services | Bank feeds, email delivery | HTTPS outcalls to SimpleFIN or Plaid, and an email API |
+| Outside services | Bank feeds, point-of-sale sales, email delivery, AI assistant, maps | HTTPS outcalls to SimpleFIN or Plaid, Square (point of sale), an email API, and Anthropic's API for the AI assistant; Google Maps loads in the browser |
 
 TypeScript bindings are generated from each canister's Candid file, so a changed method breaks the web build instead of a user's screen. ICP limits shape three rules: uploads and exports move in chunks under the 2 MiB message cap; reports read precomputed balances so a query stays under 5 billion instructions; long jobs such as a bank sync run in timer steps under the 40 billion instruction cap per update.
 
@@ -200,14 +200,14 @@ A scope switcher at the top picks the organization, company or location; every s
 | Tasks | Approvals, directives, reviews, corrections |
 | Settings | Companies, locations, roles, invitations, bank connections, approval limits |
 
-On a phone the menu collapses to a bottom bar with Home, Time, Expenses, Tasks and More; every screen works at phone width, and the site can be added to the home screen like an app, with no app store.
+On a phone the menu collapses to a bottom bar shaped by role: owners and managers get Home, Tasks, Ask, Reports and More; staff get Time, Expenses, Ask, Tasks and Me; every screen works at phone width, and the site can be added to the home screen like an app, with no app store.
 
-### First-time setup (owner, about 15 minutes)
+### First-time setup (owner, about 30 minutes)
 
 1. Open the Business OS web address and choose Continue with Google.
 2. Name the organization and add the first company: legal name, tax id, currency, fiscal year start, chart of accounts template.
 3. Add locations under the company, and a holding company if you have one.
-4. Connect bank accounts: pick SimpleFIN or Plaid for each bank, or choose file upload.
+4. Connect bank accounts: pick SimpleFIN or Plaid for each bank, or choose file upload. Then connect each location's point of sale: Square, or a file import.
 5. Enter opening balances per account and location, or import a trial balance file.
 6. Invite your accountant and location managers; each invite carries its role and place.
 
@@ -299,7 +299,7 @@ The first mockups would cover, in order: the owner Home on a phone, the approval
 
 ### Later ideas
 
-- **Ask in plain English:** "How much did Location B spend on supplies last quarter?" answered with a number and a link to the transactions, using Claude.
+- **Ask in plain English:** "How much did Location B spend on supplies last quarter?" answered with a number and a link to the transactions, using Claude. Approved for Release 1 as the AI assistant (decision 0015).
 - **Month in review:** a one-page summary written in plain language when each month closes, ready to share with a partner or lender.
 
 ## People and HR (proposed)
@@ -412,7 +412,7 @@ Each person gets a home screen built around their own jobs, so nobody wades thro
 
 1. **Role-shaped home screens** (above), so each person sees only their jobs. Release 1.
 2. **Swipe-to-approve** on phones with the receipt on the card. Release 1.
-3. **Receipt photo fills the claim** using text recognition. Release 2, because it calls an AI service (see the privacy note below).
+3. **Receipt photo fills the claim** using text recognition. Release 1, through the AI assistant (decision 0015).
 4. **Bank lines match themselves** with learned rules ("Always file Comcast as Internet, Location B"). Release 1 for rules you set; Release 2 for suggested rules.
 5. **Comments on anything** (a transaction, invoice, report line), with @mentions, so questions stay with the number. Release 1.
 6. **Undo instead of delete:** every change can be reversed and shows its history, so nobody is afraid to click. Release 1.
@@ -428,7 +428,7 @@ Insights answer the questions an owner of a multi-location services business ask
 | Which locations make money? | Profit and margin by location, ranked, with trend | Books | 1 |
 | Will we have enough cash? | Cash for the next 13 weeks from invoices due, bills due, payroll and loan payments | Invoices, bills | 1 |
 | Who pays us slowly? | Days to get paid by client, and overdue amounts | Invoices | 1 |
-| Are we too dependent on one client? | Share of revenue from the top client and top five, with an alert above 25% | Invoices | 1 |
+| Do customers come back? | Repeat rate and new versus returning customers (replaces client concentration, decision 0014) | Point-of-sale sales | 1 |
 | Where is money going? | Spend by category and vendor, versus last month and last year | Bills, bank | 1 |
 | Is anything odd? | Unusual spend, duplicate bills, sudden revenue drops | Bills, bank | 1 |
 | Which clients and services are profitable? | Revenue minus labor and direct costs per client and service | Time on clients, payroll | 2 |
@@ -436,11 +436,11 @@ Insights answer the questions an owner of a multi-location services business ask
 | What does labor cost us? | Labor as a share of revenue by location; revenue per employee | Payroll | 2 |
 | Are we on plan? | Budget versus actual and a 13-week cash forecast | Plans | 2 |
 | What if we open a location, hire two people or borrow to start a business line? | Scenario that shows the effect on cash and profit, including loan repayments and interest | Plans | 2 (see decision 0013) |
-| Anything else | Ask your business in plain English | AI service | Later |
+| Anything else | Ask your business in plain English | AI service | 1 (AI assistant, decision 0015) |
 
-**Privacy note on AI features:** receipt reading and plain-English questions would send data to an outside AI service such as Claude, outside the confidential subnet. These features would stay off until the owner turns them on, send only what each answer needs, and show which data was sent.
+**Privacy note on AI features:** receipt reading and plain-English questions would send data to an outside AI service such as Claude, outside the confidential subnet. Decision 0015 settled this: the assistant is on for every role in Release 1, the admin can turn it off for the business or one role, and names, contact details and other personal details are removed before a request leaves Business OS.
 
-**Recommended for Release 1:** profit by location, 13-week cash outlook, days to get paid, client concentration, spend trends and odd-spend alerts. All six come from data Release 1 already collects, so they cost no extra setup.
+**Recommended for Release 1:** profit by location, 13-week cash outlook, days to get paid, repeat customers, spend trends and odd-spend alerts. All six come from data Release 1 already collects, so they cost no extra setup.
 
 ### Decisions from the experience review
 
@@ -479,7 +479,7 @@ Dashboards are made of widgets. An admin picks widgets from a library, arranges 
 | Top vendors | Ranked bars | Spend per vendor | 1 |
 | Days to get paid | Bars by client | Average days from invoice to payment | 1 |
 | Overdue invoices | Stacked bar by age band | 0 to 30, 31 to 60, over 60 days | 1 |
-| Client concentration | Bar of top clients' share | Share of revenue from top 1 and top 5, with the 25% line | 1 |
+| New vs returning customers | Stacked bars by month | Returning and new customers, with the repeat rate (replaces client concentration, decision 0014) | 1 |
 | Approvals waiting | List with counts | Items waiting, oldest first | 1 |
 | Hours this week | Bars by location | Clocked hours and overtime | 1 |
 | Unusual activity | List | Odd spend, duplicate bills, revenue drops | 1 |
@@ -627,7 +627,7 @@ MapLibre with OpenStreetMap data. Map tiles can be stored as one file in our Fil
 ### Release plan
 
 - **Release 1:** Google locations map, adding a location with autocomplete or a manual pin, the map widget, clickable charts, the filter bar, cross-filtering, tooltips, acting from charts, and the command palette.
-- **Release 2:** Compare mode, saved views and shared links, the open map fallback, and client job sites on the map.
+- **Release 2:** location-against-location compare, saved views and shared links, the open map fallback, and client job sites on the map.
 - **Later:** Optional location check for clock-in at a site, only after a privacy review.
 
 ## Mockups and brand (in review)
@@ -636,8 +636,7 @@ The mockups are on the [Business OS mockups](https://claude.ai/artifact/1GyHynMz
 
 - **Name:** Business OS, with a simple B logo, a teal accent and the Inter typeface. The style is calm and data-dense, inspired by Stripe, but the visual identity is our own.
 - **Light and dark mode:** both, with a switch on every screen and in Profile.
-- **Screens:** owner home (phone and desktop), approvals, location drill-down, locations map with Add location, staff clock-in and expense, guided setup, Monday digest, dashboard builder, create invoice, CPA view, new-hire onboarding, and staff profile.
-- **Insights screens (added 2026-12-12):** trends, run rate and what-if with loans, programs and ROI, clients and loyalty, and Business setup (boards 13 to 17). See "Insights and growth tools".
+- **Screens:** owner home (phone and desktop), approvals, location drill-down, locations map with Add location, staff clock-in and expense, guided setup, Monday digest, dashboard builder, create invoice, CPA view, new-hire onboarding, staff profile, the Insights tab (trends, run rate and what-if, programs and ROI, customers and loyalty), business setup, sales and cash drawers, booking (Release 2), closing the cash drawer, payroll with cash pay (Release 2), and Ask Business OS on desktop and phone (boards 1 to 23).
 - **Map colors:** pins are colored by profit margin against target by default, and the admin can change the metric.
 - **Staff app:** hours and expenses in Release 1. Pay stubs from Gusto in Release 2.
 - **Digest:** the admin sets the schedule and channel. Nothing is hard-coded.
@@ -666,6 +665,7 @@ Release 1 is everything needed to run the business day to day on Business OS. Re
 | 14 | Audit and files | Audit trail, attachments, expiring share links |  |
 | 15 | Payroll | Release 2: Gusto connection |  |
 | 16 | Plans | Release 2: budgets, budget versus actual, cash forecast |  |
+| 17 | AI assistant | Ask from anywhere, open the normal screen with filters set, and draft on the normal forms, for every role (decision 0015) | Approved 2026-12-12 |
 
 ### 1. Platform and admin portal
 
@@ -699,7 +699,7 @@ Release 1 is everything needed to run the business day to day on Business OS. Re
 
 ### 4. Roles and access
 
-- Release 1: the nine built-in roles; operate and oversee grants with optional end dates
+- Release 1: the eight built-in roles; operate and oversee grants with optional end dates
 - Release 1: approval limits per role and company, enforced by the canister
 - Release 1: maker-checker everywhere; delegation only of what you hold
 - Release 1: 24-hour delay and owner email on high-risk settings changes
@@ -722,7 +722,7 @@ Release 1 is everything needed to run the business day to day on Business OS. Re
 - Release 1: expense claims with receipt photo, category, client and location
 - Release 1: approved claims become reimbursement bills
 - Release 1: one-tap tagging of time to a client or project; admin can require it per location, role or client
-- Later: AI receipt reading
+- Release 1: a receipt photo fills in the claim, through the AI assistant (decision 0015)
 
 ### 7. Clients and invoices
 
@@ -779,7 +779,7 @@ Release 1 is everything needed to run the business day to day on Business OS. Re
 - Release 1: alerts for low cash, unusual spend, overdue clients, waiting approvals, security events
 - Release 1: Monday digest email for the owner and each manager
 - Release 2: over-budget alerts (needs Plans)
-- Later: ask questions in plain English
+- Release 1: ask questions in plain English through the AI assistant (module 17, decision 0015)
 
 ### 13. Tasks
 
@@ -808,6 +808,14 @@ Release 1 is everything needed to run the business day to day on Business OS. Re
 - Release 2: cash flow forecast
 - Release 2: what-if scenarios, including a new business line paid for with a loan (decision 0013)
 - Later: full driver-based budgets (headcount, rates)
+
+### 17. AI assistant
+
+- Release 1: ask from ⌘K on desktop or the Ask button on phone, by typing, voice or a photo
+- Release 1: answers with numbers, how they were worked out, and an "Open this" link to the normal screen
+- Release 1: drafts on the normal forms (expense from a receipt, invoice, journal); a person always presses Save, Submit, Approve or Pay
+- Release 1: same limits as the person's role; admin can turn it off for the business or one role; daily limits and a monthly spend cap
+- Release 2: drafts what-if scenarios; a connector (MCP) for the owner's own Claude or ChatGPT
 
 ### Not planned
 
