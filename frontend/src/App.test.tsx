@@ -151,3 +151,12 @@ test("an admin sees limits but can't change them, and can't hand out Admin", asy
   expect(roleOptions).not.toContain("Admin");
   expect(roleOptions).not.toContain("Owner");
 });
+
+test("a failed pending-grants load is shown, not hidden", async () => {
+  const api = fakeApi([RoleKey.Owner]);
+  api.list_pending_grants = async () => {
+    throw new Error("offline");
+  };
+  renderApp({ api }, "/admin");
+  expect(await screen.findByText(/Couldn't load the grants waiting to start/)).toBeInTheDocument();
+});

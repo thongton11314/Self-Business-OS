@@ -104,6 +104,11 @@ function AccessSection({ roles, scope, nodes }: { roles: readonly RoleKey[]; sco
         Access at {name(scope)} and everything under it. Admin and Owner access starts 24 hours after it's given, and the owner can cancel it until then.
       </p>
       {revoke.isError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{revoke.error.message}</p>}
+      {pending.isError && (
+        <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
+          Couldn't load the grants waiting to start: {pending.error.message}
+        </p>
+      )}
       {(pending.data?.length ?? 0) > 0 && (
         <>
           <h3 className="mt-4 text-sm font-semibold">Waiting to start</h3>
@@ -126,7 +131,7 @@ function AccessSection({ roles, scope, nodes }: { roles: readonly RoleKey[]; sco
         <tbody>{grants.data?.map((g) => row(g, "Remove"))}</tbody>
       </table>
       {grants.isError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{grants.error.message}</p>}
-      {assignable.length > 0 && <GrantForm assignable={assignable} nodes={nodes} scope={scope} onDone={refresh} />}
+      {assignable.length > 0 && <GrantForm key={`${scope}-${assignable.join(",")}`} assignable={assignable} nodes={nodes} scope={scope} onDone={refresh} />}
     </div>
   );
 }
@@ -298,7 +303,7 @@ function LimitsTable({ entity, canEdit }: { entity: bigint; canEdit: boolean }) 
       <tbody>
         {limits.data?.map((l) => (
           <LimitRow
-            key={`${l.kind}-${l.role}`}
+            key={`${entity}-${l.kind}-${l.role}-${l.limit_cents ?? "none"}`}
             limit={l}
             entity={entity}
             canEdit={canEdit}
