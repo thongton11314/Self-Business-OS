@@ -44,6 +44,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Square sales: the owner pastes a Square token, admins pick each location's Square location, sales are read every 15 minutes and each closed day posts once per location (sales by business line, tax, tips, card, cash, fees, refunds) with the card deposit to expect; Sales screen | #90; [money-in-notes.md](design/money-in-notes.md#square-sales-and-daily-posting-90) |
 | 2026-12-12 | Periods: soft and hard close, close checklist per location, owner-only reopen with a 24-hour wait, opening balances; posts into a closed month are denied | #95; [ledger-notes.md](design/ledger-notes.md#periods-and-close-95) |
 | 2026-12-12 | Books screens: chart of accounts (add, rename, archive), journal entry with keyboard shortcuts and a live balance check, journals with approve, send back and reverse, trial balance, general ledger with keyset paging, Periods with the close checklist and reopen, opening balances from a trial balance file | #96 |
+| 2026-12-12 | Statements: P&L (accrual or cash basis), balance sheet and cash flow by location, company or the whole organization, from running balances, with drill-down to ledger lines; location managers see only their location; Reports screen | #97; [reports-notes.md](design/reports-notes.md) |
 
 ## In progress
 

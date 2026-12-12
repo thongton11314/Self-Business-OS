@@ -28,6 +28,7 @@ pub mod migrate;
 pub mod org;
 pub mod past_years;
 pub mod period;
+pub mod reports;
 pub mod sales;
 pub mod setup;
 pub mod square;

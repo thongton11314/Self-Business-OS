@@ -86,6 +86,8 @@ export type Api = Pick<
   | "list_pos_items"
   | "set_pos_item_line"
   | "list_sales_days"
+  | "report_scopes"
+  | "statement"
 >;
 
 export function organizationApi(identity: Identity): Api {
