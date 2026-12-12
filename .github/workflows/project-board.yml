@@ -161,7 +161,7 @@ jobs:
                   const status = pr.draft ? 'In Progress' : 'Review';
                   const before = ev.changes.body.from || '';
                   for (const i of await linkedIssues(pr.number)) {
-                    if (new RegExp(`#${i.number}\\b`).test(before)) continue; // already linked before this edit
+                    if (new RegExp(`\\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?\\s+#${i.number}\\b`, 'i').test(before)) continue; // already closed by this PR before the edit
                     if (i.state === 'OPEN' && !held(i.labels)) await place(i.id, status, `issue #${i.number}`);
                   }
                   return;
