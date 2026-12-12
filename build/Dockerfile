@@ -14,7 +14,7 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git jq libdbus-1-3 libssl3 \
+ && apt-get install -y --no-install-recommends ca-certificates curl g++ git jq libdbus-1-3 libssl3 \
  && rm -rf /var/lib/apt/lists/*
 
 ARG ICP_CLI_VERSION=1.10.0
