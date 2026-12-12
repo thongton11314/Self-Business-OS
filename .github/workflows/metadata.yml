@@ -44,6 +44,7 @@ jobs:
           set -euo pipefail
           if [[ ! -f scripts/check-pr-metadata.sh ]]; then
             # Only the PR that adds the script: the base doesn't have it yet.
+            mkdir -p scripts
             gh api "repos/$REPO/contents/scripts/check-pr-metadata.sh?ref=${{ github.event.pull_request.head.sha }}" \
               -H 'Accept: application/vnd.github.raw' > scripts/check-pr-metadata.sh
           fi
