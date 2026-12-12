@@ -94,7 +94,7 @@ fn every_guarded_operation_denies_an_outsider() {
     use crate::access::{self, GrantInput};
     use crate::fixture::{CPA, STAFF, STRANGER};
     use crate::org::{self, Basis, EntityInput, EntityType, NodeKind, NodeUpdate, UnitInput};
-    use crate::CoreError;
+    use crate::{ledger, CoreError};
 
     let s = sample();
     let staff_grant = access::list_grants(&s.conn, &ctx(OWNER), s.location_1)
@@ -103,6 +103,40 @@ fn every_guarded_operation_denies_an_outsider() {
         .find(|g| g.principal == STAFF)
         .unwrap()
         .id;
+    // Company B: nobody below has a grant there.
+    let acct_b = |code: &str| {
+        ledger::list_accounts(&s.conn, &ctx(OWNER), s.company_b)
+            .unwrap()
+            .into_iter()
+            .find(|a| a.code == code)
+            .unwrap()
+            .id
+    };
+    let line = |account_id, debit_cents, credit_cents| ledger::LineInput {
+        account_id,
+        unit_id: s.location_3,
+        debit_cents,
+        credit_cents,
+        memo: String::new(),
+        business_line_id: None,
+        program_id: None,
+    };
+    let journal_b = ledger::JournalInput {
+        legal_entity_id: s.company_b,
+        entry_date: "2026-11-15".into(),
+        memo: "B".into(),
+        lines: vec![line(acct_b("6200"), 100, 0), line(acct_b("1000"), 0, 100)],
+        submit: true,
+    };
+    give(
+        &s.conn,
+        OWNER,
+        "accountant-b",
+        Role::Accountant,
+        s.company_b,
+        Mode::Operate,
+    );
+    let submitted_b = ledger::create_journal(&s.conn, &ctx("accountant-b"), &journal_b).unwrap();
     // A stranger has no grant anywhere; staff at Location 1 reaching Location 2;
     // a CPA (oversee) trying to change things.
     for who in [STRANGER, STAFF, CPA] {
@@ -175,6 +209,48 @@ fn every_guarded_operation_denies_an_outsider() {
             (
                 "list_grants",
                 access::list_grants(&s.conn, &c, target).map(|_| ()),
+            ),
+            (
+                "list_accounts",
+                ledger::list_accounts(&s.conn, &c, s.company_b).map(|_| ()),
+            ),
+            (
+                "create_account",
+                ledger::create_account(
+                    &s.conn,
+                    &c,
+                    &ledger::AccountInput {
+                        legal_entity_id: s.company_b,
+                        code: "9999".into(),
+                        name: "X".into(),
+                        account_type: ledger::AccountType::Expense,
+                    },
+                )
+                .map(|_| ()),
+            ),
+            (
+                "create_journal",
+                ledger::create_journal(&s.conn, &c, &journal_b).map(|_| ()),
+            ),
+            (
+                "approve_journal",
+                ledger::approve_journal(&s.conn, &c, submitted_b, "ok").map(|_| ()),
+            ),
+            (
+                "reject_journal",
+                ledger::reject_journal(&s.conn, &c, submitted_b, "no"),
+            ),
+            (
+                "get_journal",
+                ledger::get_journal(&s.conn, &c, submitted_b).map(|_| ()),
+            ),
+            (
+                "list_journals",
+                ledger::list_journals(&s.conn, &c, s.company_b, None, None, 10).map(|_| ()),
+            ),
+            (
+                "trial_balance",
+                ledger::trial_balance(&s.conn, &c, s.company_b, None, 202_601, 202_612).map(|_| ()),
             ),
         ];
         for (op, r) in checks {
