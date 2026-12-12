@@ -1,4 +1,4 @@
-import { AccessMode, RoleKey, type GrantView, type NodeView } from "../bindings/organization/organization";
+import { AccessMode, NodeKindKey, RoleKey, type GrantView, type NodeView } from "../bindings/organization/organization";
 import { pathToRoot } from "./scope";
 
 export const ROLE_LABEL: Record<RoleKey, string> = {
@@ -51,4 +51,17 @@ export function assignableAt(grants: readonly GrantView[], nodes: readonly NodeV
   const covering = pathToRoot(nodes, node);
   const roles = grants.filter((g) => g.mode === AccessMode.Operate && covering.includes(g.node_id)).map((g) => g.role);
   return assignableRoles(roles);
+}
+
+/** The owner role is given for the whole organization, a location manager at a location (canister rule). */
+export function fitsPlace(role: RoleKey, kind: NodeKindKey | undefined): boolean {
+  if (role === RoleKey.Owner) return kind === NodeKindKey.Organization;
+  if (role === RoleKey.LocationManager) return kind === NodeKindKey.Location;
+  return true;
+}
+
+/** Roles this person can give at `node` that also fit that kind of place. */
+export function grantableAt(grants: readonly GrantView[], nodes: readonly NodeView[], node: bigint): RoleKey[] {
+  const kind = nodes.find((n) => n.id === node)?.kind;
+  return assignableAt(grants, nodes, node).filter((r) => fitsPlace(r, kind));
 }

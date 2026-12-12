@@ -14,7 +14,7 @@ import {
   type GrantView,
   type NodeView,
 } from "../bindings/organization/organization";
-import { ROLE_LABEL, assignableAt, isDelayed, modesFor } from "../nav/roles";
+import { ROLE_LABEL, assignableAt, grantableAt, isDelayed, modesFor } from "../nav/roles";
 import { useMe, useNodes } from "../shell/data";
 import { rolesAt } from "../nav/scope";
 
@@ -88,7 +88,7 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
   });
   const mayChange = (g: GrantView) => assignableAt(mine, nodes, g.node_id).includes(g.role);
   // Places where this person can give at least one role.
-  const places = nodes.filter((n) => !n.archived && assignableAt(mine, nodes, n.id).length > 0);
+  const places = nodes.filter((n) => !n.archived && grantableAt(mine, nodes, n.id).length > 0);
 
   const row = (g: GrantView, action: string) => (
     <tr key={g.id.toString()} className="border-t border-slate-200 dark:border-slate-800">
@@ -125,26 +125,33 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
         <>
           <h3 className="mt-4 text-sm font-semibold">Waiting to start</h3>
           <table className="mt-1 w-full text-left text-sm">
+            <GrantHeader />
             <tbody>{pending.data!.map((g) => row(g, "Cancel"))}</tbody>
           </table>
         </>
       )}
       <table className="mt-4 w-full text-left text-sm">
-        <thead className="text-slate-500">
-          <tr>
-            <th className="py-1 font-normal">Person</th>
-            <th className="font-normal">Role</th>
-            <th className="font-normal">Place</th>
-            <th className="font-normal">Mode</th>
-            <th className="font-normal">Dates</th>
-            <th />
-          </tr>
-        </thead>
+        <GrantHeader />
         <tbody>{grants.data?.map((g) => row(g, "Remove"))}</tbody>
       </table>
       {grants.isError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{grants.error.message}</p>}
       {places.length > 0 && <GrantForm key={scope.toString()} mine={mine} nodes={nodes} places={places} scope={scope} onDone={refresh} />}
     </div>
+  );
+}
+
+function GrantHeader() {
+  return (
+    <thead className="text-slate-500">
+        <tr>
+          <th className="py-1 font-normal">Person</th>
+          <th className="font-normal">Role</th>
+          <th className="font-normal">Place</th>
+          <th className="font-normal">Mode</th>
+          <th className="font-normal">Dates</th>
+          <th />
+        </tr>
+    </thead>
   );
 }
 
@@ -164,7 +171,7 @@ function GrantForm({
   const { api } = useAuth();
   const [who, setWho] = useState("");
   const [place, setPlace] = useState((places.find((p) => p.id === scope) ?? places[0]).id.toString());
-  const assignable = assignableAt(mine, nodes, BigInt(place));
+  const assignable = grantableAt(mine, nodes, BigInt(place));
   const [picked, setPicked] = useState<RoleKey>();
   const role = picked && assignable.includes(picked) ? picked : assignable.includes(RoleKey.Staff) ? RoleKey.Staff : assignable[0];
   const [pickedMode, setMode] = useState<"Operate" | "Oversee">();

@@ -52,3 +52,12 @@ test("delegation counts only operate grants at the place or above it", () => {
   expect(assignableAt(mine, nodes, 3n)).toEqual([]);
   expect(assignableAt(mine, nodes, 1n)).toEqual([]);
 });
+
+test("the owner role fits only the organization and a location manager only a location", async () => {
+  const { fitsPlace } = await import("../nav/roles");
+  expect(fitsPlace(RoleKey.Owner, NodeKindKey.LegalEntity)).toBe(false);
+  expect(fitsPlace(RoleKey.Owner, NodeKindKey.Organization)).toBe(true);
+  expect(fitsPlace(RoleKey.LocationManager, NodeKindKey.Organization)).toBe(false);
+  expect(fitsPlace(RoleKey.LocationManager, NodeKindKey.Location)).toBe(true);
+  expect(fitsPlace(RoleKey.Accountant, NodeKindKey.LegalEntity)).toBe(true);
+});
