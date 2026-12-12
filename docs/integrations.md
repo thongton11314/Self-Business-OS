@@ -17,6 +17,16 @@ Checked 2026-12-12.
 | Google Maps | Locations map and address search | Locations map | Project, billing account, enable Maps JavaScript, Places API (New), Geocoding; browser key limited to our addresses and those APIs; about 300 requests a day per API; $1 budget alert; optional Map ID | $0 under the free amounts. **Key created by the owner 2026-12-12** (staging address only); waits for the Integrations page. When the Locations map ships, ask the owner to paste it into staging, and to add the production address at go-live |
 | Monitor identity (GitHub secret) | Daily cycle and memory alerts (#40) | Before production | Add the read-only identity as a status viewer; save its key as a GitHub secret | Free |
 
+## Connecting a service (Integrations page)
+
+Admin > Integrations (`/admin/integrations`), owner and admins (#70). Each card shows status and the key's last four characters only; the key is never shown again, returned by any method or logged.
+
+1. **Owner alerts:** the owner enters the address that receives settings-change alerts. Only the owner can change it; the old and new addresses are both told.
+2. **Email (Resend):** create a free Resend account, add the sending domain and its DNS records until Resend says Verified, create a key with **Sending access** only, then paste the key and a sender such as `Business OS <hello@yourdomain.com>` and press **Test connection**. The test sends one email to Resend's test inbox (`delivered@resend.dev`), which no person receives. A refused key or an unverified domain shows as a plain problem on the card.
+3. Every connect, test and disconnect is audited (without the key) and emails the owner. Bank and payroll connections, when their cards ship, wait 24 hours before they start; disconnecting cancels them.
+
+Email waits in an outbox until Resend is connected, then goes out by timer, one email per non-replicated outcall with an idempotency key. Failures retry after 1 minute, 5 minutes, 30 minutes, 2 hours and 6 hours, then show on the card as "could not be sent".
+
 ## Release 2 and later
 
 | Service | Used for | Note |
