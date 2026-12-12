@@ -20,8 +20,8 @@ mkdir -p "$STATE_DIR"
 
 status_json="$(icp canister status -e staging --json)"
 # Sum every "cycles" number in the status output (one per canister).
-total="$(jq '[.. | objects | .cycles? | select(. != null) | tonumber] | add // empty' <<<"$status_json")"
-count="$(jq '[.. | objects | select(has("cycles"))] | length' <<<"$status_json")"
+total="$(jq -s '[.. | objects | .cycles? | select(. != null) | tostring | gsub("[_,]"; "") | tonumber] | add // empty' <<<"$status_json")"
+count="$(jq -s '[.. | objects | select(has("cycles"))] | length' <<<"$status_json")"
 if [[ -z "$total" || "$count" -lt "${#CANISTERS[@]}" ]]; then
   echo "::error::Could not read cycle balances for all staging canisters; skipping deploy."
   echo "$status_json" >&2
