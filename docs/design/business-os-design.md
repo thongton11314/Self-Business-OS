@@ -1,5 +1,5 @@
 <!--
-Snapshot of the living design doc, exported 2026-12-12 (doc revision 129).
+Snapshot of the living design doc, exported 2026-12-12 (doc revision 133).
 Live doc: https://claude.ai/artifact/RZhUdcj9AdoHucz92G2pNa
 Mockups:  https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd
 The three diagrams in the live doc are not included here. The live doc wins if
@@ -880,7 +880,7 @@ The confidential subnet stops node operators from reading data, but it does not 
 | 1 | Controller key stolen or lost | Attacker replaces the code and takes everything; or you are locked out | Production controllers are your passkey-protected identity plus an encrypted offline backup key. The build pipeline can deploy to staging only. Production upgrades need your signature; later, a multi-approval wallet such as DFINITY's Orbit can require two people |
 | 2 | Admin abuses settings | Quiet changes to integrations, retention or roles | Owner-only list (Admin portal table); every settings change emails the owner; high-risk changes (bank feed, payroll connection, role grants above Manager) wait 24 hours and can be cancelled |
 | 3 | Insider fraud | Fake expenses, self-approval | Maker cannot be checker, enforced in the canister; amount limits enforced server-side; nobody can grant themselves access; unusual-spend alerts |
-| 4 | Authorization bug | One user sees another location's or company's data | Deny by default; one central guard on every method; anonymous callers rejected; automated tests for every role against every method; independent code review before go-live |
+| 4 | Authorization bug | One user sees another location's or company's data | Deny by default; one central guard on every method; anonymous callers rejected; automated tests for every role against every method; in-depth automated security review before go-live ([decision 0018](../decisions/0018-automated-security-review.md)) |
 | 5 | Integration tokens leak | Attacker reads bank or payroll data | Tokens are write-only: entered once, stored in canister state on the confidential subnet, never returned by any method or log; read-only scopes only; yearly rotation reminder |
 | 6 | Bad data from outside services | Wrong balances or duplicate transactions | Every outcall response is size-capped, schema-checked and de-duplicated by provider transaction id; no inbound webhooks in the first release |
 | 7 | Unverified query answers | A faulty replica shows a wrong number before an approval | Amounts shown on approval cards and payroll come from certified data or update calls, not plain queries |
@@ -908,8 +908,8 @@ The confidential subnet stops node operators from reading data, but it does not 
 
 ### Before go-live
 
-- Independent security review of the canister code against DFINITY's canister security guidelines.
-- A restore drill from backup into staging.
+- In-depth automated security review of the canister code against DFINITY's canister security guidelines, plus Claude's checks ([decision 0018](../decisions/0018-automated-security-review.md); no outside reviewer).
+- A restore drill from backup into an owner-only drill canister, never staging ([decision 0017](../decisions/0017-pre-production-review-answers.md)).
 - A walkthrough of the role matrix with you, checking that every role can do only what the Roles table says.
 
 ### Security decisions
@@ -941,7 +941,7 @@ Approved by the owner on Dec 11, 2026, with two changes: hardware keys are defer
 | 21 | Operations | Snapshot before every upgrade, tested first on a copy of production, with one-click rollback | Approve |
 | 22 | Operations | Read-only freeze switch for you, plus the five-step incident plan above | Approve |
 | 23 | Operations | A restore drill from backup every quarter, results shown in the admin portal | Approve |
-| 24 | Go-live | Independent security review of the canister code before staff use it, priced by quote from the reviewer | Approve |
+| 24 | Go-live | Independent security review of the canister code before staff use it, priced by quote from the reviewer. Superseded on Dec 12, 2026 by [decision 0018](../decisions/0018-automated-security-review.md): an in-depth automated review plus Claude's checks, no outside reviewer | Approve |
 
 The order from here: approve the architecture above, then confirm the functionality list, then review UX and UI mockups, then build.
 
