@@ -10,6 +10,8 @@ pub mod api;
 mod bench;
 pub mod db;
 pub mod guard;
+pub mod outcall;
+pub mod probe;
 
 use api::*;
 use bos_core::access::{self, GrantInput};
@@ -36,6 +38,8 @@ pub struct Health {
     pub canister: String,
     pub version: String,
     pub storage: Option<Storage>,
+    /// Outcall measurements (staging only, #41 spike); absent elsewhere.
+    pub probe: Option<Vec<probe::OutcallSample>>,
 }
 
 /// Builds the health report without touching the IC system API, so it can be unit tested.
@@ -53,6 +57,7 @@ pub fn health_report() -> Health {
         canister: CANISTER_NAME.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         storage,
+        probe: Some(probe::samples()).filter(|s| !s.is_empty()),
     }
 }
 
@@ -73,6 +78,7 @@ fn init() {
     db::configure();
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
     db::migrate(now_ns());
+    probe::arm();
 }
 
 #[ic_cdk::post_upgrade]
@@ -80,6 +86,7 @@ fn post_upgrade() {
     db::configure();
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
     db::migrate(now_ns());
+    probe::arm();
 }
 
 /// Liveness check used by the deploy pipeline's smoke test.

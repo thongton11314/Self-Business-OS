@@ -35,6 +35,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
+| Outcalls and chunked imports spike: outcall module (pricing version 2, both modes, size caps), sync skeleton, browser CSV batches, staging measurement | #41 | [outcalls-spike.md](design/outcalls-spike.md); measured numbers land after the first staging deploy |
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 
 ## Blocked or open
