@@ -127,13 +127,13 @@ pub fn record_upgrade(conn: &Connection) -> rusqlite::Result<()> {
 /// Facts about the database for the health report.
 pub fn storage_info(conn: &Connection) -> rusqlite::Result<(String, u64)> {
     let version: String = conn.query_row("SELECT sqlite_version()", [], |r| r.get(0))?;
-    let upgrades: i64 = conn
-        .query_row(
-            "SELECT value FROM storage_meta WHERE key = 'upgrades'",
-            [],
-            |r| r.get(0),
-        )
-        .unwrap_or(0);
+    // An error here (table missing) means storage was never initialized; report it
+    // as unavailable rather than as zero upgrades.
+    let upgrades: i64 = conn.query_row(
+        "SELECT value FROM storage_meta WHERE key = 'upgrades'",
+        [],
+        |r| r.get(0),
+    )?;
     Ok((version, upgrades.max(0) as u64))
 }
 
