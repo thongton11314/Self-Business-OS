@@ -1,6 +1,6 @@
 # 0013. Owner insights and growth tools: trends, run rate, ROI, loyalty and loans
 
-- Status: Accepted (the loyalty row is superseded by [0014](0014-b2c-customers.md))
+- Status: Accepted (the loyalty row and the customer parts of the release split, meaning client tenure and lifetime revenue, retention by joining year, loyalty tiers and referral credits, are superseded by [0014](0014-b2c-customers.md))
 - Approved: 2026-12-12 by the owner, on decision cards in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSd3tPvYTC1BSdZhS26jRmcrp) (owner access only), for issue #23. Each answer is also recorded on #23. Amends [0002](0002-architecture.md) (core data model) and [0004](0004-functionality-and-releases.md) (data import).
 
 ## Decision

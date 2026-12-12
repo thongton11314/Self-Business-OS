@@ -1,7 +1,7 @@
 # 0014. Customers are mostly people (B2C): point of sale, booking, rewards and privacy
 
 - Status: Accepted
-- Approved: 2026-12-12 by the owner, on decision cards in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSd3tPvYTC1BSdZhS26jRmcrp) (owner access only), for issue #25; cash sales and cash pay added at the owner's request in the same thread the same day. Supersedes the B2B customer parts of [0004](0004-functionality-and-releases.md) (module 7, clients and invoices) and the loyalty row of [0013](0013-owner-insights-and-growth.md).
+- Approved: 2026-12-12 by the owner, on decision cards in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSd3tPvYTC1BSdZhS26jRmcrp) (owner access only), for issue #25; cash sales and cash pay added at the owner's request in the same thread the same day. Supersedes the B2B customer parts of [0004](0004-functionality-and-releases.md) (module 7, clients and invoices) and the loyalty row and customer parts of the release split of [0013](0013-owner-insights-and-growth.md) (tenure and lifetime revenue, retention by joining year, tiers, referral credits).
 
 ## Decision
 
