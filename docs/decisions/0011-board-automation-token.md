@@ -1,6 +1,6 @@
 # 0011. Board moves run in Actions with an owner-made project token
 
-- Status: Accepted (adds to 0008)
+- Status: Superseded by [0012](0012-classic-project-token.md) (token type only; the workflow rules stand)
 - Approved: 2026-12-12 by the owner, who created the token for this purpose and asked for it to be set up in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdVy3RY3z4qA7vXu3UmVGUmw), for issue #20
 
 ## Decision

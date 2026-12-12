@@ -14,7 +14,8 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0008](0008-project-management-and-repo-memory.md) | Project management, and the repo as the source of truth | 2026-12-12 | Accepted |
 | [0009](0009-claude-merges-to-main.md) | Claude merges to main; the owner approves production | 2026-12-12 | Accepted |
 | [0010](0010-copilot-as-helper.md) | GitHub Copilot helps; Claude stays primary | 2026-12-12 | Accepted |
-| [0011](0011-board-automation-token.md) | Board moves run in Actions with an owner-made project token | 2026-12-12 | Accepted |
+| [0011](0011-board-automation-token.md) | Board moves run in Actions with an owner-made project token | 2026-12-12 | Superseded by 0012 (token type) |
+| [0012](0012-classic-project-token.md) | Board token is a classic token with only the project scope | 2026-12-12 | Accepted |
 
 ## Adding or changing a decision
 
