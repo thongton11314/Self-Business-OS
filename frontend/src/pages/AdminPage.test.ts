@@ -1,7 +1,7 @@
 import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/organization";
 import { Principal } from "@icp-sdk/core/principal";
 import { assignableAt, assignableRoles, modesFor } from "../nav/roles";
-import { dollars, endOfDayNs, parseDollars } from "./AdminPage";
+import { adminLinks, dollars, endOfDayNs, parseDollars } from "./AdminPage";
 
 test("dollar amounts parse to cents", () => {
   expect(parseDollars("1,250.5")).toBe(125_050n);
@@ -60,4 +60,11 @@ test("the owner role fits only the organization and a location manager only a lo
   expect(fitsPlace(RoleKey.LocationManager, NodeKindKey.Organization)).toBe(false);
   expect(fitsPlace(RoleKey.LocationManager, NodeKindKey.Location)).toBe(true);
   expect(fitsPlace(RoleKey.Accountant, NodeKindKey.LegalEntity)).toBe(true);
+});
+
+test("admin links follow the roles held", () => {
+  expect(adminLinks([RoleKey.Owner]).map((l) => l.label)).toEqual(["Business setup", "Guided setup", "Invitations", "Integrations"]);
+  expect(adminLinks([RoleKey.Admin]).map((l) => l.to)).toEqual(["/admin/business", "/setup", "/admin/invitations", "/admin/integrations"]);
+  expect(adminLinks([RoleKey.LocationManager]).map((l) => l.label)).toEqual(["Invitations"]);
+  expect(adminLinks([RoleKey.Accountant])).toEqual([]);
 });

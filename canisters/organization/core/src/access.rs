@@ -488,6 +488,29 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
             input.valid_to_ns,
         )),
     )?;
+    if delayed {
+        // The owner hears about every Admin and Owner grant while it can still
+        // be cancelled (0003 #9). Queued in the same transaction as the grant.
+        let place: String = conn
+            .query_row(
+                "SELECT name FROM node WHERE id = ?1",
+                [input.node_id],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or_default();
+        let role = crate::invitations::role_label(input.role);
+        crate::email::notify_owner(
+            conn,
+            ctx,
+            &format!("{role} access granted"),
+            &format!(
+                "{} gave {} the {role} role at {place}. It starts 24 hours after it was \
+                 made at the earliest. If you didn't expect this, cancel it in Admin before then.",
+                ctx.actor, input.principal
+            ),
+        )?;
+    }
     Ok(id)
 }
 
@@ -1085,6 +1108,31 @@ mod tests {
             now_ns: NOW + HIGH_RISK_DELAY_NS + 1,
         };
         assert!(denied(authorize(&s.conn, &after, cap::ORG_MANAGE, s.root)));
+    }
+
+    #[test]
+    fn the_owner_is_emailed_about_admin_and_owner_grants_only() {
+        let s = sample();
+        crate::email::set_owner_address(&s.conn, "owner@example.com").unwrap();
+        grant(
+            &s.conn,
+            &ctx(OWNER),
+            &grant_input(Role::Staff, s.location_1, None, None),
+        )
+        .unwrap();
+        assert_eq!(crate::email::counts(&s.conn).unwrap(), (0, 0));
+        grant(
+            &s.conn,
+            &ctx(OWNER),
+            &grant_input(Role::Admin, s.root, None, None),
+        )
+        .unwrap();
+        assert_eq!(crate::email::counts(&s.conn).unwrap(), (1, 0));
+        let mail = crate::email::due(&s.conn, NOW + HIGH_RISK_DELAY_NS, 10).unwrap();
+        assert_eq!(mail[0].to, "owner@example.com");
+        assert_eq!(mail[0].subject, "Admin access granted");
+        assert!(mail[0].text.contains(STRANGER));
+        assert!(mail[0].text.contains("cancel it in Admin"));
     }
 
     #[test]

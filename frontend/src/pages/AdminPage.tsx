@@ -15,7 +15,7 @@ import {
   type GrantView,
   type NodeView,
 } from "../bindings/organization/organization";
-import { ROLE_LABEL, assignableAt, grantableAt, isDelayed, modesFor } from "../nav/roles";
+import { ROLE_LABEL, assignableAt, assignableRoles, grantableAt, isDelayed, modesFor } from "../nav/roles";
 import { useMe, useNodes } from "../shell/data";
 import { rolesAt } from "../nav/scope";
 
@@ -62,17 +62,37 @@ export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigin
   return (
     <section className="max-w-4xl space-y-10">
       <h1 className="text-2xl font-semibold">Admin</h1>
-      <nav aria-label="Admin pages" className="flex flex-wrap gap-2 text-sm">
-        <Link to="/admin/business" className={button}>
-          Business setup
-        </Link>
-        <Link to="/setup" className={button}>
-          Guided setup
-        </Link>
-      </nav>
+      <AdminLinks roles={grants.filter((g) => g.mode === AccessMode.Operate).map((g) => g.role)} />
       {scope !== undefined && <AccessSection mine={mine} scope={scope} nodes={nodes} />}
       <LimitsSection roles={roles} nodes={nodes} scope={scope} />
     </section>
+  );
+}
+
+/** The other admin screens this person can open: invitations for anyone who
+ * manages access, integrations for owners and admins (the canister checks both). */
+type AdminPath = "/admin/business" | "/setup" | "/admin/invitations" | "/admin/integrations";
+
+export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: string }[] {
+  const links: { to: AdminPath; label: string }[] = [];
+  // Owner and Admin manage the organization: business setup and the setup checklist.
+  if (roles.some(isDelayed)) links.push({ to: "/admin/business", label: "Business setup" }, { to: "/setup", label: "Guided setup" });
+  if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: "Invitations" });
+  if (roles.some(isDelayed)) links.push({ to: "/admin/integrations", label: "Integrations" });
+  return links;
+}
+
+function AdminLinks({ roles }: { roles: readonly RoleKey[] }) {
+  const links = adminLinks(roles);
+  if (links.length === 0) return null;
+  return (
+    <nav aria-label="Admin screens" className="flex flex-wrap gap-3">
+      {links.map((l) => (
+        <Link key={l.to} to={l.to} className={button}>
+          {l.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

@@ -24,24 +24,31 @@ Our subnet has 7 nodes. Version 2 charges a base fee (times n), a usage fee per 
 | Resend POST `/emails` (401) | Non-replicated | ~60 | ~70 | ~13M | $0.000018 |
 | Bank page, 20 KB after the transform | Replicated | ~150 | 20,000 | ~115M | $0.00016 |
 
-The base fee dominates small calls, so on a 7-node subnet non-replicated is only about 20% cheaper for them. **The mode is chosen for correctness (send once, trust), not cost.** For reads, response size dominates: the delivery fee is about 4,700 cycles per byte here, so transforms should drop fields we don't store.
+These estimates turned out low for replicated calls (see the measured table). **The mode is chosen for correctness (send once, trust), not cost.** For reads, response size dominates: the delivery fee is about 4,700 cycles per byte here, so transforms should drop fields we don't store.
 
 ### Measured on staging
 
-The staging organization canister runs `probe.rs` a few seconds after each deploy: three rounds of the two 401 calls above, keyless. Read the results with `icp canister call 7kv52-7iaaa-aaaay-aafqq-cai health '()' --query -n ic` (field `probe`). Cycles charged is the balance drop around the call (includes a little noise from other charges); round trip is block time, so it moves in steps of about one round.
+The staging organization canister runs `probe.rs` a few seconds after each deploy: three rounds of the two 401 calls above, keyless. Results stay in `health` until the next upgrade. Read them with `icp canister call 7kv52-7iaaa-aaaay-aafqq-cai health '()' --query -n ic` (field `probe`). Cycles charged is the balance drop around the call (includes a little noise from other charges); round trip is block time, so it moves in steps of about one round.
 
 | Call | Mode | Cycles attached | Cycles charged | Round trip |
 |---|---|---|---|---|
-| Square sandbox GET | Replicated | pending first deploy | | |
-| Resend POST | Non-replicated | pending first deploy | | |
+| Square sandbox GET `/v2/locations` (161 B reply) | Replicated | 62.4M | 34.8M, 38.9M, 39.4M (about 38M, $0.00005) | 2.9 s, 3.3 s, 4.2 s |
+| Resend POST `/emails` (71 B reply) | Non-replicated | 39.7M | 9.2M, 9.3M, 21.7M (about 9.3M, $0.000013; the 21.7M sample includes other charges) | 2.1 s, 2.1 s, 2.5 s |
+
+Measured 2026-12-12 on staging after the deploy of PR 114 (3 rounds). Findings:
+
+- **Non-replicated is about 4 times cheaper** for small calls here (9M against 38M cycles), more than the formula estimate above suggested; the usage and delivery parts on every node weigh more than the base fee.
+- Replicated calls take about 3 to 4 seconds and non-replicated about 2 seconds, so a person waiting on Test connection sees a short spinner; sync timers don't care.
+- The reservation (cycles attached) is 1.6 to 4 times the charge; the rest is refunded, so the canister needs that much headroom per call in flight.
+- The mode is still chosen for correctness first (send once; trust only consensus for the books); the cost difference makes the choice easier, not different.
 
 ### Monthly outlook at Release 1 volumes
 
 | Use | Volume | Cycles a month | About |
 |---|---|---|---|
-| Email (Resend) | 3,000 (free tier) | ~40B | $0.05 |
-| Bank feeds | 10 accounts every 4 hours, 20 KB pages | ~210B | $0.29 |
-| Square | 10 locations every hour, 20 KB pages | ~840B | $1.15 |
+| Email (Resend) | 3,000 (free tier), measured 9.3M each | ~28B | $0.04 |
+| Bank feeds | 10 accounts every 4 hours, 20 KB pages (measured 38M plus ~94M delivery) | ~240B | $0.33 |
+| Square | 10 locations every hour, 20 KB pages | ~950B | $1.30 |
 
 Square at hourly polling is the biggest line; poll less often outside opening hours, and keep pages small.
 
