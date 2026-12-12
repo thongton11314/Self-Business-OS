@@ -32,12 +32,14 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Email and the Integrations page: write-only keys (last 4 shown), Resend sending by timer with retries and idempotency keys, owner alert address, Test connection | #70, PR 114; [integrations.md](integrations.md#connecting-a-service-integrations-page) |
 | 2026-12-12 | Invitations by email link or QR code: delegation rule, one-time 7-day codes, optional approval, owner email for Admin invites, join page | #71, PR 115; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
+| 2026-12-12 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen; live on staging | #69, PR #111 |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
+| Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75 | Owner email for the wait is wired with invitations (#71) |
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 
 ## Blocked or open

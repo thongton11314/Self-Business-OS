@@ -86,6 +86,11 @@ pub mod cap {
         key: "period.signoff",
         kind: Review,
     };
+    /// Approval limits per company (owner only, design doc "Suggested approval limits").
+    pub const LIMITS_MANAGE: Cap = Cap {
+        key: "limits.manage",
+        kind: Manage,
+    };
     pub const SELF_SERVICE: Cap = Cap {
         key: "self.service",
         kind: Operate,
@@ -114,6 +119,7 @@ pub mod cap {
         LEDGER_APPROVE,
         PERIOD_CLOSE,
         PERIOD_SIGNOFF,
+        LIMITS_MANAGE,
         SELF_SERVICE,
         INTEGRATIONS_MANAGE,
         OWNER_ALERTS,
@@ -416,7 +422,18 @@ pub fn check_delegation(conn: &Connection, ctx: &Ctx, role: Role, node_id: i64) 
     }
 }
 
+/// High-risk changes wait this long before they take effect, so the owner can
+/// cancel them (0003 #9).
+pub const HIGH_RISK_DELAY_NS: u64 = 24 * 60 * 60 * 1_000_000_000;
+
+/// Admin and Owner grants are high-risk: they start 24 hours after they are made
+/// at the earliest, and can be cancelled (revoked) until then.
+pub fn is_delayed(role: Role) -> bool {
+    matches!(role, Role::Owner | Role::Admin)
+}
+
 /// Gives someone a role at a place. Nobody can grant themselves anything.
+/// Admin and Owner grants start no sooner than 24 hours from now.
 pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64> {
     authorize(conn, ctx, cap::ACCESS_GRANT, input.node_id)?;
     if input.principal == ctx.actor {
@@ -425,6 +442,16 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
         ));
     }
     check_delegation(conn, ctx, input.role, input.node_id)?;
+    let delayed = is_delayed(input.role);
+    let input = &GrantInput {
+        valid_from_ns: if delayed {
+            let earliest = ctx.now_ns.saturating_add(HIGH_RISK_DELAY_NS);
+            Some(input.valid_from_ns.unwrap_or(0).max(earliest))
+        } else {
+            input.valid_from_ns
+        },
+        ..input.clone()
+    };
     validate_grant(conn, input, ctx.now_ns)?;
     let from = input.valid_from_ns.unwrap_or(ctx.now_ns);
     conn.execute(
@@ -446,16 +473,20 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
     audit::record(
         conn,
         ctx,
-        &audit::Event::ok("access.grant")
-            .node(input.node_id)
-            .record(&format!("grant:{id}"))
-            .after(&grant_digest(
-                &input.principal,
-                input.role,
-                input.node_id,
-                input.mode,
-                input.valid_to_ns,
-            )),
+        &audit::Event::ok(if delayed {
+            "access.grant.delayed"
+        } else {
+            "access.grant"
+        })
+        .node(input.node_id)
+        .record(&format!("grant:{id}"))
+        .after(&grant_digest(
+            &input.principal,
+            input.role,
+            input.node_id,
+            input.mode,
+            input.valid_to_ns,
+        )),
     )?;
     Ok(id)
 }
@@ -562,6 +593,31 @@ pub fn revoke(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
             .record(&format!("grant:{grant_id}")),
     )?;
     Ok(())
+}
+
+/// Grants made but not started yet at or under `node_id` (Admin and Owner grants
+/// waiting out their 24 hours, or dated grants), for people with `access.read` there.
+pub fn list_pending_grants(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreResult<Vec<Grant>> {
+    authorize(conn, ctx, cap::ACCESS_READ, node_id)?;
+    let mut stmt = conn.prepare_cached(&format!(
+        "WITH RECURSIVE sub(id) AS (
+             SELECT ?2
+             UNION ALL
+             SELECT n.id FROM node n JOIN sub ON n.parent_id = sub.id
+         )
+         SELECT {GRANT_COLUMNS}
+         WHERE node_id IN (SELECT id FROM sub)
+           AND revoked_at_ns IS NULL AND valid_from_ns > ?1
+         ORDER BY valid_from_ns, id"
+    ))?;
+    let rows = stmt.query_map((ctx.now_ns as i64, node_id), row_to_grant)?;
+    let mut out = Vec::new();
+    for g in rows {
+        if let Some(g) = g? {
+            out.push(g);
+        }
+    }
+    Ok(out)
 }
 
 /// Grants in force at or under `node_id`, for people with `access.read` there.
@@ -984,8 +1040,101 @@ mod tests {
         .unwrap();
         let grants = active_grants(&s.conn, OWNER, NOW).unwrap();
         let operate = grants.iter().find(|g| g.mode == Mode::Operate).unwrap();
-        let r = revoke(&s.conn, &ctx(temp), operate.id);
+        // Owner grants wait 24 hours; check once the temporary one has started.
+        let later = Ctx {
+            actor: temp.into(),
+            now_ns: NOW + HIGH_RISK_DELAY_NS + 1,
+        };
+        let r = revoke(&s.conn, &later, operate.id);
         assert!(matches!(r, Err(CoreError::Invalid(_))), "{r:?}");
+    }
+
+    #[test]
+    fn an_admin_grant_waits_24_hours_and_the_owner_can_cancel_it() {
+        let s = sample();
+        let before = crate::audit::count(&s.conn).unwrap();
+        let id = grant(
+            &s.conn,
+            &ctx(OWNER),
+            &grant_input(Role::Admin, s.root, None, None),
+        )
+        .unwrap();
+        assert_eq!(crate::audit::count(&s.conn).unwrap(), before + 1);
+        // Not in force yet: nothing works, and it's listed as pending.
+        assert!(denied(authorize(
+            &s.conn,
+            &ctx(STRANGER),
+            cap::ORG_MANAGE,
+            s.root
+        )));
+        let pending = list_pending_grants(&s.conn, &ctx(OWNER), s.root).unwrap();
+        assert_eq!(pending.iter().map(|g| g.id).collect::<Vec<_>>(), vec![id]);
+        assert_eq!(pending[0].valid_from_ns, NOW + HIGH_RISK_DELAY_NS);
+        assert!(list_grants(&s.conn, &ctx(OWNER), s.root)
+            .unwrap()
+            .iter()
+            .all(|g| g.id != id));
+        // An admin can't cancel it; the owner can.
+        assert!(denied(revoke(&s.conn, &ctx(ADMIN), id)));
+        revoke(&s.conn, &ctx(OWNER), id).unwrap();
+        assert!(list_pending_grants(&s.conn, &ctx(OWNER), s.root)
+            .unwrap()
+            .is_empty());
+        let after = Ctx {
+            actor: STRANGER.into(),
+            now_ns: NOW + HIGH_RISK_DELAY_NS + 1,
+        };
+        assert!(denied(authorize(&s.conn, &after, cap::ORG_MANAGE, s.root)));
+    }
+
+    #[test]
+    fn an_uncancelled_admin_grant_starts_after_24_hours() {
+        let s = sample();
+        // Asking for an earlier start is moved to the end of the wait.
+        grant(
+            &s.conn,
+            &ctx(OWNER),
+            &grant_input(Role::Admin, s.root, Some(NOW), None),
+        )
+        .unwrap();
+        let just_before = Ctx {
+            actor: STRANGER.into(),
+            now_ns: NOW + HIGH_RISK_DELAY_NS - 1,
+        };
+        assert!(denied(authorize(
+            &s.conn,
+            &just_before,
+            cap::ORG_MANAGE,
+            s.root
+        )));
+        let after = Ctx {
+            actor: STRANGER.into(),
+            now_ns: NOW + HIGH_RISK_DELAY_NS,
+        };
+        assert!(authorize(&s.conn, &after, cap::ORG_MANAGE, s.root).is_ok());
+    }
+
+    #[test]
+    fn other_grants_start_now_and_an_expired_grant_is_denied_on_the_next_call() {
+        let s = sample();
+        let end = NOW + 1_000;
+        grant(
+            &s.conn,
+            &ctx(OWNER),
+            &grant_input(Role::Staff, s.location_1, None, Some(end)),
+        )
+        .unwrap();
+        assert!(authorize(&s.conn, &ctx(STRANGER), cap::SELF_SERVICE, s.location_1).is_ok());
+        let expired = Ctx {
+            actor: STRANGER.into(),
+            now_ns: end,
+        };
+        assert!(denied(authorize(
+            &s.conn,
+            &expired,
+            cap::SELF_SERVICE,
+            s.location_1
+        )));
     }
 
     #[test]

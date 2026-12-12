@@ -59,7 +59,7 @@ fn unit(entity: i64, kind: NodeKind, name: &str) -> UnitInput {
 }
 
 pub fn give(conn: &Connection, by: &str, who: &str, role: Role, node: i64, mode: Mode) -> i64 {
-    access::grant(
+    let id = access::grant(
         conn,
         &ctx(by),
         &GrantInput {
@@ -71,7 +71,16 @@ pub fn give(conn: &Connection, by: &str, who: &str, role: Role, node: i64, mode:
             valid_to_ns: (role == Role::Cpa).then_some(LATER),
         },
     )
-    .unwrap_or_else(|e| panic!("grant {role:?} to {who}: {e}"))
+    .unwrap_or_else(|e| panic!("grant {role:?} to {who}: {e}"));
+    if access::is_delayed(role) {
+        // Tests run at NOW; skip the 24-hour wait so the grant applies.
+        conn.execute(
+            "UPDATE access_grant SET valid_from_ns = ?1 WHERE id = ?2",
+            (NOW as i64, id),
+        )
+        .unwrap();
+    }
+    id
 }
 
 pub fn sample() -> Sample {
