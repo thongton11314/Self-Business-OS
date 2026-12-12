@@ -24,6 +24,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0018](0018-automated-security-review.md) | Security review before go-live is automated and in depth, not an outside reviewer | 2026-12-12 | Accepted |
 | [0019](0019-release-1-mockups-approved.md) | Release 1 mockups approved; feature development starts | 2026-12-12 | Accepted |
 | [0020](0020-integrations-and-test-merges.md) | Outside services for Release 1 (Resend, SimpleFIN and Plaid, Google map), keys in the canister, test-only CI merges | 2026-12-12 | Accepted |
+| [0021](0021-owner-nns-principal-controls-staging.md) | The owner's NNS app principal also controls staging (added by a GitHub button) | 2026-12-12 | Accepted |
 
 ## Adding or changing a decision
 

@@ -1,0 +1,37 @@
+# Manual only (#124): adds a principal (for example the owner's NNS app ID) as a
+# controller of every staging canister, as the CI staging deploy key. It only
+# adds; existing controllers stay. Staging only: production keys never touch CI.
+name: Add staging controller
+
+on:
+  workflow_dispatch:
+    inputs:
+      principal:
+        description: "Principal to add as a controller of every staging canister"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-controllers
+  cancel-in-progress: false
+
+jobs:
+  add:
+    name: Add controller
+    runs-on: ubuntu-24.04
+    environment:
+      name: staging
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install icp-cli
+        run: npm i -g @icp-sdk/icp-cli@1.10.0
+      - name: Add the controller
+        env:
+          ICP_STAGING_DEPLOYER_PEM: ${{ secrets.ICP_STAGING_DEPLOYER_PEM }}
+          PRINCIPAL: ${{ inputs.principal }}
+          DO_NOT_TRACK: "1"
+        run: scripts/staging-add-controller.sh "$PRINCIPAL"

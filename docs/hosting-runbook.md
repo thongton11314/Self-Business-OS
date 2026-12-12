@@ -218,6 +218,10 @@ icp canister call organization create_owner_invite '()' -e staging --identity ow
 
 It returns a 64-character code that works once, for 24 hours. Send the owner `https://<frontend-canister-id>.icp0.io/welcome#<code>` (staging: `https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io/welcome#<code>`). They sign in with a passkey, name the business and pick its time zone, and become the owner. A new invite cancels the old one; once an owner exists no invite can be made.
 
+### Add a staging controller from GitHub (#124)
+
+To let another of your own principals control staging (for example your NNS app ID, so you can see balances and top up from a phone, [0021](decisions/0021-owner-nns-principal-controls-staging.md)): open **Actions**, pick **Add staging controller**, press **Run workflow**, paste the principal and run it. It runs as the CI deploy key and only adds; existing controllers stay. In the NNS app, open Canisters and link each staging canister by its ID (`.icp/data/mappings/staging.ids.json`) to see its cycles and add more.
+
 ### Change the owner later
 
 Add the new owner's principal as a controller on every canister with `--add-controller`, confirm they can run `icp canister status`, and then remove the old principal with `--remove-controller`. Always keep at least two controllers. For two-person approval later, the plan is a multi-approval wallet such as DFINITY's Orbit.
@@ -234,7 +238,7 @@ Start on the free `icp0.io` address. Before staff join, a custom domain can be p
 |---|---|---|---|
 | Owner identity (Internet Identity passkey) | Your device or passkey manager | Controls staging and production | Passkeys can be added and removed in id.ai |
 | Backup identity seed phrase | Paper, offline | Recovery controller | Only if exposed: create a new one, swap controllers |
-| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging; the manual **Create staging owner invite** workflow | Anytime: step 3, then swap controllers |
+| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging; the manual **Create staging owner invite** and **Add staging controller** workflows | Anytime: step 3, then swap controllers |
 | `GH_PROJECT_KEY` | GitHub repo secret (Actions) | `Project board` workflow adds and moves cards on project 15. Classic token owned by the owner with only the `project` scope (fine-grained tokens can't reach a user-owned project). No code, secret or canister access | Before it expires: make a new classic token at github.com/settings/tokens/new with only `project` ticked, save it over the secret, then delete the old token |
 | `GITHUB_TOKEN` | Issued by GitHub per run | Draft and publish releases | Automatic |
 
