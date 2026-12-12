@@ -1,0 +1,18 @@
+name: Chore
+description: Maintenance, tooling, refactoring or infrastructure work.
+title: "[Chore] "
+labels: ["type: chore"]
+projects: ["thongton11314/15"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+    validations:
+      required: true

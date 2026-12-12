@@ -1,0 +1,52 @@
+name: Bug
+description: Something is broken on staging or production.
+title: "[Bug] "
+labels: ["type: bug"]
+projects: ["thongton11314/15"]
+body:
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where
+      options:
+        - Staging
+        - Production
+        - Local
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part of the app
+      options:
+        - Web app
+        - Directory canister
+        - Organization canister
+        - Files canister
+        - CI or deploy
+        - Not sure
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Release tag (e.g. v0.2.0) or commit SHA, if known.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Never paste keys, seed phrases or personal data.

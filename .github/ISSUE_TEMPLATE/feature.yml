@@ -1,0 +1,48 @@
+name: Feature
+description: Something the app should do for a user.
+title: "[Feature] "
+labels: ["type: feature"]
+projects: ["thongton11314/15"]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: User story
+      description: Who needs it, what they do, and why.
+      placeholder: As a location manager, I want to ..., so that ...
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How we'll know it's done. One line each.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: input
+    id: mockup
+    attributes:
+      label: Approved mockup
+      description: Link to the approved screen. Features don't start until the mockups are approved.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Product area
+      options:
+        - Books
+        - Expenses
+        - Time
+        - Documents
+        - Payroll
+        - Settings and users
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Edge cases, out of scope, links.

@@ -1,0 +1,31 @@
+name: Owner decision
+description: A decision or approval only the owner can give (mockups, scope, production, spending).
+title: "[Decision] "
+labels: ["needs-owner"]
+assignees: ["thongton11314"]
+projects: ["thongton11314/15"]
+body:
+  - type: textarea
+    id: decision
+    attributes:
+      label: What needs deciding
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: Each option and what happens if it's chosen.
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation
+    validations:
+      required: true
+  - type: input
+    id: deadline
+    attributes:
+      label: Needed by
+      description: Date, and what waits on it.

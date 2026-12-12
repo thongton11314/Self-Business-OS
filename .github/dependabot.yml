@@ -2,10 +2,12 @@
 version: 2
 updates:
   - package-ecosystem: cargo
+    labels: ["dependencies", "area: infra"]
     directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
   - package-ecosystem: npm
+    labels: ["dependencies", "area: frontend"]
     directory: /frontend
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
@@ -13,8 +15,10 @@ updates:
       dev-dependencies:
         dependency-type: development
   - package-ecosystem: github-actions
+    labels: ["dependencies", "area: infra"]
     directory: /
     schedule: { interval: weekly }
   - package-ecosystem: docker
+    labels: ["dependencies", "area: infra"]
     directory: /build
     schedule: { interval: weekly }

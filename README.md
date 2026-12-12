@@ -32,3 +32,7 @@ scripts/update-candid.sh                # after changing a canister's public met
 ## Ship
 
 Each PR runs CI. A merge to `main` deploys to staging automatically. Production goes out only when the owner deploys a published release from their own computer. See [docs/hosting-runbook.md](docs/hosting-runbook.md).
+
+## Plan and track
+
+Work is tracked on the [Self-Business-OS project board](https://github.com/users/thongton11314/projects/15). Open issues from the forms (Feature, Bug, Owner decision, Chore); they are labeled and added to the board automatically. Releases are milestones. Anything that needs the owner is labeled `needs-owner`, assigned to the owner, and waits in the board's Needs owner column. PRs say `Closes #<issue>` so the board moves the card on merge.

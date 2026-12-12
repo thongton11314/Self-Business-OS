@@ -1,0 +1,26 @@
+# Area labels for pull requests, from the files they change (workflows/labeler.yml).
+"area: directory":
+  - changed-files:
+      - any-glob-to-any-file: canisters/directory/**
+"area: organization":
+  - changed-files:
+      - any-glob-to-any-file: canisters/organization/**
+"area: files":
+  - changed-files:
+      - any-glob-to-any-file: canisters/files/**
+"area: frontend":
+  - changed-files:
+      - any-glob-to-any-file: frontend/**
+"area: infra":
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**
+          - build/**
+          - scripts/**
+          - icp.yaml
+          - deny.toml
+          - Cargo.toml
+          - rust-toolchain.toml
+"type: docs":
+  - changed-files:
+      - all-globs-to-all-files: ["**/*.md", "docs/**"]
