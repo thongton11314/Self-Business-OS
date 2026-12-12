@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async () => {
     const hours = hoursToRequest();
     await client.signIn({ maxTimeToLive: BigInt(hours * HOUR_MS) * 1_000_000n });
-    writeSession({ startedAtMs: Date.now(), hours, privileged: readSession()?.privileged ?? false });
+    writeSession({ startedAtMs: Date.now(), hours, privileged: readSession()?.privileged ?? true });
     await load();
   }, [client, load]);
 

@@ -40,9 +40,14 @@ export function writeSession(rec: SessionRecord, store: Storage = localStorage):
   store.setItem(KEY, JSON.stringify(rec));
 }
 
-/** Hours to ask for at sign-in: 1 if this device last saw a 1-hour role. */
+/**
+ * Hours to ask for at sign-in. The signed delegation is what limits a stolen
+ * session, so it is 1 hour unless this device has seen that the person holds no
+ * 1-hour role. A staff member's first sign-in on a new device is therefore 1 hour.
+ */
 export function hoursToRequest(store: Storage = localStorage): number {
-  return readSession(store)?.privileged ? PRIVILEGED_HOURS : DEFAULT_HOURS;
+  const rec = readSession(store);
+  return rec && !rec.privileged ? DEFAULT_HOURS : PRIVILEGED_HOURS;
 }
 
 /** When this sign-in must end for these roles (ms since epoch). */

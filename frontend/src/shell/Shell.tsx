@@ -64,6 +64,9 @@ export function Shell() {
   if (me.isPending) return <Centered>Loading…</Centered>;
   if (me.isError) return <Centered>Couldn't load your access. {me.error.message}</Centered>;
   if (grants.length === 0) return <NoAccessPage />;
+  // Roles depend on the scope, so wait for the places before choosing menus or a landing page.
+  if (nodes.isPending) return <Centered>Loading…</Centered>;
+  if (nodes.isError) return <Centered>Couldn't load your places. {nodes.error.message}</Centered>;
 
   return (
     <RolesProvider value={roles}>

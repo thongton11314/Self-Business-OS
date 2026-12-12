@@ -67,7 +67,9 @@ describe("role-shaped menus (decision 0016)", () => {
     expect(labels(moreMenu([RoleKey.Owner]))).toEqual(["Insights", "Locations", "Sales", "Admin"]);
   });
 
-  test("a manager who also clocks in gets the manager bar", () => {
-    expect(labels(phoneBar([RoleKey.Staff, RoleKey.LocationManager]))[0]).toBe("Home");
+  test("a manager who also clocks in gets the manager bar, and More lists Me once", () => {
+    const roles = [RoleKey.Staff, RoleKey.LocationManager];
+    expect(labels(phoneBar(roles))[0]).toBe("Home");
+    expect(labels(moreMenu(roles))).not.toContain("Me");
   });
 });

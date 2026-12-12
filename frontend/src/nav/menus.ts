@@ -99,10 +99,10 @@ export function phoneBar(roles: readonly RoleKey[]): MenuItem[] {
   return ids.map((id) => ITEMS.find((i) => i.id === id)!);
 }
 
-/** What "More" lists on a phone: desktop items that aren't on the bar. */
+/** What "More" lists on a phone: desktop items that aren't on the bar (Me is listed by the page itself). */
 export function moreMenu(roles: readonly RoleKey[], release = CURRENT_RELEASE): MenuItem[] {
   const bar = new Set(phoneBar(roles).map((i) => i.id));
-  return desktopMenu(roles, release).filter((i) => !bar.has(i.id));
+  return desktopMenu(roles, release).filter((i) => !bar.has(i.id) && i.id !== "me");
 }
 
 /** Where a person lands after signing in. */

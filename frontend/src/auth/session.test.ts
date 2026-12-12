@@ -11,7 +11,9 @@ test("owner, admin and HR sessions last 1 hour; everyone else 8", () => {
   expect(sessionHours([RoleKey.Staff, RoleKey.Owner])).toBe(1);
 });
 
-test("a device that saw a 1-hour role asks for 1 hour next time", () => {
+test("1 hour is asked for until the device knows the person holds no 1-hour role", () => {
+  expect(hoursToRequest()).toBe(1);
+  writeSession({ startedAtMs: 0, hours: 1, privileged: false });
   expect(hoursToRequest()).toBe(8);
   writeSession({ startedAtMs: 0, hours: 8, privileged: true });
   expect(hoursToRequest()).toBe(1);
