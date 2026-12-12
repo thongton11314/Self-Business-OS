@@ -1,0 +1,37 @@
+# Status
+
+Last updated: 2026-12-12. Update this file in the same PR whenever something here changes. Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
+
+## Phase
+
+Foundations are done and staging is live. **Waiting on the owner to approve the Release 1 mockups** (#7). No feature work starts before that ([0005](decisions/0005-brand-and-mockups-gate.md)).
+
+## Done
+
+| Date | What | Where |
+|---|---|---|
+| 2026-12-11 | Architecture, security and functionality approved | [decisions](decisions/README.md) |
+| 2026-12-11 | Repo scaffold, CI/CD, reproducible builds, hosting runbook | #1, #2 |
+| 2026-12-12 | Staging live on the confidential subnet, auto-deploys from `main` | #3, #4, #5; https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io |
+| 2026-12-12 | Project management: board, labels, milestones, issue forms, metadata checks, decision records | #14 |
+
+## In progress
+
+| What | Issue | Notes |
+|---|---|---|
+| Owner review of Release 1 mockups | #7 | [Mockups](https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd) |
+
+## Blocked or open
+
+| What | Waiting on | Notes |
+|---|---|---|
+| All Release 1 feature work | Mockups approval (#7) | Epics #8 to #11 are blocked by #7 |
+| Offline backup key as a staging controller | Owner | Runbook step 2; staging has only the owner identity and the CI key |
+| Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend |
+| Bank choice for feeds | Owner | Open question in the design doc: which US banks |
+
+## Next
+
+1. Owner approves or revises the mockups (#7).
+2. Break each Release 1 epic into sub-issues with full metadata (see CLAUDE.md).
+3. Build Release 1 module by module; each merge lands on staging.

@@ -1,0 +1,89 @@
+# Working rules for Claude sessions
+
+Business OS is the owner's ICP + Rust back-office app. Chat history and Claude memory are not kept between sessions, so **this repo is the only memory**. Anything decided or learned that a later session needs goes into the repo, in the same PR.
+
+## Read first, every session
+
+1. `docs/STATUS.md`: where the project is, what's blocked, what's next.
+2. `docs/decisions/README.md` and the records it lists: what the owner approved. Don't contradict them; propose a new record instead.
+3. `docs/design/business-os-design.md`: full design detail (snapshot of the live design doc).
+4. `docs/hosting-runbook.md` before touching hosting, release or security config.
+
+## Keep the memory current
+
+- A decision changed or was made: add a record in `docs/decisions/` (copy `template.md`; supersede, don't rewrite). Only the owner approves decisions; link where they did.
+- Project state changed (something done, started, blocked or unblocked): update `docs/STATUS.md`.
+- The live design doc changed: refresh the snapshot in `docs/design/` in the same PR.
+- The `Metadata` check fails a PR that touches `icp.yaml`, `deny.toml`, `build/`, `scripts/`, `.github/workflows/`, or a `.did` file without also changing `docs/`. Only add the `no-docs-needed` label when nothing in the docs is affected, and say why in the PR.
+
+## Gates you must respect
+
+- **Mockups gate:** no Release 1 feature work starts until issue "[Decision] Approve Release 1 mockups" is closed as approved. Area issues are marked "blocked by" it.
+- **Production:** only the owner deploys production (`scripts/deploy-production.sh`). Never run it, never tag a release unless asked.
+- **Owner decisions:** anything that changes scope, design, security posture, spending (cycles, paid services) or production goes in an issue labeled `needs-owner` and assigned to `thongton11314`. Don't decide it yourself.
+
+## Naming
+
+| Thing | Convention | Example |
+|---|---|---|
+| Issue | `[Area] Verb object`; Area is the product module (Books, Expenses, Time, Documents, Payroll, Platform...) | `[Expenses] Add receipt photo upload` |
+| Owner decision issue | `[Decision] Topic` | `[Decision] Expense approval limits` |
+| PR title (becomes the squash commit) | Conventional commit: `type(scope): summary`, types `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`, `build`, `perf`, `security` | `feat(expenses): add receipt photo upload` |
+| Branch | `type/<issue>-<slug>`, unless the session's environment assigns a branch name | `feat/23-receipt-upload` |
+
+The `Metadata` check enforces the PR title format.
+
+## Working autonomously
+
+Goal: take a task from Ready to merged without stopping to ask.
+
+1. **Check the definition of ready** before writing code. A task is ready when its issue has: goal and user story, scope in and out, Given/When/Then acceptance criteria, design reference, data and permissions (roles, limits, audit), edge cases, security and privacy notes, dependencies, a test plan, and no unanswered open questions. The Task issue form has these fields.
+2. **Answer gaps from the repo first:** decision records, the design doc snapshot, STATUS, existing code and tests. Most "questions" are already answered there.
+3. **Decide reversible, low-risk details yourself** (naming, layout within the approved mockup, internal structure, test approach, defaults that are easy to change later). List each choice under "Choices I made" in the PR description so the owner can overturn it.
+4. **Batch what's left into one Owner decision issue** (`[Decision] ...`, assigned to the owner, `needs-owner`): every question with options, a recommendation, and a default. Link it from the task and keep working on the parts it doesn't block.
+5. **Stop and wait only for:** anything irreversible, anything that spends money, security posture, scope changes, or production. These never take a default; they wait for the owner's explicit answer.
+6. **Record answers:** when the owner answers, add or update a decision record in `docs/decisions/`, update the task's acceptance criteria, close the decision issue.
+
+## Definition of done
+
+- Every acceptance criterion met and ticked in the PR.
+- Tests added for new behavior; CI (Rust, Frontend, Security, Metadata) green.
+- Candid changes backward compatible, or the break is explained and approved.
+- Security notes from the issue addressed; no secrets or personal data in code, logs or fixtures.
+- `docs/STATUS.md` and decision records updated if anything changed; choices made are listed in the PR.
+- Merged to `main`, deployed to staging, and checked there if user-facing.
+
+## Filing an issue (every task is an issue first)
+
+Use `gh api repos/thongton11314/Self-Business-OS/issues`. Every issue needs:
+
+| Field | Rule |
+|---|---|
+| Title | `[Area] Verb object` (see Naming) |
+| `type:` label | Exactly one: `feature`, `bug`, `chore`, `docs`, `security`, `spike` |
+| `area:` label | At least one: `directory`, `organization`, `files`, `frontend`, `infra`, `i18n` (not needed for `epic` issues). `needs-owner` decision issues skip these field rules. |
+| Milestone | The release it ships in: `M1 Mockups approved`, `Release 1`, `Release 2 Payroll`, `Release 3 Vietnamese UI` |
+| Parent | Add it as a sub-issue of its product-area epic: Books #8, Expenses #9, Time #10, Documents #11, Payroll #12, Vietnamese UI #13 (`POST .../issues/{epic}/sub_issues` with `sub_issue_id`) |
+| Body | The Task form's sections (definition of ready above): goal, scope, Given/When/Then criteria, design reference, data and permissions, edge cases, security, dependencies, test plan, open questions |
+| Dependencies | If it waits on another issue, add it with `POST .../issues/{n}/dependencies/blocked_by` |
+
+The "Issue triage" check labels incomplete issues `needs-triage` and comments with what's missing. Fix them before starting work.
+
+## Opening a PR
+
+- One issue per PR. Branch from `main`. The PR template's sections are all required.
+- First line of the body: `Closes #<issue>` (or `Refs #<issue>` when it doesn't finish the issue).
+- Add the same `type:` label as the issue. Area labels are added automatically from changed files.
+- Fill **Risk and security impact**: data or permission changes, Candid compatibility, cycles cost; "Low: <why>" if none.
+- The `Metadata` check fails without the linked issue, a type label or the risk section.
+- Changes under `.github/`, `build/`, `scripts/`, `icp.yaml`, `deny.toml` request the owner's review (CODEOWNERS); wait for it.
+- Squash merge only. Claude reviews and merges to `main` once CI and `Metadata` pass; merge deploys to staging.
+
+## Keeping the board current
+
+The project board ([project 15](https://github.com/users/thongton11314/projects/15)) updates itself from GitHub events: new issue or PR → Backlog, PR linked → Review, changes requested → Pushback, merged or closed → Done, reopened → Ready. Your job is to keep the repo data right:
+
+- Blocked by something outside the project: add the `blocked` label and a comment saying what and who.
+- Need the owner: open or relabel as `needs-owner`, assign `thongton11314`, and say exactly what to decide.
+- Scope changed: update the issue's acceptance criteria before the PR, not after.
+- Found extra work: file a new issue with full metadata; don't widen the current PR.

@@ -1,0 +1,113 @@
+# Enforces the reference metadata described in CLAUDE.md, so every issue and PR
+# can be traced to its release, area and design without asking anyone.
+#   PRs:    conventional-commit title, linked issue (Closes/Fixes/Resolves/Refs #N), a type label, a filled
+#           "Risk and security impact" section, and a docs/ change when hosting,
+#           security, deploy workflows, icp.yaml or Candid change (unless labeled
+#           no-docs-needed). Fails the "Metadata" check.
+#   Issues: a type label, a milestone, and an area label (epics skip the area;
+#           needs-owner decisions skip all three). Missing items get the needs-triage label and a comment.
+name: PR and issue metadata
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+  issues:
+    types: [opened, edited, reopened, labeled, unlabeled, milestoned, demilestoned]
+
+permissions:
+  contents: read
+
+jobs:
+  pr:
+    name: Metadata
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check PR metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          author=$(jq -r '.pull_request.user.login' "$GITHUB_EVENT_PATH")
+          if [[ "$author" == "dependabot[bot]" ]]; then
+            echo "Dependabot PR: metadata not required."; exit 0
+          fi
+          body=$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH")
+          labels=$(jq -r '.pull_request.labels[].name' "$GITHUB_EVENT_PATH")
+          missing=()
+          title=$(jq -r '.pull_request.title' "$GITHUB_EVENT_PATH")
+          if ! grep -Eq '^(feat|fix|chore|docs|refactor|test|ci|build|perf|security|revert)(\([a-z0-9-]+\))?!?: .+' <<<"$title"; then
+            missing+=("a conventional-commit title, e.g. 'feat(expenses): add receipt upload'")
+          fi
+          if ! grep -Eiq '(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?) #[0-9]+' <<<"$body"; then
+            missing+=("a linked issue line, e.g. 'Closes #12'")
+          fi
+          if ! grep -Eq '^type: ' <<<"$labels"; then
+            missing+=("a 'type: ...' label")
+          fi
+          # Text under the risk heading, without HTML comments and blank lines.
+          risk=$(awk '/^## /{p=0} /^## Risk and security impact/{p=1; next} p' <<<"$body" \
+            | perl -0pe 's/<!--.*?-->//gs' | grep -v '^[[:space:]]*$' || true)
+          if [[ -z "$risk" ]]; then
+            missing+=("a filled 'Risk and security impact' section")
+          fi
+          # Governed paths need a docs/ change in the same PR (decision record or STATUS).
+          n=$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH")
+          files=""
+          for page in 1 2 3 4 5 6 7 8 9 10; do
+            batch=$(gh api "repos/$REPO/pulls/$n/files?per_page=100&page=$page" --jq '.[].filename')
+            [[ -z "$batch" ]] && break
+            files+="$batch"$'\n'
+          done
+          governed=$(grep -E '^(icp\.yaml|deny\.toml|build/|scripts/|\.github/workflows/)|\.did$' <<<"$files" | sort -u || true)
+          if [[ -n "$governed" ]] && ! grep -q '^docs/' <<<"$files" && ! grep -qx 'no-docs-needed' <<<"$labels"; then
+            missing+=("a docs/ update (decision record or STATUS.md) for changes to: $(tr '\n' ' ' <<<"$governed")")
+          fi
+          if (( ${#missing[@]} )); then
+            echo "::error::This PR is missing: $(IFS=';'; echo "${missing[*]}"). See CLAUDE.md."
+            exit 1
+          fi
+          echo "PR metadata complete."
+
+  issue:
+    name: Issue triage
+    if: github.event_name == 'issues' && github.event.issue.state == 'open'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Check issue metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          n=$(jq -r '.issue.number' "$GITHUB_EVENT_PATH")
+          labels=$(jq -r '.issue.labels[].name' "$GITHUB_EVENT_PATH")
+          milestone=$(jq -r '.issue.milestone.title // ""' "$GITHUB_EVENT_PATH")
+          missing=()
+          # Owner decisions only need to be clear to the owner; skip the checks.
+          if ! grep -Eq '^needs-owner$' <<<"$labels"; then
+            grep -Eq '^type: ' <<<"$labels" || missing+=("a 'type: ...' label")
+            [[ -n "$milestone" ]] || missing+=("a milestone")
+            if ! grep -Eq '^epic$' <<<"$labels"; then
+              grep -Eq '^area: ' <<<"$labels" || missing+=("an 'area: ...' label")
+            fi
+          fi
+          has_triage=$(grep -cx 'needs-triage' <<<"$labels" || true)
+          if (( ${#missing[@]} )); then
+            if [[ "$has_triage" == "0" ]]; then
+              gh api "repos/$REPO/issues/$n/labels" -f "labels[]=needs-triage" >/dev/null
+              list=$(printf -- '- %s\n' "${missing[@]}")
+              gh api "repos/$REPO/issues/$n/comments" -f body="This issue is missing reference metadata (see CLAUDE.md):
+          $list" >/dev/null
+            fi
+            echo "Missing: ${missing[*]}"
+          elif [[ "$has_triage" != "0" ]]; then
+            gh api -X DELETE "repos/$REPO/issues/$n/labels/needs-triage" >/dev/null
+            echo "Metadata complete; removed needs-triage."
+          fi

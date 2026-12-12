@@ -1,0 +1,22 @@
+# Decision records
+
+Each file records one approved decision: what was decided, why, and what it rules out. They are the project's memory. Claude sessions read them before starting work, because chat history is not kept between sessions.
+
+| # | Decision | Approved | Status |
+|---|---|---|---|
+| [0001](0001-platform-icp-rust.md) | Build on the ICP confidential subnet in Rust | 2026-12-11 | Accepted |
+| [0002](0002-architecture.md) | Architecture: the 16 decisions and the admin portal | 2026-12-11 | Accepted |
+| [0003](0003-security-by-design.md) | Security by design: the 24 controls | 2026-12-11 | Accepted |
+| [0004](0004-functionality-and-releases.md) | Functionality and release scope | 2026-12-11 | Accepted |
+| [0005](0005-brand-and-mockups-gate.md) | Brand, and no feature work before mockups are approved | 2026-12-11 | Accepted (mockups in review) |
+| [0006](0006-ci-cd-and-releases.md) | CI/CD and release pipeline | 2026-12-11 | Accepted |
+| [0007](0007-hosting-setup.md) | Hosting setup: confidential subnet, controllers, keys | 2026-12-11 | Accepted |
+| [0008](0008-project-management-and-repo-memory.md) | Project management, and the repo as the source of truth | 2026-12-12 | Accepted |
+
+## Adding or changing a decision
+
+- New decision: copy [template.md](template.md) to the next number, fill it in, add a row above, in the same PR as the change it governs.
+- Changed decision: don't rewrite history. Add a new record that says "Supersedes 000N", and set the old one's status to "Superseded by 000M".
+- Only the owner approves decisions. Record who approved and when, with a link to where it was approved (PR, issue or doc).
+
+Full design detail: [docs/design/business-os-design.md](../design/business-os-design.md) (snapshot of the [live design doc](https://claude.ai/artifact/RZhUdcj9AdoHucz92G2pNa)). Mockups: [Business OS mockups](https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd).

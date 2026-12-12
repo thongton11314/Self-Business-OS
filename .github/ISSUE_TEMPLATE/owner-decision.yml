@@ -1,0 +1,37 @@
+name: Owner decision
+description: One or more questions only the owner can answer. Each has options, a recommendation and a default.
+title: "[Decision] Topic"
+labels: ["needs-owner"]
+assignees: ["thongton11314"]
+projects: ["thongton11314/15"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Batch every open question for a piece of work into this one issue. The owner answers by number in a comment. Each answer is then recorded in `docs/decisions/` and the issue is closed.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What work this unblocks (issue numbers) and what the docs already say.
+    validations:
+      required: true
+  - type: textarea
+    id: questions
+    attributes:
+      label: Questions
+      value: |
+        ### 1. Question
+        - A: ... (what happens)
+        - B: ... (what happens)
+        - Recommended: A, because ...
+        - Default if not answered by the deadline: A (reversible, low-risk only; otherwise write "None: waits for the owner")
+    validations:
+      required: true
+  - type: input
+    id: deadline
+    attributes:
+      label: Answer needed by
+      description: Date. After it, only defaults on reversible, low-risk questions apply. Anything irreversible, that spends money, or touches security, scope or production never defaults and waits for the owner's explicit answer.
+    validations:
+      required: true

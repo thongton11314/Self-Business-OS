@@ -1,0 +1,80 @@
+name: Task
+description: A unit of feature work, written so it can be built without follow-up questions (definition of ready).
+title: "[Area] Verb object"
+labels: ["type: feature"]
+projects: ["thongton11314/15"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Title: `[Area] Verb object`, e.g. `[Expenses] Add receipt photo upload`. Set the milestone and area label after creating. A task is **Ready** only when every required box is filled and "Open questions" is empty or answered.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal and user story
+      placeholder: As a location manager, I want to ..., so that ...
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      value: |
+        In:
+        -
+        Out:
+        -
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria (Given / When / Then)
+      value: |
+        - [ ] Given ..., when ..., then ...
+        - [ ] Given ..., when ..., then ...
+    validations:
+      required: true
+  - type: input
+    id: design
+    attributes:
+      label: Design reference
+      description: Mockup screen and design-doc section, or decision record (docs/decisions/000N).
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Data and permissions
+      description: Records read or written, which roles can do it (operate or oversee), approval limits, audit entries.
+    validations:
+      required: true
+  - type: textarea
+    id: edges
+    attributes:
+      label: Edge cases and errors
+      placeholder: Empty states, limits, duplicates, offline, time zones, partial failure...
+  - type: textarea
+    id: security
+    attributes:
+      label: Security and privacy
+      description: Sensitive fields (vetKeys), certified reads, rate limits, Candid changes. "None" if none.
+    validations:
+      required: true
+  - type: input
+    id: deps
+    attributes:
+      label: Depends on
+      description: Issue numbers this waits on (also add them as "blocked by").
+  - type: textarea
+    id: tests
+    attributes:
+      label: Test plan
+      placeholder: Unit tests for ..., canister integration test for ..., manual check on staging ...
+    validations:
+      required: true
+  - type: textarea
+    id: questions
+    attributes:
+      label: Open questions for the owner
+      description: Must be empty, or each answered, before this moves to Ready. Batch them into one Owner decision issue.

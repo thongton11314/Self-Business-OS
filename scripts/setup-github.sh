@@ -11,7 +11,7 @@ REPO="${REPO:-thongton11314/Self-Business-OS}"
 echo "Protecting main on ${REPO}"
 gh api -X PUT "repos/${REPO}/branches/main/protection" --input - <<JSON
 {
-  "required_status_checks": {"strict": true, "contexts": ["Rust", "Frontend", "Security"]},
+  "required_status_checks": {"strict": true, "contexts": ["Rust", "Frontend", "Security", "Metadata"]},
   "enforce_admins": false,
   "required_pull_request_reviews": {
     "dismiss_stale_reviews": true,
