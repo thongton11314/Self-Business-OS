@@ -6,7 +6,7 @@ How the books core (issue #68) reads the design doc's "Books" module, decisions 
 |---|---|
 | Amounts | Integer cents everywhere; no floating point. A line has a debit or a credit, never both. A journal has 2 to 500 lines and must balance to the cent. |
 | Chart of accounts | Each new company gets the US small-business template (53 accounts, `core/src/chart.rs`). Accounts can be added and archived, never deleted; an archived account takes no new lines. |
-| States | draft → submitted → posted, or submitted → escalated (over the approver's limit) → posted, or → rejected (sent back with a note; the maker can edit and resubmit). |
+| States | draft → submitted → posted, or submitted → escalated (over the approver's limit) → posted, or → rejected (sent back with a note). A rejected journal stays as a record; the maker enters a corrected one as a new journal. Review notes are at most 500 characters. |
 | Four eyes | The maker can never approve their own journal (denied and audited). Each person approves a journal once. |
 | Approval limits | Accountant $5,000, controller $25,000, owner no limit (design "Suggested approval limits"). An approver's limit is the highest of the roles they hold at that company. Within the limit the journal posts on that approval; over it, it escalates to the next level. |
 | Verified amounts | Approval cards fetch the journal with the `journal_for_review` update call (consensus, review S3) and pass the total they showed to `approve_journal`; if the total changed, the approval is refused. |

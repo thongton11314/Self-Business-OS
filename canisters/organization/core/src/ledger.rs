@@ -52,6 +52,17 @@ pub const MAX_LINE_MEMO: usize = 200;
 /// can't push a reply past 2 MiB. One journal is at most about 0.5 MB.
 pub const MAX_PAGE_BYTES: usize = 1_000_000;
 
+/// Longest review note, in characters. A journal has at most one review per
+/// approver plus one send-back, so its review history stays small.
+pub const MAX_NOTE: usize = 500;
+
+fn check_note(note: &str) -> CoreResult<()> {
+    if note.trim().chars().count() > MAX_NOTE {
+        return Err(CoreError::Invalid("the note is too long".into()));
+    }
+    Ok(())
+}
+
 /// Rough Candid size of a journal: fixed fields plus memos and reviews.
 fn reply_bytes(j: &Journal) -> usize {
     300 + j.memo.len()
@@ -587,6 +598,7 @@ pub fn approve_journal_checked(
     let (entity, status, total, maker, _) = load_head(conn, id)?;
     access::authorize(conn, ctx, cap::LEDGER_APPROVE, entity)?;
     require_legal_entity(conn, entity)?;
+    check_note(note)?;
     if expected_total_cents.is_some_and(|e| e != total) {
         return Err(CoreError::Invalid(
             "the amount changed; reload before approving".into(),
@@ -644,6 +656,7 @@ pub fn approve_journal_checked(
 pub fn reject_journal(conn: &Connection, ctx: &Ctx, id: i64, note: &str) -> CoreResult<()> {
     let (entity, status, _, maker, _) = load_head(conn, id)?;
     access::authorize(conn, ctx, cap::LEDGER_APPROVE, entity)?;
+    check_note(note)?;
     if maker == ctx.actor {
         return Err(CoreError::Denied("you cannot review your own entry".into()));
     }
@@ -1535,5 +1548,18 @@ mod tests {
             )
             .unwrap();
         assert_eq!(n as usize, crate::chart::US_SMALL_BUSINESS.len());
+    }
+
+    #[test]
+    fn review_notes_have_a_limit() {
+        let s = sample();
+        let id = create_journal(&s.conn, &ctx(ACCOUNTANT), &supplies(&s, 1_000)).unwrap();
+        let long = "x".repeat(MAX_NOTE + 1);
+        for r in [
+            reject_journal(&s.conn, &ctx(CONTROLLER), id, &long),
+            approve_journal(&s.conn, &ctx(CONTROLLER), id, &long).map(|_| ()),
+        ] {
+            assert!(matches!(r, Err(CoreError::Invalid(_))), "{r:?}");
+        }
     }
 }

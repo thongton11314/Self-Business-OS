@@ -402,7 +402,7 @@ fn audit(conn: &Connection, plan: &Plan, shape: &Shape, from: u64, to: u64) -> C
     )?;
     for n in from..to {
         let mut rng = Rng::new(plan.seed, 2, n);
-        let at = START_NS + n * span / plan.audit_events.max(1);
+        let at = START_NS + (n as u128 * span as u128 / plan.audit_events.max(1) as u128) as u64;
         let actor = staff_principal(rng.below(plan.staff as u64) as usize);
         let unit = units[rng.below(units.len() as u64) as usize];
         let action = ACTIONS[rng.below(ACTIONS.len() as u64) as usize];
@@ -686,6 +686,15 @@ mod tests {
         for (name, _) in SCENARIOS {
             with_tx(&mut conn, |tx| run(tx, &plan, name)).unwrap_or_else(|e| panic!("{name}: {e}"));
         }
+    }
+
+    #[test]
+    fn audit_times_spread_over_the_whole_plan() {
+        let plan = Plan::year_three(1);
+        let span = plan.months as u64 * MONTH_NS;
+        let last = plan.audit_events - 1;
+        let at = START_NS + (last as u128 * span as u128 / plan.audit_events as u128) as u64;
+        assert!(at > START_NS + span / 2 && at < START_NS + span);
     }
 
     #[test]

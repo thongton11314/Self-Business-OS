@@ -6,19 +6,19 @@ refresh it with `UPDATE_BENCHMARKS=1` when a change moves the numbers on purpose
 
 | Scenario | Instructions | Budget |
 |---|---:|---|
-| `noop` | 114,164,926 | query, under 1B |
-| `trial_balance.company.year` | 152,061,314 | query, under 1B |
-| `trial_balance.company.three_years` | 183,982,959 | query, under 1B |
-| `trial_balance.location.three_years` | 144,301,084 | query, under 1B |
-| `list_journals.first_page` | 397,368,061 | query, under 1B |
-| `list_journals.posted.deep_page` | 339,439,931 | query, under 1B |
-| `get_journal` | 114,033,376 | query, under 1B |
-| `list_accounts` | 110,511,916 | query, under 1B |
-| `list_nodes.owner` | 111,364,293 | query, under 1B |
-| `list_grants.root` | 124,153,746 | query, under 1B |
-| `authorize.staff` | 104,936,689 | query, under 1B |
-| `audit.count` | 91,203,831 | query, under 1B |
-| `create_journal` | 119,141,896 | write, under 4B |
-| `approve_journal.posts` | 117,010,323 | write, under 4B |
-| `grant_access` | 111,402,189 | write, under 4B |
-| `canary.trial_balance_from_journal_lines` | 1,951,315,949 | canary, must exceed 1B |
+| `noop` | 98,071,214 | query, under 1B |
+| `trial_balance.company.year` | 136,069,215 | query, under 1B |
+| `trial_balance.company.three_years` | 160,200,055 | query, under 1B |
+| `trial_balance.location.three_years` | 126,871,809 | query, under 1B |
+| `list_journals.first_page` | 381,983,187 | query, under 1B |
+| `list_journals.posted.deep_page` | 322,499,696 | query, under 1B |
+| `get_journal` | 101,236,908 | query, under 1B |
+| `list_accounts` | 99,397,694 | query, under 1B |
+| `list_nodes.owner` | 100,648,604 | query, under 1B |
+| `list_grants.root` | 105,121,929 | query, under 1B |
+| `authorize.staff` | 95,336,988 | query, under 1B |
+| `audit.count` | 82,523,856 | query, under 1B |
+| `create_journal` | 105,962,273 | write, under 4B |
+| `approve_journal.posts` | 104,769,554 | write, under 4B |
+| `grant_access` | 100,748,715 | write, under 4B |
+| `canary.trial_balance_from_journal_lines` | 1,957,836,763 | canary, must exceed 1B |
