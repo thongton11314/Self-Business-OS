@@ -1,7 +1,11 @@
 type Health = record { storage : opt Storage; version : text; canister : text };
 type Storage = record {
+  // Schema version (number of migrations applied).
+  schema : nat32;
   // SQLite library version, proving the database engine is linked in.
   sqlite : text;
+  // Audit events stored.
+  audit_events : nat64;
   // Upgrades this database has survived.
   upgrades : nat64;
 };

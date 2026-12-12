@@ -1,0 +1,15 @@
+[package]
+name = "bos-core"
+description = "Business rules for the organization canister, in plain Rust with no ICP code, tested natively against SQLite."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.41", features = ["bundled"] }
+sha2 = "0.10"
+
+[features]
+# Exposes `test_db()` to other crates' tests.
+test-util = []

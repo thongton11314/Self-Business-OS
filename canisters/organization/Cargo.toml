@@ -13,10 +13,10 @@ candid.workspace = true
 ic-cdk.workspace = true
 serde.workspace = true
 
-# SQLite compiled from rusqlite's bundled source. On ICP it targets wasm32-wasip1
-# with the pinned WASI SDK and stores the database file in stable memory through
-# ic-wasi-polyfill (scripts/build-organization.sh); native builds run the unit tests.
-rusqlite = { version = "0.41", features = ["bundled"] }
+# Business rules and SQLite (rusqlite with bundled source). On ICP SQLite targets
+# wasm32-wasip1 with the pinned WASI SDK and stores the database file in stable
+# memory through ic-wasi-polyfill (scripts/build-organization.sh).
+bos-core = { path = "core" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 ic-stable-structures = "0.7.2"

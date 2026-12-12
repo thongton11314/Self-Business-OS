@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["canisters/directory", "canisters/organization", "canisters/files", "tests/integration"]
+members = ["canisters/directory", "canisters/organization", "canisters/organization/core", "canisters/files", "tests/integration"]
 
 [workspace.package]
 version = "0.1.0"

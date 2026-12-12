@@ -8,7 +8,7 @@ Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0
 
 | Layer | Tool | Where | Runs in CI | State |
 | --- | --- | --- | --- | --- |
-| Rust unit tests | `cargo test` | `canisters/*/src` (`#[cfg(test)]`) | Rust job | Ready |
+| Rust unit tests | `cargo test` | `canisters/*/src` and the domain core `canisters/organization/core` (`#[cfg(test)]`, native SQLite) | Rust job | Ready |
 | Candid file matches the code | unit test per canister | `candid_interface_matches_committed_file` | Rust job | Ready (`scripts/update-candid.sh` regenerates) |
 | Canister integration tests | PocketIC (`pocket-ic` crate) | `tests/integration` | Rust job | Ready: install and `health` for every backend canister; the organization canister's SQLite database survives upgrades |
 | Upgrade tests | PocketIC | `tests/integration/tests/canisters.rs` | Rust job | Ready: upgrade to itself, and from the last release once one exists (#36). Seeded-data survival lands with the first schema |
@@ -47,3 +47,7 @@ Optional inputs for the integration tests (CI sets them with `scripts/test-basel
 ## Required checks on `main`
 
 Branch protection requires Rust, Frontend, Security and Metadata, with linear history and resolved conversations. Reproducible build and a staging-before-release gate are added by #43.
+
+## Schema migrations
+
+The organization canister's tables are created by numbered migrations in `canisters/organization/core/src/migrations/`, applied in `init` and `post_upgrade` (`bos_core::migrate`). Never edit or reorder a released migration; add the next number. Each migration must stay far below the 300B-instruction upgrade limit; big data rewrites run as timer jobs. A failed migration traps, and ICP keeps the old code and data.
