@@ -4,7 +4,7 @@ Last updated: 2026-12-12. Update this file in the same PR whenever something her
 
 ## Phase
 
-Foundations are done, staging is live and **the Release 1 mockups are approved** (#7, [0019](decisions/0019-release-1-mockups-approved.md)). Release 1 is planned as an ordered backlog ([release-1-plan.md](release-1-plan.md)) and building has started with the must-fix items: SQLite (#65), the domain core (#66), companies and locations with the central guard (#67, #39), and the ledger core (#68) are done; benchmarks (#38) are next.
+Foundations are done, staging is live and **the Release 1 mockups are approved** (#7, [0019](decisions/0019-release-1-mockups-approved.md)). Release 1 is planned as an ordered backlog ([release-1-plan.md](release-1-plan.md)) and building has started with the must-fix items: SQLite (#65), the domain core (#66), companies and locations with the central guard (#67, #39), the ledger core (#68) and benchmarks (#38) are done; next is step 1 of the plan, starting with sign-in and the app shell (#69).
 
 ## Done
 
@@ -27,6 +27,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Companies, locations and the central access guard: every method checked against the role matrix (8 roles × every capability × place), denied changes audited, first owner set up by a controller | #67, #39; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | Seeded-data upgrade checks: companies, locations and grants survive an upgrade | #36 |
 | 2026-12-12 | Ledger core: US chart of accounts per company, journals with four-eyes approval and limits ($5,000 / $25,000 / owner), verified approval amounts, reversal-only corrections, running balances | #68; [ledger-notes.md](design/ledger-notes.md) |
+| 2026-12-12 | Instruction benchmarks on a three-year dataset (10 locations, 100 staff, 300,000 journal lines, 2M audit events) in CI; every screen and write is under a quarter of its budget | #38; [testing.md](testing.md#benchmarks), [baseline](../benchmarks/organization.md) |
 | 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 
@@ -34,7 +35,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
-| Instruction benchmarks on three years of data | #38 | Built; PR follows the ledger |
+| Nothing right now | | Step 1 starts next |
 
 ## Blocked or open
 
@@ -50,5 +51,5 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 ## Next
 
 1. Owner creates the offline backup key (#33).
-2. #38 benchmarks, then step 1 of the plan (sign-in and the app shell, #69).
+2. Step 1 of the plan: sign-in and the app shell (#69), outcalls spike (#41), email (#70), invitations (#71), guided setup (#74), grants and limits (#75).
 3. Build the rest of Release 1 in the order of [release-1-plan.md](release-1-plan.md); each merge lands on staging.

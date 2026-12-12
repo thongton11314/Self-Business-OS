@@ -6,6 +6,8 @@ use candid::{CandidType, Principal};
 use serde::Deserialize;
 
 pub mod api;
+#[cfg(feature = "bench")]
+mod bench;
 pub mod db;
 pub mod guard;
 

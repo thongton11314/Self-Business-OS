@@ -4,7 +4,7 @@
 //! Wasm first, then run them:
 //!
 //! ```sh
-//! cargo build --workspace --exclude organization --target wasm32-unknown-unknown --release --locked
+//! cargo build --workspace --exclude organization --exclude bos-core --exclude integration-tests --target wasm32-unknown-unknown --release --locked
 //! scripts/build-organization.sh     # SQLite canister: wasm32-wasip1 plus wasi2ic
 //! cargo test -p integration-tests --locked
 //! ```
@@ -62,7 +62,7 @@ pub fn built_wasm(name: &str) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|e| {
         panic!(
             "cannot read {} ({e}). Build the Wasm first: \
-             cargo build --workspace --exclude organization --target wasm32-unknown-unknown --release --locked \
+             cargo build --workspace --exclude organization --exclude bos-core --exclude integration-tests --target wasm32-unknown-unknown --release --locked \
              && scripts/build-organization.sh",
             path.display()
         )

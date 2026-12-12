@@ -8,6 +8,10 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# Benchmark methods and dataset (CI Benchmarks job only; never in a release).
+bench = ["bos-core/bench"]
+
 [dependencies]
 candid.workspace = true
 ic-cdk.workspace = true

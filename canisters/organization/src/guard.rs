@@ -56,8 +56,22 @@ pub const METHODS: &[(&str, Access)] = &[
     ("trial_balance", Access::Guarded),
 ];
 
+/// Benchmark methods (the `bench` feature only; never in a release build).
+#[cfg(feature = "bench")]
+pub const BENCH_METHODS: &[(&str, Access)] = &[
+    ("bench_seed_steps", Access::Public),
+    ("bench_seed", Access::Controller),
+    ("bench_run", Access::Controller),
+];
+#[cfg(not(feature = "bench"))]
+pub const BENCH_METHODS: &[(&str, Access)] = &[];
+
 pub fn access_of(method: &str) -> Option<Access> {
-    METHODS.iter().find(|(m, _)| *m == method).map(|(_, a)| *a)
+    METHODS
+        .iter()
+        .chain(BENCH_METHODS)
+        .find(|(m, _)| *m == method)
+        .map(|(_, a)| *a)
 }
 
 /// The caller and the time.

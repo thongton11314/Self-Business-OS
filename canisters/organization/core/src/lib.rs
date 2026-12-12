@@ -10,6 +10,8 @@
 
 pub mod access;
 pub mod audit;
+#[cfg(any(test, feature = "bench"))]
+pub mod bench;
 pub mod chart;
 pub mod error;
 pub mod ledger;

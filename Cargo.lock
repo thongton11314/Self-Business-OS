@@ -1271,6 +1271,7 @@ dependencies = [
 name = "integration-tests"
 version = "0.1.0"
 dependencies = [
+ "bos-core",
  "candid",
  "candid_parser",
  "organization",
