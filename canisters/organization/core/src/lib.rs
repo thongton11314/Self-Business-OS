@@ -18,6 +18,7 @@ pub mod invite;
 pub mod ledger;
 pub mod migrate;
 pub mod org;
+pub mod sync;
 
 #[cfg(any(test, feature = "test-util"))]
 pub mod fixture;

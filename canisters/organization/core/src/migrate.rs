@@ -15,6 +15,7 @@ pub const MIGRATIONS: &[(u32, &str)] = &[
     (3, include_str!("migrations/0003_access.sql")),
     (4, include_str!("migrations/0004_ledger.sql")),
     (5, include_str!("migrations/0005_owner_invite.sql")),
+    (6, include_str!("migrations/0006_sync.sql")),
 ];
 
 /// Data steps that need Rust, run right after a migration's SQL in the same

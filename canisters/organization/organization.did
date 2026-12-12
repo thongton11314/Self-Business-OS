@@ -63,7 +63,13 @@ type GrantView = record {
   mode : AccessMode;
   role : RoleKey;
 };
-type Health = record { storage : opt Storage; version : text; canister : text };
+type Health = record {
+  storage : opt Storage;
+  version : text;
+  canister : text;
+  // Outcall measurements (staging only, #41 spike); absent elsewhere.
+  probe : opt vec OutcallSample;
+};
 // One journal line. Amounts are whole cents; a line has a debit or a credit.
 type JournalLine = record {
   account_id : nat64;
@@ -159,6 +165,17 @@ type NodeView = record {
   name : text;
   parent_id : opt nat64;
   archived : bool;
+};
+type OutcallSample = record {
+  // HTTP status, or 0 when the call failed (see `error`).
+  status : nat16;
+  error : opt text;
+  target : text;
+  replicated : bool;
+  cycles_charged : nat;
+  cycles_attached : nat;
+  round_trip_ms : nat64;
+  response_bytes : nat64;
 };
 // A one-time owner invite: put `code` in the welcome link. Works once, until
 // `expires_at_ns`.
