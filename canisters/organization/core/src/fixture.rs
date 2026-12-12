@@ -55,6 +55,7 @@ fn unit(entity: i64, kind: NodeKind, name: &str) -> UnitInput {
         kind,
         name: name.into(),
         time_zone: "America/Chicago".into(),
+        address: None,
     }
 }
 

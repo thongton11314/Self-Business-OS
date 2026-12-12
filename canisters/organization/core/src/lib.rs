@@ -22,6 +22,7 @@ pub mod ledger;
 pub mod limits;
 pub mod migrate;
 pub mod org;
+pub mod setup;
 pub mod sync;
 
 #[cfg(any(test, feature = "test-util"))]

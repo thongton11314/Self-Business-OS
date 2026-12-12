@@ -1,0 +1,326 @@
+//! Guided setup (#74; design doc "Guided setup", mockup board 4): the checklist a
+//! new owner works through on Home. Most steps finish on their own from the data
+//! (a company exists, a location exists, someone was invited). The owner can skip
+//! any step except the first and come back later; a few steps whose feature has
+//! not shipped yet can only be skipped. Skips and manual "done" marks are audited.
+
+use crate::access::{self, cap};
+use crate::{audit, org, CoreError, CoreResult, Ctx};
+use rusqlite::{Connection, OptionalExtension};
+
+/// The steps, in the order the checklist shows them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// Companies and holdings, with fiscal year and time zone.
+    Entities,
+    /// Offices and locations under each company.
+    Locations,
+    /// Bank connections (arrives with the Bank epic).
+    Banks,
+    /// Opening balances (arrives with the Books epic).
+    OpeningBalances,
+    /// Invites to managers, accountants and staff.
+    Team,
+    /// Approval limits per role (suggested limits apply until changed).
+    Limits,
+    /// Point of sale per location (arrives with Sales).
+    PointOfSale,
+    /// Starting dashboard (arrives with the dashboard builder).
+    Dashboard,
+}
+
+impl Step {
+    pub const ALL: [Step; 8] = [
+        Step::Entities,
+        Step::Locations,
+        Step::Banks,
+        Step::OpeningBalances,
+        Step::Team,
+        Step::Limits,
+        Step::PointOfSale,
+        Step::Dashboard,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Step::Entities => "entities",
+            Step::Locations => "locations",
+            Step::Banks => "banks",
+            Step::OpeningBalances => "opening_balances",
+            Step::Team => "team",
+            Step::Limits => "limits",
+            Step::PointOfSale => "point_of_sale",
+            Step::Dashboard => "dashboard",
+        }
+    }
+
+    pub fn from_key(k: &str) -> Option<Step> {
+        Step::ALL.into_iter().find(|s| s.key() == k)
+    }
+
+    /// Whether the screen this step leads to exists in this build. Steps that
+    /// aren't available can only be skipped until their feature ships.
+    pub fn available(self) -> bool {
+        matches!(
+            self,
+            Step::Entities | Step::Locations | Step::Team | Step::Limits
+        )
+    }
+
+    /// Whether the owner can skip it. The first company is the only thing
+    /// required up front (design doc "Guided setup").
+    pub fn skippable(self) -> bool {
+        self != Step::Entities
+    }
+
+    /// Whether the owner can mark it done by hand: approval limits start from
+    /// the suggested values, so accepting them finishes the step.
+    pub fn manual_done(self) -> bool {
+        self == Step::Limits
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepStatus {
+    NotStarted,
+    Done,
+    Skipped,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StepState {
+    pub step: Step,
+    pub status: StepStatus,
+    pub available: bool,
+    pub skippable: bool,
+    pub manual_done: bool,
+}
+
+/// What the caller can change. `Reopen` removes a skip or a manual done mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepChange {
+    Skip,
+    MarkDone,
+    Reopen,
+}
+
+fn root_for(conn: &Connection, ctx: &Ctx, c: access::Cap) -> CoreResult<i64> {
+    let root = org::root(conn)?.ok_or_else(|| CoreError::NotFound("organization".into()))?;
+    access::authorize(conn, ctx, c, root)?;
+    Ok(root)
+}
+
+fn exists(conn: &Connection, sql: &str) -> CoreResult<bool> {
+    Ok(conn.query_row(&format!("SELECT EXISTS ({sql})"), [], |r| r.get(0))?)
+}
+
+/// Whether the data already shows the step finished.
+fn done_from_data(conn: &Connection, step: Step) -> CoreResult<bool> {
+    match step {
+        Step::Entities => exists(
+            conn,
+            "SELECT 1 FROM node WHERE kind = 'legal_entity' AND status = 'active'",
+        ),
+        Step::Locations => exists(
+            conn,
+            "SELECT 1 FROM node WHERE kind = 'location' AND status = 'active'",
+        ),
+        // Anyone besides the owner was given access, or an invite went out.
+        Step::Team => Ok(
+            exists(conn, "SELECT 1 FROM access_grant WHERE role <> 'owner'")?
+                || exists(conn, "SELECT 1 FROM staff_invite")?,
+        ),
+        Step::Limits => exists(conn, "SELECT 1 FROM approval_limit"),
+        Step::Banks | Step::OpeningBalances | Step::PointOfSale | Step::Dashboard => Ok(false),
+    }
+}
+
+fn recorded(conn: &Connection, step: Step) -> CoreResult<Option<String>> {
+    Ok(conn
+        .query_row(
+            "SELECT status FROM setup_step WHERE step = ?1",
+            [step.key()],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+/// Every step with its status, for people who manage the organization.
+pub fn progress(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<StepState>> {
+    root_for(conn, ctx, cap::ORG_MANAGE)?;
+    Step::ALL
+        .into_iter()
+        .map(|step| {
+            let status = if done_from_data(conn, step)? {
+                StepStatus::Done
+            } else {
+                match recorded(conn, step)?.as_deref() {
+                    Some("done") => StepStatus::Done,
+                    Some("skipped") => StepStatus::Skipped,
+                    _ => StepStatus::NotStarted,
+                }
+            };
+            Ok(StepState {
+                step,
+                status,
+                available: step.available(),
+                skippable: step.skippable(),
+                manual_done: step.manual_done(),
+            })
+        })
+        .collect()
+}
+
+/// Skips a step, marks it done by hand, or reopens it.
+pub fn change(conn: &Connection, ctx: &Ctx, step: Step, change: StepChange) -> CoreResult<()> {
+    let root = root_for(conn, ctx, cap::ORG_MANAGE)?;
+    let before = recorded(conn, step)?;
+    let after = match change {
+        StepChange::Skip if !step.skippable() => {
+            return Err(CoreError::Invalid(
+                "the first company is needed before anything else".into(),
+            ))
+        }
+        StepChange::MarkDone if !step.manual_done() => {
+            return Err(CoreError::Invalid(
+                "this step finishes on its own once it's set up".into(),
+            ))
+        }
+        StepChange::Skip => Some("skipped"),
+        StepChange::MarkDone => Some("done"),
+        StepChange::Reopen => None,
+    };
+    match after {
+        Some(status) => conn.execute(
+            "INSERT INTO setup_step (step, status, updated_by, updated_at_ns)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (step) DO UPDATE SET status = ?2, updated_by = ?3, updated_at_ns = ?4",
+            (step.key(), status, &ctx.actor, ctx.now_ns as i64),
+        )?,
+        None => conn.execute("DELETE FROM setup_step WHERE step = ?1", [step.key()])?,
+    };
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("setup.change")
+            .node(root)
+            .record(&format!("setup:{}", step.key()))
+            .before(before.as_deref().unwrap_or("not_started").as_bytes())
+            .after(after.unwrap_or("not_started").as_bytes()),
+    )?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixture::*;
+    use crate::test_db;
+
+    fn empty_org() -> Connection {
+        let conn = test_db();
+        access::bootstrap_owner(
+            &conn,
+            &Ctx::system(NOW),
+            OWNER,
+            "New Org",
+            "America/Chicago",
+        )
+        .unwrap();
+        conn
+    }
+
+    fn status(conn: &Connection, ctx: &Ctx, step: Step) -> StepStatus {
+        progress(conn, ctx)
+            .unwrap()
+            .into_iter()
+            .find(|x| x.step == step)
+            .unwrap()
+            .status
+    }
+
+    #[test]
+    fn steps_finish_from_the_data() {
+        let s = sample();
+        let o = ctx(OWNER);
+        let all = progress(&s.conn, &o).unwrap();
+        assert_eq!(all.len(), 8);
+        // The sample has companies, locations and staff with grants.
+        assert_eq!(status(&s.conn, &o, Step::Entities), StepStatus::Done);
+        assert_eq!(status(&s.conn, &o, Step::Locations), StepStatus::Done);
+        assert_eq!(status(&s.conn, &o, Step::Team), StepStatus::Done);
+        assert_eq!(status(&s.conn, &o, Step::Banks), StepStatus::NotStarted);
+        assert!(
+            !all.iter()
+                .find(|x| x.step == Step::Banks)
+                .unwrap()
+                .available
+        );
+    }
+
+    #[test]
+    fn a_new_organization_starts_with_nothing_done() {
+        let conn = empty_org();
+        let o = ctx(OWNER);
+        assert!(progress(&conn, &o)
+            .unwrap()
+            .iter()
+            .all(|x| x.status == StepStatus::NotStarted));
+    }
+
+    #[test]
+    fn skip_reopen_and_mark_limits_done() {
+        let conn = empty_org();
+        let o = ctx(OWNER);
+        change(&conn, &o, Step::Banks, StepChange::Skip).unwrap();
+        assert_eq!(status(&conn, &o, Step::Banks), StepStatus::Skipped);
+        change(&conn, &o, Step::Banks, StepChange::Reopen).unwrap();
+        assert_eq!(status(&conn, &o, Step::Banks), StepStatus::NotStarted);
+        change(&conn, &o, Step::Limits, StepChange::MarkDone).unwrap();
+        assert_eq!(status(&conn, &o, Step::Limits), StepStatus::Done);
+        let n = audit::count(&conn).unwrap();
+        change(&conn, &o, Step::Team, StepChange::Skip).unwrap();
+        assert_eq!(
+            audit::count(&conn).unwrap(),
+            n + 1,
+            "every change is audited"
+        );
+    }
+
+    #[test]
+    fn the_first_company_cant_be_skipped_and_data_steps_cant_be_marked_done() {
+        let conn = empty_org();
+        let o = ctx(OWNER);
+        assert!(matches!(
+            change(&conn, &o, Step::Entities, StepChange::Skip),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            change(&conn, &o, Step::Locations, StepChange::MarkDone),
+            Err(CoreError::Invalid(_))
+        ));
+    }
+
+    #[test]
+    fn data_beats_a_skip() {
+        let s = sample();
+        let o = ctx(OWNER);
+        change(&s.conn, &o, Step::Locations, StepChange::Skip).unwrap();
+        assert_eq!(status(&s.conn, &o, Step::Locations), StepStatus::Done);
+    }
+
+    #[test]
+    fn only_people_who_manage_the_organization_see_or_change_setup() {
+        let s = sample();
+        assert!(progress(&s.conn, &ctx(ADMIN)).is_ok());
+        let staff = ctx(STAFF);
+        assert!(matches!(
+            progress(&s.conn, &staff),
+            Err(CoreError::Denied(_))
+        ));
+        assert!(matches!(
+            change(&s.conn, &staff, Step::Banks, StepChange::Skip),
+            Err(CoreError::Denied(_))
+        ));
+    }
+}

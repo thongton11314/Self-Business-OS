@@ -2,6 +2,7 @@
 // (#75). The canister decides every rule; this screen only reflects them.
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
@@ -61,6 +62,14 @@ export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigin
   return (
     <section className="max-w-4xl space-y-10">
       <h1 className="text-2xl font-semibold">Admin</h1>
+      <nav aria-label="Admin pages" className="flex flex-wrap gap-2 text-sm">
+        <Link to="/admin/business" className={button}>
+          Business setup
+        </Link>
+        <Link to="/setup" className={button}>
+          Guided setup
+        </Link>
+      </nav>
       {scope !== undefined && <AccessSection mine={mine} scope={scope} nodes={nodes} />}
       <LimitsSection roles={roles} nodes={nodes} scope={scope} />
     </section>

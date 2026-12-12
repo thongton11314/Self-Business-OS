@@ -25,6 +25,7 @@ pub const TIME_ZONES: &[&str] = &[
 ];
 
 pub const MAX_NAME_LEN: usize = 120;
+pub const MAX_ADDRESS_LEN: usize = 300;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NodeKind {
@@ -131,6 +132,8 @@ pub struct Node {
     pub time_zone: String,
     pub archived: bool,
     pub entity: Option<EntityDetail>,
+    /// Street address of an office or location, typed by hand.
+    pub address: Option<String>,
 }
 
 fn check_name(name: &str) -> CoreResult<String> {
@@ -141,6 +144,22 @@ fn check_name(name: &str) -> CoreResult<String> {
         )));
     }
     Ok(n.to_string())
+}
+
+/// A trimmed address, or `None` for blank. Only offices and locations have one.
+fn check_address(address: &Option<String>) -> CoreResult<Option<String>> {
+    match address.as_deref().map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(a)
+            if a.chars().count() <= MAX_ADDRESS_LEN
+                && !a.chars().any(|c| c.is_control() && c != '\n') =>
+        {
+            Ok(Some(a.to_string()))
+        }
+        Some(_) => Err(CoreError::Invalid(format!(
+            "an address is up to {MAX_ADDRESS_LEN} characters"
+        ))),
+    }
 }
 
 fn check_time_zone(tz: &str) -> CoreResult<()> {
@@ -255,6 +274,7 @@ pub struct UnitInput {
     pub kind: NodeKind,
     pub name: String,
     pub time_zone: String,
+    pub address: Option<String>,
 }
 
 /// Adds a financial unit (holding office, head office or location) to a legal entity.
@@ -281,14 +301,16 @@ pub fn create_unit(conn: &Connection, ctx: &Ctx, input: &UnitInput) -> CoreResul
     }
     let name = check_name(&input.name)?;
     check_time_zone(&input.time_zone)?;
+    let address = check_address(&input.address)?;
     conn.execute(
-        "INSERT INTO node (parent_id, kind, name, legal_entity_id, time_zone, created_at_ns, updated_at_ns)
-         VALUES (?1, ?2, ?3, ?1, ?4, ?5, ?5)",
+        "INSERT INTO node (parent_id, kind, name, legal_entity_id, time_zone, address, created_at_ns, updated_at_ns)
+         VALUES (?1, ?2, ?3, ?1, ?4, ?5, ?6, ?6)",
         (
             input.legal_entity_id,
             input.kind.key(),
             &name,
             &input.time_zone,
+            address.as_deref(),
             ctx.now_ns as i64,
         ),
     )?;
@@ -312,6 +334,8 @@ pub struct NodeUpdate {
     pub tax_id: Option<String>,
     pub fiscal_year_start_month: Option<u8>,
     pub basis: Option<Basis>,
+    /// `Some("")` clears the address.
+    pub address: Option<String>,
 }
 
 /// Changes a node's settings. Fiscal year and basis changes become owner-only once
@@ -326,6 +350,15 @@ pub fn update_node(conn: &Connection, ctx: &Ctx, id: i64, u: &NodeUpdate) -> Cor
     if let Some(tz) = &u.time_zone {
         check_time_zone(tz)?;
         conn.execute("UPDATE node SET time_zone = ?2 WHERE id = ?1", (id, tz))?;
+    }
+    if u.address.is_some() {
+        if !before.kind.is_unit() {
+            return Err(CoreError::Invalid(
+                "only offices and locations have an address".into(),
+            ));
+        }
+        let a = check_address(&u.address)?;
+        conn.execute("UPDATE node SET address = ?2 WHERE id = ?1", (id, a))?;
     }
     let entity_change =
         u.tax_id.is_some() || u.fiscal_year_start_month.is_some() || u.basis.is_some();
@@ -419,7 +452,8 @@ pub fn set_archived(conn: &Connection, ctx: &Ctx, id: i64, archived: bool) -> Co
 fn get(conn: &Connection, id: i64) -> CoreResult<Node> {
     conn.query_row(
         "SELECT n.id, n.parent_id, n.kind, n.name, n.legal_entity_id, n.time_zone, n.status,
-                e.entity_type, e.tax_id, e.currency, e.fiscal_year_start_month, e.basis
+                e.entity_type, e.tax_id, e.currency, e.fiscal_year_start_month, e.basis,
+                n.address
          FROM node n LEFT JOIN legal_entity e ON e.node_id = n.id
          WHERE n.id = ?1",
         [id],
@@ -452,6 +486,7 @@ fn row_to_node(r: &rusqlite::Row<'_>) -> rusqlite::Result<Node> {
         time_zone: r.get(5)?,
         archived: status == "archived",
         entity,
+        address: r.get(12)?,
     })
 }
 
@@ -460,7 +495,8 @@ fn row_to_node(r: &rusqlite::Row<'_>) -> rusqlite::Result<Node> {
 pub fn list_nodes(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Node>> {
     let mut stmt = conn.prepare_cached(
         "SELECT n.id, n.parent_id, n.kind, n.name, n.legal_entity_id, n.time_zone, n.status,
-                e.entity_type, e.tax_id, e.currency, e.fiscal_year_start_month, e.basis
+                e.entity_type, e.tax_id, e.currency, e.fiscal_year_start_month, e.basis,
+                n.address
          FROM node n LEFT JOIN legal_entity e ON e.node_id = n.id
          ORDER BY n.id",
     )?;
@@ -517,6 +553,7 @@ mod tests {
             kind: NodeKind::Location,
             name: name.into(),
             time_zone: "America/New_York".into(),
+            address: None,
         }
     }
 
@@ -658,6 +695,38 @@ mod tests {
         };
         assert!(matches!(
             update_node(&s.conn, &a, s.company_a, &u),
+            Err(CoreError::Invalid(_))
+        ));
+    }
+
+    #[test]
+    fn locations_keep_a_typed_address() {
+        let s = sample();
+        let a = ctx(ADMIN);
+        let mut input = loc(s.company_a, "Downtown");
+        input.address = Some("  12 Pike St, Seattle, WA 98101 ".into());
+        let id = create_unit(&s.conn, &a, &input).unwrap();
+        assert_eq!(
+            get(&s.conn, id).unwrap().address.as_deref(),
+            Some("12 Pike St, Seattle, WA 98101")
+        );
+        let clear = NodeUpdate {
+            address: Some(String::new()),
+            ..Default::default()
+        };
+        update_node(&s.conn, &a, id, &clear).unwrap();
+        assert_eq!(get(&s.conn, id).unwrap().address, None);
+        let on_company = NodeUpdate {
+            address: Some("1 Main St".into()),
+            ..Default::default()
+        };
+        assert!(matches!(
+            update_node(&s.conn, &a, s.company_a, &on_company),
+            Err(CoreError::Invalid(_))
+        ));
+        input.address = Some("x".repeat(MAX_ADDRESS_LEN + 1));
+        assert!(matches!(
+            create_unit(&s.conn, &a, &input),
             Err(CoreError::Invalid(_))
         ));
     }
