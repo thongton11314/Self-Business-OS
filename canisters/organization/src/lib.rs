@@ -637,6 +637,80 @@ fn set_owner_alert_address(address: String) -> ApiResult<()> {
     out
 }
 
+/// Invites someone with a role at a place, by email link or QR code. You can only
+/// invite into what you could grant. Returns the code and link once.
+#[ic_cdk::update]
+async fn create_invite(req: NewInvite) -> ApiResult<InviteIssued> {
+    let node = id(req.node_id)?;
+    let random = random_code().await?;
+    let out = guard::update("create_invite", Some(node), |c, ctx| {
+        bos_core::invitations::create(
+            c,
+            ctx,
+            &bos_core::invitations::InviteInput {
+                email: req.email,
+                role: req.role.into(),
+                node_id: node,
+                mode: req.mode.into(),
+                grant_valid_to_ns: req.grant_valid_to_ns,
+                needs_approval: req.needs_approval,
+                app_origin: req.app_origin,
+            },
+            random,
+        )
+        .map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Approves an invite that asked for approval (not your own). Returns the code
+/// and link once, and emails the invitee if there is an address.
+#[ic_cdk::update]
+async fn approve_invite(invite_id: u64, app_origin: String) -> ApiResult<InviteIssued> {
+    let invite = id(invite_id)?;
+    let random = random_code().await?;
+    let out = guard::update("approve_invite", None, |c, ctx| {
+        bos_core::invitations::approve(c, ctx, invite, random, &app_origin).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Cancels an invite before it is used.
+#[ic_cdk::update]
+fn revoke_invite(invite_id: u64) -> ApiResult<()> {
+    let invite = id(invite_id)?;
+    guard::update("revoke_invite", None, |c, ctx| {
+        bos_core::invitations::revoke(c, ctx, invite)
+    })
+}
+
+/// Invites at a place and everything under it, newest first.
+#[ic_cdk::query]
+fn list_invites(node_id: u64) -> ApiResult<Vec<InviteView>> {
+    let node = id(node_id)?;
+    guard::query("list_invites", |c, ctx| {
+        Ok(bos_core::invitations::list(c, ctx, node)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Accepts an invite with its code: your sign-in gets the role and place it
+/// offers. Works once; wrong codes are counted and slowed down.
+#[ic_cdk::update]
+fn redeem_invite(code: String) -> ApiResult<JoinedTeam> {
+    let out = guard::invite("redeem_invite", |c, ctx| {
+        bos_core::invitations::redeem(c, ctx, &code).map(Into::into)
+    });
+    if matches!(out, Err(ApiError::Invalid(_))) {
+        guard::invite_failed();
+    }
+    out
+}
+
 ic_cdk::export_candid!();
 
 #[cfg(test)]

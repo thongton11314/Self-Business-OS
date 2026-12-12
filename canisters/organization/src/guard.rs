@@ -67,6 +67,11 @@ pub const METHODS: &[(&str, Access)] = &[
     ("test_integration", Access::Guarded),
     ("disconnect_integration", Access::Guarded),
     ("set_owner_alert_address", Access::Guarded),
+    ("create_invite", Access::Guarded),
+    ("approve_invite", Access::Guarded),
+    ("revoke_invite", Access::Guarded),
+    ("list_invites", Access::Guarded),
+    ("redeem_invite", Access::Invite),
 ];
 
 /// Benchmark methods (the `bench` feature only; never in a release build).
@@ -166,6 +171,15 @@ pub fn invite<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
+/// Counts a failed invite redemption for the caller, after the failed
+/// transaction rolled back (rate limit, #71).
+pub fn invite_failed() {
+    let ctx = ctx();
+    db::with_conn(|c| {
+        let _ = bos_core::invitations::record_failure(c, &ctx.actor, ctx.now_ns);
+    });
+}
+
 /// Refuses a caller who isn't a controller, before an async method does any work
 /// (such as asking for randomness). The method still runs its change through
 /// [`controller`], which checks again.
@@ -209,9 +223,18 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         Some(Access::Public) => true,
         Some(Access::Controller) => caller_is_controller,
         // Only while there is an invite to redeem.
+        // Owner invite: only while one can be redeemed. Staff invites: once any
+        // exists, so a used or expired link still gets its clear message (the
+        // core rate-limits wrong codes per caller).
         Some(Access::Invite) => {
             caller != access::ANONYMOUS
-                && db::with_conn(|c| bos_core::invite::is_open(c, now_ns).unwrap_or(false))
+                && db::with_conn(|c| {
+                    if method == "redeem_invite" {
+                        bos_core::invitations::any(c).unwrap_or(false)
+                    } else {
+                        bos_core::invite::is_open(c, now_ns).unwrap_or(false)
+                    }
+                })
         }
         Some(Access::SignedIn | Access::Guarded) => {
             caller != access::ANONYMOUS
