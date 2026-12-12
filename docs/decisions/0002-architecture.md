@@ -1,6 +1,6 @@
 # 0002. Architecture: the 16 decisions and the admin portal
 
-- Status: Accepted (locked; changes need a new record and owner approval)
+- Status: Accepted (locked; changes need a new record and owner approval). Backups #6 and scale #8 amended by [0017](0017-pre-production-review-answers.md)
 - Approved: 2026-12-11 by the owner ([design doc, "Architecture decisions"](../design/business-os-design.md#architecture-decisions-approved))
 
 Guiding rule: **anything a business would want to adjust is a setting in the admin portal, not a code change.**

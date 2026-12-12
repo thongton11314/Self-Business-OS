@@ -17,6 +17,7 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 | 2026-12-12 | Board automation workflow (`Project board`, uses the `GH_PROJECT_KEY` secret) | #20 |
 | 2026-12-12 | Owner insights and growth tools designed and added to the mockups (boards 13 to 17) | #23, [0013](decisions/0013-owner-insights-and-growth.md) |
 | 2026-12-12 | Customer side redesigned for B2C (Square point of sale, booking, rewards, privacy, cash drawers, cash or split pay); mockup boards 16, 18 to 21 | #25, [0014](decisions/0014-b2c-customers.md) |
+| 2026-12-12 | Pre-production review: prioritized must-fix, should-fix and later list (performance, scale, cycles, backups, upgrades, security, observability); fixes filed under epic #31; owner answered the six questions (readable contacts with logged views, files canister per organization, offsite encrypted backups, owner-only drill canister, read-only monitor key, security review quotes now) | [review](design/production-readiness-review-2026-12-12.md), #31, #32, [0017](decisions/0017-pre-production-review-answers.md) |
 | 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 
@@ -31,12 +32,13 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 | What | Waiting on | Notes |
 |---|---|---|
 | All Release 1 feature work | Mockups approval (#7) | Epics #8 to #11 are blocked by #7 |
-| Offline backup key as a staging controller | Owner | Runbook step 2; staging has only the owner identity and the CI key |
-| Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend |
+| Offline backup key as a staging controller | Owner (#33) | Runbook step 2; staging has only the owner identity and the CI key. Must be done before production is created |
+| Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend. Creating them comes first (the sign-in origin, backups and monitoring in #31 need them); real data and staff wait until the must-fix items in #31 are done, including the security review (#48) |
 | Bank choice for feeds | Owner | Open question in the design doc: which US banks |
 
 ## Next
 
-1. Owner approves or revises the mockups (#7).
-2. Break each Release 1 epic into sub-issues with full metadata (see CLAUDE.md).
-3. Build Release 1 module by module; each merge lands on staging.
+1. Owner approves or revises the mockups (#7), creates the offline backup key (#33) and requests security review quotes (0017).
+2. Build the CI harness from the review before the first ledger PR: upgrade and Candid tests (#36), instruction benchmarks (#38).
+3. Break each Release 1 epic into sub-issues with full metadata (see CLAUDE.md).
+4. Build Release 1 module by module; each merge lands on staging.

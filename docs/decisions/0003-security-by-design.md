@@ -1,6 +1,6 @@
 # 0003. Security by design: the 24 controls
 
-- Status: Accepted (AI assistant controls added by [0015](0015-ai-assistant.md))
+- Status: Accepted (AI assistant controls added by [0015](0015-ai-assistant.md); #21 and #23 drills run in an owner-only canister per [0017](0017-pre-production-review-answers.md))
 - Approved: 2026-12-11 by the owner, with two changes: hardware keys deferred in favor of passkeys, and admin and owner session length adjustable ([design doc, "Security decisions"](../design/business-os-design.md#security-decisions))
 
 | # | Area | Control |
