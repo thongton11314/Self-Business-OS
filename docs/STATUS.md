@@ -40,7 +40,11 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
+<<<<<<< HEAD
 | Guided setup and business setup: Home checklist (8 steps, skippable, progress saved), Business setup with companies and locations (typed address); catalogs, then loans and past years, follow in the same issue | #74 | Part 1 merged (PR 117). Bank, opening balance, point-of-sale and dashboard steps say they arrive with their screens and can be skipped |
+=======
+| Guided setup and business setup: Home checklist (8 steps, skippable, progress saved), Business setup with companies and locations (typed address); catalogs, then loans and past years, follow in the same issue | #74 | Part 1 merged (PR 117). Bank, opening balance, point-of-sale and dashboard steps say they arrive with their screens and can be skipped |
+>>>>>>> origin/main
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 
 ## Blocked or open
