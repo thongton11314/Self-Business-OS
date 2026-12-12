@@ -44,7 +44,7 @@ const line = (l: Partial<BankLineView> = {}): BankLineView => ({
 });
 
 function show(accounts: BankAccountView[], lines: BankLineView[] = [], canOperate = true) {
-  const progress: BankImportProgress = { import_id: 1n, total_batches: 1, done_batches: [0], lines_new: 2n, lines_duplicate: 0n, finished: true };
+  const progress: BankImportProgress = { import_id: 1n, total_batches: 1, done_batches: new Uint32Array([0]), lines_new: 2n, lines_duplicate: 0n, finished: true };
   const actions: BankActions = {
     saveAccount: vi.fn(async () => 1n),
     archiveAccount: vi.fn(async () => {}),
