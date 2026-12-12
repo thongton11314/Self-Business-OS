@@ -1,5 +1,5 @@
 <!--
-Snapshot of the living design doc, exported 2026-12-12 (doc revision 101).
+Snapshot of the living design doc, exported 2026-12-12 (doc revision 102).
 Live doc: https://claude.ai/artifact/RZhUdcj9AdoHucz92G2pNa
 Mockups:  https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd
 The three diagrams in the live doc are not included here. The live doc wins if
@@ -564,7 +564,7 @@ People can start most work with a question, and every manual path stays ([decisi
 | --- | --- | --- |
 | Ask from anywhere | ⌘K on desktop and an Ask button on phone take plain questions or requests, typed, spoken or with a photo. Suggested questions fit the screen and role. | 1 |
 | Answers that lead somewhere | Each answer gives numbers in a sentence, says where they came from ("How I worked this out"), and offers "Open this": the normal screen with filters set, ready to change by hand. | 1 |
-| Drafts, never saves | The assistant fills in the same forms a person uses: expense from a receipt photo, invoice, journal entry, schedule change, what-if. Drafts are marked "not saved" until a person presses Save, Submit, Approve or Pay. It never approves, pays, posts or changes roles, settings or integrations. | 1 |
+| Drafts, never saves | The assistant fills in the same forms a person uses: expense from a receipt photo, invoice, journal entry, schedule change, and what-if scenarios once they ship in Release 2. Drafts are marked "not saved" until a person presses Save, Submit, Approve or Pay. It never approves, pays, posts or changes roles, settings or integrations. | 1 |
 | Same limits as the person | It reaches data only through the person's own grants and the central guard, so staff see their own hours and expenses, managers their location, the owner everything. | 1 |
 | Privacy | Runs on Claude through Anthropic's API. Names, contact details, SSNs, bank and card numbers, salary and home address are replaced with placeholders before a request leaves Business OS and restored only in the browser. Text from receipts, documents and bank lines is treated as data, never as instructions. | 1 |
 | Controls | Admin turns it on or off for the business or per role; per-user daily limits; a monthly spend cap set by the owner; usage in Admin; every draft logged as prepared by the assistant. | 1 |
