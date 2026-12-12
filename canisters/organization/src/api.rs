@@ -156,6 +156,64 @@ pub struct BootstrapRequest {
     pub time_zone: String,
 }
 
+/// What an approval limit applies to.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LimitKindKey {
+    /// Manual journal entries.
+    Journal,
+    /// Expense claims and vendor bills.
+    Expense,
+}
+
+impl From<LimitKindKey> for bos_core::limits::LimitKind {
+    fn from(k: LimitKindKey) -> Self {
+        match k {
+            LimitKindKey::Journal => Self::Journal,
+            LimitKindKey::Expense => Self::Expense,
+        }
+    }
+}
+
+impl From<bos_core::limits::LimitKind> for LimitKindKey {
+    fn from(k: bos_core::limits::LimitKind) -> Self {
+        match k {
+            bos_core::limits::LimitKind::Journal => Self::Journal,
+            bos_core::limits::LimitKind::Expense => Self::Expense,
+        }
+    }
+}
+
+/// One role's approval limit at a company. No `limit_cents` means no limit.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ApprovalLimitView {
+    pub kind: LimitKindKey,
+    pub role: RoleKey,
+    pub limit_cents: Option<u64>,
+    /// True while it is still the suggested default.
+    pub is_default: bool,
+}
+
+impl From<bos_core::limits::Limit> for ApprovalLimitView {
+    fn from(l: bos_core::limits::Limit) -> Self {
+        Self {
+            kind: l.kind.into(),
+            role: l.role.into(),
+            limit_cents: l.limit_cents.map(|c| c as u64),
+            is_default: l.is_default,
+        }
+    }
+}
+
+/// A change to one role's approval limit at a company.
+#[derive(CandidType, Deserialize, Clone, Debug)]
+pub struct SetApprovalLimit {
+    pub legal_entity_id: u64,
+    pub kind: LimitKindKey,
+    pub role: RoleKey,
+    /// None for no limit.
+    pub limit_cents: Option<u64>,
+}
+
 /// A one-time owner invite: put `code` in the welcome link. Works once, until
 /// `expires_at_ns`.
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]

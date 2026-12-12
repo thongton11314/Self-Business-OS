@@ -309,6 +309,47 @@ fn list_grants(node_id: u64) -> ApiResult<Vec<GrantView>> {
     })
 }
 
+/// Grants made but not started yet at a place and under it: Admin and Owner
+/// grants wait 24 hours, and the owner can cancel them with revoke_access.
+#[ic_cdk::query]
+fn list_pending_grants(node_id: u64) -> ApiResult<Vec<GrantView>> {
+    let node = id(node_id)?;
+    guard::query("list_pending_grants", |c, ctx| {
+        Ok(access::list_pending_grants(c, ctx, node)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// A company's approval limits per role, journals and expenses.
+#[ic_cdk::query]
+fn list_approval_limits(legal_entity_id: u64) -> ApiResult<Vec<ApprovalLimitView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_approval_limits", |c, ctx| {
+        Ok(bos_core::limits::list(c, ctx, entity)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Changes one role's approval limit at a company (owner only). No limit_cents
+/// means no limit.
+#[ic_cdk::update]
+fn set_approval_limit(req: SetApprovalLimit) -> ApiResult<()> {
+    let entity = id(req.legal_entity_id)?;
+    let cents = req
+        .limit_cents
+        .map(|c| {
+            i64::try_from(c).map_err(|_| ApiError::Invalid("that limit is out of range".into()))
+        })
+        .transpose()?;
+    guard::update("set_approval_limit", Some(entity), |c, ctx| {
+        bos_core::limits::set(c, ctx, entity, req.kind.into(), req.role.into(), cents)
+    })
+}
+
 /// A company's chart of accounts.
 #[ic_cdk::query]
 fn list_accounts(legal_entity_id: u64) -> ApiResult<Vec<AccountView>> {

@@ -7,7 +7,7 @@
 //! balances in the same call. Posted journals never change: corrections are
 //! reversals, which go through the same approval.
 
-use crate::access::{self, cap, Role};
+use crate::access::{self, cap};
 use crate::{audit, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -71,17 +71,6 @@ fn reply_bytes(j: &Journal) -> usize {
 }
 /// Largest amount on one line: $1 billion, far above any real entry.
 pub const MAX_LINE_CENTS: i64 = 100_000_000_000;
-
-/// Default manual journal approval limits in cents (design doc "Suggested approval
-/// limits"). Per-company settings arrive with #75. `None` means no limit.
-pub fn journal_limit_cents(role: Role) -> Option<i64> {
-    match role {
-        Role::Owner => None,
-        Role::FinanceController => Some(2_500_000),
-        Role::Accountant => Some(500_000),
-        _ => Some(0),
-    }
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Account {
@@ -554,8 +543,8 @@ fn approval_limit(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<Optio
             g.role.has(cap::LEDGER_APPROVE)
                 && access::mode_covers(g.mode, cap::LEDGER_APPROVE, g.node_id, &anc)
         })
-        .map(|g| journal_limit_cents(g.role))
-        .collect();
+        .map(|g| crate::limits::limit_for(conn, entity, crate::limits::LimitKind::Journal, g.role))
+        .collect::<CoreResult<_>>()?;
     if limits.is_empty() {
         return Err(CoreError::Denied("ledger.approve needs a grant".into()));
     }
@@ -1173,6 +1162,40 @@ mod tests {
         );
         assert_eq!(
             approve_journal(&s.conn, &ctx(OWNER), big, "").unwrap(),
+            ApprovalOutcome::Posted
+        );
+    }
+
+    #[test]
+    fn a_lowered_limit_sends_the_journal_to_the_next_level() {
+        use crate::limits::{self, LimitKind};
+        let s = sample();
+        let second = "accountant-two";
+        give(
+            &s.conn,
+            ADMIN,
+            second,
+            crate::access::Role::Accountant,
+            s.company_a,
+            crate::access::Mode::Operate,
+        );
+        // $400 is within the default $5,000, but the owner lowers it to $100.
+        limits::set(
+            &s.conn,
+            &ctx(OWNER),
+            s.company_a,
+            LimitKind::Journal,
+            crate::access::Role::Accountant,
+            Some(10_000),
+        )
+        .unwrap();
+        let id = create_journal(&s.conn, &ctx(ACCOUNTANT), &supplies(&s, 40_000)).unwrap();
+        assert_eq!(
+            approve_journal(&s.conn, &ctx(second), id, "").unwrap(),
+            ApprovalOutcome::Escalated
+        );
+        assert_eq!(
+            approve_journal(&s.conn, &ctx(CONTROLLER), id, "").unwrap(),
             ApprovalOutcome::Posted
         );
     }

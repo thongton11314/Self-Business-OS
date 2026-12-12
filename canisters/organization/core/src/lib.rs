@@ -16,6 +16,7 @@ pub mod chart;
 pub mod error;
 pub mod invite;
 pub mod ledger;
+pub mod limits;
 pub mod migrate;
 pub mod org;
 
