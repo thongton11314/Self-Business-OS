@@ -10,12 +10,12 @@ use crate::fixture::{ctx, give, sample, OWNER};
 
 /// role | target | allowed capabilities ("-" for none).
 const EXPECTED: &str = "
-owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen limits.manage self.service integrations.manage owner.alerts finance.plan
+owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen reports.read limits.manage self.service integrations.manage owner.alerts finance.plan
 owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan
 owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan
-owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen
-owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen
-owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen
+owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read
+owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read
+owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read
 admin      | root | org.read org.tax_id.read org.manage access.read access.grant integrations.manage
 admin      | A    | org.read org.tax_id.read org.manage access.read access.grant integrations.manage
 admin      | L1   | org.read org.tax_id.read org.manage access.read access.grant integrations.manage
@@ -30,7 +30,7 @@ hr         | A    | org.read access.read
 hr         | L1   | org.read access.read
 manager    | root | -
 manager    | A    | -
-manager    | L1   | org.read access.read access.grant
+manager    | L1   | org.read access.read access.grant reports.read
 staff      | root | -
 staff      | A    | -
 staff      | L1   | org.read self.service

@@ -88,6 +88,8 @@ type ConnectIntegration = record {
   // Email services: the sender, for example "Business OS <hello@yourdomain.com>".
   sender : opt text;
 };
+// A company's account behind a statement number.
+type DrillRef = record { account_id : nat64; legal_entity_id : nat64 };
 type EntityTypeKey = variant { Company; Holding };
 type EntityView = record {
   // Empty unless you may see tax ids.
@@ -507,6 +509,16 @@ type ReopenView = record {
   decided_by : opt principal;
   reason : text;
 };
+// What a report covers.
+type ReportScopeKey = variant {
+  // An office or location.
+  Unit : nat64;
+  Company : nat64;
+  // Every company added together.
+  Organization;
+};
+// A place you can report on.
+type ReportScopeView = record { name : text; scope : ReportScopeKey };
 type Result = variant { Ok : InviteIssued; Err : ApiError };
 type Result_1 = variant { Ok : Approval; Err : ApiError };
 type Result_10 = variant { Ok : vec ApprovalLimitView; Err : ApiError };
@@ -521,9 +533,11 @@ type Result_18 = variant { Ok : vec PeriodView; Err : ApiError };
 type Result_19 = variant { Ok : PastYearsSummary; Err : ApiError };
 type Result_2 = variant { Ok; Err : ApiError };
 type Result_20 = variant { Ok : JoinedTeam; Err : ApiError };
-type Result_21 = variant { Ok : vec SetupStepView; Err : ApiError };
-type Result_22 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_23 = variant { Ok : Me; Err : ApiError };
+type Result_21 = variant { Ok : vec ReportScopeView; Err : ApiError };
+type Result_22 = variant { Ok : vec SetupStepView; Err : ApiError };
+type Result_23 = variant { Ok : StatementView; Err : ApiError };
+type Result_24 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_25 = variant { Ok : Me; Err : ApiError };
 type Result_3 = variant { Ok : nat64; Err : ApiError };
 type Result_4 = variant { Ok : vec CloseCheckView; Err : ApiError };
 type Result_5 = variant { Ok : IntegrationCard; Err : ApiError };
@@ -588,6 +602,49 @@ type SetupStepView = record {
   manual_done : bool;
   // False while the step's feature hasn't shipped; it can only be skipped.
   available : bool;
+};
+type StatementKind = variant {
+  ProfitAndLoss;
+  CashFlow;
+  // As of the end of `to_period`.
+  BalanceSheet;
+};
+type StatementLineView = record {
+  amount_cents : int64;
+  // Account code, empty for computed lines.
+  code : text;
+  name : text;
+  section : StatementSection;
+  // Accounts behind the number, to drill down into the general ledger.
+  drill : vec DrillRef;
+};
+type StatementRequest = record {
+  to_period : nat32;
+  kind : StatementKind;
+  // YYYYMM; ignored for the balance sheet.
+  from_period : nat32;
+  scope : ReportScopeKey;
+  basis : BasisKey;
+};
+type StatementSection = variant {
+  CashAdjustment;
+  Operating;
+  Financing;
+  Asset;
+  Liability;
+  Investing;
+  Revenue;
+  Expense;
+  Equity;
+};
+type StatementTotal = record { amount_cents : int64; name : text };
+type StatementView = record {
+  to_period : nat32;
+  kind : StatementKind;
+  from_period : nat32;
+  lines : vec StatementLineView;
+  totals : vec StatementTotal;
+  basis : BasisKey;
 };
 type Storage = record {
   // Schema version (number of migrations applied).
@@ -708,6 +765,8 @@ service : () -> {
   // Replaces every saved past-year month (owner only). An empty list deletes
   // them. Never posts to the books.
   replace_past_years : (vec PastMonthRow) -> (Result_19);
+  // The places you can report on: the whole organization, companies, locations.
+  report_scopes : () -> (Result_21) query;
   // Asks the owner to reopen a closed month. Approved reopens take effect 24 hours later.
   request_period_reopen : (nat64, nat32, text) -> (Result_3);
   // Restores an archived account.
@@ -739,9 +798,13 @@ service : () -> {
   // Owner only.
   set_owner_alert_address : (text) -> (Result_2);
   // The guided setup checklist, for people who manage the organization.
-  setup_progress : () -> (Result_21) query;
+  setup_progress : () -> (Result_22) query;
   // Soft closes a month once the checklist is done: only manual entries go in. Accountant.
   soft_close_period : (nat64, nat32) -> (Result_2);
+  // A P&L, balance sheet or cash flow for a location, a company or the whole
+  // organization, from the running balances. Each line lists its accounts for
+  // drill-down.
+  statement : (StatementRequest) -> (Result_23) query;
   // Submits your draft journal for approval.
   submit_journal : (nat64) -> (Result_2);
   // Tests a connection with a real call (for email: a message to Resend's test
@@ -750,11 +813,11 @@ service : () -> {
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_22) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_24) query;
   // Takes back a soft close. Accountant.
   undo_soft_close : (nat64, nat32) -> (Result_2);
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_2);
   // Who you are and the access you have now.
-  whoami : () -> (Result_23) query;
+  whoami : () -> (Result_25) query;
 }

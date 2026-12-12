@@ -77,6 +77,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("trial_balance", Access::Guarded),
     ("general_ledger", Access::Guarded),
     ("rename_account", Access::Guarded),
+    ("report_scopes", Access::Guarded),
+    ("statement", Access::Guarded),
     ("list_periods", Access::Guarded),
     ("close_checklist", Access::Guarded),
     ("set_close_check", Access::Guarded),
