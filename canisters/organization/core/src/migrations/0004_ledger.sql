@@ -86,7 +86,11 @@ CREATE TABLE tag_balance (
 -- Posted journals and their lines are never changed; corrections are reversals.
 CREATE TRIGGER journal_line_frozen_update BEFORE UPDATE ON journal_line
 WHEN (SELECT status FROM journal WHERE id = OLD.journal_id) = 'posted'
+  OR (SELECT status FROM journal WHERE id = NEW.journal_id) = 'posted'
 BEGIN SELECT RAISE(ABORT, 'posted journal lines cannot change'); END;
 CREATE TRIGGER journal_line_frozen_delete BEFORE DELETE ON journal_line
 WHEN (SELECT status FROM journal WHERE id = OLD.journal_id) = 'posted'
+BEGIN SELECT RAISE(ABORT, 'posted journal lines cannot change'); END;
+CREATE TRIGGER journal_line_frozen_insert BEFORE INSERT ON journal_line
+WHEN (SELECT status FROM journal WHERE id = NEW.journal_id) = 'posted'
 BEGIN SELECT RAISE(ABORT, 'posted journal lines cannot change'); END;

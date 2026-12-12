@@ -137,6 +137,18 @@ fn every_guarded_operation_denies_an_outsider() {
         Mode::Operate,
     );
     let submitted_b = ledger::create_journal(&s.conn, &ctx("accountant-b"), &journal_b).unwrap();
+    let draft_b = ledger::create_journal(
+        &s.conn,
+        &ctx("accountant-b"),
+        &ledger::JournalInput {
+            submit: false,
+            ..journal_b.clone()
+        },
+    )
+    .unwrap();
+    let posted_b = ledger::create_journal(&s.conn, &ctx("accountant-b"), &journal_b).unwrap();
+    ledger::approve_journal(&s.conn, &ctx(OWNER), posted_b, "ok").unwrap();
+    let cash_b = acct_b("1000");
     // A stranger has no grant anywhere; staff at Location 1 reaching Location 2;
     // a CPA (oversee) trying to change things.
     for who in [STRANGER, STAFF, CPA] {
@@ -227,6 +239,22 @@ fn every_guarded_operation_denies_an_outsider() {
                     },
                 )
                 .map(|_| ()),
+            ),
+            (
+                "archive_account",
+                ledger::set_account_archived(&s.conn, &c, cash_b, true),
+            ),
+            (
+                "restore_account",
+                ledger::set_account_archived(&s.conn, &c, cash_b, false),
+            ),
+            (
+                "submit_journal",
+                ledger::submit_journal(&s.conn, &c, draft_b),
+            ),
+            (
+                "reverse_journal",
+                ledger::reverse_journal(&s.conn, &c, posted_b, "2026-11-20", "x").map(|_| ()),
             ),
             (
                 "create_journal",

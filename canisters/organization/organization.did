@@ -75,6 +75,12 @@ type JournalLine = record {
   unit_id : nat64;
   business_line_id : opt nat64;
 };
+type JournalReview = record {
+  decision : ReviewDecision;
+  at_ns : nat64;
+  note : text;
+  reviewer : principal;
+};
 type JournalStatus = variant {
   Posted;
   Draft;
@@ -88,6 +94,8 @@ type JournalView = record {
   id : nat64;
   status : JournalStatus;
   legal_entity_id : nat64;
+  // Approvals, escalations and send-backs with their notes, oldest first.
+  reviews : vec JournalReview;
   period : nat32;
   entry_date : text;
   memo : text;
@@ -162,6 +170,12 @@ type Result_6 = variant { Ok : vec JournalView; Err : ApiError };
 type Result_7 = variant { Ok : vec NodeView; Err : ApiError };
 type Result_8 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
 type Result_9 = variant { Ok : Me; Err : ApiError };
+type ReviewDecision = variant {
+  Approved;
+  // Sent back to the maker; the note says why.
+  Rejected;
+  Escalated;
+};
 type RoleKey = variant {
   Cpa;
   Staff;

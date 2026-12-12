@@ -46,6 +46,18 @@ pub const MAX_PAGE: u32 = 200;
 /// well under ICP's 2 MiB limit (about 150 bytes a line in Candid). It always
 /// holds at least one journal (at most MAX_LINES lines).
 pub const MAX_PAGE_LINES: usize = 5_000;
+/// Longest line memo, in characters (a journal memo is at most 500).
+pub const MAX_LINE_MEMO: usize = 200;
+/// A page also stops once its estimated Candid size passes this, so long memos
+/// can't push a reply past 2 MiB. One journal is at most about 0.5 MB.
+pub const MAX_PAGE_BYTES: usize = 1_000_000;
+
+/// Rough Candid size of a journal: fixed fields plus memos and reviews.
+fn reply_bytes(j: &Journal) -> usize {
+    300 + j.memo.len()
+        + j.lines.iter().map(|l| 100 + l.memo.len()).sum::<usize>()
+        + j.reviews.iter().map(|r| 150 + r.note.len()).sum::<usize>()
+}
 /// Largest amount on one line: $1 billion, far above any real entry.
 pub const MAX_LINE_CENTS: i64 = 100_000_000_000;
 
@@ -98,6 +110,8 @@ fn entity_of_account(conn: &Connection, account_id: i64) -> CoreResult<(i64, boo
     .ok_or_else(|| CoreError::NotFound(format!("account {account_id}")))
 }
 
+/// The company exists and is active: archived companies keep their history
+/// readable but take no new accounts, journals or postings.
 fn require_legal_entity(conn: &Connection, id: i64) -> CoreResult<()> {
     let kind: Option<(String, String)> = conn
         .query_row("SELECT kind, status FROM node WHERE id = ?1", [id], |r| {
@@ -108,6 +122,9 @@ fn require_legal_entity(conn: &Connection, id: i64) -> CoreResult<()> {
         Some((k, _)) if k != "legal_entity" => {
             Err(CoreError::Invalid("books belong to a company".into()))
         }
+        Some((_, status)) if status != "active" => Err(CoreError::Invalid(
+            "this company is archived; restore it to change its books".into(),
+        )),
         Some(_) => Ok(()),
         None => Err(CoreError::NotFound(format!("company {id}"))),
     }
@@ -291,6 +308,17 @@ pub struct Journal {
     pub reverses_journal_id: Option<i64>,
     pub reversed_by_journal_id: Option<i64>,
     pub lines: Vec<LineInput>,
+    /// Approvals, escalations and send-backs with their notes, oldest first.
+    pub reviews: Vec<Review>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Review {
+    pub reviewer: String,
+    /// approved, escalated or rejected.
+    pub decision: String,
+    pub note: String,
+    pub at_ns: u64,
 }
 
 /// Parses YYYY-MM-DD and returns its period YYYYMM.
@@ -333,6 +361,9 @@ fn validate_lines(conn: &Connection, entity: i64, lines: &[LineInput]) -> CoreRe
         }
         if l.debit_cents > MAX_LINE_CENTS || l.credit_cents > MAX_LINE_CENTS {
             return Err(CoreError::Invalid(format!("line {n}: amount too large")));
+        }
+        if l.memo.trim().chars().count() > MAX_LINE_MEMO {
+            return Err(CoreError::Invalid(format!("line {n}: memo is too long")));
         }
         let (acct_entity, active) = entity_of_account(conn, l.account_id)?;
         if acct_entity != entity {
@@ -479,6 +510,7 @@ fn load_head(conn: &Connection, id: i64) -> CoreResult<(i64, Status, i64, String
 pub fn submit_journal(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     let (entity, status, _, maker, _) = load_head(conn, id)?;
     access::authorize(conn, ctx, cap::LEDGER_DRAFT, entity)?;
+    require_legal_entity(conn, entity)?;
     if maker != ctx.actor {
         return Err(CoreError::Denied(
             "only the person who made a draft submits it".into(),
@@ -554,6 +586,7 @@ pub fn approve_journal_checked(
 ) -> CoreResult<ApprovalOutcome> {
     let (entity, status, total, maker, _) = load_head(conn, id)?;
     access::authorize(conn, ctx, cap::LEDGER_APPROVE, entity)?;
+    require_legal_entity(conn, entity)?;
     if expected_total_cents.is_some_and(|e| e != total) {
         return Err(CoreError::Invalid(
             "the amount changed; reload before approving".into(),
@@ -699,6 +732,7 @@ pub fn reverse_journal(
 ) -> CoreResult<i64> {
     let original = get_journal_unchecked(conn, id)?;
     access::authorize(conn, ctx, cap::LEDGER_DRAFT, original.legal_entity_id)?;
+    require_legal_entity(conn, original.legal_entity_id)?;
     if original.status != Status::Posted {
         return Err(CoreError::Invalid(
             "only posted journals can be reversed".into(),
@@ -763,6 +797,7 @@ fn get_journal_unchecked(conn: &Connection, id: i64) -> CoreResult<Journal> {
                     reverses_journal_id: r.get(8)?,
                     reversed_by_journal_id: r.get(9)?,
                     lines: Vec::new(),
+                    reviews: Vec::new(),
                 })
             },
         )
@@ -785,7 +820,38 @@ fn get_journal_unchecked(conn: &Connection, id: i64) -> CoreResult<Journal> {
             })
         })?
         .collect::<Result<_, _>>()?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT reviewer, decision, note, at_ns FROM journal_review
+         WHERE journal_id = ?1 ORDER BY id",
+    )?;
+    j.reviews = stmt
+        .query_map([id], |r| {
+            Ok(Review {
+                reviewer: r.get(0)?,
+                decision: r.get(1)?,
+                note: r.get(2)?,
+                at_ns: r.get::<_, i64>(3)? as u64,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
     Ok(j)
+}
+
+/// Gives a chart to companies that don't have one yet: those created before
+/// the ledger existed (upgrade from schema 3). Runs inside the migration.
+pub fn seed_missing_charts(conn: &Connection, ctx: &Ctx) -> CoreResult<usize> {
+    let ids: Vec<i64> = conn
+        .prepare(
+            "SELECT id FROM node WHERE kind = 'legal_entity'
+               AND NOT EXISTS (SELECT 1 FROM account WHERE legal_entity_id = node.id)
+             ORDER BY id",
+        )?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in &ids {
+        seed_chart(conn, ctx, *id)?;
+    }
+    Ok(ids.len())
 }
 
 /// One journal with its lines.
@@ -824,13 +890,17 @@ pub fn list_journals(
         )?
         .collect::<Result<_, _>>()?;
     let mut page = Vec::new();
-    let mut lines = 0;
+    let (mut lines, mut bytes) = (0, 0);
     for id in ids {
         let j = get_journal_unchecked(conn, id)?;
-        if !page.is_empty() && lines + j.lines.len() > MAX_PAGE_LINES {
+        let size = reply_bytes(&j);
+        if !page.is_empty()
+            && (lines + j.lines.len() > MAX_PAGE_LINES || bytes + size > MAX_PAGE_BYTES)
+        {
             break;
         }
         lines += j.lines.len();
+        bytes += size;
         page.push(j);
     }
     Ok(page)
@@ -1334,5 +1404,136 @@ mod tests {
         )
         .unwrap();
         assert_eq!(next.len(), 2, "the rest come on the next page");
+    }
+
+    #[test]
+    fn posted_journals_take_no_new_or_moved_lines() {
+        let s = sample();
+        let posted = create_journal(&s.conn, &ctx(ACCOUNTANT), &supplies(&s, 1_000)).unwrap();
+        approve_journal(&s.conn, &ctx(CONTROLLER), posted, "ok").unwrap();
+        let draft = {
+            let mut j = supplies(&s, 2_000);
+            j.submit = false;
+            create_journal(&s.conn, &ctx(ACCOUNTANT), &j).unwrap()
+        };
+        let a = acct(&s, s.company_a, "6200");
+        assert!(s
+            .conn
+            .execute(
+                "INSERT INTO journal_line (journal_id, account_id, unit_id, debit_cents)
+                 VALUES (?1, ?2, ?3, 5)",
+                (posted, a, s.location_1),
+            )
+            .is_err());
+        assert!(s
+            .conn
+            .execute(
+                "UPDATE journal_line SET journal_id = ?1 WHERE journal_id = ?2",
+                (posted, draft),
+            )
+            .is_err());
+    }
+
+    #[test]
+    fn archived_companies_keep_history_but_take_no_new_entries() {
+        let s = sample();
+        let id = create_journal(&s.conn, &ctx(ACCOUNTANT), &supplies(&s, 1_000)).unwrap();
+        crate::org::set_archived(&s.conn, &ctx(ADMIN), s.company_a, true).unwrap();
+        assert!(matches!(
+            create_journal(&s.conn, &ctx(ACCOUNTANT), &supplies(&s, 1_000)),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            approve_journal(&s.conn, &ctx(CONTROLLER), id, "ok"),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(get_journal(&s.conn, &ctx(ACCOUNTANT), id).is_ok());
+        assert!(list_accounts(&s.conn, &ctx(ACCOUNTANT), s.company_a).is_ok());
+    }
+
+    #[test]
+    fn long_memos_are_refused_and_pages_stay_small() {
+        let s = sample();
+        let mut j = supplies(&s, 1_000);
+        j.lines[0].memo = "x".repeat(MAX_LINE_MEMO + 1);
+        assert!(matches!(
+            create_journal(&s.conn, &ctx(ACCOUNTANT), &j),
+            Err(CoreError::Invalid(_))
+        ));
+        // Journals full of the longest memos (4-byte characters) still page
+        // under the byte budget.
+        let a = |code| acct(&s, s.company_a, code);
+        let memo = "\u{1F4B0}".repeat(MAX_LINE_MEMO);
+        let fat = JournalInput {
+            legal_entity_id: s.company_a,
+            entry_date: "2026-11-15".into(),
+            memo: "\u{1F4B0}".repeat(500),
+            lines: (0..MAX_LINES)
+                .map(|i| LineInput {
+                    memo: memo.clone(),
+                    ..if i % 2 == 0 {
+                        line(a("6200"), s.location_1, 100, 0)
+                    } else {
+                        line(a("1000"), s.location_1, 0, 100)
+                    }
+                })
+                .collect(),
+            submit: false,
+        };
+        for _ in 0..4 {
+            create_journal(&s.conn, &ctx(ACCOUNTANT), &fat).unwrap();
+        }
+        let page = list_journals(&s.conn, &ctx(ACCOUNTANT), s.company_a, None, None, 50).unwrap();
+        let bytes: usize = page.iter().map(reply_bytes).sum();
+        assert!(!page.is_empty() && bytes <= MAX_PAGE_BYTES, "{bytes}");
+        assert!(page.len() < 4);
+    }
+
+    #[test]
+    fn a_rejection_note_reaches_the_maker() {
+        let s = sample();
+        let id = create_journal(&s.conn, &ctx(ACCOUNTANT), &supplies(&s, 1_000)).unwrap();
+        reject_journal(&s.conn, &ctx(CONTROLLER), id, "Wrong location").unwrap();
+        let j = get_journal(&s.conn, &ctx(ACCOUNTANT), id).unwrap();
+        assert_eq!(j.status, Status::Rejected);
+        assert_eq!(j.reviews.len(), 1);
+        assert_eq!(j.reviews[0].decision, "rejected");
+        assert_eq!(j.reviews[0].note, "Wrong location");
+    }
+
+    #[test]
+    fn upgrading_from_schema_three_gives_existing_companies_a_chart() {
+        use crate::migrate;
+        // A schema-3 database with a company, built by applying only 1 to 3.
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        for (v, sql) in &migrate::MIGRATIONS[..3] {
+            conn.execute_batch(sql).unwrap();
+            migrate::current(&conn).unwrap();
+            conn.execute(
+                "INSERT INTO schema_migration (version, applied_at_ns) VALUES (?1, 0)",
+                [v],
+            )
+            .unwrap();
+        }
+        let sys = Ctx::system(NOW);
+        access::bootstrap_owner(&conn, &sys, OWNER, "Org", "America/Chicago").unwrap();
+        conn.execute(
+            "INSERT INTO node (parent_id, kind, name, time_zone, status, created_at_ns, updated_at_ns)
+             SELECT id, 'legal_entity', 'Old Co', 'America/Chicago', 'active', 0, 0 FROM node
+             WHERE parent_id IS NULL",
+            [],
+        )
+        .unwrap();
+        let old_co = conn.last_insert_rowid();
+        migrate::run(&mut conn, &sys).unwrap();
+        let n: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM account WHERE legal_entity_id = ?1",
+                [old_co],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(n as usize, crate::chart::US_SMALL_BUSINESS.len());
     }
 }

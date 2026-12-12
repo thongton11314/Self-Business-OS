@@ -452,6 +452,24 @@ pub struct JournalView {
     pub reverses_journal_id: Option<u64>,
     pub reversed_by_journal_id: Option<u64>,
     pub lines: Vec<JournalLine>,
+    /// Approvals, escalations and send-backs with their notes, oldest first.
+    pub reviews: Vec<JournalReview>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReviewDecision {
+    Approved,
+    Escalated,
+    /// Sent back to the maker; the note says why.
+    Rejected,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JournalReview {
+    pub reviewer: Principal,
+    pub decision: ReviewDecision,
+    pub note: String,
+    pub at_ns: u64,
 }
 
 impl From<bos_core::ledger::Journal> for JournalView {
@@ -467,6 +485,20 @@ impl From<bos_core::ledger::Journal> for JournalView {
             created_by: Principal::from_text(&j.created_by).unwrap_or(Principal::anonymous()),
             reverses_journal_id: j.reverses_journal_id.map(|v| v as u64),
             reversed_by_journal_id: j.reversed_by_journal_id.map(|v| v as u64),
+            reviews: j
+                .reviews
+                .into_iter()
+                .map(|r| JournalReview {
+                    reviewer: Principal::from_text(&r.reviewer).unwrap_or(Principal::anonymous()),
+                    decision: match r.decision.as_str() {
+                        "approved" => ReviewDecision::Approved,
+                        "escalated" => ReviewDecision::Escalated,
+                        _ => ReviewDecision::Rejected,
+                    },
+                    note: r.note,
+                    at_ns: r.at_ns,
+                })
+                .collect(),
             lines: j
                 .lines
                 .into_iter()
