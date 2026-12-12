@@ -86,6 +86,11 @@ pub mod cap {
         key: "period.signoff",
         kind: Review,
     };
+    /// Reopen a hard-closed month (owner only, 24-hour wait; #95).
+    pub const PERIOD_REOPEN: Cap = Cap {
+        key: "period.reopen",
+        kind: Review,
+    };
     /// Approval limits per company (owner only, design doc "Suggested approval limits").
     pub const LIMITS_MANAGE: Cap = Cap {
         key: "limits.manage",
@@ -135,6 +140,7 @@ pub mod cap {
         LEDGER_APPROVE,
         PERIOD_CLOSE,
         PERIOD_SIGNOFF,
+        PERIOD_REOPEN,
         LIMITS_MANAGE,
         SELF_SERVICE,
         INTEGRATIONS_MANAGE,

@@ -10,12 +10,12 @@ use crate::fixture::{ctx, give, sample, OWNER};
 
 /// role | target | allowed capabilities ("-" for none).
 const EXPECTED: &str = "
-owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff limits.manage self.service integrations.manage owner.alerts finance.plan bank.read bank.operate
+owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen limits.manage self.service integrations.manage owner.alerts finance.plan bank.read bank.operate
 owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan
 owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan
-owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff bank.read
-owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff bank.read
-owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff bank.read
+owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen bank.read
+owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen bank.read
+owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen bank.read
 admin      | root | org.read org.tax_id.read org.manage access.read access.grant integrations.manage
 admin      | A    | org.read org.tax_id.read org.manage access.read access.grant integrations.manage
 admin      | L1   | org.read org.tax_id.read org.manage access.read access.grant integrations.manage

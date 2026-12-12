@@ -26,6 +26,7 @@ pub mod loans;
 pub mod migrate;
 pub mod org;
 pub mod past_years;
+pub mod period;
 pub mod setup;
 pub mod sync;
 

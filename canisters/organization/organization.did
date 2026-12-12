@@ -132,6 +132,23 @@ type CatalogsView = record {
   programs : vec ProgramView;
   job_titles : vec JobTitleView;
 };
+type CloseCheckState = variant {
+  Done;
+  // Doesn't apply this month; the note says why.
+  NotNeeded;
+};
+// One line of a month's close checklist: an office or location and an item.
+type CloseCheckView = record {
+  by : opt principal;
+  at_ns : opt nat64;
+  item : CloseItem;
+  note : text;
+  unit_name : text;
+  // Absent until someone ticks it.
+  state : opt CloseCheckState;
+  unit_id : nat64;
+};
+type CloseItem = variant { DocumentsApproved; DrawersClosed; BankReconciled };
 // What you paste into an Integrations card. The key is stored and never shown again.
 type ConnectIntegration = record {
   key : text;
@@ -378,6 +395,14 @@ type NewLegalEntity = record {
   fiscal_year_start_month : nat8;
   entity_type : EntityTypeKey;
 };
+// A company's opening balances: one balanced journal, dated the day before the
+// books start.
+type NewOpeningBalances = record {
+  legal_entity_id : nat64;
+  lines : vec JournalLine;
+  // YYYY-MM-DD.
+  as_of_date : text;
+};
 type NewUnit = record {
   legal_entity_id : nat64;
   time_zone : text;
@@ -456,6 +481,28 @@ type PastYearsSummary = record {
   years : vec PastYearTotals;
 };
 type PayTypeKey = variant { Hourly; Salary };
+type PeriodStatus = variant {
+  Open;
+  // Only the accountant's manual entries go in.
+  SoftClosed;
+  // Nothing posts; the owner can reopen it (24-hour wait).
+  HardClosed;
+};
+// One month on the Periods screen.
+type PeriodView = record {
+  status : PeriodStatus;
+  // The latest reopen requests, newest first.
+  reopens : vec ReopenView;
+  // YYYYMM.
+  period : nat32;
+  checks_done : nat32;
+  hard_closed_by : opt principal;
+  soft_closed_by : opt principal;
+  hard_closed_at_ns : opt nat64;
+  checks_total : nat32;
+  // Journals in this month waiting for approval (they block the soft close).
+  waiting_journals : nat32;
+};
 type ProgramKindKey = variant {
   Campaign;
   Promotion;
@@ -484,30 +531,50 @@ type RedeemInvite = record {
   code : text;
   organization_name : text;
 };
+type ReopenStatus = variant {
+  // Takes effect at `effective_at_ns`, 24 hours after approval.
+  Approved;
+  Declined;
+  // Waiting for the owner.
+  Requested;
+  Cancelled;
+};
+type ReopenView = record {
+  id : nat64;
+  status : ReopenStatus;
+  period : nat32;
+  requested_by : principal;
+  effective_at_ns : opt nat64;
+  requested_at_ns : nat64;
+  decided_by : opt principal;
+  reason : text;
+};
 type Result = variant { Ok : InviteIssued; Err : ApiError };
 type Result_1 = variant { Ok : Approval; Err : ApiError };
-type Result_10 = variant { Ok : vec BankAccountView; Err : ApiError };
-type Result_11 = variant { Ok : vec BankLineView; Err : ApiError };
-type Result_12 = variant { Ok : CatalogsView; Err : ApiError };
-type Result_13 = variant { Ok : vec GrantView; Err : ApiError };
-type Result_14 = variant { Ok : IntegrationsView; Err : ApiError };
-type Result_15 = variant { Ok : vec InviteView; Err : ApiError };
-type Result_16 = variant { Ok : vec JournalView; Err : ApiError };
-type Result_17 = variant { Ok : vec LoanView; Err : ApiError };
-type Result_18 = variant { Ok : vec NodeView; Err : ApiError };
-type Result_19 = variant { Ok : PastYearsSummary; Err : ApiError };
+type Result_10 = variant { Ok : vec ApprovalLimitView; Err : ApiError };
+type Result_11 = variant { Ok : vec BankAccountView; Err : ApiError };
+type Result_12 = variant { Ok : vec BankLineView; Err : ApiError };
+type Result_13 = variant { Ok : CatalogsView; Err : ApiError };
+type Result_14 = variant { Ok : vec GrantView; Err : ApiError };
+type Result_15 = variant { Ok : IntegrationsView; Err : ApiError };
+type Result_16 = variant { Ok : vec InviteView; Err : ApiError };
+type Result_17 = variant { Ok : vec JournalView; Err : ApiError };
+type Result_18 = variant { Ok : vec LoanView; Err : ApiError };
+type Result_19 = variant { Ok : vec NodeView; Err : ApiError };
 type Result_2 = variant { Ok; Err : ApiError };
-type Result_20 = variant { Ok : JoinedTeam; Err : ApiError };
-type Result_21 = variant { Ok : vec SetupStepView; Err : ApiError };
-type Result_22 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_23 = variant { Ok : Me; Err : ApiError };
+type Result_20 = variant { Ok : vec PeriodView; Err : ApiError };
+type Result_21 = variant { Ok : PastYearsSummary; Err : ApiError };
+type Result_22 = variant { Ok : JoinedTeam; Err : ApiError };
+type Result_23 = variant { Ok : vec SetupStepView; Err : ApiError };
+type Result_24 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_25 = variant { Ok : Me; Err : ApiError };
 type Result_3 = variant { Ok : nat64; Err : ApiError };
-type Result_4 = variant { Ok : IntegrationCard; Err : ApiError };
-type Result_5 = variant { Ok : OwnerInvite; Err : ApiError };
-type Result_6 = variant { Ok : JournalView; Err : ApiError };
-type Result_7 = variant { Ok : BankImportProgress; Err : ApiError };
-type Result_8 = variant { Ok : vec AccountView; Err : ApiError };
-type Result_9 = variant { Ok : vec ApprovalLimitView; Err : ApiError };
+type Result_4 = variant { Ok : vec CloseCheckView; Err : ApiError };
+type Result_5 = variant { Ok : IntegrationCard; Err : ApiError };
+type Result_6 = variant { Ok : OwnerInvite; Err : ApiError };
+type Result_7 = variant { Ok : JournalView; Err : ApiError };
+type Result_8 = variant { Ok : BankImportProgress; Err : ApiError };
+type Result_9 = variant { Ok : vec AccountView; Err : ApiError };
 type ReviewDecision = variant {
   Approved;
   // Sent back to the maker; the note says why.
@@ -542,6 +609,17 @@ type SetApprovalLimit = record {
   role : RoleKey;
   // None for no limit.
   limit_cents : opt nat64;
+};
+// Ticks or clears one checklist item.
+type SetCloseCheck = record {
+  legal_entity_id : nat64;
+  // YYYYMM.
+  period : nat32;
+  item : CloseItem;
+  note : text;
+  // Absent clears the tick.
+  state : opt CloseCheckState;
+  unit_id : nat64;
 };
 type SetupChange = variant { Skip; Reopen; MarkDone };
 type SetupStatus = variant { Skipped; Done; NotStarted };
@@ -611,11 +689,15 @@ service : () -> {
   // Makes `owner` the owner of this organization and creates it. Controllers only,
   // and only while the organization has no owner (first-time setup).
   bootstrap_owner : (BootstrapRequest) -> (Result_3);
+  // Cancels a reopen before it takes effect.
+  cancel_period_reopen : (nat64) -> (Result_2);
   // Skips a guided setup step, marks it done by hand, or reopens it.
   change_setup_step : (SetupStepKey, SetupChange) -> (Result_2);
+  // A month's close checklist: each office and location, each item.
+  close_checklist : (nat64, nat32) -> (Result_4) query;
   // Saves a service's key (replacing an earlier one). The key is never shown
   // again; the owner is emailed. Owner and admins.
-  connect_integration : (ConnectIntegration) -> (Result_4);
+  connect_integration : (ConnectIntegration) -> (Result_5);
   // Adds an account to a company's chart.
   create_account : (NewAccount) -> (Result_3);
   // Invites someone with a role at a place, by email link or QR code. You can only
@@ -627,64 +709,76 @@ service : () -> {
   create_legal_entity : (NewLegalEntity) -> (Result_3);
   // Creates a one-time owner invite, valid for 24 hours; an earlier unused one stops
   // working. Controllers only, and only while the organization has no owner.
-  create_owner_invite : () -> (Result_5);
+  create_owner_invite : () -> (Result_6);
   // Adds a location, head office or holding office to a company.
   create_unit : (NewUnit) -> (Result_3);
+  // The owner approves or declines a reopen request.
+  decide_period_reopen : (nat64, bool) -> (Result_2);
   // Removes a connection and its key (also cancels one still waiting its 24
   // hours). The owner is emailed. Owner and admins.
   disconnect_integration : (text) -> (Result_2);
+  // Enters a company's opening balances as one balanced journal for approval.
+  enter_opening_balances : (NewOpeningBalances) -> (Result_3);
   // One journal with its lines.
-  get_journal : (nat64) -> (Result_6) query;
+  get_journal : (nat64) -> (Result_7) query;
   // Gives a person a role at a place, operate or oversee, with optional dates.
   grant_access : (GrantRequest) -> (Result_3);
+  // Hard closes a soft-closed month: nothing posts into it. A controller or the
+  // owner, not the person who soft closed it.
+  hard_close_period : (nat64, nat32) -> (Result_2);
   // Liveness check used by the deploy pipeline's smoke test.
   health : () -> (Health) query;
   // Stores one batch of a file import; lines already in the account are skipped.
-  import_bank_batch : (nat64, nat32, vec BankImportRow) -> (Result_7);
+  import_bank_batch : (nat64, nat32, vec BankImportRow) -> (Result_8);
   // A journal read through consensus, for approval cards: the amount shown is
   // verified (decision 0003 #13). Pass its total to approve_journal.
-  journal_for_review : (nat64) -> (Result_6);
+  journal_for_review : (nat64) -> (Result_7);
   // A company's chart of accounts.
-  list_accounts : (nat64) -> (Result_8) query;
+  list_accounts : (nat64) -> (Result_9) query;
   // A company's approval limits per role, journals and expenses.
-  list_approval_limits : (nat64) -> (Result_9) query;
+  list_approval_limits : (nat64) -> (Result_10) query;
   // A company's bank and card accounts with their saved file mapping and the
   // number of lines waiting in the inbox (accountant, controller, owner, CPA).
-  list_bank_accounts : (nat64) -> (Result_10) query;
+  list_bank_accounts : (nat64) -> (Result_11) query;
   // Bank inbox lines of a company, newest first.
-  list_bank_lines : (nat64, BankLineFilter) -> (Result_11) query;
+  list_bank_lines : (nat64, BankLineFilter) -> (Result_12) query;
   // Job titles, business lines and programs, archived ones included.
-  list_catalogs : () -> (Result_12) query;
+  list_catalogs : () -> (Result_13) query;
   // Grants in force at a place and everything under it.
-  list_grants : (nat64) -> (Result_13) query;
+  list_grants : (nat64) -> (Result_14) query;
   // The Integrations page: a card per service (never the key) and email delivery
   // facts. Owner and admins.
-  list_integrations : () -> (Result_14) query;
+  list_integrations : () -> (Result_15) query;
   // Invites at a place and everything under it, newest first.
-  list_invites : (nat64) -> (Result_15) query;
+  list_invites : (nat64) -> (Result_16) query;
   // A company's journals, newest first. Pass the last id you saw to get the next page.
   list_journals : (nat64, opt JournalStatus, opt nat64, nat32) -> (
-      Result_16,
+      Result_17,
     ) query;
   // Every loan with its dated terms (owner only).
-  list_loans : () -> (Result_17) query;
+  list_loans : () -> (Result_18) query;
   // The organization, companies and locations you can see.
-  list_nodes : () -> (Result_18) query;
+  list_nodes : () -> (Result_19) query;
   // Grants made but not started yet at a place and under it: Admin and Owner
   // grants wait 24 hours, and the owner can cancel them with revoke_access.
-  list_pending_grants : (nat64) -> (Result_13) query;
+  list_pending_grants : (nat64) -> (Result_14) query;
+  // A company's months, newest first, with their close status and checklist
+  // progress. `current_period` (YYYYMM) is always listed.
+  list_periods : (nat64, nat32) -> (Result_20) query;
   // Saved past-year months and totals per year (owner only).
-  past_years_summary : () -> (Result_19) query;
+  past_years_summary : () -> (Result_21) query;
   // Accepts an invite with its code: your sign-in gets the role and place it
   // offers. Works once; wrong codes are counted and slowed down.
-  redeem_invite : (text) -> (Result_20);
+  redeem_invite : (text) -> (Result_22);
   // Accepts an owner invite: you become the owner of a new organization.
   redeem_owner_invite : (RedeemInvite) -> (Result_3);
   // Sends a journal back to its maker with a note.
   reject_journal : (nat64, text) -> (Result_2);
   // Replaces every saved past-year month (owner only). An empty list deletes
   // them. Never posts to the books.
-  replace_past_years : (vec PastMonthRow) -> (Result_19);
+  replace_past_years : (vec PastMonthRow) -> (Result_21);
+  // Asks the owner to reopen a closed month. Approved reopens take effect 24 hours later.
+  request_period_reopen : (nat64, nat32, text) -> (Result_3);
   // Restores an archived account.
   restore_account : (nat64) -> (Result_2);
   // Restores an archived company or location.
@@ -710,27 +804,33 @@ service : () -> {
   // Changes one role's approval limit at a company (owner only). No limit_cents
   // means no limit.
   set_approval_limit : (SetApprovalLimit) -> (Result_2);
+  // Ticks or clears a close checklist item for a location. Accountant.
+  set_close_check : (SetCloseCheck) -> (Result_2);
   // Sets a loan's rate and payment from a date on (owner only).
   set_loan_terms : (nat64, LoanTermsView) -> (Result_2);
   // Sets where the owner's alerts go; the old and new addresses are both told.
   // Owner only.
   set_owner_alert_address : (text) -> (Result_2);
   // The guided setup checklist, for people who manage the organization.
-  setup_progress : () -> (Result_21) query;
+  setup_progress : () -> (Result_23) query;
+  // Soft closes a month once the checklist is done: only manual entries go in. Accountant.
+  soft_close_period : (nat64, nat32) -> (Result_2);
   // Starts a file import, or returns the unfinished import of the same file so
   // only the missing batches are sent.
-  start_bank_import : (StartBankImport) -> (Result_7);
+  start_bank_import : (StartBankImport) -> (Result_8);
   // Submits your draft journal for approval.
   submit_journal : (nat64) -> (Result_2);
   // Tests a connection with a real call (for email: a message to Resend's test
   // inbox) and shows the result on the card. Owner and admins.
-  test_integration : (text) -> (Result_4);
+  test_integration : (text) -> (Result_5);
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_22) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_24) query;
+  // Takes back a soft close. Accountant.
+  undo_soft_close : (nat64, nat32) -> (Result_2);
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_2);
   // Who you are and the access you have now.
-  whoami : () -> (Result_23) query;
+  whoami : () -> (Result_25) query;
 }

@@ -419,8 +419,10 @@ fn insert_journal(
     j: &JournalInput,
     total: i64,
     reverses: Option<i64>,
+    source: &str,
 ) -> CoreResult<i64> {
     let period = period_of(&j.entry_date)?;
+    crate::period::check_postable(conn, j.legal_entity_id, period, source, ctx.now_ns)?;
     let memo = j.memo.trim();
     if memo.chars().count() > 500 {
         return Err(CoreError::Invalid("memo is too long".into()));
@@ -432,8 +434,8 @@ fn insert_journal(
     };
     conn.execute(
         "INSERT INTO journal (legal_entity_id, entry_date, period, memo, status, total_cents,
-                              created_by, created_at_ns, reverses_journal_id)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                              created_by, created_at_ns, reverses_journal_id, source)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         (
             j.legal_entity_id,
             &j.entry_date,
@@ -444,6 +446,7 @@ fn insert_journal(
             &ctx.actor,
             ctx.now_ns as i64,
             reverses,
+            source,
         ),
     )?;
     let id = conn.last_insert_rowid();
@@ -481,10 +484,44 @@ fn insert_journal(
 
 /// Creates a journal (draft, or submitted for approval).
 pub fn create_journal(conn: &Connection, ctx: &Ctx, j: &JournalInput) -> CoreResult<i64> {
+    create_journal_with_source(conn, ctx, j, "manual")
+}
+
+/// Creates a journal from another part of the app (`source`: "opening",
+/// "bank_import", "bill" and so on; lowercase letters and underscores). The
+/// month's close status decides whether that source may post (#95).
+pub fn create_journal_with_source(
+    conn: &Connection,
+    ctx: &Ctx,
+    j: &JournalInput,
+    source: &str,
+) -> CoreResult<i64> {
     access::authorize(conn, ctx, cap::LEDGER_DRAFT, j.legal_entity_id)?;
     require_legal_entity(conn, j.legal_entity_id)?;
+    if source.is_empty()
+        || source.len() > 32
+        || !source.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+    {
+        return Err(CoreError::Invalid(format!(
+            "unknown journal source {source}"
+        )));
+    }
     let total = validate_lines(conn, j.legal_entity_id, &j.lines)?;
-    insert_journal(conn, ctx, j, total, None)
+    insert_journal(conn, ctx, j, total, None, source)
+}
+
+/// The journal's company, month and source, for the close check.
+fn period_and_source(conn: &Connection, id: i64) -> CoreResult<(i64, u32, String)> {
+    Ok(conn.query_row(
+        "SELECT legal_entity_id, period, source FROM journal WHERE id = ?1",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?)
+}
+
+fn check_period(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
+    let (entity, period, source) = period_and_source(conn, id)?;
+    crate::period::check_postable(conn, entity, period, &source, ctx.now_ns)
 }
 
 fn load_head(conn: &Connection, id: i64) -> CoreResult<(i64, Status, i64, String, Option<i64>)> {
@@ -519,6 +556,7 @@ pub fn submit_journal(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     if status != Status::Draft {
         return Err(CoreError::Invalid("only drafts can be submitted".into()));
     }
+    check_period(conn, ctx, id)?;
     conn.execute(
         "UPDATE journal SET status = 'submitted' WHERE id = ?1",
         [id],
@@ -673,6 +711,7 @@ pub fn reject_journal(conn: &Connection, ctx: &Ctx, id: i64, note: &str) -> Core
 /// Posts an approved journal: freezes it and updates running balances.
 fn post(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     let (entity, _, _, _, reverses) = load_head(conn, id)?;
+    check_period(conn, ctx, id)?;
     conn.execute(
         "UPDATE journal SET status = 'posted', posted_at_ns = ?2 WHERE id = ?1",
         (id, ctx.now_ns as i64),
@@ -776,7 +815,7 @@ pub fn reverse_journal(
         submit: true,
     };
     let total = validate_lines(conn, input.legal_entity_id, &input.lines)?;
-    insert_journal(conn, ctx, &input, total, Some(id))
+    insert_journal(conn, ctx, &input, total, Some(id), "manual")
 }
 
 fn get_journal_unchecked(conn: &Connection, id: i64) -> CoreResult<Journal> {

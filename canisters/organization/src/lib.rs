@@ -8,6 +8,7 @@ use serde::Deserialize;
 pub mod api;
 #[cfg(feature = "bench")]
 mod bench;
+pub mod books_api;
 pub mod db;
 pub mod guard;
 pub mod mailer;
@@ -16,9 +17,11 @@ pub mod outcall;
 pub mod probe;
 
 use api::*;
+use books_api::*;
 use bos_core::access::{self, GrantInput};
 use bos_core::ledger::{self, AccountInput, JournalInput};
 use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
+use bos_core::period;
 
 /// Name reported by `health`, used by smoke tests after each deploy.
 pub const CANISTER_NAME: &str = "organization";
@@ -669,6 +672,118 @@ fn trial_balance(
                 })
                 .collect(),
         )
+    })
+}
+
+/// A company's months, newest first, with their close status and checklist
+/// progress. `current_period` (YYYYMM) is always listed.
+#[ic_cdk::query]
+fn list_periods(legal_entity_id: u64, current_period: u32) -> ApiResult<Vec<PeriodView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_periods", |c, ctx| {
+        Ok(period::list_periods(c, ctx, entity, current_period)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// A month's close checklist: each office and location, each item.
+#[ic_cdk::query]
+fn close_checklist(legal_entity_id: u64, period: u32) -> ApiResult<Vec<CloseCheckView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("close_checklist", |c, ctx| {
+        Ok(period::checklist(c, ctx, entity, period)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Ticks or clears a close checklist item for a location. Accountant.
+#[ic_cdk::update]
+fn set_close_check(req: SetCloseCheck) -> ApiResult<()> {
+    let entity = id(req.legal_entity_id)?;
+    let unit = id(req.unit_id)?;
+    guard::update("set_close_check", Some(entity), |c, ctx| {
+        period::set_check(
+            c,
+            ctx,
+            entity,
+            req.period,
+            &period::CheckInput {
+                unit_id: unit,
+                item: req.item.into(),
+                state: req.state.map(Into::into),
+                note: req.note,
+            },
+        )
+    })
+}
+
+/// Soft closes a month once the checklist is done: only manual entries go in. Accountant.
+#[ic_cdk::update]
+fn soft_close_period(legal_entity_id: u64, period: u32) -> ApiResult<()> {
+    let entity = id(legal_entity_id)?;
+    guard::update("soft_close_period", Some(entity), |c, ctx| {
+        period::soft_close(c, ctx, entity, period)
+    })
+}
+
+/// Takes back a soft close. Accountant.
+#[ic_cdk::update]
+fn undo_soft_close(legal_entity_id: u64, period: u32) -> ApiResult<()> {
+    let entity = id(legal_entity_id)?;
+    guard::update("undo_soft_close", Some(entity), |c, ctx| {
+        period::undo_soft_close(c, ctx, entity, period)
+    })
+}
+
+/// Hard closes a soft-closed month: nothing posts into it. A controller or the
+/// owner, not the person who soft closed it.
+#[ic_cdk::update]
+fn hard_close_period(legal_entity_id: u64, period: u32) -> ApiResult<()> {
+    let entity = id(legal_entity_id)?;
+    guard::update("hard_close_period", Some(entity), |c, ctx| {
+        period::hard_close(c, ctx, entity, period)
+    })
+}
+
+/// Asks the owner to reopen a closed month. Approved reopens take effect 24 hours later.
+#[ic_cdk::update]
+fn request_period_reopen(legal_entity_id: u64, period: u32, reason: String) -> ApiResult<u64> {
+    let entity = id(legal_entity_id)?;
+    guard::update("request_period_reopen", Some(entity), |c, ctx| {
+        period::request_reopen(c, ctx, entity, period, &reason).map(|id| id as u64)
+    })
+}
+
+/// The owner approves or declines a reopen request.
+#[ic_cdk::update]
+fn decide_period_reopen(reopen_id: u64, approve: bool) -> ApiResult<()> {
+    let reopen = id(reopen_id)?;
+    guard::update("decide_period_reopen", None, |c, ctx| {
+        period::decide_reopen(c, ctx, reopen, approve)
+    })
+}
+
+/// Cancels a reopen before it takes effect.
+#[ic_cdk::update]
+fn cancel_period_reopen(reopen_id: u64) -> ApiResult<()> {
+    let reopen = id(reopen_id)?;
+    guard::update("cancel_period_reopen", None, |c, ctx| {
+        period::cancel_reopen(c, ctx, reopen)
+    })
+}
+
+/// Enters a company's opening balances as one balanced journal for approval.
+#[ic_cdk::update]
+fn enter_opening_balances(input: NewOpeningBalances) -> ApiResult<u64> {
+    let entity = id(input.legal_entity_id)?;
+    let date = input.as_of_date.clone();
+    let lines = input.lines()?;
+    guard::update("enter_opening_balances", Some(entity), |c, ctx| {
+        period::enter_opening_balances(c, ctx, entity, &date, lines).map(|id| id as u64)
     })
 }
 
