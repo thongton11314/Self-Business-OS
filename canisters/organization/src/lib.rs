@@ -697,6 +697,40 @@ fn rename_account(account_id: u64, name: String) -> ApiResult<()> {
     })
 }
 
+/// The places you can report on: the whole organization, companies, locations.
+#[ic_cdk::query]
+fn report_scopes() -> ApiResult<Vec<ReportScopeView>> {
+    guard::query("report_scopes", |c, ctx| {
+        Ok(bos_core::reports::scopes(c, ctx)?
+            .into_iter()
+            .map(|s| ReportScopeView {
+                scope: s.scope.into(),
+                name: s.name,
+            })
+            .collect())
+    })
+}
+
+/// A P&L, balance sheet or cash flow for a location, a company or the whole
+/// organization, from the running balances. Each line lists its accounts for
+/// drill-down.
+#[ic_cdk::query]
+fn statement(req: StatementRequest) -> ApiResult<StatementView> {
+    let scope = req.scope.to_core()?;
+    guard::query("statement", |c, ctx| {
+        bos_core::reports::statement(
+            c,
+            ctx,
+            scope,
+            req.kind(),
+            req.basis(),
+            req.from_period,
+            req.to_period,
+        )
+        .map(Into::into)
+    })
+}
+
 /// A company's months, newest first, with their close status and checklist
 /// progress. `current_period` (YYYYMM) is always listed.
 #[ic_cdk::query]

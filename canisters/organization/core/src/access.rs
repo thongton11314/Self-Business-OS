@@ -86,6 +86,12 @@ pub mod cap {
         key: "period.signoff",
         kind: Review,
     };
+    /// Statements for one place, without the ledger behind them: a location
+    /// manager's own location (#97).
+    pub const REPORTS_READ: Cap = Cap {
+        key: "reports.read",
+        kind: Read,
+    };
     /// Reopen a hard-closed month (owner only, 24-hour wait; #95).
     pub const PERIOD_REOPEN: Cap = Cap {
         key: "period.reopen",
@@ -141,6 +147,7 @@ pub mod cap {
         PERIOD_CLOSE,
         PERIOD_SIGNOFF,
         PERIOD_REOPEN,
+        REPORTS_READ,
         LIMITS_MANAGE,
         SELF_SERVICE,
         INTEGRATIONS_MANAGE,
@@ -249,7 +256,7 @@ impl Role {
                 BANK_OPERATE,
             ],
             Role::HrManager => &[ORG_READ, ACCESS_READ],
-            Role::LocationManager => &[ORG_READ, ACCESS_READ, ACCESS_GRANT],
+            Role::LocationManager => &[ORG_READ, ACCESS_READ, ACCESS_GRANT, REPORTS_READ],
             Role::Staff => &[ORG_READ, SELF_SERVICE],
             Role::Cpa => &[
                 ORG_READ,

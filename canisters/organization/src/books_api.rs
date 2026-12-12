@@ -281,3 +281,181 @@ impl From<bos_core::ledger::LedgerLine> for LedgerLineView {
         }
     }
 }
+
+use bos_core::reports as rp;
+
+/// What a report covers.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReportScopeKey {
+    /// Every company added together.
+    Organization,
+    Company(u64),
+    /// An office or location.
+    Unit(u64),
+}
+
+impl ReportScopeKey {
+    pub fn to_core(self) -> Result<rp::Scope, ApiError> {
+        Ok(match self {
+            ReportScopeKey::Organization => rp::Scope::Organization,
+            ReportScopeKey::Company(c) => rp::Scope::Company(id(c)?),
+            ReportScopeKey::Unit(u) => rp::Scope::Unit(id(u)?),
+        })
+    }
+}
+
+impl From<rp::Scope> for ReportScopeKey {
+    fn from(s: rp::Scope) -> Self {
+        match s {
+            rp::Scope::Organization => ReportScopeKey::Organization,
+            rp::Scope::Company(c) => ReportScopeKey::Company(c as u64),
+            rp::Scope::Unit(u) => ReportScopeKey::Unit(u as u64),
+        }
+    }
+}
+
+/// A place you can report on.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ReportScopeView {
+    pub scope: ReportScopeKey,
+    pub name: String,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatementKind {
+    ProfitAndLoss,
+    /// As of the end of `to_period`.
+    BalanceSheet,
+    CashFlow,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReportBasis {
+    Accrual,
+    /// P&L adjusted for receivables, payables, prepaids and deposits.
+    Cash,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatementSection {
+    Revenue,
+    Expense,
+    CashAdjustment,
+    Asset,
+    Liability,
+    Equity,
+    Operating,
+    Investing,
+    Financing,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug)]
+pub struct StatementRequest {
+    pub scope: ReportScopeKey,
+    pub kind: StatementKind,
+    pub basis: ReportBasis,
+    /// YYYYMM; ignored for the balance sheet.
+    pub from_period: u32,
+    pub to_period: u32,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct StatementLineView {
+    pub section: StatementSection,
+    /// Account code, empty for computed lines.
+    pub code: String,
+    pub name: String,
+    /// Accounts behind the number, to drill down into the general ledger.
+    pub drill: Vec<DrillRef>,
+    pub amount_cents: i64,
+}
+
+/// A company's account behind a statement number.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DrillRef {
+    pub legal_entity_id: u64,
+    pub account_id: u64,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct StatementTotal {
+    pub name: String,
+    pub amount_cents: i64,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct StatementView {
+    pub kind: StatementKind,
+    pub basis: ReportBasis,
+    pub from_period: u32,
+    pub to_period: u32,
+    pub lines: Vec<StatementLineView>,
+    pub totals: Vec<StatementTotal>,
+}
+
+impl From<rp::Statement> for StatementView {
+    fn from(s: rp::Statement) -> Self {
+        StatementView {
+            kind: match s.kind {
+                rp::Kind::ProfitAndLoss => StatementKind::ProfitAndLoss,
+                rp::Kind::BalanceSheet => StatementKind::BalanceSheet,
+                rp::Kind::CashFlow => StatementKind::CashFlow,
+            },
+            basis: match s.basis {
+                rp::Basis::Accrual => ReportBasis::Accrual,
+                rp::Basis::Cash => ReportBasis::Cash,
+            },
+            from_period: s.from_period,
+            to_period: s.to_period,
+            lines: s
+                .lines
+                .into_iter()
+                .map(|l| StatementLineView {
+                    section: match l.section {
+                        rp::Section::Revenue => StatementSection::Revenue,
+                        rp::Section::Expense => StatementSection::Expense,
+                        rp::Section::CashAdjustment => StatementSection::CashAdjustment,
+                        rp::Section::Asset => StatementSection::Asset,
+                        rp::Section::Liability => StatementSection::Liability,
+                        rp::Section::Equity => StatementSection::Equity,
+                        rp::Section::Operating => StatementSection::Operating,
+                        rp::Section::Investing => StatementSection::Investing,
+                        rp::Section::Financing => StatementSection::Financing,
+                    },
+                    code: l.code,
+                    name: l.name,
+                    drill: l
+                        .accounts
+                        .into_iter()
+                        .map(|(e, a)| DrillRef {
+                            legal_entity_id: e as u64,
+                            account_id: a as u64,
+                        })
+                        .collect(),
+                    amount_cents: l.amount_cents,
+                })
+                .collect(),
+            totals: s
+                .totals
+                .into_iter()
+                .map(|(name, amount_cents)| StatementTotal { name, amount_cents })
+                .collect(),
+        }
+    }
+}
+
+impl StatementRequest {
+    pub fn kind(&self) -> rp::Kind {
+        match self.kind {
+            StatementKind::ProfitAndLoss => rp::Kind::ProfitAndLoss,
+            StatementKind::BalanceSheet => rp::Kind::BalanceSheet,
+            StatementKind::CashFlow => rp::Kind::CashFlow,
+        }
+    }
+    pub fn basis(&self) -> rp::Basis {
+        match self.basis {
+            ReportBasis::Accrual => rp::Basis::Accrual,
+            ReportBasis::Cash => rp::Basis::Cash,
+        }
+    }
+}
