@@ -26,7 +26,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
-| Testing and CI/CD readiness check, and the list of outside accounts and keys the owner provides | this thread | Results go in this file |
+| CI test harness: PocketIC integration, upgrade and Candid compatibility tests | #36 | Harness in CI; seeded-data upgrade checks land with the first schema. Test layers and gaps: [testing.md](testing.md) |
 
 ## Blocked or open
 
@@ -39,6 +39,6 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 ## Next
 
 1. Owner creates the offline backup key (#33).
-2. Build the CI harness from the review before the first ledger PR: upgrade and Candid tests (#36), instruction benchmarks (#38).
+2. Finish the CI harness before the first ledger PR: instruction benchmarks (#38); then end-to-end tests (#51) and frontend lint and coverage (#52) with the first screens.
 3. Break each Release 1 epic into sub-issues with full metadata (see CLAUDE.md).
 4. Build Release 1 module by module; each merge lands on staging.

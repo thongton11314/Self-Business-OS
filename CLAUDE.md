@@ -8,6 +8,7 @@ Business OS is the owner's ICP + Rust back-office app. Chat history and Claude m
 2. `docs/decisions/README.md` and the records it lists: what the owner approved. Don't contradict them; propose a new record instead.
 3. `docs/design/business-os-design.md`: full design detail (snapshot of the live design doc).
 4. `docs/hosting-runbook.md` before touching hosting, release or security config.
+5. `docs/testing.md` before adding tests or changing CI: the test layers and the rules for feature PRs.
 
 ## Keep the memory current
 

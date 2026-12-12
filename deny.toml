@@ -16,6 +16,8 @@ allow = [
 ]
 confidence-threshold = 0.9
 unused-allowed-license = "allow"
+# Mozilla CA root list used by the PocketIC test client (tests only, never in canister Wasm).
+exceptions = [{ allow = ["CDLA-Permissive-2.0"], crate = "webpki-root-certs" }]
 
 [bans]
 multiple-versions = "warn"

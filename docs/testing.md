@@ -1,0 +1,45 @@
+# Testing and CI
+
+How Business OS is tested, what runs on every pull request, and what is still missing. Update this file when a test layer is added or changed.
+
+Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0019-release-1-mockups-approved.md)).
+
+## Test layers
+
+| Layer | Tool | Where | Runs in CI | State |
+| --- | --- | --- | --- | --- |
+| Rust unit tests | `cargo test` | `canisters/*/src` (`#[cfg(test)]`) | Rust job | Ready |
+| Candid file matches the code | unit test per canister | `candid_interface_matches_committed_file` | Rust job | Ready (`scripts/update-candid.sh` regenerates) |
+| Canister integration tests | PocketIC (`pocket-ic` crate) | `tests/integration` | Rust job | Ready: install and `health` for every backend canister |
+| Upgrade tests | PocketIC | `tests/integration/tests/canisters.rs` | Rust job | Ready: upgrade to itself, and from the last release once one exists (#36). Seeded-data survival lands with the first schema |
+| Candid backward compatibility | `candid_parser` | same | Rust job | Ready: each `.did` checked against `main` (on PRs) and the last release; names the broken method |
+| Instruction benchmarks, 3-year dataset | canbench or PocketIC counters | | | Missing: #38, before the first ledger PR |
+| Authorization matrix | Rust tests | | | Missing: #39, with the first guarded method |
+| Frontend unit and component tests | Vitest, Testing Library, jsdom | `frontend/src/*.test.tsx` | Frontend job | Ready |
+| Frontend lint, coverage, bundle size | ESLint, Prettier, coverage | | | Missing: #52 |
+| End-to-end browser tests, accessibility | Playwright, axe | | | Missing: #51, with the first sign-in screen |
+| Staging smoke test | `scripts/smoke-test.sh` | after each staging deploy | Deploy staging | Ready: `health` on every backend canister |
+| Security | cargo-deny, npm audit, shellcheck | | Security job | Ready |
+| Reproducible build | pinned Docker image | `scripts/reproducible-build.sh` | Reproducible build job | Runs, but not a required check yet (#43) |
+
+## Running locally
+
+```sh
+cargo test --workspace --exclude integration-tests
+cargo build --workspace --target wasm32-unknown-unknown --release --locked
+cargo test -p integration-tests --locked     # downloads the PocketIC server on first run
+(cd frontend && npm ci && npm test)
+```
+
+Optional inputs for the integration tests (CI sets them with `scripts/test-baselines.sh`): `PREVIOUS_RELEASE_WASM_DIR` (Wasm from the last release) and `CANDID_BASELINE_DIR` (folders of `.did` files to stay compatible with).
+
+## Rules for feature PRs
+
+- Every new canister method gets a unit test for its rules and an integration test through PocketIC.
+- Anything kept across upgrades gets a line in the upgrade test: seed it, upgrade, check it survived. Timers are re-armed in `post_upgrade` and the test checks that.
+- A Candid change that breaks old clients fails CI. If it is intended, the PR says why and the owner approves (CLAUDE.md, definition of done).
+- No real personal data in fixtures: generated names only.
+
+## Required checks on `main`
+
+Branch protection requires Rust, Frontend, Security and Metadata, with linear history and resolved conversations. Reproducible build and a staging-before-release gate are added by #43.
