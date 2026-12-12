@@ -409,6 +409,66 @@ fn archive_catalog_item(catalog: CatalogKey, item_id: u64, archived: bool) -> Ap
     })
 }
 
+/// Every loan with its dated terms (owner only).
+#[ic_cdk::query]
+fn list_loans() -> ApiResult<Vec<LoanView>> {
+    guard::query("list_loans", |c, ctx| {
+        Ok(bos_core::loans::list(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds a loan (no id, with its first terms) or changes its details (owner only).
+#[ic_cdk::update]
+fn save_loan(loan: LoanView) -> ApiResult<u64> {
+    let core = loan.to_core()?;
+    guard::update("save_loan", None, |c, ctx| {
+        bos_core::loans::save(c, ctx, &core).map(|id| id as u64)
+    })
+}
+
+/// Sets a loan's rate and payment from a date on (owner only).
+#[ic_cdk::update]
+fn set_loan_terms(loan_id: u64, terms: LoanTermsView) -> ApiResult<()> {
+    let loan = id(loan_id)?;
+    let t = terms.to_core();
+    guard::update("set_loan_terms", None, |c, ctx| {
+        bos_core::loans::set_terms(c, ctx, loan, &t)
+    })
+}
+
+/// Archives (paid off) or restores a loan (owner only).
+#[ic_cdk::update]
+fn archive_loan(loan_id: u64, archived: bool) -> ApiResult<()> {
+    let loan = id(loan_id)?;
+    guard::update("archive_loan", None, |c, ctx| {
+        bos_core::loans::set_archived(c, ctx, loan, archived)
+    })
+}
+
+/// Saved past-year months and totals per year (owner only).
+#[ic_cdk::query]
+fn past_years_summary() -> ApiResult<PastYearsSummary> {
+    guard::query("past_years_summary", |c, ctx| {
+        Ok(bos_core::past_years::summary(c, ctx)?.into())
+    })
+}
+
+/// Replaces every saved past-year month (owner only). An empty list deletes
+/// them. Never posts to the books.
+#[ic_cdk::update]
+fn replace_past_years(rows: Vec<PastMonthRow>) -> ApiResult<PastYearsSummary> {
+    let core = rows
+        .iter()
+        .map(PastMonthRow::to_core)
+        .collect::<Result<Vec<_>, _>>()?;
+    guard::update("replace_past_years", None, |c, ctx| {
+        Ok(bos_core::past_years::replace(c, ctx, &core)?.into())
+    })
+}
+
 /// The guided setup checklist, for people who manage the organization.
 #[ic_cdk::query]
 fn setup_progress() -> ApiResult<Vec<SetupStepView>> {

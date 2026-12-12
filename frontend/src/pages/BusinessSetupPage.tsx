@@ -1,5 +1,5 @@
 // Admin > Business setup (#74; mockup board 17): companies and their offices and
-// locations, then the catalogs. Loans and past years join this page in part 3 of #74.
+// locations, then the catalogs, then the owner's loans and past years.
 // Nothing is deleted: companies and locations are archived and can be restored.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -15,7 +15,9 @@ import {
 } from "../bindings/organization/organization";
 import { managesOrganization } from "../setup/steps";
 import { useMe, useNodes } from "../shell/data";
+import { AccessMode, RoleKey } from "../bindings/organization/organization";
 import { CatalogsSection } from "./CatalogsSection";
+import { LoansSection, PastYearsSection } from "./OwnerMoneySections";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -78,12 +80,21 @@ export function BusinessSetupPage() {
   if (nodes.isLoading) return <p>Loading…</p>;
   if (nodes.error) return <p role="alert">{nodes.error.message}</p>;
   const canEdit = managesOrganization(me.data?.grants ?? [], nodes.data ?? []);
+  // Loans and past years are the owner's alone; others never call for them.
+  const rootId = nodes.data?.find((n) => n.kind === NodeKindKey.Organization)?.id;
+  const isOwner = (me.data?.grants ?? []).some((g) => g.role === RoleKey.Owner && g.mode === AccessMode.Operate && g.node_id === rootId);
   return (
     <>
       <BusinessSetupScreen nodes={nodes.data ?? []} zones={zones.data ?? []} actions={actions} />
       <div className="mt-10 max-w-5xl">
         <CatalogsSection canEdit={canEdit} />
       </div>
+      {isOwner && (
+        <div className="mt-10 max-w-5xl space-y-10">
+          <LoansSection />
+          <PastYearsSection nodes={nodes.data ?? []} />
+        </div>
+      )}
     </>
   );
 }

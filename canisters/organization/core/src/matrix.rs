@@ -10,9 +10,9 @@ use crate::fixture::{ctx, give, sample, OWNER};
 
 /// role | target | allowed capabilities ("-" for none).
 const EXPECTED: &str = "
-owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff limits.manage self.service integrations.manage owner.alerts
-owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts
-owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts
+owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff limits.manage self.service integrations.manage owner.alerts finance.plan
+owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan
+owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan
 owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff
 owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff
 owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff
@@ -256,6 +256,19 @@ fn every_guarded_operation_denies_an_outsider() {
                     1,
                     true,
                 ),
+            ),
+            ("list_loans", crate::loans::list(&s.conn, &c).map(|_| ())),
+            (
+                "archive_loan",
+                crate::loans::set_archived(&s.conn, &c, 1, true),
+            ),
+            (
+                "past_years_summary",
+                crate::past_years::summary(&s.conn, &c).map(|_| ()),
+            ),
+            (
+                "replace_past_years",
+                crate::past_years::replace(&s.conn, &c, &[]).map(|_| ()),
             ),
             (
                 "setup_progress",
