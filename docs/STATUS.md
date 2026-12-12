@@ -15,6 +15,7 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 | 2026-12-12 | Staging live on the confidential subnet, auto-deploys from `main` | #3, #4, #5; https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io |
 | 2026-12-12 | Project management: board, labels, milestones, issue forms, metadata checks, decision records | #14 |
 | 2026-12-12 | Board automation workflow (`Project board`, uses the `GH_PROJECT_KEY` secret) | #20 |
+| 2026-12-12 | Owner insights and growth tools designed and added to the mockups (boards 13 to 17) | #23, [0013](decisions/0013-owner-insights-and-growth.md) |
 
 ## In progress
 
@@ -30,6 +31,7 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 | Offline backup key as a staging controller | Owner | Runbook step 2; staging has only the owner identity and the CI key |
 | Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend |
 | Bank choice for feeds | Owner | Open question in the design doc: which US banks |
+| Release for loans and loan-funded plans | Owner | Asked in the project thread; see [0013](decisions/0013-owner-insights-and-growth.md) |
 
 ## Next
 

@@ -1,5 +1,5 @@
 <!--
-Snapshot of the living design doc, exported 2026-12-12 (doc revision 83).
+Snapshot of the living design doc, exported 2026-12-12 (doc revision 84).
 Live doc: https://claude.ai/artifact/RZhUdcj9AdoHucz92G2pNa
 Mockups:  https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd
 The three diagrams in the live doc are not included here. The live doc wins if
@@ -502,6 +502,39 @@ Dashboards are made of widgets. An admin picks widgets from a library, arranges 
 
 Widgets read from a daily metrics table that canister timers refresh after each posting batch, on top of the running balances. That keeps every dashboard load to a few small queries, well inside ICP's per-call limits, even with 100+ staff and years of history.
 
+## Insights and growth tools (approved 2026-12-12)
+
+The owner asked how Business OS shows performance, ROI, history over 1 to 3 years, run-rate simulation, new job titles, new business lines, programs such as promotions, loyal customers, and growth funded by loans. The answers below were approved on 2026-12-12 ([decision 0013](../decisions/0013-owner-insights-and-growth.md)). Home stays simple; everything deeper lives under one **Insights** tab.
+
+### Data model additions
+
+- **Two tags on every transaction line:** business line and program, beside the company and location already there. They fill in automatically: from the client's usual business line, and from any program whose dates and scope match. Staff see no extra field unless the admin turns it on. Running balances and daily metrics roll up by both tags.
+- **Catalogs the admin manages** (Admin, Business setup), archived and never deleted:
+
+| Catalog | Fields |
+| --- | --- |
+| Job titles | Name, pay band, hourly or salary, billable, default bill rate, default cost rate, default app role. A title is what someone is called and paid; the app role is what they can do. |
+| Business lines | Name, start date, manager, target margin, status (active or planned), and planning settings: growth per year and margin, which start from the last 12 months of actuals and can be overridden |
+| Programs | Name, type (promotion, campaign, launch, new location, hiring push, loyalty), dates, budget, scope, owner |
+| Loans | Lender, balance, rate (fixed or variable, with dated changes), payment, end date, what it pays for. Repayments split into interest and principal in the books automatically. Business OS never makes payments. Release: pending the owner's answer. |
+| Past years | Monthly P&L totals per location for up to 3 years before go-live, uploaded from a template. Used for charts only, never posted to the books (amends [0004](../decisions/0004-functionality-and-releases.md)'s "no data importer" for summaries only). |
+
+### Insights tab
+
+| Screen | What it shows | Release |
+| --- | --- | --- |
+| Trends | 1, 2 or 3 years of monthly revenue, profit and margin; the same months a year earlier as a faint line; year-over-year table (revenue, profit, margin, labor share, clients, staff); growth split by location, business line or title; imported months shaded | 1 |
+| Run rate and what-if | Run rate (last 3 months × 4), trailing 12 months, profit run rate, cash and loans owed. What-if levers: hire by title, change prices, open a location, run a promotion, lose a client, launch a business line paid for with cash, a loan or a mix (amount, rate, term). Cash and profit for 36 months against the current pace, lowest cash against the floor, interest paid, loan still owed, and the month the line pays for itself. Scenarios are saved and compared, and never change the books. Existing loans and each line's planning settings are always included. | Run-rate figures 1; what-if 2 |
+| Programs and ROI | Invested, returned, ROI and payback for each location, business line and program, with a cumulative chart. Promotions show new clients won, discounts given and clients kept after the promotion ends. | Locations and lines 1; programs and promotions 2 |
+| Clients and loyalty | Client since, lifetime revenue, last 12 months, trend, and an at-risk flag (revenue down 25% or payments slower). Clients kept and revenue kept year over year. Retention by joining year. Loyalty tiers (for example Gold and Silver, with automatic invoice discounts) and referral credits, off until the owner turns them on; their cost shows as a program. | Measures 1; retention by year and tiers 2 |
+
+### Changes to existing screens
+
+- Owner home (phone and desktop): an annual run-rate figure; "same month last year" in the Compare menu; a Location or Business line switch on profit.
+- Dashboard builder: new widgets for run rate, year over year, profit by business line, client loyalty, ROI by program and what-if.
+- Create invoice: business line shown, taken from the client. Promotion discount lines are added automatically (Release 2).
+- Cash outlook: the 13-week outlook shown in the mockups is the Release 1 widget (the earlier 30-day wording is replaced).
+
 ## Locations map and interactivity (proposed)
 
 The owner sees every location on a live US map, and every chart and pin can be clicked to dig deeper. Prices below were checked on 2026-12-11.
@@ -567,6 +600,7 @@ The mockups are on the [Business OS mockups](https://claude.ai/artifact/1GyHynMz
 - **Name:** Business OS, with a simple B logo, a teal accent and the Inter typeface. The style is calm and data-dense, inspired by Stripe, but the visual identity is our own.
 - **Light and dark mode:** both, with a switch on every screen and in Profile.
 - **Screens:** owner home (phone and desktop), approvals, location drill-down, locations map with Add location, staff clock-in and expense, guided setup, Monday digest, dashboard builder, create invoice, CPA view, new-hire onboarding, and staff profile.
+- **Insights screens (added 2026-12-12):** trends, run rate and what-if with loans, programs and ROI, clients and loyalty, and Business setup (boards 13 to 17). See "Insights and growth tools".
 - **Map colors:** pins are colored by profit margin against target by default, and the admin can change the metric.
 - **Staff app:** hours and expenses in Release 1. Pay stubs from Gusto in Release 2.
 - **Digest:** the admin sets the schedule and channel. Nothing is hard-coded.
