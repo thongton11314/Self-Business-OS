@@ -14,7 +14,7 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates git jq libdbus-1-3 libssl3 \
+ && apt-get install -y --no-install-recommends ca-certificates curl git jq libdbus-1-3 libssl3 \
  && rm -rf /var/lib/apt/lists/*
 
 ARG ICP_CLI_VERSION=1.10.0
@@ -31,3 +31,11 @@ WORKDIR /build
 # Install the pinned toolchain from rust-toolchain.toml into the image.
 COPY rust-toolchain.toml /build/rust-toolchain.toml
 RUN rustup show active-toolchain || rustup toolchain install
+
+# SQLite for the organization canister: pinned WASI SDK (checksum-verified) and wasi2ic.
+COPY scripts/install-wasi-sdk.sh /tmp/install-wasi-sdk.sh
+RUN /tmp/install-wasi-sdk.sh /opt/wasi-sdk && rm /tmp/install-wasi-sdk.sh
+ARG WASI2IC_VERSION=0.2.16
+RUN cargo install wasi2ic --version "${WASI2IC_VERSION}" --locked \
+ && rm -rf "$CARGO_HOME/registry" "$CARGO_HOME/git"
+ENV WASI_SDK_PATH=/opt/wasi-sdk

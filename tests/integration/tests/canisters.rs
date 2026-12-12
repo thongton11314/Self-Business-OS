@@ -32,6 +32,41 @@ fn every_canister_upgrades_to_itself() {
     }
 }
 
+#[derive(candid::CandidType, serde::Deserialize, Debug)]
+struct Storage {
+    sqlite: String,
+    upgrades: u64,
+}
+
+#[derive(candid::CandidType, serde::Deserialize, Debug)]
+struct OrganizationHealth {
+    storage: Option<Storage>,
+}
+
+fn organization_storage(pic: &pocket_ic::PocketIc, id: candid::Principal) -> Storage {
+    let h: OrganizationHealth = candid::decode_one(&health_raw(pic, id)).expect("decode health");
+    h.storage.expect("organization reports its SQLite storage")
+}
+
+/// The organization canister keeps its SQLite database in stable memory, so the
+/// database (here, its upgrade counter) must survive every upgrade.
+#[test]
+fn organization_database_survives_upgrades() {
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let before = organization_storage(&pic, id);
+    assert!(
+        before.sqlite.starts_with('3'),
+        "SQLite linked: {}",
+        before.sqlite
+    );
+    assert_eq!(before.upgrades, 0);
+    upgrade(&pic, controller, id, built_wasm("organization"));
+    upgrade(&pic, controller, id, built_wasm("organization"));
+    assert_eq!(organization_storage(&pic, id).upgrades, 2);
+}
+
 /// Installs the Wasm from the last GitHub release, then upgrades to this build.
 #[test]
 fn every_canister_upgrades_from_the_last_release() {

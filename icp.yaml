@@ -19,13 +19,20 @@ canisters:
   # Template for per-organization canisters. In production the Directory canister
   # will create one of these per organization from this Wasm; the instance listed
   # here is the first organization (yours) and the test copy in staging.
+  #
+  # It embeds SQLite, so it builds for wasm32-wasip1 with the pinned WASI SDK and
+  # wasi2ic (scripts/build-organization.sh) instead of the Rust recipe. The steps
+  # after the build match what the recipe does for the other canisters.
   - name: organization
-    recipe:
-      type: "@dfinity/rust@v3.4.0"
-      configuration:
-        candid: canisters/organization/organization.did
-        locked: true
-        shrink: true
+    build:
+      steps:
+        - type: script
+          commands:
+            - scripts/build-organization.sh "$ICP_WASM_OUTPUT_PATH"
+            - ic-wasm "$ICP_WASM_OUTPUT_PATH" -o "$ICP_WASM_OUTPUT_PATH" metadata "cargo:version" -d "$(cargo --version)" --keep-name-section
+            - ic-wasm "$ICP_WASM_OUTPUT_PATH" -o "$ICP_WASM_OUTPUT_PATH" metadata "template:type" -d "rust" --keep-name-section
+            - ic-wasm "$ICP_WASM_OUTPUT_PATH" -o "$ICP_WASM_OUTPUT_PATH" metadata "candid:service" -f canisters/organization/organization.did -v public --keep-name-section
+            - ic-wasm "$ICP_WASM_OUTPUT_PATH" -o "$ICP_WASM_OUTPUT_PATH" shrink --keep-name-section
 
   - name: files
     recipe:

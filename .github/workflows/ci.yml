@@ -30,7 +30,13 @@ jobs:
       - name: Unit tests (includes Candid interface check)
         run: cargo test --workspace --exclude integration-tests --locked
       - name: Build canister Wasm
-        run: cargo build --workspace --target wasm32-unknown-unknown --release --locked
+        run: cargo build --workspace --exclude organization --exclude integration-tests --target wasm32-unknown-unknown --release --locked
+      - name: Install WASI SDK and wasi2ic (SQLite in the organization canister)
+        run: |
+          sudo scripts/install-wasi-sdk.sh /opt/wasi-sdk
+          cargo install wasi2ic --version 0.2.16 --locked
+      - name: Build organization canister Wasm (SQLite, wasm32-wasip1 plus wasi2ic)
+        run: scripts/build-organization.sh
       - name: Baselines for upgrade and Candid compatibility
         env:
           GH_TOKEN: ${{ github.token }}

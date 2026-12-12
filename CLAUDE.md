@@ -64,7 +64,7 @@ Use `gh api repos/thongton11314/Self-Business-OS/issues`. Every issue needs:
 | `type:` label | Exactly one: `feature`, `bug`, `chore`, `docs`, `security`, `spike` |
 | `area:` label | At least one: `directory`, `organization`, `files`, `frontend`, `infra`, `i18n` (not needed for `epic` issues). `needs-owner` decision issues skip these field rules. |
 | Milestone | The release it ships in: `M1 Mockups approved`, `Release 1`, `Release 2 Payroll`, `Release 3 Vietnamese UI` |
-| Parent | Add it as a sub-issue of its product-area epic: Books #8, Expenses #9, Time #10, Documents #11, Payroll #12, Vietnamese UI #13 (`POST .../issues/{epic}/sub_issues` with `sub_issue_id`) |
+| Parent | Add it as a sub-issue of its product-area epic: Books #8, Expenses #9, Time #10, Documents #11, Payroll #12, Vietnamese UI #13, Production readiness #31, Platform #56, Organization and access #57, People #58, Bills and invoices #59, Bank #60, Sales and customers #61, Reports and insights #62, Home and tasks #63, AI assistant #64 (order: `docs/release-1-plan.md`) (`POST .../issues/{epic}/sub_issues` with `sub_issue_id`) |
 | Body | The Task form's sections (definition of ready above): goal, scope, Given/When/Then criteria, design reference, data and permissions, edge cases, security, dependencies, test plan, open questions |
 | Dependencies | If it waits on another issue, add it with `POST .../issues/{n}/dependencies/blocked_by` |
 

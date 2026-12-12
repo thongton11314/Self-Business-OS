@@ -1,5 +1,11 @@
-type Health = record { version : text; canister : text };
-service : {
+type Health = record { storage : opt Storage; version : text; canister : text };
+type Storage = record {
+  // SQLite library version, proving the database engine is linked in.
+  sqlite : text;
+  // Upgrades this database has survived.
+  upgrades : nat64;
+};
+service : () -> {
   // Liveness check used by the deploy pipeline's smoke test.
   health : () -> (Health) query;
 }

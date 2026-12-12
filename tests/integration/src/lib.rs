@@ -4,7 +4,8 @@
 //! Wasm first, then run them:
 //!
 //! ```sh
-//! cargo build --workspace --target wasm32-unknown-unknown --release --locked
+//! cargo build --workspace --exclude organization --target wasm32-unknown-unknown --release --locked
+//! scripts/build-organization.sh     # SQLite canister: wasm32-wasip1 plus wasi2ic
 //! cargo test -p integration-tests --locked
 //! ```
 //!
@@ -46,6 +47,10 @@ pub fn built_wasm_path(name: &str) -> PathBuf {
     let target = std::env::var_os("CARGO_TARGET_DIR")
         .map(|d| repo_root().join(d))
         .unwrap_or_else(|| repo_root().join("target"));
+    if name == "organization" {
+        // Built by scripts/build-organization.sh (SQLite needs wasm32-wasip1 and wasi2ic).
+        return target.join("wasm32-wasip1/release/organization_ic.wasm");
+    }
     target
         .join("wasm32-unknown-unknown/release")
         .join(format!("{name}.wasm"))
@@ -57,7 +62,8 @@ pub fn built_wasm(name: &str) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|e| {
         panic!(
             "cannot read {} ({e}). Build the Wasm first: \
-             cargo build --workspace --target wasm32-unknown-unknown --release --locked",
+             cargo build --workspace --exclude organization --target wasm32-unknown-unknown --release --locked \
+             && scripts/build-organization.sh",
             path.display()
         )
     })
@@ -83,6 +89,13 @@ pub fn install(pic: &PocketIc, controller: Principal, wasm: Vec<u8>) -> Principa
 
 /// Upgrades `id` to `wasm`, keeping stable memory.
 pub fn upgrade(pic: &PocketIc, controller: Principal, id: Principal, wasm: Vec<u8>) {
+    // ICP rate-limits install_code per canister and refills the allowance each round.
+    // Real deploys are minutes apart; here, run a few rounds so back-to-back upgrades
+    // of the SQLite canister (a heavier install) are not refused.
+    pic.advance_time(std::time::Duration::from_secs(600));
+    for _ in 0..5 {
+        pic.tick();
+    }
     pic.upgrade_canister(id, wasm, encode_args(()).unwrap(), Some(controller))
         .unwrap_or_else(|e| panic!("upgrade of {id} failed: {e:?}"));
 }
@@ -98,6 +111,17 @@ pub fn health(pic: &PocketIc, id: Principal) -> Health {
         )
         .unwrap_or_else(|e| panic!("health query on {id} failed: {e:?}"));
     decode_one(&bytes).expect("decode Health")
+}
+
+/// Calls `health` and returns the raw Candid reply, for canister-specific fields.
+pub fn health_raw(pic: &PocketIc, id: Principal) -> Vec<u8> {
+    pic.query_call(
+        id,
+        Principal::anonymous(),
+        "health",
+        encode_args(()).unwrap(),
+    )
+    .unwrap_or_else(|e| panic!("health query on {id} failed: {e:?}"))
 }
 
 /// A stable, made-up controller principal for tests.
