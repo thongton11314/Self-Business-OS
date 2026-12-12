@@ -381,6 +381,8 @@ fn check_delegation(conn: &Connection, ctx: &Ctx, role: Role, node_id: i64) -> C
             g.role.has(cap::ACCESS_GRANT)
                 && g.role.may_assign(role)
                 && mode_covers(g.mode, cap::ACCESS_GRANT, g.node_id, &anc)
+                // A location manager hands out access at their own location only.
+                && (g.role != Role::LocationManager || g.node_id == node_id)
         });
     if ok {
         Ok(())
@@ -451,6 +453,30 @@ fn validate_grant(conn: &Connection, input: &GrantInput, now_ns: u64) -> CoreRes
         return Err(CoreError::Invalid("CPA access needs an end date".into()));
     }
     let from = input.valid_from_ns.unwrap_or(now_ns);
+    // Stored as SQLite integers: larger values would wrap and change meaning.
+    if from > i64::MAX as u64 || input.valid_to_ns.is_some_and(|t| t > i64::MAX as u64) {
+        return Err(CoreError::Invalid("that date is out of range".into()));
+    }
+    let kind: Option<String> = conn
+        .query_row(
+            "SELECT kind FROM node WHERE id = ?1",
+            [input.node_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    match (input.role, kind.as_deref()) {
+        (Role::Owner, Some(k)) if k != "organization" => {
+            return Err(CoreError::Invalid(
+                "the owner role is given for the whole organization".into(),
+            ))
+        }
+        (Role::LocationManager, Some(k)) if k != "location" => {
+            return Err(CoreError::Invalid(
+                "a location manager is given at a location".into(),
+            ))
+        }
+        _ => {}
+    }
     if let Some(to) = input.valid_to_ns {
         if to <= from || to <= now_ns {
             return Err(CoreError::Invalid(
@@ -486,14 +512,17 @@ pub fn revoke(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
     }
     check_delegation(conn, ctx, g.role, g.node_id)?;
     if g.role == Role::Owner {
-        let owners: i64 = conn.query_row(
+        // Someone must keep a started, permanent owner grant that can manage
+        // access (operate mode), or the organization could lock itself out when
+        // a temporary owner's grant ends.
+        let keepers: i64 = conn.query_row(
             "SELECT COUNT(DISTINCT principal) FROM access_grant
-             WHERE role = 'owner' AND revoked_at_ns IS NULL
-               AND (valid_to_ns IS NULL OR valid_to_ns > ?1)",
-            [ctx.now_ns as i64],
+             WHERE role = 'owner' AND mode = 'operate' AND revoked_at_ns IS NULL
+               AND valid_from_ns <= ?1 AND valid_to_ns IS NULL AND id != ?2",
+            (ctx.now_ns as i64, grant_id),
             |r| r.get(0),
         )?;
-        if owners <= 1 {
+        if keepers == 0 {
             return Err(CoreError::Invalid(
                 "the organization must keep an owner".into(),
             ));
@@ -518,7 +547,8 @@ pub fn list_grants(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreResult<Vec
     authorize(conn, ctx, cap::ACCESS_READ, node_id)?;
     let mut stmt = conn.prepare_cached(&format!(
         "SELECT {GRANT_COLUMNS}
-         WHERE revoked_at_ns IS NULL AND (valid_to_ns IS NULL OR valid_to_ns > ?1)
+         WHERE revoked_at_ns IS NULL AND valid_from_ns <= ?1
+           AND (valid_to_ns IS NULL OR valid_to_ns > ?1)
          ORDER BY id"
     ))?;
     let rows = stmt.query_map([ctx.now_ns as i64], row_to_grant)?;
@@ -899,5 +929,99 @@ mod tests {
         assert!(at_l1.iter().any(|g| g.principal == STAFF));
         assert!(denied(list_grants(&s.conn, &ctx(MANAGER), s.company_a)));
         assert!(denied(list_grants(&s.conn, &ctx(STAFF), s.location_1)));
+    }
+
+    fn grant_input(role: Role, node: i64, from: Option<u64>, to: Option<u64>) -> GrantInput {
+        GrantInput {
+            principal: STRANGER.into(),
+            role,
+            node_id: node,
+            mode: Mode::Operate,
+            valid_from_ns: from,
+            valid_to_ns: to,
+        }
+    }
+
+    #[test]
+    fn a_temporary_owner_cannot_remove_the_permanent_ones() {
+        let s = sample();
+        let temp = "owner-temp";
+        grant(
+            &s.conn,
+            &ctx(OWNER),
+            &GrantInput {
+                principal: temp.into(),
+                ..grant_input(Role::Owner, s.root, None, Some(LATER))
+            },
+        )
+        .unwrap();
+        let grants = active_grants(&s.conn, OWNER, NOW).unwrap();
+        let operate = grants.iter().find(|g| g.mode == Mode::Operate).unwrap();
+        let r = revoke(&s.conn, &ctx(temp), operate.id);
+        assert!(matches!(r, Err(CoreError::Invalid(_))), "{r:?}");
+    }
+
+    #[test]
+    fn owner_and_manager_roles_fit_their_place() {
+        let s = sample();
+        let o = ctx(OWNER);
+        let at = |role, node| grant(&s.conn, &o, &grant_input(role, node, None, None));
+        assert!(matches!(
+            at(Role::Owner, s.company_a),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            at(Role::LocationManager, s.company_a),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(at(Role::LocationManager, s.location_2).is_ok());
+    }
+
+    #[test]
+    fn a_manager_hands_out_access_only_at_their_location() {
+        let s = sample();
+        assert!(try_give(&s, MANAGER, Role::Staff, s.location_1, Mode::Operate).is_ok());
+        assert!(denied(try_give(
+            &s,
+            MANAGER,
+            Role::Staff,
+            s.location_2,
+            Mode::Operate
+        )));
+        assert!(denied(try_give(
+            &s,
+            MANAGER,
+            Role::Staff,
+            s.company_a,
+            Mode::Operate
+        )));
+    }
+
+    #[test]
+    fn dates_beyond_the_stored_range_are_refused() {
+        let s = sample();
+        let o = ctx(OWNER);
+        let far = 1u64 << 63;
+        for (from, to) in [(Some(far), None), (None, Some(far))] {
+            let r = grant(
+                &s.conn,
+                &o,
+                &grant_input(Role::Staff, s.location_1, from, to),
+            );
+            assert!(matches!(r, Err(CoreError::Invalid(_))), "{r:?}");
+        }
+    }
+
+    #[test]
+    fn scheduled_grants_are_not_listed_until_they_start() {
+        let s = sample();
+        grant(
+            &s.conn,
+            &ctx(OWNER),
+            &grant_input(Role::Staff, s.location_1, Some(LATER), None),
+        )
+        .unwrap();
+        let listed = list_grants(&s.conn, &ctx(OWNER), s.location_1).unwrap();
+        assert!(listed.iter().all(|g| g.principal != STRANGER));
     }
 }
