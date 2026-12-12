@@ -17,7 +17,7 @@ on:
   issues:
     types: [opened, reopened, closed, labeled, unlabeled]
   pull_request_target:
-    types: [opened, reopened, ready_for_review, converted_to_draft, closed]
+    types: [opened, edited, reopened, ready_for_review, converted_to_draft, closed]
   pull_request_review:
     types: [submitted]
   workflow_dispatch:
@@ -128,6 +128,11 @@ jobs:
               return prs.some(p => !p.isDraft) ? 'Review' : 'In Progress';
             }
 
+            // Where an open issue belongs when nothing moved it explicitly.
+            async function settle(number, labels) {
+              return held(labels) || (await openPrStatus(number)) || 'Backlog';
+            }
+
             const name = context.eventName;
             if (name === 'issues') {
               const issue = ev.issue, label = `issue #${issue.number}`;
@@ -137,11 +142,11 @@ jobs:
                 case 'reopened': return place(issue.node_id, held(issue.labels) || 'Ready', label);
                 case 'closed': return place(issue.node_id, 'Done', label);
                 case 'labeled':
-                  if (issue.state === 'open' && HOLD[ev.label.name]) return place(issue.node_id, HOLD[ev.label.name], label);
+                  if (issue.state === 'open' && HOLD[ev.label.name]) return place(issue.node_id, held(issue.labels), label);
                   return;
                 case 'unlabeled':
                   if (issue.state !== 'open' || !HOLD[ev.label.name]) return;
-                  return place(issue.node_id, held(issue.labels) || (await openPrStatus(issue.number)) || 'Backlog', label);
+                  return place(issue.node_id, await settle(issue.number, issue.labels), label);
               }
             } else if (name === 'pull_request_target') {
               const pr = ev.pull_request;
@@ -150,7 +155,23 @@ jobs:
                 case 'reopened': return placePr(pr, pr.draft ? 'In Progress' : 'Review');
                 case 'ready_for_review': return placePr(pr, 'Review');
                 case 'converted_to_draft': return placePr(pr, 'In Progress');
-                case 'closed': return pr.merged ? placePr(pr, 'Done') : place(pr.node_id, 'Done', `PR #${pr.number}`);
+                case 'edited': {
+                  // A body edit can add "Closes #N"; move only the newly linked issues, leave the PR card alone.
+                  if (pr.state !== 'open' || !ev.changes?.body) return;
+                  const status = pr.draft ? 'In Progress' : 'Review';
+                  for (const i of await linkedIssues(pr.number)) {
+                    if (i.state === 'OPEN' && !held(i.labels)) await place(i.id, status, `issue #${i.number}`);
+                  }
+                  return;
+                }
+                case 'closed':
+                  if (pr.merged) return placePr(pr, 'Done');
+                  await place(pr.node_id, 'Done', `PR #${pr.number}`);
+                  // Closed without merging: put its open issues back where they belong.
+                  for (const i of await linkedIssues(pr.number)) {
+                    if (i.state === 'OPEN') await place(i.id, await settle(i.number, i.labels), `issue #${i.number}`);
+                  }
+                  return;
               }
             } else if (name === 'pull_request_review') {
               const state = ev.review.state.toLowerCase();
@@ -166,7 +187,6 @@ jobs:
                 const auto = pr.state === 'closed' ? 'Done' : pr.draft ? 'In Progress' : 'Review';
                 return place(pr.node_id, wanted || auto, `PR #${n}`);
               }
-              const auto = item.state === 'closed' ? 'Done'
-                : held(item.labels) || (await openPrStatus(n)) || 'Backlog';
+              const auto = item.state === 'closed' ? 'Done' : await settle(n, item.labels);
               return place(item.node_id, wanted || auto, `issue #${n}`);
             }
