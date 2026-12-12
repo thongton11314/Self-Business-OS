@@ -1,4 +1,109 @@
+type AccessMode = variant {
+  // Do the work, at this exact place.
+  Operate;
+  // Read and review this place and everything under it.
+  Oversee;
+};
+// Why a call failed. Messages are safe to show the user.
+type ApiError = variant {
+  // Something went wrong inside the canister; details are not exposed.
+  Internal;
+  // The request breaks a rule; the message says which.
+  Invalid : text;
+  NotFound : text;
+  // Your access doesn't allow this. Denied changes are recorded in the audit trail.
+  Denied : text;
+};
+type BasisKey = variant { Cash; Accrual };
+type BootstrapRequest = record {
+  time_zone : text;
+  owner : principal;
+  organization_name : text;
+};
+type EntityTypeKey = variant { Company; Holding };
+type EntityView = record {
+  // Empty unless you may see tax ids.
+  tax_id : opt text;
+  currency : text;
+  basis : BasisKey;
+  fiscal_year_start_month : nat8;
+  entity_type : EntityTypeKey;
+};
+type GrantRequest = record {
+  // End time; required for the CPA role.
+  valid_to_ns : opt nat64;
+  "principal" : principal;
+  node_id : nat64;
+  // Start time; now if empty (a hire's start date).
+  valid_from_ns : opt nat64;
+  mode : AccessMode;
+  role : RoleKey;
+};
+type GrantView = record {
+  id : nat64;
+  valid_to_ns : opt nat64;
+  "principal" : principal;
+  node_id : nat64;
+  valid_from_ns : nat64;
+  mode : AccessMode;
+  role : RoleKey;
+};
 type Health = record { storage : opt Storage; version : text; canister : text };
+// The caller and their grants in force.
+type Me = record { "principal" : principal; grants : vec GrantView };
+type NewLegalEntity = record {
+  time_zone : text;
+  name : text;
+  tax_id : opt text;
+  basis : BasisKey;
+  fiscal_year_start_month : nat8;
+  entity_type : EntityTypeKey;
+};
+type NewUnit = record {
+  legal_entity_id : nat64;
+  time_zone : text;
+  kind : NodeKindKey;
+  name : text;
+};
+type NodeChanges = record {
+  time_zone : opt text;
+  name : opt text;
+  tax_id : opt text;
+  basis : opt BasisKey;
+  fiscal_year_start_month : opt nat8;
+};
+type NodeKindKey = variant {
+  HoldingOffice;
+  LegalEntity;
+  Organization;
+  Location;
+  HeadOffice;
+};
+type NodeView = record {
+  id : nat64;
+  entity : opt EntityView;
+  legal_entity_id : opt nat64;
+  time_zone : text;
+  kind : NodeKindKey;
+  name : text;
+  parent_id : opt nat64;
+  archived : bool;
+};
+type Result = variant { Ok; Err : ApiError };
+type Result_1 = variant { Ok : nat64; Err : ApiError };
+type Result_2 = variant { Ok : vec GrantView; Err : ApiError };
+type Result_3 = variant { Ok : vec NodeView; Err : ApiError };
+type Result_4 = variant { Ok : Me; Err : ApiError };
+type RoleKey = variant {
+  Cpa;
+  Staff;
+  FinanceController;
+  HrManager;
+  Admin;
+  LocationManager;
+  Owner;
+  Accountant;
+};
 type Storage = record {
   // Schema version (number of migrations applied).
   schema : nat32;
@@ -10,6 +115,29 @@ type Storage = record {
   upgrades : nat64;
 };
 service : () -> {
+  // Archives a company or location; everything is kept and can be restored.
+  archive_node : (nat64) -> (Result);
+  // Makes `owner` the owner of this organization and creates it. Controllers only,
+  // and only while the organization has no owner (first-time setup).
+  bootstrap_owner : (BootstrapRequest) -> (Result_1);
+  // Adds a company or holding company.
+  create_legal_entity : (NewLegalEntity) -> (Result_1);
+  // Adds a location, head office or holding office to a company.
+  create_unit : (NewUnit) -> (Result_1);
+  // Gives a person a role at a place, operate or oversee, with optional dates.
+  grant_access : (GrantRequest) -> (Result_1);
   // Liveness check used by the deploy pipeline's smoke test.
   health : () -> (Health) query;
+  // Grants in force at a place and everything under it.
+  list_grants : (nat64) -> (Result_2) query;
+  // The organization, companies and locations you can see.
+  list_nodes : () -> (Result_3) query;
+  // Restores an archived company or location.
+  restore_node : (nat64) -> (Result);
+  // Ends a grant now; the person's next call is denied.
+  revoke_access : (nat64) -> (Result);
+  // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
+  update_node : (nat64, NodeChanges) -> (Result);
+  // Who you are and the access you have now.
+  whoami : () -> (Result_4) query;
 }

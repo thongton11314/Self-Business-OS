@@ -8,9 +8,16 @@
 //! Each module owns its own tables and exposes a small Rust interface; no module
 //! writes another module's tables.
 
+pub mod access;
 pub mod audit;
 pub mod error;
 pub mod migrate;
+pub mod org;
+
+#[cfg(any(test, feature = "test-util"))]
+pub mod fixture;
+#[cfg(test)]
+mod matrix;
 
 pub use error::{CoreError, CoreResult};
 pub use rusqlite;

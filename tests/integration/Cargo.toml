@@ -11,4 +11,6 @@ publish.workspace = true
 candid.workspace = true
 candid_parser = "0.4.4"
 pocket-ic = "16.1.0"
+# Candid types of the organization canister (native build of its library).
+organization = { path = "../../canisters/organization" }
 serde.workspace = true
