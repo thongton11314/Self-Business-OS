@@ -7,7 +7,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0001](0001-platform-icp-rust.md) | Build on the ICP confidential subnet in Rust | 2026-12-11 | Accepted |
 | [0002](0002-architecture.md) | Architecture: the 16 decisions and the admin portal | 2026-12-11 | Accepted (data model amended by 0013) |
 | [0003](0003-security-by-design.md) | Security by design: the 24 controls | 2026-12-11 | Accepted (#19 amended by 0009) |
-| [0004](0004-functionality-and-releases.md) | Functionality and release scope | 2026-12-11 | Accepted (amended by 0013) |
+| [0004](0004-functionality-and-releases.md) | Functionality and release scope | 2026-12-11 | Accepted (amended by 0013; module 7 B2B customer scope superseded by 0014) |
 | [0005](0005-brand-and-mockups-gate.md) | Brand, and no feature work before mockups are approved | 2026-12-11 | Accepted (mockups in review) |
 | [0006](0006-ci-cd-and-releases.md) | CI/CD and release pipeline | 2026-12-11 | Accepted |
 | [0007](0007-hosting-setup.md) | Hosting setup: confidential subnet, controllers, keys | 2026-12-11 | Accepted |
@@ -16,7 +16,8 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0010](0010-copilot-as-helper.md) | GitHub Copilot helps; Claude stays primary | 2026-12-12 | Accepted |
 | [0011](0011-board-automation-token.md) | Board moves run in Actions with an owner-made project token | 2026-12-12 | Superseded by 0012 (token type) |
 | [0012](0012-classic-project-token.md) | Board token is a classic token with only the project scope | 2026-12-12 | Accepted |
-| [0013](0013-owner-insights-and-growth.md) | Owner insights and growth tools: trends, run rate, ROI, loyalty, loans | 2026-12-12 | Accepted |
+| [0013](0013-owner-insights-and-growth.md) | Owner insights and growth tools: trends, run rate, ROI, loyalty, loans | 2026-12-12 | Accepted (loyalty row and customer parts of the release split superseded by 0014) |
+| [0014](0014-b2c-customers.md) | Customers are mostly people: Square point of sale, booking, rewards, privacy | 2026-12-12 | Accepted |
 
 ## Adding or changing a decision
 
