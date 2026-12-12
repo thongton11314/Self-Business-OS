@@ -1,5 +1,5 @@
 <!--
-Snapshot of the living design doc, exported 2026-12-12 (doc revision 98).
+Snapshot of the living design doc, exported 2026-12-12 (doc revision 100).
 Live doc: https://claude.ai/artifact/RZhUdcj9AdoHucz92G2pNa
 Mockups:  https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd
 The three diagrams in the live doc are not included here. The live doc wins if
