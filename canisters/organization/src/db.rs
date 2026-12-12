@@ -8,7 +8,7 @@
 //! polyfill's file system and id 120 holds the database file. Ids 0 to 100 are free
 //! for other stable structures.
 
-pub use rusqlite;
+pub use bos_core::rusqlite;
 
 use rusqlite::Connection;
 
@@ -135,6 +135,13 @@ pub fn storage_info(conn: &Connection) -> rusqlite::Result<(String, u64)> {
         |r| r.get(0),
     )?;
     Ok((version, upgrades.max(0) as u64))
+}
+
+/// Applies schema migrations as the system actor. Traps on failure, so a bad
+/// upgrade is rolled back by ICP.
+pub fn migrate(now_ns: u64) {
+    with_conn(|c| bos_core::migrate::run(c, &bos_core::Ctx::system(now_ns)))
+        .unwrap_or_else(|e| panic!("schema migration failed: {e}"));
 }
 
 #[cfg(test)]

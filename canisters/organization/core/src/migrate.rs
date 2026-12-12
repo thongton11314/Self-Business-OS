@@ -1,0 +1,191 @@
+//! Numbered schema migrations, applied in `init` and `post_upgrade`.
+//!
+//! Rules: never edit or reorder a released migration; add a new one. Each must fit
+//! well inside ICP's 300B-instruction upgrade limit, so large data rewrites run as
+//! timer jobs instead. The whole upgrade is one message, so a failed migration traps
+//! and ICP rolls the canister back to the old code and data.
+
+use crate::{audit, CoreResult, Ctx};
+use rusqlite::Connection;
+
+/// Every migration, in order. The number is the schema version it produces.
+pub const MIGRATIONS: &[(u32, &str)] = &[(1, include_str!("migrations/0001_audit.sql"))];
+
+/// Latest schema version this code knows.
+pub fn latest() -> u32 {
+    MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
+}
+
+/// Current schema version of the database (0 when empty).
+pub fn current(conn: &Connection) -> CoreResult<u32> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_migration (
+             version       INTEGER PRIMARY KEY,
+             applied_at_ns INTEGER NOT NULL
+         ) STRICT;",
+    )?;
+    let v: Option<u32> = conn.query_row("SELECT MAX(version) FROM schema_migration", [], |r| {
+        r.get(0)
+    })?;
+    Ok(v.unwrap_or(0))
+}
+
+/// Applies every migration newer than the database, each recorded and audited.
+/// Returns the versions applied.
+pub fn run(conn: &mut Connection, ctx: &Ctx) -> CoreResult<Vec<u32>> {
+    run_list(conn, ctx, MIGRATIONS)
+}
+
+/// The runner, over any list (tests pass their own to exercise N to N+1 and
+/// failures).
+fn run_list(conn: &mut Connection, ctx: &Ctx, list: &[(u32, &str)]) -> CoreResult<Vec<u32>> {
+    let from = current(conn)?;
+    let newest = list.last().map(|m| m.0).unwrap_or(0);
+    if from > newest {
+        return Err(crate::CoreError::Invalid(format!(
+            "database schema {from} is newer than this code ({newest}); refusing to downgrade"
+        )));
+    }
+    let mut applied = Vec::new();
+    for (version, sql) in list.iter().filter(|(v, _)| *v > from) {
+        crate::with_tx(conn, |tx| {
+            tx.execute_batch(sql)?;
+            tx.execute(
+                "INSERT INTO schema_migration (version, applied_at_ns) VALUES (?1, ?2)",
+                (version, ctx.now_ns as i64),
+            )?;
+            audit::record(
+                tx,
+                ctx,
+                &audit::Event::ok("schema.migrate").record(&format!("schema:{version}")),
+            )?;
+            Ok(())
+        })?;
+        applied.push(*version);
+    }
+    Ok(applied)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_are_increasing_from_one() {
+        for (i, (v, _)) in MIGRATIONS.iter().enumerate() {
+            assert_eq!(*v as usize, i + 1, "migrations must be numbered 1, 2, 3...");
+        }
+    }
+
+    #[test]
+    fn runs_every_migration_once() {
+        let mut c = Connection::open_in_memory().unwrap();
+        let ctx = Ctx::system(1);
+        assert_eq!(
+            run(&mut c, &ctx).unwrap(),
+            (1..=latest()).collect::<Vec<_>>()
+        );
+        assert_eq!(current(&c).unwrap(), latest());
+        assert!(
+            run(&mut c, &ctx).unwrap().is_empty(),
+            "second run applies nothing"
+        );
+        assert_eq!(audit::count(&c).unwrap(), latest() as u64);
+    }
+
+    #[test]
+    fn refuses_a_newer_database() {
+        let mut c = Connection::open_in_memory().unwrap();
+        run(&mut c, &Ctx::system(1)).unwrap();
+        c.execute(
+            "INSERT INTO schema_migration (version, applied_at_ns) VALUES (9999, 0)",
+            [],
+        )
+        .unwrap();
+        assert!(matches!(
+            run(&mut c, &Ctx::system(2)),
+            Err(crate::CoreError::Invalid(_))
+        ));
+    }
+
+    const V1: (u32, &str) = (1, "CREATE TABLE item (id INTEGER PRIMARY KEY, name TEXT);");
+
+    fn table_exists(c: &Connection, name: &str) -> bool {
+        c.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name = ?1",
+            [name],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap()
+            > 0
+    }
+
+    /// Audit events need the audit table: schema 0 here is "audit only".
+    fn with_audit() -> Connection {
+        let mut c = Connection::open_in_memory().unwrap();
+        run_list(&mut c, &Ctx::system(1), &[MIGRATIONS[0]]).unwrap();
+        c.execute("DELETE FROM schema_migration", []).unwrap();
+        c
+    }
+
+    #[test]
+    fn upgrading_from_n_applies_only_n_plus_one_and_keeps_rows() {
+        let mut c = with_audit();
+        run_list(&mut c, &Ctx::system(1), &[V1]).unwrap();
+        c.execute("INSERT INTO item (name) VALUES ('kept')", [])
+            .unwrap();
+        let events = audit::count(&c).unwrap();
+
+        let v2 = (
+            2,
+            "ALTER TABLE item ADD COLUMN note TEXT NOT NULL DEFAULT '';",
+        );
+        let applied = run_list(&mut c, &Ctx::system(2), &[V1, v2]).unwrap();
+        assert_eq!(applied, vec![2], "only the new migration runs");
+        assert_eq!(current(&c).unwrap(), 2);
+        assert_eq!(audit::count(&c).unwrap(), events + 1, "one audit event");
+        let (name, note): (String, String) = c
+            .query_row("SELECT name, note FROM item", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!((name.as_str(), note.as_str()), ("kept", ""));
+    }
+
+    #[test]
+    fn a_failing_migration_leaves_nothing_behind() {
+        let mut c = with_audit();
+        run_list(&mut c, &Ctx::system(1), &[V1]).unwrap();
+        c.execute("INSERT INTO item (name) VALUES ('kept')", [])
+            .unwrap();
+        let events = audit::count(&c).unwrap();
+
+        // Creates a table, then fails part-way through.
+        let bad = (
+            2,
+            "CREATE TABLE half (x INTEGER); INSERT INTO missing VALUES (1);",
+        );
+        assert!(run_list(&mut c, &Ctx::system(2), &[V1, bad]).is_err());
+        assert!(
+            !table_exists(&c, "half"),
+            "the migration's table is rolled back"
+        );
+        assert_eq!(current(&c).unwrap(), 1, "no version recorded");
+        assert_eq!(audit::count(&c).unwrap(), events, "no audit event");
+        let kept: i64 = c
+            .query_row("SELECT COUNT(*) FROM item", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(kept, 1);
+
+        // A failure after the SQL (recording the version) also rolls back.
+        c.execute_batch(
+            "CREATE TRIGGER no_v2 BEFORE INSERT ON schema_migration WHEN NEW.version = 2
+             BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+        )
+        .unwrap();
+        let good = (2, "CREATE TABLE later (x INTEGER);");
+        assert!(run_list(&mut c, &Ctx::system(3), &[V1, good]).is_err());
+        assert!(!table_exists(&c, "later"));
+        assert_eq!(audit::count(&c).unwrap(), events);
+    }
+}

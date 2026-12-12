@@ -16,6 +16,10 @@ pub struct Storage {
     pub sqlite: String,
     /// Upgrades this database has survived.
     pub upgrades: u64,
+    /// Schema version (number of migrations applied).
+    pub schema: u32,
+    /// Audit events stored.
+    pub audit_events: u64,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -27,9 +31,15 @@ pub struct Health {
 
 /// Builds the health report without touching the IC system API, so it can be unit tested.
 pub fn health_report() -> Health {
-    let storage = db::with_conn(|c| db::storage_info(c))
-        .ok()
-        .map(|(sqlite, upgrades)| Storage { sqlite, upgrades });
+    let storage = db::with_conn(|c| {
+        let (sqlite, upgrades) = db::storage_info(c).ok()?;
+        Some(Storage {
+            sqlite,
+            upgrades,
+            schema: bos_core::migrate::current(c).ok()?,
+            audit_events: bos_core::audit::count(c).ok()?,
+        })
+    });
     Health {
         canister: CANISTER_NAME.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
@@ -37,16 +47,30 @@ pub fn health_report() -> Health {
     }
 }
 
+/// Current time in nanoseconds (0 in native unit tests).
+fn now_ns() -> u64 {
+    #[cfg(target_arch = "wasm32")]
+    {
+        ic_cdk::api::time()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        0
+    }
+}
+
 #[ic_cdk::init]
 fn init() {
     db::configure();
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
+    db::migrate(now_ns());
 }
 
 #[ic_cdk::post_upgrade]
 fn post_upgrade() {
     db::configure();
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
+    db::migrate(now_ns());
 }
 
 /// Liveness check used by the deploy pipeline's smoke test.
@@ -67,7 +91,10 @@ mod tests {
         let h = health_report();
         assert_eq!(h.canister, "organization");
         assert_eq!(h.version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(h.storage.expect("storage").upgrades, 0);
+        let s = h.storage.expect("storage");
+        assert_eq!(s.upgrades, 0);
+        assert_eq!(s.schema, bos_core::migrate::latest());
+        assert_eq!(s.audit_events, s.schema as u64);
     }
 
     #[test]

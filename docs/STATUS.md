@@ -4,7 +4,7 @@ Last updated: 2026-12-12. Update this file in the same PR whenever something her
 
 ## Phase
 
-Foundations are done, staging is live and **the Release 1 mockups are approved** (#7, [0019](decisions/0019-release-1-mockups-approved.md)). Release 1 is planned as an ordered backlog ([release-1-plan.md](release-1-plan.md)) and building has started with the must-fix items: SQLite in the organization canister (#65), then the domain core, central guard and ledger with benchmarks.
+Foundations are done, staging is live and **the Release 1 mockups are approved** (#7, [0019](decisions/0019-release-1-mockups-approved.md)). Release 1 is planned as an ordered backlog ([release-1-plan.md](release-1-plan.md)) and building has started with the must-fix items: SQLite (#65) and the domain core (#66) are done; next are companies and locations with the central guard (#67, #39), then the ledger with benchmarks (#68, #38).
 
 ## Done
 
@@ -22,6 +22,8 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Release 1 mockups approved, with the performance and security plans; feature work unblocked | #7, [0019](decisions/0019-release-1-mockups-approved.md) |
 | 2026-12-12 | CI runs canisters in PocketIC: install, upgrade (from the last release once one exists) and Candid backward compatibility | #53, [testing.md](testing.md) |
 | 2026-12-12 | Outside services chosen (Resend, SimpleFIN and Plaid, Google map at $0), keys stay in the canister, test-only CI merges allowed | [0020](decisions/0020-integrations-and-test-merges.md), [integrations.md](integrations.md) |
+| 2026-12-12 | SQLite in stable memory for the organization canister (WASI build, 64 MiB page cache, survives upgrades) | #65, PR #107 |
+| 2026-12-12 | Domain core crate `bos-core`: numbered schema migrations and the append-only audit trail (digests only) | #66 |
 | 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 
@@ -45,5 +47,5 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 ## Next
 
 1. Owner creates the offline backup key (#33).
-2. Owner reviews #65 (build files); then #66 domain core and audit, #67 companies and locations, #39 guard and role matrix, #68 ledger with #38 benchmarks.
+2. #67 companies and locations with #39 guard and role matrix, then #68 ledger with #38 benchmarks.
 3. Build the rest of Release 1 in the order of [release-1-plan.md](release-1-plan.md); each merge lands on staging.

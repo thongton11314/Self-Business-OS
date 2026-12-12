@@ -74,8 +74,13 @@ pub fn committed_did(name: &str) -> PathBuf {
     repo_root().join(format!("canisters/{name}/{name}.did"))
 }
 
+/// Serializes starting replicas: the first start downloads the PocketIC server,
+/// and a test thread starting at the same moment would find a half-written file.
+static START: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// A fresh local replica with one application subnet.
 pub fn new_pic() -> PocketIc {
+    let _one_at_a_time = START.lock().unwrap_or_else(|e| e.into_inner());
     PocketIcBuilder::new().with_application_subnet().build()
 }
 

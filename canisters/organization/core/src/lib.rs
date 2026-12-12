@@ -1,0 +1,55 @@
+//! Business OS domain core: the organization canister's rules, in plain Rust.
+//!
+//! Nothing here calls the ICP system API, so every rule is unit-tested on a laptop
+//! in milliseconds (design doc "Modules"). The canister passes in the caller and the
+//! time, and runs each call inside one SQLite transaction so a change and its audit
+//! event are stored together or not at all.
+//!
+//! Each module owns its own tables and exposes a small Rust interface; no module
+//! writes another module's tables.
+
+pub mod audit;
+pub mod error;
+pub mod migrate;
+
+pub use error::{CoreError, CoreResult};
+pub use rusqlite;
+
+/// Who is calling and when. Built by the canister from `msg_caller` and `time`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ctx {
+    /// Caller principal as text, or `system` for init, upgrades and timers.
+    pub actor: String,
+    /// Time in nanoseconds since the Unix epoch.
+    pub now_ns: u64,
+}
+
+impl Ctx {
+    pub fn system(now_ns: u64) -> Self {
+        Self {
+            actor: audit::SYSTEM_ACTOR.to_string(),
+            now_ns,
+        }
+    }
+}
+
+/// Runs `f` in a transaction: committed if it returns `Ok`, rolled back if it
+/// returns `Err`. On ICP a trap also rolls back the whole message.
+pub fn with_tx<R>(
+    conn: &mut rusqlite::Connection,
+    f: impl FnOnce(&rusqlite::Transaction<'_>) -> CoreResult<R>,
+) -> CoreResult<R> {
+    let tx = conn.transaction()?;
+    let out = f(&tx)?;
+    tx.commit()?;
+    Ok(out)
+}
+
+/// Opens a database for tests with every migration applied.
+#[cfg(any(test, feature = "test-util"))]
+pub fn test_db() -> rusqlite::Connection {
+    let mut c = rusqlite::Connection::open_in_memory().expect("open in-memory database");
+    c.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+    migrate::run(&mut c, &Ctx::system(0)).expect("migrate");
+    c
+}

@@ -36,6 +36,8 @@ fn every_canister_upgrades_to_itself() {
 struct Storage {
     sqlite: String,
     upgrades: u64,
+    schema: u32,
+    audit_events: u64,
 }
 
 #[derive(candid::CandidType, serde::Deserialize, Debug)]
@@ -62,9 +64,18 @@ fn organization_database_survives_upgrades() {
         before.sqlite
     );
     assert_eq!(before.upgrades, 0);
+    assert!(before.schema >= 1, "migrations ran at install");
+    // Seeded data: the audit events written by the install migrations.
+    assert_eq!(before.audit_events, before.schema as u64);
     upgrade(&pic, controller, id, built_wasm("organization"));
     upgrade(&pic, controller, id, built_wasm("organization"));
-    assert_eq!(organization_storage(&pic, id).upgrades, 2);
+    let after = organization_storage(&pic, id);
+    assert_eq!(after.upgrades, 2);
+    assert_eq!(after.schema, before.schema, "no migration ran twice");
+    assert_eq!(
+        after.audit_events, before.audit_events,
+        "audit trail survived"
+    );
 }
 
 /// Installs the Wasm from the last GitHub release, then upgrades to this build.
