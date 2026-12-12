@@ -159,7 +159,9 @@ jobs:
                   // A body edit can add "Closes #N"; move only the newly linked issues, leave the PR card alone.
                   if (pr.state !== 'open' || !ev.changes?.body) return;
                   const status = pr.draft ? 'In Progress' : 'Review';
+                  const before = ev.changes.body.from || '';
                   for (const i of await linkedIssues(pr.number)) {
+                    if (new RegExp(`#${i.number}\\b`).test(before)) continue; // already linked before this edit
                     if (i.state === 'OPEN' && !held(i.labels)) await place(i.id, status, `issue #${i.number}`);
                   }
                   return;
