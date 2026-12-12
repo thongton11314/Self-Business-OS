@@ -17,6 +17,7 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 | 2026-12-12 | Board automation workflow (`Project board`, uses the `GH_PROJECT_KEY` secret) | #20 |
 | 2026-12-12 | Owner insights and growth tools designed and added to the mockups (boards 13 to 17) | #23, [0013](decisions/0013-owner-insights-and-growth.md) |
 | 2026-12-12 | Customer side redesigned for B2C (Square point of sale, booking, rewards, privacy, cash drawers, cash or split pay); mockup boards 16, 18 to 21 | #25, [0014](decisions/0014-b2c-customers.md) |
+| 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
 
 ## In progress
 

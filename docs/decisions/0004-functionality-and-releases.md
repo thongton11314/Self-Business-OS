@@ -1,6 +1,6 @@
 # 0004. Functionality and release scope
 
-- Status: Accepted (data import amended by [0013](0013-owner-insights-and-growth.md); module 7's B2B customer scope superseded by [0014](0014-b2c-customers.md), invoicing for the occasional business customer stays)
+- Status: Accepted (data import amended by [0013](0013-owner-insights-and-growth.md); AI assistant module added by [0015](0015-ai-assistant.md); module 7's B2B customer scope superseded by [0014](0014-b2c-customers.md), invoicing for the occasional business customer stays)
 - Approved: 2026-12-11 by the owner ([design doc, "Functionality list"](../design/business-os-design.md#functionality-list-approved-2026-12-11))
 
 Business: a US service business with several locations and 100+ staff in any US state. Responsive website, no native app. No data importer: start fresh with opening balances.
