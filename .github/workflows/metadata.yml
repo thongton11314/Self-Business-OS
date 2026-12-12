@@ -1,9 +1,7 @@
 # Enforces the reference metadata described in CLAUDE.md, so every issue and PR
 # can be traced to its release, area and design without asking anyone.
-#   PRs:    conventional-commit title, linked issue (Closes/Fixes/Resolves/Refs #N), a type label, a filled
-#           "Risk and security impact" section, and a docs/ change when hosting,
-#           security, deploy workflows, icp.yaml or Candid change (unless labeled
-#           no-docs-needed). Fails the "Metadata" check.
+#   PRs:    the rules in scripts/check-pr-metadata.sh (title, linked issue, type
+#           label, risk section, docs for governed paths). Fails the "Metadata" check.
 #   Issues: a type label, a milestone, and an area label (epics skip the area;
 #           needs-owner decisions skip all three). Missing items get the needs-triage label and a comment.
 name: PR and issue metadata
@@ -26,52 +24,30 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      # The rules live in scripts/check-pr-metadata.sh, taken from the base
+      # commit so a PR can't loosen its own check. Run the same script locally
+      # before pushing (CLAUDE.md, "Opening a PR").
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: scripts/check-pr-metadata.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Check PR metadata
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        # --wait 60: the create-PR API can't set labels, so the type label lands
+        # a few seconds after "opened". Waiting for it stops false failures.
         run: |
           set -euo pipefail
-          author=$(jq -r '.pull_request.user.login' "$GITHUB_EVENT_PATH")
-          if [[ "$author" == "dependabot[bot]" ]]; then
-            echo "Dependabot PR: metadata not required."; exit 0
+          if [[ ! -f scripts/check-pr-metadata.sh ]]; then
+            # Only the PR that adds the script: the base doesn't have it yet.
+            gh api "repos/$REPO/contents/scripts/check-pr-metadata.sh?ref=${{ github.event.pull_request.head.sha }}" \
+              -H 'Accept: application/vnd.github.raw' > scripts/check-pr-metadata.sh
           fi
-          body=$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH")
-          labels=$(jq -r '.pull_request.labels[].name' "$GITHUB_EVENT_PATH")
-          missing=()
-          title=$(jq -r '.pull_request.title' "$GITHUB_EVENT_PATH")
-          if ! grep -Eq '^(feat|fix|chore|docs|refactor|test|ci|build|perf|security|revert)(\([a-z0-9-]+\))?!?: .+' <<<"$title"; then
-            missing+=("a conventional-commit title, e.g. 'feat(expenses): add receipt upload'")
-          fi
-          if ! grep -Eiq '(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?) #[0-9]+' <<<"$body"; then
-            missing+=("a linked issue line, e.g. 'Closes #12'")
-          fi
-          if ! grep -Eq '^type: ' <<<"$labels"; then
-            missing+=("a 'type: ...' label")
-          fi
-          # Text under the risk heading, without HTML comments and blank lines.
-          risk=$(awk '/^## /{p=0} /^## Risk and security impact/{p=1; next} p' <<<"$body" \
-            | perl -0pe 's/<!--.*?-->//gs' | grep -v '^[[:space:]]*$' || true)
-          if [[ -z "$risk" ]]; then
-            missing+=("a filled 'Risk and security impact' section")
-          fi
-          # Governed paths need a docs/ change in the same PR (decision record or STATUS).
-          n=$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH")
-          files=""
-          for page in 1 2 3 4 5 6 7 8 9 10; do
-            batch=$(gh api "repos/$REPO/pulls/$n/files?per_page=100&page=$page" --jq '.[].filename')
-            [[ -z "$batch" ]] && break
-            files+="$batch"$'\n'
-          done
-          governed=$(grep -E '^(icp\.yaml|deny\.toml|build/|scripts/|\.github/workflows/)|\.did$' <<<"$files" | sort -u || true)
-          if [[ -n "$governed" ]] && ! grep -q '^docs/' <<<"$files" && ! grep -qx 'no-docs-needed' <<<"$labels"; then
-            missing+=("a docs/ update (decision record or STATUS.md) for changes to: $(tr '\n' ' ' <<<"$governed")")
-          fi
-          if (( ${#missing[@]} )); then
-            echo "::error::This PR is missing: $(IFS=';'; echo "${missing[*]}"). See CLAUDE.md."
-            exit 1
-          fi
-          echo "PR metadata complete."
+          bash scripts/check-pr-metadata.sh --pr "$PR" --wait 60
 
   issue:
     name: Issue triage
