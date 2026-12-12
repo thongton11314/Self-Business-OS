@@ -23,11 +23,11 @@
 | 16 | Integrations | Inbound data size-limited, validated and de-duplicated |
 | 17 | App | Strict CSP, no tracking or ad scripts; outside scripts only where needed (Plaid on the bank page) |
 | 18 | App | Per-user rate limits and upload size caps to protect cycles |
-| 19 | Build | Locked dependencies and vulnerability scans on every change. Merge review is governed by [0006](0006-ci-cd-and-releases.md): Claude reviews and merges to main; the owner reviews hosting, release and security config via CODEOWNERS |
+| 19 | Build | Locked dependencies and vulnerability scans on every change. Merging: amended by [0009](0009-claude-merges-to-main.md): Claude merges to main after review and required checks; the owner may review any PR |
 | 20 | Build | Reproducible builds so anyone can verify the running Wasm |
 | 21 | Operations | Snapshot before every upgrade, tested on a production copy first, one-click rollback |
 | 22 | Operations | Read-only freeze switch for the owner, plus the five-step incident plan |
 | 23 | Operations | Quarterly restore drill, results in the admin portal |
 | 24 | Go-live | Independent security review of canister code before staff use it |
 
-Note on #19: the security table approved on 2026-12-11 said "your review before anything merges to main". The release pipeline approved the same day ([0006](0006-ci-cd-and-releases.md)) lets Claude merge once CI passes. This record follows the later pipeline decision. If the owner wants every merge reviewed, record that as a new decision.
+Note on #19: the table approved on 2026-12-11 said "your review before anything merges to main". The owner replaced that on 2026-12-12 with [0009](0009-claude-merges-to-main.md).
