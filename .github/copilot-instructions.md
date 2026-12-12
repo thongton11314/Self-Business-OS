@@ -1,0 +1,19 @@
+# Instructions for GitHub Copilot
+
+Business OS is an ICP + Rust back-office app (Rust canisters under `canisters/`, frontend under `frontend/`). Claude is the primary developer here; you help with code review and small tasks it hands you. Read `CLAUDE.md` for the full rules. The essentials:
+
+## When reviewing a PR
+
+- Focus on correctness, security (access control, input validation, secrets, personal data in logs), Candid backward compatibility, and missing tests.
+- Skip style nits that `cargo fmt`, `clippy` or the frontend linter already enforce.
+- Don't repeat a comment that was already answered.
+
+## When working on an issue assigned to you
+
+- Do only what the issue's scope and acceptance criteria say. If something is unclear or needs a decision, stop and say so in the PR instead of guessing.
+- PR title: conventional commit, `type(scope): summary` (types: feat, fix, chore, docs, refactor, test, ci, build, perf, security).
+- PR body: fill every section of `.github/pull_request_template.md`. First line `Closes #<issue>`. Fill "Risk and security impact" ("Low: <why>" if none).
+- Add the same `type:` label as the issue.
+- Add tests for new behavior. Run `cargo test --workspace` and, in `frontend/`, `npm run typecheck` and `npm test` before finishing.
+- Never touch `scripts/deploy-production.sh`, release tags, `icp.yaml`, `deny.toml`, `.github/workflows/`, or anything holding keys. Never add secrets, PEM files or seed phrases.
+- Don't merge. Claude reviews and merges.

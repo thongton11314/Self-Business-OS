@@ -79,6 +79,15 @@ The "Issue triage" check labels incomplete issues `needs-triage` and comments wi
 - Changes under `.github/`, `build/`, `scripts/`, `icp.yaml`, `deny.toml` request the owner's review (CODEOWNERS); wait for it.
 - Squash merge only. Claude reviews and merges to `main` once CI and `Metadata` pass; merge deploys to staging.
 
+## Working with GitHub Copilot
+
+Copilot is a helper; you are primary ([decision 0010](docs/decisions/0010-copilot-as-helper.md)).
+
+- **Copilot code review** runs automatically on every PR. Read its comments, fix what is right, and reply in one line on what you reject. It is not a required check; don't wait on it to merge.
+- **Handing a task to Copilot:** only small issues that meet the definition of ready and need no judgment calls (clear bug fix, tests, docs, small refactor). Add the `copilot` label and assign Copilot to the issue (the owner can also assign it from the issue page). Never hand it anything gated, security-related, touching hosting/release config, or needing an owner decision.
+- **Copilot's PRs** are reviewed and merged by you under the same rules: checks green, template filled, criteria met. Copilot never merges or deploys.
+- Copilot reads `.github/copilot-instructions.md`; keep it in step with this file.
+
 ## Keeping the board current
 
 The project board ([project 15](https://github.com/users/thongton11314/projects/15)) updates itself from GitHub events: new issue or PR → Backlog, PR linked → Review, changes requested → Pushback, merged or closed → Done, reopened → Ready. Your job is to keep the repo data right:

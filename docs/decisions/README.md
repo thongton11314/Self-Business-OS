@@ -13,6 +13,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0007](0007-hosting-setup.md) | Hosting setup: confidential subnet, controllers, keys | 2026-12-11 | Accepted |
 | [0008](0008-project-management-and-repo-memory.md) | Project management, and the repo as the source of truth | 2026-12-12 | Accepted |
 | [0009](0009-claude-merges-to-main.md) | Claude merges to main; the owner approves production | 2026-12-12 | Accepted |
+| [0010](0010-copilot-as-helper.md) | GitHub Copilot helps; Claude stays primary | 2026-12-12 | Accepted |
 
 ## Adding or changing a decision
 
