@@ -1,5 +1,5 @@
 <!--
-Snapshot of the living design doc, exported 2026-12-12 (doc revision 129).
+Snapshot of the living design doc, exported 2026-12-12 (doc revision 135).
 Live doc: https://claude.ai/artifact/RZhUdcj9AdoHucz92G2pNa
 Mockups:  https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd
 The three diagrams in the live doc are not included here. The live doc wins if
@@ -630,7 +630,7 @@ MapLibre with OpenStreetMap data. Map tiles can be stored as one file in our Fil
 - **Release 2:** location-against-location compare, saved views and shared links, the open map fallback, and client job sites on the map.
 - **Later:** Optional location check for clock-in at a site, only after a privacy review.
 
-## Mockups and brand (in review)
+## Mockups and brand (approved 2026-12-12)
 
 The mockups are on the [Business OS mockups](https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd) canvas. All data shown is sample data. Decisions from 2026-12-11:
 
@@ -641,7 +641,7 @@ The mockups are on the [Business OS mockups](https://claude.ai/artifact/1GyHynMz
 - **Staff app:** hours and expenses in Release 1. Pay stubs from Gusto in Release 2.
 - **Digest:** the admin sets the schedule and channel. Nothing is hard-coded.
 - **Language switch:** English and Tiếng Việt under Profile and on the sign-in page, ready for when Vietnamese ships.
-- **Development:** not approved yet. The build starts only after the owner approves the mockups.
+- **Development:** approved. The owner approved the Release 1 mockups on 2026-12-12 (issue #7, decision 0019), so Release 1 feature work can start.
 
 ## Functionality list (approved 2026-12-11)
 

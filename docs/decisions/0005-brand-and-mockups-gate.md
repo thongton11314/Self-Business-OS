@@ -1,6 +1,6 @@
 # 0005. Brand, and no feature work before mockups are approved
 
-- Status: Accepted. Mockups themselves are in review.
+- Status: Accepted. Mockups approved on 2026-12-12 ([0019](0019-release-1-mockups-approved.md)); the gate is open.
 - Approved: 2026-12-11 by the owner ([design doc, "Mockups and brand"](../design/business-os-design.md#mockups-and-brand-in-review); [mockups canvas](https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd))
 
 ## Decision
