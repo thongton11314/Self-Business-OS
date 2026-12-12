@@ -48,7 +48,7 @@ Each item blocks the first production deploy that holds real data. Effort: S is 
 | P7 | Performance harness before the first ledger PR: canbench instruction benchmarks per method, a synthetic 3-year dataset (10 locations, 100 staff), and budgets enforced in CI (report queries under 1B of the 5B limit, writes under 4B of 40B) | ICP hard-stops a call that runs out of instructions. Finding a slow report after go-live means a data migration. Benchmarks published for ic-rusqlite show about 20k instructions per indexed insert, so the budget is comfortable if reports never scan journals | M | Reports that fail outright at year 2 or 3 |
 | P8 | One central guard and a role-by-method authorization test matrix; treat `inspect_message` as a cost filter only | `inspect_message` runs on one replica and never for queries, so it is not a security check. Every method must check the caller's current grant itself (already the approved design; this makes it testable) | M (part of the build) | One user reads another location's data |
 | P9 | Read-only monitoring and alerts: a monitor principal allowed to read canister status, and a daily GitHub Action that alerts on cycles, memory and failed jobs | Nobody watches cycles today. Production freezes when the balance falls under the 180-day freezing threshold, and the admin-portal alerts are not built yet | S | App freezes without warning |
-| P10 | Independent security review of the canister code (approved in 0003 #24) | Required by the approved design before staff use the app; needs a quote | L (outside reviewer) | Unknown authorization or key bugs in production |
+| P10 | In-depth automated security review plus Claude's checks (decision 0018 replaced the outside reviewer in 0003 #24) | Required before staff use the app: security and code reviews against DFINITY's guidelines, the role matrix, property and fuzz tests, secret scans. No independent human eyes, so shared blind spots remain | M | Unknown authorization or key bugs in production |
 
 ## Should fix during Release 1
 
@@ -163,7 +163,7 @@ Six questions wait on the owner in [#32 Pre-production review decisions](https:/
 3. Offsite backups: owner's computer plus an encrypted copy on the owner's cloud drive (recommended).
 4. Restore drills: an owner-only drill canister (recommended), not staging.
 5. A read-only monitoring key for daily cycle alerts (recommended).
-6. Ask for security review quotes now (recommended).
+6. Ask for security review quotes now (recommended). The owner later dropped the outside review for an automated one (decision 0018).
 
 All fixes are filed under the epic [#31 Production readiness](https://github.com/thongton11314/Self-Business-OS/issues/31), milestone Release 1. Later items (L1 to L6) stay in this doc until Release 1 is close.
 
@@ -177,7 +177,7 @@ All fixes are filed under the epic [#31 Production readiness](https://github.com
 | P7 Benchmarks and 3-year dataset | [#38](https://github.com/thongton11314/Self-Business-OS/issues/38) |  |
 | P8 Central guard and role tests | [#39](https://github.com/thongton11314/Self-Business-OS/issues/39) | #7 mockups |
 | P9 Monitoring | [#40](https://github.com/thongton11314/Self-Business-OS/issues/40) | #32 |
-| P10 Security review | [#48](https://github.com/thongton11314/Self-Business-OS/issues/48) | Quotes (#32 Q6), #39 |
+| P10 Security review | [#48](https://github.com/thongton11314/Self-Business-OS/issues/48) | #39, decision 0018 |
 | S6, S7 Outcalls and imports spike | [#41](https://github.com/thongton11314/Self-Business-OS/issues/41) |  |
 | S10 Metrics and invariant checks | [#42](https://github.com/thongton11314/Self-Business-OS/issues/42) | #39 |
 | S11, S12 Release gates and staging budget | [#43](https://github.com/thongton11314/Self-Business-OS/issues/43) | Owner review (CODEOWNERS) |

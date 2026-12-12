@@ -1,6 +1,6 @@
 # 0017. Pre-production review answers: contacts, files, backups, drills, monitoring, security review
 
-- Status: Accepted
+- Status: Accepted (#6 superseded by [0018](0018-automated-security-review.md): no outside reviewer)
 - Approved: 2026-12-12 by the owner, on six decision cards in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdL6keZCBkR9VAPcTcJDrnAo), for issue #32. Each answer is also recorded on #32. Amends [0001](0001-platform-icp-rust.md) (files canister), [0002](0002-architecture.md) #6 (backups) and #8 (scale), [0003](0003-security-by-design.md) #21 and #23 (tested copies and restore drills), and [0014](0014-b2c-customers.md) (customer privacy).
 
 ## Decision
