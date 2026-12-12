@@ -32,3 +32,13 @@ How `bos_core::period` reads the design doc's "Month-end close" and module 10. C
 | Reopen | Only for hard-closed months. The accountant asks with a reason; the owner (`period.reopen`, owner role only) approves or declines; the owner's own request is approved at once. An approved reopen takes effect 24 hours later and the owner can cancel it until then (0003 #9, like Admin grants). The owner gets an email for each request and approval. Closing the month again later wins over the old reopen. |
 | Opening balances | One journal per company with source `opening`, dated the day before the books start, entered by the accountant. It must balance (refused otherwise) and goes through the normal approval. A company has one; to change it, reverse it and enter a new one. The screen can import them from a trial balance file. |
 | Journal sources | Other modules create journals with `ledger::create_journal_with_source` and a short source name (`bank_import`, `bill`, ...). The month's status decides whether that source may post. |
+
+## Books screens (#96)
+
+| Topic | What the screen does |
+|---|---|
+| Tabs | Accounts, New entry, Journals, Trial balance, General ledger, Periods, Opening balances; Alt+1 to Alt+7 switch. The company is the scope's company, or a picker when several are visible. |
+| Journal entry | Save stays off until debits equal credits and every line has an account and a location; the difference shows as you type. ⌘/Ctrl+Enter saves and submits, Alt+L adds a line. Archived accounts aren't offered. |
+| Approvals | Until Tasks (#104) ships, approvers approve or send back from the Journals tab. The amount is re-read through consensus (`journal_for_review`) before approving (0003 #13). |
+| General ledger | `general_ledger` returns posted lines newest first, 200 a page, by account and location; the trial balance links each account to its ledger lines. |
+| Who sees what | Buttons follow the roles at the current scope; the canister checks every call regardless. |

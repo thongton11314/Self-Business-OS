@@ -674,6 +674,28 @@ fn trial_balance(
     })
 }
 
+/// Posted lines of a company or location, newest first; pass the last line id
+/// you saw to get the next page.
+#[ic_cdk::query]
+fn general_ledger(q: LedgerQueryView) -> ApiResult<Vec<LedgerLineView>> {
+    let q = q.to_core()?;
+    guard::query("general_ledger", |c, ctx| {
+        Ok(ledger::general_ledger(c, ctx, &q)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Renames an account. Accountant.
+#[ic_cdk::update]
+fn rename_account(account_id: u64, name: String) -> ApiResult<()> {
+    let account = id(account_id)?;
+    guard::update("rename_account", None, |c, ctx| {
+        ledger::rename_account(c, ctx, account, &name)
+    })
+}
+
 /// A company's months, newest first, with their close status and checklist
 /// progress. `current_period` (YYYYMM) is always listed.
 #[ic_cdk::query]
