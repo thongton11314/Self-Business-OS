@@ -1,0 +1,169 @@
+// The journal entry form (#96): keyboard first. Save stays off until the entry
+// balances, with the difference shown as you type.
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { AccountView, JournalLine, NodeView } from "../bindings/organization/organization";
+import { blankLine, checkDraft, money, toJournalLines, today, type DraftLine } from "./money";
+import { button, input, primary } from "./style";
+
+export type JournalDraft = { entryDate: string; memo: string; lines: JournalLine[]; submit: boolean };
+
+export function JournalForm({
+  accounts,
+  units,
+  onSave,
+  saving,
+}: {
+  accounts: readonly AccountView[];
+  units: readonly NodeView[];
+  onSave: (d: JournalDraft) => Promise<unknown>;
+  saving?: boolean;
+}) {
+  const firstUnit = units.length === 1 ? String(units[0].id) : "";
+  const [date, setDate] = useState(today());
+  const [memo, setMemo] = useState("");
+  const [lines, setLines] = useState<DraftLine[]>([blankLine(firstUnit), blankLine(firstUnit)]);
+  const [error, setError] = useState("");
+  const check = checkDraft(lines);
+  const active = accounts.filter((a) => !a.archived);
+  const firstField = useRef<HTMLSelectElement>(null);
+
+  const set = (i: number, patch: Partial<DraftLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const addLine = () => setLines((ls) => [...ls, blankLine(ls[ls.length - 1]?.unitId ?? firstUnit)]);
+
+  const save = async (submit: boolean) => {
+    if (!check.ready || saving) return;
+    setError("");
+    try {
+      await onSave({ entryDate: date, memo: memo.trim(), lines: toJournalLines(lines), submit });
+      setMemo("");
+      setLines([blankLine(firstUnit), blankLine(firstUnit)]);
+      firstField.current?.focus();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const onKey = (e: KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      void save(true);
+    } else if (e.altKey && (e.key === "l" || e.key === "L")) {
+      e.preventDefault();
+      addLine();
+    }
+  };
+
+  // A new edit clears the last save error.
+  useEffect(() => setError(""), [lines]);
+
+  return (
+    <form aria-label="Journal entry" onKeyDown={onKey} onSubmit={(e) => (e.preventDefault(), void save(true))} className="space-y-3">
+      <div className="flex flex-wrap gap-3">
+        <label className="text-sm">
+          Date
+          <input type="date" className={`${input} ml-2`} value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <label className="flex-1 text-sm">
+          Memo
+          <input className={`${input} ml-2 w-2/3`} value={memo} maxLength={500} onChange={(e) => setMemo(e.target.value)} />
+        </label>
+      </div>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-slate-500">
+            <th className="py-1">Account</th>
+            <th>Location</th>
+            <th className="text-right">Debit</th>
+            <th className="text-right">Credit</th>
+            <th>Line memo</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l, i) => (
+            <tr key={i}>
+              <td className="py-1 pr-2">
+                <select
+                  ref={i === 0 ? firstField : undefined}
+                  aria-label={`Line ${i + 1} account`}
+                  className={`${input} w-full`}
+                  value={l.accountId}
+                  onChange={(e) => set(i, { accountId: e.target.value })}
+                >
+                  <option value="">Account…</option>
+                  {active.map((a) => (
+                    <option key={String(a.id)} value={String(a.id)}>
+                      {a.code} {a.name}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td className="pr-2">
+                <select aria-label={`Line ${i + 1} location`} className={`${input} w-full`} value={l.unitId} onChange={(e) => set(i, { unitId: e.target.value })}>
+                  <option value="">Location…</option>
+                  {units.map((u) => (
+                    <option key={String(u.id)} value={String(u.id)}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td className="pr-2">
+                <input aria-label={`Line ${i + 1} debit`} inputMode="decimal" className={`${input} w-28 text-right`} value={l.debit} onChange={(e) => set(i, { debit: e.target.value })} />
+              </td>
+              <td className="pr-2">
+                <input aria-label={`Line ${i + 1} credit`} inputMode="decimal" className={`${input} w-28 text-right`} value={l.credit} onChange={(e) => set(i, { credit: e.target.value })} />
+              </td>
+              <td className="pr-2">
+                <input aria-label={`Line ${i + 1} memo`} className={`${input} w-full`} maxLength={200} value={l.memo} onChange={(e) => set(i, { memo: e.target.value })} />
+              </td>
+              <td>
+                {lines.length > 2 && (
+                  <button type="button" className={button} aria-label={`Remove line ${i + 1}`} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
+                    ×
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="font-medium">
+            <td colSpan={2} className="py-2">
+              <button type="button" className={button} onClick={addLine}>
+                Add line (Alt+L)
+              </button>
+            </td>
+            <td className="text-right" data-testid="debits">{money(check.debits)}</td>
+            <td className="text-right" data-testid="credits">{money(check.credits)}</td>
+            <td colSpan={2} className="pl-3">
+              {check.difference !== 0n ? (
+                <span role="status" className="text-amber-700 dark:text-amber-400">
+                  Out of balance by {money(check.difference < 0n ? -check.difference : check.difference)}
+                </span>
+              ) : check.debits > 0n ? (
+                <span role="status" className="text-teal-700 dark:text-teal-400">Balanced</span>
+              ) : null}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+      {check.problems.length > 0 && check.debits + check.credits > 0n && (
+        <ul className="text-sm text-slate-600 dark:text-slate-400">
+          {check.problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <div className="flex gap-2">
+        <button type="submit" className={primary} disabled={!check.ready || saving}>
+          Save and submit (⌘/Ctrl+Enter)
+        </button>
+        <button type="button" className={button} disabled={!check.ready || saving} onClick={() => void save(false)}>
+          Save as draft
+        </button>
+      </div>
+    </form>
+  );
+}
