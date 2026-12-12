@@ -14,6 +14,9 @@ import { ShellView } from "./ShellView";
 const RolesContext = createContext<readonly RoleKey[]>([]);
 export const useRoles = () => useContext(RolesContext);
 export const RolesProvider = RolesContext.Provider;
+const ScopeContext = createContext<bigint | undefined>(undefined);
+export const useScope = () => useContext(ScopeContext);
+export const ScopeProvider = ScopeContext.Provider;
 
 const SCOPE_KEY = "bos.scope";
 
@@ -72,6 +75,7 @@ export function Shell() {
 
   return (
     <RolesProvider value={roles}>
+      <ScopeProvider value={current}>
       <ShellView
         roles={roles}
         scopes={options}
@@ -84,6 +88,7 @@ export function Shell() {
       >
         <Outlet />
       </ShellView>
+      </ScopeProvider>
     </RolesProvider>
   );
 }

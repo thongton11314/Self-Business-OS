@@ -29,13 +29,15 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Ledger core: US chart of accounts per company, journals with four-eyes approval and limits ($5,000 / $25,000 / owner), verified approval amounts, reversal-only corrections, running balances | #68; [ledger-notes.md](design/ledger-notes.md) |
 | 2026-12-12 | Instruction benchmarks on a three-year dataset (10 locations, 100 staff, 300,000 journal lines, 2M audit events) in CI; every screen and write is under a quarter of its budget | #38; [testing.md](testing.md#benchmarks), [baseline](../benchmarks/organization.md) |
 | 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
+| 2026-12-12 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen; live on staging | #69, PR #111 |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
+| Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75 | Owner email for the wait comes with #70 |
+| Outcalls spike, email and Integrations page, invitations | #41, #70, #71 | Parallel thread |
 
 ## Blocked or open
 

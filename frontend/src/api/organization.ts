@@ -9,7 +9,16 @@ import { organizationCanisterId } from "../config";
 
 export type Api = Pick<
   Organization,
-  "whoami" | "list_nodes" | "time_zones" | "redeem_owner_invite"
+  | "whoami"
+  | "list_nodes"
+  | "time_zones"
+  | "redeem_owner_invite"
+  | "list_grants"
+  | "list_pending_grants"
+  | "grant_access"
+  | "revoke_access"
+  | "list_approval_limits"
+  | "set_approval_limit"
 >;
 
 export function organizationApi(identity: Identity): Api {

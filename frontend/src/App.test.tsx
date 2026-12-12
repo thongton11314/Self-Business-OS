@@ -4,7 +4,14 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Api } from "./api/organization";
 import { AuthValueProvider, type Auth } from "./auth/auth";
-import { AccessMode, NodeKindKey, RoleKey, type GrantView } from "./bindings/organization/organization";
+import {
+  AccessMode,
+  LimitKindKey,
+  NodeKindKey,
+  RoleKey,
+  type ApprovalLimitView,
+  type GrantView,
+} from "./bindings/organization/organization";
 import { makeRouter } from "./router";
 
 const me = Principal.fromText("aaaaa-aa");
@@ -18,14 +25,33 @@ function fakeApi(roles: RoleKey[]): Api {
     mode: AccessMode.Operate,
     valid_from_ns: 0n,
   }));
+  const pending: GrantView[] = [];
+  const limits: ApprovalLimitView[] = [
+    { kind: LimitKindKey.Journal, role: RoleKey.Accountant, limit_cents: 500_000n, is_default: true },
+  ];
   return {
     whoami: async () => ({ __kind__: "Ok", Ok: { principal: me, grants } }),
     list_nodes: async () => ({
       __kind__: "Ok",
-      Ok: [{ id: 1n, name: "Sample Org", kind: NodeKindKey.Organization, time_zone: "America/Chicago", archived: false }],
+      Ok: [
+        { id: 1n, name: "Sample Org", kind: NodeKindKey.Organization, time_zone: "America/Chicago", archived: false },
+        { id: 2n, parent_id: 1n, name: "Company A", kind: NodeKindKey.LegalEntity, time_zone: "America/Chicago", archived: false },
+      ],
     }),
     time_zones: async () => ["America/Chicago"],
     redeem_owner_invite: async () => ({ __kind__: "Ok", Ok: 1n }),
+    list_grants: async () => ({ __kind__: "Ok", Ok: grants }),
+    list_pending_grants: async () => ({ __kind__: "Ok", Ok: [...pending] }),
+    grant_access: async (req) => {
+      pending.push({ ...req, id: 99n, valid_from_ns: 86_400_000_000_000n, valid_to_ns: req.valid_to_ns });
+      return { __kind__: "Ok", Ok: 99n };
+    },
+    revoke_access: async () => ({ __kind__: "Ok", Ok: null }),
+    list_approval_limits: async () => ({ __kind__: "Ok", Ok: limits.map((l) => ({ ...l })) }),
+    set_approval_limit: async (req) => {
+      limits[0] = { ...limits[0], limit_cents: req.limit_cents, is_default: false };
+      return { __kind__: "Ok", Ok: null };
+    },
   } as Api;
 }
 
@@ -98,4 +124,30 @@ test("the welcome form offers a retry when time zones fail to load", async () =>
   renderApp({ api }, "/welcome");
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("option", { name: "America/Chicago" })).toBeInTheDocument();
+});
+
+test("the owner gives Admin access, which waits 24 hours, and edits limits", async () => {
+  renderApp({ api: fakeApi([RoleKey.Owner]) }, "/admin");
+  expect(await screen.findByRole("heading", { name: "People and access" })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Sign-in ID"), { target: { value: "2vxsx-fae" } });
+  fireEvent.change(screen.getByLabelText("Role"), { target: { value: RoleKey.Admin } });
+  fireEvent.click(screen.getByRole("button", { name: "Give access" }));
+  expect(await screen.findByText(/starts in 24 hours/)).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Waiting to start" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+
+  const field = await screen.findByLabelText("Manual journals, Accountant");
+  expect(field).toHaveValue("5000.00");
+  fireEvent.change(field, { target: { value: "1,000" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByLabelText("Manual journals, Accountant")).toBeInTheDocument();
+});
+
+test("an admin sees limits but can't change them, and can't hand out Admin", async () => {
+  renderApp({ api: fakeApi([RoleKey.Admin]) }, "/admin");
+  expect(await screen.findByText("$5,000.00")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  const roleOptions = within(screen.getByLabelText("Role")).getAllByRole("option").map((o) => o.textContent);
+  expect(roleOptions).not.toContain("Admin");
+  expect(roleOptions).not.toContain("Owner");
 });
