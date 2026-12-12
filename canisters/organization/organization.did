@@ -193,6 +193,19 @@ type InviteView = record {
   redeemed_by : opt principal;
   expires_at_ns : nat64;
 };
+// A job to add (no `id`) or change. Ending a job is setting `end_date`.
+type JobInputView = record {
+  id : opt nat64;
+  location_id : opt nat64;
+  pay_type : PayTypeKey;
+  end_date : opt text;
+  start_date : text;
+  // Ignored when the job comes with a new person.
+  person_id : nat64;
+  manager_id : opt nat64;
+  job_title_id : opt nat64;
+  company_id : nat64;
+};
 // A job title: what someone is called and paid. Money in cents (pay per hour
 // for hourly titles, per year for salaried ones). No `id` adds a new one.
 type JobTitleView = record {
@@ -207,6 +220,25 @@ type JobTitleView = record {
   pay_max_cents : opt nat64;
   archived : bool;
   bill_rate_cents : opt nat64;
+};
+// A job: where someone works, as what, for whom, and since when.
+type JobView = record {
+  id : nat64;
+  // None: works for the company as a whole.
+  location_id : opt nat64;
+  title_archived : bool;
+  job_title : opt text;
+  pay_type : PayTypeKey;
+  manager_name : opt text;
+  // Last day worked.
+  end_date : opt text;
+  // YYYY-MM-DD.
+  start_date : text;
+  person_id : nat64;
+  manager_id : opt nat64;
+  job_title_id : opt nat64;
+  current : bool;
+  company_id : nat64;
 };
 // What the person who accepted an invite now has.
 type JoinedTeam = record {
@@ -258,6 +290,7 @@ type JournalView = record {
   total_cents : nat64;
   reverses_journal_id : opt nat64;
 };
+type LanguageKey = variant { Vietnamese; English };
 // What an approval limit applies to.
 type LimitKindKey = variant {
   // Manual journal entries.
@@ -289,6 +322,18 @@ type LoanView = record {
 };
 // The caller and their grants in force.
 type Me = record { "principal" : principal; grants : vec GrantView };
+// What the caller may change about themselves.
+type MyProfileUpdate = record {
+  work_phone : opt text;
+  display_name : opt text;
+  personal : opt PersonalView;
+  prefs : PrefsView;
+};
+type MyProfileView = record {
+  // None until HR adds the caller to the directory.
+  person : opt PersonView;
+  prefs : PrefsView;
+};
 type NewAccount = record {
   legal_entity_id : nat64;
   code : text;
@@ -434,6 +479,43 @@ type PeriodView = record {
   // Journals in this month waiting for approval (they block the soft close).
   waiting_journals : nat32;
 };
+// A person to add (no `id`, with `first_job`) or whose work details change.
+type PersonInputView = record {
+  id : opt nat64;
+  first_job : opt JobInputView;
+  // Their sign-in; empty text unlinks, none leaves it.
+  "principal" : opt text;
+  work_email : opt text;
+  work_phone : opt text;
+  display_name : text;
+  // None leaves personal fields as they are.
+  personal : opt PersonalView;
+};
+type PersonView = record {
+  id : nat64;
+  can_manage : bool;
+  // The person's sign-in, once linked.
+  "principal" : opt text;
+  work_email : opt text;
+  // The jobs the caller can see, current first.
+  jobs : vec JobView;
+  work_phone : opt text;
+  display_name : text;
+  // Only for HR and the person; never in the directory list.
+  personal : opt PersonalView;
+};
+// Legal name and emergency contact: HR and the person only.
+type PersonalView = record {
+  legal_name : opt text;
+  emergency_phone : opt text;
+  emergency_name : opt text;
+};
+type PrefsView = record {
+  theme : ThemeKey;
+  // None: each place's own time zone.
+  time_zone : opt text;
+  language : LanguageKey;
+};
 type ProgramKindKey = variant {
   Campaign;
   Promotion;
@@ -482,27 +564,30 @@ type ReopenView = record {
 };
 type Result = variant { Ok : InviteIssued; Err : ApiError };
 type Result_1 = variant { Ok : Approval; Err : ApiError };
-type Result_10 = variant { Ok : CatalogsView; Err : ApiError };
-type Result_11 = variant { Ok : vec GrantView; Err : ApiError };
-type Result_12 = variant { Ok : IntegrationsView; Err : ApiError };
-type Result_13 = variant { Ok : vec InviteView; Err : ApiError };
-type Result_14 = variant { Ok : vec JournalView; Err : ApiError };
-type Result_15 = variant { Ok : vec LoanView; Err : ApiError };
-type Result_16 = variant { Ok : vec NodeView; Err : ApiError };
-type Result_17 = variant { Ok : vec PeriodView; Err : ApiError };
-type Result_18 = variant { Ok : PastYearsSummary; Err : ApiError };
-type Result_19 = variant { Ok : JoinedTeam; Err : ApiError };
+type Result_10 = variant { Ok : vec ApprovalLimitView; Err : ApiError };
+type Result_11 = variant { Ok : CatalogsView; Err : ApiError };
+type Result_12 = variant { Ok : vec GrantView; Err : ApiError };
+type Result_13 = variant { Ok : IntegrationsView; Err : ApiError };
+type Result_14 = variant { Ok : vec InviteView; Err : ApiError };
+type Result_15 = variant { Ok : vec JournalView; Err : ApiError };
+type Result_16 = variant { Ok : vec LoanView; Err : ApiError };
+type Result_17 = variant { Ok : vec NodeView; Err : ApiError };
+type Result_18 = variant { Ok : vec PersonView; Err : ApiError };
+type Result_19 = variant { Ok : vec PeriodView; Err : ApiError };
 type Result_2 = variant { Ok; Err : ApiError };
-type Result_20 = variant { Ok : vec SetupStepView; Err : ApiError };
-type Result_21 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_22 = variant { Ok : Me; Err : ApiError };
+type Result_20 = variant { Ok : MyProfileView; Err : ApiError };
+type Result_21 = variant { Ok : PastYearsSummary; Err : ApiError };
+type Result_22 = variant { Ok : JoinedTeam; Err : ApiError };
+type Result_23 = variant { Ok : vec SetupStepView; Err : ApiError };
+type Result_24 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_25 = variant { Ok : Me; Err : ApiError };
 type Result_3 = variant { Ok : nat64; Err : ApiError };
 type Result_4 = variant { Ok : vec CloseCheckView; Err : ApiError };
 type Result_5 = variant { Ok : IntegrationCard; Err : ApiError };
 type Result_6 = variant { Ok : OwnerInvite; Err : ApiError };
 type Result_7 = variant { Ok : JournalView; Err : ApiError };
-type Result_8 = variant { Ok : vec AccountView; Err : ApiError };
-type Result_9 = variant { Ok : vec ApprovalLimitView; Err : ApiError };
+type Result_8 = variant { Ok : PersonView; Err : ApiError };
+type Result_9 = variant { Ok : vec AccountView; Err : ApiError };
 type ReviewDecision = variant {
   Approved;
   // Sent back to the maker; the note says why.
@@ -571,6 +656,7 @@ type Storage = record {
   // Upgrades this database has survived.
   upgrades : nat64;
 };
+type ThemeKey = variant { Light; System; Dark };
 type TrialBalanceRow = record {
   account_id : nat64;
   debit_cents : nat64;
@@ -626,6 +712,8 @@ service : () -> {
   enter_opening_balances : (NewOpeningBalances) -> (Result_3);
   // One journal with its lines.
   get_journal : (nat64) -> (Result_7) query;
+  // One person; personal fields for HR and the person only.
+  get_person : (nat64) -> (Result_8) query;
   // Gives a person a role at a place, operate or oversee, with optional dates.
   grant_access : (GrantRequest) -> (Result_3);
   // Hard closes a soft-closed month: nothing posts into it. A controller or the
@@ -637,44 +725,49 @@ service : () -> {
   // verified (decision 0003 #13). Pass its total to approve_journal.
   journal_for_review : (nat64) -> (Result_7);
   // A company's chart of accounts.
-  list_accounts : (nat64) -> (Result_8) query;
+  list_accounts : (nat64) -> (Result_9) query;
   // A company's approval limits per role, journals and expenses.
-  list_approval_limits : (nat64) -> (Result_9) query;
+  list_approval_limits : (nat64) -> (Result_10) query;
   // Job titles, business lines and programs, archived ones included.
-  list_catalogs : () -> (Result_10) query;
+  list_catalogs : () -> (Result_11) query;
   // Grants in force at a place and everything under it.
-  list_grants : (nat64) -> (Result_11) query;
+  list_grants : (nat64) -> (Result_12) query;
   // The Integrations page: a card per service (never the key) and email delivery
   // facts. Owner and admins.
-  list_integrations : () -> (Result_12) query;
+  list_integrations : () -> (Result_13) query;
   // Invites at a place and everything under it, newest first.
-  list_invites : (nat64) -> (Result_13) query;
+  list_invites : (nat64) -> (Result_14) query;
   // A company's journals, newest first. Pass the last id you saw to get the next page.
   list_journals : (nat64, opt JournalStatus, opt nat64, nat32) -> (
-      Result_14,
+      Result_15,
     ) query;
   // Every loan with its dated terms (owner only).
-  list_loans : () -> (Result_15) query;
+  list_loans : () -> (Result_16) query;
   // The organization, companies and locations you can see.
-  list_nodes : () -> (Result_16) query;
+  list_nodes : () -> (Result_17) query;
   // Grants made but not started yet at a place and under it: Admin and Owner
   // grants wait 24 hours, and the owner can cancel them with revoke_access.
-  list_pending_grants : (nat64) -> (Result_11) query;
+  list_pending_grants : (nat64) -> (Result_12) query;
+  // The team directory: people with a job at the places the caller reaches,
+  // optionally only at one place. Former staff are included (jobs not current).
+  list_people : (opt nat64) -> (Result_18) query;
   // A company's months, newest first, with their close status and checklist
   // progress. `current_period` (YYYYMM) is always listed.
-  list_periods : (nat64, nat32) -> (Result_17) query;
+  list_periods : (nat64, nat32) -> (Result_19) query;
+  // The caller's own profile and settings ("Me").
+  my_profile : () -> (Result_20) query;
   // Saved past-year months and totals per year (owner only).
-  past_years_summary : () -> (Result_18) query;
+  past_years_summary : () -> (Result_21) query;
   // Accepts an invite with its code: your sign-in gets the role and place it
   // offers. Works once; wrong codes are counted and slowed down.
-  redeem_invite : (text) -> (Result_19);
+  redeem_invite : (text) -> (Result_22);
   // Accepts an owner invite: you become the owner of a new organization.
   redeem_owner_invite : (RedeemInvite) -> (Result_3);
   // Sends a journal back to its maker with a note.
   reject_journal : (nat64, text) -> (Result_2);
   // Replaces every saved past-year month (owner only). An empty list deletes
   // them. Never posts to the books.
-  replace_past_years : (vec PastMonthRow) -> (Result_18);
+  replace_past_years : (vec PastMonthRow) -> (Result_21);
   // Asks the owner to reopen a closed month. Approved reopens take effect 24 hours later.
   request_period_reopen : (nat64, nat32, text) -> (Result_3);
   // Restores an archived account.
@@ -689,10 +782,15 @@ service : () -> {
   revoke_invite : (nat64) -> (Result_2);
   // Adds a business line (no id) or changes one; returns its id. Owner and admins.
   save_business_line : (BusinessLineView) -> (Result_3);
+  // Adds or changes a job (end it with a last day). Returns its id. HR, per company.
+  save_job : (JobInputView) -> (Result_3);
   // Adds a job title (no id) or changes one; returns its id. Owner and admins.
   save_job_title : (JobTitleView) -> (Result_3);
   // Adds a loan (no id, with its first terms) or changes its details (owner only).
   save_loan : (LoanView) -> (Result_3);
+  // Adds a person with their first job (no id), or changes their work details.
+  // Returns the person's id. HR, per company.
+  save_person : (PersonInputView) -> (Result_3);
   // Adds a program (no id) or changes one; returns its id. Owner and admins.
   save_program : (ProgramView) -> (Result_3);
   // Changes one role's approval limit at a company (owner only). No limit_cents
@@ -706,7 +804,7 @@ service : () -> {
   // Owner only.
   set_owner_alert_address : (text) -> (Result_2);
   // The guided setup checklist, for people who manage the organization.
-  setup_progress : () -> (Result_20) query;
+  setup_progress : () -> (Result_23) query;
   // Soft closes a month once the checklist is done: only manual entries go in. Accountant.
   soft_close_period : (nat64, nat32) -> (Result_2);
   // Submits your draft journal for approval.
@@ -717,11 +815,13 @@ service : () -> {
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_21) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_24) query;
   // Takes back a soft close. Accountant.
   undo_soft_close : (nat64, nat32) -> (Result_2);
+  // The caller changes their own profile fields and settings.
+  update_my_profile : (MyProfileUpdate) -> (Result_2);
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_2);
   // Who you are and the access you have now.
-  whoami : () -> (Result_22) query;
+  whoami : () -> (Result_25) query;
 }

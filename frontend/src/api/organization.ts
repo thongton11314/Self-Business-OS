@@ -47,6 +47,12 @@ export type Api = Pick<
   | "revoke_invite"
   | "list_invites"
   | "redeem_invite"
+  | "list_people"
+  | "get_person"
+  | "save_person"
+  | "save_job"
+  | "my_profile"
+  | "update_my_profile"
 >;
 
 export function organizationApi(identity: Identity): Api {

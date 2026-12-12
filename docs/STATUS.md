@@ -36,6 +36,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75, PR #112; owner email for the wait in #118; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | GitHub button that creates the staging owner invite (no laptop needed); link delivered as a 1-day private artifact | #120, PR 121; [hosting-runbook.md](hosting-runbook.md#first-owner-sign-in) |
 | 2026-12-12 | Staging topped up by the owner (1.1T cycles) and redeployed; owner's NNS principal added as a staging controller by the new GitHub button | #124, PR 125; [0021](decisions/0021-owner-nns-principal-controls-staging.md) |
+| 2026-12-12 | Team directory and job records: HR adds people and jobs per company, managers see their location, staff see themselves; "Me" profile with language, theme and time zone | #76, this PR; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | Guided setup and business setup: Home checklist (8 steps, skippable), companies and locations with addresses, job titles, business lines and programs, owner-only loans and past years (charts only, never the books) | #74, PRs 117, 122 and 123; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 | 2026-12-12 | Direction: one business per install so Business OS can later be sold to many businesses or outright; new-customer provisioning after Release 1 | [0022](decisions/0022-one-business-per-install.md), #126 |
@@ -46,6 +47,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | What | Issue | Notes |
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
+| Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
 | Step 4, month-end: books screens (#96), statements (#97), invoices (#86), then share links (#80, after files #79) and the CPA package with sales tax (#98, after Square #90) | #95 to #98, #80, #86 | Built in their own thread, one PR per issue |
 
 ## Blocked or open

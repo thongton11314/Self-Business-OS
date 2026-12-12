@@ -1,0 +1,522 @@
+// Team directory and job records (#76; design doc "People and HR", mockup board 12).
+// HR adds people and changes jobs per company; location managers see their own
+// location's team; admins see everyone. The canister decides what each person
+// sees, including personal fields, which never appear in the list.
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { ok } from "../api/organization";
+import { useAuth } from "../auth/auth";
+import {
+  NodeKindKey,
+  PayTypeKey,
+  type JobInputView,
+  type JobTitleView,
+  type JobView,
+  type NodeView,
+  type PersonInputView,
+  type PersonView,
+} from "../bindings/organization/organization";
+import { useNodes } from "../shell/data";
+
+const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
+const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
+const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
+
+export const PAY_LABEL: Record<PayTypeKey, string> = {
+  [PayTypeKey.Hourly]: "Hourly",
+  [PayTypeKey.Salary]: "Salary",
+};
+
+/** "" → undefined, so optional fields are left out. */
+export const opt = (s: string): string | undefined => (s.trim() === "" ? undefined : s.trim());
+
+/** Where a job is: "Location, Company" or just the company. */
+export function placeName(j: Pick<JobView, "company_id" | "location_id">, nodes: readonly NodeView[]): string {
+  const name = (id: bigint) => nodes.find((n) => n.id === id)?.name ?? `#${id}`;
+  return j.location_id === undefined ? name(j.company_id) : `${name(j.location_id)}, ${name(j.company_id)}`;
+}
+
+/** The title shown for a job, marking archived titles. */
+export function titleText(j: JobView): string {
+  if (!j.job_title) return "";
+  return j.title_archived ? `${j.job_title} (archived title)` : j.job_title;
+}
+
+/** People to show: current staff, or everyone when `former` is on, at `place` if set. */
+export function filterPeople(people: readonly PersonView[], former: boolean, place: bigint | undefined, nodes: readonly NodeView[]): PersonView[] {
+  const under = (id: bigint): boolean => {
+    if (place === undefined) return true;
+    for (let at: bigint | undefined = id; at !== undefined; at = nodes.find((n) => n.id === at)?.parent_id) {
+      if (at === place) return true;
+    }
+    return false;
+  };
+  return people
+    .map((p) => ({ ...p, jobs: p.jobs.filter((j) => (former || j.current) && under(j.location_id ?? j.company_id)) }))
+    .filter((p) => p.jobs.length > 0);
+}
+
+export type PeopleActions = {
+  savePerson: (p: PersonInputView) => Promise<unknown>;
+  saveJob: (j: JobInputView) => Promise<unknown>;
+  open: (id: bigint) => Promise<PersonView>;
+};
+
+export function PeoplePage() {
+  const { api, principal } = useAuth();
+  const qc = useQueryClient();
+  const people = useQuery({ queryKey: ["people", principal], enabled: !!api, queryFn: async () => ok(await api!.list_people(null)) });
+  const nodes = useNodes(true);
+  const catalogs = useQuery({ queryKey: ["catalogs", principal], enabled: !!api, queryFn: async () => ok(await api!.list_catalogs()) });
+  const m = useMutation({
+    mutationFn: (f: () => Promise<unknown>) => f(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["people", principal] }),
+  });
+  const actions: PeopleActions = {
+    savePerson: (p) => m.mutateAsync(async () => ok(await api!.save_person(p))),
+    saveJob: (j) => m.mutateAsync(async () => ok(await api!.save_job(j))),
+    open: async (id) => ok(await api!.get_person(id)),
+  };
+  if (people.isLoading || nodes.isLoading) return <p>Loading the team…</p>;
+  if (people.error) return <p role="alert">{people.error.message}</p>;
+  return (
+    <PeopleScreen
+      people={people.data ?? []}
+      nodes={nodes.data ?? []}
+      titles={(catalogs.data?.job_titles ?? []).filter((t) => !t.archived)}
+      actions={actions}
+    />
+  );
+}
+
+export function PeopleScreen({
+  people,
+  nodes,
+  titles,
+  actions,
+}: {
+  people: readonly PersonView[];
+  nodes: readonly NodeView[];
+  titles: readonly JobTitleView[];
+  actions: PeopleActions;
+}) {
+  const [former, setFormer] = useState(false);
+  const [place, setPlace] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState<PersonView | null>(null);
+  const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
+  const places = nodes.filter((n) => n.kind !== NodeKindKey.Organization && !n.archived);
+  const shown = filterPeople(people, former, place ? BigInt(place) : undefined, nodes);
+  const canAdd = companies.length > 0;
+
+  if (open) {
+    return (
+      <PersonDetail
+        person={open}
+        people={people}
+        nodes={nodes}
+        titles={titles}
+        actions={actions}
+        back={() => setOpen(null)}
+        reload={async () => setOpen(await actions.open(open.id))}
+      />
+    );
+  }
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Team</h1>
+        {canAdd && !adding && (
+          <button type="button" className={primary} onClick={() => setAdding(true)}>
+            Add person
+          </button>
+        )}
+      </div>
+      {adding && (
+        <PersonForm
+          companies={companies}
+          nodes={nodes}
+          titles={titles}
+          people={people}
+          onSave={async (p) => {
+            await actions.savePerson(p);
+            setAdding(false);
+          }}
+          cancel={() => setAdding(false)}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-4 text-sm">
+        <label className="flex items-center gap-2">
+          Place
+          <select className={input} value={place} onChange={(e) => setPlace(e.target.value)}>
+            <option value="">Everywhere I can see</option>
+            {places.map((n) => (
+              <option key={n.id.toString()} value={n.id.toString()}>
+                {n.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={former} onChange={(e) => setFormer(e.target.checked)} />
+          Show former staff
+        </label>
+      </div>
+      {shown.length === 0 ? (
+        <p className="text-slate-600 dark:text-slate-400">Nobody here yet.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-slate-500">
+              <tr>
+                <th className="py-2">Name</th>
+                <th>Title</th>
+                <th>Where</th>
+                <th>Manager</th>
+                <th>Started</th>
+                <th>Pay type</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.flatMap((p) =>
+                p.jobs.map((j, i) => (
+                  <tr key={`${p.id}-${j.id}`} className="border-t border-slate-200 dark:border-slate-800">
+                    <td className="py-2">
+                      {i === 0 && (
+                        <button type="button" className="text-left font-medium text-teal-700 hover:underline dark:text-teal-400" onClick={async () => setOpen(await actions.open(p.id))}>
+                          {p.display_name}
+                        </button>
+                      )}
+                    </td>
+                    <td>{titleText(j)}</td>
+                    <td>{placeName(j, nodes)}</td>
+                    <td>{j.manager_name ?? ""}</td>
+                    <td>{j.start_date}</td>
+                    <td>{j.current ? PAY_LABEL[j.pay_type] : `Left ${j.end_date}`}</td>
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      <span className="text-slate-600 dark:text-slate-400">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function JobFields({
+  job,
+  set,
+  companies,
+  nodes,
+  titles,
+  managers,
+}: {
+  job: JobInputView;
+  set: (j: JobInputView) => void;
+  companies: readonly NodeView[];
+  nodes: readonly NodeView[];
+  titles: readonly JobTitleView[];
+  managers: readonly PersonView[];
+}) {
+  const locations = nodes.filter((n) => n.legal_entity_id === job.company_id && n.kind !== NodeKindKey.LegalEntity && !n.archived);
+  const num = (v: string) => (v === "" ? undefined : BigInt(v));
+  return (
+    <>
+      <Field label="Company">
+        <select className={input} value={job.company_id.toString()} onChange={(e) => set({ ...job, company_id: BigInt(e.target.value), location_id: undefined })}>
+          {companies.map((c) => (
+            <option key={c.id.toString()} value={c.id.toString()}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Location">
+        <select className={input} value={job.location_id?.toString() ?? ""} onChange={(e) => set({ ...job, location_id: num(e.target.value) })}>
+          <option value="">The whole company</option>
+          {locations.map((l) => (
+            <option key={l.id.toString()} value={l.id.toString()}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Job title">
+        <select
+          className={input}
+          value={job.job_title_id?.toString() ?? ""}
+          onChange={(e) => {
+            const t = titles.find((x) => x.id?.toString() === e.target.value);
+            set({ ...job, job_title_id: num(e.target.value), pay_type: t?.pay_type ?? job.pay_type });
+          }}
+        >
+          <option value="">No title</option>
+          {titles.map((t) => (
+            <option key={t.id!.toString()} value={t.id!.toString()}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Manager">
+        <select className={input} value={job.manager_id?.toString() ?? ""} onChange={(e) => set({ ...job, manager_id: num(e.target.value) })}>
+          <option value="">No manager</option>
+          {managers.map((p) => (
+            <option key={p.id.toString()} value={p.id.toString()}>
+              {p.display_name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Start date">
+        <input type="date" className={input} required value={job.start_date} onChange={(e) => set({ ...job, start_date: e.target.value })} />
+      </Field>
+      <Field label="Pay type">
+        <select className={input} value={job.pay_type} onChange={(e) => set({ ...job, pay_type: e.target.value as PayTypeKey })}>
+          <option value={PayTypeKey.Hourly}>Hourly</option>
+          <option value={PayTypeKey.Salary}>Salary</option>
+        </select>
+      </Field>
+    </>
+  );
+}
+
+export function newJob(company: bigint, person: bigint = 0n): JobInputView {
+  return {
+    person_id: person,
+    company_id: company,
+    start_date: new Date().toISOString().slice(0, 10),
+    pay_type: PayTypeKey.Hourly,
+  };
+}
+
+function PersonForm({
+  companies,
+  nodes,
+  titles,
+  people,
+  onSave,
+  cancel,
+}: {
+  companies: readonly NodeView[];
+  nodes: readonly NodeView[];
+  titles: readonly JobTitleView[];
+  people: readonly PersonView[];
+  onSave: (p: PersonInputView) => Promise<void>;
+  cancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [job, setJob] = useState<JobInputView>(newJob(companies[0].id));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await onSave({ display_name: name, work_email: opt(email), work_phone: opt(phone), first_job: job });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} aria-label="Add person" className="grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800">
+      <Field label="Name">
+        <input className={input} required value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="Work email">
+        <input type="email" className={input} value={email} onChange={(e) => setEmail(e.target.value)} />
+      </Field>
+      <Field label="Work phone">
+        <input className={input} value={phone} onChange={(e) => setPhone(e.target.value)} />
+      </Field>
+      <JobFields job={job} set={setJob} companies={companies} nodes={nodes} titles={titles} managers={people} />
+      {error && (
+        <p role="alert" className="text-sm text-red-600 sm:col-span-2">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2 sm:col-span-2">
+        <button type="submit" className={primary} disabled={busy}>
+          Add
+        </button>
+        <button type="button" className={button} onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function PersonDetail({
+  person,
+  people,
+  nodes,
+  titles,
+  actions,
+  back,
+  reload,
+}: {
+  person: PersonView;
+  people: readonly PersonView[];
+  nodes: readonly NodeView[];
+  titles: readonly JobTitleView[];
+  actions: PeopleActions;
+  back: () => void;
+  reload: () => Promise<void>;
+}) {
+  const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
+  const [editing, setEditing] = useState<JobInputView | null>(null);
+  const [error, setError] = useState("");
+  const managers = people.filter((p) => p.id !== person.id);
+  const run = async (f: () => Promise<unknown>) => {
+    setError("");
+    try {
+      await f();
+      setEditing(null);
+      await reload();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const edit = (j: JobView): JobInputView => ({
+    id: j.id,
+    person_id: j.person_id,
+    company_id: j.company_id,
+    location_id: j.location_id,
+    job_title_id: j.job_title_id,
+    manager_id: j.manager_id,
+    start_date: j.start_date,
+    end_date: j.end_date,
+    pay_type: j.pay_type,
+  });
+  return (
+    <section className="max-w-3xl space-y-5">
+      <button type="button" className={button} onClick={back}>
+        Back to the team
+      </button>
+      <h1 className="text-2xl font-semibold">{person.display_name}</h1>
+      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-slate-500">Work email</dt>
+          <dd>{person.work_email ?? "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">Work phone</dt>
+          <dd>{person.work_phone ?? "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">Signs in</dt>
+          <dd>{person.principal ? "Yes" : "Not linked yet"}</dd>
+        </div>
+        {person.personal && (
+          <>
+            <div>
+              <dt className="text-slate-500">Legal name</dt>
+              <dd>{person.personal.legal_name ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Emergency contact</dt>
+              <dd>{[person.personal.emergency_name, person.personal.emergency_phone].filter(Boolean).join(", ") || "—"}</dd>
+            </div>
+          </>
+        )}
+      </dl>
+      {person.can_manage && <LinkForm person={person} onSave={(p) => run(() => actions.savePerson(p))} />}
+      <h2 className="text-lg font-semibold">Jobs</h2>
+      <ul className="space-y-2 text-sm">
+        {person.jobs.map((j) => (
+          <li key={j.id.toString()} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+            <span>
+              <strong>{titleText(j) || "No title"}</strong> · {placeName(j, nodes)} · {PAY_LABEL[j.pay_type]} · since {j.start_date}
+              {j.manager_name && ` · reports to ${j.manager_name}`}
+              {j.end_date && ` · last day ${j.end_date}`}
+            </span>
+            {person.can_manage && (
+              <button type="button" className={button} onClick={() => setEditing(edit(j))}>
+                Change
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {person.can_manage && !editing && companies.length > 0 && (
+        <button type="button" className={button} onClick={() => setEditing(newJob(companies[0].id, person.id))}>
+          Add a job
+        </button>
+      )}
+      {editing && (
+        <form
+          aria-label={editing.id === undefined ? "Add a job" : "Change job"}
+          className="grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => actions.saveJob(editing));
+          }}
+        >
+          <JobFields job={editing} set={setEditing} companies={companies} nodes={nodes} titles={titles} managers={managers} />
+          {editing.id !== undefined && (
+            <Field label="Last day (ends the job)">
+              <input type="date" className={input} value={editing.end_date ?? ""} onChange={(e) => setEditing({ ...editing, end_date: opt(e.target.value) })} />
+            </Field>
+          )}
+          <div className="flex gap-2 sm:col-span-2">
+            <button type="submit" className={primary}>
+              Save job
+            </button>
+            <button type="button" className={button} onClick={() => setEditing(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** HR links the person's sign-in so they can see their own profile. */
+function LinkForm({ person, onSave }: { person: PersonView; onSave: (p: PersonInputView) => Promise<void> }) {
+  const [principal, setPrincipal] = useState(person.principal ?? "");
+  return (
+    <form
+      aria-label="Sign-in link"
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void onSave({
+          id: person.id,
+          display_name: person.display_name,
+          work_email: person.work_email,
+          work_phone: person.work_phone,
+          principal: principal.trim(),
+        });
+      }}
+    >
+      <Field label="Sign-in ID (from their Me screen)">
+        <input className={`${input} w-80 font-mono text-xs`} value={principal} onChange={(e) => setPrincipal(e.target.value)} />
+      </Field>
+      <button type="submit" className={button}>
+        Save sign-in
+      </button>
+    </form>
+  );
+}

@@ -117,6 +117,23 @@ pub mod cap {
         kind: Manage,
     };
 
+    /// The team directory and job records (#76): HR, location managers (their
+    /// location) and admins.
+    pub const PEOPLE_READ: Cap = Cap {
+        key: "people.read",
+        kind: Browse,
+    };
+    /// Personal fields (legal name, emergency contact): HR and the person only.
+    pub const PEOPLE_PERSONAL_READ: Cap = Cap {
+        key: "people.personal.read",
+        kind: Browse,
+    };
+    /// Add people and change job records: HR, per company.
+    pub const PEOPLE_MANAGE: Cap = Cap {
+        key: "people.manage",
+        kind: Manage,
+    };
+
     pub const ALL: &[Cap] = &[
         ORG_READ,
         ORG_TAX_ID_READ,
@@ -136,6 +153,9 @@ pub mod cap {
         INTEGRATIONS_MANAGE,
         OWNER_ALERTS,
         FINANCE_PLAN,
+        PEOPLE_READ,
+        PEOPLE_PERSONAL_READ,
+        PEOPLE_MANAGE,
     ];
 }
 
@@ -215,6 +235,7 @@ impl Role {
                 ACCESS_READ,
                 ACCESS_GRANT,
                 INTEGRATIONS_MANAGE,
+                PEOPLE_READ,
             ],
             // No tax ids: admin, accountant, owner and CPA only (#67).
             Role::FinanceController => &[
@@ -233,8 +254,14 @@ impl Role {
                 LEDGER_APPROVE,
                 PERIOD_CLOSE,
             ],
-            Role::HrManager => &[ORG_READ, ACCESS_READ],
-            Role::LocationManager => &[ORG_READ, ACCESS_READ, ACCESS_GRANT],
+            Role::HrManager => &[
+                ORG_READ,
+                ACCESS_READ,
+                PEOPLE_READ,
+                PEOPLE_PERSONAL_READ,
+                PEOPLE_MANAGE,
+            ],
+            Role::LocationManager => &[ORG_READ, ACCESS_READ, ACCESS_GRANT, PEOPLE_READ],
             Role::Staff => &[ORG_READ, SELF_SERVICE],
             Role::Cpa => &[ORG_READ, ORG_TAX_ID_READ, LEDGER_READ, AUDIT_READ],
         }
