@@ -281,7 +281,7 @@ fn restore_node(node_id: u64) -> ApiResult<()> {
 #[ic_cdk::update]
 fn grant_access(req: GrantRequest) -> ApiResult<u64> {
     let node = id(req.node_id)?;
-    guard::update("grant_access", Some(node), |c, ctx| {
+    let grant_id = guard::update("grant_access", Some(node), |c, ctx| {
         access::grant(
             c,
             ctx,
@@ -295,7 +295,10 @@ fn grant_access(req: GrantRequest) -> ApiResult<u64> {
             },
         )
         .map(|id| id as u64)
-    })
+    })?;
+    // An Admin or Owner grant queues an email to the owner.
+    mailer::kick();
+    Ok(grant_id)
 }
 
 /// Ends a grant now; the person's next call is denied.

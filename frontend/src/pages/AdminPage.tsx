@@ -2,6 +2,7 @@
 // (#75). The canister decides every rule; this screen only reflects them.
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
@@ -14,7 +15,7 @@ import {
   type GrantView,
   type NodeView,
 } from "../bindings/organization/organization";
-import { ROLE_LABEL, assignableAt, grantableAt, isDelayed, modesFor } from "../nav/roles";
+import { ROLE_LABEL, assignableAt, assignableRoles, grantableAt, isDelayed, modesFor } from "../nav/roles";
 import { useMe, useNodes } from "../shell/data";
 import { rolesAt } from "../nav/scope";
 
@@ -61,9 +62,33 @@ export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigin
   return (
     <section className="max-w-4xl space-y-10">
       <h1 className="text-2xl font-semibold">Admin</h1>
+      <AdminLinks roles={grants.filter((g) => g.mode === AccessMode.Operate).map((g) => g.role)} />
       {scope !== undefined && <AccessSection mine={mine} scope={scope} nodes={nodes} />}
       <LimitsSection roles={roles} nodes={nodes} scope={scope} />
     </section>
+  );
+}
+
+/** The other admin screens this person can open: invitations for anyone who
+ * manages access, integrations for owners and admins (the canister checks both). */
+export function adminLinks(roles: readonly RoleKey[]): { to: "/admin/invitations" | "/admin/integrations"; label: string }[] {
+  const links: { to: "/admin/invitations" | "/admin/integrations"; label: string }[] = [];
+  if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: "Invitations" });
+  if (roles.some(isDelayed)) links.push({ to: "/admin/integrations", label: "Integrations" });
+  return links;
+}
+
+function AdminLinks({ roles }: { roles: readonly RoleKey[] }) {
+  const links = adminLinks(roles);
+  if (links.length === 0) return null;
+  return (
+    <nav aria-label="Admin screens" className="flex gap-3">
+      {links.map((l) => (
+        <Link key={l.to} to={l.to} className={button}>
+          {l.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

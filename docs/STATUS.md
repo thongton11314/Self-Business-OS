@@ -39,7 +39,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
-| Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75 | Owner email for the wait is wired with invitations (#71) |
+| Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75 | Owner email for the wait added in #118 (queued with the grant, sent once the owner sets an alert address) |
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 
 ## Blocked or open
