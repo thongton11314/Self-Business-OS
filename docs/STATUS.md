@@ -17,6 +17,7 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 | 2026-12-12 | Board automation workflow (`Project board`, uses the `GH_PROJECT_KEY` secret) | #20 |
 | 2026-12-12 | Owner insights and growth tools designed and added to the mockups (boards 13 to 17) | #23, [0013](decisions/0013-owner-insights-and-growth.md) |
 | 2026-12-12 | Customer side redesigned for B2C (Square point of sale, booking, rewards, privacy, cash drawers, cash or split pay); mockup boards 16, 18 to 21 | #25, [0014](decisions/0014-b2c-customers.md) |
+| 2026-12-12 | Pre-production review: prioritized must-fix, should-fix and later list (performance, scale, cycles, backups, upgrades, security, observability); fixes filed under epic #31 | [review](design/production-readiness-review-2026-12-12.md), #31 |
 | 2026-12-12 | AI assistant designed (ask, open the screen, draft; Claude with personal details removed; everyone in Release 1; outside-assistant connector in Release 2); mockup boards 22 and 23 | #27, [0015](decisions/0015-ai-assistant.md) |
 
 ## In progress
@@ -30,12 +31,14 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 | What | Waiting on | Notes |
 |---|---|---|
 | All Release 1 feature work | Mockups approval (#7) | Epics #8 to #11 are blocked by #7 |
-| Offline backup key as a staging controller | Owner | Runbook step 2; staging has only the owner identity and the CI key |
-| Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend |
+| Offline backup key as a staging controller | Owner (#33) | Runbook step 2; staging has only the owner identity and the CI key. Must be done before production is created |
+| Pre-production review answers | Owner (#32) | Customer contact protection, files per organization, offsite backups, restore drills, monitoring key, security review quotes |
+| Production canisters | Owner, after Release 1 is ready and the must-fix items in #31 are done | Runbook step 5; owner-only spend |
 | Bank choice for feeds | Owner | Open question in the design doc: which US banks |
 
 ## Next
 
-1. Owner approves or revises the mockups (#7).
-2. Break each Release 1 epic into sub-issues with full metadata (see CLAUDE.md).
-3. Build Release 1 module by module; each merge lands on staging.
+1. Owner approves or revises the mockups (#7) and answers the pre-production questions (#32).
+2. Build the CI harness from the review before the first ledger PR: upgrade and Candid tests (#36), instruction benchmarks (#38).
+3. Break each Release 1 epic into sub-issues with full metadata (see CLAUDE.md).
+4. Build Release 1 module by module; each merge lands on staging.
