@@ -206,10 +206,14 @@ To issue a new key, repeat step 3 and add it with `--add-controller`.
 
 ### First owner sign-in
 
-A new organization has no owner until a controller invites one (#69). A controller runs:
+A new organization has no owner until a controller invites one (#69).
+
+**Staging, from GitHub (no laptop needed, #120):** open the repo's **Actions** tab, pick **Create staging owner invite**, press **Run workflow**, type `INVITE` and run it. When it finishes, download the **owner-invite** artifact from the run page and open the link inside on the device you'll sign in with. It runs as the CI staging deploy key (already a staging controller). The code is masked in the log and never written to the summary, and the artifact is deleted after 1 day; the repo is private, so only people with access can download it. Once an owner exists the canister refuses new invites, so the button stops working.
+
+**Production, or staging from a terminal:** a controller runs:
 
 ```bash
-icp canister call organization create_owner_invite -e staging   # or -e production, --identity owner
+icp canister call organization create_owner_invite '()' -e staging --identity owner   # or -e production
 ```
 
 It returns a 64-character code that works once, for 24 hours. Send the owner `https://<frontend-canister-id>.icp0.io/welcome#<code>` (staging: `https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io/welcome#<code>`). They sign in with a passkey, name the business and pick its time zone, and become the owner. A new invite cancels the old one; once an owner exists no invite can be made.
@@ -230,7 +234,7 @@ Start on the free `icp0.io` address. Before staff join, a custom domain can be p
 |---|---|---|---|
 | Owner identity (Internet Identity passkey) | Your device or passkey manager | Controls staging and production | Passkeys can be added and removed in id.ai |
 | Backup identity seed phrase | Paper, offline | Recovery controller | Only if exposed: create a new one, swap controllers |
-| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging | Anytime: step 3, then swap controllers |
+| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging; the manual **Create staging owner invite** workflow | Anytime: step 3, then swap controllers |
 | `GH_PROJECT_KEY` | GitHub repo secret (Actions) | `Project board` workflow adds and moves cards on project 15. Classic token owned by the owner with only the `project` scope (fine-grained tokens can't reach a user-owned project). No code, secret or canister access | Before it expires: make a new classic token at github.com/settings/tokens/new with only `project` ticked, save it over the secret, then delete the old token |
 | `GITHUB_TOKEN` | Issued by GitHub per run | Draft and publish releases | Automatic |
 
