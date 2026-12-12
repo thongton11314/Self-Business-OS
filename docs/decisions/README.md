@@ -25,6 +25,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0019](0019-release-1-mockups-approved.md) | Release 1 mockups approved; feature development starts | 2026-12-12 | Accepted |
 | [0020](0020-integrations-and-test-merges.md) | Outside services for Release 1 (Resend, SimpleFIN and Plaid, Google map), keys in the canister, test-only CI merges | 2026-12-12 | Accepted |
 | [0021](0021-owner-nns-principal-controls-staging.md) | The owner's NNS app principal also controls staging (added by a GitHub button) | 2026-12-12 | Accepted |
+| [0022](0022-one-business-per-install.md) | One business per install, with a path to new customer installs (#126) | 2026-12-12 | Accepted |
 
 ## Adding or changing a decision
 
