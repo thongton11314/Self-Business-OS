@@ -97,6 +97,14 @@ pub const METHODS: &[(&str, Access)] = &[
     ("revoke_invite", Access::Guarded),
     ("list_invites", Access::Guarded),
     ("redeem_invite", Access::Invite),
+    ("list_bank_accounts", Access::Guarded),
+    ("save_bank_account", Access::Guarded),
+    ("assign_bank_account_unit", Access::Guarded),
+    ("archive_bank_account", Access::Guarded),
+    ("save_bank_mapping", Access::Guarded),
+    ("start_bank_import", Access::Guarded),
+    ("import_bank_batch", Access::Guarded),
+    ("list_bank_lines", Access::Guarded),
 ];
 
 /// Benchmark methods (the `bench` feature only; never in a release build).

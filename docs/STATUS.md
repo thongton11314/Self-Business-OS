@@ -40,6 +40,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 | 2026-12-12 | Metadata check: rules moved to `scripts/check-pr-metadata.sh` (run locally before pushing), waits 60 s for the type label so PRs stop failing on open, prints the fix for each miss | #130 |
 | 2026-12-12 | Direction: one business per install so Business OS can later be sold to many businesses or outright; new-customer provisioning after Release 1 | [0022](decisions/0022-one-business-per-install.md), #126 |
+| 2026-12-12 | Bank accounts and the bank inbox: accounts per company with a dated location, CSV, OFX and Excel import with a saved column mapping, batches that resume, duplicates removed | #87; [money-in-notes.md](design/money-in-notes.md) |
 | 2026-12-12 | Periods: soft and hard close, close checklist per location, owner-only reopen with a 24-hour wait, opening balances; posts into a closed month are denied | #95; [ledger-notes.md](design/ledger-notes.md#periods-and-close-95) |
 | 2026-12-12 | Books screens: chart of accounts (add, rename, archive), journal entry with keyboard shortcuts and a live balance check, journals with approve, send back and reverse, trial balance, general ledger with keyset paging, Periods with the close checklist and reopen, opening balances from a trial balance file | #96 |
 
@@ -48,6 +49,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | What | Issue | Notes |
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
+| Step 3 of the plan, money in: Square (#90), customers (#93), cash drawers (#92), point-of-sale file import (#91), feeds (#88), matching (#89) | #87 to #93 | Bank inbox done (#87); the rest in plan order |
 | Step 4, month-end: books screens (#96), statements (#97), invoices (#86), then share links (#80, after files #79) and the CPA package with sales tax (#98, after Square #90) | #95 to #98, #80, #86 | Built in their own thread, one PR per issue |
 
 ## Blocked or open
