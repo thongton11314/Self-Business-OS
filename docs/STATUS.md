@@ -35,19 +35,20 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen; live on staging | #69, PR #111 |
 | 2026-12-12 | Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75, PR #112; owner email for the wait in #118; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | GitHub button that creates the staging owner invite (no laptop needed); link delivered as a 1-day private artifact | #120, PR 121; [hosting-runbook.md](hosting-runbook.md#first-owner-sign-in) |
+| 2026-12-12 | Guided setup and business setup: Home checklist (8 steps, skippable), companies and locations with addresses, job titles, business lines and programs, owner-only loans and past years (charts only, never the books) | #74, PRs 117, 122 and this one; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-12 | Full design review: mockups, design doc and decisions checked against each other and made consistent; owner answered the six open questions (role menus, win-back offers and shifts in Release 2, sales tax report in Release 1, no auto-approval) | #29, [0016](decisions/0016-design-review-answers.md) |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Guided setup and business setup: Home checklist (8 steps, skippable, progress saved), Business setup with companies and locations (typed address); catalogs, then loans and past years, follow in the same issue | #74 | Part 1 merged (PR 117); part 2, the catalogs, in review. Bank, opening balance, point-of-sale and dashboard steps say they arrive with their screens and can be skipped |
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 
 ## Blocked or open
 
 | What | Waiting on | Notes |
 |---|---|---|
+| Staging deploys since PR 112 | Owner: top up the staging organization canister (about 0.5T cycles) | The organization canister ran out of cycles while installing an upgrade (2026-12-12). Staging runs the build from before #75 until it is topped up and the deploy re-runs |
 | Offline backup key as a staging controller | Owner (#33) | Runbook step 2; staging has only the owner identity and the CI key. Must be done before production is created |
 | Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend. Creating them comes first (the sign-in origin, backups and monitoring in #31 need them); real data and staff wait until the must-fix items in #31 are done, including the automated security review (#48, [0018](decisions/0018-automated-security-review.md)) |
 | Bank choice for feeds | Owner | Open question in the design doc: which US banks |

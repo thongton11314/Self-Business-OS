@@ -73,14 +73,17 @@ fn check_period(p: u32) -> CoreResult<()> {
 
 fn check_rows(conn: &Connection, rows: &[MonthRow], now_ns: u64) -> CoreResult<()> {
     if rows.len() > MAX_ROWS {
-        return Err(CoreError::Invalid(format!("up to {MAX_ROWS} rows at a time")));
+        return Err(CoreError::Invalid(format!(
+            "up to {MAX_ROWS} rows at a time"
+        )));
     }
     let this_month = period_at(now_ns);
     let mut months = BTreeSet::new();
     let mut seen = BTreeSet::new();
     for (i, r) in rows.iter().enumerate() {
         let at = || format!("row {}", i + 1);
-        check_period(r.period).map_err(|_| CoreError::Invalid(format!("{}: months are YYYYMM", at())))?;
+        check_period(r.period)
+            .map_err(|_| CoreError::Invalid(format!("{}: months are YYYYMM", at())))?;
         if r.period >= this_month {
             return Err(CoreError::Invalid(format!(
                 "{}: past years are months before this one",
@@ -88,19 +91,25 @@ fn check_rows(conn: &Connection, rows: &[MonthRow], now_ns: u64) -> CoreResult<(
             )));
         }
         let kind: Option<String> = conn
-            .query_row(
-                "SELECT kind FROM node WHERE id = ?1",
-                [r.node_id],
-                |x| x.get(0),
-            )
+            .query_row("SELECT kind FROM node WHERE id = ?1", [r.node_id], |x| {
+                x.get(0)
+            })
             .ok();
-        if !matches!(kind.as_deref(), Some("location" | "head_office" | "holding_office")) {
+        if !matches!(
+            kind.as_deref(),
+            Some("location" | "head_office" | "holding_office")
+        ) {
             return Err(CoreError::Invalid(format!(
                 "{}: pick a location or office",
                 at()
             )));
         }
-        for c in [r.revenue_cents, r.labor_cents, r.rent_cents, r.other_costs_cents] {
+        for c in [
+            r.revenue_cents,
+            r.labor_cents,
+            r.rent_cents,
+            r.other_costs_cents,
+        ] {
             if !(0..=ledger::MAX_LINE_CENTS).contains(&c) {
                 return Err(CoreError::Invalid(format!(
                     "{}: amounts are $0 to $1,000,000,000",
@@ -144,7 +153,12 @@ pub fn replace(conn: &Connection, ctx: &Ctx, rows: &[MonthRow]) -> CoreResult<Su
             "INSERT INTO past_month_counts (period, node_id, customers, staff) VALUES (?1, ?2, ?3, ?4)",
         )?;
         for r in rows {
-            let amounts = [r.revenue_cents, r.labor_cents, r.rent_cents, r.other_costs_cents];
+            let amounts = [
+                r.revenue_cents,
+                r.labor_cents,
+                r.rent_cents,
+                r.other_costs_cents,
+            ];
             for (line, a) in LINES.iter().zip(amounts) {
                 ins.execute(rusqlite::params![r.period, r.node_id, line, a])?;
             }
@@ -183,7 +197,13 @@ fn summarize(conn: &Connection) -> CoreResult<Summary> {
     )?;
     let mut years: BTreeMap<u32, YearTotals> = BTreeMap::new();
     let mut months = BTreeSet::new();
-    let rows = stmt.query_map([], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))?;
+    let rows = stmt.query_map([], |r| {
+        Ok((
+            r.get::<_, u32>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, i64>(2)?,
+        ))
+    })?;
     for row in rows {
         let (period, line, sum) = row?;
         months.insert(period);
@@ -249,10 +269,16 @@ mod tests {
         let s = sample();
         let o = at(OWNER);
         let journals = |c: &Connection| -> i64 {
-            c.query_row("SELECT COUNT(*) FROM journal", [], |r| r.get(0)).unwrap()
+            c.query_row("SELECT COUNT(*) FROM journal", [], |r| r.get(0))
+                .unwrap()
         };
         let before = journals(&s.conn);
-        let sum = replace(&s.conn, &o, &[row(&s, 202512), row(&s, 202601), row(&s, 202602)]).unwrap();
+        let sum = replace(
+            &s.conn,
+            &o,
+            &[row(&s, 202512), row(&s, 202601), row(&s, 202602)],
+        )
+        .unwrap();
         assert_eq!(sum.months, 3);
         assert_eq!((sum.first, sum.last), (Some(202512), Some(202602)));
         assert_eq!(sum.years.len(), 2);
@@ -270,11 +296,17 @@ mod tests {
     fn rows_are_checked() {
         let s = sample();
         let o = at(OWNER);
-        assert!(replace(&s.conn, &o, &[row(&s, 202612)]).is_err(), "this month isn't past");
+        assert!(
+            replace(&s.conn, &o, &[row(&s, 202612)]).is_err(),
+            "this month isn't past"
+        );
         assert!(replace(&s.conn, &o, &[row(&s, 202613)]).is_err());
         let mut r = row(&s, 202601);
         r.node_id = s.company_a;
-        assert!(replace(&s.conn, &o, &[r]).is_err(), "a company isn't a location");
+        assert!(
+            replace(&s.conn, &o, &[r]).is_err(),
+            "a company isn't a location"
+        );
         assert!(replace(&s.conn, &o, &[row(&s, 202601), row(&s, 202601)]).is_err());
         let many: Vec<_> = (0..37)
             .map(|i| row(&s, 202301 + (i / 12) * 100 + i % 12))
@@ -288,7 +320,10 @@ mod tests {
     #[test]
     fn only_the_owner() {
         let s = sample();
-        assert!(matches!(summary(&s.conn, &at(ADMIN)), Err(CoreError::Denied(_))));
+        assert!(matches!(
+            summary(&s.conn, &at(ADMIN)),
+            Err(CoreError::Denied(_))
+        ));
         assert!(matches!(
             replace(&s.conn, &at(ADMIN), &[row(&s, 202601)]),
             Err(CoreError::Denied(_))

@@ -257,10 +257,7 @@ fn every_guarded_operation_denies_an_outsider() {
                     true,
                 ),
             ),
-            (
-                "list_loans",
-                crate::loans::list(&s.conn, &c).map(|_| ()),
-            ),
+            ("list_loans", crate::loans::list(&s.conn, &c).map(|_| ())),
             (
                 "archive_loan",
                 crate::loans::set_archived(&s.conn, &c, 1, true),

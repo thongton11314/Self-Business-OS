@@ -42,7 +42,10 @@ pub(crate) fn root_for_plan(conn: &Connection, ctx: &Ctx) -> CoreResult<i64> {
 
 fn text(t: &str, what: &str, required: bool) -> CoreResult<String> {
     let t = t.trim();
-    if (required && t.is_empty()) || t.chars().count() > MAX_TEXT_LEN || t.chars().any(char::is_control) {
+    if (required && t.is_empty())
+        || t.chars().count() > MAX_TEXT_LEN
+        || t.chars().any(char::is_control)
+    {
         return Err(CoreError::Invalid(format!(
             "{what} is {}up to {MAX_TEXT_LEN} characters",
             if required { "1 to " } else { "" }
@@ -53,7 +56,9 @@ fn text(t: &str, what: &str, required: bool) -> CoreResult<String> {
 
 fn amount(c: i64, what: &str) -> CoreResult<i64> {
     if !(0..=ledger::MAX_LINE_CENTS).contains(&c) {
-        return Err(CoreError::Invalid(format!("{what} is $0 to $1,000,000,000")));
+        return Err(CoreError::Invalid(format!(
+            "{what} is $0 to $1,000,000,000"
+        )));
     }
     Ok(c)
 }
@@ -266,9 +271,13 @@ pub fn set_archived(conn: &Connection, ctx: &Ctx, loan: i64, archived: bool) -> 
     audit::record(
         conn,
         ctx,
-        &audit::Event::ok(if archived { "loan.archive" } else { "loan.restore" })
-            .node(root)
-            .record(&format!("loan:{loan}")),
+        &audit::Event::ok(if archived {
+            "loan.archive"
+        } else {
+            "loan.restore"
+        })
+        .node(root)
+        .record(&format!("loan:{loan}")),
     )?;
     Ok(())
 }
@@ -324,9 +333,17 @@ mod tests {
     #[test]
     fn admins_and_everyone_else_are_denied() {
         let s = sample();
-        for who in [ADMIN, CONTROLLER, ACCOUNTANT, HR, MANAGER, STAFF, CPA, STRANGER] {
-            assert!(matches!(list(&s.conn, &ctx(who)), Err(CoreError::Denied(_))), "{who}");
-            assert!(matches!(save(&s.conn, &ctx(who), &sba()), Err(CoreError::Denied(_))), "{who}");
+        for who in [
+            ADMIN, CONTROLLER, ACCOUNTANT, HR, MANAGER, STAFF, CPA, STRANGER,
+        ] {
+            assert!(
+                matches!(list(&s.conn, &ctx(who)), Err(CoreError::Denied(_))),
+                "{who}"
+            );
+            assert!(
+                matches!(save(&s.conn, &ctx(who), &sba()), Err(CoreError::Denied(_))),
+                "{who}"
+            );
         }
     }
 
