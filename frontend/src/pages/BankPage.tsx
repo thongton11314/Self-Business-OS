@@ -1,0 +1,524 @@
+// Bank (#87; design doc "Bank connections", "Bank review", module 9): a company's
+// bank and card accounts, file import with a saved column mapping per bank, and
+// the bank inbox where every line lands once. Accountants operate; controllers,
+// the owner and the CPA read. The canister decides who may do what.
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState, type FormEvent } from "react";
+import { ok } from "../api/organization";
+import { useAuth } from "../auth/auth";
+import {
+  AccountTypeKey,
+  BankAccountKind,
+  BankLineStatus,
+  NodeKindKey,
+  type AccountView,
+  type BankAccountView,
+  type BankImportProgress,
+  type BankImportRow,
+  type BankLineView,
+  type BankMappingView,
+  type NodeView,
+  type SaveBankAccount,
+} from "../bindings/organization/organization";
+import { applyMapping, bankBatches, DATE_FORMATS, fileDigest, guessMapping, OFX_MAPPING, readRows } from "../imports/bankfile";
+import type { Row } from "../imports/batch";
+import { useNodes } from "../shell/data";
+import { dollars } from "./AdminPage";
+
+const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
+const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
+const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
+
+export const KIND_LABEL: Record<BankAccountKind, string> = {
+  [BankAccountKind.Checking]: "Checking",
+  [BankAccountKind.Savings]: "Savings",
+  [BankAccountKind.CreditCard]: "Credit card",
+};
+
+/** Signed amount as money: "+$250.00" in, "−$12.50" out. */
+export function signed(cents: bigint): string {
+  const s = dollars(cents < 0n ? -cents : cents);
+  return cents < 0n ? `−${s}` : `+${s}`;
+}
+
+export type BankActions = {
+  saveAccount: (a: SaveBankAccount) => Promise<unknown>;
+  archiveAccount: (id: bigint, archived: boolean) => Promise<unknown>;
+  saveMapping: (id: bigint, m: BankMappingView) => Promise<unknown>;
+  /** Sends a whole file: starts (or resumes) the import, then each missing batch. */
+  importFile: (
+    accountId: bigint,
+    fileName: string,
+    digest: Uint8Array,
+    rows: BankImportRow[],
+    onProgress: (p: BankImportProgress) => void,
+  ) => Promise<BankImportProgress>;
+};
+
+export function BankPage() {
+  const { api, principal } = useAuth();
+  const qc = useQueryClient();
+  const nodes = useNodes(true).data ?? [];
+  const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
+  const [picked, setPicked] = useState<bigint>();
+  const company = picked ?? companies[0]?.id;
+  const enabled = !!api && company !== undefined;
+  const accounts = useQuery({
+    queryKey: ["bank-accounts", principal, company?.toString()],
+    enabled,
+    queryFn: async () => ok(await api!.list_bank_accounts(company!)),
+  });
+  const ledger = useQuery({
+    queryKey: ["accounts", principal, company?.toString()],
+    enabled,
+    retry: false,
+    queryFn: async () => ok(await api!.list_accounts(company!)),
+  });
+  const lines = useQuery({
+    queryKey: ["bank-lines", principal, company?.toString()],
+    enabled,
+    queryFn: async () => ok(await api!.list_bank_lines(company!, { limit: 200 })),
+  });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["bank-accounts"] });
+    qc.invalidateQueries({ queryKey: ["bank-lines"] });
+  };
+  const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: refresh });
+  const actions: BankActions = {
+    saveAccount: (a) => m.mutateAsync(async () => ok(await api!.save_bank_account(a))),
+    archiveAccount: (id, a) => m.mutateAsync(async () => ok(await api!.archive_bank_account(id, a))),
+    saveMapping: (id, map) => m.mutateAsync(async () => ok(await api!.save_bank_mapping(id, map))),
+    importFile: async (accountId, fileName, digest, rows, onProgress) => {
+      const batches = bankBatches(rows);
+      let p = ok(await api!.start_bank_import({ bank_account_id: accountId, file_name: fileName, file_digest: digest, total_batches: batches.length }));
+      onProgress(p);
+      for (let i = 0; i < batches.length; i++) {
+        if (p.done_batches.includes(i)) continue;
+        p = ok(await api!.import_bank_batch(p.import_id, i, batches[i]));
+        onProgress(p);
+      }
+      refresh();
+      return p;
+    },
+  };
+  if (companies.length === 0) return <p>No company yet. Add one in Admin, Business setup.</p>;
+  return (
+    <section>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Bank</h1>
+        {companies.length > 1 && (
+          <label className="text-sm">
+            Company{" "}
+            <select className={input} value={company?.toString()} onChange={(e) => setPicked(BigInt(e.target.value))}>
+              {companies.map((c) => (
+                <option key={c.id.toString()} value={c.id.toString()}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {accounts.error ? (
+        <p role="alert" className="mt-3">
+          {accounts.error.message}
+        </p>
+      ) : accounts.isLoading ? (
+        <p className="mt-3">Loading…</p>
+      ) : (
+        <BankScreen
+          company={company!}
+          accounts={accounts.data ?? []}
+          ledgerAccounts={ledger.data ?? []}
+          units={nodes.filter((n) => n.legal_entity_id === company && n.kind !== NodeKindKey.LegalEntity && !n.archived)}
+          lines={lines.data ?? []}
+          canOperate={!ledger.error}
+          actions={actions}
+        />
+      )}
+    </section>
+  );
+}
+
+export function BankScreen(p: {
+  company: bigint;
+  accounts: BankAccountView[];
+  ledgerAccounts: AccountView[];
+  units: NodeView[];
+  lines: BankLineView[];
+  canOperate: boolean;
+  actions: BankActions;
+}) {
+  const [tab, setTab] = useState<"inbox" | "import" | "accounts">(p.accounts.length === 0 ? "accounts" : "inbox");
+  const waiting = p.accounts.reduce((n, a) => n + Number(a.new_lines), 0);
+  const tabs: [typeof tab, string][] = [
+    ["inbox", `Inbox${waiting ? ` (${waiting})` : ""}`],
+    ["import", "Import a file"],
+    ["accounts", "Accounts"],
+  ];
+  return (
+    <div className="mt-4">
+      <div role="tablist" className="flex gap-2 border-b border-slate-200 dark:border-slate-800">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            type="button"
+            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === id ? "border-teal-600 font-medium" : "border-transparent text-slate-500"}`}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4">
+        {tab === "inbox" && <Inbox accounts={p.accounts} lines={p.lines} />}
+        {tab === "import" && (p.accounts.some((a) => !a.archived) ? <ImportFlow accounts={p.accounts.filter((a) => !a.archived)} actions={p.actions} /> : <p className="text-sm text-slate-500">Add a bank account first.</p>)}
+        {tab === "accounts" && <Accounts {...p} />}
+      </div>
+    </div>
+  );
+}
+
+function Inbox({ accounts, lines }: { accounts: BankAccountView[]; lines: BankLineView[] }) {
+  const [account, setAccount] = useState<string>("");
+  const name = (id: bigint) => accounts.find((a) => a.id === id)?.name ?? "";
+  const shown = lines.filter((l) => account === "" || l.bank_account_id.toString() === account);
+  return (
+    <section aria-label="Bank inbox">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-500">Every line from files and feeds lands here once, duplicates removed. Matching comes next.</p>
+        <select aria-label="Account" className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
+          <option value="">All accounts</option>
+          {accounts.map((a) => (
+            <option key={a.id.toString()} value={a.id.toString()}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-slate-500">
+            <tr>
+              {["Date", "Description", "Account", "Amount", "Status"].map((h) => (
+                <th key={h} className={`py-1 pr-3 font-normal ${h === "Amount" ? "text-right" : ""}`}>
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            {shown.map((l) => (
+              <tr key={l.id.toString()}>
+                <td className="whitespace-nowrap py-2 pr-3">{l.posted_on}</td>
+                <td className="py-2 pr-3">{l.description}</td>
+                <td className="py-2 pr-3">{name(l.bank_account_id)}</td>
+                <td className={`whitespace-nowrap py-2 pr-3 text-right tabular-nums ${l.amount_cents > 0n ? "text-teal-700 dark:text-teal-400" : ""}`}>{signed(l.amount_cents)}</td>
+                <td className="py-2 pr-3">{l.status === BankLineStatus.New ? "To review" : l.status}</td>
+              </tr>
+            ))}
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-3 text-slate-500">
+                  No lines yet. Import a file from your bank.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function Accounts(p: { company: bigint; accounts: BankAccountView[]; ledgerAccounts: AccountView[]; units: NodeView[]; canOperate: boolean; actions: BankActions }) {
+  const [adding, setAdding] = useState(false);
+  const unitName = (id: bigint) => p.units.find((u) => u.id === id)?.name ?? "Archived place";
+  return (
+    <section aria-label="Bank accounts">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm text-slate-500">Each bank or card account belongs to a location or office. Only the last 4 digits of the number are kept.</p>
+        {p.canOperate && !adding && (
+          <button type="button" className={button} onClick={() => setAdding(true)}>
+            + Add a bank account
+          </button>
+        )}
+      </div>
+      {adding && <AccountForm company={p.company} ledgerAccounts={p.ledgerAccounts} units={p.units} onSave={p.actions.saveAccount} done={() => setAdding(false)} />}
+      <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
+        {p.accounts.map((a) => {
+          const unit = a.units[a.units.length - 1];
+          return (
+            <li key={a.id.toString()} className={`flex flex-wrap items-center justify-between gap-2 py-2 text-sm ${a.archived ? "text-slate-500" : ""}`}>
+              <span>
+                <span className="font-medium">{a.name}</span>
+                {a.last4 && <span className="ml-1">··{a.last4}</span>}
+                <span className="ml-2 text-slate-500">
+                  {[a.institution, KIND_LABEL[a.kind], unit ? unitName(unit.unit_id) : ""].filter(Boolean).join(" · ")}
+                </span>
+                {a.archived && <span className="ml-2 text-xs">Archived</span>}
+              </span>
+              {p.canOperate && (
+                <button type="button" className={button} aria-label={`${a.archived ? "Restore" : "Archive"} ${a.name}`} onClick={() => p.actions.archiveAccount(a.id, !a.archived)}>
+                  {a.archived ? "Restore" : "Archive"}
+                </button>
+              )}
+            </li>
+          );
+        })}
+        {p.accounts.length === 0 && <li className="py-3 text-sm text-slate-500">No bank accounts yet.</li>}
+      </ul>
+    </section>
+  );
+}
+
+function AccountForm(p: { company: bigint; ledgerAccounts: AccountView[]; units: NodeView[]; onSave: BankActions["saveAccount"]; done: () => void }) {
+  const choices = p.ledgerAccounts.filter((a) => !a.archived && (a.account_type === AccountTypeKey.Asset || a.account_type === AccountTypeKey.Liability));
+  const [name, setName] = useState("");
+  const [institution, setInstitution] = useState("");
+  const [last4, setLast4] = useState("");
+  const [kind, setKind] = useState(BankAccountKind.Checking);
+  const [ledger, setLedger] = useState(choices.find((a) => a.code === "1000")?.id.toString() ?? choices[0]?.id.toString() ?? "");
+  const [unit, setUnit] = useState(p.units[0]?.id.toString() ?? "");
+  const [from, setFrom] = useState(today());
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(undefined);
+    if (!/^(\d{4})?$/.test(last4)) return setError("Enter only the last 4 digits.");
+    if (!ledger || !unit) return setError("Pick the books account and the location.");
+    setBusy(true);
+    try {
+      await p.onSave({
+        legal_entity_id: p.company,
+        name,
+        institution,
+        last4,
+        kind,
+        ledger_account_id: BigInt(ledger),
+        first_unit: { effective_on: from, unit_id: BigInt(unit) },
+      });
+      p.done();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="mt-3 grid gap-2 rounded-md border border-slate-200 p-3 sm:grid-cols-2 dark:border-slate-800" aria-label="New bank account">
+      <label className="text-sm">
+        Name
+        <input className={`${input} mt-1 block w-full`} value={name} onChange={(e) => setName(e.target.value)} required placeholder="Operating checking" />
+      </label>
+      <label className="text-sm">
+        Bank
+        <input className={`${input} mt-1 block w-full`} value={institution} onChange={(e) => setInstitution(e.target.value)} />
+      </label>
+      <label className="text-sm">
+        Last 4 digits
+        <input className={`${input} mt-1 block w-full`} value={last4} onChange={(e) => setLast4(e.target.value.trim())} inputMode="numeric" maxLength={4} />
+      </label>
+      <label className="text-sm">
+        Type
+        <select className={`${input} mt-1 block w-full`} value={kind} onChange={(e) => setKind(e.target.value as BankAccountKind)}>
+          {Object.values(BankAccountKind).map((k) => (
+            <option key={k} value={k}>
+              {KIND_LABEL[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-sm">
+        Books account
+        <select className={`${input} mt-1 block w-full`} value={ledger} onChange={(e) => setLedger(e.target.value)}>
+          {choices.map((a) => (
+            <option key={a.id.toString()} value={a.id.toString()}>
+              {a.code} {a.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-sm">
+        Location or office
+        <select className={`${input} mt-1 block w-full`} value={unit} onChange={(e) => setUnit(e.target.value)}>
+          {p.units.map((u) => (
+            <option key={u.id.toString()} value={u.id.toString()}>
+              {u.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-sm">
+        Belongs there from
+        <input type="date" className={`${input} mt-1 block w-full`} value={from} onChange={(e) => setFrom(e.target.value)} required />
+      </label>
+      <div className="flex items-end gap-2">
+        <button type="submit" className={primary} disabled={busy}>
+          Save
+        </button>
+        <button type="button" className={button} onClick={p.done}>
+          Cancel
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-red-700 sm:col-span-2 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+type Loaded = { name: string; buf: ArrayBuffer; rows: Row[]; ofx: boolean };
+
+export function ImportFlow({ accounts, actions }: { accounts: BankAccountView[]; actions: BankActions }) {
+  const [accountId, setAccountId] = useState(accounts[0].id.toString());
+  const account = accounts.find((a) => a.id.toString() === accountId) ?? accounts[0];
+  const [file, setFile] = useState<Loaded>();
+  const [mapping, setMapping] = useState<BankMappingView>();
+  const [error, setError] = useState<string>();
+  const [progress, setProgress] = useState<BankImportProgress>();
+  const [busy, setBusy] = useState(false);
+  const headers = useMemo(() => (file?.rows[0] ? Object.keys(file.rows[0]) : []), [file]);
+  const mapped = useMemo(() => (file && mapping ? applyMapping(file.rows, mapping) : undefined), [file, mapping]);
+
+  async function pick(f: File | undefined) {
+    setError(undefined);
+    setProgress(undefined);
+    setFile(undefined);
+    if (!f) return;
+    try {
+      const buf = await f.arrayBuffer();
+      const { rows, kind } = await readRows(f.name, buf);
+      if (rows.length === 0) throw new Error("The file has no lines.");
+      setFile({ name: f.name, buf, rows, ofx: kind === "ofx" });
+      setMapping(kind === "ofx" ? OFX_MAPPING : (account.mapping ?? guessMapping(Object.keys(rows[0]))));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function send() {
+    if (!file || !mapping || !mapped || mapped.rows.length === 0) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (!file.ofx) await actions.saveMapping(account.id, mapping);
+      const digest = await fileDigest(file.buf);
+      await actions.importFile(account.id, file.name, digest, mapped.rows, setProgress);
+    } catch (e) {
+      setError(`${(e as Error).message} Import the same file again to pick up where it stopped.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const set = (k: keyof BankMappingView, v: string | boolean | undefined) => setMapping((m) => ({ ...m!, [k]: v === "" ? undefined : v }));
+  const columnSelect = (label: string, k: keyof BankMappingView, optional = true) => (
+    <label className="text-sm">
+      {label}
+      <select className={`${input} mt-1 block w-full`} value={(mapping?.[k] as string | undefined) ?? ""} onChange={(e) => set(k, e.target.value)}>
+        {optional && <option value="">None</option>}
+        {headers.map((h) => (
+          <option key={h} value={h}>
+            {h}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const done = progress?.finished;
+  return (
+    <section aria-label="Import a bank file" className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="text-sm">
+          Into account
+          <select className={`${input} mt-1 block`} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+            {accounts.map((a) => (
+              <option key={a.id.toString()} value={a.id.toString()}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          Bank file (CSV, OFX or Excel)
+          <input aria-label="Bank file" type="file" accept=".csv,.txt,.ofx,.qfx,.xlsx" className="mt-1 block text-sm" onChange={(e) => pick(e.target.files?.[0])} />
+        </label>
+      </div>
+      {file && mapping && !file.ofx && (
+        <fieldset className="grid gap-2 rounded-md border border-slate-200 p-3 sm:grid-cols-3 dark:border-slate-800">
+          <legend className="px-1 text-sm font-medium">Columns{account.mapping ? " (saved for this bank)" : ""}</legend>
+          {columnSelect("Date", "date_column", false)}
+          {columnSelect("Description", "description_column", false)}
+          <label className="text-sm">
+            Date format
+            <select className={`${input} mt-1 block w-full`} value={mapping.date_format} onChange={(e) => set("date_format", e.target.value)}>
+              {DATE_FORMATS.map((f) => (
+                <option key={f}>{f}</option>
+              ))}
+            </select>
+          </label>
+          {columnSelect("Amount (one column)", "amount_column")}
+          {columnSelect("Money out", "debit_column")}
+          {columnSelect("Money in", "credit_column")}
+          {columnSelect("Transaction id", "id_column")}
+          {mapping.amount_column && (
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" checked={!mapping.money_out_negative} onChange={(e) => set("money_out_negative", !e.target.checked)} />
+              This bank shows money out as a positive number
+            </label>
+          )}
+        </fieldset>
+      )}
+      {mapped && (
+        <div>
+          <p className="text-sm">
+            {mapped.rows.length} lines ready{mapped.bad.length > 0 && `, ${mapped.bad.length} skipped`}. Lines already in the inbox are skipped when imported.
+          </p>
+          {mapped.bad.length > 0 && (
+            <ul className="mt-1 text-sm text-amber-700 dark:text-amber-400" aria-label="Skipped lines">
+              {mapped.bad.slice(0, 5).map((b) => (
+                <li key={b.line}>
+                  Line {b.line}: {b.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+          <table className="mt-2 w-full text-left text-sm" aria-label="Preview">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {mapped.rows.slice(0, 8).map((r, i) => (
+                <tr key={i}>
+                  <td className="py-1 pr-3">{r.posted_on}</td>
+                  <td className="py-1 pr-3">{r.description}</td>
+                  <td className="py-1 text-right tabular-nums">{signed(r.amount_cents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <button type="button" className={`${primary} mt-3`} disabled={busy || mapped.rows.length === 0 || done} onClick={send}>
+            {busy ? "Importing…" : `Import ${mapped.rows.length} lines`}
+          </button>
+        </div>
+      )}
+      {progress && (
+        <p role="status" className="text-sm">
+          {done
+            ? `Done: ${progress.lines_new} new lines, ${progress.lines_duplicate} already in the inbox.`
+            : `Sent ${progress.done_batches.length} of ${progress.total_batches} parts…`}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

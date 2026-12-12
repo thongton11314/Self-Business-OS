@@ -11,6 +11,7 @@ mod bench;
 pub mod db;
 pub mod guard;
 pub mod mailer;
+pub mod money_in;
 pub mod outcall;
 pub mod probe;
 
@@ -837,6 +838,104 @@ fn redeem_invite(code: String) -> ApiResult<JoinedTeam> {
         guard::invite_failed();
     }
     out
+}
+
+// ---- Bank accounts and the bank inbox (#87) ----
+
+/// A company's bank and card accounts with their saved file mapping and the
+/// number of lines waiting in the inbox (accountant, controller, owner, CPA).
+#[ic_cdk::query]
+fn list_bank_accounts(legal_entity_id: u64) -> ApiResult<Vec<BankAccountView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_bank_accounts", |c, ctx| {
+        Ok(bos_core::bank::list_accounts(c, ctx, entity)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds a bank or card account (with its location) or changes its details.
+#[ic_cdk::update]
+fn save_bank_account(input: SaveBankAccount) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    guard::update("save_bank_account", Some(core.legal_entity_id), |c, ctx| {
+        bos_core::bank::save_account(c, ctx, &core).map(|id| id as u64)
+    })
+}
+
+/// Moves a bank account to another location or office from a date on.
+#[ic_cdk::update]
+fn assign_bank_account_unit(bank_account_id: u64, unit: BankUnitFrom) -> ApiResult<()> {
+    let account = id(bank_account_id)?;
+    let u = unit.to_core()?;
+    guard::update("assign_bank_account_unit", None, |c, ctx| {
+        bos_core::bank::assign_unit(c, ctx, account, &u)
+    })
+}
+
+/// Archives (closed at the bank) or restores a bank account. Its lines stay.
+#[ic_cdk::update]
+fn archive_bank_account(bank_account_id: u64, archived: bool) -> ApiResult<()> {
+    let account = id(bank_account_id)?;
+    guard::update("archive_bank_account", None, |c, ctx| {
+        bos_core::bank::set_archived(c, ctx, account, archived)
+    })
+}
+
+/// Saves how this bank's files read, for the next import.
+#[ic_cdk::update]
+fn save_bank_mapping(bank_account_id: u64, mapping: BankMappingView) -> ApiResult<()> {
+    let account = id(bank_account_id)?;
+    let m = mapping.to_core();
+    guard::update("save_bank_mapping", None, |c, ctx| {
+        bos_core::bank::save_mapping(c, ctx, account, &m)
+    })
+}
+
+/// Starts a file import, or returns the unfinished import of the same file so
+/// only the missing batches are sent.
+#[ic_cdk::update]
+fn start_bank_import(req: StartBankImport) -> ApiResult<BankImportProgress> {
+    let account = id(req.bank_account_id)?;
+    guard::update("start_bank_import", None, |c, ctx| {
+        bos_core::bank::start_import(
+            c,
+            ctx,
+            account,
+            &req.file_name,
+            &req.file_digest,
+            req.total_batches,
+        )
+        .map(Into::into)
+    })
+}
+
+/// Stores one batch of a file import; lines already in the account are skipped.
+#[ic_cdk::update]
+fn import_bank_batch(
+    import_id: u64,
+    batch_index: u32,
+    rows: Vec<BankImportRow>,
+) -> ApiResult<BankImportProgress> {
+    let import = id(import_id)?;
+    let rows: Vec<_> = rows.iter().map(BankImportRow::to_core).collect();
+    guard::update("import_bank_batch", None, |c, ctx| {
+        bos_core::bank::import_batch(c, ctx, import, batch_index, &rows).map(Into::into)
+    })
+}
+
+/// Bank inbox lines of a company, newest first.
+#[ic_cdk::query]
+fn list_bank_lines(legal_entity_id: u64, filter: BankLineFilter) -> ApiResult<Vec<BankLineView>> {
+    let entity = id(legal_entity_id)?;
+    let f = filter.to_core()?;
+    guard::query("list_bank_lines", |c, ctx| {
+        Ok(bos_core::bank::list_lines(c, ctx, entity, &f)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
 }
 
 ic_cdk::export_candid!();

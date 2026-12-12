@@ -47,6 +47,15 @@ export type Api = Pick<
   | "revoke_invite"
   | "list_invites"
   | "redeem_invite"
+  | "list_accounts"
+  | "list_bank_accounts"
+  | "save_bank_account"
+  | "assign_bank_account_unit"
+  | "archive_bank_account"
+  | "save_bank_mapping"
+  | "start_bank_import"
+  | "import_bank_batch"
+  | "list_bank_lines"
 >;
 
 export function organizationApi(identity: Identity): Api {
