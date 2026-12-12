@@ -14,6 +14,7 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 | 2026-12-11 | Repo scaffold, CI/CD, reproducible builds, hosting runbook | #1, #2 |
 | 2026-12-12 | Staging live on the confidential subnet, auto-deploys from `main` | #3, #4, #5; https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io |
 | 2026-12-12 | Project management: board, labels, milestones, issue forms, metadata checks, decision records | #14 |
+| 2026-12-12 | Board automation workflow (`Project board`, uses the `GH_PROJECT_KEY` secret) | #20 |
 
 ## In progress
 

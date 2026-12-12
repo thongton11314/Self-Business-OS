@@ -1,0 +1,194 @@
+# Keeps the project board (https://github.com/users/thongton11314/projects/15) in step
+# with issues and PRs, as described in CLAUDE.md "Keeping the board current":
+#   new issue -> Backlog; needs-owner label -> Needs owner; blocked label -> Blocked
+#   draft PR -> In Progress; PR ready (and the issues it closes) -> Review
+#   changes requested -> Pushback; approved -> Review
+#   closed or merged -> Done; issue reopened -> Ready
+# Issues labeled needs-owner or blocked keep that status until the label goes or they close.
+#
+# Needs the GH_PROJECT_KEY repo secret: a fine-grained token owned by thongton11314 with
+# Projects read and write, plus Issues and Pull requests read-only on this repo
+# (see docs/hosting-runbook.md). Without it the job skips with a notice.
+#
+# pull_request_target is safe here: the job never checks out or runs PR code.
+name: Project board
+
+on:
+  issues:
+    types: [opened, reopened, closed, labeled, unlabeled]
+  pull_request_target:
+    types: [opened, edited, reopened, ready_for_review, converted_to_draft, closed]
+  pull_request_review:
+    types: [submitted]
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Issue or PR number to place on the board
+        required: true
+      status:
+        description: Status to set (leave empty to work it out from labels and state)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: project-board-${{ github.event.issue.number || github.event.pull_request.number || inputs.number }}
+  cancel-in-progress: false
+
+jobs:
+  board:
+    name: Board
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check for the token
+        id: token
+        env:
+          HAS_TOKEN: ${{ secrets.GH_PROJECT_KEY != '' }}
+        run: |
+          if [[ "$HAS_TOKEN" != "true" ]]; then
+            echo "::notice::GH_PROJECT_KEY secret is not set; skipping board update."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update board
+        if: steps.token.outputs.ok == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PROJECT_OWNER: thongton11314
+          PROJECT_NUMBER: "15"
+          INPUT_NUMBER: ${{ inputs.number }}
+          INPUT_STATUS: ${{ inputs.status }}
+        with:
+          github-token: ${{ secrets.GH_PROJECT_KEY }}
+          script: |
+            const { owner, repo } = context.repo;
+            const ev = context.payload;
+            const HOLD = { 'needs-owner': 'Needs owner', 'blocked': 'Blocked' };
+
+            const proj = (await github.graphql(`
+              query($login: String!, $number: Int!) {
+                user(login: $login) { projectV2(number: $number) {
+                  id
+                  field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } }
+                } }
+              }`, { login: process.env.PROJECT_OWNER, number: Number(process.env.PROJECT_NUMBER) })).user.projectV2;
+            if (!proj?.field) throw new Error('Project or its Status field not found');
+
+            const held = (labels) => {
+              const names = (labels || []).map(l => l.name);
+              return Object.keys(HOLD).filter(n => names.includes(n)).map(n => HOLD[n])[0] || null;
+            };
+
+            async function place(nodeId, status, label) {
+              const option = proj.field.options.find(o => o.name.toLowerCase() === status.toLowerCase());
+              if (!option) throw new Error(`No "${status}" option in the Status field`);
+              const item = (await github.graphql(`
+                mutation($p: ID!, $c: ID!) { addProjectV2ItemById(input: {projectId: $p, contentId: $c}) { item { id } } }`,
+                { p: proj.id, c: nodeId })).addProjectV2ItemById.item.id;
+              await github.graphql(`
+                mutation($p: ID!, $i: ID!, $f: ID!, $o: String!) {
+                  updateProjectV2ItemFieldValue(input: {projectId: $p, itemId: $i, fieldId: $f, value: {singleSelectOptionId: $o}}) { projectV2Item { id } }
+                }`, { p: proj.id, i: item, f: proj.field.id, o: option.id });
+              core.info(`${label} -> ${status}`);
+            }
+
+            async function linkedIssues(prNumber) {
+              const r = await github.graphql(`
+                query($owner: String!, $repo: String!, $n: Int!) {
+                  repository(owner: $owner, name: $repo) { pullRequest(number: $n) {
+                    closingIssuesReferences(first: 20) { nodes { id number state labels(first: 20) { nodes { name } } } }
+                  } }
+                }`, { owner, repo, n: prNumber });
+              return r.repository.pullRequest.closingIssuesReferences.nodes
+                .map(i => ({ ...i, labels: i.labels.nodes }));
+            }
+
+            // Moves a PR and the issues it closes. Held issues only move to Done.
+            async function placePr(pr, status) {
+              await place(pr.node_id, status, `PR #${pr.number}`);
+              for (const i of await linkedIssues(pr.number)) {
+                if (status !== 'Done' && (i.state !== 'OPEN' || held(i.labels))) continue;
+                await place(i.id, status, `issue #${i.number}`);
+              }
+            }
+
+            async function openPrStatus(issueNumber) {
+              const r = await github.graphql(`
+                query($owner: String!, $repo: String!, $n: Int!) {
+                  repository(owner: $owner, name: $repo) { issue(number: $n) {
+                    closedByPullRequestsReferences(first: 10, includeClosedPrs: false) { nodes { isDraft } }
+                  } }
+                }`, { owner, repo, n: issueNumber });
+              const prs = r.repository.issue.closedByPullRequestsReferences.nodes;
+              if (!prs.length) return null;
+              return prs.some(p => !p.isDraft) ? 'Review' : 'In Progress';
+            }
+
+            // Where an open issue belongs when nothing moved it explicitly.
+            async function settle(number, labels) {
+              return held(labels) || (await openPrStatus(number)) || 'Backlog';
+            }
+
+            const name = context.eventName;
+            if (name === 'issues') {
+              const issue = ev.issue, label = `issue #${issue.number}`;
+              if (issue.pull_request) return;
+              switch (ev.action) {
+                case 'opened': return place(issue.node_id, held(issue.labels) || 'Backlog', label);
+                case 'reopened': return place(issue.node_id, held(issue.labels) || 'Ready', label);
+                case 'closed': return place(issue.node_id, 'Done', label);
+                case 'labeled':
+                  if (issue.state === 'open' && HOLD[ev.label.name]) return place(issue.node_id, held(issue.labels), label);
+                  return;
+                case 'unlabeled':
+                  if (issue.state !== 'open' || !HOLD[ev.label.name]) return;
+                  return place(issue.node_id, await settle(issue.number, issue.labels), label);
+              }
+            } else if (name === 'pull_request_target') {
+              const pr = ev.pull_request;
+              switch (ev.action) {
+                case 'opened':
+                case 'reopened': return placePr(pr, pr.draft ? 'In Progress' : 'Review');
+                case 'ready_for_review': return placePr(pr, 'Review');
+                case 'converted_to_draft': return placePr(pr, 'In Progress');
+                case 'edited': {
+                  // A body edit can add "Closes #N"; move only the newly linked issues, leave the PR card alone.
+                  if (pr.state !== 'open' || !ev.changes?.body) return;
+                  const status = pr.draft ? 'In Progress' : 'Review';
+                  const before = ev.changes.body.from || '';
+                  for (const i of await linkedIssues(pr.number)) {
+                    if (new RegExp(`\\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?\\s+#${i.number}\\b`, 'i').test(before)) continue; // already closed by this PR before the edit
+                    if (i.state === 'OPEN' && !held(i.labels)) await place(i.id, status, `issue #${i.number}`);
+                  }
+                  return;
+                }
+                case 'closed':
+                  if (pr.merged) return placePr(pr, 'Done');
+                  await place(pr.node_id, 'Done', `PR #${pr.number}`);
+                  // Closed without merging: put its open issues back where they belong.
+                  for (const i of await linkedIssues(pr.number)) {
+                    if (i.state === 'OPEN') await place(i.id, await settle(i.number, i.labels), `issue #${i.number}`);
+                  }
+                  return;
+              }
+            } else if (name === 'pull_request_review') {
+              const state = ev.review.state.toLowerCase();
+              if (ev.pull_request.state !== 'open') return;
+              if (state === 'changes_requested') return placePr(ev.pull_request, 'Pushback');
+              if (state === 'approved') return placePr(ev.pull_request, 'Review');
+            } else if (name === 'workflow_dispatch') {
+              const n = Number(process.env.INPUT_NUMBER);
+              const { data: item } = await github.rest.issues.get({ owner, repo, issue_number: n });
+              const wanted = process.env.INPUT_STATUS.trim();
+              if (item.pull_request) {
+                const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: n });
+                const auto = pr.state === 'closed' ? 'Done' : pr.draft ? 'In Progress' : 'Review';
+                return place(pr.node_id, wanted || auto, `PR #${n}`);
+              }
+              const auto = item.state === 'closed' ? 'Done' : await settle(n, item.labels);
+              return place(item.node_id, wanted || auto, `issue #${n}`);
+            }

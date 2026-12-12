@@ -220,6 +220,7 @@ Start on the free `icp0.io` address. Before staff join, a custom domain can be p
 | Owner identity (Internet Identity passkey) | Your device or passkey manager | Controls staging and production | Passkeys can be added and removed in id.ai |
 | Backup identity seed phrase | Paper, offline | Recovery controller | Only if exposed: create a new one, swap controllers |
 | `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging | Anytime: step 3, then swap controllers |
+| `GH_PROJECT_KEY` | GitHub repo secret (Actions) | `Project board` workflow adds and moves cards on project 15. Fine-grained token owned by the owner: Projects read and write; Issues and Pull requests read-only on this repo only. No code or canister access | Before it expires: make a new token with the same permissions, then update the secret. Revoke the old one at github.com/settings/personal-access-tokens |
 | `GITHUB_TOKEN` | Issued by GitHub per run | Draft and publish releases | Automatic |
 
 Rules: no keys in the repo (`.gitignore` blocks `*.pem`, `.env*` and seed files), no keys in chat, and production keys never touch CI.
