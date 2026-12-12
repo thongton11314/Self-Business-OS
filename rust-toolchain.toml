@@ -1,6 +1,6 @@
 [toolchain]
 # Pinned so CI, staging and the owner's machine produce byte-identical Wasm.
 channel = "1.97.1"
-targets = ["wasm32-unknown-unknown"]
+targets = ["wasm32-unknown-unknown", "wasm32-wasip1"]
 components = ["rustfmt", "clippy"]
 profile = "minimal"

@@ -48,6 +48,7 @@ GitHub sends these emails, so no extra mail service is needed:
 - Git, the [GitHub CLI](https://cli.github.com/) (`gh auth login`), Docker, and Node.js 22 or later.
 - The ICP CLI: `npm install -g @icp-sdk/icp-cli@1.10.0 @icp-sdk/ic-wasm@1.0.0`
 - Clone the repo: `gh repo clone thongton11314/Self-Business-OS && cd Self-Business-OS`
+- Nothing else: production builds run inside the pinned Docker image, which already has the WASI SDK and wasi2ic that the organization canister's SQLite needs.
 
 ### 1. GitHub settings (Owner, about 1 minute)
 
@@ -227,7 +228,7 @@ Rules: no keys in the repo (`.gitignore` blocks `*.pem`, `.env*` and seed files)
 
 ## Reproducible builds
 
-`build/Dockerfile` pins every input: base images by digest, Rust via `rust-toolchain.toml`, crates via `Cargo.lock`, npm packages via `package-lock.json`, icp-cli 1.10.0 and ic-wasm 1.0.0, and recipe versions in `icp.yaml`. Builds run from `git archive HEAD` at fixed paths, so the same commit gives the same Wasm hashes on any machine:
+`build/Dockerfile` pins every input: base images by digest, Rust via `rust-toolchain.toml`, crates via `Cargo.lock`, npm packages via `package-lock.json`, icp-cli 1.10.0 and ic-wasm 1.0.0, recipe versions in `icp.yaml`, and for the organization canister's SQLite the WASI SDK 27 (checked by SHA-256 in `scripts/install-wasi-sdk.sh`) and wasi2ic 0.2.16. Builds run from `git archive HEAD` at fixed paths, so the same commit gives the same Wasm hashes on any machine:
 
 ```bash
 scripts/reproducible-build.sh                         # writes artifacts/ and SHA256SUMS

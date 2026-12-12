@@ -4,7 +4,7 @@ Last updated: 2026-12-12. Update this file in the same PR whenever something her
 
 ## Phase
 
-Foundations are done, staging is live and **the Release 1 mockups are approved** (#7, [0019](decisions/0019-release-1-mockups-approved.md)). Release 1 feature work is unblocked. Next is the test harness (#36, #38) and breaking the epics into tasks, then the first books code.
+Foundations are done, staging is live and **the Release 1 mockups are approved** (#7, [0019](decisions/0019-release-1-mockups-approved.md)). Release 1 is planned as an ordered backlog ([release-1-plan.md](release-1-plan.md)) and building has started with the must-fix items: SQLite in the organization canister (#65), then the domain core, central guard and ledger with benchmarks.
 
 ## Done
 
@@ -18,6 +18,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Owner insights and growth tools designed and added to the mockups (boards 13 to 17) | #23, [0013](decisions/0013-owner-insights-and-growth.md) |
 | 2026-12-12 | Customer side redesigned for B2C (Square point of sale, booking, rewards, privacy, cash drawers, cash or split pay); mockup boards 16, 18 to 21 | #25, [0014](decisions/0014-b2c-customers.md) |
 | 2026-12-12 | Pre-production review: prioritized must-fix, should-fix and later list (performance, scale, cycles, backups, upgrades, security, observability); fixes filed under epic #31; owner answered the six questions (readable contacts with logged views, files canister per organization, offsite encrypted backups, owner-only drill canister, read-only monitor key; security review quotes later dropped for an automated review by [0018](decisions/0018-automated-security-review.md)) | [review](design/production-readiness-review-2026-12-12.md), #31, #32, [0017](decisions/0017-pre-production-review-answers.md) |
+| 2026-12-12 | Release 1 backlog: 9 new epics (#56 to #64) and 42 ready issues (#65 to #106), ordered in [release-1-plan.md](release-1-plan.md) | Project 15 |
 | 2026-12-12 | Release 1 mockups approved, with the performance and security plans; feature work unblocked | #7, [0019](decisions/0019-release-1-mockups-approved.md) |
 | 2026-12-12 | CI runs canisters in PocketIC: install, upgrade (from the last release once one exists) and Candid backward compatibility | #53, [testing.md](testing.md) |
 | 2026-12-12 | Outside services chosen (Resend, SimpleFIN and Plaid, Google map at $0), keys stay in the canister, test-only CI merges allowed | [0020](decisions/0020-integrations-and-test-merges.md), [integrations.md](integrations.md) |
@@ -44,6 +45,5 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 ## Next
 
 1. Owner creates the offline backup key (#33).
-2. Finish the CI harness before the first ledger PR: instruction benchmarks (#38); then end-to-end tests (#51) and frontend lint and coverage (#52) with the first screens.
-3. Break each Release 1 epic into sub-issues with full metadata (see CLAUDE.md).
-4. Build Release 1 module by module; each merge lands on staging.
+2. Owner reviews #65 (build files); then #66 domain core and audit, #67 companies and locations, #39 guard and role matrix, #68 ledger with #38 benchmarks.
+3. Build the rest of Release 1 in the order of [release-1-plan.md](release-1-plan.md); each merge lands on staging.

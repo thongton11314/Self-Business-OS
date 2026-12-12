@@ -10,7 +10,7 @@ Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0
 | --- | --- | --- | --- | --- |
 | Rust unit tests | `cargo test` | `canisters/*/src` (`#[cfg(test)]`) | Rust job | Ready |
 | Candid file matches the code | unit test per canister | `candid_interface_matches_committed_file` | Rust job | Ready (`scripts/update-candid.sh` regenerates) |
-| Canister integration tests | PocketIC (`pocket-ic` crate) | `tests/integration` | Rust job | Ready: install and `health` for every backend canister |
+| Canister integration tests | PocketIC (`pocket-ic` crate) | `tests/integration` | Rust job | Ready: install and `health` for every backend canister; the organization canister's SQLite database survives upgrades |
 | Upgrade tests | PocketIC | `tests/integration/tests/canisters.rs` | Rust job | Ready: upgrade to itself, and from the last release once one exists (#36). Seeded-data survival lands with the first schema |
 | Candid backward compatibility | `candid_parser` | same | Rust job | Ready: each `.did` checked against `main` (on PRs) and the last release; names the broken method |
 | Instruction benchmarks, 3-year dataset | canbench or PocketIC counters | | | Missing: #38, before the first ledger PR |
@@ -26,10 +26,14 @@ Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0
 
 ```sh
 cargo test --workspace --exclude integration-tests
-cargo build --workspace --target wasm32-unknown-unknown --release --locked
+cargo build --workspace --exclude organization --exclude integration-tests --target wasm32-unknown-unknown --release --locked
+scripts/install-wasi-sdk.sh ~/.cache/wasi-sdk && cargo install wasi2ic --version 0.2.16 --locked   # once
+WASI_SDK_PATH=~/.cache/wasi-sdk scripts/build-organization.sh   # SQLite canister: wasm32-wasip1 plus wasi2ic
 cargo test -p integration-tests --locked     # downloads the PocketIC server on first run
 (cd frontend && npm ci && npm test)
 ```
+
+The organization canister embeds SQLite, so it builds for `wasm32-wasip1` with the pinned WASI SDK and `wasi2ic` (#65); unit tests use the same SQLite natively.
 
 Optional inputs for the integration tests (CI sets them with `scripts/test-baselines.sh`): `PREVIOUS_RELEASE_WASM_DIR` (Wasm from the last release) and `CANDID_BASELINE_DIR` (folders of `.did` files to stay compatible with).
 

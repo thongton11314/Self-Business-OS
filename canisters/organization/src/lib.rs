@@ -1,25 +1,52 @@
 //! Organization canister: one per organization, holding its books in SQLite on stable memory.
 //!
-//! Scaffold only: product features are added in later pull requests.
+//! Product features are added in later pull requests (see docs/release-1-plan.md).
 
 use candid::CandidType;
 use serde::Deserialize;
+
+pub mod db;
 
 /// Name reported by `health`, used by smoke tests after each deploy.
 pub const CANISTER_NAME: &str = "organization";
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Storage {
+    /// SQLite library version, proving the database engine is linked in.
+    pub sqlite: String,
+    /// Upgrades this database has survived.
+    pub upgrades: u64,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Health {
     pub canister: String,
     pub version: String,
+    pub storage: Option<Storage>,
 }
 
 /// Builds the health report without touching the IC system API, so it can be unit tested.
 pub fn health_report() -> Health {
+    let storage = db::with_conn(|c| db::storage_info(c))
+        .ok()
+        .map(|(sqlite, upgrades)| Storage { sqlite, upgrades });
     Health {
         canister: CANISTER_NAME.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
+        storage,
     }
+}
+
+#[ic_cdk::init]
+fn init() {
+    db::configure();
+    db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
+}
+
+#[ic_cdk::post_upgrade]
+fn post_upgrade() {
+    db::configure();
+    db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
 }
 
 /// Liveness check used by the deploy pipeline's smoke test.
@@ -35,10 +62,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn health_reports_name_and_version() {
+    fn health_reports_name_version_and_storage() {
+        init();
         let h = health_report();
         assert_eq!(h.canister, "organization");
         assert_eq!(h.version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(h.storage.expect("storage").upgrades, 0);
     }
 
     #[test]
