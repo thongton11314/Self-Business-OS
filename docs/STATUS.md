@@ -36,8 +36,9 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
-| Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75 | Owner email for the wait comes with #70 |
-| Outcalls spike, email and Integrations page, invitations | #41, #70, #71 | Parallel thread |
+| Grants screen, approval limits per company, 24-hour wait on Admin and Owner grants | #75 | Owner email for the wait hooks in once #70 lands |
+| Outcalls and chunked imports spike: outcall module (pricing version 2, both modes, size caps), sync skeleton, browser CSV batches, staging measurement | #41 | [outcalls-spike.md](design/outcalls-spike.md); measured numbers land after the first staging deploy |
+| Email and Integrations page, invitations | #70, #71 | Parallel thread |
 
 ## Blocked or open
 
