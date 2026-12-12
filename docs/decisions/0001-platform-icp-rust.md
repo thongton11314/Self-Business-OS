@@ -1,6 +1,6 @@
 # 0001. Build on the ICP confidential subnet in Rust
 
-- Status: Accepted
+- Status: Accepted (files canister per organization: [0017](0017-pre-production-review-answers.md))
 - Approved: 2026-12-11 by the owner (platform decision in the redesign thread; see [design doc](../design/business-os-design.md#key-design-decisions))
 
 ## Decision
