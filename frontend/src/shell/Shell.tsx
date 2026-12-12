@@ -18,7 +18,7 @@ export const RolesProvider = RolesContext.Provider;
 const SCOPE_KEY = "bos.scope";
 
 export function Shell() {
-  const { signOut } = useAuth();
+  const { signOut, principal } = useAuth();
   const navigate = useNavigate();
   const me = useMe();
   const grants = me.data?.grants ?? [];
@@ -38,7 +38,9 @@ export function Shell() {
     const rec = readSession() ?? { startedAtMs: Date.now(), hours: DEFAULT_HOURS, privileged: false };
     // Remembered so the next sign-in on this device asks for the short length.
     const privileged = sessionHours(allRoles) === PRIVILEGED_HOURS;
-    if (!readSession() || rec.privileged !== privileged) writeSession({ ...rec, privileged });
+    if (!readSession() || rec.privileged !== privileged || rec.principal !== principal) {
+      writeSession({ ...rec, privileged, principal });
+    }
     const wait = sessionEndsAt(rec, allRoles) - Date.now();
     const end = () => signOut(`Your session ended after ${sessionHours(allRoles)} hour(s), as set for your role. Sign in again to continue.`);
     if (wait <= 0) {
@@ -47,7 +49,7 @@ export function Shell() {
     }
     const t = setTimeout(end, Math.min(wait, 2 ** 31 - 1));
     return () => clearTimeout(t);
-  }, [allRoles, signOut]);
+  }, [allRoles, signOut, principal]);
 
   // ⌘K or Ctrl+K opens Ask.
   useEffect(() => {

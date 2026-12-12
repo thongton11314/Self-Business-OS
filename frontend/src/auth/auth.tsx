@@ -3,7 +3,7 @@ import { AuthClient } from "@icp-sdk/auth/client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { organizationApi, type Api } from "../api/organization";
 import { derivationOrigin } from "../config";
-import { HOUR_MS, hoursToRequest, readSession, writeSession } from "./session";
+import { HOUR_MS, PRIVILEGED_HOURS, hoursToRequest, longerThanVerified, readSession, writeSession } from "./session";
 
 export interface Auth {
   state: "loading" | "signed-out" | "signed-in";
@@ -57,8 +57,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async () => {
     const hours = hoursToRequest();
-    await client.signIn({ maxTimeToLive: BigInt(hours * HOUR_MS) * 1_000_000n });
-    writeSession({ startedAtMs: Date.now(), hours, privileged: readSession()?.privileged ?? true });
+    const identity = await client.signIn({ maxTimeToLive: BigInt(hours * HOUR_MS) * 1_000_000n });
+    const principal = identity.getPrincipal().toText();
+    const before = readSession();
+    if (longerThanVerified(before, hours, principal)) {
+      // Another account on this device: its roles aren't known yet, so start over at 1 hour.
+      writeSession({ startedAtMs: Date.now(), hours: PRIVILEGED_HOURS, privileged: true });
+      await client.signOut();
+      await load("This device was last used by someone else. Please sign in once more.");
+      return;
+    }
+    writeSession({ startedAtMs: Date.now(), hours, privileged: before?.privileged ?? true, principal });
     await load();
   }, [client, load]);
 

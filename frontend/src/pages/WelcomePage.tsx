@@ -50,6 +50,24 @@ function SetupForm({ code }: { code: string }) {
   const list = zones.data ?? [];
   const selected = zone ?? (list.includes(browserZone) ? browserZone : list[0]);
 
+  if (zones.isError) {
+    return (
+      <Centered>
+        <h1 className="text-2xl font-semibold">Name your business</h1>
+        <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-400">
+          Couldn't load the time zones. Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          className="mt-4 rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700"
+          onClick={() => zones.refetch()}
+        >
+          Try again
+        </button>
+      </Centered>
+    );
+  }
+
   return (
     <Centered>
       <h1 className="text-2xl font-semibold">Name your business</h1>

@@ -1,5 +1,5 @@
 import { RoleKey } from "../bindings/organization/organization";
-import { HOUR_MS, hoursToRequest, readSession, sessionEndsAt, sessionHours, writeSession } from "./session";
+import { HOUR_MS, hoursToRequest, longerThanVerified, readSession, sessionEndsAt, sessionHours, writeSession } from "./session";
 
 beforeEach(() => localStorage.clear());
 
@@ -23,6 +23,14 @@ test("the session ends at the shorter of what was asked and what the role allows
   const rec = { startedAtMs: 1_000, hours: 8, privileged: false };
   expect(sessionEndsAt(rec, [RoleKey.Owner])).toBe(1_000 + HOUR_MS);
   expect(sessionEndsAt(rec, [RoleKey.Staff])).toBe(1_000 + 8 * HOUR_MS);
+});
+
+test("another account on the device can't ride on the last person's 8 hours", () => {
+  const staff = { startedAtMs: 0, hours: 8, privileged: false, principal: "staff" };
+  expect(longerThanVerified(staff, 8, "staff")).toBe(false);
+  expect(longerThanVerified(staff, 8, "owner")).toBe(true);
+  expect(longerThanVerified(staff, 1, "owner")).toBe(false);
+  expect(longerThanVerified(undefined, 8, "owner")).toBe(true);
 });
 
 test("a damaged record is ignored", () => {

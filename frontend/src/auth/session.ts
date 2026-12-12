@@ -24,6 +24,8 @@ export interface SessionRecord {
   hours: number;
   /** The person held a 1-hour role last time on this device. */
   privileged: boolean;
+  /** Whose roles `privileged` describes. */
+  principal?: string;
 }
 
 export function readSession(store: Storage = localStorage): SessionRecord | undefined {
@@ -48,6 +50,15 @@ export function writeSession(rec: SessionRecord, store: Storage = localStorage):
 export function hoursToRequest(store: Storage = localStorage): number {
   const rec = readSession(store);
   return rec && !rec.privileged ? DEFAULT_HOURS : PRIVILEGED_HOURS;
+}
+
+/**
+ * True when a sign-in got the longer length on the strength of someone else's
+ * roles (another account on a shared device): the app signs out and the next
+ * sign-in asks for 1 hour.
+ */
+export function longerThanVerified(rec: SessionRecord | undefined, hours: number, principal: string): boolean {
+  return hours > PRIVILEGED_HOURS && rec?.principal !== principal;
 }
 
 /** When this sign-in must end for these roles (ms since epoch). */

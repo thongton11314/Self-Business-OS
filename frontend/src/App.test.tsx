@@ -1,7 +1,7 @@
 import { Principal } from "@icp-sdk/core/principal";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Api } from "./api/organization";
 import { AuthValueProvider, type Auth } from "./auth/auth";
 import { AccessMode, NodeKindKey, RoleKey, type GrantView } from "./bindings/organization/organization";
@@ -34,7 +34,7 @@ function renderApp(auth: Partial<Auth>, path = "/") {
   const value: Auth = { state: "signed-in", principal: me.toText(), signIn: vi.fn(), signOut: vi.fn(), ...auth };
   const router = makeRouter(createMemoryHistory({ initialEntries: [path] }));
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AuthValueProvider value={value}>
         <RouterProvider router={router} />
       </AuthValueProvider>
@@ -83,5 +83,19 @@ test("signed in with an invite: name the business", async () => {
   sessionStorage.setItem("bos.invite", "cd".repeat(32));
   renderApp({ api: fakeApi([]) }, "/welcome");
   expect(await screen.findByRole("heading", { name: "Name your business" })).toBeInTheDocument();
+  expect(await screen.findByRole("option", { name: "America/Chicago" })).toBeInTheDocument();
+});
+
+test("the welcome form offers a retry when time zones fail to load", async () => {
+  sessionStorage.setItem("bos.invite", "cd".repeat(32));
+  const api = fakeApi([]);
+  let calls = 0;
+  api.time_zones = async () => {
+    calls += 1;
+    if (calls === 1) throw new Error("offline");
+    return ["America/Chicago"];
+  };
+  renderApp({ api }, "/welcome");
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("option", { name: "America/Chicago" })).toBeInTheDocument();
 });
