@@ -32,6 +32,7 @@ How `bos_core::period` reads the design doc's "Month-end close" and module 10. C
 | Reopen | Only for hard-closed months. The accountant asks with a reason; the owner (`period.reopen`, owner role only) approves or declines; the owner's own request is approved at once. An approved reopen takes effect 24 hours later and the owner can cancel it until then (0003 #9, like Admin grants). The owner gets an email for each request and approval. Closing the month again later wins over the old reopen. |
 | Opening balances | One journal per company with source `opening`, dated the day before the books start, entered by the accountant. It must balance (refused otherwise) and goes through the normal approval. A company has one; to change it, reverse it and enter a new one. The screen can import them from a trial balance file. |
 | Journal sources | Other modules create journals with `ledger::create_journal_with_source` and a short source name (`bank_import`, `bill`, ...). The month's status decides whether that source may post. |
+| System postings | Daily point-of-sale sales (`pos_sale`, #90) are posted by the system through `ledger::post_system_journal`, which only the system actor may call and which skips approval: there is no human maker to check, and the control is the expected deposit matched in the bank inbox (#89). The month check still applies; a sales day in a closed month books on the first day of the next open month ([money-in-notes.md](money-in-notes.md#square-sales-and-daily-posting-90)). |
 
 ## Books screens (#96)
 

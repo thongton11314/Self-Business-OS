@@ -1,8 +1,9 @@
-//! Candid types for money coming in: bank accounts and the bank inbox (#87).
+//! Candid types for money coming in: bank accounts and the bank inbox (#87),
+//! point-of-sale connections and daily sales (#90).
 //! Re-exported from `api`, so callers see one interface.
 
 use crate::api::{id, ApiError};
-use bos_core::bank;
+use bos_core::{bank, sales};
 use candid::CandidType;
 use serde::Deserialize;
 
@@ -306,5 +307,166 @@ impl BankLineFilter {
             before_id: self.before_id.map(id).transpose()?,
             limit: self.limit,
         })
+    }
+}
+
+// ---- point of sale and daily sales (#90) ----
+
+/// Where a location's sales come from.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PosProvider {
+    Square,
+    File,
+}
+
+impl From<sales::Provider> for PosProvider {
+    fn from(p: sales::Provider) -> Self {
+        match p {
+            sales::Provider::Square => Self::Square,
+            sales::Provider::File => Self::File,
+        }
+    }
+}
+
+impl From<PosProvider> for sales::Provider {
+    fn from(p: PosProvider) -> Self {
+        match p {
+            PosProvider::Square => Self::Square,
+            PosProvider::File => Self::File,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PosConnectionView {
+    pub unit_id: u64,
+    pub unit_name: String,
+    pub provider: PosProvider,
+    pub square_location_id: Option<String>,
+    pub default_business_line_id: Option<u64>,
+    pub last_posted_day: Option<String>,
+}
+
+impl From<sales::PosConnection> for PosConnectionView {
+    fn from(c: sales::PosConnection) -> Self {
+        Self {
+            unit_id: c.unit_id as u64,
+            unit_name: c.unit_name,
+            provider: c.provider.into(),
+            square_location_id: c.square_location_id,
+            default_business_line_id: c.default_business_line_id.map(|l| l as u64),
+            last_posted_day: c.last_posted_day,
+        }
+    }
+}
+
+/// Every connection the caller may see, and how the Square read is going.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PosConnectionsView {
+    pub connections: Vec<PosConnectionView>,
+    pub square_last_read_ns: Option<u64>,
+    pub square_error: Option<String>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SavePosConnection {
+    pub unit_id: u64,
+    pub provider: PosProvider,
+    pub square_location_id: Option<String>,
+    pub default_business_line_id: Option<u64>,
+}
+
+impl SavePosConnection {
+    pub fn to_core(&self) -> Result<sales::ConnectionInput, ApiError> {
+        Ok(sales::ConnectionInput {
+            unit_id: id(self.unit_id)?,
+            provider: self.provider.into(),
+            square_location_id: self.square_location_id.clone(),
+            default_business_line_id: self.default_business_line_id.map(id).transpose()?,
+        })
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SquareLocationView {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PosItemView {
+    pub item_key: String,
+    pub name: String,
+    pub business_line_id: Option<u64>,
+}
+
+impl From<sales::Item> for PosItemView {
+    fn from(i: sales::Item) -> Self {
+        Self {
+            item_key: i.item_key,
+            name: i.name,
+            business_line_id: i.business_line_id.map(|l| l as u64),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SalesByLine {
+    /// `None`: not tagged with a business line.
+    pub business_line_id: Option<u64>,
+    pub net_cents: i64,
+}
+
+/// One location's day of sales (mockup board 18).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SalesDayView {
+    pub unit_id: u64,
+    pub unit_name: String,
+    pub day: String,
+    pub sales_cents: i64,
+    pub tax_cents: i64,
+    pub tips_cents: i64,
+    pub card_cents: i64,
+    pub cash_cents: i64,
+    pub other_cents: i64,
+    pub fees_cents: i64,
+    pub refunds_cents: i64,
+    pub refund_count: u32,
+    pub visits: u32,
+    pub new_customers: u32,
+    pub by_line: Vec<SalesByLine>,
+    pub expected_deposit_cents: i64,
+    /// The posted journal, once the day has closed and posted.
+    pub journal_id: Option<u64>,
+}
+
+impl From<sales::DaySummary> for SalesDayView {
+    fn from(d: sales::DaySummary) -> Self {
+        Self {
+            unit_id: d.unit_id as u64,
+            unit_name: d.unit_name,
+            day: d.day,
+            sales_cents: d.sales_cents,
+            tax_cents: d.tax_cents,
+            tips_cents: d.tips_cents,
+            card_cents: d.card_cents,
+            cash_cents: d.cash_cents,
+            other_cents: d.other_cents,
+            fees_cents: d.fees_cents,
+            refunds_cents: d.refunds_cents,
+            refund_count: d.refund_count,
+            visits: d.visits,
+            new_customers: d.new_customers,
+            by_line: d
+                .by_line
+                .into_iter()
+                .map(|(l, v)| SalesByLine {
+                    business_line_id: l.map(|l| l as u64),
+                    net_cents: v,
+                })
+                .collect(),
+            expected_deposit_cents: d.expected_deposit_cents,
+            journal_id: d.journal_id.map(|j| j as u64),
+        }
     }
 }

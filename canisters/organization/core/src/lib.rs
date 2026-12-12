@@ -23,11 +23,14 @@ pub mod invite;
 pub mod ledger;
 pub mod limits;
 pub mod loans;
+pub mod localtime;
 pub mod migrate;
 pub mod org;
 pub mod past_years;
 pub mod period;
+pub mod sales;
 pub mod setup;
+pub mod square;
 pub mod sync;
 
 #[cfg(any(test, feature = "test-util"))]
