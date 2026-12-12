@@ -1,5 +1,5 @@
 <!--
-Snapshot of the living design doc, exported 2026-12-12 (doc revision 97).
+Snapshot of the living design doc, exported 2026-12-12 (doc revision 98).
 Live doc: https://claude.ai/artifact/RZhUdcj9AdoHucz92G2pNa
 Mockups:  https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd
 The three diagrams in the live doc are not included here. The live doc wins if
@@ -544,14 +544,17 @@ The owner's customers are mostly people who pay at the time of service ([decisio
 | Point-of-sale connections | One per location, picked by the admin: Square direct, or a file import (CSV or Excel, saved column mapping) for any other point of sale. Direct connectors for Stripe, Clover or Toast later, only when a location uses one. Read-only: Business OS never takes or moves money. | 1 |
 | Sales screen | Sales today by location and business line, visits, new customers, average sale, card fees. Each service on the point-of-sale menu belongs to a business line, so sales are tagged automatically. | 1 |
 | Daily posting | After each day closes: sales, tips (paid to staff), refunds and card fees post to the books per location; the expected deposit is matched in the bank inbox and differences become a task for the accountant. | 1 |
+| Cash drawers | Square records cash sales. At close a manager counts each drawer blind, then sees over or short; up to $10 posts to cash over and short, more becomes a task for the owner. Paid-outs need a receipt photo. The deposit bag is matched in the bank feed; a bag not deposited within 2 days raises a reminder. | 1 |
+| Cash tips | Staff enter cash tips at clock-out; payroll reports them for taxes. Card tips are paid through payroll. | 1 (entry), 2 (payroll) |
 | Customer records | Name, phone or email, home location, visit history, consent flags, matched to point-of-sale customers by phone or email. Staff see first name, last initial and visit history; managers and the owner can open full contact details, encrypted with vetKeys, with each view logged. Export or delete on request. | 1 |
 | Loyalty measures | Repeat rate (came back within 90 days), visits per customer, average sale, lifetime value, at-risk customers (twice their usual gap overdue, or three cancellations in a row), new versus returning by month. Replaces the client concentration insight. | 1 |
 | Rewards | Visit or spend rewards, prepaid packages (unused balances owed in the books), memberships, referral rewards. Staff apply them at checkout; each type is a program in Programs and ROI. Marketing only with recorded consent. | 2 |
 | Retention by joining month | Share of customers still coming back after 3, 6 and 12 months. | 2 |
+| Cash or split pay | Each person is paid by direct deposit, cash, or a split. Every dollar runs through payroll with taxes withheld; the cash part comes from the location's safe and the person signs on their phone. Only the owner or HR manager changes it, with a 24-hour wait. Setup warns where a state limits cash wages. How Gusto records the cash part is confirmed before Release 2. | 2 |
 | Booking | Calendar per location and staff member, public booking link per location, reminders with consent, members and package holders book without paying again. Booked hours feed utilization. | 2 |
 | Own checkout (option, not approved) | Checkout inside Business OS with an interchange-plus processor's SDK and Tap to Pay on iPhone or Android, plus pay by bank for memberships. Needs its own owner decision (PCI scope, uptime, "never moves money"). Revisit above about $25k a month in card sales. | Later, if approved |
 
-Mockup boards: 16 (customers and loyalty), 18 (sales), 19 (booking), with changes to owner home, digest, location drill-down, guided setup, dashboard builder and invoice.
+Mockup boards: 16 (customers and loyalty), 18 (sales and cash drawers), 19 (booking), 20 (close the cash drawer), 21 (payroll with cash or split pay), with changes to owner home, digest, location drill-down, guided setup, dashboard builder and invoice.
 
 ## Locations map and interactivity (proposed)
 
@@ -793,7 +796,7 @@ Release 1 is everything needed to run the business day to day on Business OS. Re
 ### Not planned
 
 - Moving money: Business OS reads bank data and never pays or transfers.
-- Point of sale and cash drawers: not needed for a services business.
+- Point of sale and cash drawers: superseded by "Customers and sales, B2C" (decision 0014): Square is the point of sale, and cash drawers are Release 1.
 
 ## Architecture decisions (approved)
 
