@@ -1,5 +1,6 @@
-import { RoleKey } from "../bindings/organization/organization";
-import { assignableRoles, modesFor } from "../nav/roles";
+import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/organization";
+import { Principal } from "@icp-sdk/core/principal";
+import { assignableAt, assignableRoles, modesFor } from "../nav/roles";
 import { dollars, endOfDayNs, parseDollars } from "./AdminPage";
 
 test("dollar amounts parse to cents", () => {
@@ -25,4 +26,29 @@ test("delegation and modes mirror the canister", () => {
   expect(assignableRoles([RoleKey.Staff, RoleKey.Accountant])).toEqual([]);
   expect(modesFor(RoleKey.Cpa)).toEqual(["Oversee"]);
   expect(modesFor(RoleKey.Owner)).toEqual(["Operate", "Oversee"]);
+});
+
+test("delegation counts only operate grants at the place or above it", () => {
+  const n = (id: number, parent?: number) => ({
+    id: BigInt(id),
+    parent_id: parent === undefined ? undefined : BigInt(parent),
+    name: `n${id}`,
+    kind: NodeKindKey.LegalEntity,
+    time_zone: "America/Chicago",
+    archived: false,
+  });
+  const nodes = [n(1), n(2, 1), n(3, 1)];
+  const g = (role: RoleKey, node: number, mode: AccessMode) => ({
+    id: 1n,
+    principal: Principal.anonymous(),
+    role,
+    node_id: BigInt(node),
+    mode,
+    valid_from_ns: 0n,
+  });
+  // Owner oversee at the organization, Admin operate at Company A (2) only.
+  const mine = [g(RoleKey.Owner, 1, AccessMode.Oversee), g(RoleKey.Admin, 2, AccessMode.Operate)];
+  expect(assignableAt(mine, nodes, 2n)).toContain(RoleKey.Accountant);
+  expect(assignableAt(mine, nodes, 3n)).toEqual([]);
+  expect(assignableAt(mine, nodes, 1n)).toEqual([]);
 });

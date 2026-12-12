@@ -1,4 +1,5 @@
-import { RoleKey } from "../bindings/organization/organization";
+import { AccessMode, RoleKey, type GrantView, type NodeView } from "../bindings/organization/organization";
+import { pathToRoot } from "./scope";
 
 export const ROLE_LABEL: Record<RoleKey, string> = {
   [RoleKey.Owner]: "Owner",
@@ -39,4 +40,15 @@ export function modesFor(role: RoleKey): ("Operate" | "Oversee")[] {
 /** Admin and Owner grants wait 24 hours before they start (0003 #9). */
 export function isDelayed(role: RoleKey): boolean {
   return role === RoleKey.Owner || role === RoleKey.Admin;
+}
+
+/**
+ * Roles this person may give or take at `node`: from operate-mode grants at the
+ * node or above it (access is managed at a place and under it), like the
+ * canister's delegation check.
+ */
+export function assignableAt(grants: readonly GrantView[], nodes: readonly NodeView[], node: bigint): RoleKey[] {
+  const covering = pathToRoot(nodes, node);
+  const roles = grants.filter((g) => g.mode === AccessMode.Operate && covering.includes(g.node_id)).map((g) => g.role);
+  return assignableRoles(roles);
 }

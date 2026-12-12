@@ -14,7 +14,7 @@ import {
   type GrantView,
   type NodeView,
 } from "../bindings/organization/organization";
-import { ROLE_LABEL, assignableRoles, isDelayed, modesFor } from "../nav/roles";
+import { ROLE_LABEL, assignableAt, isDelayed, modesFor } from "../nav/roles";
 import { useMe, useNodes } from "../shell/data";
 import { rolesAt } from "../nav/scope";
 
@@ -57,10 +57,11 @@ export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigin
     nodes,
     scope,
   );
+  const mine = grants;
   return (
     <section className="max-w-4xl space-y-10">
       <h1 className="text-2xl font-semibold">Admin</h1>
-      {scope !== undefined && <AccessSection roles={roles} scope={scope} nodes={nodes} />}
+      {scope !== undefined && <AccessSection mine={mine} scope={scope} nodes={nodes} />}
       <LimitsSection roles={roles} nodes={nodes} scope={scope} />
     </section>
   );
@@ -71,7 +72,7 @@ function short(p: Principal): string {
   return t.length > 20 ? `${t.slice(0, 11)}…${t.slice(-5)}` : t;
 }
 
-function AccessSection({ roles, scope, nodes }: { roles: readonly RoleKey[]; scope: bigint; nodes: NodeView[] }) {
+function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; scope: bigint; nodes: NodeView[] }) {
   const { api, principal } = useAuth();
   const qc = useQueryClient();
   const name = (id: bigint) => nodes.find((n) => n.id === id)?.name ?? `#${id}`;
@@ -85,7 +86,9 @@ function AccessSection({ roles, scope, nodes }: { roles: readonly RoleKey[]; sco
     mutationFn: async (id: bigint) => ok(await api!.revoke_access(id)),
     onSuccess: refresh,
   });
-  const assignable = assignableRoles(roles);
+  const mayChange = (g: GrantView) => assignableAt(mine, nodes, g.node_id).includes(g.role);
+  // Places where this person can give at least one role.
+  const places = nodes.filter((n) => !n.archived && assignableAt(mine, nodes, n.id).length > 0);
 
   const row = (g: GrantView, action: string) => (
     <tr key={g.id.toString()} className="border-t border-slate-200 dark:border-slate-800">
@@ -97,7 +100,7 @@ function AccessSection({ roles, scope, nodes }: { roles: readonly RoleKey[]; sco
       <td>{g.mode === AccessMode.Oversee ? "Oversee" : "Operate"}</td>
       <td>{action === "Cancel" ? `Starts ${formatNs(g.valid_from_ns)}` : g.valid_to_ns ? `Ends ${formatNs(g.valid_to_ns)}` : "No end"}</td>
       <td className="text-right">
-        {g.principal.toText() !== principal && assignable.includes(g.role) && (
+        {g.principal.toText() !== principal && mayChange(g) && (
           <button type="button" className={button} disabled={revoke.isPending} onClick={() => revoke.mutate(g.id)}>
             {action}
           </button>
@@ -140,30 +143,34 @@ function AccessSection({ roles, scope, nodes }: { roles: readonly RoleKey[]; sco
         <tbody>{grants.data?.map((g) => row(g, "Remove"))}</tbody>
       </table>
       {grants.isError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{grants.error.message}</p>}
-      {assignable.length > 0 && <GrantForm key={`${scope}-${assignable.join(",")}`} assignable={assignable} nodes={nodes} scope={scope} onDone={refresh} />}
+      {places.length > 0 && <GrantForm key={scope.toString()} mine={mine} nodes={nodes} places={places} scope={scope} onDone={refresh} />}
     </div>
   );
 }
 
 function GrantForm({
-  assignable,
+  mine,
   nodes,
+  places,
   scope,
   onDone,
 }: {
-  assignable: RoleKey[];
+  mine: readonly GrantView[];
   nodes: NodeView[];
+  places: NodeView[];
   scope: bigint;
   onDone(): void;
 }) {
   const { api } = useAuth();
   const [who, setWho] = useState("");
-  const [role, setRole] = useState<RoleKey>(assignable.includes(RoleKey.Staff) ? RoleKey.Staff : assignable[0]);
-  const [place, setPlace] = useState(scope.toString());
-  const [mode, setMode] = useState<"Operate" | "Oversee">(modesFor(role)[0]);
+  const [place, setPlace] = useState((places.find((p) => p.id === scope) ?? places[0]).id.toString());
+  const assignable = assignableAt(mine, nodes, BigInt(place));
+  const [picked, setPicked] = useState<RoleKey>();
+  const role = picked && assignable.includes(picked) ? picked : assignable.includes(RoleKey.Staff) ? RoleKey.Staff : assignable[0];
+  const [pickedMode, setMode] = useState<"Operate" | "Oversee">();
+  const mode = pickedMode && modesFor(role).includes(pickedMode) ? pickedMode : modesFor(role)[0];
   const [end, setEnd] = useState("");
   const [message, setMessage] = useState<{ error: boolean; text: string }>();
-  const places = nodes.filter((n) => !n.archived);
   const give = useMutation({
     mutationFn: async () => {
       let p: Principal;
@@ -210,11 +217,7 @@ function GrantForm({
         Role
         <select
           value={role}
-          onChange={(e) => {
-            const r = e.target.value as RoleKey;
-            setRole(r);
-            setMode(modesFor(r)[0]);
-          }}
+          onChange={(e) => setPicked(e.target.value as RoleKey)}
           className={`${input} mt-1 block w-full`}
         >
           {assignable.map((r) => (
