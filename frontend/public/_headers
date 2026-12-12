@@ -1,5 +1,6 @@
 # Security headers for every file served by the frontend canister.
-# Tighten connect-src further once Internet Identity and canister calls are wired up.
+# connect-src: canister calls (icp0.io, icp-api.io) and Internet Identity (id.ai, plus the
+# old identity.internetcomputer.org address). Sign-in opens id.ai in its own window.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self' https://icp0.io https://*.icp0.io https://icp-api.io https://id.ai https://identity.internetcomputer.org; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
   Strict-Transport-Security: max-age=31536000; includeSubDomains

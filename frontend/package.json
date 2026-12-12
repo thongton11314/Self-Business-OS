@@ -7,17 +7,23 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "bindings": "icp-bindgen --did-file ../canisters/organization/organization.did --out-dir src/bindings/organization --force",
+    "dev": "npm run bindings && vite",
+    "build": "npm run bindings && tsc --noEmit && vite build",
+    "typecheck": "npm run bindings && tsc --noEmit",
+    "test": "npm run bindings && vitest run",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@icp-sdk/auth": "11.3.0",
+    "@icp-sdk/core": "6.1.4",
+    "@tanstack/react-query": "5.108.7",
+    "@tanstack/react-router": "1.171.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@icp-sdk/bindgen": "0.4.1",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",

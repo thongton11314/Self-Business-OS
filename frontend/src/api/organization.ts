@@ -1,0 +1,47 @@
+// The organization canister, with the signed-in person's identity.
+import type { Identity } from "@icp-sdk/core/agent";
+import {
+  createActor,
+  type ApiError,
+  type Organization,
+} from "../bindings/organization/organization";
+import { organizationCanisterId } from "../config";
+
+export type Api = Pick<
+  Organization,
+  "whoami" | "list_nodes" | "time_zones" | "redeem_owner_invite"
+>;
+
+export function organizationApi(identity: Identity): Api {
+  const id = organizationCanisterId();
+  if (!id) throw new Error("The organization canister id is not configured.");
+  return createActor(id, { agentOptions: { identity } });
+}
+
+type Res<T> = { __kind__: "Ok"; Ok: T } | { __kind__: "Err"; Err: ApiError };
+
+/** Readable text for an API error. */
+export function errorText(e: ApiError): string {
+  switch (e.__kind__) {
+    case "Denied":
+      return `Not allowed: ${e.Denied}`;
+    case "NotFound":
+      return `Not found: ${e.NotFound}`;
+    case "Invalid":
+      return e.Invalid;
+    default:
+      return "Something went wrong. Please try again.";
+  }
+}
+
+export class ApiFailure extends Error {
+  constructor(readonly error: ApiError) {
+    super(errorText(error));
+  }
+}
+
+/** The value of a canister result, or throws ApiFailure. */
+export function ok<T>(r: Res<T>): T {
+  if (r.__kind__ === "Ok") return r.Ok;
+  throw new ApiFailure(r.Err);
+}

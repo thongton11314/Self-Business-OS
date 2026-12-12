@@ -4,7 +4,7 @@ Last updated: 2026-12-12. Update this file in the same PR whenever something her
 
 ## Phase
 
-Foundations are done, staging is live and **the Release 1 mockups are approved** (#7, [0019](decisions/0019-release-1-mockups-approved.md)). Release 1 is planned as an ordered backlog ([release-1-plan.md](release-1-plan.md)) and building has started with the must-fix items: SQLite (#65), the domain core (#66), companies and locations with the central guard (#67, #39), the ledger core (#68) and benchmarks (#38) are done; next is step 1 of the plan, starting with sign-in and the app shell (#69).
+Foundations are done, staging is live and **the Release 1 mockups are approved** (#7, [0019](decisions/0019-release-1-mockups-approved.md)). Release 1 is planned as an ordered backlog ([release-1-plan.md](release-1-plan.md)) and building has started with the must-fix items: SQLite (#65), the domain core (#66), companies and locations with the central guard (#67, #39), the ledger core (#68) and benchmarks (#38) are done; step 1 of the plan has started with sign-in and the app shell (#69).
 
 ## Done
 
@@ -35,7 +35,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
-| Nothing right now | | Step 1 starts next |
+| Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 
 ## Blocked or open
 
@@ -51,5 +51,5 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 ## Next
 
 1. Owner creates the offline backup key (#33).
-2. Step 1 of the plan: sign-in and the app shell (#69), outcalls spike (#41), email (#70), invitations (#71), guided setup (#74), grants and limits (#75).
+2. Step 1 of the plan: outcalls spike (#41), email (#70), invitations (#71), guided setup (#74), grants and limits (#75).
 3. Build the rest of Release 1 in the order of [release-1-plan.md](release-1-plan.md); each merge lands on staging.
