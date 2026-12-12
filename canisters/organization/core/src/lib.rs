@@ -14,6 +14,7 @@ pub mod audit;
 pub mod bench;
 pub mod chart;
 pub mod error;
+pub mod invite;
 pub mod ledger;
 pub mod migrate;
 pub mod org;

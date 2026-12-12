@@ -23,6 +23,8 @@ pub enum Access {
     Controller,
     /// Any signed-in caller; returns only the caller's own data.
     SignedIn,
+    /// Any signed-in caller holding a one-time invite code (first owner sign-in).
+    Invite,
     /// The core checks a capability at a place (central guard).
     Guarded,
 }
@@ -30,7 +32,10 @@ pub enum Access {
 /// Every public method and its protection. Must match the Candid file.
 pub const METHODS: &[(&str, Access)] = &[
     ("health", Access::Public),
+    ("time_zones", Access::Public),
     ("bootstrap_owner", Access::Controller),
+    ("create_owner_invite", Access::Controller),
+    ("redeem_owner_invite", Access::Invite),
     ("whoami", Access::SignedIn),
     ("list_nodes", Access::Guarded),
     ("create_legal_entity", Access::Guarded),
@@ -138,6 +143,37 @@ pub fn signed_in<R>(
     db::with_conn(|c| f(c, &ctx).map_err(Into::into))
 }
 
+/// Data anyone may read: fixed lists, no organization data.
+pub fn public<R>(method: &str, f: impl FnOnce() -> R) -> R {
+    debug_assert_eq!(access_of(method), Some(Access::Public), "{method}");
+    f()
+}
+
+/// Redeems an invite: any signed-in caller, one transaction. The code is the
+/// credential, so a wrong code is refused by the core like any invalid request.
+pub fn invite<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::Invite), "{method}");
+    let ctx = ctx();
+    reject_anonymous(method, &ctx)?;
+    db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
+}
+
+/// Refuses a caller who isn't a controller, before an async method does any work
+/// (such as asking for randomness). The method still runs its change through
+/// [`controller`], which checks again.
+pub fn require_controller(method: &str) -> ApiResult<()> {
+    debug_assert_eq!(access_of(method), Some(Access::Controller), "{method}");
+    #[cfg(target_arch = "wasm32")]
+    if !ic_cdk::api::is_controller(&ic_cdk::api::msg_caller()) {
+        let ctx = ctx();
+        db::with_conn(|c| access::audit_denied(c, &ctx, method, None));
+        return Err(ApiError::Denied(format!(
+            "{method} is for canister controllers"
+        )));
+    }
+    Ok(())
+}
+
 /// A change only canister controllers may make.
 pub fn controller<R>(
     method: &str,
@@ -164,6 +200,11 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         None => false,
         Some(Access::Public) => true,
         Some(Access::Controller) => caller_is_controller,
+        // Only while there is an invite to redeem.
+        Some(Access::Invite) => {
+            caller != access::ANONYMOUS
+                && db::with_conn(|c| bos_core::invite::is_open(c, now_ns).unwrap_or(false))
+        }
         Some(Access::SignedIn | Access::Guarded) => {
             caller != access::ANONYMOUS
                 && db::with_conn(|c| {
