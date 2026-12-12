@@ -12,6 +12,7 @@ pub mod access;
 pub mod audit;
 #[cfg(any(test, feature = "bench"))]
 pub mod bench;
+pub mod catalogs;
 pub mod chart;
 pub mod email;
 pub mod error;

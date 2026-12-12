@@ -43,6 +43,26 @@ type BootstrapRequest = record {
   owner : principal;
   organization_name : text;
 };
+// A business line. Percentages in basis points (1% = 100); planning settings
+// left empty come from the last 12 months of actuals. No `id` adds a new one.
+type BusinessLineView = record {
+  id : opt nat64;
+  growth_bp : opt int32;
+  manager : opt text;
+  target_margin_bp : opt int32;
+  plan_margin_bp : opt int32;
+  name : text;
+  planned : bool;
+  archived : bool;
+  // YYYY-MM-DD; for a planned line, the planned start.
+  started_on : opt text;
+};
+type CatalogKey = variant { BusinessLine; JobTitle; Program };
+type CatalogsView = record {
+  business_lines : vec BusinessLineView;
+  programs : vec ProgramView;
+  job_titles : vec JobTitleView;
+};
 // What you paste into an Integrations card. The key is stored and never shown again.
 type ConnectIntegration = record {
   key : text;
@@ -155,6 +175,21 @@ type InviteView = record {
   grant_valid_to_ns : opt nat64;
   redeemed_by : opt principal;
   expires_at_ns : nat64;
+};
+// A job title: what someone is called and paid. Money in cents (pay per hour
+// for hourly titles, per year for salaried ones). No `id` adds a new one.
+type JobTitleView = record {
+  id : opt nat64;
+  pay_min_cents : opt nat64;
+  cost_rate_cents : opt nat64;
+  // The app role suggested when inviting someone with this title.
+  default_role : RoleKey;
+  pay_type : PayTypeKey;
+  name : text;
+  billable : bool;
+  pay_max_cents : opt nat64;
+  archived : bool;
+  bill_rate_cents : opt nat64;
 };
 // What the person who accepted an invite now has.
 type JoinedTeam = record {
@@ -302,6 +337,29 @@ type OutcallSample = record {
 // A one-time owner invite: put `code` in the welcome link. Works once, until
 // `expires_at_ns`.
 type OwnerInvite = record { code : text; expires_at_ns : nat64 };
+type PayTypeKey = variant { Hourly; Salary };
+type ProgramKindKey = variant {
+  Campaign;
+  Promotion;
+  Launch;
+  HiringPush;
+  Loyalty;
+  Membership;
+  NewLocation;
+};
+// A program: promotion, campaign, launch, loyalty reward... No `ends_on` means
+// open-ended or ongoing. No `id` adds a new one.
+type ProgramView = record {
+  id : opt nat64;
+  starts_on : opt text;
+  applies_to : text;
+  ends_on : opt text;
+  kind : ProgramKindKey;
+  name : text;
+  budget_cents : opt nat64;
+  archived : bool;
+  owner_name : opt text;
+};
 // What the owner enters on the welcome screen.
 type RedeemInvite = record {
   time_zone : text;
@@ -310,14 +368,15 @@ type RedeemInvite = record {
 };
 type Result = variant { Ok : InviteIssued; Err : ApiError };
 type Result_1 = variant { Ok : Approval; Err : ApiError };
-type Result_10 = variant { Ok : IntegrationsView; Err : ApiError };
-type Result_11 = variant { Ok : vec InviteView; Err : ApiError };
-type Result_12 = variant { Ok : vec JournalView; Err : ApiError };
-type Result_13 = variant { Ok : vec NodeView; Err : ApiError };
-type Result_14 = variant { Ok : JoinedTeam; Err : ApiError };
-type Result_15 = variant { Ok : vec SetupStepView; Err : ApiError };
-type Result_16 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_17 = variant { Ok : Me; Err : ApiError };
+type Result_10 = variant { Ok : vec GrantView; Err : ApiError };
+type Result_11 = variant { Ok : IntegrationsView; Err : ApiError };
+type Result_12 = variant { Ok : vec InviteView; Err : ApiError };
+type Result_13 = variant { Ok : vec JournalView; Err : ApiError };
+type Result_14 = variant { Ok : vec NodeView; Err : ApiError };
+type Result_15 = variant { Ok : JoinedTeam; Err : ApiError };
+type Result_16 = variant { Ok : vec SetupStepView; Err : ApiError };
+type Result_17 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_18 = variant { Ok : Me; Err : ApiError };
 type Result_2 = variant { Ok; Err : ApiError };
 type Result_3 = variant { Ok : nat64; Err : ApiError };
 type Result_4 = variant { Ok : IntegrationCard; Err : ApiError };
@@ -325,7 +384,7 @@ type Result_5 = variant { Ok : OwnerInvite; Err : ApiError };
 type Result_6 = variant { Ok : JournalView; Err : ApiError };
 type Result_7 = variant { Ok : vec AccountView; Err : ApiError };
 type Result_8 = variant { Ok : vec ApprovalLimitView; Err : ApiError };
-type Result_9 = variant { Ok : vec GrantView; Err : ApiError };
+type Result_9 = variant { Ok : CatalogsView; Err : ApiError };
 type ReviewDecision = variant {
   Approved;
   // Sent back to the maker; the note says why.
@@ -397,6 +456,8 @@ service : () -> {
   approve_journal : (nat64, nat64, text) -> (Result_1);
   // Archives an account: no new lines; history and balances stay.
   archive_account : (nat64) -> (Result_2);
+  // Archives or restores a catalog item; nothing is deleted.
+  archive_catalog_item : (CatalogKey, nat64, bool) -> (Result_2);
   // Archives a company or location; everything is kept and can be restored.
   archive_node : (nat64) -> (Result_2);
   // Makes `owner` the owner of this organization and creates it. Controllers only,
@@ -437,25 +498,27 @@ service : () -> {
   list_accounts : (nat64) -> (Result_7) query;
   // A company's approval limits per role, journals and expenses.
   list_approval_limits : (nat64) -> (Result_8) query;
+  // Job titles, business lines and programs, archived ones included.
+  list_catalogs : () -> (Result_9) query;
   // Grants in force at a place and everything under it.
-  list_grants : (nat64) -> (Result_9) query;
+  list_grants : (nat64) -> (Result_10) query;
   // The Integrations page: a card per service (never the key) and email delivery
   // facts. Owner and admins.
-  list_integrations : () -> (Result_10) query;
+  list_integrations : () -> (Result_11) query;
   // Invites at a place and everything under it, newest first.
-  list_invites : (nat64) -> (Result_11) query;
+  list_invites : (nat64) -> (Result_12) query;
   // A company's journals, newest first. Pass the last id you saw to get the next page.
   list_journals : (nat64, opt JournalStatus, opt nat64, nat32) -> (
-      Result_12,
+      Result_13,
     ) query;
   // The organization, companies and locations you can see.
-  list_nodes : () -> (Result_13) query;
+  list_nodes : () -> (Result_14) query;
   // Grants made but not started yet at a place and under it: Admin and Owner
   // grants wait 24 hours, and the owner can cancel them with revoke_access.
-  list_pending_grants : (nat64) -> (Result_9) query;
+  list_pending_grants : (nat64) -> (Result_10) query;
   // Accepts an invite with its code: your sign-in gets the role and place it
   // offers. Works once; wrong codes are counted and slowed down.
-  redeem_invite : (text) -> (Result_14);
+  redeem_invite : (text) -> (Result_15);
   // Accepts an owner invite: you become the owner of a new organization.
   redeem_owner_invite : (RedeemInvite) -> (Result_3);
   // Sends a journal back to its maker with a note.
@@ -470,6 +533,12 @@ service : () -> {
   revoke_access : (nat64) -> (Result_2);
   // Cancels an invite before it is used.
   revoke_invite : (nat64) -> (Result_2);
+  // Adds a business line (no id) or changes one; returns its id. Owner and admins.
+  save_business_line : (BusinessLineView) -> (Result_3);
+  // Adds a job title (no id) or changes one; returns its id. Owner and admins.
+  save_job_title : (JobTitleView) -> (Result_3);
+  // Adds a program (no id) or changes one; returns its id. Owner and admins.
+  save_program : (ProgramView) -> (Result_3);
   // Changes one role's approval limit at a company (owner only). No limit_cents
   // means no limit.
   set_approval_limit : (SetApprovalLimit) -> (Result_2);
@@ -477,7 +546,7 @@ service : () -> {
   // Owner only.
   set_owner_alert_address : (text) -> (Result_2);
   // The guided setup checklist, for people who manage the organization.
-  setup_progress : () -> (Result_15) query;
+  setup_progress : () -> (Result_16) query;
   // Submits your draft journal for approval.
   submit_journal : (nat64) -> (Result_2);
   // Tests a connection with a real call (for email: a message to Resend's test
@@ -486,9 +555,9 @@ service : () -> {
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_16) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_17) query;
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_2);
   // Who you are and the access you have now.
-  whoami : () -> (Result_17) query;
+  whoami : () -> (Result_18) query;
 }

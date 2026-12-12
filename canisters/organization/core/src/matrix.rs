@@ -244,6 +244,20 @@ fn every_guarded_operation_denies_an_outsider() {
                 ),
             ),
             (
+                "list_catalogs",
+                crate::catalogs::list(&s.conn, &c).map(|_| ()),
+            ),
+            (
+                "archive_catalog_item",
+                crate::catalogs::set_archived(
+                    &s.conn,
+                    &c,
+                    crate::catalogs::Catalog::Program,
+                    1,
+                    true,
+                ),
+            ),
+            (
                 "setup_progress",
                 crate::setup::progress(&s.conn, &c).map(|_| ()),
             ),
