@@ -516,7 +516,7 @@ The owner asked how Business OS shows performance, ROI, history over 1 to 3 year
 | Job titles | Name, pay band, hourly or salary, billable, default bill rate, default cost rate, default app role. A title is what someone is called and paid; the app role is what they can do. |
 | Business lines | Name, start date, manager, target margin, status (active or planned), and planning settings: growth per year and margin, which start from the last 12 months of actuals and can be overridden |
 | Programs | Name, type (promotion, campaign, launch, new location, hiring push, loyalty), dates, budget, scope, owner |
-| Loans | Lender, balance, rate (fixed or variable, with dated changes), payment, end date, what it pays for. Repayments split into interest and principal in the books automatically. Business OS never makes payments. Release: pending the owner's answer. |
+| Loans | Lender, balance, rate (fixed or variable, with dated changes), payment, end date, what it pays for. Repayments split into interest and principal in the books automatically. Business OS never makes payments. Release 1; loan-funded plans in what-if are Release 2. |
 | Past years | Monthly P&L totals per location for up to 3 years before go-live, uploaded from a template. Used for charts only, never posted to the books (amends [0004](../decisions/0004-functionality-and-releases.md)'s "no data importer" for summaries only). |
 
 ### Insights tab

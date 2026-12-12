@@ -31,7 +31,6 @@ Foundations are done and staging is live. **Waiting on the owner to approve the 
 | Offline backup key as a staging controller | Owner | Runbook step 2; staging has only the owner identity and the CI key |
 | Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend |
 | Bank choice for feeds | Owner | Open question in the design doc: which US banks |
-| Release for loans and loan-funded plans | Owner | Asked in the project thread; see [0013](decisions/0013-owner-insights-and-growth.md) |
 
 ## Next
 
