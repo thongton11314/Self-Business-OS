@@ -184,9 +184,9 @@ impl Role {
                 ACCESS_READ,
                 ACCESS_GRANT,
             ],
+            // No tax ids: admin, accountant, owner and CPA only (#67).
             Role::FinanceController => &[
                 ORG_READ,
-                ORG_TAX_ID_READ,
                 LEDGER_READ,
                 LEDGER_APPROVE,
                 PERIOD_SIGNOFF,
@@ -331,6 +331,15 @@ pub fn authorize(conn: &Connection, ctx: &Ctx, c: Cap, node_id: i64) -> CoreResu
         .into_iter()
         .find(|g| g.role.has(c) && mode_covers(g.mode, c, g.node_id, &anc))
         .ok_or_else(|| CoreError::Denied(format!("{} at node {node_id}", c.key)))
+}
+
+/// True if one of `grants` gives `c` at a node with these ancestors (nearest
+/// first). For lists: load the caller's grants once, then check each row.
+pub fn grants_allow(grants: &[Grant], c: Cap, ancestors_of_target: &[i64]) -> bool {
+    !ancestors_of_target.is_empty()
+        && grants
+            .iter()
+            .any(|g| g.role.has(c) && mode_covers(g.mode, c, g.node_id, ancestors_of_target))
 }
 
 /// True if the caller holds `cap` at `node_id` (no audit; for filtering lists).
@@ -546,16 +555,21 @@ pub fn revoke(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
 pub fn list_grants(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreResult<Vec<Grant>> {
     authorize(conn, ctx, cap::ACCESS_READ, node_id)?;
     let mut stmt = conn.prepare_cached(&format!(
-        "SELECT {GRANT_COLUMNS}
-         WHERE revoked_at_ns IS NULL AND valid_from_ns <= ?1
+        "WITH RECURSIVE sub(id) AS (
+             SELECT ?2
+             UNION ALL
+             SELECT n.id FROM node n JOIN sub ON n.parent_id = sub.id
+         )
+         SELECT {GRANT_COLUMNS}
+         WHERE node_id IN (SELECT id FROM sub)
+           AND revoked_at_ns IS NULL AND valid_from_ns <= ?1
            AND (valid_to_ns IS NULL OR valid_to_ns > ?1)
          ORDER BY id"
     ))?;
-    let rows = stmt.query_map([ctx.now_ns as i64], row_to_grant)?;
+    let rows = stmt.query_map((ctx.now_ns as i64, node_id), row_to_grant)?;
     let mut out = Vec::new();
     for g in rows {
-        let Some(g) = g? else { continue };
-        if ancestors(conn, g.node_id)?.contains(&node_id) {
+        if let Some(g) = g? {
             out.push(g);
         }
     }

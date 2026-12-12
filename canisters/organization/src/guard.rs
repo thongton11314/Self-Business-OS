@@ -117,13 +117,16 @@ pub fn controller<R>(
     f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
 ) -> ApiResult<R> {
     debug_assert_eq!(access_of(method), Some(Access::Controller), "{method}");
+    let ctx = ctx();
     #[cfg(target_arch = "wasm32")]
     if !ic_cdk::api::is_controller(&ic_cdk::api::msg_caller()) {
+        // inspect_message doesn't run for calls from other canisters, so this
+        // can be reached: record it like any denied change.
+        db::with_conn(|c| access::audit_denied(c, &ctx, method, None));
         return Err(ApiError::Denied(format!(
             "{method} is for canister controllers"
         )));
     }
-    let ctx = ctx();
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 

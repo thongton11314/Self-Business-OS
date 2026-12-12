@@ -20,8 +20,8 @@ admin      | root | org.read org.tax_id.read org.manage access.read access.grant
 admin      | A    | org.read org.tax_id.read org.manage access.read access.grant
 admin      | L1   | org.read org.tax_id.read org.manage access.read access.grant
 controller | root | -
-controller | A    | org.read org.tax_id.read audit.read ledger.read ledger.approve period.signoff
-controller | L1   | org.read org.tax_id.read audit.read ledger.read ledger.approve period.signoff
+controller | A    | org.read audit.read ledger.read ledger.approve period.signoff
+controller | L1   | org.read audit.read ledger.read ledger.approve period.signoff
 accountant | root | -
 accountant | A    | org.read org.tax_id.read ledger.read ledger.draft ledger.post ledger.approve period.close
 accountant | L1   | org.read org.tax_id.read

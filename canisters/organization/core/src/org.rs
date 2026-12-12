@@ -466,19 +466,40 @@ pub fn list_nodes(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Node>> {
     let all = stmt
         .query_map([], row_to_node)?
         .collect::<Result<Vec<_>, _>>()?;
+    // The caller's grants and the tree, loaded once (not per node).
+    let grants = if ctx.actor == access::ANONYMOUS || ctx.actor == crate::audit::SYSTEM_ACTOR {
+        Vec::new()
+    } else {
+        access::active_grants(conn, &ctx.actor, ctx.now_ns)?
+    };
+    let parent: std::collections::HashMap<i64, Option<i64>> =
+        all.iter().map(|n| (n.id, n.parent_id)).collect();
+    let ancestors_of = |id: i64| {
+        let mut anc = vec![id];
+        let mut at = id;
+        while let Some(Some(p)) = parent.get(&at) {
+            if anc.contains(p) {
+                break; // never happens: the schema keeps a tree
+            }
+            anc.push(*p);
+            at = *p;
+        }
+        anc
+    };
     let mut out = Vec::new();
-    for mut n in all {
-        if !access::allows(conn, ctx, cap::ORG_READ, n.id) {
+    for mut n in all.iter().cloned() {
+        let anc = ancestors_of(n.id);
+        if !access::grants_allow(&grants, cap::ORG_READ, &anc) {
             continue;
         }
-        if !access::allows(conn, ctx, cap::ORG_TAX_ID_READ, n.id) {
+        if !access::grants_allow(&grants, cap::ORG_TAX_ID_READ, &anc) {
             if let Some(e) = n.entity.as_mut() {
                 e.tax_id = None;
             }
         }
         out.push(n);
     }
-    if out.is_empty() && access::active_grants(conn, &ctx.actor, ctx.now_ns)?.is_empty() {
+    if out.is_empty() && grants.is_empty() {
         return Err(CoreError::Denied("org.read needs a grant".into()));
     }
     Ok(out)
@@ -557,7 +578,7 @@ mod tests {
     }
 
     #[test]
-    fn tax_ids_are_shown_only_to_finance_and_admin_roles() {
+    fn tax_ids_are_shown_only_to_owner_admin_accountant_and_cpa() {
         let s = sample();
         let tax = |who: &str| {
             list_nodes(&s.conn, &ctx(who))
@@ -567,10 +588,12 @@ mod tests {
                 .and_then(|n| n.entity)
                 .and_then(|e| e.tax_id)
         };
-        for who in [OWNER, ADMIN, ACCOUNTANT, CONTROLLER, CPA] {
+        for who in [OWNER, ADMIN, ACCOUNTANT, CPA] {
             assert_eq!(tax(who).as_deref(), Some("12-3456789"), "{who}");
         }
-        assert_eq!(tax(HR), None);
+        for who in [CONTROLLER, HR] {
+            assert_eq!(tax(who), None, "{who}");
+        }
     }
 
     #[test]
