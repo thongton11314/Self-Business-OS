@@ -2,7 +2,7 @@
 //! opening balances (#95). Kept apart from `api.rs` so the month-end screens can
 //! grow without touching the shared types.
 
-use crate::api::{line_in, ApiError, JournalLine};
+use crate::api::{id, line_in, ApiError, JournalLine};
 use bos_core::period as p;
 use candid::{CandidType, Principal};
 use serde::Deserialize;
@@ -216,5 +216,68 @@ pub struct NewOpeningBalances {
 impl NewOpeningBalances {
     pub fn lines(self) -> Result<Vec<bos_core::ledger::LineInput>, ApiError> {
         self.lines.into_iter().map(line_in).collect()
+    }
+}
+
+/// Which posted lines to show in the general ledger.
+#[derive(CandidType, Deserialize, Clone, Debug)]
+pub struct LedgerQueryView {
+    pub legal_entity_id: u64,
+    pub account_id: Option<u64>,
+    pub unit_id: Option<u64>,
+    /// YYYYMM.
+    pub from_period: u32,
+    pub to_period: u32,
+    /// The last line id you saw, for the next page.
+    pub before_line_id: Option<u64>,
+    pub limit: u32,
+}
+
+impl LedgerQueryView {
+    pub fn to_core(&self) -> Result<bos_core::ledger::LedgerQuery, ApiError> {
+        Ok(bos_core::ledger::LedgerQuery {
+            legal_entity_id: id(self.legal_entity_id)?,
+            account_id: self.account_id.map(id).transpose()?,
+            unit_id: self.unit_id.map(id).transpose()?,
+            from_period: self.from_period,
+            to_period: self.to_period,
+            before_line_id: self.before_line_id.map(id).transpose()?,
+            limit: self.limit,
+        })
+    }
+}
+
+/// One posted line in the general ledger.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct LedgerLineView {
+    pub line_id: u64,
+    pub journal_id: u64,
+    pub entry_date: String,
+    pub period: u32,
+    /// Where it came from: manual, opening, bank_import, ...
+    pub source: String,
+    pub journal_memo: String,
+    pub line_memo: String,
+    pub account_id: u64,
+    pub unit_id: u64,
+    pub debit_cents: u64,
+    pub credit_cents: u64,
+}
+
+impl From<bos_core::ledger::LedgerLine> for LedgerLineView {
+    fn from(l: bos_core::ledger::LedgerLine) -> Self {
+        LedgerLineView {
+            line_id: l.line_id as u64,
+            journal_id: l.journal_id as u64,
+            entry_date: l.entry_date,
+            period: l.period,
+            source: l.source,
+            journal_memo: l.journal_memo,
+            line_memo: l.line_memo,
+            account_id: l.account_id as u64,
+            unit_id: l.unit_id as u64,
+            debit_cents: l.debit_cents as u64,
+            credit_cents: l.credit_cents as u64,
+        }
     }
 }
