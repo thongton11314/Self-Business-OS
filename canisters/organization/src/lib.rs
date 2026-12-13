@@ -31,6 +31,7 @@ pub mod people_api;
 pub mod pos_sync;
 pub mod probe;
 pub mod report_versions_api;
+pub mod search_api;
 pub mod shares_api;
 pub mod tasks_api;
 pub mod time_api;
@@ -53,6 +54,7 @@ use loyalty_api::*;
 use map_api::*;
 use people_api::*;
 use report_versions_api::*;
+use search_api::*;
 use shares_api::*;
 use tasks_api::*;
 use time_api::*;
@@ -1092,6 +1094,56 @@ fn set_map_pin(node_id: u64, lat_e6: i64, lng_e6: i64, from_search: bool) -> Api
 fn set_map_provider(provider: MapProviderKey) -> ApiResult<()> {
     guard::update("set_map_provider", None, |c, ctx| {
         bos_core::locations_map::set_provider(c, ctx, provider.into())
+    })
+}
+
+/// Audit events the caller may read (`audit.read` at their places), newest
+/// first, a page at a time.
+#[ic_cdk::query]
+fn audit_search(q: AuditSearch) -> ApiResult<AuditPageView> {
+    let q = q.into_core()?;
+    guard::query("audit_search", |c, ctx| {
+        bos_core::search::audit(c, ctx, &q).map(Into::into)
+    })
+}
+
+/// One search across people, customers, vendors, clients, bills, invoices,
+/// claims and files, limited to what the caller may read.
+#[ic_cdk::query]
+fn search_everything(text: String) -> ApiResult<Vec<SearchHit>> {
+    guard::query("search_everything", |c, ctx| {
+        Ok(bos_core::search::everything(c, ctx, &text)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Comments on a record, like `bill:12`, oldest first.
+#[ic_cdk::query]
+fn comments(record: String) -> ApiResult<Vec<CommentView>> {
+    guard::query("comments", |c, ctx| {
+        Ok(bos_core::comments::list(c, ctx, &record)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds a comment; each person named (People ids) who can read the record
+/// gets a task.
+#[ic_cdk::update]
+fn add_comment(record: String, body: String, mentions: Vec<u64>) -> ApiResult<CommentAdded> {
+    let mentions = mentions
+        .into_iter()
+        .map(id)
+        .collect::<Result<Vec<_>, _>>()?;
+    guard::update("add_comment", None, |c, ctx| {
+        let (comment, told) = bos_core::comments::add(c, ctx, &record, &body, &mentions)?;
+        Ok(CommentAdded {
+            comment: comment.into(),
+            told,
+        })
     })
 }
 

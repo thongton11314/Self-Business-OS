@@ -16,8 +16,7 @@ export interface ShellViewProps {
   children: ReactNode;
 }
 
-const linkClass =
-  "block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
+const linkClass = "block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
 const activeClass = "bg-teal-50 font-medium text-teal-800 dark:bg-teal-950 dark:text-teal-200";
 
 export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }: ShellViewProps) {
@@ -46,15 +45,14 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }
           </label>
         )}
         <div className="ml-auto flex items-center gap-1">
+          <Link to="/search" className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+            Search
+          </Link>
           <Link to="/ask" className="hidden rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800">
             Ask <kbd className="ml-1 text-xs text-slate-400">⌘K</kbd>
           </Link>
           <ThemeToggle />
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
+          <button type="button" onClick={onSignOut} className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
             Sign out
           </button>
         </div>
@@ -73,18 +71,11 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }
         </nav>
         <main className="min-w-0 flex-1 p-4 pb-24 md:p-8">{children}</main>
       </div>
-      <nav
-        aria-label="Bottom bar"
-        className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden dark:border-slate-800 dark:bg-slate-950"
-      >
+      <nav aria-label="Bottom bar" className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden dark:border-slate-800 dark:bg-slate-950">
         <ul className="grid grid-cols-5">
           {bar.map((i) => (
             <li key={i.id}>
-              <Link
-                to={i.path}
-                className="block py-3 text-center text-xs text-slate-600 dark:text-slate-300"
-                activeProps={{ className: "font-semibold text-teal-700 dark:text-teal-300" }}
-              >
+              <Link to={i.path} className="block py-3 text-center text-xs text-slate-600 dark:text-slate-300" activeProps={{ className: "font-semibold text-teal-700 dark:text-teal-300" }}>
                 {i.label}
               </Link>
             </li>
