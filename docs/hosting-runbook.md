@@ -324,6 +324,14 @@ Add the new owner's principal as a controller on every canister with `--add-cont
 
 Start on the free `icp0.io` address. Before staff join, a custom domain can be pointed at the frontend canister (see the ICP custom domains guide).
 
+Sign-in keeps working on a new address because Internet Identity derives everyone's principal for the frontend canister's own `icp0.io` address, whatever address they open (`derivationOrigin`, #37). When someone signs in from another address, Internet Identity checks that address is listed in `frontend/public/.well-known/ii-alternative-origins`, which the frontend serves as JSON (see `_headers`). To add a custom domain:
+
+1. Add the domain, one per line, to `frontend/public/.well-known/ic-domains` and point its DNS at the canister as the ICP custom domains guide says.
+2. Add `https://<domain>` to `alternativeOrigins` in `frontend/public/.well-known/ii-alternative-origins` (10 at most; a test checks the file).
+3. Merge, let staging deploy, sign in on both addresses and check the **Me** screen shows the same Sign-in ID on both, then release.
+
+Never remove the `icp0.io` address's canister or change `derivationOrigin`: every grant is keyed by the principal it gives.
+
 ---
 
 ## Secrets and keys
