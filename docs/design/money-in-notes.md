@@ -27,7 +27,18 @@ How Release 1 step 3 (bank accounts and inbox #87, Square #90, point-of-sale fil
 | Business day | A sale belongs to the local date of its location when it closed (Square's closed time, US time zones). A day posts after 4 AM local time the next day (*choice*: late closes and tips settle). |
 | Posting | One journal per location and day, made by the system with source `pos_sale`, posted at once: Cr 4000 sales (tagged by business line), Cr 2200 sales tax, Cr 2310 tips, Dr 1090 deposits in transit for card, Dr 1050 cash drawers for cash, Dr 2400 for gift cards and other tenders, Dr 5200 / Cr 1090 card fees, Dr 4800 / Cr 1090, 1050 or 2400 refunds. It skips approval: it comes from a read-only source with no human maker, and the control is the expected card deposit (card less fees and card refunds), matched in the bank inbox (#89). A day in a soft- or hard-closed month books on the first day of the next open month with the real day in the memo (#95). A day that can't post (an archived account) is skipped and retried; the others still post. |
 | Sales screen | A day's sales, visits, new customers (first visit of a Square customer id), average sale, card fees and the card deposit to expect, by location and by business line, with whether the day has posted (mockup board 18). Admins get a Point of sale tab for connections and menu item tags. |
-| Not yet | Point-of-sale file import (#91), cash drawers (#92), deposit matching (#89). |
+| Not yet | Cash drawers (#92), deposit matching (#89). |
+
+## Point-of-sale file import (#91)
+
+| Topic | What the code does |
+|---|---|
+| When | For a place whose point of sale an admin set to File import (any point of sale other than Square). Migration 23 adds the saved mapping to `pos_connection`. |
+| Who | `sales.import` (Operate): location managers at their place, accountants at their company, and the owner. Audited per call with counts, never amounts per customer. |
+| File | The browser reads CSV or Excel (.xlsx, the same small reader as bank files; 20 MB cap), maps columns once per place (sale or ticket id, date and its format, item, sale before tax; optional tax, tip, paid by, card fee, refund), previews the lines and lists skipped ones with the reason. One line per item; lines with the same sale id are one sale. "Paid by" reads card names as card, "cash" as cash, gift cards, store credit and vouchers as other (prepaid, owed until used), and an empty column as card (*choice*). |
+| Calls and duplicates | Whole sales go in calls of up to 1,500 lines (never split across calls). Each sale is stored once by its id at that place (`file:<id>`), and a sale sent again adds only the difference from what was stored, so the same file twice adds nothing and a corrected file fixes amounts; once a day has posted, the difference posts on the day it arrives. A bad line refuses its call and names the line. |
+| Dates | The file's date is the place's local date (a sale spanning two dates is refused); dates in the future are refused. Mixed days in one file split into their days. Days post like Square days (after 4 AM the next day). |
+| Not yet | Customers from files (no customer id in most exports); a removed sale in a corrected file is not taken back (reverse it in the books). |
 
 ## Customer records (#93)
 

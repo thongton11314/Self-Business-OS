@@ -562,11 +562,28 @@ pub fn record_square_order(conn: &Connection, ctx: &Ctx, o: &Order) -> CoreResul
     let Some((unit, default_line)) = row else {
         return Ok(());
     };
+    record_order(conn, ctx, unit, default_line, o).map(|_| ())
+}
+
+/// Stores one sale at a place and adds its amounts (or the difference from what
+/// was stored before). Returns true when the sale is new.
+fn record_order(
+    conn: &Connection,
+    ctx: &Ctx,
+    unit: i64,
+    default_line: Option<i64>,
+    o: &Order,
+) -> CoreResult<bool> {
     let tz: String = conn.query_row("SELECT time_zone FROM node WHERE id = ?1", [unit], |r| {
         r.get(0)
     })?;
     let day = localtime::local_date(o.closed_at_ns, &tz);
     let total: i64 = o.tenders.iter().map(|t| t.amount_cents).sum();
+    let existed: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pos_order WHERE unit_id = ?1 AND external_id = ?2)",
+        (unit, &o.id),
+        |r| r.get(0),
+    )?;
     conn.execute(
         "INSERT INTO pos_order (unit_id, external_id, business_day, customer_ref, total_cents)
          VALUES (?1, ?2, ?3, ?4, ?5)
@@ -584,7 +601,220 @@ pub fn record_square_order(conn: &Connection, ctx: &Ctx, o: &Order) -> CoreResul
         &o.id,
         &t,
         &localtime::local_date(ctx.now_ns, &tz),
-    )
+    )?;
+    Ok(!existed)
+}
+
+// ---- point-of-sale file import (#91) ----
+
+/// Most rows one import call takes.
+pub const MAX_FILE_ROWS: usize = 2000;
+/// Largest saved mapping (JSON from the browser).
+const MAX_MAPPING_BYTES: usize = 4096;
+
+/// One line of a point-of-sale file after the browser applied the mapping. A
+/// sale can span several lines (one per item); lines of a sale share `sale_id`,
+/// and its day, tender and amounts add up across them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileRow {
+    pub sale_id: String,
+    /// Local date at the location, YYYY-MM-DD.
+    pub day: String,
+    pub item: String,
+    /// The line's sale before tax.
+    pub net_cents: i64,
+    pub tax_cents: i64,
+    pub tip_cents: i64,
+    pub tender: TenderKind,
+    pub fee_cents: i64,
+    /// Refunded on the same day.
+    pub refund_cents: i64,
+}
+
+/// What one import call did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FileResult {
+    pub sales_new: u32,
+    pub sales_seen: u32,
+}
+
+/// Holds `c` at the place, its company or the organization.
+fn allowed_here(conn: &Connection, ctx: &Ctx, c: access::Cap, unit: i64) -> CoreResult<bool> {
+    if access::allows(conn, ctx, c, unit) {
+        return Ok(true);
+    }
+    let entity: Option<Option<i64>> = conn
+        .query_row(
+            "SELECT legal_entity_id FROM node WHERE id = ?1",
+            [unit],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if let Some(Some(e)) = entity {
+        if access::allows(conn, ctx, c, e) {
+            return Ok(true);
+        }
+    }
+    Ok(org::root(conn)?.is_some_and(|r| access::allows(conn, ctx, c, r)))
+}
+
+fn require_import(conn: &Connection, ctx: &Ctx, unit: i64) -> CoreResult<Option<i64>> {
+    if !allowed_here(conn, ctx, cap::SALES_IMPORT, unit)? {
+        return Err(CoreError::Denied(format!("sales.import at node {unit}")));
+    }
+    let row: Option<(String, Option<i64>)> = conn
+        .query_row(
+            "SELECT provider, default_business_line_id FROM pos_connection WHERE unit_id = ?1",
+            [unit],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    match row {
+        Some((p, line)) if p == "file" => Ok(line),
+        Some(_) => Err(CoreError::Invalid(
+            "this place reads its sales from Square; files are for other points of sale".into(),
+        )),
+        None => Err(CoreError::Invalid(
+            "an admin first sets this place's point of sale to File import".into(),
+        )),
+    }
+}
+
+/// Saves the column mapping for a place's files (JSON from the browser).
+pub fn save_file_mapping(conn: &Connection, ctx: &Ctx, unit: i64, mapping: &str) -> CoreResult<()> {
+    require_import(conn, ctx, unit)?;
+    if mapping.len() > MAX_MAPPING_BYTES {
+        return Err(CoreError::Invalid("the mapping is too large".into()));
+    }
+    conn.execute(
+        "UPDATE pos_connection SET file_mapping = ?2 WHERE unit_id = ?1",
+        (unit, mapping),
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("sales.save_file_mapping")
+            .node(unit)
+            .after(mapping.as_bytes()),
+    )?;
+    Ok(())
+}
+
+/// The saved mapping for a place's files, if any (anyone who may import there).
+pub fn file_mapping(conn: &Connection, ctx: &Ctx, unit: i64) -> CoreResult<Option<String>> {
+    require_import(conn, ctx, unit)?;
+    Ok(conn.query_row(
+        "SELECT file_mapping FROM pos_connection WHERE unit_id = ?1",
+        [unit],
+        |r| r.get(0),
+    )?)
+}
+
+/// Imports file lines for a place: each sale is stored once (by its id in the
+/// file) and adds its amounts, or the difference if it was imported before, so
+/// the same file twice adds nothing. Days post like Square days. A bad line
+/// rolls the call back and names the line.
+pub fn import_file_rows(
+    conn: &Connection,
+    ctx: &Ctx,
+    unit: i64,
+    rows: &[FileRow],
+) -> CoreResult<FileResult> {
+    let default_line = require_import(conn, ctx, unit)?;
+    if rows.len() > MAX_FILE_ROWS {
+        return Err(CoreError::Invalid(format!(
+            "send at most {MAX_FILE_ROWS} lines at a time"
+        )));
+    }
+    let tz: String = conn.query_row("SELECT time_zone FROM node WHERE id = ?1", [unit], |r| {
+        r.get(0)
+    })?;
+    let today = localtime::local_date(ctx.now_ns, &tz);
+    let mut sales: BTreeMap<String, Order> = BTreeMap::new();
+    for (i, r) in rows.iter().enumerate() {
+        let line = |m: &str| CoreError::Invalid(format!("line {}: {m}", i + 1));
+        let id = r.sale_id.trim();
+        if id.is_empty() || id.len() > 64 {
+            return Err(line("each sale needs an id of up to 64 characters"));
+        }
+        let closed = localtime::local_noon_ns(&r.day, &tz)
+            .ok_or_else(|| line("the date isn't a real date"))?;
+        if r.day > today {
+            return Err(line("the date is in the future"));
+        }
+        if [
+            r.net_cents,
+            r.tax_cents,
+            r.tip_cents,
+            r.fee_cents,
+            r.refund_cents,
+        ]
+        .iter()
+        .any(|v| v.abs() > 100_000_000)
+        {
+            return Err(line("an amount is too large"));
+        }
+        if r.net_cents < 0
+            || r.tax_cents < 0
+            || r.tip_cents < 0
+            || r.fee_cents < 0
+            || r.refund_cents < 0
+        {
+            return Err(line(
+                "amounts are positive; refunds go in the refund column",
+            ));
+        }
+        let o = sales.entry(id.to_string()).or_insert_with(|| Order {
+            id: format!("file:{id}"),
+            location_id: String::new(),
+            closed_at_ns: closed,
+            updated_at: String::new(),
+            customer_id: None,
+            tax_cents: 0,
+            tip_cents: 0,
+            lines: vec![],
+            tenders: vec![square::Tender {
+                id: "T".into(),
+                kind: r.tender,
+                amount_cents: 0,
+                fee_cents: 0,
+            }],
+            refunds: vec![],
+        });
+        if o.closed_at_ns != closed {
+            return Err(line("lines of one sale have different dates"));
+        }
+        o.tax_cents += r.tax_cents;
+        o.tip_cents += r.tip_cents;
+        o.tenders[0].amount_cents += r.net_cents + r.tax_cents + r.tip_cents;
+        o.tenders[0].fee_cents += r.fee_cents;
+        let name: String = r.item.trim().chars().take(120).collect();
+        o.lines.push(square::Line {
+            item_key: format!("file:{}", name.to_lowercase()),
+            name,
+            net_cents: r.net_cents,
+        });
+        if r.refund_cents > 0 {
+            o.refunds.push(square::Refund {
+                tender_id: "T".into(),
+                amount_cents: r.refund_cents,
+                created_at_ns: closed,
+            });
+        }
+    }
+    let mut out = FileResult::default();
+    for o in sales.values() {
+        out.sales_seen += 1;
+        out.sales_new += u32::from(record_order(conn, ctx, unit, default_line, o)?);
+    }
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("sales.import_file")
+            .node(unit)
+            .after(format!("seen={} new={}", out.sales_seen, out.sales_new).as_bytes()),
+    )?;
+    Ok(out)
 }
 
 /// Stores a fetched page of Square orders and moves the feed's cursor, all or
@@ -1230,5 +1460,167 @@ mod tests {
             vec![(Some(1), 333), (Some(2), 667)]
         );
         assert_eq!(split(-500, &[(None, 0)]), vec![(None, -500)]);
+    }
+
+    fn file_row(id: &str, day: &str, item: &str, net: i64, tender: TenderKind) -> FileRow {
+        FileRow {
+            sale_id: id.into(),
+            day: day.into(),
+            item: item.into(),
+            net_cents: net,
+            tax_cents: net / 10,
+            tip_cents: 0,
+            tender,
+            fee_cents: if tender == TenderKind::Card { 30 } else { 0 },
+            refund_cents: 0,
+        }
+    }
+
+    fn file_place(s: &Sample) {
+        save_connection(
+            &s.conn,
+            &ctx(ADMIN),
+            &ConnectionInput {
+                unit_id: s.location_1,
+                provider: Provider::File,
+                square_location_id: None,
+                default_business_line_id: None,
+            },
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn the_same_file_twice_adds_nothing_and_mixed_days_split() {
+        let s = sample();
+        file_place(&s);
+        let rows = vec![
+            file_row("A1", "2026-05-01", "Haircut", 5_000, TenderKind::Card),
+            file_row("A1", "2026-05-01", "Color", 3_000, TenderKind::Card),
+            file_row("A2", "2026-05-02", "Trim", 2_000, TenderKind::Cash),
+        ];
+        let at = sys("2026-05-03T20:00:00Z");
+        let mgr = Ctx {
+            now_ns: at.now_ns,
+            ..ctx(MANAGER)
+        };
+        let r = import_file_rows(&s.conn, &mgr, s.location_1, &rows).unwrap();
+        assert_eq!((r.sales_seen, r.sales_new), (2, 2));
+        let again = import_file_rows(&s.conn, &mgr, s.location_1, &rows).unwrap();
+        assert_eq!((again.sales_seen, again.sales_new), (2, 0));
+        let may1 = &day_summaries(&s.conn, &ctx(OWNER), "2026-05-01", None).unwrap()[0];
+        assert_eq!(may1.sales_cents, 8_000);
+        assert_eq!(may1.tax_cents, 800);
+        assert_eq!(may1.card_cents, 8_800);
+        assert_eq!(may1.fees_cents, 60);
+        assert_eq!(may1.visits, 1);
+        let may2 = &day_summaries(&s.conn, &ctx(OWNER), "2026-05-02", None).unwrap()[0];
+        assert_eq!((may2.sales_cents, may2.cash_cents), (2_000, 2_200));
+        let (n, problems) = post_closed_days(&s.conn, &at).unwrap();
+        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(n, 2);
+        assert_eq!(balance(&s, "4000"), -10_000);
+        assert_eq!(crate::ledger::imbalance_cents(&s.conn).unwrap(), 0);
+        // A corrected file after posting adds only the difference, on the day it arrives.
+        let mut fixed = rows.clone();
+        fixed[2].refund_cents = 2_200;
+        import_file_rows(&s.conn, &mgr, s.location_1, &fixed).unwrap();
+        let refunded: i64 = s
+            .conn
+            .query_row(
+                "SELECT SUM(amount_cents) FROM pos_entry WHERE bucket = 'refunds_cash' AND posted = 0",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(refunded, 2_200);
+    }
+
+    #[test]
+    fn file_lines_are_checked_and_only_for_file_places() {
+        let s = sample();
+        let mgr = Ctx {
+            now_ns: at("2026-05-03T20:00:00Z"),
+            ..ctx(MANAGER)
+        };
+        let ok_row = file_row("A1", "2026-05-01", "Haircut", 5_000, TenderKind::Card);
+        assert!(matches!(
+            import_file_rows(&s.conn, &mgr, s.location_1, std::slice::from_ref(&ok_row)),
+            Err(CoreError::Invalid(m)) if m.contains("File import")
+        ));
+        file_place(&s);
+        for (bad, why) in [
+            (
+                FileRow {
+                    day: "2026-02-30".into(),
+                    ..ok_row.clone()
+                },
+                "real date",
+            ),
+            (
+                FileRow {
+                    day: "2026-06-01".into(),
+                    ..ok_row.clone()
+                },
+                "future",
+            ),
+            (
+                FileRow {
+                    net_cents: -5,
+                    ..ok_row.clone()
+                },
+                "positive",
+            ),
+            (
+                FileRow {
+                    sale_id: " ".into(),
+                    ..ok_row.clone()
+                },
+                "id",
+            ),
+        ] {
+            let err =
+                import_file_rows(&s.conn, &mgr, s.location_1, &[ok_row.clone(), bad]).unwrap_err();
+            assert!(
+                matches!(&err, CoreError::Invalid(m) if m.starts_with("line 2") && m.contains(why)),
+                "{err:?}"
+            );
+        }
+        let split = FileRow {
+            day: "2026-05-02".into(),
+            item: "Color".into(),
+            ..ok_row.clone()
+        };
+        assert!(import_file_rows(&s.conn, &mgr, s.location_1, &[ok_row.clone(), split]).is_err());
+        assert_eq!(
+            s.conn
+                .query_row("SELECT COUNT(*) FROM pos_order", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            0,
+            "nothing stored from refused calls"
+        );
+        // Staff can't import; the accountant can, at their company's place.
+        assert!(matches!(
+            import_file_rows(
+                &s.conn,
+                &ctx(STAFF),
+                s.location_1,
+                std::slice::from_ref(&ok_row)
+            ),
+            Err(CoreError::Denied(_))
+        ));
+        let acc = Ctx {
+            now_ns: mgr.now_ns,
+            ..ctx(ACCOUNTANT)
+        };
+        assert!(import_file_rows(&s.conn, &acc, s.location_1, &[ok_row]).is_ok());
+        save_file_mapping(&s.conn, &mgr, s.location_1, r#"{"sale_id":"Ticket"}"#).unwrap();
+        assert_eq!(
+            file_mapping(&s.conn, &acc, s.location_1)
+                .unwrap()
+                .as_deref(),
+            Some(r#"{"sale_id":"Ticket"}"#)
+        );
+        assert!(save_file_mapping(&s.conn, &mgr, s.location_1, &"x".repeat(5000)).is_err());
     }
 }

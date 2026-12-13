@@ -158,6 +158,12 @@ pub mod cap {
         key: "sales.connect",
         kind: Manage,
     };
+    /// Import a point-of-sale file for a location without Square (#91):
+    /// location managers at their place, accountants at their company.
+    pub const SALES_IMPORT: Cap = Cap {
+        key: "sales.import",
+        kind: Operate,
+    };
     /// Customer records (#93): first name, last initial and visits (staff and
     /// up); full contact details, each view logged (managers and the owner);
     /// edit, consent, export and delete on request (managers and the owner).
@@ -236,6 +242,7 @@ pub mod cap {
         BANK_OPERATE,
         SALES_READ,
         SALES_CONNECT,
+        SALES_IMPORT,
         CUSTOMERS_READ,
         CUSTOMERS_CONTACT,
         CUSTOMERS_MANAGE,
@@ -350,6 +357,7 @@ impl Role {
                 BANK_OPERATE,
                 SALES_READ,
                 CLAIMS_REVIEW,
+                SALES_IMPORT,
             ],
             Role::HrManager => &[
                 ORG_READ,
@@ -366,6 +374,7 @@ impl Role {
                 REPORTS_READ,
                 PEOPLE_READ,
                 SALES_READ,
+                SALES_IMPORT,
                 CUSTOMERS_READ,
                 CUSTOMERS_CONTACT,
                 CUSTOMERS_MANAGE,
