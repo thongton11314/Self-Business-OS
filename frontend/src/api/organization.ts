@@ -73,6 +73,7 @@ export type Api = Pick<
   | "my_claims"
   | "claims_to_review"
   | "send_back_claim"
+  | "approve_claim"
   | "my_timesheet_week"
   | "submit_timesheet"
   | "timesheets_to_approve"

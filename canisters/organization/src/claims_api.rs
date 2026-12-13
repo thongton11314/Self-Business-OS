@@ -2,7 +2,7 @@
 
 use crate::api::{id, ApiError};
 use bos_core::claims as c;
-use candid::CandidType;
+use candid::{CandidType, Principal};
 use serde::Deserialize;
 
 fn opt_id(v: Option<u64>) -> Result<Option<i64>, ApiError> {
@@ -77,6 +77,18 @@ pub struct ClaimView {
     pub duplicate_receipt_of: Option<u64>,
     /// The caller's own claim.
     pub mine: bool,
+    /// Approvals so far; one over the approver's limit waits for a higher one.
+    pub approvals: Vec<ClaimApprovalView>,
+    /// The reimbursement bill, once approved.
+    pub bill_id: Option<u64>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ClaimApprovalView {
+    pub by: Principal,
+    /// Their expense limit then; None is no limit.
+    pub limit_cents: Option<u64>,
+    pub at_ns: u64,
 }
 
 impl From<c::Claim> for ClaimView {
@@ -106,6 +118,16 @@ impl From<c::Claim> for ClaimView {
             decision_note: v.decision_note,
             duplicate_receipt_of: v.duplicate_receipt_of.map(|x| x as u64),
             mine: v.mine,
+            approvals: v
+                .approvals
+                .into_iter()
+                .map(|a| ClaimApprovalView {
+                    by: Principal::from_text(&a.by).unwrap_or(Principal::anonymous()),
+                    limit_cents: a.limit_cents.map(|l| l.max(0) as u64),
+                    at_ns: a.at_ns,
+                })
+                .collect(),
+            bill_id: v.bill_id.map(|x| x as u64),
         }
     }
 }
