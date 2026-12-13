@@ -108,6 +108,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("list_invoices", Access::Guarded),
     ("get_invoice", Access::Guarded),
     ("create_invoice", Access::Guarded),
+    ("draft_invoice_from_time", Access::Guarded),
     ("update_invoice_draft", Access::Guarded),
     ("void_invoice_draft", Access::Guarded),
     ("send_invoice", Access::Guarded),

@@ -1016,6 +1016,16 @@ fn create_invoice(draft: InvoiceDraft) -> ApiResult<u64> {
     })
 }
 
+/// Starts a draft for a client from their approved, unbilled time between two
+/// local dates, and marks that time billed. Returns the draft's id.
+#[ic_cdk::update]
+fn draft_invoice_from_time(client_id: u64, from: String, to: String) -> ApiResult<u64> {
+    let client = id(client_id)?;
+    guard::update("draft_invoice_from_time", None, |c, ctx| {
+        bos_core::invoices::draft_from_time(c, ctx, client, &from, &to).map(|id| id as u64)
+    })
+}
+
 /// Replaces a draft's memo and lines.
 #[ic_cdk::update]
 fn update_invoice_draft(invoice_id: u64, draft: InvoiceDraft) -> ApiResult<()> {
