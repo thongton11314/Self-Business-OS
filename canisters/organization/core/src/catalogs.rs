@@ -22,13 +22,13 @@ pub enum PayType {
 }
 
 impl PayType {
-    fn key(self) -> &'static str {
+    pub fn key(self) -> &'static str {
         match self {
             PayType::Hourly => "hourly",
             PayType::Salary => "salary",
         }
     }
-    fn from_key(k: &str) -> PayType {
+    pub fn from_key(k: &str) -> PayType {
         if k == "salary" {
             PayType::Salary
         } else {
