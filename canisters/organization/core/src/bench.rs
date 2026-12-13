@@ -468,6 +468,7 @@ pub const SCENARIOS: &[(&str, Budget)] = &[
     ("list_grants.root", Budget::Query),
     ("authorize.staff", Budget::Query),
     ("audit.count", Budget::Query),
+    ("home.owner", Budget::Query),
     ("create_journal", Budget::Write),
     ("approve_journal.posts", Budget::Write),
     ("grant_access", Budget::Write),
@@ -503,6 +504,9 @@ pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
     let mid = last_journal.unwrap_or(1) / 2;
     match name {
         "noop" => {}
+        "home.owner" => {
+            crate::home::home(conn, &as_actor(OWNER))?;
+        }
         "trial_balance.company.year" => {
             ledger::trial_balance(conn, &acct, c.id, None, last_year_from, last_period)?;
         }

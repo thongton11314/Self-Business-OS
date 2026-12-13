@@ -1,0 +1,102 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { AlertKindKey, HealthKey, NodeKindKey, RoleKey, WaitingKindKey, type HomeView, type NodeView } from "../bindings/organization/organization";
+import { change, HomeBody, Targets } from "./HomePage";
+
+function withRouter(ui: ReactNode) {
+  const root = createRootRoute({ component: Outlet });
+  const page = createRoute({ getParentRoute: () => root, path: "/", component: () => <>{ui}</> });
+  const router = createRouter({ routeTree: root.addChildren([page]), history: createMemoryHistory({ initialEntries: ["/"] }) });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+const empty: HomeView = { today: "2026-12-11", needs_you: [], alerts: [], places: [], coming_up: [] };
+
+test("comparisons are sentences", () => {
+  expect(change(41_280_000n, 39_650_000n, "last week")).toBe("up 4.1% on last week");
+  expect(change(90n, 100n, "last month")).toBe("down 10.0% on last month");
+  expect(change(90n, undefined, "last month")).toBe("");
+});
+
+test("a location 10 points under target shows a red dot with the reason", async () => {
+  withRouter(
+    <HomeBody
+      roles={[RoleKey.Owner]}
+      home={{
+        ...empty,
+        cash: { total_cents: 41_280_000n, week_ago_cents: 39_650_000n, companies: 1 },
+        places: [
+          {
+            unit_id: 5n,
+            company_id: 2n,
+            name: "Portland",
+            revenue_cents: 100_000n,
+            expense_cents: 90_000n,
+            labor_cents: 60_000n,
+            margin_bp: 1_000n,
+            target_margin_bp: 2_000n,
+            health: HealthKey.Red,
+            reason: "Margin 10% is 10 points under the 20% target",
+          },
+        ],
+      }}
+    />,
+  );
+  const row = await screen.findByRole("listitem", { name: "Portland, in trouble" });
+  expect(row).toHaveTextContent("Margin 10% is 10 points under the 20% target");
+  expect(row).toHaveTextContent("margin 10% (target 20%)");
+  expect(screen.getByText("$412,800.00")).toBeInTheDocument();
+  expect(screen.getByText("up 4.1% on last week")).toBeInTheDocument();
+  expect(screen.getByText("0 on track · 1 needs attention")).toBeInTheDocument();
+});
+
+test("needs you links each kind and shows three alerts until asked for more", async () => {
+  const alert = (text: string) => ({ kind: AlertKindKey.OverdueClient, level: HealthKey.Amber, text });
+  withRouter(
+    <HomeBody
+      roles={[RoleKey.LocationManager]}
+      home={{
+        ...empty,
+        clocked_in: 4,
+        needs_you: [
+          { kind: WaitingKindKey.Claims, count: 2, oldest_at_ns: 1n },
+          { kind: WaitingKindKey.Timesheets, count: 1, oldest_at_ns: 1n },
+        ],
+        alerts: ["one", "two", "three", "four"].map(alert),
+      }}
+    />,
+  );
+  expect(await screen.findByRole("link", { name: "2 expense claims" })).toHaveAttribute("href", "/expenses");
+  expect(screen.getByRole("link", { name: "1 timesheet" })).toHaveAttribute("href", "/time");
+  expect(screen.getByText("3 approvals · 4 alerts")).toBeInTheDocument();
+  expect(screen.queryByText("four")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Show all 4" }));
+  expect(screen.getByText("four")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "4 clocked in now" })).toBeInTheDocument();
+});
+
+test("staff get their shortcuts and no money", async () => {
+  withRouter(<HomeBody roles={[RoleKey.Staff]} home={empty} />);
+  expect(await screen.findByRole("link", { name: "Clock in or out" })).toHaveAttribute("href", "/time");
+  expect(screen.getByRole("link", { name: "Claim an expense" })).toBeInTheDocument();
+  expect(screen.getByText("Nothing is waiting for you.")).toBeInTheDocument();
+  expect(screen.queryByText("Cash on hand")).toBeNull();
+});
+
+test("the owner sets a company's margin target and cash floor", async () => {
+  const set = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  const api = { home_targets: async () => ({ __kind__: "Ok" as const, Ok: [] }), set_home_target: set };
+  const nodes = [{ id: 2n, kind: NodeKindKey.LegalEntity, name: "Company A", archived: false } as NodeView];
+  withRouter(<Targets api={api as never} nodes={nodes} />);
+  fireEvent.change(await screen.findByLabelText("Margin target (%)"), { target: { value: "20" } });
+  fireEvent.change(screen.getByLabelText("Cash floor ($)"), { target: { value: "50,000" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(set).toHaveBeenCalledWith({ node_id: 2n, target_margin_bp: 2000n, cash_floor_cents: 5_000_000n }));
+});
