@@ -3,6 +3,7 @@
 // location's team; admins see everyone. The canister decides what each person
 // sees, including personal fields, which never appear in the list.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { HiringPanel, PersonHr } from "../people/Hiring";
 import { useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
@@ -85,6 +86,8 @@ export function PeoplePage() {
       nodes={nodes.data ?? []}
       titles={(catalogs.data?.job_titles ?? []).filter((t) => !t.archived)}
       actions={actions}
+      hiring={<HiringPanel nodes={nodes.data ?? []} titles={(catalogs.data?.job_titles ?? []).filter((t) => !t.archived)} />}
+      personExtra={(p) => <PersonHr person={p} />}
     />
   );
 }
@@ -94,11 +97,17 @@ export function PeopleScreen({
   nodes,
   titles,
   actions,
+  hiring,
+  personExtra,
 }: {
   people: readonly PersonView[];
   nodes: readonly NodeView[];
   titles: readonly JobTitleView[];
   actions: PeopleActions;
+  /** Hire requests (#77), when the page has a signed-in session. */
+  hiring?: React.ReactNode;
+  /** Checklists and last day on a person's page (#77). */
+  personExtra?: (p: PersonView) => React.ReactNode;
 }) {
   const [former, setFormer] = useState(false);
   const [place, setPlace] = useState("");
@@ -117,6 +126,7 @@ export function PeopleScreen({
         nodes={nodes}
         titles={titles}
         actions={actions}
+        extra={personExtra?.(open)}
         back={() => setOpen(null)}
         reload={async () => setOpen(await actions.open(open.id))}
       />
@@ -132,6 +142,7 @@ export function PeopleScreen({
           </button>
         )}
       </div>
+      {hiring}
       {adding && (
         <PersonForm
           companies={companies}
@@ -368,6 +379,7 @@ function PersonDetail({
   nodes,
   titles,
   actions,
+  extra,
   back,
   reload,
 }: {
@@ -376,6 +388,7 @@ function PersonDetail({
   nodes: readonly NodeView[];
   titles: readonly JobTitleView[];
   actions: PeopleActions;
+  extra?: React.ReactNode;
   back: () => void;
   reload: () => Promise<void>;
 }) {
@@ -489,6 +502,7 @@ function PersonDetail({
           {error}
         </p>
       )}
+      {extra}
     </section>
   );
 }

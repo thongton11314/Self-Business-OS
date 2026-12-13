@@ -139,6 +139,12 @@ pub mod cap {
         key: "people.manage",
         kind: Manage,
     };
+    /// Open hire requests and record someone's last day (#77): HR, and location
+    /// managers at their location. HR or the owner approves a hire.
+    pub const PEOPLE_STAFFING: Cap = Cap {
+        key: "people.staffing",
+        kind: Manage,
+    };
     /// Bank accounts and the bank inbox (#87): read, and operate (accountants).
     pub const BANK_READ: Cap = Cap {
         key: "bank.read",
@@ -263,6 +269,7 @@ pub mod cap {
         PEOPLE_READ,
         PEOPLE_PERSONAL_READ,
         PEOPLE_MANAGE,
+        PEOPLE_STAFFING,
         BANK_READ,
         BANK_OPERATE,
         SALES_READ,
@@ -398,6 +405,7 @@ impl Role {
                 PEOPLE_READ,
                 PEOPLE_PERSONAL_READ,
                 PEOPLE_MANAGE,
+                PEOPLE_STAFFING,
                 TIME_READ,
             ],
             Role::LocationManager => &[
@@ -406,6 +414,7 @@ impl Role {
                 ACCESS_GRANT,
                 REPORTS_READ,
                 PEOPLE_READ,
+                PEOPLE_STAFFING,
                 SALES_READ,
                 SALES_IMPORT,
                 CUSTOMERS_READ,
