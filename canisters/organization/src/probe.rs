@@ -77,6 +77,9 @@ pub fn arm() {
 
 #[allow(dead_code)]
 async fn run() {
+    if crate::frozen() {
+        return;
+    }
     for _ in 0..ROUNDS {
         for (target, req) in targets() {
             let sample = match outcall::send(&req).await {
