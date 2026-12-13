@@ -192,6 +192,12 @@ pub mod cap {
         kind: Review,
     };
     /// Approve a timesheet with more than 10 hours of overtime: the owner only.
+    /// See and send back other people's expense claims at a location or its
+    /// company (#83); approving within limits comes with #85.
+    pub const CLAIMS_REVIEW: Cap = Cap {
+        key: "claims.review",
+        kind: Review,
+    };
     pub const TIME_APPROVE_OVERTIME: Cap = Cap {
         key: "time.approve_overtime",
         kind: Review,
@@ -238,6 +244,7 @@ pub mod cap {
         TIME_APPROVE,
         TIME_APPROVE_OVERTIME,
         INVOICE_CREDIT_APPROVE,
+        CLAIMS_REVIEW,
     ];
 }
 
@@ -329,6 +336,7 @@ impl Role {
                 AUDIT_READ,
                 BANK_READ,
                 SALES_READ,
+                CLAIMS_REVIEW,
             ],
             Role::Accountant => &[
                 ORG_READ,
@@ -341,6 +349,7 @@ impl Role {
                 BANK_READ,
                 BANK_OPERATE,
                 SALES_READ,
+                CLAIMS_REVIEW,
             ],
             Role::HrManager => &[
                 ORG_READ,
@@ -363,6 +372,7 @@ impl Role {
                 TIME_READ,
                 TIME_MANAGE,
                 TIME_APPROVE,
+                CLAIMS_REVIEW,
             ],
             Role::Staff => &[ORG_READ, SELF_SERVICE, CUSTOMERS_READ],
             Role::Cpa => &[

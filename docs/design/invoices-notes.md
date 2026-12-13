@@ -24,6 +24,6 @@ Invoices are for the occasional business customer ([0014](../decisions/0014-b2c-
 - No location-manager approval step: the design's roles table lists it, but 0016 says no approval to send, so it was left out.
 - Quantities are thousandths and line amounts round half up to the cent, the same in the screen and the canister.
 
-## Waiting on others
+## Hourly invoices from approved time
 
-- Hourly lines from approved, tagged time: `time::approved_entries` and `mark_billed` / `unmark_billed` arrive with #82. The client table here is the one time entries reference.
+"From approved time" (`draft_from_time`) starts a draft for an hourly or mix client from `timesheet::approved_entries`: time tagged to the client, in weeks whose timesheet is approved, not yet billed, between two local dates. One line per person, project and rate; the rate is the job title's bill rate, else the client's hourly rate (no rate at all is refused). Hours are thousandths, rounded half up from minutes. The time is marked billed on the draft in the same transaction (`timesheet::mark_billed`), so it can't be invoiced twice; voiding the draft frees it (`unmark_billed`). Editing the draft's lines doesn't free the time.

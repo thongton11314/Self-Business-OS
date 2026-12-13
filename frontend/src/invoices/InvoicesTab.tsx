@@ -52,6 +52,7 @@ export function InvoicesTab({ api, principal, company, units, rights }: Props) {
   const [status, setStatus] = useState<InvoiceStatus | "">("");
   const [selected, setSelected] = useState<bigint | undefined>();
   const [drafting, setDrafting] = useState(false);
+  const [fromTime, setFromTime] = useState(false);
   const [editingClient, setEditingClient] = useState<ClientView | undefined>();
   const on = today();
 
@@ -133,11 +134,32 @@ export function InvoicesTab({ api, principal, company, units, rights }: Props) {
             </select>
           </label>
           {rights.work && (
-            <button className={primary} disabled={!clients.data?.some((c) => !c.archived)} onClick={() => setDrafting(true)}>
-              New invoice
-            </button>
+            <>
+              <button
+                className={button}
+                disabled={!hourlyClients(clients.data ?? []).length}
+                onClick={() => setFromTime(true)}
+              >
+                From approved time
+              </button>
+              <button className={primary} disabled={!clients.data?.some((c) => !c.archived)} onClick={() => setDrafting(true)}>
+                New invoice
+              </button>
+            </>
           )}
         </div>
+        {fromTime && (
+          <FromTimeForm
+            api={api}
+            clients={hourlyClients(clients.data ?? [])}
+            onClose={() => setFromTime(false)}
+            onSaved={(id) => {
+              setFromTime(false);
+              setSelected(id);
+              refresh();
+            }}
+          />
+        )}
         {drafting && (
           <DraftForm
             api={api}
@@ -229,6 +251,82 @@ export function InvoicesTab({ api, principal, company, units, rights }: Props) {
         </table>
       </section>
     </div>
+  );
+}
+
+/** Clients billed by the hour (hourly or mix), not archived. */
+export function hourlyClients(clients: readonly ClientView[]): ClientView[] {
+  return clients.filter((c) => !c.archived && (c.billing_method === BillingMethod.Hourly || c.billing_method === BillingMethod.Mix));
+}
+
+/** The Monday of last week and the Sunday after it, as YYYY-MM-DD. */
+export function lastWeek(d = new Date()): [string, string] {
+  const monday = new Date(d);
+  monday.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  return [today(monday), today(sunday)];
+}
+
+function FromTimeForm({
+  api,
+  clients,
+  onClose,
+  onSaved,
+}: {
+  api: Api;
+  clients: ClientView[];
+  onClose: () => void;
+  onSaved: (id: bigint) => void;
+}) {
+  const [week] = useState(lastWeek);
+  const [client, setClient] = useState(String(clients[0]?.id ?? ""));
+  const [from, setFrom] = useState(week[0]);
+  const [to, setTo] = useState(week[1]);
+  const [error, setError] = useState<string>();
+  const make = useMutation({
+    mutationFn: async () => ok(await api.draft_invoice_from_time(BigInt(client), from, to)),
+    onSuccess: onSaved,
+    onError: (e) => setError(errText(e)),
+  });
+  return (
+    <form
+      aria-label="Invoice from approved time"
+      className="mt-2 flex flex-wrap items-end gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError(undefined);
+        make.mutate();
+      }}
+    >
+      <label className="text-sm">
+        Client{" "}
+        <select className={input} value={client} onChange={(e) => setClient(e.target.value)}>
+          {clients.map((c) => (
+            <option key={String(c.id)} value={String(c.id)}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-sm">
+        From <input className={input} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+      </label>
+      <label className="text-sm">
+        To <input className={input} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+      </label>
+      <button className={primary} disabled={make.isPending}>
+        Make draft
+      </button>
+      <button type="button" className={button} onClick={onClose}>
+        Cancel
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-sm text-red-600">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 
