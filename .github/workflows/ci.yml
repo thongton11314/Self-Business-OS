@@ -228,6 +228,8 @@ jobs:
         run: scripts/test-production-scripts.sh
       - name: Metadata script tests (migration numbers)
         run: scripts/test-check-pr-metadata.sh
+      - name: Smoke test parsing tests (invariants)
+        run: scripts/test-invariants.sh
 
   reproducible-build:
     name: Reproducible build
