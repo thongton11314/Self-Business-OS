@@ -49,7 +49,7 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }
             Search
           </Link>
           <Link to="/ask" className="hidden rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800">
-            Ask <kbd className="ml-1 text-xs text-slate-400">⌘K</kbd>
+            Ask <kbd className="ml-1 text-xs text-slate-600 dark:text-slate-400">⌘K</kbd>
           </Link>
           <ThemeToggle />
           <button type="button" onClick={onSignOut} className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">

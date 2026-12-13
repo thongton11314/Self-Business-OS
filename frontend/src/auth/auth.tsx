@@ -5,6 +5,7 @@ import { filesApi, type FilesApi } from "../api/files";
 import { organizationApi, type Api } from "../api/organization";
 import { derivationOrigin } from "../config";
 import { forgetKeys } from "../people/keys";
+import { E2E, e2eClient, type SignInClient } from "./e2e";
 import { HOUR_MS, PRIVILEGED_HOURS, hoursToRequest, longerThanVerified, readSession, writeSession } from "./session";
 
 export interface Auth {
@@ -32,7 +33,8 @@ export function useAuth(): Auth {
 export const AuthValueProvider = AuthContext.Provider;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const client = useMemo(() => new AuthClient({ derivationOrigin: derivationOrigin() }), []);
+  // Browser tests against a local replica sign in with a test key (#51); every other build uses Internet Identity.
+  const client = useMemo<SignInClient>(() => (E2E ? e2eClient() : new AuthClient({ derivationOrigin: derivationOrigin() })), []);
   const [auth, setAuth] = useState<Omit<Auth, "signIn" | "signOut">>({ state: "loading" });
 
   const load = useCallback(

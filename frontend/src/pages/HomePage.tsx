@@ -369,7 +369,7 @@ export function SetupCard({ steps }: { steps: readonly SetupStepView[] }) {
           {s.done} of {s.total} done · about {minutesLeft(steps)} minutes left
         </span>
       </div>
-      <div className="mt-2 h-2 rounded bg-slate-200 dark:bg-slate-800" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div className="mt-2 h-2 rounded bg-slate-200 dark:bg-slate-800" role="progressbar" aria-label="Setup progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <div className="h-2 rounded bg-teal-600" style={{ width: `${pct}%` }} />
       </div>
       <ol className="mt-3 grid gap-1 text-sm sm:grid-cols-2">

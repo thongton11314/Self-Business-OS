@@ -30,3 +30,6 @@ release-header.md
 
 # Generated Candid bindings (npm run bindings)
 frontend/src/bindings/
+frontend/dist-e2e/
+frontend/test-results/
+frontend/playwright-report/
