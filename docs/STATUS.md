@@ -97,6 +97,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-13 | Sign-in origin pinned for a custom domain: the frontend serves `/.well-known/ii-alternative-origins` as JSON Internet Identity can read (it was the app shell before), and the runbook says how to add a custom domain without anyone losing their principal | #37; [hosting-runbook.md](hosting-runbook.md#custom-domain-later) |
 | 2026-12-13 | Sign-in origins built per install: the frontend build writes `/.well-known/ii-alternative-origins` from its own environment's canister mapping and `frontend/domains/<env>.txt`, so no install (staging included) is ever allowed to sign people in under another install's principals; the hand-written file that listed staging's address in every build is gone | #252; [hosting-runbook.md](hosting-runbook.md#custom-domain-later) |
 | 2026-12-13 | Cycles and memory monitoring: every backend reports its Wasm heap in the public `health()`; the Cycles monitor also alerts when a heap passes 70% of its Wasm memory limit or status can't be read for two days, and gains a daily production job that reads status with a read-only monitor key (status viewer, no controller rights). Waiting on the owner to create that key once the production canisters exist (runbook steps) | #40; [hosting-runbook.md](hosting-runbook.md#cycles-monitoring) |
+| 2026-12-13 | Admin-adjustable roles with protected defaults ([0030](decisions/0030-adjustable-roles-after-release-1.md)): stored overrides, custom roles copied from a built-in role, locks and the 24-hour wait for owner-only changes (#242), and the Roles screen (Admin, Roles; mockup board 24): role list tagged Default, Changed, Waiting, Fixed or Custom, everyday and owner-only switches, the waiting banner with Cancel, Changes from default with Undo, Copy as new role, Reset to default and Delete role. Dormant until someone changes a role; the Release 1 go-live candidate stays `78e849c` | #242, #246; [access-model-notes.md](design/access-model-notes.md) |
 
 ## In progress
 
@@ -104,7 +105,6 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
-| Admin-adjustable roles with protected defaults ([0030](decisions/0030-adjustable-roles-after-release-1.md)): canister side (overrides, custom roles, locks, 24-hour waits), then the Roles screen from mockup board 24 (approved by the owner 2026-12-13) | #242, #246 | Dormant until someone changes a role: with no changes every role is exactly today's matrix. Release 1 go-live candidate is `78e849c` on `main`, the last commit before this work, so production can go live on the matrix the owner walked through (#48) |
 
 ## Blocked or open
 
