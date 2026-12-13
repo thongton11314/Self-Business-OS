@@ -539,6 +539,28 @@ pub fn files_canister() -> Option<String> {
     }
 }
 
+/// This install's own app addresses, from the frontend canister's id that
+/// icp-cli sets on every canister it deploys (#193). Emailed links may point only
+/// here. Empty when no frontend is known (a local replica).
+pub fn app_origins() -> Vec<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = "PUBLIC_CANISTER_ID:frontend";
+        if ic_cdk::api::env_var_name_exists(name) {
+            let id = ic_cdk::api::env_var_value(name);
+            return vec![
+                format!("https://{id}.icp0.io"),
+                format!("https://{id}.ic0.app"),
+            ];
+        }
+        Vec::new()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Vec::new()
+    }
+}
+
 /// A change only this organization's files canister may make (#79).
 pub fn files<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {
     debug_assert_eq!(access_of(method), Some(Access::FilesCanister), "{method}");

@@ -138,12 +138,39 @@ fn high_risk(r: Role) -> bool {
     matches!(r, Role::Owner | Role::Admin)
 }
 
-/// Checks the app address the link points to: the app's own ICP address, or a
-/// local development server. A custom domain is added here when it exists.
+thread_local! {
+    /// This install's own app addresses, set by the canister at install and
+    /// upgrade (#193). `None` outside a canister (unit tests): any ICP address.
+    static APP_ORIGINS: std::cell::RefCell<Option<Vec<String>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Sets this install's app addresses (its frontend canister's `icp0.io` and
+/// `ic0.app` addresses, later a custom domain). An empty list means no frontend
+/// is known (a local replica): only local development addresses pass.
+pub fn set_app_origins(origins: Vec<String>) {
+    APP_ORIGINS.with(|o| *o.borrow_mut() = Some(origins));
+}
+
+/// Checks the app address an emailed link points to. In a canister it must be
+/// one of this install's own addresses (#193), so a link code can't be sent to
+/// someone else's site; with no frontend known, only a local development server.
 pub fn valid_origin(origin: &str) -> CoreResult<String> {
     let o = origin.trim().trim_end_matches('/');
     let bad = || CoreError::Invalid("the app address for the invite link is not recognized".into());
+    let pinned = APP_ORIGINS.with(|a| a.borrow().clone());
+    if let Some(list) = pinned.filter(|l| !l.is_empty()) {
+        return if list.iter().any(|a| a == o) {
+            Ok(o.to_string())
+        } else {
+            Err(bad())
+        };
+    }
+    let local_only = APP_ORIGINS.with(|a| a.borrow().is_some());
     if let Some(host) = o.strip_prefix("https://") {
+        if local_only && !host.ends_with(".localhost") {
+            return Err(bad());
+        }
         let ok_chars = host
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.');
@@ -1084,5 +1111,25 @@ mod tests {
         i.app_origin = ORIGIN.into();
         i.email = Some("not an email".into());
         assert!(create(&s.conn, &ctx(MANAGER), &i, [4; CODE_BYTES]).is_err());
+    }
+    #[test]
+    fn a_canister_accepts_only_its_own_app_address() {
+        set_app_origins(vec![
+            "https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io".into(),
+            "https://7exqs-eyaaa-aaaay-aafrq-cai.ic0.app".into(),
+        ]);
+        assert!(valid_origin("https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io/").is_ok());
+        assert!(valid_origin("https://7exqs-eyaaa-aaaay-aafrq-cai.ic0.app").is_ok());
+        for bad in [
+            "https://evil-aaaaa-aaaaa-aaaaa-cai.icp0.io",
+            "http://localhost:5173",
+        ] {
+            assert!(valid_origin(bad).is_err(), "{bad}");
+        }
+        // No frontend known (a local replica): local development only.
+        set_app_origins(vec![]);
+        assert!(valid_origin("http://localhost:5173").is_ok());
+        assert!(valid_origin("https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io").is_err());
+        APP_ORIGINS.with(|a| *a.borrow_mut() = None);
     }
 }
