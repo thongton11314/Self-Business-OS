@@ -16,6 +16,7 @@ pub mod db;
 pub mod files_api;
 pub mod guard;
 pub mod home_api;
+pub mod insights_api;
 pub mod invoices_api;
 pub mod mailer;
 pub mod money_in;
@@ -37,6 +38,7 @@ use bos_core::period;
 use claims_api::*;
 use files_api::*;
 use home_api::*;
+use insights_api::*;
 use invoices_api::*;
 use people_api::*;
 use report_versions_api::*;
@@ -1253,6 +1255,17 @@ fn report_scopes() -> ApiResult<Vec<ReportScopeView>> {
 
 /// A P&L, balance sheet or cash flow for a location, a company or the whole
 /// organization, from the running balances. Each line lists its accounts for
+/// Insights for a place: monthly trends over 3 years and the year before,
+/// year-over-year totals, run-rate figures, growth and ROI by location and
+/// business line. `to_period` (YYYYMM) is the current month.
+#[ic_cdk::query]
+fn insights(scope: ReportScopeKey, to_period: u32) -> ApiResult<InsightsView> {
+    let scope = scope.to_core()?;
+    guard::query("insights", |c, ctx| {
+        bos_core::insights::insights(c, ctx, scope, to_period).map(Into::into)
+    })
+}
+
 /// drill-down.
 #[ic_cdk::query]
 fn statement(req: StatementRequest) -> ApiResult<StatementView> {

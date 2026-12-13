@@ -105,7 +105,11 @@ struct Row {
 }
 
 /// Companies a scope covers, and the unit filter.
-fn resolve(conn: &Connection, ctx: &Ctx, scope: Scope) -> CoreResult<(Vec<i64>, Option<i64>)> {
+pub(crate) fn resolve(
+    conn: &Connection,
+    ctx: &Ctx,
+    scope: Scope,
+) -> CoreResult<(Vec<i64>, Option<i64>)> {
     match scope {
         Scope::Organization => {
             let root: i64 = conn
