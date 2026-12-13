@@ -261,6 +261,7 @@ fn merge(periods: &[u32], books: &UnitMonths, imported: &UnitMonths) -> (Vec<Mon
 
 fn year_counts(
     conn: &Connection,
+    node: i64,
     unit_ids: &[i64],
     year: u32,
     imported: bool,
@@ -283,15 +284,22 @@ fn year_counts(
             })?,
         );
     }
-    let (first, last) = (format!("{year:04}-01-01"), format!("{year:04}-12-31"));
-    let customers: i64 = conn.query_row(
-        &format!(
-            "SELECT count(DISTINCT customer_ref) FROM pos_order
-             WHERE unit_id IN ({list}) AND business_day BETWEEN ?1 AND ?2 AND customer_ref IS NOT NULL"
-        ),
-        (&first, &last),
-        |r| r.get(0),
-    )?;
+    // From the daily loyalty figures (#94); counted here only before the timer
+    // has run, as every sale is read.
+    let customers: i64 = match crate::loyalty::stored_customers_in_year(conn, node, year)? {
+        Some(n) => n.unwrap_or(0),
+        None => {
+            let (first, last) = (format!("{year:04}-01-01"), format!("{year:04}-12-31"));
+            conn.query_row(
+                &format!(
+                    "SELECT count(DISTINCT customer_ref) FROM pos_order
+                     WHERE unit_id IN ({list}) AND business_day BETWEEN ?1 AND ?2 AND customer_ref IS NOT NULL"
+                ),
+                (&first, &last),
+                |r| r.get(0),
+            )?
+        }
+    };
     let start = crate::localtime::days_from_civil(year as i64, 1, 1) * 86_400 * 1_000_000_000;
     let end = crate::localtime::days_from_civil(year as i64 + 1, 1, 1) * 86_400 * 1_000_000_000;
     let staff: i64 = conn.query_row(
@@ -392,6 +400,10 @@ pub fn insights(conn: &Connection, ctx: &Ctx, scope: Scope, to: u32) -> CoreResu
         v
     };
     let places = units(conn, &entities, unit)?;
+    let node = match scope {
+        Scope::Organization => crate::org::root(conn)?.unwrap_or_default(),
+        Scope::Company(id) | Scope::Unit(id) => id,
+    };
     let place_ids: Vec<i64> = places.iter().map(|p| p.0).collect();
     let books = book_months(conn, &entities, unit, first, to)?;
     let imported = if place_ids.is_empty() {
@@ -422,7 +434,7 @@ pub fn insights(conn: &Connection, ctx: &Ctx, scope: Scope, to: u32) -> CoreResu
     }
     for y in by_year.values_mut() {
         let only_imported = imported_years.contains(&y.year) && !book_years.contains(&y.year);
-        let (c, s) = year_counts(conn, &place_ids, y.year, only_imported)?;
+        let (c, s) = year_counts(conn, node, &place_ids, y.year, only_imported)?;
         y.customers = c;
         y.staff = s;
     }

@@ -51,7 +51,8 @@ How Release 1 step 3 (bank accounts and inbox #87, Square #90, point-of-sale fil
 | From Square | After each Square read, the timer fetches up to 100 Square customers seen on sales with no record yet (one non-replicated Bulk retrieve call: names and contact details are not money) and matches them: by Square id, then by email when exactly one customer has it, then by phone only when exactly one customer with that phone has the same first name (*choice*: a shared family phone makes a new customer). A match fills in missing contact details and never overwrites what staff typed. Ids Square no longer has are marked so they aren't asked for again. The Square token needs CUSTOMERS_READ. |
 | Delete on request | Name and contact wiped (shown as "Deleted"), consent cleared, the Square id stays linked so the person isn't read back in; visits stay as nameless sales so the books don't change (#46). Square still holds its own copy: the owner deletes it there too. |
 | Screen | A Customers tab on the Sales screen: search by first name, look up by phone or email, a customer's visits, "Show contact details (logged)", export (a JSON file) and delete with a confirmation, add a customer with consent flags (mockup board 16). *Choice*: staff reach customers there once their menu gets a customers entry with booking (Release 2); the API already serves them the masked view. |
-| Not yet | Loyalty measures (repeat rate, at-risk) with Insights; rewards and messaging in Release 2. |
+| Loyalty | Measures and at-risk customers on Insights › Customers and loyalty (#94); see [insights-notes.md](insights-notes.md#customers-and-loyalty-94). |
+| Not yet | Rewards, win-back offers and messaging in Release 2. |
 
 ## Bank feeds: SimpleFIN (#88)
 
