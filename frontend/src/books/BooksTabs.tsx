@@ -60,16 +60,21 @@ function useAction() {
 // ---------------------------------------------------------------- Accounts
 
 export type AccountActions = {
-  add: (code: string, name: string, type: AccountTypeKey) => Promise<unknown>;
+  add: (code: string, name: string, type: AccountTypeKey, bank: boolean) => Promise<unknown>;
   rename: (id: bigint, name: string) => Promise<unknown>;
   setArchived: (id: bigint, archived: boolean) => Promise<unknown>;
+  /** Owner only: mark an existing account as a bank or card account (#211). */
+  setBank?: (id: bigint, bank: boolean) => Promise<unknown>;
 };
+
+const canBeBank = (t: AccountTypeKey) => t === AccountTypeKey.Asset || t === AccountTypeKey.Liability;
 
 export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly AccountView[]; canEdit: boolean; actions: AccountActions }) {
   const [showArchived, setShowArchived] = useState(false);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountTypeKey>(AccountTypeKey.Expense);
+  const [bank, setBank] = useState(false);
   const [editing, setEditing] = useState<bigint | null>(null);
   const [newName, setNewName] = useState("");
   const act = useAction();
@@ -78,9 +83,10 @@ export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (await act.run(() => actions.add(code.trim(), name.trim(), type))) {
+    if (await act.run(() => actions.add(code.trim(), name.trim(), type, bank && canBeBank(type)))) {
       setCode("");
       setName("");
+      setBank(false);
     }
   };
 
@@ -123,8 +129,16 @@ export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly
                   </>
                 )}
               </td>
-              <td>{TYPE_LABEL[a.account_type]}</td>
+              <td>
+                {TYPE_LABEL[a.account_type]}
+                {a.bank && " · bank or card"}
+              </td>
               <td className="space-x-1 text-right">
+                {actions.setBank && !a.archived && (a.bank || canBeBank(a.account_type)) && (
+                  <button className={button} type="button" onClick={() => act.run(() => actions.setBank!(a.id, !a.bank))}>
+                    {a.bank ? "Not a bank account" : "Mark as bank account"}
+                  </button>
+                )}
                 {canEdit && editing !== a.id && (
                   <>
                     {!a.archived && (
@@ -165,6 +179,11 @@ export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly
               </option>
             ))}
           </select>
+          {canBeBank(type) && (
+            <label className="flex items-center gap-1 text-sm">
+              <input type="checkbox" checked={bank} onChange={(e) => setBank(e.target.checked)} /> Bank or card account
+            </label>
+          )}
           <button className={primary} type="submit" disabled={!code.trim() || !name.trim() || act.busy}>
             Add account
           </button>
@@ -316,15 +335,7 @@ export function JournalsTab({
 
 // ---------------------------------------------------------------- Trial balance
 
-export function TrialBalanceTab({
-  rows,
-  accounts,
-  onOpen,
-}: {
-  rows: readonly TrialBalanceRow[];
-  accounts: readonly AccountView[];
-  onOpen?: (accountId: bigint) => void;
-}) {
+export function TrialBalanceTab({ rows, accounts, onOpen }: { rows: readonly TrialBalanceRow[]; accounts: readonly AccountView[]; onOpen?: (accountId: bigint) => void }) {
   const byId = new Map(accounts.map((a) => [a.id, a]));
   let debit = 0n;
   let credit = 0n;
@@ -369,8 +380,12 @@ export function TrialBalanceTab({
       <tfoot>
         <tr className="border-t border-slate-300 font-semibold dark:border-slate-700">
           <td className="py-1">Total</td>
-          <td className="text-right" data-testid="tb-debit">{money(debit)}</td>
-          <td className="text-right" data-testid="tb-credit">{money(credit)}</td>
+          <td className="text-right" data-testid="tb-debit">
+            {money(debit)}
+          </td>
+          <td className="text-right" data-testid="tb-credit">
+            {money(credit)}
+          </td>
         </tr>
       </tfoot>
     </table>
@@ -475,11 +490,7 @@ export function PeriodsList({ periods, selected, onSelect }: { periods: readonly
     <ul aria-label="Months" className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
       {periods.map((p) => (
         <li key={p.period}>
-          <button
-            type="button"
-            className={`flex w-full justify-between px-2 py-2 text-left ${selected === p.period ? "bg-teal-50 dark:bg-teal-950" : ""}`}
-            onClick={() => onSelect(p.period)}
-          >
+          <button type="button" className={`flex w-full justify-between px-2 py-2 text-left ${selected === p.period ? "bg-teal-50 dark:bg-teal-950" : ""}`} onClick={() => onSelect(p.period)}>
             <span>{periodLabel(p.period)}</span>
             <span className="text-slate-500">
               {PERIOD_LABEL[p.status]}
@@ -493,19 +504,7 @@ export function PeriodsList({ periods, selected, onSelect }: { periods: readonly
   );
 }
 
-export function PeriodDetail({
-  period,
-  checklist,
-  rights,
-  actions,
-  nowNs,
-}: {
-  period: PeriodView;
-  checklist: readonly CloseCheckView[];
-  rights: PeriodRights;
-  actions: PeriodActions;
-  nowNs: bigint;
-}) {
+export function PeriodDetail({ period, checklist, rights, actions, nowNs }: { period: PeriodView; checklist: readonly CloseCheckView[]; rights: PeriodRights; actions: PeriodActions; nowNs: bigint }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const act = useAction();
@@ -514,9 +513,7 @@ export function PeriodDetail({
   const key = (u: bigint, i: CloseItem) => `${u}-${i}`;
   const find = (u: bigint, i: CloseItem) => checklist.find((c) => c.unit_id === u && c.item === i);
   const left = checklist.filter((c) => c.state === undefined).length;
-  const waitingReopen = period.reopens.find(
-    (r) => r.status === ReopenStatus.Requested || (r.status === ReopenStatus.Approved && (r.effective_at_ns ?? 0n) > nowNs),
-  );
+  const waitingReopen = period.reopens.find((r) => r.status === ReopenStatus.Requested || (r.status === ReopenStatus.Approved && (r.effective_at_ns ?? 0n) > nowNs));
 
   return (
     <section aria-label={`Close ${periodLabel(period.period)}`} className="space-y-4">
@@ -524,13 +521,9 @@ export function PeriodDetail({
         <h2 className="text-lg font-semibold">
           {periodLabel(period.period)}: {PERIOD_LABEL[period.status]}
         </h2>
-        {period.hard_closed_at_ns !== undefined && period.status === PeriodStatus.HardClosed && (
-          <p className="text-sm text-slate-500">Closed {fmtTime(period.hard_closed_at_ns)}</p>
-        )}
+        {period.hard_closed_at_ns !== undefined && period.status === PeriodStatus.HardClosed && <p className="text-sm text-slate-500">Closed {fmtTime(period.hard_closed_at_ns)}</p>}
         {period.waiting_journals > 0 && open && (
-          <p className="text-sm text-amber-700 dark:text-amber-400">
-            {period.waiting_journals} journal(s) in this month are waiting for approval. They block the soft close.
-          </p>
+          <p className="text-sm text-amber-700 dark:text-amber-400">{period.waiting_journals} journal(s) in this month are waiting for approval. They block the soft close.</p>
         )}
       </header>
 
@@ -672,15 +665,7 @@ export function PeriodDetail({
 
 // ---------------------------------------------------------------- Opening balances
 
-export function OpeningTab({
-  accounts,
-  units,
-  onEnter,
-}: {
-  accounts: readonly AccountView[];
-  units: readonly NodeView[];
-  onEnter: (asOf: string, file: OpeningFile) => Promise<unknown>;
-}) {
+export function OpeningTab({ accounts, units, onEnter }: { accounts: readonly AccountView[]; units: readonly NodeView[]; onEnter: (asOf: string, file: OpeningFile) => Promise<unknown> }) {
   const [asOf, setAsOf] = useState("");
   const [file, setFile] = useState<OpeningFile | null>(null);
   const [done, setDone] = useState(false);
@@ -696,8 +681,8 @@ export function OpeningTab({
   return (
     <section aria-label="Opening balances" className="max-w-2xl space-y-3 text-sm">
       <p className="text-slate-600 dark:text-slate-400">
-        Your balances on the day before you start keeping books here, from your CPA or your old accounting app. Fill in the template (one row per account
-        and location), save it as CSV, and upload it. It must balance. It goes for approval like any journal.
+        Your balances on the day before you start keeping books here, from your CPA or your old accounting app. Fill in the template (one row per account and location), save it as CSV, and upload it.
+        It must balance. It goes for approval like any journal.
       </p>
       <button type="button" className={button} onClick={template}>
         Download the template
@@ -734,12 +719,7 @@ export function OpeningTab({
           )}
         </div>
       )}
-      <button
-        type="button"
-        className={primary}
-        disabled={!asOf || !file || file.errors.length > 0 || act.busy}
-        onClick={async () => setDone(await act.run(() => onEnter(asOf, file!)))}
-      >
+      <button type="button" className={primary} disabled={!asOf || !file || file.errors.length > 0 || act.busy} onClick={async () => setDone(await act.run(() => onEnter(asOf, file!)))}>
         Submit opening balances
       </button>
       {done && <p role="status">Submitted for approval.</p>}

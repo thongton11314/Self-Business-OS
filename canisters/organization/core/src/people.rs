@@ -424,12 +424,15 @@ fn view(reach: &mut Reach<'_>, ctx: &Ctx, row: Row, jobs: Vec<Job>) -> CoreResul
     let me = row.principal.as_deref() == Some(ctx.actor.as_str());
     let mut visible = Vec::new();
     let (mut personal_ok, mut manage_ok) = (me, false);
+    // Personal fields follow where the person works now; a former employer's HR
+    // keeps them only while the person works nowhere else here (#204).
+    let any_current = jobs.iter().any(|j| j.current);
     for j in jobs {
         let place = j.place();
-        if reach.allows(cap::PEOPLE_MANAGE, place)? {
+        if j.current && reach.allows(cap::PEOPLE_MANAGE, place)? {
             manage_ok = true;
         }
-        if reach.allows(cap::PEOPLE_PERSONAL_READ, place)? {
+        if (j.current || !any_current) && reach.allows(cap::PEOPLE_PERSONAL_READ, place)? {
             personal_ok = true;
         }
         if me || reach.allows(cap::PEOPLE_READ, place)? {
@@ -491,6 +494,35 @@ pub fn directory(conn: &Connection, ctx: &Ctx, place: Option<i64>) -> CoreResult
         out.push(p);
         if out.len() >= MAX_LIST {
             break;
+        }
+    }
+    Ok(out)
+}
+
+/// Names the caller may read: display names of people in their directory, and
+/// legal names where they read personal details. Ask hides only these, so a
+/// hidden name never shows that someone the caller can't see is in the
+/// business (#201).
+pub fn readable_names(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<String>> {
+    let mut reach = Reach::new(conn, ctx)?;
+    let today = date_at(ctx.now_ns);
+    let mut by_person: HashMap<i64, Vec<Job>> = HashMap::new();
+    for j in jobs_of(conn, None, &today)? {
+        by_person.entry(j.person_id).or_default().push(j);
+    }
+    let mut stmt = conn.prepare_cached(&format!("{PERSON_SELECT} ORDER BY id"))?;
+    let rows = stmt
+        .query_map([], row_to_person)?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut out = Vec::new();
+    for row in rows {
+        let jobs = by_person.remove(&row.id).unwrap_or_default();
+        let Some(p) = view(&mut reach, ctx, row, jobs)? else {
+            continue;
+        };
+        out.push(p.display_name);
+        if let Some(legal) = p.personal.and_then(|x| x.legal_name) {
+            out.push(legal);
         }
     }
     Ok(out)
@@ -695,6 +727,9 @@ pub fn save_person(
                 .ok_or_else(|| CoreError::Invalid("a new person needs their first job".into()))?;
             let place = check_place(conn, j.company_id, j.location_id)?;
             access::authorize(conn, ctx, cap::PEOPLE_MANAGE, place)?;
+            if let Some(Some(new)) = &link {
+                check_link(conn, ctx, None, Some(new))?;
+            }
             let pers = pers.unwrap_or_default();
             conn.execute(
                 "INSERT INTO person (principal, display_name, work_email, work_phone, legal_name,
@@ -737,6 +772,11 @@ pub fn save_person(
         Some(id) => {
             let before = person_row(conn, id)?;
             let place = manage_place(conn, ctx, id)?;
+            if let Some(new) = &link {
+                if *new != before.principal {
+                    check_link(conn, ctx, before.principal.as_deref(), new.as_deref())?;
+                }
+            }
             let pers = pers.unwrap_or_else(|| before.personal.clone());
             conn.execute(
                 "UPDATE person SET principal = ?1, display_name = ?2, work_email = ?3,
@@ -805,12 +845,50 @@ fn email_changed(conn: &Connection, ctx: &Ctx, before: &Row, new: Option<&str>) 
     Ok(())
 }
 
+/// Who a person record signs in as decides who gets that person's own key for
+/// their private details, so it is guarded (#192): only the owner changes or
+/// clears an existing link, nobody else links a record to themselves, and every
+/// link change by someone else than the owner is emailed to the owner.
+fn check_link(
+    conn: &Connection,
+    ctx: &Ctx,
+    before: Option<&str>,
+    new: Option<&str>,
+) -> CoreResult<()> {
+    let owner = crate::ops::is_owner(conn, ctx)?;
+    if before.is_some() && !owner {
+        return Err(CoreError::Denied(
+            "only the owner changes who a person signs in as".into(),
+        ));
+    }
+    if new == Some(ctx.actor.as_str()) && !owner {
+        return Err(CoreError::Denied(
+            "someone else links a person record to your sign-in".into(),
+        ));
+    }
+    if !owner {
+        crate::email::notify_owner(
+            conn,
+            ctx,
+            "A person record was linked to a sign-in",
+            &format!(
+                "{} linked a person record in the team directory to the sign-in {}. If you \
+                 didn't expect this, unlink it on the person's page.",
+                ctx.actor,
+                new.unwrap_or("(none)")
+            ),
+        )?;
+    }
+    Ok(())
+}
+
 /// A place where the caller holds `people.manage` over one of the person's
-/// jobs (current ones first), or `Denied`.
+/// current jobs, or `Denied`. Ended jobs don't count, so a former employer's HR
+/// can't change the person (#192).
 fn manage_place(conn: &Connection, ctx: &Ctx, person: i64) -> CoreResult<i64> {
     let mut reach = Reach::new(conn, ctx)?;
     for j in jobs_of(conn, Some(person), &date_at(ctx.now_ns))? {
-        if reach.allows(cap::PEOPLE_MANAGE, j.place())? {
+        if j.current && reach.allows(cap::PEOPLE_MANAGE, j.place())? {
             return Ok(j.place());
         }
     }
@@ -1177,6 +1255,44 @@ mod tests {
     }
 
     #[test]
+    fn hr_at_a_former_job_cannot_change_the_person() {
+        let s = sample();
+        let ann = add(&s, HR, "Ann", job_at(s.company_a, Some(s.location_1))).unwrap();
+        let jid = get_person(&s.conn, &ctx(HR), ann).unwrap().jobs[0].id;
+        save_job(
+            &s.conn,
+            &ctx(HR),
+            &JobInput {
+                id: Some(jid),
+                person_id: ann,
+                start_date: "2025-01-01".into(),
+                end_date: Some("2025-12-31".into()),
+                ..job_at(s.company_a, Some(s.location_1))
+            },
+        )
+        .unwrap();
+        // With only an ended job here, HR here no longer changes Ann (#192).
+        let in_2026 = Ctx {
+            actor: HR.into(),
+            now_ns: 1_780_000_000_000_000_000,
+        };
+        let r = save_person(
+            &s.conn,
+            &in_2026,
+            &PersonInput {
+                id: Some(ann),
+                display_name: "Ann".into(),
+                work_email: Some("me@example.com".into()),
+                work_phone: None,
+                principal: None,
+                personal: None,
+            },
+            None,
+        );
+        assert!(matches!(r, Err(CoreError::Denied(_))), "{r:?}");
+    }
+
+    #[test]
     fn jobs_check_place_title_manager_and_dates() {
         let s = sample();
         let boss = add(&s, HR, "Boss", job_at(s.company_a, None)).unwrap();
@@ -1375,10 +1491,10 @@ mod tests {
         let s = sample();
         let a = add(&s, HR, "Ann", job_at(s.company_a, Some(s.location_1))).unwrap();
         let b = add(&s, HR, "Bao", job_at(s.company_a, Some(s.location_1))).unwrap();
-        let link = |id: i64, p: &str| {
+        let link_as = |who: &str, id: i64, p: &str| {
             save_person(
                 &s.conn,
-                &ctx(HR),
+                &ctx(who),
                 &PersonInput {
                     id: Some(id),
                     display_name: "Name".into(),
@@ -1390,6 +1506,7 @@ mod tests {
                 None,
             )
         };
+        let link = |id: i64, p: &str| link_as(HR, id, p);
         link(a, STAFF_P).unwrap();
         assert!(matches!(link(b, STAFF_P), Err(CoreError::Invalid(_))));
         assert!(matches!(
@@ -1397,7 +1514,15 @@ mod tests {
             Err(CoreError::Invalid(_))
         ));
         assert!(matches!(link(b, "2vxsx-fae"), Err(CoreError::Invalid(_))));
-        link(a, "").unwrap();
+        // Only the owner changes or clears a link, and nobody else links a
+        // record to themselves (#192).
+        assert!(matches!(link(a, ""), Err(CoreError::Denied(_))));
+        assert!(matches!(link(a, "2vxsx-fae"), Err(CoreError::Invalid(_))));
+        assert!(matches!(
+            check_link(&s.conn, &ctx(HR), None, Some(HR)),
+            Err(CoreError::Denied(_))
+        ));
+        link_as(OWNER, a, "").unwrap();
         assert!(get_person(&s.conn, &ctx(HR), a)
             .unwrap()
             .principal

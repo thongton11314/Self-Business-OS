@@ -196,6 +196,10 @@ pub struct Invoice {
     pub credits: Vec<Credit>,
     pub has_link: bool,
     pub last_reminded_at_ns: Option<u64>,
+    /// When the private link stops working: 90 days after the invoice was paid in full.
+    pub link_ends_at_ns: Option<u64>,
+    /// The last views through the private link, newest first.
+    pub link_views_ns: Vec<u64>,
 }
 
 impl Invoice {
@@ -591,6 +595,11 @@ pub struct Sent {
     pub emailed: bool,
 }
 
+/// A private link stops working this long after the invoice is paid in full (#212).
+pub const LINK_AFTER_PAID_NS: u64 = 90 * 86_400 * 1_000_000_000;
+/// Link views shown on the invoice.
+pub const MAX_VIEWS_SHOWN: i64 = 20;
+
 /// The text of a private link, as `https://<origin>/invoice#<code>`.
 pub fn link_url(app_origin: &str, code: &[u8; 32]) -> String {
     format!("{}/invoice#{}", app_origin.trim_end_matches('/'), hex(code))
@@ -860,12 +869,14 @@ pub fn void_draft(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     Ok(())
 }
 
-fn settle(conn: &Connection, id: i64) -> CoreResult<()> {
+fn settle(conn: &Connection, id: i64, now_ns: u64) -> CoreResult<()> {
     conn.execute(
         "UPDATE invoice SET status = CASE WHEN total_cents - paid_cents - credited_cents <= 0
-                                          THEN 'paid' ELSE 'sent' END
+                                          THEN 'paid' ELSE 'sent' END,
+             paid_at_ns = CASE WHEN total_cents - paid_cents - credited_cents <= 0
+                               THEN COALESCE(paid_at_ns, ?2) END
          WHERE id = ?1 AND status IN ('sent', 'paid')",
-        [id],
+        (id, now_ns as i64),
     )?;
     Ok(())
 }
@@ -898,13 +909,13 @@ pub fn record_payment(
         Some(a) => {
             let ok: bool = conn.query_row(
                 "SELECT EXISTS(SELECT 1 FROM account WHERE id = ?1 AND legal_entity_id = ?2
-                   AND account_type = 'asset' AND status = 'active')",
-                (a, inv.legal_entity_id),
+                   AND account_type = 'asset' AND status = 'active' AND code != ?3)",
+                (a, inv.legal_entity_id, AR),
                 |r| r.get(0),
             )?;
             if !ok {
                 return Err(CoreError::Invalid(
-                    "pick an active asset account of this company".into(),
+                    "pick a bank or cash account of this company, not receivables".into(),
                 ));
             }
             a
@@ -963,7 +974,7 @@ pub fn record_payment(
         "UPDATE invoice SET paid_cents = paid_cents + ?2 WHERE id = ?1",
         (id, amount_cents),
     )?;
-    settle(conn, id)?;
+    settle(conn, id, ctx.now_ns)?;
     audit::record(
         conn,
         ctx,
@@ -1031,7 +1042,7 @@ fn apply_credit(
         "UPDATE invoice SET credited_cents = credited_cents + ?2 WHERE id = ?1",
         (inv.id, amount),
     )?;
-    settle(conn, inv.id)
+    settle(conn, inv.id, ctx.now_ns)
 }
 
 /// What a credit did.
@@ -1042,8 +1053,8 @@ pub enum CreditOutcome {
     WaitingOwner,
 }
 
-/// Credits or writes off part of a sent invoice, dated `date`. Up to $500 the
-/// accountant applies it; above, it goes to the owner (design doc limits;
+/// Credits or writes off part of a sent invoice, dated `date`. Up to $500 in
+/// total on the invoice the accountant applies it; above, it goes to the owner (design doc limits;
 /// decision 0016). The owner's own credits apply at once.
 pub fn credit_invoice(
     conn: &Connection,
@@ -1081,7 +1092,15 @@ pub fn credit_invoice(
     }
     ledger::period_of(date)?;
     let owner = access::allows(conn, ctx, cap::INVOICE_CREDIT_APPROVE, inv.legal_entity_id);
-    let over = amount_cents > CREDIT_LIMIT_CENTS && !owner;
+    // Credits on this invoice that didn't go through the owner add up, so a
+    // large credit can't be split into small ones (#191).
+    let unchecked: i64 = conn.query_row(
+        "SELECT COALESCE(SUM(amount_cents), 0) FROM invoice_credit
+         WHERE invoice_id = ?1 AND status = 'applied' AND decided_by = requested_by",
+        [id],
+        |r| r.get(0),
+    )?;
+    let over = unchecked + amount_cents > CREDIT_LIMIT_CENTS && !owner;
     conn.execute(
         "INSERT INTO invoice_credit (invoice_id, amount_cents, reason, status, requested_by, at_ns)
          VALUES (?1, ?2, ?3, 'waiting_owner', ?4, ?5)",
@@ -1242,7 +1261,8 @@ fn load(conn: &Connection, id: i64) -> CoreResult<Invoice> {
         .query_row(
             "SELECT i.id, i.legal_entity_id, i.client_id, c.name, i.unit_id, i.number, i.status,
                     i.issue_date, i.due_date, i.memo, i.total_cents, i.paid_cents,
-                    i.credited_cents, i.link_sha256 IS NOT NULL, i.last_reminded_at_ns
+                    i.credited_cents, i.link_sha256 IS NOT NULL, i.last_reminded_at_ns,
+                    i.paid_at_ns
              FROM invoice i JOIN client c ON c.id = i.client_id WHERE i.id = ?1",
             [id],
             |r| {
@@ -1262,6 +1282,10 @@ fn load(conn: &Connection, id: i64) -> CoreResult<Invoice> {
                     credited_cents: r.get(12)?,
                     has_link: r.get(13)?,
                     last_reminded_at_ns: r.get::<_, Option<i64>>(14)?.map(|v| v as u64),
+                    link_ends_at_ns: r
+                        .get::<_, Option<i64>>(15)?
+                        .map(|v| v as u64 + LINK_AFTER_PAID_NS),
+                    link_views_ns: Vec::new(),
                     lines: Vec::new(),
                     payments: Vec::new(),
                     credits: Vec::new(),
@@ -1285,6 +1309,15 @@ fn load(conn: &Connection, id: i64) -> CoreResult<Invoice> {
                 },
                 r.get(4)?,
             ))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT viewed_at_ns FROM invoice_link_view WHERE invoice_id = ?1
+         ORDER BY viewed_at_ns DESC LIMIT ?2",
+    )?;
+    inv.link_views_ns = stmt
+        .query_map((id, MAX_VIEWS_SHOWN), |r| {
+            r.get::<_, i64>(0).map(|v| v as u64)
         })?
         .collect::<Result<_, _>>()?;
     let mut stmt = conn.prepare_cached(
@@ -1419,22 +1452,92 @@ pub struct PublicInvoice {
     pub paid: bool,
 }
 
-/// The invoice behind a private link, for anyone holding it (the client has no
-/// account). Unknown codes, drafts and voided invoices all answer the same.
-pub fn by_link(conn: &Connection, code_hex: &str) -> CoreResult<PublicInvoice> {
-    let unknown = || CoreError::NotFound("this invoice link isn't valid".into());
+/// The answer for every link that doesn't open: unknown, replaced, revoked,
+/// expired, draft or void all read the same.
+fn link_unknown() -> CoreError {
+    CoreError::NotFound("this invoice link isn't valid".into())
+}
+
+/// The invoice behind a live private link, if any.
+fn linked_invoice(conn: &Connection, code_hex: &str, now_ns: u64) -> CoreResult<i64> {
     let code = code_hex.trim();
     if code.len() != 64 || !code.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(unknown());
+        return Err(link_unknown());
     }
-    let id: i64 = conn
-        .query_row(
-            "SELECT id FROM invoice WHERE link_sha256 = ?1 AND status IN ('sent', 'paid')",
-            [link_hash(code).to_vec()],
-            |r| r.get(0),
-        )
-        .optional()?
-        .ok_or_else(unknown)?;
+    conn.query_row(
+        "SELECT id FROM invoice WHERE link_sha256 = ?1 AND status IN ('sent', 'paid')
+           AND (paid_at_ns IS NULL OR paid_at_ns + ?2 > ?3)",
+        (
+            link_hash(code).to_vec(),
+            LINK_AFTER_PAID_NS as i64,
+            now_ns as i64,
+        ),
+        |r| r.get(0),
+    )
+    .optional()?
+    .ok_or_else(link_unknown)
+}
+
+/// Opens the invoice behind a private link, for anyone holding it (the client
+/// has no account), and records the view: the time only, nothing about who.
+pub fn open_by_link(conn: &Connection, ctx: &Ctx, code_hex: &str) -> CoreResult<PublicInvoice> {
+    let id = linked_invoice(conn, code_hex, ctx.now_ns)?;
+    conn.execute(
+        "INSERT INTO invoice_link_view (invoice_id, viewed_at_ns) VALUES (?1, ?2)",
+        (id, ctx.now_ns as i64),
+    )?;
+    public_invoice(conn, id)
+}
+
+/// A new private link for a sent invoice; the old one stops working at once.
+/// Returns the new link's text, shown once. Needs `ledger.post`.
+pub fn replace_link(
+    conn: &Connection,
+    ctx: &Ctx,
+    id: i64,
+    code: &[u8; 32],
+    app_origin: &str,
+) -> CoreResult<String> {
+    let inv = linkable(conn, ctx, id)?;
+    crate::invitations::valid_origin(app_origin)?;
+    conn.execute(
+        "UPDATE invoice SET link_sha256 = ?2 WHERE id = ?1",
+        (id, link_hash(&hex(code)).to_vec()),
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("invoice.link.replace")
+            .node(inv.legal_entity_id)
+            .record(&format!("invoice:{id}")),
+    )?;
+    Ok(link_url(app_origin, code))
+}
+
+/// Turns off an invoice's private link. Needs `ledger.post`.
+pub fn revoke_link(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
+    let inv = linkable(conn, ctx, id)?;
+    conn.execute("UPDATE invoice SET link_sha256 = NULL WHERE id = ?1", [id])?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("invoice.link.revoke")
+            .node(inv.legal_entity_id)
+            .record(&format!("invoice:{id}")),
+    )?;
+    Ok(())
+}
+
+fn linkable(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Invoice> {
+    let inv = load(conn, id)?;
+    access::authorize(conn, ctx, cap::LEDGER_POST, inv.legal_entity_id)?;
+    if !matches!(inv.status, Status::Sent | Status::Paid) {
+        return Err(CoreError::Invalid("only a sent invoice has a link".into()));
+    }
+    Ok(inv)
+}
+
+fn public_invoice(conn: &Connection, id: i64) -> CoreResult<PublicInvoice> {
     let inv = load(conn, id)?;
     let company_name: String = conn.query_row(
         "SELECT name FROM node WHERE id = ?1",
@@ -1582,17 +1685,82 @@ mod tests {
         let id = draft(&s, c, 5_000);
         let out = send_invoice(&s.conn, &ctx(ACCOUNTANT), id, "2026-11-01", &CODE, ORIGIN).unwrap();
         assert!(!out.emailed);
-        let public = by_link(&s.conn, &hex(&CODE)).unwrap();
+        let anyone = ctx("2vxsx-fae");
+        let public = open_by_link(&s.conn, &anyone, &hex(&CODE)).unwrap();
         assert_eq!(public.total_cents, 5_000);
         assert_eq!(public.company_name, "Company A");
-        assert!(by_link(&s.conn, &hex(&[1; 32])).is_err());
-        assert!(by_link(&s.conn, "short").is_err());
+        assert!(open_by_link(&s.conn, &anyone, &hex(&[1; 32])).is_err());
+        assert!(open_by_link(&s.conn, &anyone, "short").is_err());
+    }
+
+    fn not_available(r: CoreResult<PublicInvoice>) -> bool {
+        matches!(r, Err(CoreError::NotFound(m)) if m == "this invoice link isn't valid")
+    }
+
+    #[test]
+    fn a_replaced_or_revoked_link_reads_like_an_unknown_one() {
+        let s = sample();
+        let id = sent(&s, 10_000);
+        let anyone = ctx("2vxsx-fae");
+        let old = hex(&CODE);
+        assert!(open_by_link(&s.conn, &anyone, &old).is_ok());
+        let url = replace_link(&s.conn, &ctx(ACCOUNTANT), id, &[8; 32], ORIGIN).unwrap();
+        assert!(url.ends_with(&hex(&[8; 32])));
+        assert!(not_available(open_by_link(&s.conn, &anyone, &old)));
+        assert!(open_by_link(&s.conn, &anyone, &hex(&[8; 32])).is_ok());
+        assert!(replace_link(&s.conn, &ctx(STAFF), id, &[6; 32], ORIGIN).is_err());
+        revoke_link(&s.conn, &ctx(ACCOUNTANT), id).unwrap();
+        assert!(not_available(open_by_link(
+            &s.conn,
+            &anyone,
+            &hex(&[8; 32])
+        )));
+        assert!(!load(&s.conn, id).unwrap().has_link);
+        let audited: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_event WHERE action IN ('invoice.link.replace', 'invoice.link.revoke')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(audited, 2);
+    }
+
+    #[test]
+    fn a_link_stops_90_days_after_payment_and_views_are_kept() {
+        let s = sample();
+        let id = sent(&s, 10_000);
+        let code = hex(&CODE);
+        let at = |ns: u64| Ctx {
+            actor: "2vxsx-fae".into(),
+            now_ns: ns,
+        };
+        open_by_link(&s.conn, &at(NOW + 1), &code).unwrap();
+        open_by_link(&s.conn, &at(NOW + 2), &code).unwrap();
+        assert_eq!(
+            load(&s.conn, id).unwrap().link_views_ns,
+            vec![NOW + 2, NOW + 1]
+        );
+        record_payment(&s.conn, &ctx(ACCOUNTANT), id, "2026-11-10", 10_000, None).unwrap();
+        let inv = load(&s.conn, id).unwrap();
+        assert_eq!(inv.link_ends_at_ns, Some(NOW + LINK_AFTER_PAID_NS));
+        let day = 86_400 * 1_000_000_000;
+        assert!(open_by_link(&s.conn, &at(NOW + 89 * day), &code).is_ok());
+        assert!(not_available(open_by_link(
+            &s.conn,
+            &at(NOW + 91 * day),
+            &code
+        )));
     }
 
     #[test]
     fn partial_payments_then_paid() {
         let s = sample();
         let id = sent(&s, 100_000);
+        // Not into receivables itself, which would mark it paid with no money (#204).
+        let ar = account_by_code(&s.conn, s.company_a, AR).unwrap();
+        assert!(record_payment(&s.conn, &ctx(ACCOUNTANT), id, "2026-11-10", 1, Some(ar)).is_err());
         record_payment(&s.conn, &ctx(ACCOUNTANT), id, "2026-11-10", 40_000, None).unwrap();
         assert_eq!(
             get_invoice(&s.conn, &ctx(ACCOUNTANT), id).unwrap().status,
@@ -1672,6 +1840,20 @@ mod tests {
         )
         .is_err());
         assert!(credit_invoice(&s.conn, &ctx(ACCOUNTANT), id, 10, " ", "2026-11-15").is_err());
+    }
+
+    #[test]
+    fn small_credits_that_add_up_over_500_go_to_the_owner() {
+        let s = sample();
+        let id = sent(&s, 400_000);
+        let credit = |who, cents| {
+            credit_invoice(&s.conn, &ctx(who), id, cents, "split", "2026-11-15").unwrap()
+        };
+        assert_eq!(credit(ACCOUNTANT, 40_000), CreditOutcome::Applied);
+        // $400 already applied without the owner: $200 more is over $500 (#191).
+        assert_eq!(credit(ACCOUNTANT, 20_000), CreditOutcome::WaitingOwner);
+        assert_eq!(credit(ACCOUNTANT, 10_000), CreditOutcome::Applied);
+        assert_eq!(credit(ACCOUNTANT, 1), CreditOutcome::WaitingOwner);
     }
 
     #[test]

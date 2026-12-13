@@ -1,22 +1,13 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Principal } from "@icp-sdk/core/principal";
-import {
-  AccountTypeKey,
-  CloseCheckState,
-  CloseItem,
-  NodeKindKey,
-  PeriodStatus,
-  ReopenStatus,
-  type CloseCheckView,
-  type PeriodView,
-} from "../bindings/organization/organization";
+import { AccountTypeKey, CloseCheckState, CloseItem, NodeKindKey, PeriodStatus, ReopenStatus, type CloseCheckView, type PeriodView } from "../bindings/organization/organization";
 import { AccountsTab, PeriodDetail, TrialBalanceTab, type PeriodActions } from "./BooksTabs";
 import { JournalForm } from "./JournalForm";
 
 const accounts = [
-  { id: 1n, legal_entity_id: 9n, code: "1000", name: "Operating bank account", archived: false, account_type: AccountTypeKey.Asset },
-  { id: 2n, legal_entity_id: 9n, code: "6100", name: "Rent", archived: false, account_type: AccountTypeKey.Expense },
-  { id: 3n, legal_entity_id: 9n, code: "6990", name: "Old", archived: true, account_type: AccountTypeKey.Expense },
+  { id: 1n, legal_entity_id: 9n, code: "1000", name: "Operating bank account", archived: false, account_type: AccountTypeKey.Asset, bank: false },
+  { id: 2n, legal_entity_id: 9n, code: "6100", name: "Rent", archived: false, account_type: AccountTypeKey.Expense, bank: false },
+  { id: 3n, legal_entity_id: 9n, code: "6990", name: "Old", archived: true, account_type: AccountTypeKey.Expense, bank: false },
 ];
 const units = [{ id: 5n, name: "Location 1", kind: NodeKindKey.Location, time_zone: "America/Chicago", archived: false, legal_entity_id: 9n }];
 
@@ -80,8 +71,7 @@ const period = (p: Partial<PeriodView> = {}): PeriodView => ({
   reopens: [],
   ...p,
 });
-const checks = (state?: CloseCheckState): CloseCheckView[] =>
-  Object.values(CloseItem).map((item) => ({ unit_id: 5n, unit_name: "Location 1", item, state, note: "" }));
+const checks = (state?: CloseCheckState): CloseCheckView[] => Object.values(CloseItem).map((item) => ({ unit_id: 5n, unit_name: "Location 1", item, state, note: "" }));
 const actions = (): PeriodActions => ({
   check: vi.fn(async () => {}),
   softClose: vi.fn(async () => {}),

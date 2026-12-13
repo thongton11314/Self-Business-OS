@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# A stand-in for icp-cli in tests of the owner's production scripts
+# (scripts/test-production-scripts.sh). It keeps canister state in files under
+# $FAKE_ICP and answers the subset of commands those scripts use, in the shapes
+# icp-cli 1.10 prints. Nothing here talks to a network.
+#
+# State per canister ($FAKE_ICP/<name>/): hash (module SHA-256, empty before the
+# first install), status (running|stopped), data (stands for its memory),
+# frozen (organization only), snaps/<id> (hash, data and frozen at snapshot time).
+#
+# Knobs: FAKE_DEPLOY_SUMS (SHA256SUMS that `deploy` installs), FAKE_DEPLOY_DATA
+# (what `deploy` writes into data), FAKE_WRONG_HASH=<canister> (deploy installs
+# something else there), FAKE_DEPLOY_FAIL=<canister> (deploy fails at it),
+# FAKE_STOP_FAIL=<canister> (stop fails), FAKE_DOWNLOAD_FAIL (first download
+# fails part way), FAKE_E2E_BUILD / FAKE_E2E_DEPLOY (frontend has the test sign-in).
+set -euo pipefail
+S="${FAKE_ICP:?FAKE_ICP state dir}"
+CANS=(directory organization files frontend)
+mkdir -p "$S"
+echo "icp $*" >>"$S/calls.log"
+
+pos=() json=0 quiet=0 replace="" output="" input="" controllers=()
+while (($#)); do
+  case "$1" in
+    -e | --identity | -n | --subnet | --cycles | -o | --output | -i | --input | --replace | --controller | --args-format | --candid)
+      case "$1" in
+        --replace) replace="$2" ;;
+        -o | --output) output="$2" ;;
+        -i | --input) input="$2" ;;
+        --controller) controllers+=("$2") ;;
+      esac
+      shift 2 ;;
+    --json) json=1; shift ;;
+    -q | --quiet) quiet=1; shift ;;
+    --resume) echo resume >>"$S/resumed"; shift ;;
+    --detached | --query | --debug | -y | --yes) shift ;;
+    *) pos+=("$1"); shift ;;
+  esac
+done
+: "$json" "$quiet"
+
+dir() { echo "$S/$1"; }
+ensure() { # canister
+  local d; d="$(dir "$1")"
+  [[ -d "$d" ]] && return
+  mkdir -p "$d/snaps"
+  : >"$d/hash"; echo running >"$d/status"; echo empty >"$d/data"; echo false >"$d/frozen"
+}
+for c in "${CANS[@]}"; do ensure "$c"; done
+now() { local n; n=$(( $(cat "$S/clock" 2>/dev/null || echo 1000) + 1 )); echo "$n" >"$S/clock"; echo "$n"; }
+fail() { echo "Error: $*" >&2; exit 1; }
+running() { [[ "$(cat "$(dir "$1")/status")" == running ]]; }
+
+status_json() { # canister
+  local d h; d="$(dir "$1")"; h="$(cat "$d/hash")"
+  jq -n --arg n "$1" --arg h "$h" --arg s "$(cat "$d/status")" \
+    '{name: $n, status: $s, module_hash: (if $h == "" then null else "0x" + $h end), cycles: "1_000_000_000_000", idle_cycles_burned_per_day: "1_000_000", memory_size: "1_000"}'
+}
+
+case "${pos[0]:-} ${pos[1]:-}" in
+  "identity principal") echo "aaaaa-owner-principal" ;;
+  "deploy "*)
+    [[ -n "${FAKE_DEPLOY_SUMS:-}" ]] || fail "FAKE_DEPLOY_SUMS not set"
+    for c in "${CANS[@]}"; do
+      [[ "${FAKE_DEPLOY_FAIL:-}" == "$c" ]] && fail "network error while installing $c"
+      h="$(awk -v f="$c.wasm" '$2 == f { print $1 }' "$FAKE_DEPLOY_SUMS")"
+      [[ "${FAKE_WRONG_HASH:-}" == "$c" ]] && h="ffff${h:4}"
+      echo "$h" >"$(dir "$c")/hash"
+      echo "${FAKE_DEPLOY_DATA:-upgraded}" >"$(dir "$c")/data"
+    done
+    mkdir -p frontend/dist
+    echo "<script>${FAKE_E2E_DEPLOY:+e2e-test-identity}</script>" >frontend/dist/index.html ;;
+  "build "*)
+    # Stands in for the frontend build: a dist folder, with the test sign-in's
+    # marker when FAKE_E2E_BUILD is set.
+    mkdir -p frontend/dist
+    echo "<script>${FAKE_E2E_BUILD:+e2e-test-identity}</script>" >frontend/dist/index.html ;;
+  "canister status")
+    if [[ -n "${pos[2]:-}" ]]; then status_json "${pos[2]}"; else for c in "${CANS[@]}"; do status_json "$c"; done; fi ;;
+  "canister stop")
+    [[ "${FAKE_STOP_FAIL:-}" == "${pos[2]}" ]] && fail "${pos[2]} did not stop in time"
+    echo stopped >"$(dir "${pos[2]}")/status" ;;
+  "canister start") echo running >"$(dir "${pos[2]}")/status" ;;
+  "canister call")
+    c="${pos[2]}" m="${pos[3]}" d="$(dir "${pos[2]}")"
+    [[ -d "$d" ]] || fail "no canister $c"
+    running "$c" || fail "Canister $c is stopped"
+    [[ -n "$(cat "$d/hash")" ]] || fail "Canister $c has no Wasm module"
+    case "$m" in
+      health) echo "(record { canister = \"$(cat "$d/name" 2>/dev/null || echo "$c")\"; version = \"0.1.0\"; data = \"$(cat "$d/data")\" })" ;;
+      freeze_by_controller)
+        if [[ "${pos[4]}" == "(true"* ]]; then echo true >"$d/frozen"; else echo false >"$d/frozen"; fi
+        echo "(variant { Ok = record { frozen = $(cat "$d/frozen"); reason = null; at_ns = null } })" ;;
+      *) fail "fake icp: unknown method $m" ;;
+    esac ;;
+  "canister snapshot")
+    sub="${pos[2]}" c="${pos[3]:-}" d="$(dir "${pos[3]:-x}")"
+    case "$sub" in
+      list)
+        (cd "$d/snaps" && for f in *; do [[ -f "$f" ]] && jq -n --arg id "$f" --arg t "$(sed -n 4p "$f")" \
+          '{snapshot_id: $id, taken_at_timestamp: $t, total_size: "1_000"}'; done) | jq -s '{snapshots: .}' ;;
+      create)
+        running "$c" && [[ "$c" != frontend ]] && fail "fake icp: $c must be stopped before a snapshot"
+        n="$(find "$d/snaps" -type f | wc -l)"
+        [[ -n "$replace" ]] && n=$((n - 1))
+        (( n < 10 )) || fail "snapshot limit reached for $c"
+        id="$(printf '%016x' "$(now)")"
+        { cat "$d/hash"; cat "$d/data"; cat "$d/frozen"; now; cat "$d/name" 2>/dev/null || echo "$c"; } >"$d/snaps/$id"
+        if [[ -n "$replace" ]]; then rm -f "$d/snaps/$replace"; fi
+        echo "$id" ;;
+      restore)
+        id="${pos[4]}"; [[ -f "$d/snaps/$id" ]] || fail "no snapshot $id on $c"
+        running "$c" && fail "fake icp: stop $c before restoring"
+        sed -n 1p "$d/snaps/$id" >"$d/hash"; sed -n 2p "$d/snaps/$id" >"$d/data"; sed -n 3p "$d/snaps/$id" >"$d/frozen"; sed -n 5p "$d/snaps/$id" >"$d/name" ;;
+      delete)
+        id="${pos[4]}"; [[ -f "$d/snaps/$id" ]] || fail "no snapshot $id on $c"; rm -f "$d/snaps/$id" ;;
+      download)
+        id="${pos[4]}"; [[ -f "$d/snaps/$id" ]] || fail "no snapshot $id on $c"
+        [[ -n "${FAKE_DOWNLOAD_FAIL:-}" && ! -f "$S/download-failed" ]] && { mkdir -p "$output"; touch "$S/download-failed"; fail "connection reset while downloading $c"; }
+        mkdir -p "$output"; cp "$d/snaps/$id" "$output/snapshot.bin"; echo "{\"canister\":\"$c\"}" >"$output/metadata.json" ;;
+      upload)
+        [[ -f "$input/snapshot.bin" ]] || fail "no snapshot files in $input"
+        id="$(printf '%016x' "$(now)")"; cp "$input/snapshot.bin" "$d/snaps/$id"; echo "$id" ;;
+      *) fail "fake icp: snapshot $sub" ;;
+    esac ;;
+  "canister create")
+    # Detached drill canister: new id, controllers recorded.
+    id="drill-$(now)"; ensure "$id"; printf '%s\n' "${controllers[@]}" >"$(dir "$id")/controllers"; echo "$id" ;;
+  "canister delete")
+    c="${pos[2]}"; running "$c" && fail "stop $c before deleting it"; rm -rf "$(dir "$c")"; echo "deleted $c" >>"$S/deleted" ;;
+  *) fail "fake icp: unsupported: ${pos[*]}" ;;
+esac

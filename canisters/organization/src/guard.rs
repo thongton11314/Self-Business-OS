@@ -31,6 +31,9 @@ pub enum Access {
     /// no sign-in) or someone downloading through a share link (#80, signed in).
     /// The 256-bit code is the credential.
     LinkHolder,
+    /// Anyone, signed in or not, opening a client's invoice link: an update, so
+    /// each view is recorded (#212). The 256-bit code is the credential.
+    InvoiceLink,
     /// Only this organization's files canister (inter-canister calls; #79).
     FilesCanister,
     /// Like `Guarded`, but the cost filter also lets through someone whose access
@@ -123,6 +126,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("add_comment", Access::Guarded),
     ("set_freeze", Access::Guarded),
     ("freeze_by_controller", Access::Controller),
+    ("metrics", Access::Guarded),
+    ("invariants", Access::Controller),
     ("retention", Access::Guarded),
     ("set_retention", Access::Guarded),
     ("session_lengths", Access::Guarded),
@@ -170,6 +175,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("change_setup_step", Access::Guarded),
     ("list_accounts", Access::Guarded),
     ("create_account", Access::Guarded),
+    ("set_bank_ledger_account", Access::Guarded),
     ("archive_account", Access::Guarded),
     ("restore_account", Access::Guarded),
     ("create_journal", Access::Guarded),
@@ -201,6 +207,9 @@ pub const METHODS: &[(&str, Access)] = &[
     ("send_invoice_reminder", Access::Guarded),
     ("invoice_aging", Access::Guarded),
     ("view_shared_invoice", Access::LinkHolder),
+    ("open_shared_invoice", Access::InvoiceLink),
+    ("replace_invoice_link", Access::Guarded),
+    ("revoke_invoice_link", Access::Guarded),
     ("attach_file", Access::Guarded),
     ("detach_file", Access::Guarded),
     ("list_attachments", Access::Guarded),
@@ -267,6 +276,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("undo_bank_line", Access::Guarded),
     ("list_bank_rules", Access::Guarded),
     ("save_bank_rule", Access::Guarded),
+    ("approve_bank_rule", Access::Guarded),
+    ("cancel_bank_ledger_change", Access::Guarded),
     ("bank_reconciliation", Access::Guarded),
     ("prepare_bank_reconciliation", Access::Guarded),
     ("sign_off_bank_reconciliation", Access::Guarded),
@@ -286,6 +297,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("add_petty_cash_purchase", Access::Guarded),
     ("top_up_petty_cash", Access::Guarded),
     ("count_petty_cash", Access::Guarded),
+    ("review_petty_cash_count", Access::Guarded),
     ("list_customers", Access::Guarded),
     ("get_customer", Access::Guarded),
     ("open_customer_contact", Access::Guarded),
@@ -323,6 +335,8 @@ pub fn access_of(method: &str) -> Option<Access> {
 pub fn ctx() -> Ctx {
     #[cfg(target_arch = "wasm32")]
     {
+        // icp-cli may set the frontend's id after install: read it on every call (#193).
+        bos_core::invitations::set_app_origins(app_origins());
         Ctx {
             actor: ic_cdk::api::msg_caller().to_text(),
             now_ns: ic_cdk::api::time(),
@@ -360,7 +374,6 @@ pub const RUNS_WHILE_FROZEN: &[&str] = &[
     "redeem_file_ticket",
     "download_shared_file",
     "cpa_package",
-    "test_integration",
     "list_square_locations",
     "open_customer_contact",
     "find_customers_by_contact",
@@ -408,14 +421,18 @@ pub fn update<R>(
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
     refuse_if_frozen(method)?;
-    db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
+    let r = db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
         Ok(r) => Ok(r),
         Err(e @ bos_core::CoreError::Denied(_)) => {
             access::audit_denied(c, &ctx, method, node);
             Err(e.into())
         }
         Err(e) => Err(e.into()),
-    })
+    });
+    if is_update_call() {
+        crate::stats::record(method, r.is_ok(), crate::stats::instructions());
+    }
+    r
 }
 
 /// A guarded read. Queries can't store anything, so denied reads are refused but
@@ -455,6 +472,18 @@ pub fn public<R>(method: &str, f: impl FnOnce() -> R) -> R {
 pub fn link_holder<R>(method: &str, f: impl FnOnce(&Connection) -> CoreResult<R>) -> ApiResult<R> {
     debug_assert_eq!(access_of(method), Some(Access::LinkHolder), "{method}");
     db::with_conn(|c| f(c).map_err(Into::into))
+}
+
+/// Opening a client's invoice link (#212): anyone, signed in or not, one
+/// transaction, so the view is recorded with the read.
+pub fn invoice_link<R>(
+    method: &str,
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::InvoiceLink), "{method}");
+    let ctx = ctx();
+    refuse_if_frozen(method)?;
+    db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
 /// A change for whoever holds a private link, signed in (any Internet Identity,
@@ -521,7 +550,10 @@ pub fn controller<R>(
             "{method} is for canister controllers"
         )));
     }
-    refuse_if_frozen(method)?;
+    // A controller read (a query) is never refused for the freeze.
+    if is_update_call() {
+        refuse_if_frozen(method)?;
+    }
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
@@ -536,6 +568,28 @@ pub fn files_canister() -> Option<String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         None
+    }
+}
+
+/// This install's own app addresses, from the frontend canister's id that
+/// icp-cli sets on every canister it deploys (#193). Emailed links may point only
+/// here. Empty when no frontend is known (a local replica).
+pub fn app_origins() -> Vec<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = "PUBLIC_CANISTER_ID:frontend";
+        if ic_cdk::api::env_var_name_exists(name) {
+            let id = ic_cdk::api::env_var_value(name);
+            return vec![
+                format!("https://{id}.icp0.io"),
+                format!("https://{id}.ic0.app"),
+            ];
+        }
+        Vec::new()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Vec::new()
     }
 }
 
@@ -561,6 +615,8 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         Some(Access::Public) => true,
         // Link holders sign in for downloads (#80); queries never get here.
         Some(Access::LinkHolder) => caller != access::ANONYMOUS,
+        // The client has no account; the core reads a wrong code like a missing one.
+        Some(Access::InvoiceLink) => true,
         Some(Access::Controller) => caller_is_controller,
         // Only while there is an invite to redeem.
         // Owner invite: only while one can be redeemed. Staff invites: once any

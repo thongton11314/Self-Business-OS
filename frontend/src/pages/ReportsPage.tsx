@@ -98,6 +98,7 @@ export function ReportsPage() {
     code: "",
     name: drill!.label,
     archived: false,
+    bank: false,
     account_type: AccountTypeKey.Asset,
   }));
 

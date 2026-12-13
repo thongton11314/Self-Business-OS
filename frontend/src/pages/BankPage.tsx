@@ -59,6 +59,8 @@ export type BankActions = {
   saveAccount: (a: SaveBankAccount) => Promise<unknown>;
   archiveAccount: (id: bigint, archived: boolean) => Promise<unknown>;
   saveMapping: (id: bigint, m: BankMappingView) => Promise<unknown>;
+  /** Cancels a waiting change of books account (#211). */
+  cancelLedgerChange?: (id: bigint) => Promise<unknown>;
   /** Sends a whole file: starts (or resumes) the import, then each missing batch. */
   importFile: (accountId: bigint, fileName: string, digest: Uint8Array, rows: BankImportRow[], onProgress: (p: BankImportProgress) => void) => Promise<BankImportProgress>;
 };
@@ -109,6 +111,7 @@ export function BankPage() {
     saveAccount: (a) => m.mutateAsync(async () => ok(await api!.save_bank_account(a))),
     archiveAccount: (id, a) => m.mutateAsync(async () => ok(await api!.archive_bank_account(id, a))),
     saveMapping: (id, map) => m.mutateAsync(async () => ok(await api!.save_bank_mapping(id, map))),
+    cancelLedgerChange: (id) => m.mutateAsync(async () => ok(await api!.cancel_bank_ledger_change(id))),
     importFile: async (accountId, fileName, digest, rows, onProgress) => {
       const batches = bankBatches(rows);
       let p = ok(await api!.start_bank_import({ bank_account_id: accountId, file_name: fileName, file_digest: digest, total_batches: batches.length }));
@@ -142,6 +145,7 @@ export function BankPage() {
     exclude: (id) => m.mutateAsync(async () => ok(await api!.exclude_bank_line(id))),
     undo: (id) => m.mutateAsync(async () => ok(await api!.undo_bank_line(id))),
     saveRule: (r) => m.mutateAsync(async () => ok(await api!.save_bank_rule(r))),
+    approveRule: (id) => m.mutateAsync(async () => ok(await api!.approve_bank_rule(id))),
   };
   const reconcileActions: ReconcileActions = {
     load: async (id, month) => ok(await api!.bank_reconciliation(id, month)),
@@ -372,6 +376,10 @@ const today = () => new Date().toISOString().slice(0, 10);
 function Accounts(p: { company: bigint; accounts: BankAccountView[]; ledgerAccounts: AccountView[]; units: NodeView[]; canOperate: boolean; actions: BankActions }) {
   const [adding, setAdding] = useState(false);
   const unitName = (id: bigint) => p.units.find((u) => u.id === id)?.name ?? "Archived place";
+  const ledgerName = (id: bigint) => {
+    const l = p.ledgerAccounts.find((x) => x.id === id);
+    return l ? `${l.code} ${l.name}` : "another account";
+  };
   return (
     <section aria-label="Bank accounts">
       <div className="flex items-start justify-between gap-3">
@@ -393,6 +401,16 @@ function Accounts(p: { company: bigint; accounts: BankAccountView[]; ledgerAccou
                 {a.last4 && <span className="ml-1">··{a.last4}</span>}
                 <span className="ml-2 text-slate-500">{[a.institution, KIND_LABEL[a.kind], unit ? unitName(unit.unit_id) : ""].filter(Boolean).join(" · ")}</span>
                 {a.archived && <span className="ml-2 text-xs">Archived</span>}
+                {a.pending_ledger_account_id !== undefined && a.pending_from_ns !== undefined && (
+                  <span className="ml-2 text-amber-700 dark:text-amber-400">
+                    Posts to {ledgerName(a.pending_ledger_account_id)} from {new Date(Number(a.pending_from_ns / 1_000_000n)).toLocaleString()} (the owner was emailed)
+                    {p.canOperate && p.actions.cancelLedgerChange && (
+                      <button type="button" className={`${button} ml-2`} onClick={() => p.actions.cancelLedgerChange!(a.id)}>
+                        Cancel change
+                      </button>
+                    )}
+                  </span>
+                )}
               </span>
               {p.canOperate && (
                 <button type="button" className={button} aria-label={`${a.archived ? "Restore" : "Archive"} ${a.name}`} onClick={() => p.actions.archiveAccount(a.id, !a.archived)}>
@@ -409,7 +427,8 @@ function Accounts(p: { company: bigint; accounts: BankAccountView[]; ledgerAccou
 }
 
 function AccountForm(p: { company: bigint; ledgerAccounts: AccountView[]; units: NodeView[]; onSave: BankActions["saveAccount"]; done: () => void }) {
-  const choices = p.ledgerAccounts.filter((a) => !a.archived && (a.account_type === AccountTypeKey.Asset || a.account_type === AccountTypeKey.Liability));
+  // Only accounts marked as bank or card accounts (#211): the owner marks them in Books.
+  const choices = p.ledgerAccounts.filter((a) => !a.archived && a.bank && (a.account_type === AccountTypeKey.Asset || a.account_type === AccountTypeKey.Liability));
   const [name, setName] = useState("");
   const [institution, setInstitution] = useState("");
   const [last4, setLast4] = useState("");

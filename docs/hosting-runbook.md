@@ -29,7 +29,7 @@ PR ──CI (Rust, Frontend, Security)──► merge to main ──► Deploy s
                      │
                      ▼
    Owner runs scripts/deploy-production.sh vX.Y.Z on their own computer
-   (rebuilds, compares hashes, snapshots, upgrades, smoke-tests)
+   (rebuilds, compares hashes, freezes, snapshots, upgrades, verifies, smoke-tests, unfreezes)
 ```
 
 ### Notifications (email)
@@ -169,15 +169,31 @@ Once those files are on `main`, staging deploys automatically, at most once an h
    git checkout main && git pull
    scripts/deploy-production.sh v0.2.0 owner
    ```
-   The script checks that the release is published, rebuilds it in the pinned Docker image, and stops if any hash differs from what CI built. It then snapshots every canister, upgrades them (it never reinstalls, so data is kept), checks the on-chain module hashes, and runs the smoke test. Each canister pauses for a few seconds while it is snapshotted.
+   What it does (#35):
+   1. Checks that the tag is on `main` and the release is published, rebuilds it in the pinned Docker image, and stops if any hash differs from what CI built. It builds the frontend and refuses a bundle that contains the test sign-in (#51), and refuses to run with a `frontend/.env*` file present (security review #48).
+   2. Turns on the read-only freeze (writes refused with a read-only message, timer jobs paused), stops the directory, organization and files canisters, and snapshots every canister. The frontend keeps running and shows "Business OS is being updated" while the backends are stopped.
+   3. Upgrades (it never reinstalls, so data is kept) and checks the on-chain module hashes. **Any mismatch stops the script with an error and asks whether to roll back now.**
+   4. Starts the backends still frozen, runs the smoke test, then lifts the freeze.
+
+   The app is read-only for the few minutes this takes. If the app was already frozen for an incident, run it with `KEEP_FROZEN=1` so it stays frozen afterwards.
+
+**Snapshots kept.** Each snapshot is named by the release it was taken before, in a log on your computer: `~/.business-os/production-snapshots.tsv` (tag, canister, snapshot id, time, kept or deleted). Directory, organization and frontend keep the last 3, so after two bad deploys in a row the snapshot from before the first is still there (ICP allows 10 per canister). The files canister keeps one only through its own upgrade and deletes it once the hashes and smoke test pass, because receipts make it large. The script only ever deletes snapshots that this log recorded; if a canister reaches ICP's limit of 10 with others, it stops and says which to delete.
+
+**If it is interrupted** (network error, laptop closed), run the same command again. A re-run of the same tag reuses the snapshots it already took, so they still hold the state from before the release, and carries on from the upgrade.
+
+**If a canister won't stop**, the script starts the others again, lifts the freeze and exits without upgrading anything. Try again in a few minutes.
+
+**Dry run on staging** (test plan for #35, with your own identity): `BOS_ENV=staging scripts/deploy-production.sh v0.2.0 owner`, then `BOS_ENV=staging scripts/rollback-production.sh v0.2.0 owner`. The staging log is `~/.business-os/staging-snapshots.tsv`. The next CI deploy to staging puts `main` back. The deploy and rollback logic is also tested in CI against a fake icp-cli (`scripts/test-production-scripts.sh`): hash mismatch, two bad deploys, pruning, a canister that won't stop, an interrupted re-run.
 
 ### Roll back
 
 ```bash
-scripts/rollback-production.sh owner
+scripts/rollback-production.sh v0.3.0 owner
 ```
 
-This restores every production canister to the snapshot taken just before the last deploy. Anything written since then is lost, so use it for a broken release, not for undoing a single mistake.
+This restores production to the snapshots taken just before `v0.3.0` was deployed: directory, organization and frontend (and files, if its upgrade snapshot still exists, which is only when that deploy did not finish). It checks that every one of those snapshots still exists before it changes anything, so it restores all of them or none. The snapshots come back frozen, so nothing is written until the smoke test passes and the freeze is lifted. Anything written since that deploy is lost, so use it for a broken release, not for undoing a single mistake.
+
+After a finished deploy the files canister keeps its data and code on rollback: its interface stays backward compatible, and receipts uploaded since are simply no longer referenced.
 
 ### Check health and cycles
 
@@ -189,9 +205,25 @@ icp canister top-up <canister> --amount 1t -e production --identity owner
 
 Admin, Operations shows the organization canister's cycles, burn per day (from one sample a day, ignoring top-ups), days left, database, stable memory and heap, with alerts at 90 and 30 days (#73). The files and directory canisters are still checked with the commands above.
 
+The organization canister also answers two health queries (#42). Both return aggregates only: no names, contact details or outside services' error text.
+
+- `metrics` (the owner, admins and controllers) returns:
+  - cycles and memory;
+  - update calls by method since the last upgrade (calls, errors, total and largest instruction count; kept in memory, so they start again at each upgrade, and queries aren't counted because a query can't change state);
+  - every table's row count, and whether each company's posted journals balance;
+  - each outside feed's last run and whether it has an error;
+  - the email queue;
+  - denied calls in the last 24 hours.
+- `invariants` (controllers only, also while frozen) returns whether the books balance, the companies that don't, every table's row count and the schema version. The smoke test compares it before and after a deploy.
+
+```bash
+icp canister call organization metrics '()' -e production --identity owner
+icp canister call organization invariants '()' -e production --identity owner
+```
+
 ### Freeze the app (incident response, step 1)
 
-The owner freezes from Admin, Operations: every change is refused with a read-only message, reads keep working, and timer jobs (emails, Square reads, reminders, the digest) pause until the freeze is lifted. If the owner's sign-in may be the problem, a controller can do the same:
+The owner freezes from Admin, Operations: every change is refused with a read-only message, reads keep working, and timer jobs (emails, Square reads, bank feeds, reminders, the digest) pause until the freeze is lifted; connection tests and new uploads are refused too (#196). If the owner's sign-in may be the problem, a controller can do the same:
 
 ```bash
 icp canister call organization freeze_by_controller '(true, opt "incident")' -e production --identity owner
@@ -204,13 +236,44 @@ Both are audited (`ops.freeze`, `ops.unfreeze`).
 
 Exports are encrypted to the owner's [age](https://age-encryption.org) public key. Once, on the owner's computer: `age-keygen -o business-os-export-key.txt` prints the public key (`age1...`); paste it into Admin, Operations, Backups, and keep the key file offline with the backup identity. Admin, Operations, Download encrypted export saves `business-os-YYYY-MM-DD.db.age`; open it with `age -d -i business-os-export-key.txt business-os-YYYY-MM-DD.db.age > business-os.db` (a SQLite file). The canister copies the database once per export and seals it 1 MiB at a time as the browser downloads, so the plaintext never leaves ICP; the run's key is dropped when the download ends or after 24 hours. Exports keep working while the app is frozen. Very large databases (over a few GB) will need a stepwise copy; that is not needed yet.
 
+### Weekly offsite backup (Owner, #34)
+
+Decision [0017](decisions/0017-pre-production-review-answers.md) #3: ICP snapshots sit on the same subnet and a controller can delete them, so once a week you keep a copy off ICP. On your computer:
+
+```bash
+BACKUP_AGE_RECIPIENT=age1...  BACKUP_OFFSITE_DIR=~/path/to/cloud-drive/business-os \
+  scripts/backup-snapshots.sh owner
+```
+
+- It freezes the app (read-only for a minute or two), records each backend's `health()`, stops, snapshots and restarts each canister in turn, lifts the freeze, then downloads every snapshot to `~/business-os-backups/production/<date>/` with a `SHA256SUMS` manifest. The backup snapshots are then deleted from ICP, so release snapshots keep their slots.
+- Interrupted? Run the same command again: it reuses the snapshots and resumes the download.
+- With `BACKUP_AGE_RECIPIENT` (the same `age1...` public key as the export) and `BACKUP_OFFSITE_DIR` (your cloud drive folder) it also writes `business-os-production-<date>.tar.age` there. The drive only ever holds encrypted files; the private key stays offline with the backup identity. Without them the copy stays on your computer only.
+- Check a backup any time: `cd ~/business-os-backups/production/<date> && sha256sum -c SHA256SUMS`.
+- The nightly encrypted export runs through a controller-only export method and a script on your computer ([0029](decisions/0029-release-gate-and-nightly-export.md) #3, #227, after #194). Until then, Admin, Operations, Download encrypted export does it by hand.
+
+### Restore drill, every quarter (Owner, #34)
+
+Decision 0017 #4: drills never use staging, which the CI key controls. Each drill restores a backup into a new canister that only you and the offline backup key control, checks it, and deletes it (about 1T cycles, ~$1.35; most of it comes back on delete).
+
+```bash
+scripts/restore-drill.sh ~/business-os-backups/production/<date> <backup-principal> owner
+```
+
+It checks the manifest, creates the drill canister on the confidential subnet with exactly those two controllers, uploads and loads the organization snapshot, starts it, and compares its `health()` (name, version, schema version, audit event count) with what production reported when the backup was taken. On success it deletes the drill canister; on failure it leaves it and prints the delete command. Add a line to the log below. The trial-balance check joins when #42 adds a controller invariant check. Needs the backup key from #33.
+
+**Checklist each quarter:** run the weekly backup, run the drill on it, open the latest `.tar.age` from the cloud drive with your private key (`age -d -i business-os-export-key.txt <file> | tar -t`), and log the result.
+
+| Date | Backup | Result | Notes |
+|---|---|---|---|
+| | | | First drill: on staging data before go-live (`BOS_ENV=staging scripts/backup-snapshots.sh owner`, then the drill), then once on production after go-live |
+
 ### Staging budget
 
 `scripts/staging-budget-guard.sh` runs before every staging deploy. It compares this month's cycle use across the staging canisters with `STAGING_MONTHLY_CYCLES_CAP` and skips the deploy once the cap is reached. Each run's summary shows what's been spent. A rise since the last deploy counts as a top-up and moves the month's baseline up, so topping up never hides earlier spend (#155). The CI key can't top up canisters or create new ones, so staging can never spend more than you loaded into it.
 
 ### Staging deploys: at most once an hour
 
-Decision [0024](decisions/0024-staging-deploys-at-most-hourly.md). When CI passes on `main` and the last deploy was over an hour ago, staging deploys at once; otherwise a catch-up run every 2 hours deploys the newest passing `main`. To deploy right now: Actions, **Deploy staging**, **Run workflow**. Each deploy reuses the build image CI cached.
+Decision [0024](decisions/0024-staging-deploys-at-most-hourly.md). When CI passes on `main` and the last deploy was over an hour ago, staging deploys at once; otherwise a catch-up run every 2 hours deploys the newest passing `main`. To deploy right now: Actions, **Deploy staging**, **Run workflow**. Each deploy reuses the build image CI cached. After it, the **Smoke test staging** job opens the live app in a phone and a desktop browser (sign-in screen and accessibility scan, nobody signs in) and fails the run if it breaks (#188). Run it yourself with `STAGING_URL=https://<frontend-id>.icp0.io npm run e2e:staging` in `frontend/`.
 
 ### Cycles monitoring
 
@@ -287,6 +350,7 @@ Owner settings to keep on (Settings → ...):
 - **Actions → General → Fork pull request workflows**: "Require approval for all external contributors".
 - **Code security**: Secret scanning and Push protection on (free for public repos).
 - **Environments → production**: add yourself as a Required reviewer (free on public repos), so a production deploy also needs your click in GitHub.
+- **Rules → Rulesets → New tag ruleset** for `v*`: restrict creations, updates and deletions to you (bypass list), so only you can create release tags (security review #48, decision 0028). The deploy script also refuses a tag that isn't on `main`.
 
 ## Reproducible builds
 

@@ -104,6 +104,14 @@ fn names_come_from_people_and_customers() {
             [],
         )
         .unwrap();
+    // Names are hidden for people the asker can see: give Thu a job.
+    s.conn
+        .execute(
+            "INSERT INTO job (person_id, company_id, location_id, start_date, pay_type, updated_by, updated_at_ns)
+             VALUES (last_insert_rowid(), ?1, ?2, '2026-01-01', 'hourly', 'test', 0)",
+            (s.company_a, s.location_1),
+        )
+        .unwrap();
     s.conn
         .execute(
             "INSERT INTO customer (first_name, last_name, created_at_ns, updated_at_ns)
@@ -111,7 +119,7 @@ fn names_come_from_people_and_customers() {
             [],
         )
         .unwrap();
-    let mut r = Redactor::new(&s.conn).unwrap();
+    let mut r = Redactor::new(&s.conn, &at(OWNER)).unwrap();
     let out = r.text("Compare Thu Tran, Tran Thi Thu and zoe park");
     assert_eq!(r.map.len(), 3, "{out}");
     for (t, v) in &r.map {
@@ -135,6 +143,7 @@ fn nothing_is_sent_until_the_key_and_a_spend_limit_are_set() {
             key,
             today,
             roles,
+            ..
         } => {
             assert_eq!(model, DEFAULT_MODEL);
             assert_eq!(key, KEY);
@@ -571,4 +580,108 @@ fn receipts_are_read_into_checked_fields() {
     );
     assert_eq!(base64(b"hello!?"), "aGVsbG8hPw==");
     assert_eq!(base64(b"ab"), "YWI=");
+}
+
+#[test]
+fn only_names_the_asker_may_read_are_hidden() {
+    let s = sample();
+    s.conn
+        .execute(
+            "INSERT INTO customer (first_name, last_name, created_at_ns, updated_at_ns)
+             VALUES ('Zoe', 'Park', 0, 0)",
+            [],
+        )
+        .unwrap();
+    let q = "How much did zoe park spend?";
+    let mut owner = Redactor::new(&s.conn, &at(OWNER)).unwrap();
+    assert!(!owner.text(q).contains("zoe park"));
+    // Staff can't read customers: the name goes through as typed, so the reply
+    // doesn't show that Ask knew the name.
+    let mut staff = Redactor::new(&s.conn, &at(STAFF)).unwrap();
+    assert_eq!(staff.text(q), q);
+    assert!(staff.map.is_empty());
+    // The pattern pass still runs for everyone.
+    assert!(!staff
+        .text("mail zoe@example.com")
+        .contains("zoe@example.com"));
+}
+
+#[test]
+fn many_questions_at_once_stay_under_the_monthly_cap() {
+    let s = connected();
+    with_cap(&s, 1_000); // $10
+    let model = DEFAULT_MODEL;
+    let worst = worst_call_micros(model, 300_000);
+    let mut slots = Vec::new();
+    for who in [OWNER, ADMIN, MANAGER, STAFF] {
+        for _ in 0..MAX_IN_FLIGHT {
+            match begin(&s.conn, &at(who)).unwrap() {
+                Begin::Ready { slot, .. } => slots.push((who, slot)),
+                Begin::Paused(m) => panic!("{m}"),
+            }
+        }
+        assert!(paused(begin(&s.conn, &at(who)).unwrap()).contains("still being answered"));
+    }
+    // Every question asks for a big call at once: only as many as fit are let through.
+    let let_through: Vec<_> = slots
+        .iter()
+        .filter(|(who, slot)| {
+            hold_call(&s.conn, &at(who), *slot, model, 300_000)
+                .unwrap()
+                .is_none()
+        })
+        .collect();
+    assert_eq!(let_through.len() as i64, 1_000 * 10_000 / worst);
+    assert!(let_through.len() < slots.len(), "some had to wait");
+    assert!(let_through.len() as i64 * worst <= 1_000 * 10_000);
+    // A finished call frees what it held beyond its real cost.
+    let (who, slot) = *let_through[0];
+    record_call(
+        &s.conn,
+        &at(who),
+        model,
+        &Usage {
+            input_tokens: 1_000,
+            output_tokens: 100,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    settle_call(slot);
+    let (who2, slot2) = slots
+        .iter()
+        .find(|(_, x)| !let_through.iter().any(|(_, y)| y == x))
+        .unwrap();
+    assert!(hold_call(&s.conn, &at(who2), *slot2, model, 300_000)
+        .unwrap()
+        .is_none());
+    // A finished question frees its place.
+    finish_question(slot);
+    assert!(matches!(
+        begin(&s.conn, &at(who)).unwrap(),
+        Begin::Ready { .. }
+    ));
+}
+
+#[test]
+fn a_hold_left_by_a_failed_call_expires() {
+    let s = connected();
+    with_cap(&s, 1_000);
+    for _ in 0..MAX_IN_FLIGHT {
+        let Begin::Ready { slot, .. } = begin(&s.conn, &at(OWNER)).unwrap() else {
+            panic!()
+        };
+        assert!(hold_call(&s.conn, &at(OWNER), slot, DEFAULT_MODEL, 1_000)
+            .unwrap()
+            .is_none());
+    }
+    assert!(paused(begin(&s.conn, &at(OWNER)).unwrap()).contains("still being answered"));
+    let later = Ctx {
+        actor: OWNER.into(),
+        now_ns: now() + HOLD_EXPIRY_NS,
+    };
+    assert!(matches!(
+        begin(&s.conn, &later).unwrap(),
+        Begin::Ready { .. }
+    ));
 }

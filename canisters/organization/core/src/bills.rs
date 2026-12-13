@@ -390,6 +390,23 @@ fn load(conn: &Connection, id: i64) -> CoreResult<Bill> {
     Ok(b)
 }
 
+/// Notes that `who` entered, changed or submitted bill `id` (#190).
+fn hand(conn: &Connection, id: i64, who: &str) -> CoreResult<()> {
+    conn.prepare_cached("INSERT OR IGNORE INTO bill_hand (bill_id, principal) VALUES (?1, ?2)")?
+        .execute(rusqlite::params![id, who])?;
+    Ok(())
+}
+
+/// Whether `who` entered, changed or submitted the bill, so may not approve it.
+fn had_a_hand(conn: &Connection, id: i64, created_by: &str, who: &str) -> CoreResult<bool> {
+    if created_by == who {
+        return Ok(true);
+    }
+    Ok(conn
+        .prepare_cached("SELECT 1 FROM bill_hand WHERE bill_id = ?1 AND principal = ?2")?
+        .exists(rusqlite::params![id, who])?)
+}
+
 fn write(
     conn: &Connection,
     ctx: &Ctx,
@@ -482,9 +499,12 @@ fn write(
                     ctx.now_ns as i64
                 ],
             )?;
-            conn.last_insert_rowid()
+            let id = conn.last_insert_rowid();
+            hand(conn, id, &ctx.actor)?;
+            id
         }
         Some(id) => {
+            hand(conn, id, &ctx.actor)?;
             conn.execute(
                 "UPDATE bill SET vendor_id = ?1, kind = ?2, vendor_ref = ?3, bill_date = ?4,
                      due_date = ?5, unit_id = ?6, memo = ?7, file_id = ?8, total_cents = ?9,
@@ -620,6 +640,7 @@ pub fn submit(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     if before.status != Status::Draft {
         return Err(CoreError::Invalid("only a draft is submitted".into()));
     }
+    hand(conn, id, &ctx.actor)?;
     conn.execute(
         "UPDATE bill SET status = 'submitted', updated_at_ns = ?1 WHERE id = ?2",
         rusqlite::params![ctx.now_ns as i64, id],
@@ -739,9 +760,9 @@ fn post_journal(conn: &Connection, ctx: &Ctx, b: &Bill) -> CoreResult<i64> {
 pub fn approve(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<i64> {
     let before = load(conn, id)?;
     let limit = approval_limit(conn, ctx, before.legal_entity_id, before.unit_id)?;
-    if before.created_by == ctx.actor {
+    if had_a_hand(conn, id, &before.created_by, &ctx.actor)? {
         return Err(CoreError::Denied(
-            "a bill is approved by someone other than who entered it".into(),
+            "a bill is approved by someone other than who entered, changed or submitted it".into(),
         ));
     }
     if before.status != Status::Submitted {
@@ -898,7 +919,7 @@ pub fn list(
         let limit = approval_limit(conn, ctx, entity, b.unit_id);
         if waiting_for_me {
             let fits = matches!(limit, Ok(l) if l.is_none_or(|l| b.total_cents <= l));
-            if fits && b.created_by != ctx.actor {
+            if fits && !had_a_hand(conn, b.id, &b.created_by, &ctx.actor)? {
                 out.push(b);
             }
         } else if reader || limit.is_ok() {
@@ -1069,6 +1090,40 @@ mod tests {
         record_payment(&s.conn, &at(ACCOUNTANT), id, "2026-12-06", 25_000, bank).unwrap();
         assert_eq!(load(&s.conn, id).unwrap().status, Status::Paid);
         assert_eq!(balance(&s, account(&s, PAYABLE), s.location_1), 0);
+    }
+
+    #[test]
+    fn whoever_changed_or_submitted_a_bill_cannot_approve_it() {
+        let s = sample();
+        let v = vendor(&s);
+        let other = "accountant-2-principal";
+        crate::fixture::give(
+            &s.conn,
+            crate::fixture::ADMIN,
+            other,
+            crate::access::Role::Accountant,
+            s.company_a,
+            crate::access::Mode::Operate,
+        );
+        let b = create(&s.conn, &at(ACCOUNTANT), &bill(&s, v, 4_000, "INV-9")).unwrap();
+        // Someone else rewrites the draft and sends it for approval (#190).
+        update(&s.conn, &at(other), b.id, &bill(&s, v, 249_900, "INV-9")).unwrap();
+        submit(&s.conn, &at(other), b.id).unwrap();
+        assert!(matches!(
+            approve(&s.conn, &at(other), b.id),
+            Err(CoreError::Denied(_))
+        ));
+        assert!(list(&s.conn, &at(other), s.company_a, true)
+            .unwrap()
+            .is_empty());
+        // Nor the person who entered it; a third person within their limit can.
+        assert!(approve(&s.conn, &at(ACCOUNTANT), b.id).is_err());
+        approve(&s.conn, &at(OWNER), b.id).unwrap();
+        // Submitting someone else's draft counts too.
+        let c = create(&s.conn, &at(ACCOUNTANT), &bill(&s, v, 4_000, "INV-10")).unwrap();
+        submit(&s.conn, &at(other), c.id).unwrap();
+        assert!(approve(&s.conn, &at(other), c.id).is_err());
+        approve(&s.conn, &at(MANAGER), c.id).unwrap();
     }
 
     #[test]

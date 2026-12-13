@@ -7,6 +7,8 @@ use serde::Deserialize;
 
 pub mod api;
 pub mod bank_sync;
+pub mod metrics_api;
+mod stats;
 
 pub mod assistant_api;
 #[cfg(feature = "bench")]
@@ -137,6 +139,8 @@ fn init() {
     db::configure();
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
     db::migrate(now_ns());
+    stats::mark_started(now_ns());
+    bos_core::invitations::set_app_origins(guard::app_origins());
     probe::arm();
     pos_sync::arm();
     home_api::arm();
@@ -151,6 +155,8 @@ fn post_upgrade() {
     db::configure();
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
     db::migrate(now_ns());
+    stats::mark_started(now_ns());
+    bos_core::invitations::set_app_origins(guard::app_origins());
     probe::arm();
     pos_sync::arm();
     home_api::arm();
@@ -741,6 +747,10 @@ fn redeem_file_ticket(
     user: Principal,
     purpose: FilePurpose,
 ) -> ApiResult<FileGrant> {
+    if matches!(purpose, FilePurpose::Upload) {
+        // No new uploads while frozen; downloads go on (#196).
+        guard::refuse_if_frozen("redeem_file_ticket_upload")?;
+    }
     guard::files("redeem_file_ticket", |c, ctx| {
         bos_core::files::redeem(c, ctx, &ticket, &user.to_text(), purpose.into()).map(Into::into)
     })
@@ -1183,6 +1193,30 @@ fn set_freeze(on: bool, reason: Option<String>) -> ApiResult<FreezeView> {
     r
 }
 
+/// The canister's health numbers: cycles, memory, update calls by method,
+/// table sizes, balanced books, feeds and email. Owner, admins and controllers;
+/// aggregates only (#42).
+#[ic_cdk::query]
+fn metrics() -> ApiResult<MetricsView> {
+    #[cfg(target_arch = "wasm32")]
+    let controller = ic_cdk::api::is_controller(&ic_cdk::api::msg_caller());
+    #[cfg(not(target_arch = "wasm32"))]
+    let controller = false;
+    guard::query("metrics", |c, ctx| {
+        let runtime = metrics_api::runtime(c);
+        bos_core::metrics::metrics(c, ctx, controller, runtime).map(Into::into)
+    })
+}
+
+/// What the smoke test checks after a deploy: every company's books balance,
+/// and the table sizes to compare with the counts taken before it (#42).
+#[ic_cdk::query]
+fn invariants() -> ApiResult<InvariantsView> {
+    guard::controller("invariants", |c, _| {
+        bos_core::metrics::invariants(c).map(Into::into)
+    })
+}
+
 /// The same switch with the controller key (incident response, step 1).
 #[ic_cdk::update]
 fn freeze_by_controller(on: bool, reason: Option<String>) -> ApiResult<FreezeView> {
@@ -1533,9 +1567,19 @@ fn create_account(input: NewAccount) -> ApiResult<u64> {
                 code: input.code,
                 name: input.name,
                 account_type: input.account_type.into(),
+                bank: input.bank.unwrap_or(false),
             },
         )
         .map(|id| id as u64)
+    })
+}
+
+/// Marks an existing account as a bank or card account, or not. Owner only (#211).
+#[ic_cdk::update]
+fn set_bank_ledger_account(account_id: u64, bank: bool) -> ApiResult<()> {
+    let account = id(account_id)?;
+    guard::update("set_bank_ledger_account", None, |c, ctx| {
+        ledger::set_bank_flag(c, ctx, account, bank)
     })
 }
 
@@ -1929,11 +1973,44 @@ fn invoice_aging(legal_entity_id: u64, today: String) -> ApiResult<Vec<AgingRowV
     })
 }
 
-/// An invoice for the client holding its private link; no sign-in needed.
+/// Replaced by `open_shared_invoice`, which records each view (#212). Kept so
+/// a page loaded before the change gets a clear answer instead of a missing method.
 #[ic_cdk::query]
-fn view_shared_invoice(code: String) -> ApiResult<PublicInvoiceView> {
-    guard::link_holder("view_shared_invoice", |c| {
-        bos_core::invoices::by_link(c, &code).map(Into::into)
+fn view_shared_invoice(_code: String) -> ApiResult<PublicInvoiceView> {
+    guard::link_holder("view_shared_invoice", |_| {
+        Err(bos_core::CoreError::NotFound(
+            "reload this page to open the invoice".into(),
+        ))
+    })
+}
+
+/// An invoice for the client holding its private link; no sign-in needed. An
+/// update, so each view is recorded (time only). A replaced, revoked or expired
+/// link reads like an unknown one (#212).
+#[ic_cdk::update]
+fn open_shared_invoice(code: String) -> ApiResult<PublicInvoiceView> {
+    guard::invoice_link("open_shared_invoice", |c, ctx| {
+        bos_core::invoices::open_by_link(c, ctx, &code).map(Into::into)
+    })
+}
+
+/// A new private link for a sent invoice; the old one stops working. Returns
+/// the new link once.
+#[ic_cdk::update]
+async fn replace_invoice_link(invoice_id: u64, app_origin: String) -> ApiResult<String> {
+    let invoice = id(invoice_id)?;
+    let code = random_code().await?;
+    guard::update("replace_invoice_link", None, |c, ctx| {
+        bos_core::invoices::replace_link(c, ctx, invoice, &code, &app_origin)
+    })
+}
+
+/// Turns off a sent invoice's private link.
+#[ic_cdk::update]
+fn revoke_invoice_link(invoice_id: u64) -> ApiResult<()> {
+    let invoice = id(invoice_id)?;
+    guard::update("revoke_invoice_link", None, |c, ctx| {
+        bos_core::invoices::revoke_link(c, ctx, invoice)
     })
 }
 
@@ -2655,6 +2732,27 @@ fn save_bank_rule(rule: BankRuleView) -> ApiResult<u64> {
     })
 }
 
+/// Approves a bank rule so it also files lines from imported files. Not by
+/// whoever changed it last (#211).
+#[ic_cdk::update]
+fn approve_bank_rule(rule_id: u64) -> ApiResult<()> {
+    let rule = id(rule_id)?;
+    guard::update("approve_bank_rule", None, |c, ctx| {
+        let entity = bos_core::matching::approve_rule(c, ctx, rule)?;
+        bos_core::matching::apply_rules_for_company(c, &bos_core::Ctx::system(ctx.now_ns), entity)?;
+        Ok(())
+    })
+}
+
+/// Cancels a bank account's waiting change of books account (#211).
+#[ic_cdk::update]
+fn cancel_bank_ledger_change(bank_account_id: u64) -> ApiResult<()> {
+    let account = id(bank_account_id)?;
+    guard::update("cancel_bank_ledger_change", None, |c, ctx| {
+        bos_core::bank::cancel_ledger_change(c, ctx, account)
+    })
+}
+
 /// A company's bank feeds and how reads are going (anyone who sees its bank accounts).
 #[ic_cdk::query]
 fn list_bank_feeds(legal_entity_id: u64) -> ApiResult<BankFeedsView> {
@@ -3178,12 +3276,23 @@ fn top_up_petty_cash(input: PettyCashTopUpInput) -> ApiResult<u64> {
     })
 }
 
-/// Records a count; a difference posts to cash over and short.
+/// Records a count; a difference up to $10 posts to cash over and short, more
+/// waits for someone else's review (#199).
 #[ic_cdk::update]
 fn count_petty_cash(fund_id: u64, counted_cents: i64) -> ApiResult<u64> {
     let fund = id(fund_id)?;
     guard::update("count_petty_cash", None, |c, ctx| {
         bos_core::petty_cash::count(c, ctx, fund, counted_cents).map(|i| i as u64)
+    })
+}
+
+/// Accepts a petty cash count that was more than $10 off (`cash.review`, never
+/// one's own count): the difference posts to cash over and short (#199).
+#[ic_cdk::update]
+fn review_petty_cash_count(entry_id: u64) -> ApiResult<()> {
+    let entry = id(entry_id)?;
+    guard::update("review_petty_cash_count", None, |c, ctx| {
+        bos_core::petty_cash::review_count(c, ctx, entry)
     })
 }
 
@@ -3421,6 +3530,9 @@ mod tests {
                 Some(guard::Access::FilesCanister) => {
                     body.contains(&format!("guard::files(\"{name}\""))
                 }
+                Some(guard::Access::InvoiceLink) => {
+                    body.contains(&format!("guard::invoice_link(\"{name}\""))
+                }
                 None => false,
             };
             assert!(wrapped, "{name} does not go through its guard wrapper");
@@ -3456,8 +3568,31 @@ mod tests {
         for m in guard::RUNS_WHILE_FROZEN {
             assert!(guard::access_of(m).is_some(), "{m} is not a method");
         }
+        // Connection tests and new uploads stop too (#196).
+        assert!(guard::refuse_if_frozen("test_integration").is_err());
+        assert!(guard::refuse_if_frozen("redeem_file_ticket_upload").is_err());
         db::with_conn(|c| c.execute("UPDATE ops_freeze SET frozen = 0", []).unwrap());
         assert!(guard::refuse_if_frozen("create_bill").is_ok());
+    }
+
+    /// Every timer job checks the freeze before it works (#196).
+    #[test]
+    fn every_timer_job_pauses_while_frozen() {
+        for (file, src) in [
+            ("bank_sync.rs", include_str!("bank_sync.rs")),
+            ("plaid_sync.rs", include_str!("plaid_sync.rs")),
+            ("pos_sync.rs", include_str!("pos_sync.rs")),
+            ("mailer.rs", include_str!("mailer.rs")),
+            ("digest_api.rs", include_str!("digest_api.rs")),
+            ("home_api.rs", include_str!("home_api.rs")),
+            ("tasks_api.rs", include_str!("tasks_api.rs")),
+            ("probe.rs", include_str!("probe.rs")),
+        ] {
+            assert!(
+                src.contains("crate::frozen()"),
+                "{file} has a timer job that ignores the freeze"
+            );
+        }
     }
 
     #[test]

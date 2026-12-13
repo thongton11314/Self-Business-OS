@@ -11,7 +11,7 @@ use organization::api::*;
 use organization::invoices_api::*;
 use pocket_ic::PocketIc;
 
-const ORIGIN: &str = "https://abcde-aaaaa-aaaaa-aaaaa-cai.icp0.io";
+const ORIGIN: &str = "https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io";
 
 struct Books {
     pic: PocketIc,
@@ -182,22 +182,22 @@ fn send_share_pay_and_credit() {
     let code = sent.link.split('#').nth(1).unwrap().to_string();
 
     // The client opens the link without signing in.
-    let public = call_query::<ApiResult<PublicInvoiceView>>(
+    let public = call_update::<ApiResult<PublicInvoiceView>>(
         &b.pic,
         b.id,
         Principal::anonymous(),
-        "view_shared_invoice",
+        "open_shared_invoice",
         (code.clone(),),
     )
     .unwrap();
     assert_eq!(public.total_cents, 120_000);
     assert_eq!(public.company_name, "Company A");
     let wrong = "0".repeat(64);
-    assert!(call_query::<ApiResult<PublicInvoiceView>>(
+    assert!(call_update::<ApiResult<PublicInvoiceView>>(
         &b.pic,
         b.id,
         Principal::anonymous(),
-        "view_shared_invoice",
+        "open_shared_invoice",
         (wrong,),
     )
     .is_err());
@@ -251,15 +251,33 @@ fn send_share_pay_and_credit() {
     let paid = invoice(&b, accountant(), draft).unwrap();
     assert_eq!(paid.status, InvoiceStatus::Paid);
     assert_eq!(paid.balance_cents, 0);
-    let public = call_query::<ApiResult<PublicInvoiceView>>(
+    let public = call_update::<ApiResult<PublicInvoiceView>>(
         &b.pic,
         b.id,
         Principal::anonymous(),
-        "view_shared_invoice",
-        (code,),
+        "open_shared_invoice",
+        (code.clone(),),
     )
     .unwrap();
     assert!(public.paid);
+    // Each open is recorded on the invoice (#212), and a revoked link reads like an unknown one.
+    assert_eq!(
+        invoice(&b, accountant(), draft)
+            .unwrap()
+            .link_views_ns
+            .len(),
+        2
+    );
+    call_update::<ApiResult<()>>(&b.pic, b.id, accountant(), "revoke_invoice_link", (draft,))
+        .unwrap();
+    assert!(call_update::<ApiResult<PublicInvoiceView>>(
+        &b.pic,
+        b.id,
+        Principal::anonymous(),
+        "open_shared_invoice",
+        (code,),
+    )
+    .is_err());
 }
 
 #[test]

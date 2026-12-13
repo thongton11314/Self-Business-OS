@@ -1,0 +1,72 @@
+import { QueryClient } from "@tanstack/react-query";
+import { STORE_KEY, keepCopy, restoreCopy, wipeCopy } from "./persist";
+
+function client() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.useFakeTimers();
+});
+afterEach(() => vi.useRealTimers());
+
+function saveFrom(qc: QueryClient, who: string, release: string) {
+  const stop = keepCopy(qc, who, release);
+  qc.setQueryData(["home"], { total_cents: 12_345n, photo: new Uint8Array([1, 2, 3]) });
+  qc.setQueryData(["person_sensitive", "7"], { sealed: new Uint8Array([9]) });
+  qc.setQueryData(["sensitive_open", "7"], { tax_id: "secret" });
+  vi.advanceTimersByTime(1_500);
+  stop();
+}
+
+test("a reload shows the last data at once, bigints and bytes intact", () => {
+  saveFrom(client(), "alice", "r1");
+  const fresh = client();
+  expect(restoreCopy(fresh, "alice", "r1")).toBe(true);
+  expect(fresh.getQueryData(["home"])).toEqual({ total_cents: 12_345n, photo: new Uint8Array([1, 2, 3]) });
+});
+
+test("private details and key state are never copied", () => {
+  saveFrom(client(), "alice", "r1");
+  const raw = sessionStorage.getItem(STORE_KEY) ?? "";
+  expect(raw).not.toContain("person_sensitive");
+  expect(raw).not.toContain("sensitive_open");
+  expect(raw).not.toContain("secret");
+});
+
+test("someone else signing in gets nothing and the copy is dropped", () => {
+  saveFrom(client(), "alice", "r1");
+  const fresh = client();
+  expect(restoreCopy(fresh, "bob", "r1")).toBe(false);
+  expect(fresh.getQueryData(["home"])).toBeUndefined();
+  expect(sessionStorage.getItem(STORE_KEY)).toBeNull();
+});
+
+test("a new release does not use the old copy", () => {
+  saveFrom(client(), "alice", "r1");
+  const fresh = client();
+  expect(restoreCopy(fresh, "alice", "r2")).toBe(false);
+  expect(sessionStorage.getItem(STORE_KEY)).toBeNull();
+});
+
+test("sign-out wipes the copy", () => {
+  saveFrom(client(), "alice", "r1");
+  wipeCopy();
+  expect(restoreCopy(client(), "alice", "r1")).toBe(false);
+});
+
+test("full or blocked storage runs without the copy", () => {
+  const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  expect(() => saveFrom(client(), "alice", "r1")).not.toThrow();
+  set.mockRestore();
+  expect(restoreCopy(client(), "alice", "r1")).toBe(false);
+});
+
+test("a damaged copy is dropped", () => {
+  sessionStorage.setItem(STORE_KEY, "{not json");
+  expect(restoreCopy(client(), "alice", "r1")).toBe(false);
+  expect(sessionStorage.getItem(STORE_KEY)).toBeNull();
+});
