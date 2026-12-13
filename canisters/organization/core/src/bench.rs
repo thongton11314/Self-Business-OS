@@ -471,6 +471,7 @@ pub const SCENARIOS: &[(&str, Budget)] = &[
     ("home.owner", Budget::Query),
     ("insights.organization", Budget::Query),
     ("insights.location", Budget::Query),
+    ("tasks.inbox", Budget::Query),
     ("create_journal", Budget::Write),
     ("approve_journal.posts", Budget::Write),
     ("grant_access", Budget::Write),
@@ -517,6 +518,9 @@ pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
             use crate::reports::Scope;
             let scope = Scope::Unit(c.locations[0]);
             crate::insights::insights(conn, &as_actor(OWNER), scope, last_period)?;
+        }
+        "tasks.inbox" => {
+            crate::tasks::inbox(conn, &as_actor(OWNER))?;
         }
         "trial_balance.company.year" => {
             ledger::trial_balance(conn, &acct, c.id, None, last_year_from, last_period)?;

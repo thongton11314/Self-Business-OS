@@ -26,6 +26,7 @@ import { InvitationsPage } from "./pages/InvitationsPage";
 import { JoinPage } from "./pages/JoinPage";
 import { InsightsPage } from "./pages/InsightsPage";
 import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
+import { TasksPage } from "./pages/TasksPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { TimePage } from "./pages/TimePage";
 import { ExpensesPage } from "./pages/ExpensesPage";
@@ -80,6 +81,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "bank") return <BankPage />;
       if (item.id === "bills") return <BillsPage />;
       if (item.id === "sales") return <SalesPage />;
+      if (item.id === "tasks") return <TasksPage />;
       return <PlaceholderPage item={item} />;
     },
   }),

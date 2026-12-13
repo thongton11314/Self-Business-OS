@@ -1170,6 +1170,12 @@ type RedeemInvite = record {
   code : text;
   organization_name : text;
 };
+// A reminder to set for yourself.
+type ReminderView = record {
+  title : text;
+  due_date : opt text;
+  "record" : opt text;
+};
 type ReopenStatus = variant {
   // Takes effect at `effective_at_ns`, 24 hours after approval.
   Approved;
@@ -1297,12 +1303,13 @@ type Result_67 = variant { Ok : vec ShareAccessView; Err : ApiError };
 type Result_68 = variant { Ok : StatementView; Err : ApiError };
 type Result_69 = variant { Ok : vec nat64; Err : ApiError };
 type Result_7 = variant { Ok : vec ClaimView; Err : ApiError };
-type Result_70 = variant { Ok : vec TagRuleView; Err : ApiError };
-type Result_71 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
-type Result_72 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_73 = variant { Ok : SharedFilesView; Err : ApiError };
-type Result_74 = variant { Ok : PublicInvoiceView; Err : ApiError };
-type Result_75 = variant { Ok : Me; Err : ApiError };
+type Result_70 = variant { Ok : vec TaskView; Err : ApiError };
+type Result_71 = variant { Ok : vec TagRuleView; Err : ApiError };
+type Result_72 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
+type Result_73 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_74 = variant { Ok : SharedFilesView; Err : ApiError };
+type Result_75 = variant { Ok : PublicInvoiceView; Err : ApiError };
+type Result_76 = variant { Ok : Me; Err : ApiError };
 type Result_8 = variant { Ok : vec TimeEntryView; Err : ApiError };
 type Result_9 = variant { Ok : vec CloseCheckView; Err : ApiError };
 type ReviewDecision = variant {
@@ -1564,6 +1571,26 @@ type Storage = record {
 };
 type TagRuleScope = variant { Place; JobTitle };
 type TagRuleView = record { scope : TagRuleScope; scope_id : nat64 };
+type TaskKindKey = variant {
+  Reminder;
+  Bill;
+  Timesheet;
+  Mention;
+  InvoiceCredit;
+  Claim;
+};
+// One line in the inbox.
+type TaskView = record {
+  id : nat64;
+  key : text;
+  title : text;
+  node_id : opt nat64;
+  kind : TaskKindKey;
+  late : bool;
+  due_date : opt text;
+  "record" : opt text;
+  since_ns : nat64;
+};
 type ThemeKey = variant { Light; System; Dark };
 type TimeEntryView = record {
   id : nat64;
@@ -1634,6 +1661,8 @@ type WaitingView = record {
   oldest_at_ns : nat64;
 };
 service : () -> {
+  // Adds a reminder for the caller. Returns its id.
+  add_reminder : (ReminderView) -> (Result);
   // Approves a submitted bill within the caller's expense limit and posts it.
   // Never one's own. Returns the journal id.
   approve_bill : (nat64) -> (Result);
@@ -1744,6 +1773,8 @@ service : () -> {
   file_stored : (nat64, blob) -> (Result_4);
   // Finds customers by phone or email. An update so the search is logged.
   find_customers_by_contact : (text) -> (Result_19);
+  // Marks one of the caller's reminders or mentions done.
+  finish_task : (nat64) -> (Result_4);
   // A manager fixes someone's clock times, with a reason. Never their own.
   fix_time_entry : (nat64, nat64, opt nat64, text) -> (Result_4);
   // Posted lines of a company or location, newest first; pass the last line id
@@ -1989,18 +2020,21 @@ service : () -> {
   submit_timesheet : (text) -> (Result_69);
   // Tags the caller's open entry to a client or project.
   tag_time : (TimeTag) -> (Result_4);
+  // The caller's tasks: approvals waiting for them under their current grants,
+  // their reminders and mentions. An update call, like Home (review S3).
+  tasks : () -> (Result_70);
   // Tests a connection with a real call (for email: a message to Resend's test
   // inbox) and shows the result on the card. Owner and admins.
   test_integration : (text) -> (Result_11);
   // Where a tag is required at clock-out.
-  time_tag_rules : () -> (Result_70) query;
+  time_tag_rules : () -> (Result_71) query;
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Sheets waiting for the caller's approval, with their entries. An update call
   // so the hours shown come back certified.
-  timesheets_to_approve : () -> (Result_71);
+  timesheets_to_approve : () -> (Result_72);
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_72) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_73) query;
   // Takes back a soft close. Accountant.
   undo_soft_close : (nat64, nat32) -> (Result_4);
   // Changes a draft or submitted bill; it goes back to draft.
@@ -2012,13 +2046,13 @@ service : () -> {
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_4);
   // The files behind a share link, for whoever holds it.
-  view_shared_files : (text) -> (Result_73) query;
+  view_shared_files : (text) -> (Result_74) query;
   // An invoice for the client holding its private link; no sign-in needed.
-  view_shared_invoice : (text) -> (Result_74) query;
+  view_shared_invoice : (text) -> (Result_75) query;
   // Voids a bill that isn't posted.
   void_bill : (nat64) -> (Result_4);
   // Voids a draft that was never sent.
   void_invoice_draft : (nat64) -> (Result_4);
   // Who you are and the access you have now.
-  whoami : () -> (Result_75) query;
+  whoami : () -> (Result_76) query;
 }
