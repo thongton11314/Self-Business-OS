@@ -263,7 +263,7 @@ Rules: no keys in the repo (`.gitignore` blocks `*.pem`, `.env*` and seed files)
 Anyone can read the code, history, issues and PRs, and open a PR from a fork. What keeps that safe:
 
 - History was scanned when it went public (2026-12-13, all 78 commits): no keys, tokens, PEM files, seed phrases or personal data.
-- A fork's PR runs only read-only jobs with no secrets: `CI quick / Quick`, `Metadata` (runs the base branch's script), `Label PR` (no checkout). `Start full checks` and `Project board` skip fork PRs, so `GH_PROJECT_KEY` never runs for them.
+- No workflow uses `pull_request_target` (GitHub blocks it on public repos by default; `Label PR` and `Project board` use `pull_request`). A fork's PR gets only read-only jobs with no secrets: `CI quick / Quick` and `Metadata` (runs the base branch's script). `Label PR`, `Start full checks` and `Project board` skip fork PRs.
 - `ICP_STAGING_DEPLOYER_PEM` is only in the `staging` environment, which only protected branches (`main`) can use. Production keys never touch CI.
 - Workflows don't put PR titles, bodies or branch names into `${{ }}` inside `run:` or scripts (pass them through `env:`).
 
