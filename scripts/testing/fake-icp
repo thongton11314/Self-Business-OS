@@ -37,11 +37,12 @@ while (($#)); do
     --json) json=1; shift ;;
     -q | --quiet) quiet=1; shift ;;
     --resume) echo resume >>"$S/resumed"; shift ;;
-    --detached | --query | --debug | -y | --yes) shift ;;
+    --query) query=1; shift ;;
+    --detached | --debug | -y | --yes) shift ;;
     *) pos+=("$1"); shift ;;
   esac
 done
-: "$json" "$quiet"
+: "$json" "$quiet" "${query:=}"
 
 dir() { echo "$S/$1"; }
 ensure() { # canister
@@ -106,6 +107,12 @@ case "${pos[0]:-} ${pos[1]:-}" in
         # FAKE_NO_INVARIANTS: an older release without the method;
         # FAKE_UNBALANCED: the books don't balance.
         [[ -z "${FAKE_NO_INVARIANTS:-}" ]] || fail "Canister $c has no query method 'invariants'"
+        # Like the canister: a controller read sent as an update (icp-cli's
+        # default without --query) is refused while frozen.
+        if [[ -z "$query" && "$(cat "$d/frozen")" == true ]]; then
+          echo '(variant { Err = variant { Invalid = "Business OS is read-only for maintenance" } })'
+          exit 0
+        fi
         echo "(record { books_balance = $([[ -n "${FAKE_UNBALANCED:-}" ]] && echo false || echo true); unbalanced = vec {}; tables = vec { record { rows = 3 : nat64; table = \"person\" } }; schema = 47 : nat32 })" ;;
       start_export_by_controller | export_chunk_by_controller | finish_export_by_controller)
         # FAKE_EXPORT_FILE stands for the encrypted export: the first 64 bytes
