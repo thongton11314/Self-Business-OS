@@ -11,7 +11,7 @@ export interface Auth {
   /** Principal text of the signed-in person. */
   principal?: string;
   api?: Api;
-  /** The files canister, as the signed-in person (#79, #80). */
+  /** The files canister (receipts), with the same identity. */
   files?: (canisterId: string) => FilesApi;
   /** Shown on the sign-in screen, such as why the last session ended. */
   notice?: string;
@@ -46,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         state: "signed-in",
         principal: identity.getPrincipal().toText(),
         api: organizationApi(identity),
-        files: (canisterId: string) => filesApi(canisterId, identity),
+        files: (id: string) => filesApi(id, identity),
       });
     },
     [client],

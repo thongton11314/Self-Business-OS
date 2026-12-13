@@ -9,6 +9,7 @@ pub mod api;
 #[cfg(feature = "bench")]
 mod bench;
 pub mod books_api;
+pub mod claims_api;
 pub mod db;
 pub mod files_api;
 pub mod guard;
@@ -28,6 +29,7 @@ use bos_core::access::{self, GrantInput};
 use bos_core::ledger::{self, AccountInput, JournalInput};
 use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 use bos_core::period;
+use claims_api::*;
 use files_api::*;
 use invoices_api::*;
 use people_api::*;
@@ -697,6 +699,86 @@ fn file_stored(file_id: u64, sha256: Vec<u8>) -> ApiResult<()> {
     let file = id(file_id)?;
     guard::files("file_stored", |c, ctx| {
         bos_core::files::stored(c, ctx, file, &sha256)
+    })
+}
+
+/// Expense categories (expense accounts) for claims at a place the caller works.
+#[ic_cdk::query]
+fn claim_categories(location_id: u64) -> ApiResult<Vec<ClaimCategoryView>> {
+    let location = id(location_id)?;
+    guard::query("claim_categories", |c, ctx| {
+        Ok(bos_core::claims::categories(c, ctx, location)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Saves the caller's expense claim draft (new or one sent back); returns its id.
+#[ic_cdk::update]
+fn save_claim(claim: ClaimInputView) -> ApiResult<u64> {
+    let core = claim.to_core()?;
+    guard::update("save_claim", None, |c, ctx| {
+        bos_core::claims::save(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// Submits the caller's claim. A receipt is required over $75.
+#[ic_cdk::update]
+fn submit_claim(claim_id: u64) -> ApiResult<ClaimView> {
+    let claim = id(claim_id)?;
+    guard::update("submit_claim", None, |c, ctx| {
+        bos_core::claims::submit(c, ctx, claim).map(Into::into)
+    })
+}
+
+/// Deletes the caller's draft claim.
+#[ic_cdk::update]
+fn delete_claim_draft(claim_id: u64) -> ApiResult<()> {
+    let claim = id(claim_id)?;
+    guard::update("delete_claim_draft", None, |c, ctx| {
+        bos_core::claims::delete_draft(c, ctx, claim)
+    })
+}
+
+/// One claim: the caller's own, or one they review.
+#[ic_cdk::query]
+fn get_claim(claim_id: u64) -> ApiResult<ClaimView> {
+    let claim = id(claim_id)?;
+    guard::query("get_claim", |c, ctx| {
+        bos_core::claims::get(c, ctx, claim).map(Into::into)
+    })
+}
+
+/// The caller's own claims, newest first.
+#[ic_cdk::query]
+fn my_claims() -> ApiResult<Vec<ClaimView>> {
+    guard::query("my_claims", |c, ctx| {
+        Ok(bos_core::claims::mine(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Submitted claims the caller reviews (never their own). An update call, so the
+/// amounts on the review cards come back certified.
+#[ic_cdk::update]
+fn claims_to_review() -> ApiResult<Vec<ClaimView>> {
+    guard::update("claims_to_review", None, |c, ctx| {
+        Ok(bos_core::claims::to_review(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// A reviewer sends a submitted claim back with a note.
+#[ic_cdk::update]
+fn send_back_claim(claim_id: u64, note: String) -> ApiResult<()> {
+    let claim = id(claim_id)?;
+    guard::update("send_back_claim", None, |c, ctx| {
+        bos_core::claims::send_back(c, ctx, claim, &note)
     })
 }
 
