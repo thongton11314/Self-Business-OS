@@ -8,6 +8,7 @@ use serde::Deserialize;
 pub mod api;
 #[cfg(feature = "bench")]
 mod bench;
+pub mod bills_api;
 pub mod books_api;
 pub mod claims_api;
 pub mod customers_api;
@@ -25,6 +26,7 @@ pub mod shares_api;
 pub mod time_api;
 
 use api::*;
+use bills_api::*;
 use books_api::*;
 use bos_core::access::{self, GrantInput};
 use bos_core::ledger::{self, AccountInput, JournalInput};
@@ -780,6 +782,127 @@ fn send_back_claim(claim_id: u64, note: String) -> ApiResult<()> {
     let claim = id(claim_id)?;
     guard::update("send_back_claim", None, |c, ctx| {
         bos_core::claims::send_back(c, ctx, claim, &note)
+    })
+}
+
+/// A company's vendors (book readers and bill approvers).
+#[ic_cdk::query]
+fn list_vendors(legal_entity_id: u64) -> ApiResult<Vec<VendorView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_vendors", |c, ctx| {
+        Ok(bos_core::bills::vendors(c, ctx, entity)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds or changes a vendor with payment terms (accountants).
+#[ic_cdk::update]
+fn save_vendor(vendor: VendorView) -> ApiResult<u64> {
+    let core = vendor.to_core()?;
+    guard::update("save_vendor", Some(core.legal_entity_id), |c, ctx| {
+        bos_core::bills::save_vendor(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// Enters a draft bill or vendor credit note (accountants). The result flags a
+/// repeated vendor invoice number.
+#[ic_cdk::update]
+fn create_bill(bill: BillInputView) -> ApiResult<BillView> {
+    let core = bill.to_core()?;
+    guard::update("create_bill", Some(core.legal_entity_id), |c, ctx| {
+        bos_core::bills::create(c, ctx, &core).map(Into::into)
+    })
+}
+
+/// Changes a draft or submitted bill; it goes back to draft.
+#[ic_cdk::update]
+fn update_bill(bill_id: u64, bill: BillInputView) -> ApiResult<BillView> {
+    let bill_id = id(bill_id)?;
+    let core = bill.to_core()?;
+    guard::update("update_bill", Some(core.legal_entity_id), |c, ctx| {
+        bos_core::bills::update(c, ctx, bill_id, &core).map(Into::into)
+    })
+}
+
+/// Sends a draft bill for approval.
+#[ic_cdk::update]
+fn submit_bill(bill_id: u64) -> ApiResult<()> {
+    let bill_id = id(bill_id)?;
+    guard::update("submit_bill", None, |c, ctx| {
+        bos_core::bills::submit(c, ctx, bill_id)
+    })
+}
+
+/// Voids a bill that isn't posted.
+#[ic_cdk::update]
+fn void_bill(bill_id: u64) -> ApiResult<()> {
+    let bill_id = id(bill_id)?;
+    guard::update("void_bill", None, |c, ctx| {
+        bos_core::bills::void(c, ctx, bill_id)
+    })
+}
+
+/// Approves a submitted bill within the caller's expense limit and posts it.
+/// Never one's own. Returns the journal id.
+#[ic_cdk::update]
+fn approve_bill(bill_id: u64) -> ApiResult<u64> {
+    let bill_id = id(bill_id)?;
+    guard::update("approve_bill", None, |c, ctx| {
+        bos_core::bills::approve(c, ctx, bill_id).map(|v| v as u64)
+    })
+}
+
+/// Records a payment (or a refund of a credit note) and posts it.
+#[ic_cdk::update]
+fn record_bill_payment(
+    bill_id: u64,
+    paid_on: String,
+    amount_cents: u64,
+    account_id: u64,
+) -> ApiResult<u64> {
+    let bill_id = id(bill_id)?;
+    let account = id(account_id)?;
+    let amount = i64::try_from(amount_cents)
+        .map_err(|_| ApiError::Invalid("the amount is too large".into()))?;
+    guard::update("record_bill_payment", None, |c, ctx| {
+        bos_core::bills::record_payment(c, ctx, bill_id, &paid_on, amount, account)
+            .map(|v| v as u64)
+    })
+}
+
+/// One bill.
+#[ic_cdk::query]
+fn get_bill(bill_id: u64) -> ApiResult<BillView> {
+    let bill_id = id(bill_id)?;
+    guard::query("get_bill", |c, ctx| {
+        bos_core::bills::get(c, ctx, bill_id).map(Into::into)
+    })
+}
+
+/// A company's bills, or only those waiting for the caller's approval. An update
+/// call, so amounts on approval cards come back certified.
+#[ic_cdk::update]
+fn list_bills(legal_entity_id: u64, waiting_for_me: bool) -> ApiResult<Vec<BillView>> {
+    let entity = id(legal_entity_id)?;
+    guard::update("list_bills", Some(entity), |c, ctx| {
+        Ok(bos_core::bills::list(c, ctx, entity, waiting_for_me)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// What is still owed to each vendor, by days past due.
+#[ic_cdk::query]
+fn bill_aging(legal_entity_id: u64, today: String) -> ApiResult<Vec<BillAgingRow>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("bill_aging", |c, ctx| {
+        Ok(bos_core::bills::aging(c, ctx, entity, &today)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     })
 }
 
