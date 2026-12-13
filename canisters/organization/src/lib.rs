@@ -140,6 +140,7 @@ fn init() {
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
     db::migrate(now_ns());
     stats::mark_started(now_ns());
+    bos_core::invitations::set_app_origins(guard::app_origins());
     probe::arm();
     pos_sync::arm();
     home_api::arm();
@@ -155,6 +156,7 @@ fn post_upgrade() {
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
     db::migrate(now_ns());
     stats::mark_started(now_ns());
+    bos_core::invitations::set_app_origins(guard::app_origins());
     probe::arm();
     pos_sync::arm();
     home_api::arm();
@@ -745,6 +747,10 @@ fn redeem_file_ticket(
     user: Principal,
     purpose: FilePurpose,
 ) -> ApiResult<FileGrant> {
+    if matches!(purpose, FilePurpose::Upload) {
+        // No new uploads while frozen; downloads go on (#196).
+        guard::refuse_if_frozen("redeem_file_ticket_upload")?;
+    }
     guard::files("redeem_file_ticket", |c, ctx| {
         bos_core::files::redeem(c, ctx, &ticket, &user.to_text(), purpose.into()).map(Into::into)
     })
@@ -3206,12 +3212,23 @@ fn top_up_petty_cash(input: PettyCashTopUpInput) -> ApiResult<u64> {
     })
 }
 
-/// Records a count; a difference posts to cash over and short.
+/// Records a count; a difference up to $10 posts to cash over and short, more
+/// waits for someone else's review (#199).
 #[ic_cdk::update]
 fn count_petty_cash(fund_id: u64, counted_cents: i64) -> ApiResult<u64> {
     let fund = id(fund_id)?;
     guard::update("count_petty_cash", None, |c, ctx| {
         bos_core::petty_cash::count(c, ctx, fund, counted_cents).map(|i| i as u64)
+    })
+}
+
+/// Accepts a petty cash count that was more than $10 off (`cash.review`, never
+/// one's own count): the difference posts to cash over and short (#199).
+#[ic_cdk::update]
+fn review_petty_cash_count(entry_id: u64) -> ApiResult<()> {
+    let entry = id(entry_id)?;
+    guard::update("review_petty_cash_count", None, |c, ctx| {
+        bos_core::petty_cash::review_count(c, ctx, entry)
     })
 }
 
@@ -3484,8 +3501,31 @@ mod tests {
         for m in guard::RUNS_WHILE_FROZEN {
             assert!(guard::access_of(m).is_some(), "{m} is not a method");
         }
+        // Connection tests and new uploads stop too (#196).
+        assert!(guard::refuse_if_frozen("test_integration").is_err());
+        assert!(guard::refuse_if_frozen("redeem_file_ticket_upload").is_err());
         db::with_conn(|c| c.execute("UPDATE ops_freeze SET frozen = 0", []).unwrap());
         assert!(guard::refuse_if_frozen("create_bill").is_ok());
+    }
+
+    /// Every timer job checks the freeze before it works (#196).
+    #[test]
+    fn every_timer_job_pauses_while_frozen() {
+        for (file, src) in [
+            ("bank_sync.rs", include_str!("bank_sync.rs")),
+            ("plaid_sync.rs", include_str!("plaid_sync.rs")),
+            ("pos_sync.rs", include_str!("pos_sync.rs")),
+            ("mailer.rs", include_str!("mailer.rs")),
+            ("digest_api.rs", include_str!("digest_api.rs")),
+            ("home_api.rs", include_str!("home_api.rs")),
+            ("tasks_api.rs", include_str!("tasks_api.rs")),
+            ("probe.rs", include_str!("probe.rs")),
+        ] {
+            assert!(
+                src.contains("crate::frozen()"),
+                "{file} has a timer job that ignores the freeze"
+            );
+        }
     }
 
     #[test]

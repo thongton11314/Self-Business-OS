@@ -155,6 +155,11 @@ pub async fn picker_accounts() -> Result<Vec<simplefin::Account>, String> {
 
 #[allow(dead_code)]
 async fn run() {
+    // The read-only freeze pauses bank feeds too: no outcall with the stored
+    // keys and nothing written (#196).
+    if crate::frozen() {
+        return;
+    }
     #[cfg(target_arch = "wasm32")]
     {
         if RUNNING.get() {
@@ -203,6 +208,10 @@ async fn read() -> Result<(), ()> {
     let window =
         db::with_conn(|c| feeds::next_window(c, Provider::SimpleFin, now)).map_err(|_| ())?;
     let reply = outcall::send(&accounts_request(&base, &auth, window)).await;
+    if crate::frozen() {
+        // Frozen while the read was out: keep nothing (#196).
+        return Ok(());
+    }
     let ctx = Ctx::system(now_ns());
     let parsed = match reply {
         Ok((resp, _)) => simplefin::parse_accounts(resp.status, &resp.body),

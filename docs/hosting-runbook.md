@@ -207,7 +207,7 @@ icp canister call organization invariants '()' -e production --identity owner
 
 ### Freeze the app (incident response, step 1)
 
-The owner freezes from Admin, Operations: every change is refused with a read-only message, reads keep working, and timer jobs (emails, Square reads, reminders, the digest) pause until the freeze is lifted. If the owner's sign-in may be the problem, a controller can do the same:
+The owner freezes from Admin, Operations: every change is refused with a read-only message, reads keep working, and timer jobs (emails, Square reads, bank feeds, reminders, the digest) pause until the freeze is lifted; connection tests and new uploads are refused too (#196). If the owner's sign-in may be the problem, a controller can do the same:
 
 ```bash
 icp canister call organization freeze_by_controller '(true, opt "incident")' -e production --identity owner

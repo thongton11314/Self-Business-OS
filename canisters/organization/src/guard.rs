@@ -288,6 +288,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("add_petty_cash_purchase", Access::Guarded),
     ("top_up_petty_cash", Access::Guarded),
     ("count_petty_cash", Access::Guarded),
+    ("review_petty_cash_count", Access::Guarded),
     ("list_customers", Access::Guarded),
     ("get_customer", Access::Guarded),
     ("open_customer_contact", Access::Guarded),
@@ -325,6 +326,8 @@ pub fn access_of(method: &str) -> Option<Access> {
 pub fn ctx() -> Ctx {
     #[cfg(target_arch = "wasm32")]
     {
+        // icp-cli may set the frontend's id after install: read it on every call (#193).
+        bos_core::invitations::set_app_origins(app_origins());
         Ctx {
             actor: ic_cdk::api::msg_caller().to_text(),
             now_ns: ic_cdk::api::time(),
@@ -362,7 +365,6 @@ pub const RUNS_WHILE_FROZEN: &[&str] = &[
     "redeem_file_ticket",
     "download_shared_file",
     "cpa_package",
-    "test_integration",
     "list_square_locations",
     "open_customer_contact",
     "find_customers_by_contact",
@@ -545,6 +547,28 @@ pub fn files_canister() -> Option<String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         None
+    }
+}
+
+/// This install's own app addresses, from the frontend canister's id that
+/// icp-cli sets on every canister it deploys (#193). Emailed links may point only
+/// here. Empty when no frontend is known (a local replica).
+pub fn app_origins() -> Vec<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = "PUBLIC_CANISTER_ID:frontend";
+        if ic_cdk::api::env_var_name_exists(name) {
+            let id = ic_cdk::api::env_var_value(name);
+            return vec![
+                format!("https://{id}.icp0.io"),
+                format!("https://{id}.ic0.app"),
+            ];
+        }
+        Vec::new()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Vec::new()
     }
 }
 

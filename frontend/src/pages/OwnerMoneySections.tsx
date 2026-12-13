@@ -1,3 +1,4 @@
+import { csvCell } from "../search/csv";
 // Business setup, owner only (#74 part 3; mockup board 17): loans, and past
 // years uploaded from a template. Past-year totals are for charts only and never
 // post to the books. The canister refuses everyone but the owner.
@@ -323,10 +324,14 @@ export function pastYearPlaces(nodes: readonly NodeView[]): NodeView[] {
 export function templateCsv(places: readonly NodeView[], now = new Date()): string {
   const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  // Names are neutralised so a spreadsheet never runs them as formulas (#202).
+  const q = csvCell;
   const rows = places.map((p) => [month, q(p.name), "0", "0", "0", "0", "", ""].join(","));
   return [TEMPLATE_HEADER.join(","), ...rows].join("\n") + "\n";
 }
+
+/** Drops the quote our templates put before a field that starts like a formula (#202). */
+const unguard = (f: string) => (/^'[=+\-@\t\r]/.test(f) ? f.slice(1) : f);
 
 /** Splits CSV text into rows of fields, with quoted fields. */
 export function splitCsv(text: string): string[][] {
@@ -344,18 +349,18 @@ export function splitCsv(text: string): string[][] {
       else f += c;
     } else if (c === '"') quoted = true;
     else if (c === ",") {
-      row.push(f);
+      row.push(unguard(f));
       f = "";
     } else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(f);
+      row.push(unguard(f));
       out.push(row);
       row = [];
       f = "";
     } else f += c;
   }
   if (f !== "" || row.length) {
-    row.push(f);
+    row.push(unguard(f));
     out.push(row);
   }
   return out.filter((r) => r.some((x) => x.trim() !== ""));

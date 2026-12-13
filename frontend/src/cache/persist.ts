@@ -1,0 +1,96 @@
+// A copy of screen data for the open tab only (#183, decision 0027). After a
+// reload the last data shows at once while fresh data loads. The copy lives in
+// sessionStorage, so closing the tab drops it; it is keyed to the signed-in
+// person and the release, and wiped at sign-out or when someone else signs in.
+// Decrypted private details and anything holding key material are never copied.
+import { dehydrate, hydrate, type DehydratedState, type Query, type QueryClient } from "@tanstack/react-query";
+
+export const STORE_KEY = "bos.screen-data";
+/** Queries never copied: sealed or opened private details and key state. */
+const NEVER = new Set(["person_sensitive", "sensitive_open", "hr_key_version"]);
+const WRITE_DELAY_MS = 1_000;
+
+type Saved = { who: string; release: string; state: DehydratedState };
+
+/** The release: the hashed name of the app's entry script, which changes with every build. */
+export function currentRelease(): string {
+  const entry = typeof document === "undefined" ? null : document.querySelector<HTMLScriptElement>('script[type="module"][src]');
+  return entry?.getAttribute("src") ?? "dev";
+}
+
+function store(): Storage | undefined {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined; // blocked (private mode, sandboxed frame): run without the copy
+  }
+}
+
+// JSON with bigint and byte arrays, which the canister's answers use.
+function encode(_: string, v: unknown): unknown {
+  if (typeof v === "bigint") return { $big: v.toString() };
+  if (v instanceof Uint8Array) return { $bytes: Array.from(v) };
+  return v;
+}
+function decode(_: string, v: unknown): unknown {
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    const o = v as Record<string, unknown>;
+    if (typeof o.$big === "string" && Object.keys(o).length === 1) return BigInt(o.$big);
+    if (Array.isArray(o.$bytes) && Object.keys(o).length === 1) return Uint8Array.from(o.$bytes as number[]);
+  }
+  return v;
+}
+
+function worthKeeping(q: Query): boolean {
+  return q.state.status === "success" && !NEVER.has(String(q.queryKey[0]));
+}
+
+export function wipeCopy(): void {
+  try {
+    store()?.removeItem(STORE_KEY);
+  } catch {
+    // nothing to wipe
+  }
+}
+
+/** Puts the saved copy back into the cache if it belongs to this person and release; otherwise drops it. */
+export function restoreCopy(qc: QueryClient, who: string, release = currentRelease()): boolean {
+  const raw = store()?.getItem(STORE_KEY);
+  if (!raw) return false;
+  try {
+    const saved = JSON.parse(raw, decode) as Saved;
+    if (saved.who !== who || saved.release !== release) {
+      wipeCopy();
+      return false;
+    }
+    hydrate(qc, saved.state);
+    return true;
+  } catch {
+    wipeCopy();
+    return false;
+  }
+}
+
+/** Saves the cache a moment after it changes. Returns a function that stops saving. */
+export function keepCopy(qc: QueryClient, who: string, release = currentRelease()): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const save = () => {
+    timer = undefined;
+    const s = store();
+    if (!s) return;
+    try {
+      const state = dehydrate(qc, { shouldDehydrateQuery: worthKeeping, shouldDehydrateMutation: () => false });
+      s.setItem(STORE_KEY, JSON.stringify({ who, release, state } satisfies Saved, encode));
+    } catch {
+      wipeCopy(); // storage full or data that can't be saved: run without the copy
+    }
+  };
+  const stop = qc.getQueryCache().subscribe((e) => {
+    if (e.type !== "updated" && e.type !== "removed") return;
+    if (timer === undefined) timer = setTimeout(save, WRITE_DELAY_MS);
+  });
+  return () => {
+    stop();
+    if (timer !== undefined) clearTimeout(timer);
+  };
+}

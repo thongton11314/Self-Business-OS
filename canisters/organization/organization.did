@@ -1613,6 +1613,8 @@ type PettyCashDetailView = record {
   fund : PettyCashFundView;
   // The caller's largest purchase here; none means no limit.
   purchase_limit_cents : opt int64;
+  // The caller may accept counts waiting for review (not their own).
+  can_review : bool;
   // The latest entries, newest first.
   entries : vec PettyCashEntryView;
 };
@@ -1620,6 +1622,8 @@ type PettyCashEntryKind = variant { TopUp; Purchase; Count };
 type PettyCashEntryView = record {
   id : nat64;
   account_id : opt nat64;
+  // A count more than $10 off waiting for review: the difference it found.
+  pending_cents : opt int64;
   bank_account_id : opt nat64;
   // The change to the balance: negative for a purchase.
   amount_cents : int64;
@@ -2525,7 +2529,8 @@ service : () -> {
   // the access token, which is never shown. A live bank reads after 24 hours; the
   // owner is emailed (owner and admins).
   connect_plaid_bank : (text, text) -> (Result_24);
-  // Records a count; a difference posts to cash over and short.
+  // Records a count; a difference up to $10 posts to cash over and short, more
+  // waits for someone else's review (#199).
   count_petty_cash : (nat64, int64) -> (Result);
   // One part of a version's CPA package (PDF or Excel). An update so the
   // download is audited; larger packages come in several parts.
@@ -2854,6 +2859,9 @@ service : () -> {
   reverse_journal : (nat64, text, text) -> (Result);
   // Accepts a close more than $10 off and posts it to cash over and short.
   review_cash_close : (nat64, text) -> (Result_19);
+  // Accepts a petty cash count that was more than $10 off (`cash.review`, never
+  // one's own count): the difference posts to cash over and short (#199).
+  review_petty_cash_count : (nat64) -> (Result_6);
   // Ends a grant now; the person's next call is denied.
   revoke_access : (nat64) -> (Result_6);
   // Cancels an invite before it is used.

@@ -644,8 +644,16 @@ pub fn is_delayed(role: Role) -> bool {
     matches!(role, Role::Owner | Role::Admin)
 }
 
+/// Roles that open private HR details or post to the books. Given by anyone but
+/// the owner, they wait 24 hours like Admin grants (decision 0028 #2, #198).
+pub fn is_sensitive(role: Role) -> bool {
+    role.has(cap::PEOPLE_PERSONAL_READ) || role.has(cap::LEDGER_POST)
+}
+
 /// Gives someone a role at a place. Nobody can grant themselves anything.
-/// Admin and Owner grants start no sooner than 24 hours from now.
+/// Admin and Owner grants start no sooner than 24 hours from now, and so do HR
+/// and posting roles given by anyone but the owner. The owner is emailed about
+/// every grant someone else makes (0003 #9).
 pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64> {
     authorize(conn, ctx, cap::ACCESS_GRANT, input.node_id)?;
     if input.principal == ctx.actor {
@@ -654,7 +662,8 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
         ));
     }
     check_delegation(conn, ctx, input.role, input.node_id)?;
-    let delayed = is_delayed(input.role);
+    let by_owner = crate::ops::is_owner(conn, ctx).unwrap_or(false);
+    let delayed = is_delayed(input.role) || (is_sensitive(input.role) && !by_owner);
     let input = &GrantInput {
         valid_from_ns: if delayed {
             let earliest = ctx.now_ns.saturating_add(HIGH_RISK_DELAY_NS);
@@ -700,9 +709,11 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
             input.valid_to_ns,
         )),
     )?;
-    if delayed {
-        // The owner hears about every Admin and Owner grant while it can still
-        // be cancelled (0003 #9). Queued in the same transaction as the grant.
+    if delayed || !by_owner {
+        // The owner hears about every grant someone else makes, and about every
+        // delayed one (theirs too, in case their session was stolen) while it
+        // can still be cancelled (0003 #9, #198). Queued in
+        // the same transaction as the grant.
         let place: String = conn
             .query_row(
                 "SELECT name FROM node WHERE id = ?1",
@@ -716,11 +727,19 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
             conn,
             ctx,
             &format!("{role} access granted"),
-            &format!(
-                "{} gave {} the {role} role at {place}. It starts 24 hours after it was \
-                 made at the earliest. If you didn't expect this, cancel it in Admin before then.",
-                ctx.actor, input.principal
-            ),
+            &if delayed {
+                format!(
+                    "{} gave {} the {role} role at {place}. It starts 24 hours after it was \
+                     made at the earliest. If you didn't expect this, cancel it in Admin before then.",
+                    ctx.actor, input.principal
+                )
+            } else {
+                format!(
+                    "{} gave {} the {role} role at {place}. If you didn't expect this, remove \
+                     it in Admin.",
+                    ctx.actor, input.principal
+                )
+            },
         )?;
     }
     Ok(id)
@@ -1323,7 +1342,7 @@ mod tests {
     }
 
     #[test]
-    fn the_owner_is_emailed_about_admin_and_owner_grants_only() {
+    fn the_owner_is_emailed_about_admin_owner_and_others_grants() {
         let s = sample();
         crate::email::set_owner_address(&s.conn, "owner@example.com").unwrap();
         grant(
@@ -1345,6 +1364,42 @@ mod tests {
         assert_eq!(mail[0].subject, "Admin access granted");
         assert!(mail[0].text.contains(STRANGER));
         assert!(mail[0].text.contains("cancel it in Admin"));
+        // An Admin giving HR waits 24 hours; giving Staff starts at once; the
+        // owner hears about both (#198).
+        let hr = grant(
+            &s.conn,
+            &ctx(ADMIN),
+            &grant_input(Role::HrManager, s.company_a, None, None),
+        )
+        .unwrap();
+        let from: i64 = s
+            .conn
+            .query_row(
+                "SELECT valid_from_ns FROM access_grant WHERE id = ?1",
+                [hr],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(from as u64, NOW + HIGH_RISK_DELAY_NS);
+        let staff = grant(
+            &s.conn,
+            &ctx(ADMIN),
+            &GrantInput {
+                principal: "someone-else".into(),
+                ..grant_input(Role::Staff, s.location_1, None, None)
+            },
+        )
+        .unwrap();
+        let from: i64 = s
+            .conn
+            .query_row(
+                "SELECT valid_from_ns FROM access_grant WHERE id = ?1",
+                [staff],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(from as u64, NOW);
+        assert_eq!(crate::email::counts(&s.conn).unwrap(), (3, 0));
     }
 
     #[test]
