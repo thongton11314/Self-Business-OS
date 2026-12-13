@@ -21,6 +21,7 @@ pub mod customers;
 pub mod email;
 pub mod error;
 pub mod files;
+pub mod home;
 pub mod integrations;
 pub mod invitations;
 pub mod invite;
