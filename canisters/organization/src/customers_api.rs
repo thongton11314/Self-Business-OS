@@ -155,3 +155,80 @@ impl From<customers::Export> for CustomerExport {
         }
     }
 }
+
+/// Marketing (texts and email) or appointment reminders (#186).
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConsentKindKey {
+    Marketing,
+    Reminders,
+}
+
+impl From<ConsentKindKey> for customers::ConsentKind {
+    fn from(k: ConsentKindKey) -> Self {
+        match k {
+            ConsentKindKey::Marketing => customers::ConsentKind::Marketing,
+            ConsentKindKey::Reminders => customers::ConsentKind::Reminders,
+        }
+    }
+}
+
+impl From<customers::ConsentKind> for ConsentKindKey {
+    fn from(k: customers::ConsentKind) -> Self {
+        match k {
+            customers::ConsentKind::Marketing => ConsentKindKey::Marketing,
+            customers::ConsentKind::Reminders => ConsentKindKey::Reminders,
+        }
+    }
+}
+
+/// How a consent was given or withdrawn.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConsentSourceKey {
+    Staff,
+    Booking,
+    StopReply,
+    Unsubscribe,
+    DeletedOnRequest,
+}
+
+impl From<customers::ConsentSource> for ConsentSourceKey {
+    fn from(s: customers::ConsentSource) -> Self {
+        use customers::ConsentSource as S;
+        match s {
+            S::Staff => ConsentSourceKey::Staff,
+            S::Booking => ConsentSourceKey::Booking,
+            S::StopReply => ConsentSourceKey::StopReply,
+            S::Unsubscribe => ConsentSourceKey::Unsubscribe,
+            S::DeletedOnRequest => ConsentSourceKey::DeletedOnRequest,
+        }
+    }
+}
+
+/// One change of a customer's consent. No contact details.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ConsentEventView {
+    pub kind: ConsentKindKey,
+    pub given: bool,
+    pub source: ConsentSourceKey,
+    pub at_ns: u64,
+    pub recorded_by: String,
+}
+
+impl From<customers::ConsentEvent> for ConsentEventView {
+    fn from(e: customers::ConsentEvent) -> Self {
+        Self {
+            kind: e.kind.into(),
+            given: e.given,
+            source: e.source.into(),
+            at_ns: e.at_ns,
+            recorded_by: e.recorded_by,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SetConsentRequest {
+    pub customer_id: u64,
+    pub kind: ConsentKindKey,
+    pub given: bool,
+}

@@ -1,19 +1,22 @@
 // Customers (#93; decisions 0014 and 0017 #1, mockup board 16): first name, last
 // initial and visits for everyone who may see customers; managers and the owner
 // open full contact details (each view is logged), look a customer up by phone or
-// email, add or edit one, and export or delete on request. The canister decides
-// who may do what.
+// email, add or edit one, and export or delete on request. Consent changes are
+// logged with their date and source (#186). The canister decides who may do what.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import type {
-  CustomerContactView,
-  CustomerExport,
-  CustomerSummaryView,
-  CustomerView,
-  NodeView,
-  SaveCustomer,
+import {
+  ConsentKindKey,
+  ConsentSourceKey,
+  type ConsentEventView,
+  type CustomerContactView,
+  type CustomerExport,
+  type CustomerSummaryView,
+  type CustomerView,
+  type NodeView,
+  type SaveCustomer,
 } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 
@@ -27,7 +30,21 @@ export type CustomerActions = {
   save: (c: SaveCustomer) => Promise<unknown>;
   exportData: (id: bigint) => Promise<CustomerExport>;
   erase: (id: bigint) => Promise<unknown>;
+  consentHistory: (id: bigint) => Promise<ConsentEventView[]>;
+  setConsent: (id: bigint, kind: ConsentKindKey, given: boolean) => Promise<unknown>;
 };
+
+const SOURCE: Record<ConsentSourceKey, string> = {
+  [ConsentSourceKey.Staff]: "recorded by staff",
+  [ConsentSourceKey.Booking]: "on the booking page",
+  [ConsentSourceKey.StopReply]: "replied STOP",
+  [ConsentSourceKey.Unsubscribe]: "unsubscribe link",
+  [ConsentSourceKey.DeletedOnRequest]: "deleted on request",
+};
+
+function when(ns: bigint): string {
+  return new Date(Number(ns / 1_000_000n)).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
 
 export function CustomersSection({ units }: { units: NodeView[] }) {
   const { api, principal } = useAuth();
@@ -47,18 +64,14 @@ export function CustomersSection({ units }: { units: NodeView[] }) {
     save: (c) => m.mutateAsync(async () => ok(await api!.save_customer(c))),
     exportData: async (id) => ok(await api!.export_customer(id)),
     erase: (id) => m.mutateAsync(async () => ok(await api!.erase_customer(id))),
+    consentHistory: async (id) => ok(await api!.customer_consent_history(id)),
+    setConsent: (id, kind, given) => m.mutateAsync(async () => ok(await api!.set_customer_consent({ customer_id: id, kind, given }))),
   };
   if (list.error) return <p role="alert">{list.error.message}</p>;
   return <CustomersScreen customers={list.data ?? []} units={units} name={name} onName={setName} actions={actions} />;
 }
 
-export function CustomersScreen(p: {
-  customers: CustomerSummaryView[];
-  units: NodeView[];
-  name: string;
-  onName: (n: string) => void;
-  actions: CustomerActions;
-}) {
+export function CustomersScreen(p: { customers: CustomerSummaryView[]; units: NodeView[]; name: string; onName: (n: string) => void; actions: CustomerActions }) {
   const [found, setFound] = useState<CustomerSummaryView[]>();
   const [lookup, setLookup] = useState("");
   const [open, setOpen] = useState<bigint>();
@@ -144,6 +157,7 @@ function CustomerPanel({ id, units, actions, onClose }: { id: bigint; units: Nod
   const [contact, setContact] = useState<CustomerContactView>();
   const [error, setError] = useState<string>();
   const [confirm, setConfirm] = useState(false);
+  const [history, setHistory] = useState<ConsentEventView[]>();
   const run = async (f: () => Promise<unknown>) => {
     setError(undefined);
     try {
@@ -183,6 +197,38 @@ function CustomerPanel({ id, units, actions, onClose }: { id: bigint; units: Nod
             {s.visits} visit{s.visits === 1 ? "" : "s"}
             {s.first_visit && `, first on ${s.first_visit}`}. Reminders {s.consent_reminders ? "allowed" : "not allowed"}; marketing {s.consent_marketing ? "allowed" : "not allowed"}.
           </p>
+          {!s.erased && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={button}
+                onClick={() => run(async () => (await actions.setConsent(id, ConsentKindKey.Reminders, !s.consent_reminders), await q.refetch(), setHistory(undefined)))}
+              >
+                {s.consent_reminders ? "Stop reminders" : "Allow reminders"}
+              </button>
+              <button
+                type="button"
+                className={button}
+                onClick={() => run(async () => (await actions.setConsent(id, ConsentKindKey.Marketing, !s.consent_marketing), await q.refetch(), setHistory(undefined)))}
+              >
+                {s.consent_marketing ? "Stop marketing" : "Allow marketing"}
+              </button>
+            </div>
+          )}
+          {history ? (
+            <ul aria-label="Consent history">
+              {history.length === 0 && <li className="text-slate-500">No consent recorded yet.</li>}
+              {history.map((e, i) => (
+                <li key={i} className="border-t border-slate-100 py-1 dark:border-slate-800">
+                  {e.kind === ConsentKindKey.Marketing ? "Marketing" : "Reminders"} {e.given ? "given" : "withdrawn"} · {SOURCE[e.source]} · {when(e.at_ns)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <button type="button" className={button} onClick={() => run(async () => setHistory(await actions.consentHistory(id)))}>
+              Consent history
+            </button>
+          )}
           {s.erased ? (
             <p className="text-slate-500">Deleted on request. Visits are kept without a name.</p>
           ) : contact ? (
