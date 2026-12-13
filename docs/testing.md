@@ -58,11 +58,11 @@ The repo is private, so every job bills GitHub Actions minutes, rounded up to th
 | Source | Billed min | What we did |
 | --- | --- | --- |
 | Reproducible build | 1,102 | ~13 of ~16 min was rebuilding the pinned image. CI now caches the image (`docker save`, zstd) under the same input hash as its tag; only `main` writes the cache. `REUSE_BUILD_IMAGE=1` tells `scripts/build-image.sh` to use a loaded image with that tag. Both builds and the hash compare still run |
-| Codespaces prebuilds | 1,027 | Repo setting, not a workflow: a ~23 min prebuild on every push to `main`. Owner's call (Settings, Codespaces) |
+| Codespaces prebuilds | 1,027 | Repo setting, not a workflow: a ~23 min prebuild on every push to `main`. Removed by the owner ([0023](decisions/0023-no-automatic-copilot-review.md)) |
 | Issue triage | 461 | Skips events that can't change its answer: title or body edits, and labels other than `type:`, `area:`, `epic`, `needs-owner`, `needs-triage`. Bursts per issue collapse to the latest event |
 | Project board | 331 | Skips events the script already ignored: other labels, PR edits without a body change, reviews that only comment |
 | Rust, Benchmarks | 599 | Skipped when a change is docs only (below) |
-| Copilot code review | 251 | Ruleset setting "review new pushes". Owner's call |
+| Copilot code review | 251 | Re-reviewed every push. Automatic review removed by the owner ([0023](decisions/0023-no-automatic-copilot-review.md)) |
 | Deploy staging, Security, Frontend, Metadata, Label PR | 854 | Unchanged |
 
 **Docs-only changes.** The `Changes` job in CI lists the changed files (a PR's merge commit against its first parent; a push against `before`). If every file is under `docs/`, or is `README.md`, `CLAUDE.md`, an issue or PR template or `.github/copilot-instructions.md`, then Rust, Benchmarks and Reproducible build are skipped. A skipped required job reports as passed, so the skip only happens on a positive answer: if `Changes` fails or can't tell, every job runs. Other `.md` files are not docs (tests read `benchmarks/organization.md`). Frontend, Security, Metadata, the push CI on `main` and the staging deploy run as before.

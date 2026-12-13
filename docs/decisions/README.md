@@ -13,7 +13,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0007](0007-hosting-setup.md) | Hosting setup: confidential subnet, controllers, keys | 2026-12-11 | Accepted |
 | [0008](0008-project-management-and-repo-memory.md) | Project management, and the repo as the source of truth | 2026-12-12 | Accepted |
 | [0009](0009-claude-merges-to-main.md) | Claude merges to main; the owner approves production | 2026-12-12 | Accepted (test-only CI merges by 0020) |
-| [0010](0010-copilot-as-helper.md) | GitHub Copilot helps; Claude stays primary | 2026-12-12 | Accepted |
+| [0010](0010-copilot-as-helper.md) | GitHub Copilot helps; Claude stays primary | 2026-12-12 | Accepted (automatic review removed by 0023) |
 | [0011](0011-board-automation-token.md) | Board moves run in Actions with an owner-made project token | 2026-12-12 | Superseded by 0012 (token type) |
 | [0012](0012-classic-project-token.md) | Board token is a classic token with only the project scope | 2026-12-12 | Accepted |
 | [0013](0013-owner-insights-and-growth.md) | Owner insights and growth tools: trends, run rate, ROI, loyalty, loans | 2026-12-12 | Accepted (loyalty row and customer parts of the release split superseded by 0014) |
@@ -26,6 +26,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0020](0020-integrations-and-test-merges.md) | Outside services for Release 1 (Resend, SimpleFIN and Plaid, Google map), keys in the canister, test-only CI merges | 2026-12-12 | Accepted |
 | [0021](0021-owner-nns-principal-controls-staging.md) | The owner's NNS app principal also controls staging (added by a GitHub button) | 2026-12-12 | Accepted |
 | [0022](0022-one-business-per-install.md) | One business per install, with a path to new customer installs (#126) | 2026-12-12 | Accepted |
+| [0023](0023-no-automatic-copilot-review.md) | No automatic Copilot code review and no Codespaces prebuild, to save Actions minutes (#139) | 2026-12-13 | Accepted |
 
 ## Adding or changing a decision
 
