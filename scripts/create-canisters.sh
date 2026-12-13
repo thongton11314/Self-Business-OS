@@ -44,7 +44,9 @@ esac
 [[ "$CYCLES_PER_CANISTER" =~ ^[0-9]+(\.[0-9]+)?[kmbt]?$ ]] || { echo "CYCLES_PER_CANISTER must look like 2t or 500b" >&2; exit 1; }
 
 # Canisters this environment already has (from an earlier, maybe partial, run).
-existing_id() { [[ -s "$MAPPING" ]] && jq -r --arg c "$1" '.[$c] // empty' "$MAPPING" || true; }
+existing_id() {
+  if [[ -s "$MAPPING" ]]; then jq -r --arg c "$1" '.[$c] // empty' "$MAPPING"; fi
+}
 missing=()
 for c in "${CANISTERS[@]}"; do
   id="$(existing_id "$c")"
