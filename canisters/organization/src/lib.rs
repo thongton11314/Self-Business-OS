@@ -575,6 +575,69 @@ fn set_time_tag_rule(rule: TagRuleView, required: bool) -> ApiResult<()> {
     })
 }
 
+/// The caller's week (Monday, YYYY-MM-DD): entries, totals and submitted sheets.
+#[ic_cdk::query]
+fn my_timesheet_week(week_start: String) -> ApiResult<TimesheetWeekView> {
+    guard::query("my_timesheet_week", |c, ctx| {
+        Ok(bos_core::timesheet::my_week(c, ctx, &week_start)?.into())
+    })
+}
+
+/// Submits the caller's week: one sheet per place worked. Returns the sheet ids.
+#[ic_cdk::update]
+fn submit_timesheet(week_start: String) -> ApiResult<Vec<u64>> {
+    guard::update("submit_timesheet", None, |c, ctx| {
+        Ok(bos_core::timesheet::submit_week(c, ctx, &week_start)?
+            .into_iter()
+            .map(|v| v as u64)
+            .collect())
+    })
+}
+
+/// Sheets waiting for the caller's approval, with their entries. An update call
+/// so the hours shown come back certified.
+#[ic_cdk::update]
+fn timesheets_to_approve() -> ApiResult<Vec<TimesheetDetailView>> {
+    guard::update("timesheets_to_approve", None, |c, ctx| {
+        Ok(bos_core::timesheet::to_approve(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Every sheet at a place and below for a week.
+#[ic_cdk::query]
+fn place_timesheets(place_id: u64, week_start: String) -> ApiResult<Vec<TimesheetView>> {
+    let place = id(place_id)?;
+    guard::query("place_timesheets", |c, ctx| {
+        Ok(
+            bos_core::timesheet::place_sheets(c, ctx, place, &week_start)?
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+        )
+    })
+}
+
+/// Approves a submitted sheet, or sends it back with a note. Never one's own.
+#[ic_cdk::update]
+fn decide_timesheet(timesheet_id: u64, approve: bool, note: String) -> ApiResult<()> {
+    let sheet = id(timesheet_id)?;
+    guard::update("decide_timesheet", None, |c, ctx| {
+        bos_core::timesheet::decide(c, ctx, sheet, approve, &note)
+    })
+}
+
+/// Reopens an approved sheet so its times can be fixed; the reason is audited.
+#[ic_cdk::update]
+fn reopen_timesheet(timesheet_id: u64, reason: String) -> ApiResult<()> {
+    let sheet = id(timesheet_id)?;
+    guard::update("reopen_timesheet", None, |c, ctx| {
+        bos_core::timesheet::reopen(c, ctx, sheet, &reason)
+    })
+}
+
 /// Every loan with its dated terms (owner only).
 #[ic_cdk::query]
 fn list_loans() -> ApiResult<Vec<LoanView>> {
