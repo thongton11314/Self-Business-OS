@@ -44,3 +44,14 @@ Left for follow-ups (#259's scope): time off, paid in cash or split pay, the est
 | Corrections | Importing a corrected register for a posted period makes a new draft that says it corrects the posted one. Posting it reverses the old journal on the new pay date and posts the new one, in one step. Both journals stay linked in the books. |
 
 Not covered yet: cash or split pay with signed receipts (board 21, after #259's follow-ups). Until that ships, the cash part is taken from the location's cash drawers account. There's no "gross versus approved" money check either, because Business OS doesn't hold pay rates. Hours and tips are compared instead.
+
+## Pay stubs (#262)
+
+| Topic | How it works |
+|---|---|
+| Source | Each posted register import (#261) gives everyone in it a stub. Drafts don't. When a corrected register is posted, the stub shows the corrected figures and a "Corrected" badge. |
+| Lines | Gross pay, cash tips already received, card tips paid in the payroll, taxes withheld, deductions, reimbursements, net pay, and how net was paid: by direct deposit (net less the cash part) and in cash. Optional lines that are zero are left out. |
+| Who sees what | Everyone sees their own under "My pay" on their profile (`my_pay_stubs`, any signed-in person; someone not in the directory gets an empty list). The owner and HR managers open anyone's from the team directory (`person_pay_stubs`, `payroll.read`), one company at a time. Opening someone else's stubs is audited as `payroll.stub_view`. |
+| Limits | The newest 260 stubs (about ten years of weekly pay). |
+| PDF | "Print or save as PDF" opens a plain page with the stub and the browser's print dialog. No file is stored. |
+| Tax forms | W-2s and other tax forms stay with the payroll provider; the page says so. |

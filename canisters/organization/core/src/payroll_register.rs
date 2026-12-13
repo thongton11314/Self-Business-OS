@@ -887,6 +887,123 @@ pub fn post(
     Ok(journal)
 }
 
+// --- Pay stubs (#262) ---------------------------------------------------------
+
+/// Most stubs listed at once (about five years of weekly pay).
+pub const STUB_LIMIT: i64 = 260;
+
+/// One person's pay for one posted payroll, from the imported register.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PayStub {
+    pub import_id: i64,
+    pub company_id: i64,
+    pub company_name: String,
+    pub period_start: String,
+    pub period_end: String,
+    pub pay_date: String,
+    pub gross_cents: i64,
+    pub cash_tips_cents: i64,
+    pub paycheck_tips_cents: i64,
+    pub reimbursement_cents: i64,
+    pub employee_taxes_cents: i64,
+    pub deductions_cents: i64,
+    pub net_cents: i64,
+    /// Net pay by direct deposit (net less the cash part).
+    pub deposit_cents: i64,
+    pub cash_pay_cents: i64,
+    /// From a corrected register that replaced an earlier one.
+    pub corrected: bool,
+}
+
+fn stubs_where(conn: &Connection, person: i64, company: Option<i64>) -> CoreResult<Vec<PayStub>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT i.id, p.company_id, COALESCE(n.name, ''), p.start_date, p.end_date,
+                COALESCE(i.pay_date, ''), r.gross_cents, r.cash_tips_cents, r.paycheck_tips_cents,
+                r.reimbursement_cents, r.employee_taxes_cents, r.deductions_cents, r.net_cents,
+                r.cash_pay_cents, i.corrects_import_id IS NOT NULL
+         FROM payroll_register_row r
+         JOIN payroll_import i ON i.id = r.import_id AND i.status = 'posted'
+         JOIN payroll_period p ON p.id = i.period_id
+         LEFT JOIN node n ON n.id = p.company_id
+         WHERE r.person_id = ?1 AND (?2 IS NULL OR p.company_id = ?2)
+         ORDER BY i.pay_date DESC, p.start_date DESC, i.id DESC
+         LIMIT ?3",
+    )?;
+    let rows = stmt
+        .query_map(params![person, company, STUB_LIMIT], |r| {
+            let net: i64 = r.get(12)?;
+            let cash: i64 = r.get(13)?;
+            Ok(PayStub {
+                import_id: r.get(0)?,
+                company_id: r.get(1)?,
+                company_name: r.get(2)?,
+                period_start: r.get(3)?,
+                period_end: r.get(4)?,
+                pay_date: r.get(5)?,
+                gross_cents: r.get(6)?,
+                cash_tips_cents: r.get(7)?,
+                paycheck_tips_cents: r.get(8)?,
+                reimbursement_cents: r.get(9)?,
+                employee_taxes_cents: r.get(10)?,
+                deductions_cents: r.get(11)?,
+                net_cents: net,
+                deposit_cents: net - cash,
+                cash_pay_cents: cash,
+                corrected: r.get(14)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(rows)
+}
+
+/// The caller's own pay stubs at every company, newest first. Anyone signed
+/// in with a linked person; others get an empty list.
+pub fn my_stubs(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<PayStub>> {
+    if ctx.actor.is_empty() || ctx.actor == access::ANONYMOUS {
+        return Err(CoreError::Denied("sign in to see your pay".into()));
+    }
+    let me: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM person WHERE principal = ?1",
+            [&ctx.actor],
+            |r| r.get(0),
+        )
+        .optional()?;
+    match me {
+        Some(id) => stubs_where(conn, id, None),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// A person's pay stubs at a company (`payroll.read`: the owner and HR
+/// managers). Viewing someone else's stubs is audited.
+pub fn person_stubs(
+    conn: &Connection,
+    ctx: &Ctx,
+    company: i64,
+    person: i64,
+) -> CoreResult<Vec<PayStub>> {
+    access::authorize(conn, ctx, cap::PAYROLL_READ, company)?;
+    let principal: Option<Option<String>> = conn
+        .query_row(
+            "SELECT principal FROM person WHERE id = ?1",
+            [person],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let principal = principal.ok_or_else(|| CoreError::NotFound(format!("person {person}")))?;
+    if principal.as_deref() != Some(ctx.actor.as_str()) {
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok("payroll.stub_view")
+                .node(company)
+                .record(&format!("person:{person}")),
+        )?;
+    }
+    stubs_where(conn, person, Some(company))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1428,5 +1545,87 @@ mod tests {
             )
             .unwrap();
         assert!(posted > 1, "some hostile registers should post");
+    }
+
+    #[test]
+    fn each_person_sees_only_their_own_stubs_and_hr_views_are_audited() {
+        let t = setup();
+        let ann_p = "ann-principal";
+        t.s.conn
+            .execute(
+                "UPDATE person SET principal = ?1 WHERE id = ?2",
+                params![ann_p, t.ann],
+            )
+            .unwrap();
+        // Nothing before a payroll is posted.
+        assert!(my_stubs(&t.s.conn, &at(ann_p)).unwrap().is_empty());
+        import(
+            &t.s.conn,
+            &at(OWNER),
+            t.s.company_a,
+            START,
+            "r.csv",
+            SHA,
+            &rows(),
+        )
+        .unwrap();
+        assert!(
+            my_stubs(&t.s.conn, &at(ann_p)).unwrap().is_empty(),
+            "drafts aren't stubs"
+        );
+        post(&t.s.conn, &at(OWNER), t.s.company_a, START, "2026-12-16").unwrap();
+        let mine = my_stubs(&t.s.conn, &at(ann_p)).unwrap();
+        assert_eq!(mine.len(), 1);
+        let s = &mine[0];
+        assert_eq!(
+            (
+                s.gross_cents,
+                s.net_cents,
+                s.cash_tips_cents,
+                s.pay_date.as_str(),
+                s.corrected
+            ),
+            (100_000, 83_000, 2_000, "2026-12-16", false)
+        );
+        // Bo's stub splits deposit and cash.
+        let bo = person_stubs(&t.s.conn, &at(HR), t.s.company_a, t.bo).unwrap();
+        assert_eq!(
+            (bo[0].deposit_cents, bo[0].cash_pay_cents),
+            (50_000, 30_000)
+        );
+        let views: i64 =
+            t.s.conn
+                .query_row(
+                    "SELECT COUNT(*) FROM audit_event WHERE action = 'payroll.stub_view'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+        assert_eq!(views, 1);
+        // Staff can't read another person's stubs; a stranger has none.
+        assert!(matches!(
+            person_stubs(&t.s.conn, &at(STAFF), t.s.company_a, t.ann),
+            Err(CoreError::Denied(_))
+        ));
+        assert!(my_stubs(&t.s.conn, &at(STAFF)).unwrap().is_empty());
+
+        // A corrected register replaces the stub and says so.
+        let mut fixed = rows();
+        fixed[0].gross_cents += 1_000;
+        fixed[0].net_cents += 1_000;
+        import(
+            &t.s.conn,
+            &at(OWNER),
+            t.s.company_a,
+            START,
+            "r2.csv",
+            SHA,
+            &fixed,
+        )
+        .unwrap();
+        post(&t.s.conn, &at(OWNER), t.s.company_a, START, "2026-12-17").unwrap();
+        let mine = my_stubs(&t.s.conn, &at(ann_p)).unwrap();
+        assert_eq!(mine.len(), 1);
+        assert_eq!((mine[0].gross_cents, mine[0].corrected), (101_000, true));
     }
 }
