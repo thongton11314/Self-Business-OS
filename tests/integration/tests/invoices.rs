@@ -1,6 +1,7 @@
 //! Business-client invoices through the real canister: send with a private link,
 //! the client reads it without signing in, partial payment, a credit over $500
-//! waiting for the owner, aging, and who may see invoices (#86).
+//! waiting for the owner, aging, and who may see invoices (#86). Vendor bills
+//! (#84) use the same books.
 #![cfg(not(target_arch = "wasm32"))]
 #![allow(dead_code)]
 
@@ -318,4 +319,108 @@ fn aging_and_who_sees_invoices() {
         },),
     )
     .is_err());
+}
+
+/// Vendor bills (#84) share this file's books: the accountant enters a $3,000
+/// bill, can't approve their own, the controller approves within $10,000 and
+/// it posts; a partial payment leaves it owed and in the aging.
+#[test]
+fn vendor_bill_approval_payment_and_aging() {
+    use organization::bills_api::*;
+    let b = setup();
+    let vendor = call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "save_vendor",
+        (VendorView {
+            id: None,
+            legal_entity_id: b.company,
+            name: "Paper Co".into(),
+            email: None,
+            terms_days: 30,
+            archived: false,
+        },),
+    )
+    .unwrap();
+    let input = |vref: &str| BillInputView {
+        legal_entity_id: b.company,
+        vendor_id: vendor,
+        kind: BillKind::Bill,
+        vendor_ref: Some(vref.into()),
+        bill_date: "2026-11-02".into(),
+        due_date: None,
+        unit_id: b.location,
+        memo: None,
+        file_id: None,
+        lines: vec![BillLineView {
+            account_id: b.supplies,
+            amount_cents: 300_000,
+            memo: None,
+        }],
+    };
+    let bill = call_update::<ApiResult<BillView>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "create_bill",
+        (input("INV-1"),),
+    )
+    .unwrap();
+    assert_eq!(bill.due_date, "2026-12-02");
+    call_update::<ApiResult<()>>(&b.pic, b.id, accountant(), "submit_bill", (bill.id,)).unwrap();
+    // Maker-checker: never your own.
+    assert!(matches!(
+        call_update::<ApiResult<u64>>(&b.pic, b.id, accountant(), "approve_bill", (bill.id,)),
+        Err(ApiError::Denied(_))
+    ));
+    let waiting = call_update::<ApiResult<Vec<BillView>>>(
+        &b.pic,
+        b.id,
+        controller_role(),
+        "list_bills",
+        (b.company, true),
+    )
+    .unwrap();
+    assert_eq!(
+        waiting.iter().map(|x| x.id).collect::<Vec<_>>(),
+        vec![bill.id]
+    );
+    call_update::<ApiResult<u64>>(&b.pic, b.id, controller_role(), "approve_bill", (bill.id,))
+        .unwrap();
+    // The same vendor invoice number again warns.
+    let again = call_update::<ApiResult<BillView>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "create_bill",
+        (input("INV-1"),),
+    )
+    .unwrap();
+    assert_eq!(again.duplicate_of, Some(bill.id));
+    call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "record_bill_payment",
+        (bill.id, "2026-11-20".to_string(), 100_000u64, b.cash),
+    )
+    .unwrap();
+    let paid =
+        call_query::<ApiResult<BillView>>(&b.pic, b.id, accountant(), "get_bill", (bill.id,))
+            .unwrap();
+    assert_eq!(
+        (paid.paid_cents, paid.status),
+        (100_000, BillStatus::Posted)
+    );
+    let aging = call_query::<ApiResult<Vec<BillAgingRow>>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "bill_aging",
+        (b.company, "2026-12-10".to_string()),
+    )
+    .unwrap();
+    assert_eq!(aging.len(), 1);
+    assert_eq!(aging[0].days_1_30_cents, 200_000);
 }

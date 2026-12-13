@@ -10,27 +10,27 @@ use crate::fixture::{ctx, give, sample, OWNER};
 
 /// role | target | allowed capabilities ("-" for none).
 const EXPECTED: &str = "
-owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen reports.read limits.manage self.service integrations.manage owner.alerts finance.plan bank.read bank.operate sales.read sales.connect people.read people.personal.read people.manage customers.read customers.contact customers.manage sales.import time.read time.manage time.approve time.approve_overtime invoice.credit_approve claims.review
+owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen reports.read limits.manage self.service integrations.manage owner.alerts finance.plan bank.read bank.operate sales.read sales.connect people.read people.personal.read people.manage time.read time.manage time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact customers.manage sales.import
 owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan sales.connect people.read people.personal.read people.manage time.read time.manage
 owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan sales.connect people.read people.personal.read people.manage time.read time.manage
-owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read customers.read customers.contact time.read time.approve time.approve_overtime invoice.credit_approve claims.review
-owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read customers.read customers.contact time.read time.approve time.approve_overtime invoice.credit_approve claims.review
-owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read customers.read customers.contact time.read time.approve time.approve_overtime invoice.credit_approve claims.review
+owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact
+owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact
+owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact
 admin      | root | org.read org.tax_id.read org.manage access.read access.grant integrations.manage sales.connect people.read
 admin      | A    | org.read org.tax_id.read org.manage access.read access.grant integrations.manage sales.connect people.read
 admin      | L1   | org.read org.tax_id.read org.manage access.read access.grant integrations.manage sales.connect people.read
 controller | root | -
-controller | A    | org.read audit.read ledger.read ledger.approve period.signoff bank.read sales.read claims.review
-controller | L1   | org.read audit.read ledger.read ledger.approve period.signoff bank.read sales.read claims.review
+controller | A    | org.read audit.read ledger.read ledger.approve period.signoff bank.read sales.read claims.review bills.approve
+controller | L1   | org.read audit.read ledger.read ledger.approve period.signoff bank.read sales.read claims.review bills.approve
 accountant | root | -
-accountant | A    | org.read org.tax_id.read ledger.read ledger.draft ledger.post ledger.approve period.close bank.read bank.operate sales.read sales.import claims.review
+accountant | A    | org.read org.tax_id.read ledger.read ledger.draft ledger.post ledger.approve period.close bank.read bank.operate sales.read claims.review bills.approve sales.import
 accountant | L1   | org.read org.tax_id.read
 hr         | root | -
 hr         | A    | org.read access.read people.read people.personal.read people.manage time.read
 hr         | L1   | org.read access.read people.read people.personal.read people.manage time.read
 manager    | root | -
 manager    | A    | -
-manager    | L1   | org.read access.read access.grant reports.read sales.read people.read customers.read customers.contact customers.manage sales.import time.read time.manage time.approve claims.review
+manager    | L1   | org.read access.read access.grant reports.read sales.read people.read time.read time.manage time.approve claims.review bills.approve customers.read customers.contact customers.manage sales.import
 staff      | root | -
 staff      | A    | -
 staff      | L1   | org.read self.service customers.read
