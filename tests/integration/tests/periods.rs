@@ -92,6 +92,7 @@ fn setup() -> Books {
             owner(),
             "grant_access",
             (GrantRequest {
+                custom_role_id: None,
                 principal: who,
                 role,
                 node_id: company,
@@ -324,6 +325,7 @@ fn the_sign_off_freezes_a_version_the_cpa_downloads_until_their_grant_ends() {
         owner(),
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: cpa,
             role: RoleKey::Cpa,
             node_id: b.company,
@@ -508,6 +510,7 @@ fn statements_come_from_balances_and_a_manager_sees_only_their_location() {
         owner(),
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: manager,
             role: RoleKey::LocationManager,
             node_id: b.location,

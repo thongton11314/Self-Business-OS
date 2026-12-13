@@ -128,6 +128,7 @@ fn owner_keeps_loans_and_past_years_and_an_admin_is_denied() {
         owner,
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: admin,
             role: RoleKey::Admin,
             node_id: root,

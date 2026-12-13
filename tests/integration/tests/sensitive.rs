@@ -28,6 +28,7 @@ fn grant(
         by,
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: who,
             role,
             node_id: node,

@@ -10,6 +10,7 @@ use integration_tests::{call_query as query, call_update as update};
 
 fn grant(role: RoleKey, who: Principal, node: u64, to: Option<u64>) -> GrantRequest {
     GrantRequest {
+        custom_role_id: None,
         principal: who,
         role,
         node_id: node,

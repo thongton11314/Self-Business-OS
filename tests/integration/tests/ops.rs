@@ -33,6 +33,7 @@ fn freeze_blocks_changes_keeps_reads_and_is_the_owners_alone() {
         owner,
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: admin,
             role: RoleKey::Admin,
             node_id: root,

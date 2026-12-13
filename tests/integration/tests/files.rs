@@ -132,6 +132,7 @@ fn staff(o: &Org, name: &str) -> Principal {
         o.owner,
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: p,
             role: RoleKey::Staff,
             node_id: o.location,
@@ -322,6 +323,7 @@ fn staff_claim_with_a_receipt_and_only_reviewers_see_it() {
         o.owner,
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: hr,
             role: RoleKey::HrManager,
             node_id: company,

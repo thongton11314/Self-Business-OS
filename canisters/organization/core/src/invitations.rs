@@ -283,6 +283,7 @@ pub fn create(
     access::validate_grant(
         conn,
         &GrantInput {
+            custom_role_id: None,
             principal: "invitee".into(),
             role: input.role,
             node_id: input.node_id,
@@ -734,6 +735,7 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
         Some(g) => (g.id, g.valid_from_ns),
         None => {
             let input = GrantInput {
+                custom_role_id: None,
                 principal: ctx.actor.clone(),
                 role,
                 node_id,

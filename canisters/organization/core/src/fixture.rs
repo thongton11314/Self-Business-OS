@@ -64,6 +64,7 @@ pub fn give(conn: &Connection, by: &str, who: &str, role: Role, node: i64, mode:
         conn,
         &ctx(by),
         &GrantInput {
+            custom_role_id: None,
             principal: who.into(),
             role,
             node_id: node,

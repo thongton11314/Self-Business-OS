@@ -137,6 +137,7 @@ fn staff(o: &Org, name: &str) -> Principal {
         o.owner,
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: p,
             role: RoleKey::Staff,
             node_id: o.location,

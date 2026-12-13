@@ -761,7 +761,7 @@ fn approval_limit(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<Optio
     let limits: Vec<Option<i64>> = access::active_grants(conn, &ctx.actor, ctx.now_ns)?
         .into_iter()
         .filter(|g| {
-            g.role.has(cap::LEDGER_APPROVE)
+            g.has(cap::LEDGER_APPROVE)
                 && access::mode_covers(g.mode, cap::LEDGER_APPROVE, g.node_id, &anc)
         })
         .map(|g| crate::limits::limit_for(conn, entity, crate::limits::LimitKind::Journal, g.role))

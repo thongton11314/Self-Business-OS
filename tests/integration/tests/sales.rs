@@ -84,6 +84,7 @@ fn setup() -> Org {
             owner(),
             "grant_access",
             (GrantRequest {
+                custom_role_id: None,
                 principal: who,
                 role,
                 node_id: node,
@@ -389,6 +390,7 @@ fn square_customers_are_matched_and_contact_views_are_for_managers() {
         manager(),
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: staff(),
             role: RoleKey::Staff,
             node_id: o.location,

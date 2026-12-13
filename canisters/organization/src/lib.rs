@@ -41,6 +41,7 @@ pub mod plaid_sync;
 pub mod pos_sync;
 pub mod probe;
 pub mod report_versions_api;
+pub mod roles_api;
 pub mod search_api;
 pub mod sensitive_api;
 pub mod shares_api;
@@ -386,6 +387,7 @@ fn restore_node(node_id: u64) -> ApiResult<()> {
 #[ic_cdk::update]
 fn grant_access(req: GrantRequest) -> ApiResult<u64> {
     let node = id(req.node_id)?;
+    let custom_role_id = req.custom_role_id.map(id).transpose()?;
     let grant_id = guard::update("grant_access", Some(node), |c, ctx| {
         access::grant(
             c,
@@ -397,6 +399,7 @@ fn grant_access(req: GrantRequest) -> ApiResult<u64> {
                 mode: req.mode.into(),
                 valid_from_ns: req.valid_from_ns,
                 valid_to_ns: req.valid_to_ns,
+                custom_role_id,
             },
         )
         .map(|id| id as u64)
@@ -412,6 +415,65 @@ fn revoke_access(grant_id: u64) -> ApiResult<()> {
     let grant = id(grant_id)?;
     guard::update("revoke_access", None, |c, ctx| {
         access::revoke(c, ctx, grant)
+    })
+}
+
+/// Every role with its permissions, for the Roles screen (#242).
+#[ic_cdk::query]
+fn list_roles() -> ApiResult<RolesPage> {
+    guard::query("list_roles", |c, ctx| {
+        Ok(roles_page(bos_core::roles::list(c, ctx)?))
+    })
+}
+
+/// Switches one permission on or off for a role. Everyday permissions: admins
+/// and the owner, at once. Owner-only ones: the owner; giving one waits 24 hours.
+#[ic_cdk::update]
+fn set_role_permission(req: SetRolePermissionRequest) -> ApiResult<RoleChangeView> {
+    let role = req.role.try_into()?;
+    let out = guard::update("set_role_permission", None, |c, ctx| {
+        bos_core::roles::set_permission(c, ctx, role, &req.permission, req.allowed).map(Into::into)
+    })?;
+    mailer::kick();
+    Ok(out)
+}
+
+/// Cancels an owner-only role change still waiting its 24 hours.
+#[ic_cdk::update]
+fn cancel_role_change(change_id: u64) -> ApiResult<()> {
+    let change = id(change_id)?;
+    guard::update("cancel_role_change", None, |c, ctx| {
+        bos_core::roles::cancel_change(c, ctx, change)
+    })
+}
+
+/// Puts a role back to its defaults; returns how many permissions changed.
+#[ic_cdk::update]
+fn reset_role(role: RoleRefArg) -> ApiResult<u32> {
+    let role = role.try_into()?;
+    let out = guard::update("reset_role", None, |c, ctx| {
+        bos_core::roles::reset(c, ctx, role)
+    })?;
+    mailer::kick();
+    Ok(out)
+}
+
+/// Copies a built-in role (not Owner or Admin) into a new custom role.
+#[ic_cdk::update]
+fn create_custom_role(req: CreateCustomRoleRequest) -> ApiResult<u64> {
+    let out = guard::update("create_custom_role", None, |c, ctx| {
+        bos_core::roles::create_custom(c, ctx, &req.name, req.base.into()).map(|i| i as u64)
+    })?;
+    mailer::kick();
+    Ok(out)
+}
+
+/// Deletes a custom role nobody holds.
+#[ic_cdk::update]
+fn delete_custom_role(role_id: u64) -> ApiResult<()> {
+    let role = id(role_id)?;
+    guard::update("delete_custom_role", None, |c, ctx| {
+        bos_core::roles::delete_custom(c, ctx, role)
     })
 }
 
