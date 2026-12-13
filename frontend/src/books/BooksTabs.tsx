@@ -1,6 +1,6 @@
 // The accountant's books screens (#96) and the Periods screen (#95). Each tab is
 // a plain component fed with data and actions, so it is tested without a canister.
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   AccountTypeKey,
   CloseCheckState,
@@ -202,6 +202,7 @@ export function JournalsTab({
   canDraft,
   actions,
   hasMore,
+  attachments,
 }: {
   journals: readonly JournalView[];
   accounts: readonly AccountView[];
@@ -211,6 +212,8 @@ export function JournalsTab({
   canDraft: boolean;
   actions: JournalActions;
   hasMore: boolean;
+  /** The journal's attachments (#80), shown when it is open. */
+  attachments?: (journalId: bigint) => ReactNode;
 }) {
   const [open, setOpen] = useState<bigint | null>(null);
   const [note, setNote] = useState("");
@@ -262,6 +265,7 @@ export function JournalsTab({
                         ))}
                       </tbody>
                     </table>
+                    {attachments?.(j.id)}
                     {j.reviews.map((r, i) => (
                       <p key={i} className="mt-1 text-xs text-slate-500">
                         {r.decision.toString()}: {r.note || "no note"}

@@ -61,7 +61,7 @@ export function BillsPage() {
           {tab === "bills" ? (
             <BillsTab key={String(company.id)} api={api} files={files} company={company} units={unitsOf(nodes, company.id)} rights={billRights} />
           ) : (
-            <InvoicesTab key={String(company.id)} api={api} principal={principal} company={company} units={unitsOf(nodes, company.id)} rights={rights} />
+            <InvoicesTab key={String(company.id)} api={api} files={files} principal={principal} company={company} units={unitsOf(nodes, company.id)} rights={rights} />
           )}
         </>
       )}
