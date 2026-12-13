@@ -13,11 +13,14 @@ import {
   PayPeriodStatus,
   PayScheduleKind,
   PayWaitReason,
+  PayrollLayout,
   RoleKey,
   type NodeView,
   type PayLineView,
   type PaySchedule,
   type PayrollDashboardView,
+  type PayrollExportPersonView,
+  type PayrollFileView,
   type PayrollOverviewView,
 } from "../bindings/organization/organization";
 import { useMe, useNodes } from "../shell/data";
@@ -66,7 +69,111 @@ export function shortDate(d: string): string {
 export type PayrollActions = {
   setSchedule: (s: PaySchedule) => Promise<unknown>;
   approve: (start: string, leaveOut: bigint[]) => Promise<unknown>;
+  people: (start: string) => Promise<PayrollExportPersonView[]>;
+  setProviderId: (person: bigint, id: string) => Promise<unknown>;
+  exportFile: (start: string, layout: PayrollLayout) => Promise<PayrollFileView>;
+  submitted: (start: string) => Promise<unknown>;
+  /** Saves the file in the browser (a test passes a spy). */
+  save?: (f: PayrollFileView) => void;
 };
+
+function saveFile(f: PayrollFileView) {
+  const url = URL.createObjectURL(new Blob([f.content], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = f.file_name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function ProviderId({ person, onSave }: { person: PayrollExportPersonView; onSave: (id: string) => Promise<unknown> }) {
+  const [value, setValue] = useState(person.provider_id ?? "");
+  const save = useMutation({ mutationFn: () => onSave(value) });
+  return (
+    <li className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="w-40">{person.person_name}</span>
+      <input className={input} aria-label={`Provider employee ID for ${person.person_name}`} value={value} maxLength={40} onChange={(e) => setValue(e.target.value)} />
+      <button type="button" className={button} disabled={save.isPending || value === (person.provider_id ?? "")} onClick={() => save.mutate()}>
+        Save
+      </button>
+      {!person.provider_id && <span className="text-amber-700">Needs an ID</span>}
+      {save.isError && (
+        <span role="alert" className="text-red-700">
+          {save.error.message}
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** Step 2 of the payroll period: export for the provider (#260). */
+export function PeriodExport({ dash, actions }: { dash: PayrollDashboardView; actions: PayrollActions }) {
+  const qc = useQueryClient();
+  const [layout, setLayout] = useState<PayrollLayout>(PayrollLayout.Gusto);
+  const [error, setError] = useState<string>();
+  const people = useQuery({ queryKey: ["payroll-people", dash.company_id.toString(), dash.start], queryFn: () => actions.people(dash.start) });
+  const download = useMutation({
+    mutationFn: () => actions.exportFile(dash.start, layout),
+    onSuccess: (f) => {
+      setError(undefined);
+      (actions.save ?? saveFile)(f);
+    },
+    onError: (e) => setError(e.message),
+  });
+  const submitted = useMutation({ mutationFn: () => actions.submitted(dash.start), onError: (e) => setError(e.message) });
+  const missing = !people.data || people.data.some((p) => !p.provider_id);
+  return (
+    <section className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+      <h3 className="font-semibold">Export for your payroll provider</h3>
+      <p className="text-sm text-slate-500">Download the file, upload it in your provider and submit payroll there. Business OS never sends pay itself.</p>
+      <fieldset className="space-y-1 text-sm">
+        <legend className="font-medium">File layout</legend>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="layout" checked={layout === PayrollLayout.Gusto} onChange={() => setLayout(PayrollLayout.Gusto)} />
+          Gusto import layout (hours, overtime and cash tips per person)
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="layout" checked={layout === PayrollLayout.Neutral} onChange={() => setLayout(PayrollLayout.Neutral)} />
+          Any provider, standard CSV (one row per person, location and pay type, with your provider&apos;s employee IDs)
+        </label>
+      </fieldset>
+      {people.data && people.data.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-sm font-medium">Provider employee IDs</p>
+          <ul className="space-y-1">
+            {people.data.map((p) => (
+              <ProviderId
+                key={p.person_id.toString()}
+                person={p}
+                onSave={async (id) => {
+                  await actions.setProviderId(p.person_id, id);
+                  await qc.invalidateQueries({ queryKey: ["payroll-people"] });
+                }}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={primary} disabled={missing || download.isPending} onClick={() => download.mutate()}>
+          Download file
+        </button>
+        {dash.status === PayPeriodStatus.Approved && (
+          <button type="button" className={button} disabled={submitted.isPending} onClick={() => submitted.mutate()}>
+            I&apos;ve submitted payroll
+          </button>
+        )}
+      </div>
+      {people.data && missing && <p className="text-sm text-slate-500">Add each person&apos;s employee ID from your provider first.</p>}
+      <p className="text-xs text-slate-500">The file has names, provider IDs, hours and tips only. No bank details, tax IDs or pay rates. Each download is logged.</p>
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
 
 function ScheduleForm({ current, onSave }: { current?: PaySchedule; onSave: (s: PaySchedule) => Promise<unknown> }) {
   const [kind, setKind] = useState<PayScheduleKind>(current?.kind ?? PayScheduleKind.Biweekly);
@@ -314,6 +421,7 @@ export function PayrollScreen(p: {
             Payroll, {shortDate(p.dash.start)} to {shortDate(p.dash.end)}
           </h3>
           <PeriodReview key={p.dash.start} dash={p.dash} canApprove={p.canApprove} onApprove={(l) => p.actions.approve(p.dash!.start, l)} />
+          {p.dash.status !== undefined && p.canApprove && <PeriodExport key={`x-${p.dash.start}`} dash={p.dash} actions={p.actions} />}
         </>
       )}
     </div>
@@ -351,6 +459,13 @@ export function PayrollPage() {
     },
     approve: async (s, leaveOut) => {
       ok(await api!.approve_pay_period({ company_id: company!, start: s, leave_out: BigUint64Array.from(leaveOut) }));
+      await refresh();
+    },
+    people: async (s) => ok(await api!.payroll_export_people(company!, s)),
+    setProviderId: async (person, id) => ok(await api!.set_payroll_provider_id({ company_id: company!, person_id: person, provider_id: id.trim() || undefined })),
+    exportFile: async (s, layout) => ok(await api!.export_pay_period({ company_id: company!, start: s, layout })),
+    submitted: async (s) => {
+      ok(await api!.mark_pay_period_submitted(company!, s));
       await refresh();
     },
   };

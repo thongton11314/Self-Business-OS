@@ -14,6 +14,7 @@ Pre-production review item S15; decisions [0014](../decisions/0014-b2c-customers
 | Staff names and work contact | `person.display_name`, `.work_email`, `.work_phone` | People with people access where the person works | With the staff records |
 | Staff legal name, emergency contact | `person.legal_name`, `.emergency_name`, `.emergency_phone` | HR, the owner and the person | With the staff records |
 | Pay, date of birth, home address | `person_sensitive.hr_ciphertext`, `.self_ciphertext` (sealed in the browser with vetKeys; the canister never holds them in the clear) | HR at the company and the person | With the staff records |
+| Payroll hours and provider IDs | `payroll_line` (hours, overtime and cash tips per person and period); `payroll_provider_id.provider_id` (the person's employee ID at the payroll provider). No pay rates, tax IDs or bank details | The owner and HR managers at the company; export files only by the owner, each download logged | With the books |
 | Hiring and offboarding | `hire_request.display_name`, `.email`, `.note`; `staff_invite.email`; `offboarding.reason` | HR, the requesting manager and the owner | With the staff records |
 | Business contacts | `client.name`, `.email`; `vendor.name`, `.email` | People with invoices or bills access at that company | With the books |
 | Company tax id (can be a sole owner's SSN) | `legal_entity.tax_id` | The owner and people allowed to read tax ids | With the books |

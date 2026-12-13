@@ -3340,6 +3340,53 @@ fn approve_pay_period(req: ApprovePayPeriodRequest) -> ApiResult<u64> {
     Ok(out as u64)
 }
 
+/// People paid in an approved period, with their payroll provider employee IDs
+/// (#260). The owner and HR managers.
+#[ic_cdk::query]
+fn payroll_export_people(
+    company_id: u64,
+    start: String,
+) -> ApiResult<Vec<PayrollExportPersonView>> {
+    let cid = id(company_id)?;
+    guard::query("payroll_export_people", |c, ctx| {
+        Ok(bos_core::payroll::export_people(c, ctx, cid, &start)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Sets or clears a person's employee ID at the payroll provider (#260). HR
+/// managers and the owner.
+#[ic_cdk::update]
+fn set_payroll_provider_id(req: SetPayrollProviderIdRequest) -> ApiResult<()> {
+    let cid = id(req.company_id)?;
+    let pid = id(req.person_id)?;
+    guard::update("set_payroll_provider_id", Some(cid), |c, ctx| {
+        bos_core::payroll::set_provider_id(c, ctx, cid, pid, req.provider_id.as_deref())
+    })
+}
+
+/// The approved period as a CSV for the payroll provider, Gusto's layout or a
+/// neutral one (#260). The owner; each download is audited.
+#[ic_cdk::update]
+fn export_pay_period(req: PayrollExportRequest) -> ApiResult<PayrollFileView> {
+    let cid = id(req.company_id)?;
+    let out = guard::update("export_pay_period", Some(cid), |c, ctx| {
+        bos_core::payroll::export(c, ctx, cid, &req.start, req.layout.into())
+    })?;
+    Ok(out.into())
+}
+
+/// "I've submitted payroll": marks an approved period as sent (#260). The owner.
+#[ic_cdk::update]
+fn mark_pay_period_submitted(company_id: u64, start: String) -> ApiResult<()> {
+    let cid = id(company_id)?;
+    guard::update("mark_pay_period_submitted", Some(cid), |c, ctx| {
+        bos_core::payroll::mark_submitted(c, ctx, cid, &start)
+    })
+}
+
 /// Deletes a customer on request: name and contact wiped, visits kept.
 #[ic_cdk::update]
 fn erase_customer(customer_id: u64) -> ApiResult<()> {
