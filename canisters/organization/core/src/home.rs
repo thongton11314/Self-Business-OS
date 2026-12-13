@@ -63,7 +63,7 @@ pub enum WaitingKind {
 }
 
 impl WaitingKind {
-    fn words(self, n: usize) -> String {
+    pub fn words(self, n: usize) -> String {
         let (one, many) = match self {
             WaitingKind::Claims => ("expense claim", "expense claims"),
             WaitingKind::Timesheets => ("timesheet", "timesheets"),
