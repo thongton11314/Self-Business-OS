@@ -1,6 +1,7 @@
 // Sign-in with Internet Identity and the signed-in person's API.
 import { AuthClient } from "@icp-sdk/auth/client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { filesApi, type FilesApi } from "../api/files";
 import { organizationApi, type Api } from "../api/organization";
 import { derivationOrigin } from "../config";
@@ -36,6 +37,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Browser tests against a local replica sign in with a test key (#51); every other build uses Internet Identity.
   const client = useMemo<SignInClient>(() => (E2E ? e2eClient() : new AuthClient({ derivationOrigin: derivationOrigin() })), []);
   const [auth, setAuth] = useState<Omit<Auth, "signIn" | "signOut">>({ state: "loading" });
+  const qc = useQueryClient();
+  // However a session ends (sign out, expiry, another tab) or the person changes,
+  // nothing of theirs stays in memory: private-details keys and cached screens (#202).
+  const shownFor = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const now = auth.state === "signed-in" ? auth.principal : undefined;
+    if (auth.state !== "loading" && shownFor.current !== now) {
+      if (shownFor.current !== undefined) {
+        forgetKeys();
+        qc.clear();
+      }
+      shownFor.current = now;
+    }
+  }, [auth.state, auth.principal, qc]);
 
   const load = useCallback(
     async (notice?: string) => {
