@@ -142,6 +142,8 @@ export type Api = Pick<
   | "list_bank_accounts"
   | "list_bank_feeds"
   | "list_simplefin_accounts"
+  | "list_feed_accounts"
+  | "assign_feed_account"
   | "list_plaid_accounts"
   | "list_plaid_banks"
   | "plaid_link_token"

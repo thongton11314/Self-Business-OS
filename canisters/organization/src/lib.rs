@@ -2346,7 +2346,7 @@ async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
                 Err(m) => Err(m),
             }
         }
-        "simplefin" => match bank_sync::picker_accounts().await {
+        "simplefin" => match bank_sync::refresh_accounts().await {
             Ok(a) => Ok(format!(
                 "SimpleFIN accepted the connection and shows {} account{}.",
                 a.len(),
@@ -2713,18 +2713,54 @@ fn list_bank_feeds(legal_entity_id: u64) -> ApiResult<BankFeedsView> {
     })
 }
 
-/// The accounts SimpleFIN sees, with balances, to pick one for a bank account
-/// (accountants and the owner). One call to SimpleFIN.
+/// The company's SimpleFIN accounts, with balances, to pick one for a bank
+/// account (accountants and the owner; unassigned ones for the owner and admins
+/// only). Answers from the cached list; asks SimpleFIN only when the list is
+/// over 12 hours old and today's requests allow (#195).
 #[ic_cdk::update]
 async fn list_simplefin_accounts(legal_entity_id: u64) -> ApiResult<Vec<FeedAccountView>> {
     let entity = id(legal_entity_id)?;
     guard::update("list_simplefin_accounts", Some(entity), |c, ctx| {
         access::authorize(c, ctx, access::cap::BANK_OPERATE, entity)
     })?;
-    bank_sync::picker_accounts()
+    bank_sync::refresh_if_stale()
         .await
-        .map(|a| a.into_iter().map(Into::into).collect())
-        .map_err(ApiError::Invalid)
+        .map_err(ApiError::Invalid)?;
+    guard::update("list_simplefin_accounts", Some(entity), |c, ctx| {
+        Ok(bos_core::feed_accounts::simplefin_picker(c, ctx, entity)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Every bank feed account SimpleFIN and Plaid see, with the company each
+/// belongs to (owner and admins, #195). Asks SimpleFIN for its list when the
+/// cached one is over 12 hours old and today's requests allow.
+#[ic_cdk::update]
+async fn list_feed_accounts() -> ApiResult<Vec<FeedAccountCompanyView>> {
+    guard::update("list_feed_accounts", None, |c, ctx| {
+        bos_core::integrations::guard(c, ctx).map(|_| ())
+    })?;
+    // Not connected, still waiting, or out of requests: the cached list stands.
+    let _ = bank_sync::refresh_if_stale().await;
+    guard::update("list_feed_accounts", None, |c, ctx| {
+        Ok(bos_core::feed_accounts::all(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Gives a bank feed account to a company, or takes it back (owner and admins,
+/// #195). Refused while it fills another company's bank account.
+#[ic_cdk::update]
+fn assign_feed_account(req: AssignFeedAccount) -> ApiResult<()> {
+    let provider = req.provider()?;
+    let entity = req.entity()?;
+    guard::update("assign_feed_account", None, |c, ctx| {
+        bos_core::feed_accounts::assign(c, ctx, provider, &req.provider_account_id, entity)
+    })
 }
 
 /// The accounts of the banks connected through Plaid, to pick one for a bank

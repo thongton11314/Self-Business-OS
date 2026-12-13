@@ -255,6 +255,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("import_pos_file", Access::Guarded),
     ("list_bank_feeds", Access::Guarded),
     ("list_simplefin_accounts", Access::Guarded),
+    ("list_feed_accounts", Access::Guarded),
+    ("assign_feed_account", Access::Guarded),
     ("list_plaid_accounts", Access::Guarded),
     ("list_plaid_banks", Access::Guarded),
     ("plaid_link_token", Access::Guarded),

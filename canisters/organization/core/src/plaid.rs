@@ -606,7 +606,10 @@ pub fn picker_accounts(
             continue;
         }
         for a in item.accounts {
-            out.push((item.institution.clone(), a));
+            // Only this company's accounts (#195).
+            if crate::feed_accounts::pickable(conn, entity, crate::feeds::Provider::Plaid, &a.id)? {
+                out.push((item.institution.clone(), a));
+            }
         }
     }
     Ok(out)
@@ -866,6 +869,28 @@ pub mod fixtures {
 
 #[cfg(test)]
 mod tests {
+    /// Gives every Plaid account to company A (#195).
+    fn give_all(s: &crate::fixture::Sample) {
+        let ids: Vec<String> = s
+            .conn
+            .prepare("SELECT account_id FROM plaid_account")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        for id in ids {
+            crate::feed_accounts::assign(
+                &s.conn,
+                &ctx(crate::fixture::OWNER),
+                Provider::Plaid,
+                &id,
+                Some(s.company_a),
+            )
+            .unwrap();
+        }
+    }
+
     use super::fixtures::*;
     use super::*;
     use crate::bank::{AccountInput, AccountKind, LineFilter, UnitFrom};
@@ -1013,6 +1038,7 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+        give_all(&s);
         feeds::link(
             &s.conn,
             &at(ctx(ACCOUNTANT), later),
@@ -1066,6 +1092,7 @@ mod tests {
             "x"
         )
         .is_err());
+        give_all(&s);
         feeds::link(
             &s.conn,
             &at(ctx(ACCOUNTANT), now),
