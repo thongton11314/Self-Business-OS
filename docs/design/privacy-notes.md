@@ -62,7 +62,9 @@ The owner fills in the contact line, and may have a lawyer review the text befor
 
 ## Consent (texts and emails)
 
-Each customer has two consents, **marketing** and **reminders**, both off by default and shown on the customer's card. Release 1 sends no texts or marketing email to customers, so nothing relies on them yet. Before customer messaging ships (Release 2), it needs a consent log: when and how each consent was given or withdrawn (TCPA for texts, CAN-SPAM for marketing email), and an unsubscribe link in every marketing email. Tracked in #186.
+Each customer has two consents, **marketing** and **reminders**, both off by default and shown on the customer's card. Every change is logged in `customer_consent` (#186): kind, given or withdrawn, when, how (staff on the card, the booking page, a STOP reply, the unsubscribe link, or deleted on request) and who recorded it. The log holds the customer id only, never contact details, so it stays after a delete on request. Managers and the owner see the history on the card; staff don't.
+
+Customer messaging (Release 2) must call `customers::may_message` before every send, put the link from `customers::unsubscribe_token` in every marketing email, and pass STOP replies to `customers::stop_reply`. A STOP stops texts to everyone on that phone, because the person replying owns the number. The unsubscribe token is the customer id plus a keyed check, so it can't be guessed or pointed at someone else. The public unsubscribe page and the text-reply hook ship with messaging, since nothing is sent before then.
 
 ## Breach steps
 

@@ -103,7 +103,8 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
-| Admin-adjustable roles with protected defaults ([0030](decisions/0030-adjustable-roles-after-release-1.md)): canister side (overrides, custom roles, locks, 24-hour waits), then the Roles screen from mockup board 24 (approved by the owner 2026-12-13) | #242, #246 | Dormant until someone changes a role: with no changes every role is exactly today's matrix. Release 1 go-live candidate is `78e849c` on `main`, the last commit before this work, so production can go live on the matrix the owner walked through (#48) |
+| Customer consent log for texts and email (TCPA, CAN-SPAM): dated log of each change and its source, history on the customer card, unsubscribe and STOP handling ready for messaging | #186 | [privacy-notes.md](design/privacy-notes.md#consent-texts-and-emails) |
+| Admin-adjustable roles with protected defaults ([0030](decisions/0030-adjustable-roles-after-release-1.md)): canister side merged (PR 249: overrides, custom roles, locks, 24-hour waits); the Roles screen from mockup board 24 (approved by the owner 2026-12-13) | #242, #246 | Dormant until someone changes a role: with no changes every role is exactly today's matrix. Release 1 go-live candidate is `78e849c` on `main`, the last commit before this work, so production can go live on the matrix the owner walked through (#48) |
 
 ## Blocked or open
 

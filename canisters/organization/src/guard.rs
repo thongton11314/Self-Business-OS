@@ -324,6 +324,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("assistant_overview", Access::Guarded),
     ("set_assistant_settings", Access::Guarded),
     ("erase_customer", Access::Guarded),
+    ("customer_consent_history", Access::Guarded),
+    ("set_customer_consent", Access::Guarded),
 ];
 
 /// Benchmark methods (the `bench` feature only; never in a release build).
