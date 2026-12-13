@@ -29,6 +29,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0023](0023-no-automatic-copilot-review.md) | No automatic Copilot code review and no Codespaces prebuild, to save Actions minutes (#139) | 2026-12-13 | Accepted |
 | [0024](0024-staging-deploys-at-most-hourly.md) | Staging deploys at most once an hour, to cut upgrade cycles (#156) | 2026-12-13 | Accepted |
 | [0025](0025-full-ci-once-per-pr.md) | Full CI runs once per PR, when labeled `ready`; quick job on each push (#164) | 2026-12-13 | Accepted |
+| [0026](0026-public-repo.md) | The repo is public (free Actions minutes); fork PRs never reach secrets | 2026-12-13 | Accepted |
 
 ## Adding or changing a decision
 

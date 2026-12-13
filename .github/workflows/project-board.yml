@@ -43,7 +43,9 @@ jobs:
     # Skip events the script below returns early on, so they don't start a runner
     # (#139): labels other than needs-owner/blocked, PR edits that don't change the
     # body, and reviews that neither approve nor request changes (e.g. Copilot comments).
+    # The repo is public: never hand GH_PROJECT_KEY to a run for a fork's PR.
     if: >-
+      !(github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository) &&
       !((github.event_name == 'issues' && (github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
          github.event.label.name != 'needs-owner' && github.event.label.name != 'blocked') ||
         (github.event_name == 'pull_request_target' && github.event.action == 'edited' && !github.event.changes.body) ||
