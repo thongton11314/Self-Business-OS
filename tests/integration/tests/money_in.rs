@@ -1,6 +1,6 @@
 //! Money coming in through the real canister: bank accounts and file import into
 //! the bank inbox (#87), across an upgrade; cash drawers (#92); SimpleFIN bank feeds (#88) with the
-//! outcalls mocked.
+//! outcalls mocked; petty cash per location (#145).
 #![cfg(not(target_arch = "wasm32"))]
 
 use candid::{decode_one, encode_args, Principal};
@@ -695,4 +695,78 @@ fn a_cash_drawer_closes_blind_and_its_bag_is_matched_in_the_bank() {
     )
     .unwrap();
     assert_eq!(day.close.unwrap().counted_cents, 32_500);
+}
+
+#[test]
+fn petty_cash_is_topped_up_and_counted_by_the_accountant_only() {
+    let o = setup();
+    // 2026-05-11, 10 AM in Chicago.
+    o.pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(
+        1_778_511_600_000_000_000,
+    ));
+    let bank = add_bank_account(&o);
+    // Managers record purchases but don't set funds up.
+    assert!(call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "open_petty_cash",
+        (o.location, "Tin")
+    )
+    .is_err());
+    let fund = call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "open_petty_cash",
+        (o.location, "Front desk tin"),
+    )
+    .unwrap();
+    let top_up = PettyCashTopUpInput {
+        fund_id: fund,
+        amount_cents: 20_000,
+        bank_account_id: bank,
+    };
+    assert!(call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "top_up_petty_cash",
+        (top_up.clone(),)
+    )
+    .is_err());
+    call_update::<ApiResult<u64>>(&o.pic, o.id, accountant(), "top_up_petty_cash", (top_up,))
+        .unwrap();
+    // $3 short.
+    call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "count_petty_cash",
+        (fund, 19_700i64),
+    )
+    .unwrap();
+    let seen = call_query::<ApiResult<PettyCashDetailView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "petty_cash_fund",
+        (fund,),
+    )
+    .unwrap();
+    assert_eq!(seen.fund.balance_cents, 19_700);
+    assert_eq!(seen.entries.len(), 2);
+    assert_eq!(seen.entries[0].kind, PettyCashEntryKind::Count);
+    assert_eq!(seen.entries[0].amount_cents, -300);
+    assert!(seen.can_purchase && !seen.can_manage);
+    assert_eq!(seen.purchase_limit_cents, Some(50_000));
+    let funds = call_query::<ApiResult<Vec<PettyCashFundView>>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "list_petty_cash",
+        (None::<u64>,),
+    )
+    .unwrap();
+    assert_eq!(funds.len(), 1);
 }

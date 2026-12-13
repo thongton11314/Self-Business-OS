@@ -32,6 +32,7 @@ pub mod money_in;
 pub mod ops_api;
 pub mod outcall;
 pub mod people_api;
+pub mod petty_cash_api;
 pub mod pos_sync;
 pub mod probe;
 pub mod report_versions_api;
@@ -2917,6 +2918,65 @@ fn reopen_cash_close(close_id: u64) -> ApiResult<()> {
     let close = id(close_id)?;
     guard::update("reopen_cash_close", None, |c, ctx| {
         bos_core::cash::reopen(c, ctx, close)
+    })
+}
+
+// ---- petty cash (#145) ----
+
+/// Petty cash funds at a location, or every one the caller may see.
+#[ic_cdk::query]
+fn list_petty_cash(unit_id: Option<u64>) -> ApiResult<Vec<PettyCashFundView>> {
+    let unit = unit_id.map(id).transpose()?;
+    guard::query("list_petty_cash", |c, ctx| {
+        Ok(bos_core::petty_cash::funds(c, ctx, unit)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Sets up a location's petty cash fund (accountants and the owner).
+#[ic_cdk::update]
+fn open_petty_cash(unit_id: u64, name: String) -> ApiResult<u64> {
+    let unit = id(unit_id)?;
+    guard::update("open_petty_cash", Some(unit), |c, ctx| {
+        bos_core::petty_cash::open_fund(c, ctx, unit, &name).map(|i| i as u64)
+    })
+}
+
+/// A fund with its balance, latest entries and what the caller may do.
+#[ic_cdk::query]
+fn petty_cash_fund(fund_id: u64) -> ApiResult<PettyCashDetailView> {
+    let fund = id(fund_id)?;
+    guard::query("petty_cash_fund", |c, ctx| {
+        bos_core::petty_cash::fund(c, ctx, fund).map(Into::into)
+    })
+}
+
+/// Records a cash purchase with its receipt, within the caller's expense limit.
+#[ic_cdk::update]
+fn add_petty_cash_purchase(input: PettyCashPurchaseInput) -> ApiResult<u64> {
+    let p = input.to_core()?;
+    guard::update("add_petty_cash_purchase", None, |c, ctx| {
+        bos_core::petty_cash::purchase(c, ctx, &p).map(|i| i as u64)
+    })
+}
+
+/// Records cash taken from a bank account into the fund.
+#[ic_cdk::update]
+fn top_up_petty_cash(input: PettyCashTopUpInput) -> ApiResult<u64> {
+    let t = input.to_core()?;
+    guard::update("top_up_petty_cash", None, |c, ctx| {
+        bos_core::petty_cash::top_up(c, ctx, &t).map(|i| i as u64)
+    })
+}
+
+/// Records a count; a difference posts to cash over and short.
+#[ic_cdk::update]
+fn count_petty_cash(fund_id: u64, counted_cents: i64) -> ApiResult<u64> {
+    let fund = id(fund_id)?;
+    guard::update("count_petty_cash", None, |c, ctx| {
+        bos_core::petty_cash::count(c, ctx, fund, counted_cents).map(|i| i as u64)
     })
 }
 
