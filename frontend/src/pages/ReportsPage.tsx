@@ -18,6 +18,21 @@ import { useRoles } from "../shell/Shell";
 import { RoleKey } from "../bindings/organization/organization";
 
 type View = StatementKind | "TrialBalance" | "SalesTax" | "MonthEnd";
+
+/** Filters from an "Open this" link (Ask): ?kind=pnl&scope=u3&from=202601&to=202612&basis=cash. */
+export function linkFilters(search: string): { scope?: string; from?: number; to?: number; view?: StatementKind; basis?: BasisKey } {
+  const q = new URLSearchParams(search);
+  const period = (v: string | null) => (v && /^\d{6}$/.test(v) ? Number(v) : undefined);
+  const kinds: Record<string, StatementKind> = { pnl: StatementKind.ProfitAndLoss, balance_sheet: StatementKind.BalanceSheet, cash_flow: StatementKind.CashFlow };
+  const scope = q.get("scope") ?? undefined;
+  return {
+    scope: scope && /^(org|[cu]\d+)$/.test(scope) ? scope : undefined,
+    from: period(q.get("from")),
+    to: period(q.get("to")),
+    view: kinds[q.get("kind") ?? ""],
+    basis: q.get("basis") === "cash" ? BasisKey.Cash : undefined,
+  };
+}
 const isStatement = (v: View): v is StatementKind => (Object.values(StatementKind) as string[]).includes(v);
 
 export function ReportsPage() {
@@ -26,16 +41,17 @@ export function ReportsPage() {
   const canShare = [RoleKey.Accountant, RoleKey.Owner, RoleKey.Cpa].some((r) => roles.includes(r));
   const nodes = useNodes(true).data ?? [];
   const scopes = useQuery({ queryKey: ["report_scopes", principal], enabled: !!api, queryFn: async () => ok(await api!.report_scopes()) });
-  const [picked, setPicked] = useState<string | undefined>();
+  const [link] = useState(() => linkFilters(window.location.search));
+  const [picked, setPicked] = useState<string | undefined>(link.scope);
   const key = picked ?? (scopes.data?.[0] ? scopeKey(scopes.data[0].scope) : undefined);
   const scope = key ? scopeFromKey(key) : undefined;
   const thisMonth = periodOfDate(new Date());
   const company = scope?.__kind__ === "Company" ? scope.Company : scope?.__kind__ === "Unit" ? nodes.find((n) => n.id === scope.Unit)?.legal_entity_id : undefined;
   const fyMonth = nodes.find((n) => n.id === company)?.entity?.fiscal_year_start_month ?? 1;
-  const [from, setFrom] = useState(fiscalYearStart(thisMonth, fyMonth));
-  const [to, setTo] = useState(thisMonth);
-  const [view, setView] = useState<View>(StatementKind.ProfitAndLoss);
-  const [basis, setBasis] = useState<BasisKey>(BasisKey.Accrual);
+  const [from, setFrom] = useState(link.from ?? fiscalYearStart(thisMonth, fyMonth));
+  const [to, setTo] = useState(link.to ?? thisMonth);
+  const [view, setView] = useState<View>(link.view ?? StatementKind.ProfitAndLoss);
+  const [basis, setBasis] = useState<BasisKey>(link.basis ?? BasisKey.Accrual);
   const [drill, setDrill] = useState<{ refs: DrillRef[]; label: string } | null>(null);
   const unit = scope?.__kind__ === "Unit" ? scope.Unit : undefined;
 

@@ -246,6 +246,9 @@ pub const METHODS: &[(&str, Access)] = &[
     ("export_customer", Access::Guarded),
     ("customer_loyalty", Access::Guarded),
     ("export_at_risk_customers", Access::Guarded),
+    ("ask", Access::Guarded),
+    ("assistant_overview", Access::Guarded),
+    ("set_assistant_settings", Access::Guarded),
     ("erase_customer", Access::Guarded),
 ];
 

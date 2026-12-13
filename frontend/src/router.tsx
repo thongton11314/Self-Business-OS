@@ -33,6 +33,7 @@ import { DashboardBuilderPage } from "./dashboards/DashboardBuilder";
 import { PeoplePage } from "./pages/PeoplePage";
 import { TimePage } from "./pages/TimePage";
 import { ExpensesPage } from "./pages/ExpensesPage";
+import { AskPage } from "./assistant/Ask";
 import { Centered, SignInPage } from "./pages/SignInPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { Shell, useRoles, useScope } from "./shell/Shell";
@@ -86,6 +87,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "sales") return <SalesPage />;
       if (item.id === "tasks") return <TasksPage />;
       if (item.id === "locations") return <LocationsPage />;
+      if (item.id === "ask") return <AskPage />;
       return <PlaceholderPage item={item} />;
     },
   }),

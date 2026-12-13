@@ -73,7 +73,23 @@ pub const GOOGLE_MAPS: Service = Service {
     delayed: false,
 };
 
-pub const SERVICES: &[Service] = &[RESEND, SQUARE, SQUARE_SANDBOX, SIMPLEFIN, GOOGLE_MAPS];
+/// Anthropic's API, for Ask Business OS (#105). An API key from the Claude
+/// Console. Ask stays paused until the owner also sets a monthly spend limit.
+pub const ANTHROPIC: Service = Service {
+    key: "anthropic",
+    name: "Anthropic (Ask Business OS)",
+    needs_sender: false,
+    delayed: false,
+};
+
+pub const SERVICES: &[Service] = &[
+    RESEND,
+    SQUARE,
+    SQUARE_SANDBOX,
+    SIMPLEFIN,
+    GOOGLE_MAPS,
+    ANTHROPIC,
+];
 
 /// A bank-like service used only by tests of the 24-hour wait.
 #[cfg(test)]
