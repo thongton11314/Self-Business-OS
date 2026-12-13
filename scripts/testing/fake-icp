@@ -96,6 +96,24 @@ case "${pos[0]:-} ${pos[1]:-}" in
         # FAKE_UNBALANCED: the books don't balance.
         [[ -z "${FAKE_NO_INVARIANTS:-}" ]] || fail "Canister $c has no query method 'invariants'"
         echo "(record { books_balance = $([[ -n "${FAKE_UNBALANCED:-}" ]] && echo false || echo true); unbalanced = vec {}; tables = vec { record { rows = 3 : nat64; table = \"person\" } }; schema = 47 : nat32 })" ;;
+      start_export_by_controller | export_chunk_by_controller | finish_export_by_controller)
+        # FAKE_EXPORT_FILE stands for the encrypted export: the first 64 bytes
+        # are the header, the rest comes in two chunks. Blobs are printed the
+        # way Candid text does (\hh escapes), FAKE_EXPORT_FAIL=<chunk> breaks one.
+        f="${FAKE_EXPORT_FILE:?}" size="$(wc -c <"$FAKE_EXPORT_FILE" | tr -d ' ')"
+        enc() { node -e 'const b=require("fs").readFileSync(0);let o="";for(const x of b){o+=(x>=32&&x<127&&x!==34&&x!==92)?String.fromCharCode(x):"\\"+x.toString(16).padStart(2,"0")}process.stdout.write(o)'; }
+        half=$(( (size - 64 + 1) / 2 ))
+        case "$m" in
+          start_export_by_controller)
+            echo open >"$S/export"
+            echo "(variant { Ok = record { header = blob \"$(head -c 64 "$f" | enc)\"; run = record { id = 7 : nat64; open = true; chunks = 2 : nat32; file_bytes = $(printf "%'d" "$size" | tr , _) : nat64; plain_bytes = 10 : nat64; by_name = null } } })" ;;
+          export_chunk_by_controller)
+            [[ "$(cat "$S/export" 2>/dev/null)" == open ]] || fail "no open export"
+            i="$(grep -oE '[0-9]+ : nat32' <<<"${pos[4]}" | cut -d' ' -f1)"
+            [[ "${FAKE_EXPORT_FAIL:-x}" == "$i" ]] && fail "connection reset"
+            echo "(variant { Ok = blob \"$(tail -c +$((65 + i * half)) "$f" | head -c "$half" | enc)\" })" ;;
+          finish_export_by_controller) echo finished >"$S/export"; echo "(variant { Ok })" ;;
+        esac ;;
       *) fail "fake icp: unknown method $m" ;;
     esac ;;
   "canister snapshot")

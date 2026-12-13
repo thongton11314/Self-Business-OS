@@ -226,5 +226,32 @@ echo tampered >>"$bk/organization/snapshot.bin"
 code=0; printf 'drill\n' | "$work/repo/scripts/restore-drill.sh" "$bk" backup-principal owner >"$work/out" 2>&1 || code=$?
 check "a damaged backup is refused before anything is created" bash -c "[[ $code -ne 0 ]] && grep -q manifest $work/out"
 
+# --- Nightly encrypted export (#227) -------------------------------------
+if command -v age >/dev/null && command -v node >/dev/null; then
+  setup
+  deploy v0.1.0
+  age-keygen -o "$work/nightly.key" 2>/dev/null
+  head -c 300000 /dev/urandom >"$work/plain.db"
+  age -r "$(age-keygen -y "$work/nightly.key")" -o "$work/export.age" "$work/plain.db"
+  export FAKE_EXPORT_FILE="$work/export.age"
+  "$work/repo/scripts/export-nightly.sh" owner "$work/exports" >"$work/out" 2>&1 || true
+  saved="$(find "$work/exports" -name 'business-os-production-*.db.age' | head -n1)"
+  check "the nightly export saves the encrypted file byte for byte" cmp -s "$saved" "$work/export.age"
+  check "it opens with the private key and only with it" \
+    bash -c "age -d -i $work/nightly.key '$saved' | cmp -s - $work/plain.db && ! grep -q . <(age -d -i <(age-keygen 2>/dev/null) '$saved' 2>/dev/null)"
+  check "the export is finished on the canister" bash -c "[[ \$(cat $work/icp/export) == finished ]]"
+  rm -f "$saved"
+  export FAKE_EXPORT_FAIL=1
+  code=0; "$work/repo/scripts/export-nightly.sh" owner "$work/exports" >"$work/out" 2>&1 || code=$?
+  unset FAKE_EXPORT_FAIL
+  check "an interrupted download fails, leaves no file, and ends the export" \
+    bash -c "[[ $code -ne 0 && -z \$(ls $work/exports) && \$(cat $work/icp/export) == finished ]]"
+  for d in 01 02 03 04; do touch "$work/exports/business-os-production-2026-01-$d.db.age"; done
+  BOS_EXPORT_KEEP=3 "$work/repo/scripts/export-nightly.sh" owner "$work/exports" >"$work/out" 2>&1
+  check "only the newest exports are kept" \
+    bash -c "[[ \$(ls $work/exports | wc -l) == 3 && ! -e $work/exports/business-os-production-2026-01-02.db.age ]]"
+  unset FAKE_EXPORT_FILE
+fi
+
 if ((failures)); then echo "$failures failed"; exit 1; fi
 echo "All production script tests passed."
