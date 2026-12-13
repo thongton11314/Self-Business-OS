@@ -174,3 +174,40 @@ fn email_connects_sends_by_timer_and_tests_plainly() {
     update::<ApiResult<()>>(&pic, id, owner, "disconnect_integration", ("resend",)).unwrap();
     assert!(!page(&pic, id, owner).unwrap().cards[0].connected);
 }
+
+#[test]
+fn a_queued_email_without_a_connection_does_not_spin_the_timer() {
+    // #151: with email not connected, the mailer re-armed itself every round for
+    // the same due email, burning cycles nonstop on staging.
+    let (pic, id, owner) = setup();
+    let burn = |rounds: usize| {
+        let before = pic.cycle_balance(id);
+        for _ in 0..rounds {
+            pic.advance_time(std::time::Duration::from_secs(1));
+            pic.tick();
+        }
+        before - pic.cycle_balance(id)
+    };
+    let idle = burn(50);
+
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "set_owner_alert_address",
+        ("owner@example.com",),
+    )
+    .unwrap();
+    assert_eq!(page(&pic, id, owner).unwrap().emails_queued, 1);
+    burn(5); // the run the new email kicks
+    let queued = burn(50);
+
+    assert!(
+        pending(&pic).is_empty(),
+        "nothing is sent while disconnected"
+    );
+    assert!(
+        queued <= idle * 2 + 50_000_000,
+        "the mailer keeps running with nothing to do: {queued} cycles in 50 rounds vs {idle} idle"
+    );
+}
