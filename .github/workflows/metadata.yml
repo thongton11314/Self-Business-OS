@@ -1,7 +1,8 @@
 # Enforces the reference metadata described in CLAUDE.md, so every issue and PR
 # can be traced to its release, area and design without asking anyone.
 #   PRs:    the rules in scripts/check-pr-metadata.sh (title, linked issue, type
-#           label, risk section, docs for governed paths). Fails the "Metadata" check.
+#           label, risk section, docs for governed paths, free migration numbers).
+#           Fails the "Metadata" check.
 #   Issues: a type label, a milestone, and an area label (epics skip the area;
 #           needs-owner decisions skip all three). Missing items get the needs-triage label and a comment.
 name: PR and issue metadata

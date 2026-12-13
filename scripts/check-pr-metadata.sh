@@ -18,6 +18,8 @@
 #   4. Text under "## Risk and security impact" (HTML comments don't count).
 #   5. A docs/ change when icp.yaml, deny.toml, build/, scripts/,
 #      .github/workflows/ or a .did file changes, unless labeled no-docs-needed.
+#   6. New organization migrations take the next free numbers on the base
+#      branch, with no clash and no gap (several threads add migrations at once).
 set -euo pipefail
 
 title="" body="" labels="" files="" pr="" wait=0 base="origin/main" author=""
@@ -41,6 +43,7 @@ read_labels() { gh api "repos/$repo/issues/$pr/labels?per_page=100" --jq '.[].na
 
 if [[ -n "$pr" ]]; then
   pr_json="$(gh api "repos/$repo/pulls/$pr")"
+  base_ref="$(jq -r '.base.ref' <<<"$pr_json")"
   author="$(jq -r '.user.login' <<<"$pr_json")"
   if [[ "$author" == "dependabot[bot]" ]]; then
     echo "Dependabot PR: metadata not required."; exit 0
@@ -59,6 +62,16 @@ else
   fi
   files="$(git diff --name-only "$base"...HEAD)"
 fi
+
+migrations_dir="canisters/organization/core/src/migrations"
+# Migration files on the base branch, one name per line.
+base_migrations() {
+  if [[ -n "$pr" ]]; then
+    gh api "repos/$repo/contents/$migrations_dir?ref=$base_ref" --jq '.[].name' 2>/dev/null || true
+  else
+    git ls-tree --name-only "$base" "$migrations_dir/" 2>/dev/null | sed 's#.*/##' || true
+  fi
+}
 
 has_type() { grep -Eq '^type: ' <<<"$labels"; }
 if [[ -n "$pr" ]] && ! has_type && (( wait > 0 )); then
@@ -115,6 +128,35 @@ elif grep -qx 'no-docs-needed' <<<"$labels"; then
 else
   fail "a docs/ change for: $governed" \
     "update docs/STATUS.md, a decision record or the runbook in the same PR; use the no-docs-needed label only if no doc is affected, and say why in the PR"
+fi
+
+# Rule 6: a new migration's number must be free on the base and follow on
+# from its last one. Renamed files show up under their new name.
+new_migrations="$(grep -E "^$migrations_dir/[0-9]{4}_[^/]+\.sql$" <<<"$files" | sed 's#.*/##' | sort -u || true)"
+if [[ -z "$new_migrations" ]]; then
+  ok "migration numbers (no migration changed)"
+else
+  on_base="$(base_migrations | grep -E '^[0-9]{4}_.+\.sql$' | sort -u || true)"
+  added="$(comm -23 <(echo "$new_migrations") <(echo "$on_base") | sed '/^$/d')"
+  last="$(sed -n 's/^\([0-9]\{4\}\)_.*/\1/p' <<<"$on_base" | sort -n | tail -1)"
+  last=$((10#${last:-0}))
+  next=$last bad=""
+  for f in $added; do
+    n=$((10#${f:0:4}))
+    taken="$(grep -E "^${f:0:4}_" <<<"$on_base" | head -1 || true)"
+    next=$((next + 1))
+    if [[ -n "$taken" ]]; then
+      bad+="$f clashes with $taken on the base. "
+    elif (( n != next )); then
+      bad+="$f should be $(printf '%04d' "$next"). "
+    fi
+  done
+  if [[ -z "$bad" ]]; then
+    ok "migration numbers (next free after $(printf '%04d' "$last"))"
+  else
+    fail "free, consecutive migration numbers: $bad" \
+      "merge the base branch, rename the file to the next free number ($(printf '%04d' $((last + 1))) onward), update MIGRATIONS in migrate.rs and regenerate the .did"
+  fi
 fi
 
 if (( fails )); then

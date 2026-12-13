@@ -154,6 +154,8 @@ jobs:
         run: npm audit --omit=dev --audit-level=moderate
       - name: Shell scripts (shellcheck)
         run: shellcheck -x scripts/*.sh
+      - name: Metadata script tests (migration numbers)
+        run: scripts/test-check-pr-metadata.sh
 
   reproducible-build:
     name: Reproducible build
