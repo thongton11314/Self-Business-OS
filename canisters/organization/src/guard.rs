@@ -179,6 +179,13 @@ pub const METHODS: &[(&str, Access)] = &[
     ("list_pos_items", Access::Guarded),
     ("set_pos_item_line", Access::Guarded),
     ("list_sales_days", Access::Guarded),
+    ("list_customers", Access::Guarded),
+    ("get_customer", Access::Guarded),
+    ("open_customer_contact", Access::Guarded),
+    ("find_customers_by_contact", Access::Guarded),
+    ("save_customer", Access::Guarded),
+    ("export_customer", Access::Guarded),
+    ("erase_customer", Access::Guarded),
 ];
 
 /// Benchmark methods (the `bench` feature only; never in a release build).

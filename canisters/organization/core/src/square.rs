@@ -271,7 +271,7 @@ pub fn error_text(status: u16, body: &[u8]) -> String {
             "Square did not accept the token. Paste a new access token in Integrations.".into()
         }
         (403, _) => {
-            "The Square token can't read orders. Give it the ORDERS_READ permission.".into()
+            "The Square token is missing a permission: it needs ORDERS_READ, MERCHANT_PROFILE_READ and CUSTOMERS_READ.".into()
         }
         (429, _) => "Square asked us to slow down; the next run tries again.".into(),
         _ => format!(
@@ -398,6 +398,65 @@ pub fn parse_locations(status: u16, body: &[u8]) -> Result<Vec<Location>, String
         .collect())
 }
 
+/// Most customers one Bulk retrieve call asks for (Square's limit is 100).
+pub const CUSTOMERS_PER_CALL: usize = 100;
+
+/// The Bulk retrieve customers body.
+pub fn customers_body(ids: &[String]) -> Vec<u8> {
+    serde_json::json!({ "customer_ids": ids })
+        .to_string()
+        .into_bytes()
+}
+
+#[derive(Deserialize, Default)]
+struct RawCustomer {
+    id: String,
+    #[serde(default)]
+    given_name: Option<String>,
+    #[serde(default)]
+    family_name: Option<String>,
+    #[serde(default)]
+    email_address: Option<String>,
+    #[serde(default)]
+    phone_number: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+struct CustomerResponse {
+    #[serde(default)]
+    customer: Option<RawCustomer>,
+}
+
+#[derive(Deserialize)]
+struct CustomersReply {
+    #[serde(default)]
+    responses: std::collections::BTreeMap<String, CustomerResponse>,
+}
+
+/// Parses a Bulk retrieve customers reply. Ids Square no longer has (deleted
+/// customers) come back with no customer and are left out.
+pub fn parse_customers(
+    status: u16,
+    body: &[u8],
+) -> Result<Vec<crate::customers::PosCustomer>, String> {
+    if status != 200 {
+        return Err(error_text(status, body));
+    }
+    let r: CustomersReply = serde_json::from_slice(body)
+        .map_err(|_| "Square sent a reply Business OS couldn't read".to_string())?;
+    Ok(r.responses
+        .into_values()
+        .filter_map(|c| c.customer)
+        .map(|c| crate::customers::PosCustomer {
+            customer_ref: c.id,
+            given_name: c.given_name.unwrap_or_default(),
+            family_name: c.family_name.unwrap_or_default(),
+            phone: c.phone_number,
+            email: c.email_address,
+        })
+        .collect())
+}
+
 #[cfg(test)]
 pub(crate) mod fixtures {
     /// A Square sandbox-shaped search reply: a card sale with a tip and a fee,
@@ -498,6 +557,33 @@ mod tests {
                 id: "A".into(),
                 name: "Downtown".into()
             }]
+        );
+    }
+}
+
+#[cfg(test)]
+mod customer_tests {
+    use super::*;
+
+    #[test]
+    fn customers_parse_and_missing_ones_are_left_out() {
+        let body = br#"{"responses": {
+            "C1": {"customer": {"id": "C1", "given_name": "Anna", "family_name": "Nguyen",
+                    "email_address": "anna@example.com", "phone_number": "+13125550101"}},
+            "C2": {"errors": [{"code": "NOT_FOUND", "detail": "gone"}]},
+            "C3": {"customer": {"id": "C3"}}
+        }}"#;
+        let c = parse_customers(200, body).unwrap();
+        assert_eq!(c.len(), 2);
+        assert_eq!(c[0].customer_ref, "C1");
+        assert_eq!(c[0].phone.as_deref(), Some("+13125550101"));
+        assert_eq!(c[1].given_name, "");
+        assert!(parse_customers(403, b"{}")
+            .unwrap_err()
+            .contains("permission"));
+        assert_eq!(
+            String::from_utf8(customers_body(&["C1".into()])).unwrap(),
+            r#"{"customer_ids":["C1"]}"#
         );
     }
 }
