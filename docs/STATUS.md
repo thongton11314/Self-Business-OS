@@ -61,6 +61,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-13 | Role-shaped Home: one update call returns what the caller's grants reach (cash with the week's change and a 4-week projection against the floor, this month against last, what waits for their approval, alerts for low cash, overdue clients, unusual spend, approvals waiting over 2 business days and security changes, location health dots with the reason, what's coming up, people clocked in, the bank inbox). Owner sets margin targets and cash floors; an hourly timer fills the daily metrics table | #100, this PR; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-13 | Design doc states the performance rules (verified amounts by update call, balance and rollup keys, daily metrics, keyset paging, replies under 2 MiB, bounded page cache) and that session length is enforced in the browser; snapshot refreshed to revision 136 | #45, this PR |
 | 2026-12-13 | Email timer no longer spins when email isn't connected: it re-ran every round for a queued email on staging and burned about 1.2T cycles overnight | #151 |
+| 2026-12-13 | ICP hosting tracked, tested and watched: incident log with measured costs, CI cycle-cost tests (idle burn, upgrade budget), Cycles monitor every 6 hours with a needs-owner alert issue, budget guard counts top-ups; staging deploys at most hourly (cap 3T, set by the owner) | #155, #156, [0024](decisions/0024-staging-deploys-at-most-hourly.md); [hosting-incidents.md](hosting-incidents.md) |
 
 ## In progress
 

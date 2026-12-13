@@ -1,5 +1,12 @@
-# Every merge to main deploys to the staging copy on ICP, if CI passed for that commit.
-# Spend is capped at about $2/month by scripts/staging-budget-guard.sh.
+# Deploys main to the staging copy on ICP, if CI passed for that commit, at most
+# once an hour (decision 0024, #156): each organization canister upgrade costs
+# about 14B cycles, so deploying every merge cost $6-8 a month on busy months.
+#   - CI passes on a push to main: deploy now if the last deploy was over an hour
+#     ago, otherwise leave it for the catch-up run.
+#   - Catch-up, every 2 hours: deploy the newest main that passed CI, if it isn't
+#     on staging yet and the last deploy was over an hour ago.
+#   - "Run workflow" button: deploy main now.
+# Spend is capped by scripts/staging-budget-guard.sh (STAGING_MONTHLY_CYCLES_CAP).
 name: Deploy staging
 
 on:
@@ -7,6 +14,8 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  schedule:
+    - cron: "41 */2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -17,9 +26,62 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    name: Decide whether to deploy
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+      sha: ${{ steps.decide.outputs.sha }}
+    steps:
+      - name: Restore the last deploy
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .deploy-state
+          key: staging-last-deploy-${{ github.run_id }}
+          restore-keys: staging-last-deploy-
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          MIN_GAP: "3600"
+        run: |
+          set -euo pipefail
+          last_sha=""; last_time=0
+          if [[ -f .deploy-state/last ]]; then read -r last_sha last_time < .deploy-state/last; fi
+          now=$(date -u +%s)
+          case "$EVENT" in
+            workflow_dispatch) sha="$GITHUB_SHA" ;;
+            workflow_run)      sha="$RUN_SHA" ;;
+            schedule)
+              # Newest push to main whose CI passed.
+              sha=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+                --jq '.workflow_runs[0].head_sha // empty') ;;
+          esac
+          deploy=true
+          if [[ -z "${sha:-}" ]]; then
+            deploy=false; echo "No commit to deploy."
+          elif [[ "$EVENT" != "workflow_dispatch" ]]; then
+            if [[ "$sha" == "$last_sha" ]]; then
+              deploy=false; echo "Staging already runs $sha."
+            elif (( now - last_time < MIN_GAP )); then
+              deploy=false; echo "Last deploy was $(( (now - last_time) / 60 )) min ago; the catch-up run deploys $sha later."
+            fi
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "sha=${sha:-}" >> "$GITHUB_OUTPUT"
+          echo "Deploy: $deploy ${sha:-}" | tee -a "$GITHUB_STEP_SUMMARY"
+
   deploy:
     name: Deploy to staging
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     environment:
       name: staging
@@ -27,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ needs.gate.outputs.sha }}
       - name: Month for the budget baseline
         id: month
         run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
@@ -37,14 +99,41 @@ jobs:
           path: .budget
           key: staging-budget-${{ steps.month.outputs.month }}-${{ github.run_id }}
           restore-keys: staging-budget-${{ steps.month.outputs.month }}-
+      # Reuse the pinned build image that CI cached from main (#139), if any.
+      - name: Build image cache key
+        id: image
+        run: |
+          tag=$(scripts/build-image.sh --tag-only)
+          echo "key=build-image-${tag##*:}" >> "$GITHUB_OUTPUT"
+      - name: Restore the build image
+        id: image-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/build-image.tar.zst
+          key: ${{ steps.image.outputs.key }}
+      - name: Load the cached build image
+        if: steps.image-cache.outputs.cache-hit == 'true'
+        run: zstd -dc "$RUNNER_TEMP/build-image.tar.zst" | docker load
       - name: Build and deploy
         env:
+          REUSE_BUILD_IMAGE: "1"
           ICP_STAGING_DEPLOYER_PEM: ${{ secrets.ICP_STAGING_DEPLOYER_PEM }}
           STAGING_MONTHLY_CYCLES_CAP: ${{ vars.STAGING_MONTHLY_CYCLES_CAP }}
         run: scripts/staging-deploy.sh
+      - name: Record this deploy
+        if: success()
+        env:
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: mkdir -p .deploy-state && echo "$SHA $(date -u +%s)" > .deploy-state/last
+      - name: Save the last deploy
+        if: success()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .deploy-state
+          key: staging-last-deploy-${{ github.run_id }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: success()
         with:
-          name: staging-wasm-${{ github.event.workflow_run.head_sha || github.sha }}
+          name: staging-wasm-${{ needs.gate.outputs.sha }}
           path: artifacts/
           retention-days: 30

@@ -153,7 +153,7 @@ gh pr create --fill
 
 You can also paste the IDs into chat. **Canister IDs are public**, and Claude can open the PR.
 
-Once those files are on `main`, every merge deploys staging automatically. The staging app is at `https://<frontend-canister-id>.icp0.io`.
+Once those files are on `main`, staging deploys automatically, at most once an hour ([0024](decisions/0024-staging-deploys-at-most-hourly.md)). The staging app is at `https://<frontend-canister-id>.icp0.io`.
 
 ---
 
@@ -191,7 +191,21 @@ The admin portal will show cycles, burn, days left, and alerts at 90 and 30 days
 
 ### Staging budget
 
-`scripts/staging-budget-guard.sh` runs before every staging deploy. It compares this month's cycle use across the staging canisters with `STAGING_MONTHLY_CYCLES_CAP` and skips the deploy once the cap is reached. Each run's summary shows what's been spent. The CI key can't top up canisters or create new ones, so staging can never spend more than you loaded into it.
+`scripts/staging-budget-guard.sh` runs before every staging deploy. It compares this month's cycle use across the staging canisters with `STAGING_MONTHLY_CYCLES_CAP` and skips the deploy once the cap is reached. Each run's summary shows what's been spent. A rise since the last deploy counts as a top-up and moves the month's baseline up, so topping up never hides earlier spend (#155). The CI key can't top up canisters or create new ones, so staging can never spend more than you loaded into it.
+
+### Staging deploys: at most once an hour
+
+Decision [0024](decisions/0024-staging-deploys-at-most-hourly.md). When CI passes on `main` and the last deploy was over an hour ago, staging deploys at once; otherwise a catch-up run every 2 hours deploys the newest passing `main`. To deploy right now: Actions, **Deploy staging**, **Run workflow**. Each deploy reuses the build image CI cached.
+
+### Cycles monitoring
+
+The **Cycles monitor** workflow runs every 6 hours (and from the Actions tab on demand). `scripts/cycles-monitor.sh staging` reads each staging canister's cycles, idle burn and memory, measures the real burn since the last run, and works out days left above the freezing reserve (staging 30 days, production 180). It opens or updates the issue **[Platform] Staging cycles alert** (labeled `needs-owner`, assigned to you) when a canister has under 14 days left, or burns over 5 times its idle rate and over 0.5T a day; it comments and closes the issue when things are healthy again. If it can't read status the run fails, and GitHub emails you (see Notifications).
+
+When the alert opens:
+1. Low: top up the canister named in the table (`icp canister top-up <canister> --amount 1t -e staging --identity owner`, or from the NNS app). Keep a few hundred billion cycles above the reserve in the organization canister; an upgrade prepays its instruction limit.
+2. Spike: something runs with nothing to do (the #151 email timer was one). Look at the canister's logs (`icp canister logs <canister> -e staging --identity owner`), log it in [hosting-incidents.md](hosting-incidents.md), and fix it with a test.
+
+It uses the staging deploy key for now (already a staging controller). Production joins once the read-only monitor key from #40 exists (decision 0017 #5). Costs and past incidents: [hosting-incidents.md](hosting-incidents.md).
 
 ### Revoke the CI deploy key
 
@@ -238,7 +252,7 @@ Start on the free `icp0.io` address. Before staff join, a custom domain can be p
 |---|---|---|---|
 | Owner identity (Internet Identity passkey) | Your device or passkey manager | Controls staging and production | Passkeys can be added and removed in id.ai |
 | Backup identity seed phrase | Paper, offline | Recovery controller | Only if exposed: create a new one, swap controllers |
-| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging; the manual **Create staging owner invite** and **Add staging controller** workflows | Anytime: step 3, then swap controllers |
+| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging; the manual **Create staging owner invite** and **Add staging controller** workflows; the **Cycles monitor** (reads status only) | Anytime: step 3, then swap controllers |
 | `GH_PROJECT_KEY` | GitHub repo secret (Actions) | `Project board` workflow adds and moves cards on project 15. Classic token owned by the owner with only the `project` scope (fine-grained tokens can't reach a user-owned project). No code, secret or canister access | Before it expires: make a new classic token at github.com/settings/tokens/new with only `project` ticked, save it over the secret, then delete the old token |
 | `GITHUB_TOKEN` | Issued by GitHub per run | Draft and publish releases | Automatic |
 
