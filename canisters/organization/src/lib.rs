@@ -1253,8 +1253,6 @@ fn report_scopes() -> ApiResult<Vec<ReportScopeView>> {
     })
 }
 
-/// A P&L, balance sheet or cash flow for a location, a company or the whole
-/// organization, from the running balances. Each line lists its accounts for
 /// Insights for a place: monthly trends over 3 years and the year before,
 /// year-over-year totals, run-rate figures, growth and ROI by location and
 /// business line. `to_period` (YYYYMM) is the current month.
@@ -1266,6 +1264,8 @@ fn insights(scope: ReportScopeKey, to_period: u32) -> ApiResult<InsightsView> {
     })
 }
 
+/// A P&L, balance sheet or cash flow for a location, a company or the whole
+/// organization, from the running balances. Each line lists its accounts for
 /// drill-down.
 #[ic_cdk::query]
 fn statement(req: StatementRequest) -> ApiResult<StatementView> {
