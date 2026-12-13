@@ -294,6 +294,27 @@ pub fn list(conn: &Connection, ctx: &Ctx, f: &Filter) -> CoreResult<Vec<Summary>
     Ok(out)
 }
 
+/// Full names of the customers the caller may read, at most `limit` (#201).
+pub fn readable_names(conn: &Connection, ctx: &Ctx, limit: usize) -> CoreResult<Vec<String>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT id, trim(first_name || ' ' || COALESCE(last_name, '')) FROM customer
+         WHERE erased_at_ns IS NULL ORDER BY id DESC",
+    )?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut out = Vec::new();
+    for (id, name) in rows {
+        if out.len() >= limit {
+            break;
+        }
+        if allowed_for(conn, ctx, cap::CUSTOMERS_READ, id)? {
+            out.push(name);
+        }
+    }
+    Ok(out)
+}
+
 /// True if the caller holds `c` anywhere (so an empty list isn't a denial).
 fn anywhere(conn: &Connection, ctx: &Ctx, c: Cap) -> CoreResult<bool> {
     let mut stmt = conn.prepare_cached("SELECT id FROM node WHERE status = 'active'")?;

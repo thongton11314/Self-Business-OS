@@ -496,6 +496,35 @@ pub fn directory(conn: &Connection, ctx: &Ctx, place: Option<i64>) -> CoreResult
     Ok(out)
 }
 
+/// Names the caller may read: display names of people in their directory, and
+/// legal names where they read personal details. Ask hides only these, so a
+/// hidden name never shows that someone the caller can't see is in the
+/// business (#201).
+pub fn readable_names(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<String>> {
+    let mut reach = Reach::new(conn, ctx)?;
+    let today = date_at(ctx.now_ns);
+    let mut by_person: HashMap<i64, Vec<Job>> = HashMap::new();
+    for j in jobs_of(conn, None, &today)? {
+        by_person.entry(j.person_id).or_default().push(j);
+    }
+    let mut stmt = conn.prepare_cached(&format!("{PERSON_SELECT} ORDER BY id"))?;
+    let rows = stmt
+        .query_map([], row_to_person)?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut out = Vec::new();
+    for row in rows {
+        let jobs = by_person.remove(&row.id).unwrap_or_default();
+        let Some(p) = view(&mut reach, ctx, row, jobs)? else {
+            continue;
+        };
+        out.push(p.display_name);
+        if let Some(legal) = p.personal.and_then(|x| x.legal_name) {
+            out.push(legal);
+        }
+    }
+    Ok(out)
+}
+
 /// One person, with personal fields for HR and the person themselves.
 pub fn get_person(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Person> {
     let mut reach = Reach::new(conn, ctx)?;
