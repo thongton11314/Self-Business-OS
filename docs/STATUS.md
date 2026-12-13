@@ -97,8 +97,8 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-13 | Sign-in origin pinned for a custom domain: the frontend serves `/.well-known/ii-alternative-origins` as JSON Internet Identity can read (it was the app shell before), and the runbook says how to add a custom domain without anyone losing their principal | #37; [hosting-runbook.md](hosting-runbook.md#custom-domain-later) |
 | 2026-12-13 | Sign-in origins built per install: the frontend build writes `/.well-known/ii-alternative-origins` from its own environment's canister mapping and `frontend/domains/<env>.txt`, so no install (staging included) is ever allowed to sign people in under another install's principals; the hand-written file that listed staging's address in every build is gone | #252; [hosting-runbook.md](hosting-runbook.md#custom-domain-later) |
 | 2026-12-13 | Cycles and memory monitoring: every backend reports its Wasm heap in the public `health()`; the Cycles monitor also alerts when a heap passes 70% of its Wasm memory limit or status can't be read for two days, and gains a daily production job that reads status with a read-only monitor key (status viewer, no controller rights). Waiting on the owner to create that key once the production canisters exist (runbook steps) | #40; [hosting-runbook.md](hosting-runbook.md#cycles-monitoring) |
-
 | 2026-12-13 | Payroll route decided: a manual payroll dashboard with file export and import by default, for any provider; Gusto or other APIs optional | #256, [0031](decisions/0031-payroll-manual-dashboard-and-file-export.md) |
+
 ## In progress
 
 | What | Issue | Notes |
