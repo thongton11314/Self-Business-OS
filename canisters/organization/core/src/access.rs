@@ -123,6 +123,22 @@ pub mod cap {
         kind: Manage,
     };
 
+    /// The team directory and job records (#76): HR, location managers (their
+    /// location) and admins.
+    pub const PEOPLE_READ: Cap = Cap {
+        key: "people.read",
+        kind: Browse,
+    };
+    /// Personal fields (legal name, emergency contact): HR and the person only.
+    pub const PEOPLE_PERSONAL_READ: Cap = Cap {
+        key: "people.personal.read",
+        kind: Browse,
+    };
+    /// Add people and change job records: HR, per company.
+    pub const PEOPLE_MANAGE: Cap = Cap {
+        key: "people.manage",
+        kind: Manage,
+    };
     /// Bank accounts and the bank inbox (#87): read, and operate (accountants).
     pub const BANK_READ: Cap = Cap {
         key: "bank.read",
@@ -178,6 +194,9 @@ pub mod cap {
         INTEGRATIONS_MANAGE,
         OWNER_ALERTS,
         FINANCE_PLAN,
+        PEOPLE_READ,
+        PEOPLE_PERSONAL_READ,
+        PEOPLE_MANAGE,
         BANK_READ,
         BANK_OPERATE,
         SALES_READ,
@@ -264,6 +283,7 @@ impl Role {
                 ACCESS_READ,
                 ACCESS_GRANT,
                 INTEGRATIONS_MANAGE,
+                PEOPLE_READ,
                 SALES_CONNECT,
             ],
             // No tax ids: admin, accountant, owner and CPA only (#67).
@@ -288,12 +308,19 @@ impl Role {
                 BANK_OPERATE,
                 SALES_READ,
             ],
-            Role::HrManager => &[ORG_READ, ACCESS_READ],
+            Role::HrManager => &[
+                ORG_READ,
+                ACCESS_READ,
+                PEOPLE_READ,
+                PEOPLE_PERSONAL_READ,
+                PEOPLE_MANAGE,
+            ],
             Role::LocationManager => &[
                 ORG_READ,
                 ACCESS_READ,
                 ACCESS_GRANT,
                 REPORTS_READ,
+                PEOPLE_READ,
                 SALES_READ,
                 CUSTOMERS_READ,
                 CUSTOMERS_CONTACT,

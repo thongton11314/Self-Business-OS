@@ -22,6 +22,7 @@ import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { InvitationsPage } from "./pages/InvitationsPage";
 import { JoinPage } from "./pages/JoinPage";
 import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
+import { PeoplePage } from "./pages/PeoplePage";
 import { Centered, SignInPage } from "./pages/SignInPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { Shell, useRoles, useScope } from "./shell/Shell";
@@ -74,12 +75,13 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
 const integrationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/integrations", component: IntegrationsPage });
 const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/invitations", component: InvitationsPage });
 const businessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/business", component: BusinessSetupPage });
+const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/people", component: PeoplePage });
 const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup", component: SetupPage });
 
 const routeTree = rootRoute.addChildren([
   welcomeRoute,
   joinRoute,
-  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute, businessRoute, setupRoute]),
+  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute, businessRoute, peopleRoute, setupRoute]),
 ]);
 
 export function makeRouter(history?: RouterHistory) {

@@ -15,6 +15,7 @@ pub mod guard;
 pub mod mailer;
 pub mod money_in;
 pub mod outcall;
+pub mod people_api;
 pub mod pos_sync;
 pub mod probe;
 
@@ -24,6 +25,7 @@ use bos_core::access::{self, GrantInput};
 use bos_core::ledger::{self, AccountInput, JournalInput};
 use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 use bos_core::period;
+use people_api::*;
 
 /// Name reported by `health`, used by smoke tests after each deploy.
 pub const CANISTER_NAME: &str = "organization";
@@ -414,6 +416,64 @@ fn archive_catalog_item(catalog: CatalogKey, item_id: u64, archived: bool) -> Ap
     let item = id(item_id)?;
     guard::update("archive_catalog_item", None, |c, ctx| {
         bos_core::catalogs::set_archived(c, ctx, catalog.into(), item, archived)
+    })
+}
+
+/// The team directory: people with a job at the places the caller reaches,
+/// optionally only at one place. Former staff are included (jobs not current).
+#[ic_cdk::query]
+fn list_people(place_id: Option<u64>) -> ApiResult<Vec<PersonView>> {
+    let place = place_id.map(id).transpose()?;
+    guard::query("list_people", |c, ctx| {
+        Ok(bos_core::people::directory(c, ctx, place)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// One person; personal fields for HR and the person only.
+#[ic_cdk::query]
+fn get_person(person_id: u64) -> ApiResult<PersonView> {
+    let pid = id(person_id)?;
+    guard::query("get_person", |c, ctx| {
+        Ok(bos_core::people::get_person(c, ctx, pid)?.into())
+    })
+}
+
+/// Adds a person with their first job (no id), or changes their work details.
+/// Returns the person's id. HR, per company.
+#[ic_cdk::update]
+fn save_person(p: PersonInputView) -> ApiResult<u64> {
+    let (person, job) = p.to_core()?;
+    guard::update("save_person", None, |c, ctx| {
+        bos_core::people::save_person(c, ctx, &person, job.as_ref()).map(|id| id as u64)
+    })
+}
+
+/// Adds or changes a job (end it with a last day). Returns its id. HR, per company.
+#[ic_cdk::update]
+fn save_job(j: JobInputView) -> ApiResult<u64> {
+    let job = j.to_core()?;
+    guard::update("save_job", None, |c, ctx| {
+        bos_core::people::save_job(c, ctx, &job).map(|id| id as u64)
+    })
+}
+
+/// The caller's own profile and settings ("Me").
+#[ic_cdk::query]
+fn my_profile() -> ApiResult<MyProfileView> {
+    guard::query("my_profile", |c, ctx| {
+        Ok(bos_core::people::my_profile(c, ctx)?.into())
+    })
+}
+
+/// The caller changes their own profile fields and settings.
+#[ic_cdk::update]
+fn update_my_profile(u: MyProfileUpdate) -> ApiResult<()> {
+    let core = u.into();
+    guard::update("update_my_profile", None, |c, ctx| {
+        bos_core::people::update_my_profile(c, ctx, &core)
     })
 }
 
