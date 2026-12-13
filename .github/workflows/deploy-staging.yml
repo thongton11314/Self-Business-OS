@@ -137,3 +137,30 @@ jobs:
           name: staging-wasm-${{ needs.gate.outputs.sha }}
           path: artifacts/
           retention-days: 30
+
+  smoke:
+    # Browser smoke against the live app (#188): read-only, nobody signs in.
+    # Its own job, without the staging environment, so npm packages never run
+    # where the deploy key was. A failure marks this deploy run failed; the deploy
+    # is already recorded, so the catch-up run doesn't deploy the same commit again.
+    name: Smoke test staging
+    needs: [gate, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Smoke test the deployed app (Playwright, axe)
+        working-directory: frontend
+        run: |
+          id=$(jq -r .frontend ../.icp/data/mappings/staging.ids.json)
+          export STAGING_URL="https://$id.icp0.io"
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e:staging -- --trace off

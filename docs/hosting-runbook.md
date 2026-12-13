@@ -210,7 +210,7 @@ Exports are encrypted to the owner's [age](https://age-encryption.org) public ke
 
 ### Staging deploys: at most once an hour
 
-Decision [0024](decisions/0024-staging-deploys-at-most-hourly.md). When CI passes on `main` and the last deploy was over an hour ago, staging deploys at once; otherwise a catch-up run every 2 hours deploys the newest passing `main`. To deploy right now: Actions, **Deploy staging**, **Run workflow**. Each deploy reuses the build image CI cached.
+Decision [0024](decisions/0024-staging-deploys-at-most-hourly.md). When CI passes on `main` and the last deploy was over an hour ago, staging deploys at once; otherwise a catch-up run every 2 hours deploys the newest passing `main`. To deploy right now: Actions, **Deploy staging**, **Run workflow**. Each deploy reuses the build image CI cached. After it, the **Smoke test staging** job opens the live app in a phone and a desktop browser (sign-in screen and accessibility scan, nobody signs in) and fails the run if it breaks (#188). Run it yourself with `STAGING_URL=https://<frontend-id>.icp0.io npm run e2e:staging` in `frontend/`.
 
 ### Cycles monitoring
 
