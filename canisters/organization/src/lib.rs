@@ -7,6 +7,8 @@ use serde::Deserialize;
 
 pub mod api;
 pub mod bank_sync;
+pub mod metrics_api;
+mod stats;
 
 pub mod assistant_api;
 #[cfg(feature = "bench")]
@@ -137,6 +139,7 @@ fn init() {
     db::configure();
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
     db::migrate(now_ns());
+    stats::mark_started(now_ns());
     probe::arm();
     pos_sync::arm();
     home_api::arm();
@@ -151,6 +154,7 @@ fn post_upgrade() {
     db::configure();
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
     db::migrate(now_ns());
+    stats::mark_started(now_ns());
     probe::arm();
     pos_sync::arm();
     home_api::arm();
@@ -1181,6 +1185,30 @@ fn set_freeze(on: bool, reason: Option<String>) -> ApiResult<FreezeView> {
         pos_sync::kick();
     }
     r
+}
+
+/// The canister's health numbers: cycles, memory, update calls by method,
+/// table sizes, balanced books, feeds and email. Owner, admins and controllers;
+/// aggregates only (#42).
+#[ic_cdk::query]
+fn metrics() -> ApiResult<MetricsView> {
+    #[cfg(target_arch = "wasm32")]
+    let controller = ic_cdk::api::is_controller(&ic_cdk::api::msg_caller());
+    #[cfg(not(target_arch = "wasm32"))]
+    let controller = false;
+    guard::query("metrics", |c, ctx| {
+        let runtime = metrics_api::runtime(c);
+        bos_core::metrics::metrics(c, ctx, controller, runtime).map(Into::into)
+    })
+}
+
+/// What the smoke test checks after a deploy: every company's books balance,
+/// and the table sizes to compare with the counts taken before it (#42).
+#[ic_cdk::query]
+fn invariants() -> ApiResult<InvariantsView> {
+    guard::controller("invariants", |c, _| {
+        bos_core::metrics::invariants(c).map(Into::into)
+    })
 }
 
 /// The same switch with the controller key (incident response, step 1).

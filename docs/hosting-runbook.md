@@ -189,6 +189,22 @@ icp canister top-up <canister> --amount 1t -e production --identity owner
 
 Admin, Operations shows the organization canister's cycles, burn per day (from one sample a day, ignoring top-ups), days left, database, stable memory and heap, with alerts at 90 and 30 days (#73). The files and directory canisters are still checked with the commands above.
 
+The organization canister also answers two health queries (#42). Both return aggregates only: no names, contact details or outside services' error text.
+
+- `metrics` (the owner, admins and controllers) returns:
+  - cycles and memory;
+  - update calls by method since the last upgrade (calls, errors, total and largest instruction count; kept in memory, so they start again at each upgrade, and queries aren't counted because a query can't change state);
+  - every table's row count, and whether each company's posted journals balance;
+  - each outside feed's last run and whether it has an error;
+  - the email queue;
+  - denied calls in the last 24 hours.
+- `invariants` (controllers only, also while frozen) returns whether the books balance, the companies that don't, every table's row count and the schema version. The smoke test compares it before and after a deploy.
+
+```bash
+icp canister call organization metrics '()' -e production --identity owner
+icp canister call organization invariants '()' -e production --identity owner
+```
+
 ### Freeze the app (incident response, step 1)
 
 The owner freezes from Admin, Operations: every change is refused with a read-only message, reads keep working, and timer jobs (emails, Square reads, reminders, the digest) pause until the freeze is lifted. If the owner's sign-in may be the problem, a controller can do the same:
