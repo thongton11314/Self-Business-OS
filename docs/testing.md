@@ -50,7 +50,7 @@ Optional inputs for the integration tests (CI sets them with `scripts/test-basel
 
 ## Required checks on `main`
 
-Branch protection requires Rust, Frontend, Security and Metadata, with linear history and resolved conversations. Metadata's rules are in `scripts/check-pr-metadata.sh` (run it before pushing; CI runs the base branch's copy and waits up to 60 s for the type label that lands just after a PR opens). Reproducible build and a staging-before-release gate are added by #43.
+Branch protection requires Rust, Frontend, Security and Metadata, with linear history and resolved conversations. Metadata's rules are in `scripts/check-pr-metadata.sh` (run it before pushing; CI runs the base branch's copy and waits up to 60 s for the type label that lands just after a PR opens). One rule checks that a new organization migration takes the next free number on the base branch, so parallel threads find a clash before their final run (#161); `scripts/test-check-pr-metadata.sh` tests it in the Security job. Reproducible build and a staging-before-release gate are added by #43.
 
 ## CI minutes
 
