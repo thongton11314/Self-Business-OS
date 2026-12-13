@@ -258,6 +258,21 @@ Start on the free `icp0.io` address. Before staff join, a custom domain can be p
 
 Rules: no keys in the repo (`.gitignore` blocks `*.pem`, `.env*` and seed files), no keys in chat, and production keys never touch CI.
 
+### The repo is public ([0026](decisions/0026-public-repo.md))
+
+Anyone can read the code, history, issues and PRs, and open a PR from a fork. What keeps that safe:
+
+- History was scanned when it went public (2026-12-13, all 78 commits): no keys, tokens, PEM files, seed phrases or personal data.
+- No workflow uses `pull_request_target` (GitHub blocks it on public repos by default; `Label PR` and `Project board` use `pull_request`). A fork's PR gets only read-only jobs with no secrets: `CI quick / Quick` and `Metadata` (runs the base branch's script). `Label PR`, `Start full checks` and `Project board` skip fork PRs.
+- `ICP_STAGING_DEPLOYER_PEM` is only in the `staging` environment, which only protected branches (`main`) can use. Production keys never touch CI.
+- Workflows don't put PR titles, bodies or branch names into `${{ }}` inside `run:` or scripts (pass them through `env:`).
+
+Owner settings to keep on (Settings → ...):
+
+- **Actions → General → Fork pull request workflows**: "Require approval for all external contributors".
+- **Code security**: Secret scanning and Push protection on (free for public repos).
+- **Environments → production**: add yourself as a Required reviewer (free on public repos), so a production deploy also needs your click in GitHub.
+
 ## Reproducible builds
 
 `build/Dockerfile` pins every input: base images by digest, Rust via `rust-toolchain.toml`, crates via `Cargo.lock`, npm packages via `package-lock.json`, icp-cli 1.10.0 and ic-wasm 1.0.0, recipe versions in `icp.yaml`, and for the organization canister's SQLite the WASI SDK 27 (checked by SHA-256 in `scripts/install-wasi-sdk.sh`) and wasi2ic 0.2.16. Builds run from `git archive HEAD` at fixed paths, so the same commit gives the same Wasm hashes on any machine:

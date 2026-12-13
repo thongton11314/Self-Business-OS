@@ -1,0 +1,80 @@
+# Pull request CI (decision 0025, #164).
+#
+# Until a PR is labeled `ready`, each push gets one quick, non-required job:
+# format, lint, unit tests and the frontend typecheck and tests.
+# Once it is labeled `ready` (and on every later push while it stays), this
+# dispatches the full CI workflow on the PR branch. That run reports the
+# required Rust, Frontend and Security checks on the branch head; without it
+# they stay "Expected" and the PR can't merge. Branch protection requires the
+# branch to be up to date with main, so what merges is what the full run tested.
+#
+# Dependabot PRs get a read-only token, so they can't dispatch: start the full
+# run by hand (gh api -X POST repos/{owner}/{repo}/actions/workflows/ci.yml/dispatches -f ref=<branch>).
+name: CI quick
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Label events get their own group so the labeler can't cancel a quick run.
+  group: ci-quick-${{ github.event.pull_request.number }}-${{ github.event.action == 'labeled' && github.event.label.name || 'push' }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    name: Quick
+    if: github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ready')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Reads main's cache (kept warm by CI's "Warm Rust cache" job).
+          shared-key: rust
+          save-if: false
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Unit tests
+        run: cargo test --workspace --exclude integration-tests --locked
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Frontend typecheck and tests
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+  full:
+    name: Start full checks
+    # Only branches in this repo: a fork's branch name could match one of ours.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository && (
+      (github.event.action == 'labeled' && github.event.label.name == 'ready') ||
+      (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ready')))
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch CI on the PR branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          gh api -X POST "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="$BRANCH"
+          echo "Full checks started on $BRANCH: https://github.com/$REPO/actions/workflows/ci.yml" >> "$GITHUB_STEP_SUMMARY"
