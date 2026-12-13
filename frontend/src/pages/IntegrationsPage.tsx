@@ -45,6 +45,12 @@ const STEPS: Record<string, string[]> = {
     "Paste it here, save, then press Test connection: it lists your Square locations.",
     "On the Sales screen, Point of sale tab, pick each location's Square location.",
   ],
+  "google-maps": [
+    "In the Google Cloud console, open your Business OS project and its APIs and services.",
+    "Create an API key. Under Application restrictions pick Websites and add this app's address; under API restrictions pick Maps JavaScript API, Places API (New) and Geocoding API.",
+    "Under Quotas, cap each of those APIs at about 300 requests a day so the map stays free.",
+    "Paste the key here and save, then open Locations to see the map.",
+  ],
   "square-sandbox": [
     "For trying things with test data. In the Square Developer Dashboard, open your app's Credentials, Sandbox.",
     "Copy the sandbox access token, paste it here, save, then press Test connection.",
