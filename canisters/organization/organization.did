@@ -160,6 +160,8 @@ type BackupsView = record {
   // The owner's age public key exports are encrypted to.
   recipient : opt text;
   recipient_set_at_ns : opt nat64;
+  // Exports use the key from this time (24 hours after a change, #194).
+  recipient_active_from_ns : opt nat64;
 };
 type BankAccountKind = variant { CreditCard; Savings; Checking };
 // A bank or card account. Only the last four digits of its number are kept.
