@@ -34,6 +34,7 @@ pub mod sales;
 pub mod setup;
 pub mod square;
 pub mod sync;
+pub mod time;
 
 #[cfg(any(test, feature = "test-util"))]
 pub mod fixture;
