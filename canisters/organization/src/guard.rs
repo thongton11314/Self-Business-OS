@@ -126,6 +126,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("add_comment", Access::Guarded),
     ("set_freeze", Access::Guarded),
     ("freeze_by_controller", Access::Controller),
+    ("metrics", Access::Guarded),
+    ("invariants", Access::Controller),
     ("retention", Access::Guarded),
     ("set_retention", Access::Guarded),
     ("session_lengths", Access::Guarded),
@@ -416,14 +418,18 @@ pub fn update<R>(
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
     refuse_if_frozen(method)?;
-    db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
+    let r = db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
         Ok(r) => Ok(r),
         Err(e @ bos_core::CoreError::Denied(_)) => {
             access::audit_denied(c, &ctx, method, node);
             Err(e.into())
         }
         Err(e) => Err(e.into()),
-    })
+    });
+    if is_update_call() {
+        crate::stats::record(method, r.is_ok(), crate::stats::instructions());
+    }
+    r
 }
 
 /// A guarded read. Queries can't store anything, so denied reads are refused but
@@ -541,7 +547,10 @@ pub fn controller<R>(
             "{method} is for canister controllers"
         )));
     }
-    refuse_if_frozen(method)?;
+    // A controller read (a query) is never refused for the freeze.
+    if is_update_call() {
+        refuse_if_frozen(method)?;
+    }
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
