@@ -304,6 +304,20 @@ check "the staging drill passes and skips the export without a key" \
 check "it rolls back to the data from before the drill" bash -c "[[ '$(data_of organization)' == staging-data && '$(frozen)' == false ]]"
 check "it leaves no snapshots behind" bash -c "[[ $(snaps organization) == 0 && $(snaps directory) == 0 && $(snaps files) == 0 ]]"
 check "every canister is running afterwards" all_running
+
+FAKE_UNBALANCED=1 "$work/repo/scripts/staging-drill.sh" "$w" ci-deployer >"$work/out" 2>&1 && code=0 || code=$?
+check "a failed drill starts the backends, lifts the freeze and deletes its snapshots" \
+  bash -c "[[ $code -ne 0 && '$(frozen)' == false && $(snaps organization) == 0 && $(snaps directory) == 0 && $(snaps files) == 0 ]] && grep -q 'deleted drill snapshot' $work/out"
+check "every canister is running after a failed drill" all_running
+
+for c in organization files; do
+  icp canister stop "$c" -e staging >/dev/null
+  icp canister snapshot create "$c" -e staging >/dev/null
+  icp canister start "$c" -e staging >/dev/null
+done
+DELETE_LEFTOVER_SNAPSHOTS=1 "$work/repo/scripts/staging-drill.sh" "$w" ci-deployer >"$work/out" 2>&1 && code=0 || code=$?
+check "with DELETE_LEFTOVER_SNAPSHOTS it deletes leftover snapshots first, then passes" \
+  bash -c "[[ $code -eq 0 && $(snaps organization) == 0 && $(snaps files) == 0 ]] && grep -q 'Delete leftover staging snapshots' $work/out"
 unset BOS_ENV FAKE_RELEASE_SUMS FAKE_DEPLOY_SUMS FAKE_DEPLOY_DATA
 
 if ((failures)); then echo "$failures failed"; exit 1; fi
