@@ -2650,6 +2650,8 @@ service : () -> {
   export_at_risk_customers : (ReportScopeKey) -> (Result_37);
   // Encrypted chunk `index` (1 MiB of the database) of an open export.
   export_chunk : (nat64, nat32) -> (Result_38) query;
+  // Encrypted chunk `index` of an open export, for a canister controller.
+  export_chunk_by_controller : (nat64, nat32) -> (Result_38) query;
   // Everything kept about a customer, for a request to see their data.
   export_customer : (nat64) -> (Result_39);
   // The files canister reports a file stored, its SHA-256 checked.
@@ -2658,6 +2660,8 @@ service : () -> {
   find_customers_by_contact : (text) -> (Result_40);
   // Ends an export: its key and snapshot are deleted.
   finish_export : (nat64) -> (Result_2);
+  // Ends a controller's export: its key and snapshot are deleted.
+  finish_export_by_controller : (nat64) -> (Result_2);
   // Marks one of the caller's reminders or mentions done.
   finish_task : (nat64) -> (Result_2);
   // A manager fixes someone's clock times, with a reason. Never their own.
@@ -3048,6 +3052,9 @@ service : () -> {
   // Starts an encrypted export: copies the database to a snapshot and returns
   // the file's first bytes. Download the rest with `export_chunk`.
   start_export : () -> (Result_116);
+  // The same encrypted export for a canister controller: the owner's nightly
+  // script (decision 0029 #3, #227). Same file, same key, same audit entries.
+  start_export_by_controller : () -> (Result_116);
   // A P&L, balance sheet or cash flow for a location, a company or the whole
   // organization, from the running balances. Each line lists its accounts for
   // drill-down.

@@ -25,6 +25,8 @@ pub mod files_api;
 pub mod guard;
 pub mod hiring_api;
 pub mod home_api;
+#[cfg(test)]
+mod hostile_candid;
 pub mod insights_api;
 pub mod invoices_api;
 pub mod loyalty_api;
@@ -1355,6 +1357,55 @@ fn finish_export(export_id: u64) -> ApiResult<()> {
     let export = id(export_id)?;
     let r = guard::update("finish_export", None, |c, ctx| {
         bos_core::backup::finish(c, ctx, export)
+    });
+    if r.is_ok() {
+        db::drop_snapshot();
+    }
+    r
+}
+
+/// The same encrypted export for a canister controller: the owner's nightly
+/// script (decision 0029 #3, #227). Same file, same key, same audit entries.
+#[ic_cdk::update]
+async fn start_export_by_controller() -> ApiResult<ExportStarted> {
+    use bos_core::backup::By;
+    guard::controller("start_export_by_controller", |c, ctx| {
+        bos_core::backup::check_start_by(c, ctx, By::Controller).map(|_| ())
+    })?;
+    let random = random_code("start_export_by_controller").await?;
+    let size = db::take_snapshot().map_err(|_| ApiError::Internal)?;
+    guard::controller("start_export_by_controller", |c, ctx| {
+        let run = bos_core::backup::start_by(c, ctx, By::Controller, &random, size)?;
+        let header = bos_core::backup::header_by(c, ctx, By::Controller, run.id)?;
+        Ok(ExportStarted {
+            run: run.into(),
+            header,
+        })
+    })
+}
+
+/// Encrypted chunk `index` of an open export, for a canister controller.
+#[ic_cdk::query]
+fn export_chunk_by_controller(export_id: u64, index: u32) -> ApiResult<Vec<u8>> {
+    let export = id(export_id)?;
+    guard::controller_query("export_chunk_by_controller", |c, ctx| {
+        bos_core::backup::chunk_by(
+            c,
+            ctx,
+            bos_core::backup::By::Controller,
+            export,
+            index,
+            |o, l| db::read_snapshot(o, l).map_err(bos_core::CoreError::Db),
+        )
+    })
+}
+
+/// Ends a controller's export: its key and snapshot are deleted.
+#[ic_cdk::update]
+fn finish_export_by_controller(export_id: u64) -> ApiResult<()> {
+    let export = id(export_id)?;
+    let r = guard::controller("finish_export_by_controller", |c, ctx| {
+        bos_core::backup::finish_by(c, ctx, bos_core::backup::By::Controller, export)
     });
     if r.is_ok() {
         db::drop_snapshot();
@@ -3574,6 +3625,7 @@ mod tests {
                 Some(guard::Access::Invite) => body.contains(&format!("guard::invite(\"{name}\"")),
                 Some(guard::Access::Controller) => {
                     body.contains(&format!("guard::controller(\"{name}\""))
+                        || body.contains(&format!("guard::controller_query(\"{name}\""))
                 }
                 Some(guard::Access::SignedIn) => {
                     body.contains(&format!("guard::signed_in(\"{name}\""))
