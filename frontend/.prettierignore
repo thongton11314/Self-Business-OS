@@ -2,3 +2,6 @@ dist
 coverage
 src/bindings
 package-lock.json
+dist-e2e
+test-results
+playwright-report
