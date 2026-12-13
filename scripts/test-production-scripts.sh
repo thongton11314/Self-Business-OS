@@ -247,6 +247,8 @@ FAKE_LOW_CYCLES=organization
 export FAKE_LOW_CYCLES
 check "under 60 days above the reserve in production raises an alert" \
   bash -c "[[ $(mon production) == 2 ]] && grep -q 'LOW: under 60 days' $work/report"
+check "a customer install gets production's 60 days, not staging's 14" \
+  bash -c "[[ $(mon acme-bakery) == 2 ]] && grep -q 'LOW: under 60 days' $work/report"
 unset FAKE_LOW_CYCLES
 FAKE_HEAP_BYTES=400_000_000
 check "a heap over 70% of the Wasm memory limit raises an alert" \
@@ -319,6 +321,80 @@ DELETE_LEFTOVER_SNAPSHOTS=1 "$work/repo/scripts/staging-drill.sh" "$w" ci-deploy
 check "with DELETE_LEFTOVER_SNAPSHOTS it deletes leftover snapshots first, then passes" \
   bash -c "[[ $code -eq 0 && $(snaps organization) == 0 && $(snaps files) == 0 ]] && grep -q 'Delete leftover staging snapshots' $work/out"
 unset BOS_ENV FAKE_RELEASE_SUMS FAKE_DEPLOY_SUMS FAKE_DEPLOY_DATA
+
+# --- New customer install (#126) --------------------------------------------
+setup
+r="$work/repo"
+cp "$src/icp.yaml" "$r/icp.yaml"
+mkdir -p "$r/.icp/data/mappings"
+cp "$src/.icp/data/mappings/staging.ids.json" "$r/.icp/data/mappings/"
+staging_ids="$(cat "$r/.icp/data/mappings/staging.ids.json")"
+yaml_before="$(cat "$r/icp.yaml")"
+newinst() { # answer args...: runs new-install.sh, typing the answer at its prompt
+  local a="$1"; shift
+  printf '%s\n' "$a" | "$r/scripts/new-install.sh" "$@" >"$work/out" 2>&1
+}
+created() { grep -c " $1 " "$work/icp/created" 2>/dev/null || echo 0; }
+ids() { jq -r 'keys | join(",")' "$r/.icp/data/mappings/$1.ids.json" 2>/dev/null; }
+
+newinst x acme-bakery owner backup-principal && code=0 || code=$?
+check "an install without --cycles is refused before anything changes" \
+  bash -c "[[ $code -ne 0 && '$(created acme-bakery)' == 0 ]] && grep -q 'cycles is required' $work/out && [[ \"\$(cat $r/icp.yaml)\" == \"\$0\" ]]" "$yaml_before"
+bad=0
+for n in Acme staging production files a x- 1shop acme_bakery; do
+  if newinst x "$n" owner backup-principal --cycles 2t; then bad=1; fi
+done
+check "bad or reserved install names are refused" bash -c "[[ $bad == 0 && \"\$(cat $r/icp.yaml)\" == \"\$0\" ]]" "$yaml_before"
+
+newinst no acme-bakery owner backup-principal --cycles 2t && code=0 || code=$?
+check "answering anything but the install name spends nothing" \
+  bash -c "[[ $code -ne 0 && '$(created acme-bakery)' == 0 ]] && grep -q Cancelled $work/out"
+
+newinst acme-bakery acme-bakery owner backup-principal --cycles 2t && code=0 || code=$?
+check "a new install gets its own four canisters and mapping" \
+  bash -c "[[ $code -eq 0 && '$(ids acme-bakery)' == 'directory,files,frontend,organization' ]]"
+check "they are created on the confidential subnet with 2t each" \
+  bash -c "[[ \$(grep -c 'canister create .*-e acme-bakery.*--subnet re2t4-.*--cycles 2t' $work/icp/calls.log) == 4 ]]"
+check "the controllers are you and your backup only" \
+  bash -c "[[ \$(grep -c ' acme-bakery aaaaa-owner-principal,backup-principal,$' $work/icp/created) == 4 ]]"
+check "icp.yaml gains the install once, with production's settings" \
+  bash -c "[[ \$(grep -cx '  - name: acme-bakery' $r/icp.yaml) == 1 ]] && python3 -c '
+import sys, yaml
+envs = {e[\"name\"]: e for e in yaml.safe_load(open(sys.argv[1]))[\"environments\"]}
+assert envs[\"acme-bakery\"][\"settings\"] == envs[\"production\"][\"settings\"], envs[\"acme-bakery\"]
+assert envs[\"acme-bakery\"][\"network\"] == \"ic\"
+' $r/icp.yaml"
+check "no other install's mapping is touched" \
+  bash -c "[[ \"\$(cat $r/.icp/data/mappings/staging.ids.json)\" == \"\$0\" && ! -e $r/.icp/data/mappings/production.ids.json ]]" "$staging_ids"
+check "it prints the deploy and invite steps for this install" \
+  grep -q "BOS_ENV=acme-bakery scripts/deploy-production.sh" "$work/out"
+
+newinst x acme-bakery owner backup-principal --cycles 2t && code=0 || code=$?
+check "re-running a finished install creates nothing and asks nothing" \
+  bash -c "[[ $code -eq 0 && '$(created acme-bakery)' == 4 && \$(grep -cx '  - name: acme-bakery' $r/icp.yaml) == 1 ]] && grep -q 'nothing to create' $work/out"
+
+FAKE_CREATE_FAIL=files newinst beta-shop beta-shop owner backup-principal --cycles 1.5t && code=0 || code=$?
+check "a run that stops part way says what exists and how to finish" \
+  bash -c "[[ $code -ne 0 && '$(ids beta-shop)' == 'directory,organization' ]] && grep -q 'run the same command again' $work/out"
+newinst beta-shop beta-shop owner backup-principal --cycles 1.5t && code=0 || code=$?
+check "the re-run creates only the missing canisters" \
+  bash -c "[[ $code -eq 0 && '$(ids beta-shop)' == 'directory,files,frontend,organization' && '$(created beta-shop)' == 4 ]] && grep -q 'Exists: *directory' $work/out"
+
+CYCLES_PER_CANISTER='' "$r/scripts/create-canisters.sh" acme-bakery owner backup-principal </dev/null >"$work/out" 2>&1 && code=0 || code=$?
+check "creating an install's canisters needs an explicit cycles amount" \
+  bash -c "[[ $code -ne 0 ]] && grep -q 'no default spend' $work/out"
+check "an install that isn't in icp.yaml is refused" \
+  bash -c "! CYCLES_PER_CANISTER=2t $r/scripts/create-canisters.sh gamma owner backup-principal </dev/null >$work/out 2>&1 && grep -q 'new-install.sh' $work/out"
+
+echo deployed >"$work/icp/organization/hash" # the release is deployed first
+"$r/scripts/install-owner-invite.sh" acme-bakery owner >"$work/out" 2>&1 && code=0 || code=$?
+inv="$BOS_STATE_DIR/acme-bakery-owner-invite.txt"
+front="$(jq -r .frontend "$r/.icp/data/mappings/acme-bakery.ids.json")"
+check "the owner invite link goes to a private file for this install's frontend" \
+  bash -c "[[ $code -eq 0 && \$(stat -c %a $inv) == 600 ]] && grep -q \"https://$front.icp0.io/welcome#[0-9a-f]\\{64\\}\" $inv"
+check "the invite code is never printed" bash -c "! grep -qE '[0-9a-f]{64}' $work/out"
+check "an install with no canisters can't be invited to" \
+  bash -c "! $r/scripts/install-owner-invite.sh gamma owner >/dev/null 2>&1"
 
 if ((failures)); then echo "$failures failed"; exit 1; fi
 echo "All production script tests passed."

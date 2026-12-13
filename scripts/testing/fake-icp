@@ -15,18 +15,20 @@
 # fails part way), FAKE_E2E_BUILD / FAKE_E2E_DEPLOY (frontend has the test sign-in),
 # FAKE_STATUS_FAIL (status can't be read), FAKE_LOW_CYCLES=<canister> (it has
 # little left above its reserve), FAKE_HEAP_BYTES (health reports this heap;
-# the Wasm memory limit is 512 MiB).
+# the Wasm memory limit is 512 MiB), FAKE_CREATE_FAIL=<canister> (creating it
+# fails, as with too few cycles).
 set -euo pipefail
 S="${FAKE_ICP:?FAKE_ICP state dir}"
 CANS=(directory organization files frontend)
 mkdir -p "$S"
 echo "icp $*" >>"$S/calls.log"
 
-pos=() json=0 quiet=0 replace="" output="" input="" controllers=() wasm=""
+pos=() json=0 quiet=0 replace="" output="" input="" controllers=() wasm="" env=""
 while (($#)); do
   case "$1" in
     -e | --identity | -n | --subnet | --cycles | -o | --output | -i | --input | --replace | --controller | --args-format | --candid | --wasm | -m | --mode)
       case "$1" in
+        -e) env="$2" ;;
         --replace) replace="$2" ;;
         -o | --output) output="$2" ;;
         -i | --input) input="$2" ;;
@@ -38,7 +40,7 @@ while (($#)); do
     -q | --quiet) quiet=1; shift ;;
     --resume) echo resume >>"$S/resumed"; shift ;;
     --query) query=1; shift ;;
-    --detached | --debug | -y | --yes) shift ;;
+    --detached | --debug | -y | --yes | --id-only) shift ;;
     *) pos+=("$1"); shift ;;
   esac
 done
@@ -99,6 +101,7 @@ case "${pos[0]:-} ${pos[1]:-}" in
     running "$c" || fail "Canister $c is stopped"
     [[ -n "$(cat "$d/hash")" ]] || fail "Canister $c has no Wasm module"
     case "$m" in
+      create_owner_invite) echo "(variant { Ok = record { code = \"$(printf '%064d' 7 | tr 0 a)\"; expires_at_ns = 1 : nat64 } })" ;;
       health) echo "(record { canister = \"$(cat "$d/name" 2>/dev/null || echo "$c")\"; version = \"0.1.0\"; data = \"$(cat "$d/data")\";${FAKE_HEAP_BYTES:+ heap_bytes = opt ($FAKE_HEAP_BYTES : nat64);} })" ;;
       freeze_by_controller)
         if [[ "${pos[4]}" == "(true"* ]]; then echo true >"$d/frozen"; else echo false >"$d/frozen"; fi
@@ -169,8 +172,20 @@ case "${pos[0]:-} ${pos[1]:-}" in
       *) fail "fake icp: snapshot $sub" ;;
     esac ;;
   "canister create")
-    # Detached drill canister: new id, controllers recorded.
-    id="drill-$(now)"; ensure "$id"; printf '%s\n' "${controllers[@]}" >"$(dir "$id")/controllers"; echo "$id" ;;
+    if [[ -n "${pos[2]:-}" && -n "$env" ]]; then
+      # A named canister in an environment: its id goes into that environment's
+      # mapping, as icp-cli does. FAKE_CREATE_FAIL=<canister> runs out of cycles.
+      [[ "${FAKE_CREATE_FAIL:-}" == "${pos[2]}" ]] && fail "Insufficient cycles balance to create ${pos[2]}"
+      m=".icp/data/mappings/$env.ids.json" id="$env-${pos[2]}-$(now)"
+      mkdir -p "$(dirname "$m")"; [[ -s "$m" ]] || echo '{}' >"$m"
+      jq --arg c "${pos[2]}" --arg id "$id" '.[$c] = $id' "$m" >"$m.tmp" && mv "$m.tmp" "$m"
+      echo "${pos[2]} $env $(printf '%s,' "${controllers[@]}")" >>"$S/created"
+      echo "Created canister ${pos[2]} with ID $id"
+    else
+      # Detached drill canister: new id, controllers recorded.
+      id="drill-$(now)"; ensure "$id"; printf '%s\n' "${controllers[@]}" >"$(dir "$id")/controllers"; echo "$id"
+    fi ;;
+  "cycles balance") echo "Balance: 9.000 TCycles" ;;
   "canister delete")
     c="${pos[2]}"; running "$c" && fail "stop $c before deleting it"; rm -rf "$(dir "$c")"; echo "deleted $c" >>"$S/deleted" ;;
   *) fail "fake icp: unsupported: ${pos[*]}" ;;
