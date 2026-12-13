@@ -25,6 +25,10 @@ fn owner() -> Principal {
 fn accountant() -> Principal {
     user("accountant")
 }
+/// A second accountant: files lines someone else imported (#211).
+fn accountant_2() -> Principal {
+    user("accountant-2")
+}
 fn manager() -> Principal {
     user("location-manager")
 }
@@ -76,6 +80,7 @@ fn setup() -> Org {
     .unwrap();
     for (who, role, node) in [
         (accountant(), RoleKey::Accountant, company),
+        (accountant_2(), RoleKey::Accountant, company),
         (manager(), RoleKey::LocationManager, location),
     ] {
         call_update::<ApiResult<u64>>(
@@ -752,6 +757,7 @@ fn rules_file_imported_lines_and_lines_are_matched_or_undone() {
         unit_id: None,
         archived: false,
         lines_matched: 0,
+        approved: None,
     };
     // Location managers can't set rules; accountants can.
     assert!(call_update::<ApiResult<u64>>(
@@ -762,7 +768,26 @@ fn rules_file_imported_lines_and_lines_are_matched_or_undone() {
         (rule.clone(),)
     )
     .is_err());
-    call_update::<ApiResult<u64>>(&o.pic, o.id, accountant(), "save_bank_rule", (rule,)).unwrap();
+    let rule_id =
+        call_update::<ApiResult<u64>>(&o.pic, o.id, accountant(), "save_bank_rule", (rule,))
+            .unwrap();
+    // It files lines from imported files once someone else approves it (#211).
+    assert!(call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "approve_bank_rule",
+        (rule_id,)
+    )
+    .is_err());
+    call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
+        "approve_bank_rule",
+        (rule_id,),
+    )
+    .unwrap();
 
     let file = vec![
         BankImportRow {
@@ -807,10 +832,19 @@ fn rules_file_imported_lines_and_lines_are_matched_or_undone() {
         .find(|l| l.description == "Supply store")
         .unwrap()
         .id;
-    call_update::<ApiResult<u64>>(
+    // The accountant imported the file, so someone else files its lines (#211).
+    assert!(call_update::<ApiResult<u64>>(
         &o.pic,
         o.id,
         accountant(),
+        "categorize_bank_line",
+        (supply, internet, None::<u64>, "Paper"),
+    )
+    .is_err());
+    call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
         "categorize_bank_line",
         (supply, internet, None::<u64>, "Paper"),
     )
@@ -945,10 +979,11 @@ fn a_cash_drawer_closes_blind_and_its_bag_is_matched_in_the_bank() {
         detail.suggestions[0].target,
         BankMatchTarget::CashBag(bag.id)
     );
+    // Someone other than the importer matches it (#211).
     call_update::<ApiResult<()>>(
         &o.pic,
         o.id,
-        accountant(),
+        accountant_2(),
         "match_bank_line",
         (
             line,

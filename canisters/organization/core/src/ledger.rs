@@ -80,6 +80,8 @@ pub struct Account {
     pub name: String,
     pub account_type: AccountType,
     pub archived: bool,
+    /// A bank or card account: the only kind a bank account maps to (#211).
+    pub bank: bool,
 }
 
 /// Seeds the template chart for a new legal entity. Called by `org` when a
@@ -91,6 +93,21 @@ pub fn seed_chart(conn: &Connection, ctx: &Ctx, legal_entity_id: i64) -> CoreRes
     )?;
     for (code, name, t) in crate::chart::US_SMALL_BUSINESS {
         stmt.execute((legal_entity_id, code, name, t.key(), ctx.now_ns as i64))?;
+    }
+    // Mark the bank and card accounts (#211). A migration before the column
+    // existed seeds without it, and the migration that adds it marks them.
+    let has_flag: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('account') WHERE name = 'bank')",
+        [],
+        |r| r.get(0),
+    )?;
+    if has_flag {
+        for code in BANK_CODES {
+            conn.execute(
+                "UPDATE account SET bank = 1 WHERE legal_entity_id = ?1 AND code = ?2",
+                (legal_entity_id, code),
+            )?;
+        }
     }
     audit::record(
         conn,
@@ -138,7 +155,7 @@ pub fn list_accounts(
 ) -> CoreResult<Vec<Account>> {
     access::authorize(conn, ctx, cap::LEDGER_READ, legal_entity_id)?;
     let mut stmt = conn.prepare_cached(
-        "SELECT id, legal_entity_id, code, name, account_type, status FROM account
+        "SELECT id, legal_entity_id, code, name, account_type, status, bank FROM account
          WHERE legal_entity_id = ?1 ORDER BY code",
     )?;
     let rows = stmt.query_map([legal_entity_id], |r| {
@@ -150,6 +167,7 @@ pub fn list_accounts(
             account_type: AccountType::from_key(&r.get::<_, String>(4)?)
                 .unwrap_or(AccountType::Expense),
             archived: r.get::<_, String>(5)? == "archived",
+            bank: r.get::<_, i64>(6)? != 0,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -161,7 +179,12 @@ pub struct AccountInput {
     pub code: String,
     pub name: String,
     pub account_type: AccountType,
+    /// A new bank or card account. Only the owner marks an existing account (#211).
+    pub bank: bool,
 }
+
+/// Default chart accounts that are bank or card accounts.
+pub const BANK_CODES: &[&str] = &["1000", "1010", "2100"];
 
 /// Adds an account to a company's chart.
 pub fn create_account(conn: &Connection, ctx: &Ctx, a: &AccountInput) -> CoreResult<i64> {
@@ -192,15 +215,21 @@ pub fn create_account(conn: &Connection, ctx: &Ctx, a: &AccountInput) -> CoreRes
     if exists {
         return Err(CoreError::Invalid(format!("account {code} already exists")));
     }
+    if a.bank && !matches!(a.account_type, AccountType::Asset | AccountType::Liability) {
+        return Err(CoreError::Invalid(
+            "a bank or card account is an asset or a liability".into(),
+        ));
+    }
     conn.execute(
-        "INSERT INTO account (legal_entity_id, code, name, account_type, created_at_ns)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO account (legal_entity_id, code, name, account_type, created_at_ns, bank)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         (
             a.legal_entity_id,
             code,
             name,
             a.account_type.key(),
             ctx.now_ns as i64,
+            a.bank as i64,
         ),
     )?;
     let id = conn.last_insert_rowid();
@@ -213,6 +242,53 @@ pub fn create_account(conn: &Connection, ctx: &Ctx, a: &AccountInput) -> CoreRes
             .after(format!("{code}|{name}|{}", a.account_type.key()).as_bytes()),
     )?;
     Ok(id)
+}
+
+/// Marks an existing account as a bank or card account, or not. Owner only:
+/// it decides what a bank account may post to (#211). Audited.
+pub fn set_bank_flag(conn: &Connection, ctx: &Ctx, account_id: i64, bank: bool) -> CoreResult<()> {
+    let (entity, _) = entity_of_account(conn, account_id)?;
+    if !crate::ops::is_owner(conn, ctx)? {
+        return Err(CoreError::Denied(
+            "only the owner marks bank and card accounts".into(),
+        ));
+    }
+    let t: String = conn.query_row(
+        "SELECT account_type FROM account WHERE id = ?1",
+        [account_id],
+        |r| r.get(0),
+    )?;
+    if bank && t != "asset" && t != "liability" {
+        return Err(CoreError::Invalid(
+            "a bank or card account is an asset or a liability".into(),
+        ));
+    }
+    if !bank {
+        let used: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM bank_account WHERE ledger_account_id = ?1
+                 OR pending_ledger_account_id = ?1)",
+            [account_id],
+            |r| r.get(0),
+        )?;
+        if used {
+            return Err(CoreError::Invalid(
+                "a bank account maps to this account; change that first".into(),
+            ));
+        }
+    }
+    conn.execute(
+        "UPDATE account SET bank = ?2 WHERE id = ?1",
+        (account_id, bank as i64),
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("ledger.set_bank_flag")
+            .node(entity)
+            .record(&format!("account:{account_id}"))
+            .after(if bank { b"bank" } else { b"not bank" }),
+    )?;
+    Ok(())
 }
 
 /// Archives or restores an account. Archived accounts take no new lines; their

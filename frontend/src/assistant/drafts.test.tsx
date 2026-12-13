@@ -34,8 +34,8 @@ test("a link opens its own draft, and a draft opens once", () => {
 });
 
 const accounts = [
-  { id: 1n, legal_entity_id: 9n, code: "1000", name: "Operating bank account", archived: false, account_type: AccountTypeKey.Asset },
-  { id: 2n, legal_entity_id: 9n, code: "6100", name: "Rent", archived: false, account_type: AccountTypeKey.Expense },
+  { id: 1n, legal_entity_id: 9n, code: "1000", name: "Operating bank account", archived: false, account_type: AccountTypeKey.Asset, bank: false },
+  { id: 2n, legal_entity_id: 9n, code: "6100", name: "Rent", archived: false, account_type: AccountTypeKey.Expense, bank: false },
 ];
 const units = [{ id: 5n, name: "Location 1", kind: NodeKindKey.Location, time_zone: "America/Chicago", archived: false, legal_entity_id: 9n }];
 

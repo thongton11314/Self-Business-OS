@@ -137,14 +137,7 @@ export function BooksPage() {
       </header>
       <nav aria-label="Books sections" className="flex flex-wrap gap-1">
         {TABS.map((t, i) => (
-          <button
-            key={t}
-            type="button"
-            aria-pressed={tab === t}
-            title={`Alt+${i + 1}`}
-            className={`${button} ${tab === t ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`}
-            onClick={() => setTab(t)}
-          >
+          <button key={t} type="button" aria-pressed={tab === t} title={`Alt+${i + 1}`} className={`${button} ${tab === t ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`} onClick={() => setTab(t)}>
             {t}
           </button>
         ))}
@@ -156,7 +149,12 @@ export function BooksPage() {
           <MonthPicker label="To" value={to} onChange={setTo} />
           {tab === "General ledger" && (
             <>
-              <select aria-label="Account" className={input} value={glAccount === undefined ? "" : String(glAccount)} onChange={(e) => setGlAccount(e.target.value ? BigInt(e.target.value) : undefined)}>
+              <select
+                aria-label="Account"
+                className={input}
+                value={glAccount === undefined ? "" : String(glAccount)}
+                onChange={(e) => setGlAccount(e.target.value ? BigInt(e.target.value) : undefined)}
+              >
                 <option value="">All accounts</option>
                 {accountList.map((a) => (
                   <option key={String(a.id)} value={String(a.id)}>
@@ -182,9 +180,10 @@ export function BooksPage() {
           accounts={accountList}
           canEdit={canDraft}
           actions={{
-            add: (code, name, account_type) => run(async () => ok(await api!.create_account({ legal_entity_id: entity!, code, name, account_type }))),
+            add: (code, name, account_type, bank) => run(async () => ok(await api!.create_account({ legal_entity_id: entity!, code, name, account_type, bank }))),
             rename: (id, name) => run(async () => ok(await api!.rename_account(id, name))),
             setArchived: (id, a) => run(async () => ok(await (a ? api!.archive_account(id) : api!.restore_account(id)))),
+            setBank: has(RoleKey.Owner) ? (id, b) => run(async () => ok(await api!.set_bank_ledger_account(id, b))) : undefined,
           }}
         />
       )}
@@ -195,11 +194,7 @@ export function BooksPage() {
             units={units}
             initial={aiDraft?.legal_entity_id === entity ? aiDraft : undefined}
             saving={m.isPending}
-            onSave={(d) =>
-              run(async () =>
-                ok(await api!.create_journal({ legal_entity_id: entity!, entry_date: d.entryDate, memo: d.memo, lines: d.lines, submit: d.submit })),
-              )
-            }
+            onSave={(d) => run(async () => ok(await api!.create_journal({ legal_entity_id: entity!, entry_date: d.entryDate, memo: d.memo, lines: d.lines, submit: d.submit })))}
           />
         ) : (
           <p className="text-sm text-slate-500">Journal entries are made by the company's accountant.</p>
@@ -238,9 +233,7 @@ export function BooksPage() {
           }}
         />
       )}
-      {tab === "General ledger" && (
-        <LedgerTab lines={gl.data?.pages.flat() ?? []} accounts={accountList} units={units} hasMore={!!gl.hasNextPage} onMore={() => void gl.fetchNextPage()} />
-      )}
+      {tab === "General ledger" && <LedgerTab lines={gl.data?.pages.flat() ?? []} accounts={accountList} units={units} hasMore={!!gl.hasNextPage} onMore={() => void gl.fetchNextPage()} />}
       {tab === "Periods" && (
         <div className="grid gap-6 md:grid-cols-[14rem_1fr]">
           <PeriodsList periods={periods.data ?? []} selected={selected} onSelect={setMonth} />
@@ -274,12 +267,7 @@ export function BooksPage() {
         ) : (
           <p className="text-sm text-slate-500">Opening balances are entered by the company's accountant.</p>
         ))}
-      {tab === "Share files" &&
-        (canShare ? (
-          <ShareFilesTab api={api!} entity={entity!} />
-        ) : (
-          <p className="text-sm text-slate-500">Files are shared by the accountant, the owner or the CPA.</p>
-        ))}
+      {tab === "Share files" && (canShare ? <ShareFilesTab api={api!} entity={entity!} /> : <p className="text-sm text-slate-500">Files are shared by the accountant, the owner or the CPA.</p>)}
     </section>
   );
 }

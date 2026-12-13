@@ -112,6 +112,10 @@ pub struct BankAccountView {
     pub mapping: Option<BankMappingView>,
     /// Lines waiting in the inbox.
     pub new_lines: u64,
+    /// A changed books account waiting its 24 hours (#211).
+    pub pending_ledger_account_id: Option<u64>,
+    /// When the waiting change takes effect.
+    pub pending_from_ns: Option<u64>,
 }
 
 impl From<bank::BankAccount> for BankAccountView {
@@ -135,6 +139,8 @@ impl From<bank::BankAccount> for BankAccountView {
                 .collect(),
             mapping: a.mapping.map(Into::into),
             new_lines: a.new_lines,
+            pending_ledger_account_id: a.pending_ledger.map(|p| p.0 as u64),
+            pending_from_ns: a.pending_ledger.map(|p| p.1),
         }
     }
 }
@@ -846,6 +852,9 @@ pub struct BankRuleView {
     pub unit_id: Option<u64>,
     pub archived: bool,
     pub lines_matched: u64,
+    /// Someone other than its last editor approved it, so it also files lines
+    /// from imported files (#211). Ignored when saving.
+    pub approved: Option<bool>,
 }
 
 impl From<bos_core::matching::Rule> for BankRuleView {
@@ -865,6 +874,7 @@ impl From<bos_core::matching::Rule> for BankRuleView {
             unit_id: r.unit_id.map(|i| i as u64),
             archived: r.archived,
             lines_matched: r.lines_matched,
+            approved: Some(r.approved),
         }
     }
 }
@@ -886,6 +896,7 @@ impl BankRuleView {
             unit_id: self.unit_id.map(id).transpose()?,
             archived: self.archived,
             lines_matched: 0,
+            approved: false,
         })
     }
 }
