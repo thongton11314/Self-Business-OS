@@ -13,6 +13,7 @@
 use crate::api::{ApiError, ApiResult};
 use crate::db;
 use bos_core::{access, rusqlite::Connection, CoreResult, Ctx};
+use candid::Principal;
 
 /// How a method is protected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -352,9 +353,45 @@ pub fn ctx() -> Ctx {
 }
 
 fn reject_anonymous(method: &str, ctx: &Ctx) -> ApiResult<()> {
-    if ctx.actor == access::ANONYMOUS {
+    if !is_person(&ctx.actor) {
         return Err(ApiError::Denied(format!("{method} needs a signed-in user")));
     }
+    Ok(())
+}
+
+/// True for a principal a person signs in with (self-authenticating: Internet
+/// Identity and other key-based sign-ins). The anonymous principal, canisters
+/// and other kinds are refused on user methods before any work or audit row
+/// (#200). Outside Wasm, unit tests run as the anonymous principal.
+pub fn is_person(principal: &str) -> bool {
+    match Principal::from_text(principal) {
+        Ok(p) => {
+            let b = p.as_slice();
+            b.len() == 29 && b[28] == 0x02
+        }
+        Err(_) => false,
+    }
+}
+
+/// Runs the cost filter's checks inside the call, so randomness and other
+/// paid calls come only after them (#200): `inspect_message` covers only calls
+/// from outside the IC.
+pub fn before_cost(method: &str) -> ApiResult<()> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let caller = ic_cdk::api::msg_caller();
+        let text = caller.to_text();
+        if !accept_message(
+            method,
+            &text,
+            ic_cdk::api::is_controller(&caller),
+            ic_cdk::api::time(),
+        ) {
+            return Err(ApiError::Denied(format!("{method} is not open to you")));
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = method;
     Ok(())
 }
 
@@ -614,7 +651,7 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         None => false,
         Some(Access::Public) => true,
         // Link holders sign in for downloads (#80); queries never get here.
-        Some(Access::LinkHolder) => caller != access::ANONYMOUS,
+        Some(Access::LinkHolder) => is_person(caller),
         // The client has no account; the core reads a wrong code like a missing one.
         Some(Access::InvoiceLink) => true,
         Some(Access::Controller) => caller_is_controller,
@@ -623,7 +660,7 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         // exists, so a used or expired link still gets its clear message (the
         // core rate-limits wrong codes per caller).
         Some(Access::Invite) => {
-            caller != access::ANONYMOUS
+            is_person(caller)
                 && db::with_conn(|c| {
                     if method == "redeem_invite" {
                         bos_core::invitations::any(c).unwrap_or(false)
@@ -635,19 +672,51 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         // Called by the files canister, never by a person.
         Some(Access::FilesCanister) => false,
         Some(Access::NewHire) => {
-            caller != access::ANONYMOUS
+            is_person(caller)
                 && db::with_conn(|c| {
                     bos_core::hiring::has_current_or_future_grant(c, caller, now_ns)
                         .unwrap_or(false)
                 })
         }
         Some(Access::SignedIn | Access::Guarded) => {
-            caller != access::ANONYMOUS
+            is_person(caller)
                 && db::with_conn(|c| {
                     access::active_grants(c, caller, now_ns)
                         .map(|g| !g.is_empty())
                         .unwrap_or(false)
                 })
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_people_pass_the_user_checks() {
+        let person = Principal::self_authenticating(b"someone's public key").to_text();
+        assert!(is_person(&person));
+        assert!(!is_person(access::ANONYMOUS));
+        // A canister id, the management canister and junk are refused.
+        assert!(!is_person("ryjl3-tyaaa-aaaaa-aaaba-cai"));
+        assert!(!is_person("aaaaa-aa"));
+        assert!(!is_person("not a principal"));
+        assert!(!accept_message(
+            "save_bill",
+            "ryjl3-tyaaa-aaaaa-aaaba-cai",
+            false,
+            0
+        ));
+        assert!(matches!(
+            reject_anonymous(
+                "save_bill",
+                &Ctx {
+                    actor: "ryjl3-tyaaa-aaaaa-aaaba-cai".into(),
+                    now_ns: 0
+                }
+            ),
+            Err(ApiError::Denied(_))
+        ));
     }
 }

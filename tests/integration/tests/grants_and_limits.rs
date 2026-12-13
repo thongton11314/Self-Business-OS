@@ -150,3 +150,95 @@ fn admin_grants_wait_a_day_expired_grants_stop_and_limits_are_per_company() {
     assert_eq!(acct(&limits).limit_cents, Some(100_000));
     assert!(!acct(&limits).is_default);
 }
+
+#[derive(candid::CandidType, serde::Deserialize)]
+struct Storage {
+    audit_events: u64,
+}
+#[derive(candid::CandidType, serde::Deserialize)]
+struct H {
+    storage: Option<Storage>,
+}
+
+fn audit_events(pic: &pocket_ic::PocketIc, id: Principal) -> u64 {
+    let h: H = candid::decode_one(&health_raw(pic, id)).unwrap();
+    h.storage.unwrap().audit_events
+}
+
+#[test]
+fn canister_callers_are_refused_unlogged_and_repeats_are_logged_once_a_minute() {
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    let root = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let staff = user("staff");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "grant_access",
+        (grant(RoleKey::Staff, staff, root, None),),
+    )
+    .unwrap();
+    let other_grant = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "grant_access",
+        (grant(RoleKey::Staff, user("other"), root, None),),
+    )
+    .unwrap();
+    // A canister id, even one given a grant, never reaches a user method.
+    let canister = Principal::from_text("ryjl3-tyaaa-aaaaa-aaaba-cai").unwrap();
+    let _ = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "grant_access",
+        (grant(RoleKey::Staff, canister, root, None),),
+    );
+    let before = audit_events(&pic, id);
+    let call = |who: Principal| {
+        pic.update_call(
+            id,
+            who,
+            "revoke_access",
+            candid::encode_args((other_grant,)).unwrap(),
+        )
+    };
+    match call(canister) {
+        Err(_) => {}
+        Ok(bytes) => assert!(matches!(
+            candid::decode_one::<ApiResult<()>>(&bytes).unwrap(),
+            Err(ApiError::Denied(_))
+        )),
+    }
+    assert_eq!(
+        audit_events(&pic, id),
+        before,
+        "no audit row for a canister"
+    );
+
+    // Staff can't revoke: refused each time, logged once a minute.
+    for _ in 0..3 {
+        let r: ApiResult<()> = candid::decode_one(&call(staff).unwrap()).unwrap();
+        assert!(matches!(r, Err(ApiError::Denied(_))));
+    }
+    assert_eq!(audit_events(&pic, id), before + 1);
+    pic.advance_time(Duration::from_secs(61));
+    let r: ApiResult<()> = candid::decode_one(&call(staff).unwrap()).unwrap();
+    assert!(matches!(r, Err(ApiError::Denied(_))));
+    assert_eq!(audit_events(&pic, id), before + 2);
+}

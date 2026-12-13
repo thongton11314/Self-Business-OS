@@ -216,7 +216,7 @@ fn time_zones() -> Vec<String> {
 #[ic_cdk::update]
 async fn create_owner_invite() -> ApiResult<OwnerInvite> {
     guard::require_controller("create_owner_invite")?;
-    let random = random_code().await?;
+    let random = random_code("create_owner_invite").await?;
     guard::controller("create_owner_invite", |c, ctx| {
         bos_core::invite::create(c, ctx, random).map(Into::into)
     })
@@ -234,7 +234,7 @@ fn redeem_owner_invite(req: RedeemInvite) -> ApiResult<u64> {
 /// 32 bytes of randomness from the management canister (unpredictable to any
 /// single replica).
 #[cfg(target_arch = "wasm32")]
-async fn random_code() -> ApiResult<[u8; bos_core::invite::CODE_BYTES]> {
+async fn random_bytes() -> ApiResult<[u8; bos_core::invite::CODE_BYTES]> {
     let fail =
         |what: &str| ApiError::Invalid(format!("could not get randomness ({what}); try again"));
     let reply = ic_cdk::call::Call::bounded_wait(Principal::management_canister(), "raw_rand")
@@ -245,8 +245,15 @@ async fn random_code() -> ApiResult<[u8; bos_core::invite::CODE_BYTES]> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-async fn random_code() -> ApiResult<[u8; bos_core::invite::CODE_BYTES]> {
+async fn random_bytes() -> ApiResult<[u8; bos_core::invite::CODE_BYTES]> {
     Ok([0; bos_core::invite::CODE_BYTES])
+}
+
+/// Randomness for `method`, only once the caller passes its cost filter, so a
+/// caller who will be refused costs no management-canister call (#200).
+async fn random_code(method: &str) -> ApiResult<[u8; bos_core::invite::CODE_BYTES]> {
+    guard::before_cost(method)?;
+    random_bytes().await
 }
 
 /// Who you are and the access you have now.
@@ -710,7 +717,7 @@ fn reopen_timesheet(timesheet_id: u64, reason: String) -> ApiResult<()> {
 #[ic_cdk::update]
 async fn request_file_upload(req: FileUploadRequest) -> ApiResult<FileTicket> {
     let core = req.to_core()?;
-    let random = random_code().await?;
+    let random = random_code("request_file_upload").await?;
     guard::update("request_file_upload", Some(core.node_id), |c, ctx| {
         let t = bos_core::files::request_upload(c, ctx, &core, random)?;
         Ok(FileTicket::new(t, guard::files_canister()))
@@ -722,7 +729,7 @@ async fn request_file_upload(req: FileUploadRequest) -> ApiResult<FileTicket> {
 #[ic_cdk::update]
 async fn request_file_download(file_id: u64) -> ApiResult<FileTicket> {
     let file = id(file_id)?;
-    let random = random_code().await?;
+    let random = random_code("request_file_download").await?;
     guard::update("request_file_download", None, |c, ctx| {
         let t = bos_core::files::request_download(c, ctx, file, random)?;
         Ok(FileTicket::new(t, guard::files_canister()))
@@ -1303,7 +1310,7 @@ async fn start_export() -> ApiResult<ExportStarted> {
     guard::update("start_export", None, |c, ctx| {
         bos_core::backup::check_start(c, ctx).map(|_| ())
     })?;
-    let random = random_code().await?;
+    let random = random_code("start_export").await?;
     let size = db::take_snapshot().map_err(|_| ApiError::Internal)?;
     guard::update("start_export", None, |c, ctx| {
         let run = bos_core::backup::start(c, ctx, &random, size)?;
@@ -1895,7 +1902,7 @@ fn void_invoice_draft(invoice_id: u64) -> ApiResult<()> {
 #[ic_cdk::update]
 async fn send_invoice(req: SendInvoiceRequest) -> ApiResult<SentInvoice> {
     let invoice = id(req.invoice_id)?;
-    let code = random_code().await?;
+    let code = random_code("send_invoice").await?;
     let out = guard::update("send_invoice", None, |c, ctx| {
         let sent = bos_core::invoices::send_invoice(
             c,
@@ -1999,7 +2006,7 @@ fn open_shared_invoice(code: String) -> ApiResult<PublicInvoiceView> {
 #[ic_cdk::update]
 async fn replace_invoice_link(invoice_id: u64, app_origin: String) -> ApiResult<String> {
     let invoice = id(invoice_id)?;
-    let code = random_code().await?;
+    let code = random_code("replace_invoice_link").await?;
     guard::update("replace_invoice_link", None, |c, ctx| {
         bos_core::invoices::replace_link(c, ctx, invoice, &code, &app_origin)
     })
@@ -2072,7 +2079,7 @@ async fn create_share_link(req: NewShareLink) -> ApiResult<ShareLinkCreated> {
         .iter()
         .map(|f| id(*f))
         .collect::<Result<Vec<_>, _>>()?;
-    let code = random_code().await?;
+    let code = random_code("create_share_link").await?;
     guard::update("create_share_link", Some(entity), |c, ctx| {
         let link = bos_core::shares::create_link(
             c,
@@ -2139,7 +2146,7 @@ fn view_shared_files(code: String) -> ApiResult<SharedFilesView> {
 #[ic_cdk::update]
 async fn download_shared_file(code: String, file_id: u64) -> ApiResult<FileTicket> {
     let file = id(file_id)?;
-    let random = random_code().await?;
+    let random = random_code("download_shared_file").await?;
     let out = guard::link_holder_update("download_shared_file", |c, ctx| {
         bos_core::shares::download(c, ctx, &code, file, random)
     })?;
@@ -2447,7 +2454,7 @@ fn set_owner_alert_address(address: String) -> ApiResult<()> {
 #[ic_cdk::update]
 async fn create_invite(req: NewInvite) -> ApiResult<InviteIssued> {
     let node = id(req.node_id)?;
-    let random = random_code().await?;
+    let random = random_code("create_invite").await?;
     let out = guard::update("create_invite", Some(node), |c, ctx| {
         bos_core::invitations::create(
             c,
@@ -2474,7 +2481,7 @@ async fn create_invite(req: NewInvite) -> ApiResult<InviteIssued> {
 #[ic_cdk::update]
 async fn approve_invite(invite_id: u64, app_origin: String) -> ApiResult<InviteIssued> {
     let invite = id(invite_id)?;
-    let random = random_code().await?;
+    let random = random_code("approve_invite").await?;
     let out = guard::update("approve_invite", None, |c, ctx| {
         bos_core::invitations::approve(c, ctx, invite, random, &app_origin).map(Into::into)
     });
@@ -3060,7 +3067,7 @@ async fn save_customer(req: SaveCustomer) -> ApiResult<u64> {
         .map_err(ApiError::from)?
         .is_some();
     if !has_key {
-        let key = random_code().await?;
+        let key = random_code("save_customer").await?;
         db::with_conn(|c| bos_core::customers::set_index_key(c, &key)).map_err(ApiError::from)?;
     }
     guard::update("save_customer", None, |c, ctx| {
@@ -3372,7 +3379,7 @@ fn hire_requests(company_id: u64) -> ApiResult<Vec<hiring_api::HireRequestView>>
 #[ic_cdk::update]
 async fn approve_hire(hire_id: u64, app_origin: String) -> ApiResult<hiring_api::HireApproved> {
     let hire = id(hire_id)?;
-    let random = random_code().await?;
+    let random = random_code("approve_hire").await?;
     let out = guard::update("approve_hire", None, |c, ctx| {
         bos_core::hiring::approve(c, ctx, hire, &app_origin, random)
     })?;
