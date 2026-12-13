@@ -249,3 +249,78 @@ fn a_rehire_adds_a_job_to_the_same_person() {
         .unwrap();
     assert_eq!(persons, 1);
 }
+
+#[test]
+fn a_last_day_ends_only_what_the_recorder_could_give() {
+    let s = sample();
+    let title = barista(&s);
+    let id = request_hire(
+        &s.conn,
+        &at(MANAGER, now()),
+        &hire(&s, Some(title), 1_800, "2026-12-13"),
+    )
+    .unwrap();
+    let ok = approve(&s.conn, &at(HR, now()), id, ORIGIN, [8; 32]).unwrap();
+    invitations::redeem(&s.conn, &at(NEWBIE, now()), &ok.invite.code.unwrap()).unwrap();
+    // The new hire also holds a company-wide role the manager can't give.
+    crate::fixture::give(
+        &s.conn,
+        crate::fixture::ADMIN,
+        NEWBIE,
+        Role::Accountant,
+        s.company_a,
+        access::Mode::Operate,
+    );
+    assert_eq!(grants_of(&s, NEWBIE, now()), 2);
+    let ends = record_last_day(
+        &s.conn,
+        &at(MANAGER, now()),
+        ok.person_id,
+        "2026-12-31",
+        "Moving away",
+    )
+    .unwrap();
+    // Only the location grant ends; the owner gets a task for the rest (#197).
+    let left = access::active_grants(&s.conn, NEWBIE, ends).unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].role, Role::Accountant);
+    let owner_tasks: i64 = s
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM task WHERE assignee = ?1 AND record = ?2",
+            (OWNER, format!("person:{}", ok.person_id)),
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(owner_tasks, 1);
+}
+
+#[test]
+fn a_last_day_finds_access_from_invites_too() {
+    let s = sample();
+    let title = barista(&s);
+    let id = request_hire(
+        &s.conn,
+        &at(MANAGER, now()),
+        &hire(&s, Some(title), 1_800, "2026-12-13"),
+    )
+    .unwrap();
+    let ok = approve(&s.conn, &at(HR, now()), id, ORIGIN, [9; 32]).unwrap();
+    invitations::redeem(&s.conn, &at(NEWBIE, now()), &ok.invite.code.unwrap()).unwrap();
+    // Unlink the record: the grant from the redeemed invite still ends (#197).
+    s.conn
+        .execute(
+            "UPDATE person SET principal = NULL WHERE id = ?1",
+            [ok.person_id],
+        )
+        .unwrap();
+    let ends = record_last_day(
+        &s.conn,
+        &at(MANAGER, now()),
+        ok.person_id,
+        "2026-12-31",
+        "Moved",
+    )
+    .unwrap();
+    assert_eq!(grants_of(&s, NEWBIE, ends), 0);
+}

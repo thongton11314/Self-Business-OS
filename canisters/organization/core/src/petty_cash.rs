@@ -78,6 +78,8 @@ pub struct Entry {
     pub counted_cents: Option<i64>,
     pub journal_id: Option<i64>,
     pub created_by: String,
+    /// A count more than $10 off that waits for review: the difference it found.
+    pub pending_cents: Option<i64>,
 }
 
 /// A fund with its latest entries and what the caller may do with it.
@@ -89,6 +91,8 @@ pub struct FundDetail {
     pub can_manage: bool,
     /// The caller's largest purchase here: `None` is no limit.
     pub purchase_limit_cents: Option<i64>,
+    /// The caller may review counts waiting here (not their own).
+    pub can_review: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -260,7 +264,12 @@ fn money(c: i64) -> String {
 
 /// The caller's largest purchase at a location: the best expense limit among
 /// the grants that let them record one there. `None` is no limit.
-fn purchase_limit(conn: &Connection, ctx: &Ctx, entity: i64, unit: i64) -> CoreResult<Option<i64>> {
+pub(crate) fn purchase_limit(
+    conn: &Connection,
+    ctx: &Ctx,
+    entity: i64,
+    unit: i64,
+) -> CoreResult<Option<i64>> {
     let mut best: Option<Option<i64>> = None;
     for c in [cap::CASH_OPERATE, cap::LEDGER_POST] {
         if let Ok(l) = bills::limit_through(conn, ctx, c, entity, unit) {
@@ -381,7 +390,7 @@ pub fn fund(conn: &Connection, ctx: &Ctx, fund_id: i64) -> CoreResult<FundDetail
     }
     let mut stmt = conn.prepare_cached(
         "SELECT id, kind, entry_date, amount_cents, description, account_id, receipt_file_id,
-                bank_account_id, counted_cents, journal_id, created_by
+                bank_account_id, counted_cents, journal_id, created_by, pending_cents
          FROM petty_cash_entry WHERE fund_id = ?1 ORDER BY id DESC LIMIT ?2",
     )?;
     let entries = stmt
@@ -398,6 +407,7 @@ pub fn fund(conn: &Connection, ctx: &Ctx, fund_id: i64) -> CoreResult<FundDetail
                 counted_cents: r.get(8)?,
                 journal_id: r.get(9)?,
                 created_by: r.get(10)?,
+                pending_cents: r.get(11)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -413,6 +423,7 @@ pub fn fund(conn: &Connection, ctx: &Ctx, fund_id: i64) -> CoreResult<FundDetail
         Some(0)
     };
     Ok(FundDetail {
+        can_review: allowed_here(conn, ctx, cap::CASH_REVIEW, f.unit_id)?,
         can_manage: can_manage(conn, ctx, f.unit_id)?,
         can_purchase: purchase,
         purchase_limit_cents: limit,
@@ -465,6 +476,11 @@ pub fn purchase(conn: &Connection, ctx: &Ctx, input: &PurchaseInput) -> CoreResu
     if !ok {
         return Err(CoreError::Invalid(
             "pick an expense account of this company".into(),
+        ));
+    }
+    if files::used_as_receipt(conn, input.receipt_file_id)? {
+        return Err(CoreError::Invalid(
+            "that receipt is already on another expense".into(),
         ));
     }
     let file = files::get(conn, input.receipt_file_id)?;
@@ -594,6 +610,53 @@ pub fn count(conn: &Connection, ctx: &Ctx, fund_id: i64, counted_cents: i64) -> 
     }
     let diff = counted_cents - f.balance_cents;
     let date = localtime::local_date(ctx.now_ns, &tz);
+    // More than $10 off waits for someone else's review, like a drawer (#199).
+    if diff.abs() > crate::cash::ALLOWANCE_CENTS {
+        let description = format!(
+            "Counted, {} {}: waiting for review",
+            money(diff.abs()),
+            if diff < 0 { "short" } else { "over" }
+        );
+        let id = insert_entry(
+            conn,
+            ctx,
+            f.id,
+            EntryKind::Count,
+            &date,
+            0,
+            &description,
+            None,
+            None,
+            None,
+            Some(counted_cents),
+            None,
+        )?;
+        conn.execute(
+            "UPDATE petty_cash_entry SET pending_cents = ?2 WHERE id = ?1",
+            (id, diff),
+        )?;
+        let title = format!("Petty cash at {} {description}", f.unit_name);
+        for who in crate::cash::owners(conn, ctx.now_ns, &ctx.actor)? {
+            crate::tasks::assign(
+                conn,
+                ctx,
+                &who,
+                &title,
+                &format!("petty_cash_entry:{id}"),
+                Some(f.unit_id),
+                Some(&date),
+            )?;
+        }
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok("petty_cash.count.review")
+                .node(f.unit_id)
+                .record(&format!("petty_cash_entry:{id}"))
+                .after(format!("counted={counted_cents} difference={diff}").as_bytes()),
+        )?;
+        return Ok(id);
+    }
     let journal = if diff == 0 {
         None
     } else {
@@ -644,6 +707,84 @@ pub fn count(conn: &Connection, ctx: &Ctx, fund_id: i64, counted_cents: i64) -> 
             .after(format!("counted={counted_cents} difference={diff}").as_bytes()),
     )?;
     Ok(id)
+}
+
+/// Accepts a count that was more than $10 off: posts the difference to cash
+/// over and short. `cash.review` at the location, never one's own count (#199).
+pub fn review_count(conn: &Connection, ctx: &Ctx, entry_id: i64) -> CoreResult<()> {
+    let (fund_id, by, pending, date): (i64, String, Option<i64>, String) = conn
+        .query_row(
+            "SELECT fund_id, created_by, pending_cents, entry_date FROM petty_cash_entry
+             WHERE id = ?1 AND kind = 'count'",
+            [entry_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()?
+        .ok_or_else(|| CoreError::NotFound(format!("petty cash count {entry_id}")))?;
+    let f = fund_row(conn, fund_id)?;
+    require(conn, ctx, cap::CASH_REVIEW, f.unit_id)?;
+    if by == ctx.actor {
+        return Err(CoreError::Denied(
+            "someone else reviews a count you made".into(),
+        ));
+    }
+    let Some(diff) = pending else {
+        return Err(CoreError::Invalid(
+            "this count isn't waiting for review".into(),
+        ));
+    };
+    let (_, entity, _) = place(conn, f.unit_id)?;
+    let petty = ledger::account_id_by_code(conn, entity, PETTY_CASH)?;
+    let over_short = ledger::account_id_by_code(conn, entity, OVER_SHORT)?;
+    let (dr, cr, memo) = if diff > 0 {
+        (
+            petty,
+            over_short,
+            format!("Petty cash over, {} (reviewed)", f.name),
+        )
+    } else {
+        (
+            over_short,
+            petty,
+            format!("Petty cash short, {} (reviewed)", f.name),
+        )
+    };
+    let j = post_pair(
+        conn,
+        ctx,
+        entity,
+        f.unit_id,
+        &date,
+        dr,
+        cr,
+        diff.abs(),
+        &memo,
+    )?;
+    conn.execute(
+        "UPDATE petty_cash_entry SET amount_cents = ?2, journal_id = ?3, pending_cents = NULL,
+             reviewed_by = ?4, reviewed_at_ns = ?5, description = ?6 WHERE id = ?1",
+        rusqlite::params![
+            entry_id,
+            diff,
+            j,
+            &ctx.actor,
+            ctx.now_ns as i64,
+            format!(
+                "Counted, {} {}, reviewed",
+                money(diff.abs()),
+                if diff < 0 { "short" } else { "over" }
+            )
+        ],
+    )?;
+    crate::tasks::finish_record(conn, ctx, &format!("petty_cash_entry:{entry_id}"))?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("petty_cash.review")
+            .node(f.unit_id)
+            .record(&format!("petty_cash_entry:{entry_id}")),
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]

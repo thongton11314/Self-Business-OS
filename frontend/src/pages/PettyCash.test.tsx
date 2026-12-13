@@ -13,6 +13,7 @@ function detail(over: Partial<PettyCashDetailView> = {}): PettyCashDetailView {
     ],
     can_purchase: true,
     can_manage: false,
+    can_review: false,
     purchase_limit_cents: 5_000n,
     ...over,
   };
@@ -41,6 +42,7 @@ function show(view: PettyCashDetailView, units = [] as { id: bigint; name: strin
     purchase: vi.fn(async () => 1n),
     topUp: vi.fn(async () => 1n),
     count: vi.fn(async () => 1n),
+    review: vi.fn(async () => 1n),
   };
   render(<PettyCash funds={[fund]} units={units.map((u) => ({ ...u, kind: NodeKindKey.Location, time_zone: "America/Los_Angeles", archived: false }))} actions={actions} />);
   return actions;
@@ -91,4 +93,22 @@ test("sets up petty cash at a location without one", async () => {
   const a = show(detail(), [{ id: 8n, name: "Tacoma" }]);
   fireEvent.click(screen.getByRole("button", { name: "Set up" }));
   await waitFor(() => expect(a.open).toHaveBeenCalledWith(8n, "Petty cash tin"));
+});
+
+test("a count far off shows as waiting and someone else can accept it", async () => {
+  const count = { id: 3n, kind: PettyCashEntryKind.Count, entry_date: "2026-12-12", amount_cents: 0n, pending_cents: -12_000n, description: "Count", created_by: "manager" };
+  const view = detail({ can_review: true });
+  view.entries = [count, ...view.entries];
+  const actions = show(view);
+  expect(await screen.findByText(/waiting for review/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Accept count" }));
+  await waitFor(() => expect(actions.review).toHaveBeenCalledWith(3n));
+});
+
+test("the counter sees the wait but no accept button", async () => {
+  const view = detail();
+  view.entries = [{ id: 3n, kind: PettyCashEntryKind.Count, entry_date: "2026-12-12", amount_cents: 0n, pending_cents: -12_000n, description: "Count", created_by: "manager" }, ...view.entries];
+  show(view);
+  expect(await screen.findByText(/waiting for review/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Accept count" })).toBeNull();
 });
