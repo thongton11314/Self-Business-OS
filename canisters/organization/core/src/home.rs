@@ -185,14 +185,14 @@ pub struct Target {
 // ---------------------------------------------------------------- helpers
 
 /// A list the caller may simply not have: denied or not found reads as empty.
-fn soft<T: Default>(r: CoreResult<T>) -> CoreResult<T> {
+pub(crate) fn soft<T: Default>(r: CoreResult<T>) -> CoreResult<T> {
     match r {
         Err(CoreError::Denied(_)) | Err(CoreError::NotFound(_)) => Ok(T::default()),
         other => other,
     }
 }
 
-fn org_time_zone(conn: &Connection) -> CoreResult<String> {
+pub(crate) fn org_time_zone(conn: &Connection) -> CoreResult<String> {
     Ok(conn
         .query_row(
             "SELECT time_zone FROM node WHERE kind = 'organization'",
@@ -204,7 +204,7 @@ fn org_time_zone(conn: &Connection) -> CoreResult<String> {
 }
 
 /// Active companies with their time zones.
-fn companies(conn: &Connection) -> CoreResult<Vec<(i64, String, String)>> {
+pub(crate) fn companies(conn: &Connection) -> CoreResult<Vec<(i64, String, String)>> {
     let mut stmt = conn.prepare_cached(
         "SELECT id, name, time_zone FROM node WHERE kind = 'legal_entity' AND status = 'active'
          ORDER BY id",
@@ -213,7 +213,12 @@ fn companies(conn: &Connection) -> CoreResult<Vec<(i64, String, String)>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn allowed(conn: &Connection, grants: &[Grant], c: access::Cap, node: i64) -> CoreResult<bool> {
+pub(crate) fn allowed(
+    conn: &Connection,
+    grants: &[Grant],
+    c: access::Cap,
+    node: i64,
+) -> CoreResult<bool> {
     Ok(access::grants_allow(
         grants,
         c,
@@ -240,7 +245,7 @@ pub fn business_days_between(from: i64, to: i64) -> i64 {
         .count() as i64
 }
 
-fn day_of_ns(ns: u64, tz: &str) -> i64 {
+pub(crate) fn day_of_ns(ns: u64, tz: &str) -> i64 {
     localtime::day_number(&localtime::local_date(ns, tz)).unwrap_or(0)
 }
 

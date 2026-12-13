@@ -469,6 +469,7 @@ pub const SCENARIOS: &[(&str, Budget)] = &[
     ("authorize.staff", Budget::Query),
     ("audit.count", Budget::Query),
     ("home.owner", Budget::Query),
+    ("tasks.inbox", Budget::Query),
     ("create_journal", Budget::Write),
     ("approve_journal.posts", Budget::Write),
     ("grant_access", Budget::Write),
@@ -506,6 +507,9 @@ pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
         "noop" => {}
         "home.owner" => {
             crate::home::home(conn, &as_actor(OWNER))?;
+        }
+        "tasks.inbox" => {
+            crate::tasks::inbox(conn, &as_actor(OWNER))?;
         }
         "trial_balance.company.year" => {
             ledger::trial_balance(conn, &acct, c.id, None, last_year_from, last_period)?;
