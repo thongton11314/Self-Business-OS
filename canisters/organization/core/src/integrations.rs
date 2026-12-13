@@ -62,8 +62,18 @@ pub const SIMPLEFIN: Service = Service {
     delayed: true,
 };
 
-/// Services with a card. Plaid, Anthropic and the map join with their issues.
-pub const SERVICES: &[Service] = &[RESEND, SQUARE, SQUARE_SANDBOX, SIMPLEFIN];
+/// Google Maps (#102; decision 0020 #3): a browser key limited to the app's
+/// addresses and to Maps JavaScript, Places and Geocoding. Unlike the other
+/// keys it is handed to signed-in people who can see the locations map, since
+/// the browser loads the map with it; Google's address limits protect it.
+pub const GOOGLE_MAPS: Service = Service {
+    key: "google-maps",
+    name: "Google Maps (browser key)",
+    needs_sender: false,
+    delayed: false,
+};
+
+pub const SERVICES: &[Service] = &[RESEND, SQUARE, SQUARE_SANDBOX, SIMPLEFIN, GOOGLE_MAPS];
 
 /// A bank-like service used only by tests of the 24-hour wait.
 #[cfg(test)]

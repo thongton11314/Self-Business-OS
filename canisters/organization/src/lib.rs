@@ -22,6 +22,7 @@ pub mod home_api;
 pub mod insights_api;
 pub mod invoices_api;
 pub mod mailer;
+pub mod map_api;
 pub mod money_in;
 pub mod outcall;
 pub mod people_api;
@@ -46,6 +47,7 @@ use files_api::*;
 use home_api::*;
 use insights_api::*;
 use invoices_api::*;
+use map_api::*;
 use people_api::*;
 use report_versions_api::*;
 use shares_api::*;
@@ -1064,6 +1066,32 @@ fn set_digest_settings(settings: DigestSettingsView, app_origin: String) -> ApiR
     })
 }
 
+/// The locations map: the caller's offices and locations with pins and health,
+/// and the map key only when Google is chosen and connected.
+#[ic_cdk::query]
+fn locations_map() -> ApiResult<MapView> {
+    guard::query("locations_map", |c, ctx| {
+        bos_core::locations_map::view(c, ctx).map(Into::into)
+    })
+}
+
+/// Places or moves an office's or location's pin (admins and the owner).
+#[ic_cdk::update]
+fn set_map_pin(node_id: u64, lat_e6: i64, lng_e6: i64, from_search: bool) -> ApiResult<()> {
+    let id = api::id(node_id)?;
+    guard::update("set_map_pin", Some(id), |c, ctx| {
+        bos_core::locations_map::set_pin(c, ctx, id, lat_e6, lng_e6, from_search)
+    })
+}
+
+/// Chooses the map: Google, the open map, or off (admins and the owner).
+#[ic_cdk::update]
+fn set_map_provider(provider: MapProviderKey) -> ApiResult<()> {
+    guard::update("set_map_provider", None, |c, ctx| {
+        bos_core::locations_map::set_provider(c, ctx, provider.into())
+    })
+}
+
 /// What is still owed to each vendor, by days past due.
 #[ic_cdk::query]
 fn bill_aging(legal_entity_id: u64, today: String) -> ApiResult<Vec<BillAgingRow>> {
@@ -1966,6 +1994,8 @@ async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
             )),
             Err(m) => Err(m),
         },
+        // Google checks a browser key in the browser, against the app's address.
+        "google-maps" => Ok("Saved. Open Locations to see the map load with this key.".to_string()),
         _ => Err("this service has no test yet".to_string()),
     };
     let out = guard::update("test_integration", None, |c, ctx| {
