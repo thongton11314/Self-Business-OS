@@ -14,6 +14,7 @@ Design doc "Onboarding" and "Offboarding", mockup board 11, approval matrix row 
 
 - A manager (at their location) or HR records the **last day** and a reason. Nobody records their own; only the owner ends an owner's or admin's access.
 - Every grant of that person ends at **local midnight after the last day** (`valid_to_ns`), so the next call after that is denied. No timer is involved, so nothing can be late. Open invites linked to the person are cancelled and their current jobs end on the last day.
+- Whose access ends (#197): the linked sign-in and anyone who redeemed an invite for the person or to their work email, since people who joined by a plain invite are often not linked. Pending grants count too. The recorder ends only grants they could have given (a location manager ends the location's Staff grant, not a company-wide Accountant role); the rest stay, and the owner gets an email and a task to review them. Open invites to the person or their work email are cancelled.
 - The offboarding checklist opens: keys and company cards, equipment, final pay to payroll, exit notes.
 - Nothing is deleted: the directory record, jobs, audit trail and checklists stay, read-only, for the retention period.
 
