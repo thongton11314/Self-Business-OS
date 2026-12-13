@@ -18,3 +18,6 @@ serde.workspace = true
 sha2 = "0.10"
 # Benchmark scenarios and budgets (tests/benchmarks.rs).
 bos-core = { path = "../../canisters/organization/core", features = ["bench"] }
+
+[dev-dependencies]
+ic-vetkeys = "0.9.0"

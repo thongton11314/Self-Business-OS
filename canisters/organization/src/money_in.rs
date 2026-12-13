@@ -527,7 +527,7 @@ pub struct PosFileResult {
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct BankFeedView {
     pub bank_account_id: u64,
-    /// `simplefin` (Plaid joins later).
+    /// `simplefin` or `plaid`.
     pub provider: String,
     pub provider_account_id: String,
     pub provider_name: String,
@@ -546,17 +546,18 @@ impl From<bos_core::feeds::Feed> for BankFeedView {
     }
 }
 
-/// A company's feeds and how SimpleFIN reads are going.
+/// A company's feeds and how reads are going.
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct BankFeedsView {
     pub feeds: Vec<BankFeedView>,
     pub last_read_ns: Option<u64>,
     pub last_error: Option<String>,
-    /// SimpleFIN's own messages (for example a bank that needs signing in again).
+    /// SimpleFIN's own messages (for example a bank that needs signing in again)
+    /// and each Plaid bank's last error.
     pub notes: Vec<String>,
 }
 
-/// An account SimpleFIN sees, for the picker.
+/// An account SimpleFIN or Plaid sees, for the picker.
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct FeedAccountView {
     pub id: String,
@@ -578,17 +579,76 @@ impl From<bos_core::simplefin::Account> for FeedAccountView {
     }
 }
 
-/// Links a SimpleFIN account to a bank account.
+impl FeedAccountView {
+    /// A Plaid account, named with its last digits.
+    pub fn plaid(institution: String, a: bos_core::plaid::Account) -> Self {
+        Self {
+            id: a.id,
+            name: if a.mask.is_empty() {
+                a.name
+            } else {
+                format!("{} ending {}", a.name, a.mask)
+            },
+            institution,
+            currency: a.currency,
+            balance_cents: a.balance_cents,
+        }
+    }
+}
+
+/// Links a SimpleFIN or Plaid account to a bank account.
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct LinkBankFeed {
     pub bank_account_id: u64,
     pub provider_account_id: String,
     pub provider_name: String,
+    /// `simplefin` (the default) or `plaid`.
+    pub provider: Option<String>,
+}
+
+/// A bank signed in through Plaid Link (no token).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PlaidBankView {
+    pub item_id: String,
+    pub institution: String,
+    /// Made with the sandbox key (test data).
+    pub sandbox: bool,
+    pub accounts: Vec<FeedAccountView>,
+    /// When a new live bank starts reading; none once started.
+    pub starts_at_ns: Option<u64>,
+    pub last_read_ns: Option<u64>,
+    pub last_error: Option<String>,
+}
+
+impl From<bos_core::plaid::Item> for PlaidBankView {
+    fn from(i: bos_core::plaid::Item) -> Self {
+        Self {
+            accounts: i
+                .accounts
+                .into_iter()
+                .map(|a| FeedAccountView::plaid(i.institution.clone(), a))
+                .collect(),
+            item_id: i.item_id,
+            institution: i.institution,
+            sandbox: i.sandbox,
+            starts_at_ns: i.starts_at_ns,
+            last_read_ns: i.last_read_ns,
+            last_error: i.last_error,
+        }
+    }
 }
 
 impl LinkBankFeed {
     pub fn account(&self) -> Result<i64, ApiError> {
         id(self.bank_account_id)
+    }
+
+    pub fn provider(&self) -> Result<bos_core::feeds::Provider, ApiError> {
+        match self.provider.as_deref() {
+            None | Some("simplefin") => Ok(bos_core::feeds::Provider::SimpleFin),
+            Some("plaid") => Ok(bos_core::feeds::Provider::Plaid),
+            Some(_) => Err(ApiError::Invalid("unknown feed provider".into())),
+        }
     }
 }
 

@@ -3,6 +3,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
 import { AuthProvider } from "./auth/auth";
 import { makeRouter, queryClient } from "./router";
+import { MaintenanceNotice } from "./shell/maintenance";
 
 export default function App() {
   const [router] = useState(() => makeRouter());
@@ -10,6 +11,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <RouterProvider router={router} />
+        <MaintenanceNotice onRetry={() => void queryClient.invalidateQueries()} />
       </AuthProvider>
     </QueryClientProvider>
   );

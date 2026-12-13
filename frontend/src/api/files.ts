@@ -7,12 +7,13 @@ import type { Identity } from "@icp-sdk/core/agent";
 import { createActor, type Files } from "../bindings/files/files";
 import { FileKind, type FileTicket } from "../bindings/organization/organization";
 import { ok, type Api } from "./organization";
+import { watchMaintenance } from "../shell/maintenance";
 
 export type FilesApi = Pick<Files, "begin_upload" | "put_chunk" | "finish_upload" | "open_download" | "get_chunk">;
 type OrgFiles = Pick<Api, "request_file_upload" | "request_file_download">;
 
 export function filesApi(canisterId: string, identity: Identity): FilesApi {
-  return createActor(canisterId, { agentOptions: { identity } });
+  return watchMaintenance(createActor(canisterId, { agentOptions: { identity } }));
 }
 
 /** What a photo is shrunk to, about. */
@@ -32,7 +33,12 @@ export function shrinkScale(bytes: number, width: number, height: number, target
   return Math.min(1, bySize, bySide);
 }
 
-type Canvas = { width: number; height: number; getContext(k: "2d"): { drawImage(i: CanvasImageSource, x: number, y: number, w: number, h: number): void } | null; toBlob(cb: (b: Blob | null) => void, type: string, q: number): void };
+type Canvas = {
+  width: number;
+  height: number;
+  getContext(k: "2d"): { drawImage(i: CanvasImageSource, x: number, y: number, w: number, h: number): void } | null;
+  toBlob(cb: (b: Blob | null) => void, type: string, q: number): void;
+};
 
 /** Draws the photo smaller and re-encodes it as JPEG, lowering quality until it fits. */
 export async function shrinkImage(

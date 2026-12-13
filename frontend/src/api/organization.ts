@@ -2,6 +2,7 @@
 import type { Identity } from "@icp-sdk/core/agent";
 import { createActor, type ApiError, type Organization } from "../bindings/organization/organization";
 import { organizationCanisterId } from "../config";
+import { watchMaintenance } from "../shell/maintenance";
 
 export type Api = Pick<
   Organization,
@@ -121,6 +122,14 @@ export type Api = Pick<
   | "start_export"
   | "export_chunk"
   | "finish_export"
+  | "sensitive_public_key"
+  | "sensitive_key"
+  | "person_sensitive"
+  | "save_person_sensitive"
+  | "hr_key_version"
+  | "rotate_hr_key"
+  | "stale_sensitive"
+  | "reseal_person_sensitive"
   | "my_timesheet_week"
   | "submit_timesheet"
   | "timesheets_to_approve"
@@ -131,6 +140,11 @@ export type Api = Pick<
   | "list_bank_accounts"
   | "list_bank_feeds"
   | "list_simplefin_accounts"
+  | "list_plaid_accounts"
+  | "list_plaid_banks"
+  | "plaid_link_token"
+  | "connect_plaid_bank"
+  | "remove_plaid_bank"
   | "link_bank_feed"
   | "unlink_bank_feed"
   | "save_bank_account"
@@ -250,14 +264,14 @@ export type PublicApi = Pick<Organization, "view_shared_invoice">;
 export function organizationApi(identity: Identity): Api {
   const id = organizationCanisterId();
   if (!id) throw new Error("The organization canister id is not configured.");
-  return createActor(id, { agentOptions: { identity } });
+  return watchMaintenance(createActor(id, { agentOptions: { identity } }));
 }
 
 /** An anonymous connection, for pages opened from a private link (#86). */
 export function publicApi(): PublicApi {
   const id = organizationCanisterId();
   if (!id) throw new Error("The organization canister id is not configured.");
-  return createActor(id);
+  return watchMaintenance(createActor(id));
 }
 
 type Res<T> = { __kind__: "Ok"; Ok: T } | { __kind__: "Err"; Err: ApiError };

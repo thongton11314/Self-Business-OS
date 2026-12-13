@@ -7,6 +7,7 @@ import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { LanguageKey, ThemeKey, type MyProfileUpdate, type MyProfileView, type NodeView } from "../bindings/organization/organization";
 import { initialTheme, saveTheme } from "../shell/theme";
+import { Sensitive } from "../people/Sensitive";
 import { useNodes } from "../shell/data";
 import { PAY_LABEL, opt, placeName, titleText } from "./PeoplePage";
 
@@ -40,20 +41,20 @@ export function MeProfile() {
   });
   if (q.isLoading) return <p>Loading your profile…</p>;
   if (q.error) return <p role="alert">{q.error.message}</p>;
-  return <MeProfileScreen profile={q.data!} zones={zones.data ?? []} nodes={nodes.data ?? []} onSave={(u) => save.mutateAsync(u)} />;
+  const me = q.data!.person;
+  return (
+    <>
+      <MeProfileScreen profile={q.data!} zones={zones.data ?? []} nodes={nodes.data ?? []} onSave={(u) => save.mutateAsync(u)} />
+      {me && api && (
+        <div className="mt-6 max-w-2xl">
+          <Sensitive api={api} personId={me.id} companies={(nodes.data ?? []).filter((n) => me.jobs.some((j) => j.company_id === n.id))} mine />
+        </div>
+      )}
+    </>
+  );
 }
 
-export function MeProfileScreen({
-  profile,
-  zones,
-  nodes,
-  onSave,
-}: {
-  profile: MyProfileView;
-  zones: readonly string[];
-  nodes: readonly NodeView[];
-  onSave: (u: MyProfileUpdate) => Promise<unknown>;
-}) {
+export function MeProfileScreen({ profile, zones, nodes, onSave }: { profile: MyProfileView; zones: readonly string[]; nodes: readonly NodeView[]; onSave: (u: MyProfileUpdate) => Promise<unknown> }) {
   const p = profile.person;
   const [name, setName] = useState(p?.display_name ?? "");
   const [phone, setPhone] = useState(p?.work_phone ?? "");

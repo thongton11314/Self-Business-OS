@@ -4,15 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import {
-  IntegrationStatus,
-  RoleKey,
-  type ConnectIntegration,
-  type IntegrationCard,
-  type IntegrationsView,
-} from "../bindings/organization/organization";
+import { IntegrationStatus, RoleKey, type ConnectIntegration, type IntegrationCard, type IntegrationsView } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
 import { AskSettingsCard } from "../assistant/AskSettings";
+import { PlaidBanks } from "./PlaidBanks";
 
 /** Plain status line for a card. */
 export function statusText(card: IntegrationCard, nowMs = Date.now()): string {
@@ -63,6 +58,17 @@ const STEPS: Record<string, string[]> = {
     "Paste it here and save. Business OS trades it for a private access address at once and keeps only that.",
     "Bank connections wait 24 hours before the first read. Then, on the Bank screen, Bank feeds tab, link each account.",
   ],
+  plaid: [
+    "Sign up at dashboard.plaid.com. Its free Trial covers up to 10 banks; asking Plaid for full Production starts billing, so leave that to the owner.",
+    "Under Developers, Keys, copy the client id and the Production secret.",
+    "Paste them here as client_id:secret and save. The key starts after a 24-hour wait.",
+    "Then connect each bank below, and on the Bank screen, Bank feeds tab, link each account.",
+  ],
+  "plaid-sandbox": [
+    "For trying things with Plaid's test banks. In the Plaid dashboard, Developers, Keys, copy the client id and the Sandbox secret.",
+    "Paste them here as client_id:secret, save, then press Test connection.",
+    "Connect a test bank below (user_good, pass_good). It is used only while the live Plaid card isn't connected.",
+  ],
   anthropic: [
     "For Ask Business OS. Sign in at console.anthropic.com with the business's account and add a payment method there.",
     "Under API Keys, create a key just for Business OS.",
@@ -70,6 +76,11 @@ const STEPS: Record<string, string[]> = {
     "Then set a monthly spend limit in the Ask Business OS card below: Ask stays paused until you do.",
   ],
 };
+
+/** True when a Plaid card is connected and started, so banks can be connected. */
+export function plaidReady(view: IntegrationsView): boolean {
+  return view.cards.some((c) => c.service.startsWith("plaid") && c.connected && c.starts_at_ns === undefined);
+}
 
 type Actions = {
   connect: (req: ConnectIntegration) => Promise<unknown>;
@@ -121,6 +132,11 @@ export function IntegrationsPage() {
   return (
     <>
       <IntegrationsScreen view={page.data} isOwner={roles.includes(RoleKey.Owner)} actions={actions} />
+      {plaidReady(page.data) && (
+        <div className="mt-4 max-w-2xl">
+          <PlaidBanks />
+        </div>
+      )}
       <div className="max-w-2xl">
         <AskSettingsCard api={api!} principal={String(principal ?? "")} />
       </div>
@@ -128,21 +144,11 @@ export function IntegrationsPage() {
   );
 }
 
-export function IntegrationsScreen({
-  view,
-  isOwner,
-  actions,
-}: {
-  view: IntegrationsView;
-  isOwner: boolean;
-  actions: Actions;
-}) {
+export function IntegrationsScreen({ view, isOwner, actions }: { view: IntegrationsView; isOwner: boolean; actions: Actions }) {
   return (
     <section className="max-w-2xl">
       <h1 className="text-2xl font-semibold">Integrations</h1>
-      <p className="mt-1 text-slate-600 dark:text-slate-400">
-        Keys are entered once and never shown again. Every change emails the owner.
-      </p>
+      <p className="mt-1 text-slate-600 dark:text-slate-400">Keys are entered once and never shown again. Every change emails the owner.</p>
       <AlertAddress view={view} isOwner={isOwner} actions={actions} />
       <ul className="mt-6 space-y-4">
         {view.cards.map((c) => (
@@ -194,9 +200,7 @@ function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOw
           </button>
         </form>
       ) : (
-        <p className="mt-1 text-sm">
-          {view.owner_alert_address ? `Sent to ${view.owner_alert_address}` : "The owner hasn't set an alert address yet."}
-        </p>
+        <p className="mt-1 text-sm">{view.owner_alert_address ? `Sent to ${view.owner_alert_address}` : "The owner hasn't set an alert address yet."}</p>
       )}
       <p className="mt-2 text-xs text-slate-500">Settings changes, new admins and new connections are emailed here right away.</p>
       {error && (

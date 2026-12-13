@@ -154,6 +154,8 @@ export function OpenMap({ pins, onPick, onMapClick }: { pins: readonly Placed[];
       if (ty >= 0 && ty < max) tiles.push({ tx, ty, x: tx * 256 - left, y: ty * 256 - top, src: `https://tile.openstreetmap.org/${zoom}/${((tx % max) + max) % max}/${ty}.png` });
   return (
     <div className="relative overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800" style={{ width: "100%", maxWidth: W, height: H }} data-testid="open-map">
+      {/* Clicking the map places a pin; the address search beside it is the keyboard way to do the same. */}
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
       <div
         className="absolute inset-0"
         onClick={(e) => {

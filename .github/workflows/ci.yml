@@ -78,8 +78,14 @@ jobs:
         run: cargo fmt --all --check
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Unit tests (includes Candid interface check)
-        run: cargo test --workspace --exclude integration-tests --locked
+      - name: Install cargo-llvm-cov (coverage, #52)
+        run: |
+          rustup component add llvm-tools-preview
+          cargo install cargo-llvm-cov --version 0.9.4 --locked
+      - name: Unit tests with coverage (includes Candid interface check)
+        run: |
+          cargo llvm-cov --workspace --exclude integration-tests --locked --json --summary-only --output-path "$RUNNER_TEMP/rust-cov.json"
+          jq -r '.data[0].totals | "### Rust unit test coverage\n\n| Lines | Functions | Regions |\n|---:|---:|---:|\n| \(.lines.percent*10|round/10)% | \(.functions.percent*10|round/10)% | \(.regions.percent*10|round/10)% |\n\nIntegration tests (PocketIC) are not counted."' "$RUNNER_TEMP/rust-cov.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Build canister Wasm
         run: cargo build --workspace --exclude organization --exclude bos-core --exclude integration-tests --target wasm32-unknown-unknown --release --locked
       - name: Install WASI SDK and wasi2ic (SQLite in the organization canister)
@@ -161,15 +167,27 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The format check compares this branch with main.
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Lint (oxlint)
+        run: npm run lint
+      - name: Format (Prettier, files this branch changes)
+        run: npm run format:check -- origin/main
       - run: npm run typecheck
-      - run: npm test
+      - name: Tests with coverage
+        run: |
+          npm run coverage
+          jq -r '.total | "### Frontend test coverage\n\n| Lines | Statements | Functions | Branches |\n|---:|---:|---:|---:|\n| \(.lines.pct)% | \(.statements.pct)% | \(.functions.pct)% | \(.branches.pct)% |"' coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
       - run: npm run build
+      - name: Bundle size and first-load budget (250 KB gzipped, #44)
+        run: npm run -s bundle-report >> "$GITHUB_STEP_SUMMARY"
 
   security:
     name: Security

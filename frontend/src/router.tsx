@@ -3,36 +3,41 @@ import { QueryClient } from "@tanstack/react-query";
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, type RouterHistory } from "@tanstack/react-router";
 import { useAuth } from "./auth/auth";
 import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
-import { AdminPage } from "./pages/AdminPage";
-import { BankPage } from "./pages/BankPage";
-import { BillsPage } from "./pages/BillsPage";
-import { BooksPage } from "./pages/BooksPage";
-import { SharedFilesPage } from "./pages/SharedFilesPage";
-import { SharedInvoicePage } from "./pages/SharedInvoicePage";
-import { SalesPage } from "./pages/SalesPage";
-import { BusinessSetupPage } from "./pages/BusinessSetupPage";
-import { ReportsPage } from "./pages/ReportsPage";
-import { HomePage } from "./pages/HomePage";
-import { SetupPage } from "./pages/SetupPage";
-import { IntegrationsPage } from "./pages/IntegrationsPage";
-import { InvitationsPage } from "./pages/InvitationsPage";
-import { JoinPage } from "./pages/JoinPage";
-import { InsightsPage } from "./pages/InsightsPage";
-import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
-import { TasksPage } from "./pages/TasksPage";
-import { DashboardsPage } from "./dashboards/DashboardsPage";
-import { LocationsPage } from "./map/LocationsPage";
-import { AuditPage } from "./search/AuditPage";
-import { SearchPage } from "./search/SearchPage";
-import { OperationsPage } from "./ops/OperationsPage";
-import { DashboardBuilderPage } from "./dashboards/DashboardBuilder";
-import { PeoplePage } from "./pages/PeoplePage";
-import { TimePage } from "./pages/TimePage";
-import { ExpensesPage } from "./pages/ExpensesPage";
-import { AskPage } from "./assistant/Ask";
 import { Centered, SignInPage } from "./pages/SignInPage";
-import { WelcomePage } from "./pages/WelcomePage";
 import { Shell, useRoles, useScope } from "./shell/Shell";
+// Every screen loads on first visit (#44), so the first page load stays small.
+import {
+  AdminPage,
+  BankPage,
+  BillsPage,
+  BooksPage,
+  SharedFilesPage,
+  SharedInvoicePage,
+  SalesPage,
+  BusinessSetupPage,
+  ReportsPage,
+  HomePage,
+  SetupPage,
+  IntegrationsPage,
+  InvitationsPage,
+  JoinPage,
+  InsightsPage,
+  MePage,
+  MorePage,
+  PlaceholderPage,
+  TasksPage,
+  DashboardsPage,
+  LocationsPage,
+  AuditPage,
+  SearchPage,
+  OperationsPage,
+  DashboardBuilderPage,
+  PeoplePage,
+  TimePage,
+  ExpensesPage,
+  AskPage,
+  WelcomePage,
+} from "./pages/lazy";
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } },
@@ -66,7 +71,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
   createRoute({
     getParentRoute: () => appRoute,
     path: item.path,
-    component: () => {
+    component: function Screen() {
       const roles = useRoles();
       const scope = useScope();
       if (item.id === "home") return <HomePage />;

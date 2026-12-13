@@ -4,20 +4,12 @@
 // sees, including personal fields, which never appear in the list.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HiringPanel, PersonHr } from "../people/Hiring";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import {
-  NodeKindKey,
-  PayTypeKey,
-  type JobInputView,
-  type JobTitleView,
-  type JobView,
-  type NodeView,
-  type PersonInputView,
-  type PersonView,
-} from "../bindings/organization/organization";
+import { NodeKindKey, PayTypeKey, type JobInputView, type JobTitleView, type JobView, type NodeView, type PersonInputView, type PersonView } from "../bindings/organization/organization";
 import { useNodes } from "../shell/data";
+import { HrKeys, Sensitive } from "../people/Sensitive";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -52,9 +44,7 @@ export function filterPeople(people: readonly PersonView[], former: boolean, pla
     }
     return false;
   };
-  return people
-    .map((p) => ({ ...p, jobs: p.jobs.filter((j) => (former || j.current) && under(j.location_id ?? j.company_id)) }))
-    .filter((p) => p.jobs.length > 0);
+  return people.map((p) => ({ ...p, jobs: p.jobs.filter((j) => (former || j.current) && under(j.location_id ?? j.company_id)) })).filter((p) => p.jobs.length > 0);
 }
 
 export type PeopleActions = {
@@ -81,14 +71,22 @@ export function PeoplePage() {
   if (people.isLoading || nodes.isLoading) return <p>Loading the team…</p>;
   if (people.error) return <p role="alert">{people.error.message}</p>;
   return (
-    <PeopleScreen
-      people={people.data ?? []}
-      nodes={nodes.data ?? []}
-      titles={(catalogs.data?.job_titles ?? []).filter((t) => !t.archived)}
-      actions={actions}
-      hiring={<HiringPanel nodes={nodes.data ?? []} titles={(catalogs.data?.job_titles ?? []).filter((t) => !t.archived)} />}
-      personExtra={(p) => <PersonHr person={p} />}
-    />
+    <>
+      <PeopleScreen
+        people={people.data ?? []}
+        nodes={nodes.data ?? []}
+        titles={(catalogs.data?.job_titles ?? []).filter((t) => !t.archived)}
+        actions={actions}
+        hiring={<HiringPanel nodes={nodes.data ?? []} titles={(catalogs.data?.job_titles ?? []).filter((t) => !t.archived)} />}
+        personExtra={(p) => <PersonHr person={p} />}
+        privateDetails={(p) => <PersonSensitive person={p} nodes={nodes.data ?? []} />}
+      />
+      {api && (
+        <div className="mt-6 space-y-2">
+          <HrKeys api={api} companies={(nodes.data ?? []).filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived)} />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -99,6 +97,7 @@ export function PeopleScreen({
   actions,
   hiring,
   personExtra,
+  privateDetails,
 }: {
   people: readonly PersonView[];
   nodes: readonly NodeView[];
@@ -108,6 +107,8 @@ export function PeopleScreen({
   hiring?: React.ReactNode;
   /** Checklists and last day on a person's page (#77). */
   personExtra?: (p: PersonView) => React.ReactNode;
+  /** The private details section for a person (#78). */
+  privateDetails?: (p: PersonView) => ReactNode;
 }) {
   const [former, setFormer] = useState(false);
   const [place, setPlace] = useState("");
@@ -127,6 +128,7 @@ export function PeopleScreen({
         titles={titles}
         actions={actions}
         extra={personExtra?.(open)}
+        privateDetails={privateDetails}
         back={() => setOpen(null)}
         reload={async () => setOpen(await actions.open(open.id))}
       />
@@ -382,7 +384,9 @@ function PersonDetail({
   extra,
   back,
   reload,
+  privateDetails,
 }: {
+  privateDetails?: (p: PersonView) => ReactNode;
   person: PersonView;
   people: readonly PersonView[];
   nodes: readonly NodeView[];
@@ -450,6 +454,7 @@ function PersonDetail({
         )}
       </dl>
       {person.can_manage && <LinkForm person={person} onSave={(p) => run(() => actions.savePerson(p))} />}
+      {privateDetails?.(person)}
       <h2 className="text-lg font-semibold">Jobs</h2>
       <ul className="space-y-2 text-sm">
         {person.jobs.map((j) => (
@@ -505,6 +510,15 @@ function PersonDetail({
       {extra}
     </section>
   );
+}
+
+/** Private details (#78), for HR to open and change; others see they exist. */
+function PersonSensitive({ person, nodes }: { person: PersonView; nodes: readonly NodeView[] }) {
+  const { api } = useAuth();
+  if (!api) return null;
+  const ids = new Set(person.jobs.map((j) => j.company_id));
+  const companies = nodes.filter((n) => ids.has(n.id));
+  return <Sensitive api={api} personId={person.id} companies={companies} canEdit={person.can_manage} />;
 }
 
 /** HR links the person's sign-in so they can see their own profile. */

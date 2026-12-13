@@ -33,10 +33,12 @@ pub mod ops_api;
 pub mod outcall;
 pub mod people_api;
 pub mod petty_cash_api;
+pub mod plaid_sync;
 pub mod pos_sync;
 pub mod probe;
 pub mod report_versions_api;
 pub mod search_api;
+pub mod sensitive_api;
 pub mod shares_api;
 pub mod tasks_api;
 pub mod time_api;
@@ -64,6 +66,7 @@ use ops_api::*;
 use people_api::*;
 use report_versions_api::*;
 use search_api::*;
+use sensitive_api::*;
 use shares_api::*;
 use tasks_api::*;
 use time_api::*;
@@ -1302,6 +1305,118 @@ fn finish_export(export_id: u64) -> ApiResult<()> {
     r
 }
 
+/// The public key the browser encrypts salary, date of birth and home address
+/// to (with the identities from `sensitive_key`).
+#[ic_cdk::update]
+async fn sensitive_public_key() -> ApiResult<SensitivePublicKey> {
+    guard::signed_in("sensitive_public_key", |_, _| Ok(()))?;
+    Ok(SensitivePublicKey {
+        public_key: sensitive_api::public_key().await?,
+    })
+}
+
+/// A vetKey for a company's HR fields (HR and the owner) or your own, encrypted
+/// to a one-time key from your browser. Every release is audited.
+#[ic_cdk::update]
+async fn sensitive_key(
+    target: SensitiveKeyFor,
+    transport_public_key: Vec<u8>,
+) -> ApiResult<SensitiveKey> {
+    if transport_public_key.len() > 256 {
+        return Err(ApiError::Invalid("that transport key is too long".into()));
+    }
+    let want = match target {
+        SensitiveKeyFor::Company {
+            company_id,
+            version,
+        } => bos_core::sensitive::KeyFor::Company(id(company_id)?, version),
+        SensitiveKeyFor::Me => bos_core::sensitive::KeyFor::Me,
+    };
+    let grant = guard::update("sensitive_key", None, |c, ctx| {
+        bos_core::sensitive::key(c, ctx, want)
+    })?;
+    let encrypted_key = sensitive_api::derive(grant.identity.clone(), transport_public_key).await?;
+    Ok(SensitiveKey {
+        encrypted_key,
+        identity: grant.identity,
+        version: grant.version,
+    })
+}
+
+/// A person's sealed sensitive fields. HR and the person reading is a logged
+/// view; anyone else who sees them in the directory gets ciphertext only.
+#[ic_cdk::update]
+fn person_sensitive(person_id: u64) -> ApiResult<Vec<SealedView>> {
+    let person = id(person_id)?;
+    guard::update("person_sensitive", None, |c, ctx| {
+        Ok(bos_core::sensitive::read(c, ctx, person)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Saves a person's sealed fields at a company (HR there).
+#[ic_cdk::update]
+fn save_person_sensitive(req: SaveSensitive) -> ApiResult<()> {
+    let (person, company) = (id(req.person_id)?, id(req.company_id)?);
+    guard::update("save_person_sensitive", Some(company), |c, ctx| {
+        bos_core::sensitive::save(
+            c,
+            ctx,
+            person,
+            company,
+            req.hr_version,
+            &req.hr_ciphertext,
+            &req.self_ciphertext,
+        )
+    })
+}
+
+/// Starts a new HR key version for a company (HR or the owner).
+#[ic_cdk::update]
+fn rotate_hr_key(company_id: u64) -> ApiResult<u32> {
+    let company = id(company_id)?;
+    guard::update("rotate_hr_key", Some(company), |c, ctx| {
+        bos_core::sensitive::rotate(c, ctx, company)
+    })
+}
+
+/// A company's current HR key version, to seal new records to (HR).
+#[ic_cdk::query]
+fn hr_key_version(company_id: u64) -> ApiResult<u32> {
+    let company = id(company_id)?;
+    guard::query("hr_key_version", |c, ctx| {
+        bos_core::sensitive::current_version(c, ctx, company)
+    })
+}
+
+/// Records at a company still sealed to an older HR key.
+#[ic_cdk::query]
+fn stale_sensitive(company_id: u64) -> ApiResult<Vec<SealedView>> {
+    let company = id(company_id)?;
+    guard::query("stale_sensitive", |c, ctx| {
+        Ok(bos_core::sensitive::stale(c, ctx, company)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Re-seals one record's HR copy to the current key version.
+#[ic_cdk::update]
+fn reseal_person_sensitive(
+    person_id: u64,
+    company_id: u64,
+    hr_version: u32,
+    hr_ciphertext: Vec<u8>,
+) -> ApiResult<()> {
+    let (person, company) = (id(person_id)?, id(company_id)?);
+    guard::update("reseal_person_sensitive", Some(company), |c, ctx| {
+        bos_core::sensitive::reseal(c, ctx, person, company, hr_version, &hr_ciphertext)
+    })
+}
+
 /// What is still owed to each vendor, by days past due.
 #[ic_cdk::query]
 fn bill_aging(legal_entity_id: u64, today: String) -> ApiResult<Vec<BillAgingRow>> {
@@ -2205,6 +2320,14 @@ async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
             )),
             Err(m) => Err(m),
         },
+        "plaid" | "plaid-sandbox" => match bos_core::plaid::Keys::parse(&key) {
+            Some(k) => match outcall::send(&plaid_sync::link_token_request(&service, &k)).await {
+                Ok((resp, _)) => bos_core::plaid::parse_link_token(resp.status, &resp.body)
+                    .map(|_| "Plaid accepted the keys. Connect a bank below.".to_string()),
+                Err(m) => Err(m),
+            },
+            None => Err("paste Plaid's client id and secret as client_id:secret".to_string()),
+        },
         // Google checks a browser key in the browser, against the app's address.
         "google-maps" => Ok("Saved. Open Locations to see the map load with this key.".to_string()),
         _ => Err("this service has no test yet".to_string()),
@@ -2539,11 +2662,19 @@ fn list_bank_feeds(legal_entity_id: u64) -> ApiResult<BankFeedsView> {
     guard::query("list_bank_feeds", |c, ctx| {
         let feeds = bos_core::feeds::list(c, ctx, entity)?;
         let state = bos_core::feeds::state(c, bos_core::feeds::Provider::SimpleFin)?;
+        let mut notes = state.notes;
+        if feeds
+            .iter()
+            .any(|f| f.provider == bos_core::feeds::Provider::Plaid)
+        {
+            notes.extend(bos_core::plaid::notes(c)?);
+        }
+        let plaid_read = bos_core::plaid::last_read_ns(c)?;
         Ok(BankFeedsView {
             feeds: feeds.into_iter().map(Into::into).collect(),
-            last_read_ns: state.last_run_ns,
+            last_read_ns: state.last_run_ns.max(plaid_read),
             last_error: state.last_error,
-            notes: state.notes,
+            notes,
         })
     })
 }
@@ -2562,16 +2693,92 @@ async fn list_simplefin_accounts(legal_entity_id: u64) -> ApiResult<Vec<FeedAcco
         .map_err(ApiError::Invalid)
 }
 
-/// Links a SimpleFIN account to a bank account; its last 30 days are read soon.
+/// The accounts of the banks connected through Plaid, to pick one for a bank
+/// account (accountants and the owner). No call to Plaid.
+#[ic_cdk::query]
+fn list_plaid_accounts(legal_entity_id: u64) -> ApiResult<Vec<FeedAccountView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_plaid_accounts", |c, ctx| {
+        Ok(bos_core::plaid::picker_accounts(c, ctx, entity)?
+            .into_iter()
+            .map(|(inst, a)| FeedAccountView::plaid(inst, a))
+            .collect())
+    })
+}
+
+/// Banks signed in through Plaid Link (owner and admins).
+#[ic_cdk::query]
+fn list_plaid_banks() -> ApiResult<Vec<PlaidBankView>> {
+    guard::query("list_plaid_banks", |c, ctx| {
+        Ok(bos_core::plaid::items(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// A link token for Plaid Link (owner and admins). One call to Plaid.
+#[ic_cdk::update]
+async fn plaid_link_token() -> ApiResult<String> {
+    let (service, keys) = guard::update("plaid_link_token", None, |c, ctx| {
+        bos_core::plaid::begin_connect(c, ctx)
+    })?;
+    plaid_sync::link_token(service, &keys).await
+}
+
+/// Saves a bank just signed in through Plaid Link: its public token is traded for
+/// the access token, which is never shown. A live bank reads after 24 hours; the
+/// owner is emailed (owner and admins).
+#[ic_cdk::update]
+async fn connect_plaid_bank(public_token: String, institution: String) -> ApiResult<PlaidBankView> {
+    let public_token = plaid_sync::check_public_token(&public_token)?;
+    let (service, keys) = guard::update("connect_plaid_bank", None, |c, ctx| {
+        bos_core::plaid::begin_connect(c, ctx)
+    })?;
+    let got = plaid_sync::exchange(service, &keys, &public_token).await?;
+    let out = guard::update("connect_plaid_bank", None, |c, ctx| {
+        bos_core::plaid::save_item(
+            c,
+            ctx,
+            service,
+            &got.item_id,
+            &got.access_token,
+            &institution,
+            &got.accounts,
+        )
+    });
+    mailer::kick();
+    out.map(Into::into)
+}
+
+/// Removes a Plaid bank and its feeds; lines already in the inbox stay. Plaid is
+/// told first, and the bank is removed here either way: the owner's email says
+/// when Plaid couldn't be told (owner and admins).
+#[ic_cdk::update]
+async fn remove_plaid_bank(item_id: String) -> ApiResult<()> {
+    let (service, token) = guard::update("remove_plaid_bank", None, |c, ctx| {
+        bos_core::plaid::token_for_removal(c, ctx, &item_id)
+    })?;
+    let told = plaid_sync::tell_removed(&service, &token).await;
+    let out = guard::update("remove_plaid_bank", None, |c, ctx| {
+        bos_core::plaid::remove_item(c, ctx, &item_id, told)
+    });
+    mailer::kick();
+    out
+}
+
+/// Links a SimpleFIN or Plaid account to a bank account; its last 30 days are
+/// read soon.
 #[ic_cdk::update]
 fn link_bank_feed(req: LinkBankFeed) -> ApiResult<()> {
     let account = req.account()?;
+    let provider = req.provider()?;
     let out = guard::update("link_bank_feed", None, |c, ctx| {
         bos_core::feeds::link(
             c,
             ctx,
             account,
-            bos_core::feeds::Provider::SimpleFin,
+            provider,
             &req.provider_account_id,
             &req.provider_name,
         )

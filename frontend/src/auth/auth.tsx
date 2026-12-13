@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { filesApi, type FilesApi } from "../api/files";
 import { organizationApi, type Api } from "../api/organization";
 import { derivationOrigin } from "../config";
+import { forgetKeys } from "../people/keys";
 import { HOUR_MS, PRIVILEGED_HOURS, hoursToRequest, longerThanVerified, readSession, writeSession } from "./session";
 
 export interface Auth {
@@ -77,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(
     async (notice?: string) => {
+      forgetKeys();
       await client.signOut();
       await load(notice);
     },

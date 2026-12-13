@@ -99,6 +99,9 @@ pub fn link(
             "that feed account already fills another bank account".into(),
         ));
     }
+    if provider == Provider::Plaid && !crate::plaid::account_exists(conn, pid)? {
+        return Err(CoreError::Invalid("pick the feed's account".into()));
+    }
     let name: String = provider_name.trim().chars().take(120).collect();
     conn.execute(
         "INSERT INTO bank_feed (bank_account_id, provider, provider_account_id, provider_name,
@@ -115,12 +118,17 @@ pub fn link(
             ctx.now_ns as i64
         ],
     )?;
-    let back = (ctx.now_ns / 1_000_000_000) as i64 - simplefin::FIRST_READ_DAYS * DAY;
-    conn.execute(
-        "INSERT INTO feed_state (provider, next_start_secs, window_days) VALUES (?1, ?2, ?3)
+    if provider == Provider::Plaid {
+        // Plaid reads by cursor: the item reads its history again for this account.
+        crate::plaid::reread(conn, pid)?;
+    } else {
+        let back = (ctx.now_ns / 1_000_000_000) as i64 - simplefin::FIRST_READ_DAYS * DAY;
+        conn.execute(
+            "INSERT INTO feed_state (provider, next_start_secs, window_days) VALUES (?1, ?2, ?3)
          ON CONFLICT (provider) DO UPDATE SET next_start_secs = MIN(next_start_secs, ?2)",
-        (provider.key(), back, simplefin::DEFAULT_WINDOW_DAYS),
-    )?;
+            (provider.key(), back, simplefin::DEFAULT_WINDOW_DAYS),
+        )?;
+    }
     audit::record(
         conn,
         ctx,

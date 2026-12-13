@@ -60,13 +60,7 @@ export type BankActions = {
   archiveAccount: (id: bigint, archived: boolean) => Promise<unknown>;
   saveMapping: (id: bigint, m: BankMappingView) => Promise<unknown>;
   /** Sends a whole file: starts (or resumes) the import, then each missing batch. */
-  importFile: (
-    accountId: bigint,
-    fileName: string,
-    digest: Uint8Array,
-    rows: BankImportRow[],
-    onProgress: (p: BankImportProgress) => void,
-  ) => Promise<BankImportProgress>;
+  importFile: (accountId: bigint, fileName: string, digest: Uint8Array, rows: BankImportRow[], onProgress: (p: BankImportProgress) => void) => Promise<BankImportProgress>;
 };
 
 export function BankPage() {
@@ -129,8 +123,17 @@ export function BankPage() {
     },
   };
   const feedActions: FeedActions = {
-    choices: async () => ok(await api!.list_simplefin_accounts(company!)),
-    link: (id, a) => m.mutateAsync(async () => ok(await api!.link_bank_feed({ bank_account_id: id, provider_account_id: a.id, provider_name: [a.institution, a.name].filter(Boolean).join(" ") }))),
+    choices: async () => {
+      // Plaid's accounts are stored; SimpleFIN is asked (and may not be connected).
+      const plaid = ok(await api!.list_plaid_accounts(company!)).map((a) => ({ ...a, provider: "plaid" }));
+      const simplefin = await api!.list_simplefin_accounts(company!);
+      if (simplefin.__kind__ === "Err" && plaid.length > 0) return plaid;
+      return [...ok(simplefin).map((a) => ({ ...a, provider: "simplefin" })), ...plaid];
+    },
+    link: (id, a) =>
+      m.mutateAsync(async () =>
+        ok(await api!.link_bank_feed({ bank_account_id: id, provider_account_id: a.id, provider_name: [a.institution, a.name].filter(Boolean).join(" "), provider: a.provider })),
+      ),
     unlink: (id) => m.mutateAsync(async () => ok(await api!.unlink_bank_feed(id))),
   };
   const matchActions: MatchActions = {
@@ -240,9 +243,22 @@ export function BankScreen(p: {
         {tab === "inbox" && <Inbox accounts={p.accounts} lines={p.lines} ledgerAccounts={p.ledgerAccounts} units={p.units} canOperate={p.canOperate} openLine={p.openLine} actions={p.matchActions} />}
         {tab === "reconcile" && p.reconcile}
         {tab === "rules" && p.rules && p.matchActions && (
-          <Rules company={p.company} rules={p.rules} accounts={p.accounts.filter((a) => !a.archived)} categories={categoriesOf(p.ledgerAccounts, p.accounts)} units={p.units} canOperate={p.canOperate} actions={p.matchActions} />
+          <Rules
+            company={p.company}
+            rules={p.rules}
+            accounts={p.accounts.filter((a) => !a.archived)}
+            categories={categoriesOf(p.ledgerAccounts, p.accounts)}
+            units={p.units}
+            canOperate={p.canOperate}
+            actions={p.matchActions}
+          />
         )}
-        {tab === "import" && (p.accounts.some((a) => !a.archived) ? <ImportFlow accounts={p.accounts.filter((a) => !a.archived)} actions={p.actions} /> : <p className="text-sm text-slate-500">Add a bank account first.</p>)}
+        {tab === "import" &&
+          (p.accounts.some((a) => !a.archived) ? (
+            <ImportFlow accounts={p.accounts.filter((a) => !a.archived)} actions={p.actions} />
+          ) : (
+            <p className="text-sm text-slate-500">Add a bank account first.</p>
+          ))}
         {tab === "feeds" && p.feeds}
         {tab === "accounts" && <Accounts {...p} />}
       </div>
@@ -305,7 +321,9 @@ function Inbox({
           {error}
         </p>
       )}
-      {detail && actions && <LinePanel detail={detail} canOperate={canOperate} categories={categoriesOf(ledgerAccounts, accounts)} units={units} actions={actions} close={() => setDetail(undefined)} />}
+      {detail && actions && (
+        <LinePanel detail={detail} canOperate={canOperate} categories={categoriesOf(ledgerAccounts, accounts)} units={units} actions={actions} close={() => setDetail(undefined)} />
+      )}
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-slate-500">
@@ -373,9 +391,7 @@ function Accounts(p: { company: bigint; accounts: BankAccountView[]; ledgerAccou
               <span>
                 <span className="font-medium">{a.name}</span>
                 {a.last4 && <span className="ml-1">··{a.last4}</span>}
-                <span className="ml-2 text-slate-500">
-                  {[a.institution, KIND_LABEL[a.kind], unit ? unitName(unit.unit_id) : ""].filter(Boolean).join(" · ")}
-                </span>
+                <span className="ml-2 text-slate-500">{[a.institution, KIND_LABEL[a.kind], unit ? unitName(unit.unit_id) : ""].filter(Boolean).join(" · ")}</span>
                 {a.archived && <span className="ml-2 text-xs">Archived</span>}
               </span>
               {p.canOperate && (
@@ -625,9 +641,7 @@ export function ImportFlow({ accounts, actions }: { accounts: BankAccountView[];
       )}
       {progress && (
         <p role="status" className="text-sm">
-          {done
-            ? `Done: ${progress.lines_new} new lines, ${progress.lines_duplicate} already in the inbox.`
-            : `Sent ${progress.done_batches.length} of ${progress.total_batches} parts…`}
+          {done ? `Done: ${progress.lines_new} new lines, ${progress.lines_duplicate} already in the inbox.` : `Sent ${progress.done_batches.length} of ${progress.total_batches} parts…`}
         </p>
       )}
       {error && (
