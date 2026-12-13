@@ -14,4 +14,16 @@ Release 2 payroll follows [decision 0031](../decisions/0031-payroll-manual-dashb
 | Carried forward | A period also shows changes to approved periods from the last 120 days: time fixed after a reopened timesheet, or left out earlier. It is the live total for that period minus what has been paid for it, so each change is paid once. Lines can be negative. |
 | Who sees it | The owner and HR managers (`payroll.read`). Pay rates and salaries stay sealed with vetKeys; payroll never reads them. |
 
-Left for follow-ups (#259's scope): time off, paid in cash or split pay, the estimated gross on board 25, and per-person pay changes in the "Changes this period" column. The export is #260, the import #261, pay stubs #262.
+Left for follow-ups (#259's scope): time off, paid in cash or split pay, the estimated gross on board 25, and per-person pay changes in the "Changes this period" column. The import is #261, pay stubs #262.
+
+## Export (#260)
+
+| Topic | How it works |
+|---|---|
+| Who | The owner downloads (`payroll.approve`). HR managers and the owner set provider employee IDs (`people.manage`); the export step lists everyone paid in the period with their ID. |
+| Provider IDs | One per person per company (`payroll_provider_id`), up to 40 characters. The export is refused, naming the people, until everyone paid has one. |
+| Gusto layout | Columns `Last_name, First_name, Gusto_employee_id, Regular_hours, Overtime_hours, Double_overtime_hours, cash_tips`, one row per person (places and carried-forward lines summed). The names follow Gusto's payroll CSV template as third-party docs list it; Gusto's own template also has SSN, title, bonus and other columns, which are left out (no tax IDs). Names are split at the last space. Check the first upload against the template Gusto offers, and switch to the standard layout and Gusto's column mapping if it differs. |
+| Standard layout | `provider_employee_id, name, location, pay_type, hours, amount, period_start, period_end, worked_in_period_start`, one row per person, place and pay type (`regular`, `overtime` hours; `cash_tips` amount). A carried-forward correction has an earlier `worked_in_period_start` and can be negative. |
+| Format | CSV with CRLF line ends. Hours with two decimals (rounded to the hundredth), dollars with two. Text cells are quoted when they hold a comma, quote or line break, and a leading `=`, `+`, `-`, `@` or tab gets a `'` so spreadsheets don't run it. |
+| Audit | Each download is `payroll.export` (the file's digest), each ID change `payroll.provider_id`, and "I've submitted payroll" `payroll.submitted`, which marks the period exported. |
+
