@@ -93,6 +93,6 @@ done <<<"$rows"
   echo "Real burn is measured since the last reading (top-ups skip one reading). 1T cycles is about \$1.35."
 } >> "$STATE_DIR/report.md"
 
-cat "$STATE_DIR/report.md" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" > "$REPORT"
+tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" < "$STATE_DIR/report.md" > "$REPORT"
 cat "$STATE_DIR/report.md"
 exit $(( alert ? 2 : 0 ))
