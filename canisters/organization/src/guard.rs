@@ -85,6 +85,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("my_claims", Access::Guarded),
     ("claims_to_review", Access::Guarded),
     ("send_back_claim", Access::Guarded),
+    ("approve_claim", Access::Guarded),
     ("list_vendors", Access::Guarded),
     ("save_vendor", Access::Guarded),
     ("create_bill", Access::Guarded),
