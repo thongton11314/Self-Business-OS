@@ -783,6 +783,17 @@ fn send_back_claim(claim_id: u64, note: String) -> ApiResult<()> {
     })
 }
 
+/// A reviewer approves a submitted claim. Within their expense limit it is
+/// approved and its reimbursement bill is posted; above it, it waits for a
+/// higher limit. Never one's own.
+#[ic_cdk::update]
+fn approve_claim(claim_id: u64) -> ApiResult<ClaimView> {
+    let claim = id(claim_id)?;
+    guard::update("approve_claim", None, |c, ctx| {
+        bos_core::claims::approve(c, ctx, claim).map(Into::into)
+    })
+}
+
 /// A company's vendors (book readers and bill approvers).
 #[ic_cdk::query]
 fn list_vendors(legal_entity_id: u64) -> ApiResult<Vec<VendorView>> {

@@ -5,16 +5,10 @@
 // waiting at their places and send one back with a note. USD only.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { uploadFile } from "../api/files";
+import { downloadFile, uploadFile } from "../api/files";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import {
-  ClaimStatus,
-  type ClaimCategoryView,
-  type ClaimInputView,
-  type ClaimView,
-  type NodeView,
-} from "../bindings/organization/organization";
+import { ClaimStatus, type ClaimCategoryView, type ClaimInputView, type ClaimView, type NodeView } from "../bindings/organization/organization";
 import { useNodes } from "../shell/data";
 import { dollars, parseDollars } from "./AdminPage";
 
@@ -46,10 +40,25 @@ export function ExpensesPage() {
     enabled: !!api,
     queryFn: async () => ok(await api!.my_time(BigInt(now - 86_400_000) * 1_000_000n, BigInt(now) * 1_000_000n)),
   });
-  const mine = useQuery({ queryKey: ["my_claims", principal], enabled: !!api, queryFn: async () => ok(await api!.my_claims()) });
-  const review = useQuery({ queryKey: ["claims_to_review", principal], enabled: !!api, queryFn: async () => ok(await api!.claims_to_review()), retry: false });
-  const refresh = () => qc.invalidateQueries({ predicate: (q) => ["my_claims", "claims_to_review"].includes(q.queryKey[0] as string) });
-  const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
+  const mine = useQuery({
+    queryKey: ["my_claims", principal],
+    enabled: !!api,
+    queryFn: async () => ok(await api!.my_claims()),
+  });
+  const review = useQuery({
+    queryKey: ["claims_to_review", principal],
+    enabled: !!api,
+    queryFn: async () => ok(await api!.claims_to_review()),
+    retry: false,
+  });
+  const refresh = () =>
+    qc.invalidateQueries({
+      predicate: (q) => ["my_claims", "claims_to_review"].includes(q.queryKey[0] as string),
+    });
+  const m = useMutation({
+    mutationFn: (f: () => Promise<unknown>) => f(),
+    onSettled: refresh,
+  });
   const [editing, setEditing] = useState<ClaimView | "new" | undefined>();
 
   if (places.isLoading || mine.isLoading) return <p>Loading your expenses…</p>;
@@ -92,7 +101,23 @@ export function ExpensesPage() {
       )}
       <MyClaims claims={mine.data ?? []} nodes={nodes.data ?? []} onEdit={setEditing} onDelete={(id) => m.mutateAsync(async () => ok(await api!.delete_claim_draft(id)))} />
       {(review.data?.length ?? 0) > 0 && (
-        <ReviewClaims claims={review.data!} nodes={nodes.data ?? []} onSendBack={(id, note) => m.mutateAsync(async () => ok(await api!.send_back_claim(id, note)))} />
+        <ReviewClaims
+          claims={review.data!}
+          nodes={nodes.data ?? []}
+          onSendBack={(id, note) => m.mutateAsync(async () => ok(await api!.send_back_claim(id, note)))}
+          onApprove={(id) => m.mutateAsync(async () => ok(await api!.approve_claim(id))) as Promise<ClaimView>}
+          openReceipt={
+            files
+              ? async (fileId) => {
+                  const blob = await downloadFile(api!, files, fileId);
+                  return {
+                    url: URL.createObjectURL(blob),
+                    pdf: blob.type === "application/pdf",
+                  };
+                }
+              : undefined
+          }
+        />
       )}
     </section>
   );
@@ -125,7 +150,11 @@ export function ClaimForm({
   const [fileId, setFileId] = useState<bigint | undefined>(claim?.file_id);
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
-  const cats = useQuery({ queryKey: ["claim_categories", String(location)], enabled: location !== undefined, queryFn: () => loadCategories(location!) });
+  const cats = useQuery({
+    queryKey: ["claim_categories", String(location)],
+    enabled: location !== undefined,
+    queryFn: () => loadCategories(location!),
+  });
 
   const cents = parseDollars(amount);
   const needsReceipt = typeof cents === "bigint" && cents > RECEIPT_REQUIRED_OVER_CENTS && fileId === undefined;
@@ -235,13 +264,31 @@ export function ClaimForm({
           Cancel
         </button>
       </div>
-      {busy && <p role="status" className="text-sm">{busy}</p>}
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {busy && (
+        <p role="status" className="text-sm">
+          {busy}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
 
-export function MyClaims({ claims, nodes, onEdit, onDelete }: { claims: readonly ClaimView[]; nodes: readonly NodeView[]; onEdit: (c: ClaimView) => void; onDelete: (id: bigint) => Promise<unknown> }) {
+export function MyClaims({
+  claims,
+  nodes,
+  onEdit,
+  onDelete,
+}: {
+  claims: readonly ClaimView[];
+  nodes: readonly NodeView[];
+  onEdit: (c: ClaimView) => void;
+  onDelete: (id: bigint) => Promise<unknown>;
+}) {
   return (
     <section aria-labelledby="my-claims" className="space-y-2">
       <h2 id="my-claims" className="text-lg font-semibold">
@@ -278,22 +325,40 @@ export function MyClaims({ claims, nodes, onEdit, onDelete }: { claims: readonly
   );
 }
 
-export function ReviewClaims({ claims, nodes, onSendBack }: { claims: readonly ClaimView[]; nodes: readonly NodeView[]; onSendBack: (id: bigint, note: string) => Promise<unknown> }) {
+type ReviewProps = {
+  nodes: readonly NodeView[];
+  onSendBack: (id: bigint, note: string) => Promise<unknown>;
+  onApprove: (id: bigint) => Promise<ClaimView>;
+  openReceipt?: (fileId: bigint) => Promise<{ url: string; pdf: boolean }>;
+};
+
+export function ReviewClaims({ claims, ...props }: ReviewProps & { claims: readonly ClaimView[] }) {
   return (
     <section aria-labelledby="review-claims" className="space-y-3">
       <h2 id="review-claims" className="text-lg font-semibold">
         Claims waiting for review
       </h2>
       {claims.map((c) => (
-        <ReviewCard key={String(c.id)} c={c} nodes={nodes} onSendBack={onSendBack} />
+        <ReviewCard key={String(c.id)} c={c} {...props} />
       ))}
     </section>
   );
 }
 
-function ReviewCard({ c, nodes, onSendBack }: { c: ClaimView; nodes: readonly NodeView[]; onSendBack: (id: bigint, note: string) => Promise<unknown> }) {
+function ReviewCard({ c, nodes, onSendBack, onApprove, openReceipt }: ReviewProps & { c: ClaimView }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState<string>();
+  const [done, setDone] = useState<string>();
+  const [receipt, setReceipt] = useState<{ url: string; pdf: boolean }>();
+  const approve = async () => {
+    setError(undefined);
+    try {
+      const after = await onApprove(c.id);
+      setDone(after.status === ClaimStatus.Approved ? "Approved. The reimbursement is in bills to pay." : "Approved up to your limit. It goes to someone with a higher limit.");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   const send = async () => {
     setError(undefined);
     if (!note.trim()) return setError("Say what to fix when you send it back.");
@@ -315,13 +380,60 @@ function ReviewCard({ c, nodes, onSendBack }: { c: ClaimView; nodes: readonly No
       </p>
       {c.duplicate_receipt_of !== undefined && <p className="text-amber-700 dark:text-amber-300">This receipt is also on claim {String(c.duplicate_receipt_of)}.</p>}
       {c.note && <p className="text-slate-600 dark:text-slate-400">{c.note}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <input className="rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900" aria-label={`Note for ${c.person_name}`} placeholder="What to fix" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
-        <button className={button} onClick={send}>
-          Send back
+      {c.approvals.length > 0 && (
+        <p className="text-slate-600 dark:text-slate-400">
+          Approved so far by {c.approvals.length === 1 ? "one reviewer" : `${c.approvals.length} reviewers`} within their limit; it needs a higher limit.
+        </p>
+      )}
+      {c.file_id !== undefined && openReceipt && !receipt && (
+        <button
+          className={button}
+          onClick={async () => {
+            try {
+              setReceipt(await openReceipt(c.file_id!));
+            } catch (e) {
+              setError((e as Error).message);
+            }
+          }}
+        >
+          Show receipt
         </button>
-      </div>
-      {error && <p role="alert" className="text-red-700">{error}</p>}
+      )}
+      {receipt &&
+        (receipt.pdf ? (
+          <a className="text-teal-700 underline" href={receipt.url} target="_blank" rel="noreferrer">
+            Open the receipt (PDF)
+          </a>
+        ) : (
+          <img src={receipt.url} alt={`Receipt for ${c.vendor}`} className="max-h-80 rounded border border-slate-200 dark:border-slate-800" />
+        ))}
+      {done ? (
+        <p role="status" className="text-teal-700 dark:text-teal-300">
+          {done}
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button className={primary} onClick={approve}>
+            Approve
+          </button>
+          <input
+            className="rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+            aria-label={`Note for ${c.person_name}`}
+            placeholder="What to fix"
+            value={note}
+            maxLength={300}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <button className={button} onClick={send}>
+            Send back
+          </button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-red-700">
+          {error}
+        </p>
+      )}
     </article>
   );
 }

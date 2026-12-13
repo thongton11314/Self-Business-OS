@@ -20,6 +20,19 @@ use crate::{audit, files, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 
 pub const PAYABLE: &str = "2000";
+/// Employee reimbursements payable: where a claim's bill is owed.
+pub const REIMBURSABLE: &str = "2010";
+/// A reimbursement bill is due a week after approval.
+pub const REIMBURSE_TERMS_DAYS: i64 = 7;
+
+/// The payable account a bill is owed on.
+fn payable_code(b: &Bill) -> &'static str {
+    if b.claim_id.is_some() {
+        REIMBURSABLE
+    } else {
+        PAYABLE
+    }
+}
 pub const MAX_LINES: usize = 50;
 pub const MAX_TEXT_LEN: usize = 200;
 
@@ -295,7 +308,7 @@ pub fn vendors(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<Vec<Vend
     }
     let mut stmt = conn.prepare_cached(
         "SELECT id, legal_entity_id, name, email, terms_days, archived FROM vendor
-         WHERE legal_entity_id = ?1 ORDER BY archived, lower(name)",
+         WHERE legal_entity_id = ?1 AND person_id IS NULL ORDER BY archived, lower(name)",
     )?;
     let rows = stmt.query_map([entity], |r| {
         Ok(Vendor {
@@ -514,16 +527,73 @@ pub fn create(conn: &Connection, ctx: &Ctx, d: &BillInput) -> CoreResult<Bill> {
     Ok(b)
 }
 
-/// Creates the reimbursement bill for an approved expense claim (#85): entered
-/// by the system on the approver's behalf and posted by that approval.
-#[allow(dead_code)] // Wired up by claim approval (#85).
-pub(crate) fn create_for_claim(
+/// Creates and posts the bill that reimburses an approved expense claim (#85):
+/// payable to the claimant (a vendor standing for them, made on first use) on
+/// employee reimbursements payable, dated the day it's approved, with the
+/// claim's receipt. The claimant counts as who entered it; the approver as who
+/// approved it. Returns the bill id.
+pub(crate) fn reimburse_claim(
     conn: &Connection,
     ctx: &Ctx,
-    d: &BillInput,
-    claim: i64,
+    claim: &crate::claims::Claim,
 ) -> CoreResult<i64> {
-    write(conn, ctx, None, d, Some(claim))
+    let entity = claim.company_id;
+    let vendor: i64 = match conn
+        .query_row(
+            "SELECT id FROM vendor WHERE legal_entity_id = ?1 AND person_id = ?2",
+            (entity, claim.person_id),
+            |r| r.get(0),
+        )
+        .optional()?
+    {
+        Some(v) => {
+            conn.execute("UPDATE vendor SET archived = 0 WHERE id = ?1", [v])?;
+            v
+        }
+        None => {
+            conn.execute(
+                "INSERT INTO vendor (legal_entity_id, name, email, terms_days, archived, person_id, created_at_ns)
+                 VALUES (?1, ?2, NULL, ?3, 0, ?4, ?5)",
+                rusqlite::params![
+                    entity,
+                    &claim.person_name,
+                    REIMBURSE_TERMS_DAYS,
+                    claim.person_id,
+                    ctx.now_ns as i64
+                ],
+            )?;
+            conn.last_insert_rowid()
+        }
+    };
+    let tz: String = conn.query_row("SELECT time_zone FROM node WHERE id = ?1", [entity], |r| {
+        r.get(0)
+    })?;
+    let input = BillInput {
+        legal_entity_id: entity,
+        vendor_id: vendor,
+        kind: Kind::Bill,
+        vendor_ref: Some(format!("Claim {}", claim.id)),
+        bill_date: crate::localtime::local_date(ctx.now_ns, &tz),
+        due_date: None,
+        unit_id: claim.location_id,
+        memo: Some(format!("{}: {}", claim.vendor, claim.account_name)),
+        file_id: claim.file_id,
+        lines: vec![Line {
+            account_id: claim.account_id,
+            amount_cents: claim.amount_cents,
+            memo: Some(claim.vendor.clone()),
+        }],
+    };
+    let id = write(conn, ctx, None, &input, Some(claim.id))?;
+    let b = load(conn, id)?;
+    let journal = post_journal(conn, ctx, &b)?;
+    conn.execute(
+        "UPDATE bill SET status = 'posted', created_by = ?1, approved_by = ?2, journal_id = ?3
+         WHERE id = ?4",
+        rusqlite::params![&claim.owner, &ctx.actor, journal, id],
+    )?;
+    event(conn, ctx, "bill.reimburse", None, &load(conn, id)?)?;
+    Ok(id)
 }
 
 /// Changes a draft (or a submitted bill, which goes back to draft).
@@ -582,14 +652,27 @@ pub fn approval_limit(
     entity: i64,
     unit: i64,
 ) -> CoreResult<Option<i64>> {
+    limit_through(conn, ctx, cap::BILLS_APPROVE, entity, unit)
+}
+
+/// The caller's largest expense limit over their grants holding `capability`
+/// at the place or its company. Limits are read now, so a change applies to
+/// what is still waiting.
+pub(crate) fn limit_through(
+    conn: &Connection,
+    ctx: &Ctx,
+    capability: access::Cap,
+    entity: i64,
+    unit: i64,
+) -> CoreResult<Option<i64>> {
     let grants = access::active_grants(conn, &ctx.actor, ctx.now_ns)?;
     let at_unit = access::ancestors(conn, unit)?;
     let at_company = access::ancestors(conn, entity)?;
     let mut best: Option<Option<i64>> = None;
     for g in &grants {
-        let covers = g.role.has(cap::BILLS_APPROVE)
-            && (access::mode_covers(g.mode, cap::BILLS_APPROVE, g.node_id, &at_unit)
-                || access::mode_covers(g.mode, cap::BILLS_APPROVE, g.node_id, &at_company));
+        let covers = g.role.has(capability)
+            && (access::mode_covers(g.mode, capability, g.node_id, &at_unit)
+                || access::mode_covers(g.mode, capability, g.node_id, &at_company));
         if !covers {
             continue;
         }
@@ -600,11 +683,11 @@ pub fn approval_limit(
             (None, Some(b)) => Some(b),
         });
     }
-    best.ok_or_else(|| CoreError::Denied(format!("bills.approve at node {unit}")))
+    best.ok_or_else(|| CoreError::Denied(format!("{} at node {unit}", capability.key)))
 }
 
 fn post_journal(conn: &Connection, ctx: &Ctx, b: &Bill) -> CoreResult<i64> {
-    let ap = account_by_code(conn, b.legal_entity_id, PAYABLE)?;
+    let ap = account_by_code(conn, b.legal_entity_id, payable_code(b))?;
     let credit = b.kind == Kind::Credit;
     let mut lines: Vec<LineInput> = b
         .lines
@@ -713,8 +796,12 @@ pub fn record_payment(
             "pay from a bank, cash or card account".into(),
         ));
     }
-    let ap = account_by_code(conn, before.legal_entity_id, PAYABLE)?;
-    if account_id == ap {
+    let ap = account_by_code(conn, before.legal_entity_id, payable_code(&before))?;
+    let payables = [PAYABLE, REIMBURSABLE]
+        .iter()
+        .filter_map(|c| account_by_code(conn, before.legal_entity_id, c).ok())
+        .collect::<Vec<_>>();
+    if payables.contains(&account_id) {
         return Err(CoreError::Invalid(
             "pay from a bank, cash or card account, not accounts payable".into(),
         ));
@@ -766,7 +853,11 @@ pub fn record_payment(
          WHERE id = ?3",
         rusqlite::params![amount_cents, ctx.now_ns as i64, id],
     )?;
-    event(conn, ctx, "bill.pay", Some(&before), &load(conn, id)?)?;
+    let after = load(conn, id)?;
+    event(conn, ctx, "bill.pay", Some(&before), &after)?;
+    if let (Status::Paid, Some(claim)) = (after.status, after.claim_id) {
+        crate::claims::mark_reimbursed(conn, ctx, claim)?;
+    }
     Ok(journal)
 }
 

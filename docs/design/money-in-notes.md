@@ -33,7 +33,7 @@ How Release 1 step 3 (bank accounts and inbox #87, Square #90, point-of-sale fil
 
 | Topic | What the code does |
 |---|---|
-| When | For a place whose point of sale an admin set to File import (any point of sale other than Square). Migration 24 adds the saved mapping to `pos_connection`. |
+| When | For a place whose point of sale an admin set to File import (any point of sale other than Square). Migration 25 adds the saved mapping to `pos_connection`. |
 | Who | `sales.import` (Operate): location managers at their place, accountants at their company, and the owner. Audited per call with counts, never amounts per customer. |
 | File | The browser reads CSV or Excel (.xlsx, the same small reader as bank files; 20 MB cap), maps columns once per place (sale or ticket id, date and its format, item, sale before tax; optional tax, tip, paid by, card fee, refund), previews the lines and lists skipped ones with the reason. One line per item; lines with the same sale id are one sale. "Paid by" reads card names as card, "cash" as cash, gift cards, store credit and vouchers as other (prepaid, owed until used), and an empty column as card (*choice*). |
 | Calls and duplicates | Whole sales go in calls of up to 1,500 lines (never split across calls). Each sale is stored once by its id at that place (`file:<id>`), and a sale sent again adds only the difference from what was stored, so the same file twice adds nothing and a corrected file fixes amounts; once a day has posted, the difference posts on the day it arrives. A bad line refuses its call and names the line. |
