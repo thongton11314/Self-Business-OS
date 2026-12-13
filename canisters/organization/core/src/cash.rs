@@ -385,6 +385,27 @@ pub fn save_drawer(conn: &Connection, ctx: &Ctx, input: &DrawerInput) -> CoreRes
             if d.unit_id != input.unit_id {
                 return Err(CoreError::Invalid("a drawer stays at its location".into()));
             }
+            // The float is cash the business owns: whoever runs the drawer
+            // doesn't change it alone, or the difference could leave unseen (#199).
+            if d.float_cents != input.float_cents {
+                if !allowed_here(conn, ctx, cap::CASH_REVIEW, d.unit_id)? {
+                    return Err(CoreError::Denied(
+                        "the owner changes a drawer's float".into(),
+                    ));
+                }
+                crate::email::notify_owner(
+                    conn,
+                    ctx,
+                    "A cash drawer's float changed",
+                    &format!(
+                        "{} changed the float of {} from {} to {}.",
+                        ctx.actor,
+                        d.name,
+                        money(d.float_cents),
+                        money(input.float_cents)
+                    ),
+                )?;
+            }
             conn.execute(
                 "UPDATE cash_drawer SET name = ?2, float_cents = ?3 WHERE id = ?1",
                 rusqlite::params![id, &name, input.float_cents],
@@ -444,6 +465,21 @@ pub fn add_paid_out(conn: &Connection, ctx: &Ctx, input: &PaidOutInput) -> CoreR
     if !ok {
         return Err(CoreError::Invalid(
             "pick an expense account of this company".into(),
+        ));
+    }
+    // Within the person's expense limit, like a petty cash purchase, and one
+    // receipt per paid-out (#199).
+    if let Some(limit) = crate::petty_cash::purchase_limit(conn, ctx, entity, d.unit_id)? {
+        if input.amount_cents > limit {
+            return Err(CoreError::Invalid(format!(
+                "over your expense limit of {}; ask someone with a higher limit",
+                money(limit)
+            )));
+        }
+    }
+    if files::used_as_receipt(conn, input.receipt_file_id)? {
+        return Err(CoreError::Invalid(
+            "that receipt is already on another expense".into(),
         ));
     }
     let f = files::get(conn, input.receipt_file_id)?;
@@ -622,7 +658,7 @@ fn cash_sales(conn: &Connection, unit: i64, day: &str) -> CoreResult<(i64, i64)>
 }
 
 /// People who review a close over the allowance: the owners, never the closer.
-fn owners(conn: &Connection, now_ns: u64, except: &str) -> CoreResult<Vec<String>> {
+pub(crate) fn owners(conn: &Connection, now_ns: u64, except: &str) -> CoreResult<Vec<String>> {
     let mut stmt = conn.prepare_cached(
         "SELECT DISTINCT principal FROM access_grant
          WHERE role = 'owner' AND revoked_at_ns IS NULL AND valid_from_ns <= ?1
@@ -1150,6 +1186,50 @@ mod tests {
         let d = day(&s.conn, &at(CONTROLLER, T), id, None).unwrap();
         assert!(!d.can_close);
         assert!(day(&s.conn, &at(MANAGER, T), id, None).unwrap().can_close);
+    }
+
+    #[test]
+    fn the_float_and_paid_outs_have_a_second_person() {
+        let s = sample();
+        let id = drawer(&s);
+        let change = |who: &str, float: i64| {
+            save_drawer(
+                &s.conn,
+                &at(who, T),
+                &DrawerInput {
+                    id: Some(id),
+                    unit_id: s.location_1,
+                    name: "Front desk".into(),
+                    float_cents: float,
+                },
+            )
+        };
+        // The manager renames it but doesn't change the float alone (#199).
+        change(MANAGER, 20_000).unwrap();
+        assert!(matches!(change(MANAGER, 10_000), Err(CoreError::Denied(_))));
+        change(OWNER, 10_000).unwrap();
+        // A paid-out over the manager's $500 expense limit, and a receipt
+        // already used, are refused.
+        let paid = |cents, file| {
+            add_paid_out(
+                &s.conn,
+                &at(MANAGER, T),
+                &PaidOutInput {
+                    drawer_id: id,
+                    amount_cents: cents,
+                    description: "Supplies".into(),
+                    account_id: expense(&s),
+                    receipt_file_id: file,
+                },
+            )
+        };
+        assert!(matches!(
+            paid(60_000, receipt(&s, MANAGER)),
+            Err(CoreError::Invalid(_))
+        ));
+        let r = receipt(&s, MANAGER);
+        paid(1_000, r).unwrap();
+        assert!(matches!(paid(1_000, r), Err(CoreError::Invalid(_))));
     }
 
     #[test]

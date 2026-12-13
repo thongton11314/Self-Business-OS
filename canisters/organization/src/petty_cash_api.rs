@@ -47,6 +47,8 @@ pub struct PettyCashEntryView {
     pub counted_cents: Option<i64>,
     pub journal_id: Option<u64>,
     pub created_by: String,
+    /// A count more than $10 off waiting for review: the difference it found.
+    pub pending_cents: Option<i64>,
 }
 
 impl From<p::Entry> for PettyCashEntryView {
@@ -67,6 +69,7 @@ impl From<p::Entry> for PettyCashEntryView {
             counted_cents: e.counted_cents,
             journal_id: e.journal_id.map(|v| v as u64),
             created_by: e.created_by,
+            pending_cents: e.pending_cents,
         }
     }
 }
@@ -82,6 +85,8 @@ pub struct PettyCashDetailView {
     pub can_manage: bool,
     /// The caller's largest purchase here; none means no limit.
     pub purchase_limit_cents: Option<i64>,
+    /// The caller may accept counts waiting for review (not their own).
+    pub can_review: bool,
 }
 
 impl From<p::FundDetail> for PettyCashDetailView {
@@ -92,6 +97,7 @@ impl From<p::FundDetail> for PettyCashDetailView {
             can_purchase: d.can_purchase,
             can_manage: d.can_manage,
             purchase_limit_cents: d.purchase_limit_cents,
+            can_review: d.can_review,
         }
     }
 }

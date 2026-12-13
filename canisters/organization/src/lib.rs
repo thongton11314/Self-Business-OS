@@ -3178,12 +3178,23 @@ fn top_up_petty_cash(input: PettyCashTopUpInput) -> ApiResult<u64> {
     })
 }
 
-/// Records a count; a difference posts to cash over and short.
+/// Records a count; a difference up to $10 posts to cash over and short, more
+/// waits for someone else's review (#199).
 #[ic_cdk::update]
 fn count_petty_cash(fund_id: u64, counted_cents: i64) -> ApiResult<u64> {
     let fund = id(fund_id)?;
     guard::update("count_petty_cash", None, |c, ctx| {
         bos_core::petty_cash::count(c, ctx, fund, counted_cents).map(|i| i as u64)
+    })
+}
+
+/// Accepts a petty cash count that was more than $10 off (`cash.review`, never
+/// one's own count): the difference posts to cash over and short (#199).
+#[ic_cdk::update]
+fn review_petty_cash_count(entry_id: u64) -> ApiResult<()> {
+    let entry = id(entry_id)?;
+    guard::update("review_petty_cash_count", None, |c, ctx| {
+        bos_core::petty_cash::review_count(c, ctx, entry)
     })
 }
 

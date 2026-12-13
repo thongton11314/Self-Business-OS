@@ -431,6 +431,18 @@ pub fn mine(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<FileRecord>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Whether a receipt already backs a drawer paid-out, a petty cash purchase or an
+/// expense claim, so one photo can't cover two cash outflows (#199).
+pub fn used_as_receipt(conn: &Connection, file_id: i64) -> CoreResult<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM cash_paid_out WHERE receipt_file_id = ?1)
+             OR EXISTS (SELECT 1 FROM petty_cash_entry WHERE receipt_file_id = ?1)
+             OR EXISTS (SELECT 1 FROM claim WHERE file_id = ?1)",
+        [file_id],
+        |r| r.get(0),
+    )?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

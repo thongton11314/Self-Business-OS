@@ -286,6 +286,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("add_petty_cash_purchase", Access::Guarded),
     ("top_up_petty_cash", Access::Guarded),
     ("count_petty_cash", Access::Guarded),
+    ("review_petty_cash_count", Access::Guarded),
     ("list_customers", Access::Guarded),
     ("get_customer", Access::Guarded),
     ("open_customer_contact", Access::Guarded),
