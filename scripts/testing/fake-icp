@@ -32,7 +32,8 @@ while (($#)); do
       shift 2 ;;
     --json) json=1; shift ;;
     -q | --quiet) quiet=1; shift ;;
-    --resume | --detached | --query | --debug | -y | --yes) shift ;;
+    --resume) echo resume >>"$S/resumed"; shift ;;
+    --detached | --query | --debug | -y | --yes) shift ;;
     *) pos+=("$1"); shift ;;
   esac
 done
@@ -86,7 +87,7 @@ case "${pos[0]:-} ${pos[1]:-}" in
     running "$c" || fail "Canister $c is stopped"
     [[ -n "$(cat "$d/hash")" ]] || fail "Canister $c has no Wasm module"
     case "$m" in
-      health) echo "(record { canister = \"$c\"; version = \"0.1.0\" })" ;;
+      health) echo "(record { canister = \"$(cat "$d/name" 2>/dev/null || echo "$c")\"; version = \"0.1.0\"; data = \"$(cat "$d/data")\" })" ;;
       freeze_by_controller)
         if [[ "${pos[4]}" == "(true"* ]]; then echo true >"$d/frozen"; else echo false >"$d/frozen"; fi
         echo "(variant { Ok = record { frozen = $(cat "$d/frozen"); reason = null; at_ns = null } })" ;;
@@ -104,17 +105,18 @@ case "${pos[0]:-} ${pos[1]:-}" in
         [[ -n "$replace" ]] && n=$((n - 1))
         (( n < 10 )) || fail "snapshot limit reached for $c"
         id="$(printf '%016x' "$(now)")"
-        { cat "$d/hash"; cat "$d/data"; cat "$d/frozen"; now; } >"$d/snaps/$id"
+        { cat "$d/hash"; cat "$d/data"; cat "$d/frozen"; now; cat "$d/name" 2>/dev/null || echo "$c"; } >"$d/snaps/$id"
         if [[ -n "$replace" ]]; then rm -f "$d/snaps/$replace"; fi
         echo "$id" ;;
       restore)
         id="${pos[4]}"; [[ -f "$d/snaps/$id" ]] || fail "no snapshot $id on $c"
         running "$c" && fail "fake icp: stop $c before restoring"
-        sed -n 1p "$d/snaps/$id" >"$d/hash"; sed -n 2p "$d/snaps/$id" >"$d/data"; sed -n 3p "$d/snaps/$id" >"$d/frozen" ;;
+        sed -n 1p "$d/snaps/$id" >"$d/hash"; sed -n 2p "$d/snaps/$id" >"$d/data"; sed -n 3p "$d/snaps/$id" >"$d/frozen"; sed -n 5p "$d/snaps/$id" >"$d/name" ;;
       delete)
         id="${pos[4]}"; [[ -f "$d/snaps/$id" ]] || fail "no snapshot $id on $c"; rm -f "$d/snaps/$id" ;;
       download)
         id="${pos[4]}"; [[ -f "$d/snaps/$id" ]] || fail "no snapshot $id on $c"
+        [[ -n "${FAKE_DOWNLOAD_FAIL:-}" && ! -f "$S/download-failed" ]] && { mkdir -p "$output"; touch "$S/download-failed"; fail "connection reset while downloading $c"; }
         mkdir -p "$output"; cp "$d/snaps/$id" "$output/snapshot.bin"; echo "{\"canister\":\"$c\"}" >"$output/metadata.json" ;;
       upload)
         [[ -f "$input/snapshot.bin" ]] || fail "no snapshot files in $input"

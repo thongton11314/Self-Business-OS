@@ -39,6 +39,10 @@ pub type ApiResult<T> = Result<T, ApiError>;
 
 pub use crate::cash_api::*;
 pub use crate::customers_api::*;
+pub use crate::metrics_api::{
+    EmailStatusView, FeedStatusView, InvariantsView, MethodStatView, MetricsView, TableRowsView,
+    UnbalancedView,
+};
 pub use crate::money_in::*;
 pub use crate::petty_cash_api::*;
 
