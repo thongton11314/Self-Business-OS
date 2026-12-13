@@ -109,3 +109,18 @@ Decision 0014 "Cash sales", mockup board 20 (close the cash drawer), Cash drawer
 | Reopen | The owner or a finance controller reopens a close (a miscount): what it posted is reversed, its bag is cancelled and the day can be counted again. Not once the bag is matched; undo that match first. |
 | Known limit | The Sales screen still shows a day's cash total to managers, so the drawer screen's blindness is the control, not a secret. Hiding cash from managers on Sales until the drawer is counted would need an owner decision (it changes the approved Sales board). |
 | Not yet | Counting by bill and coin (the total is entered); more than one drawer per location; cash tips at clock-out (#81's area). |
+
+## Petty cash (#145)
+
+Design doc module 8 ("optional petty cash per location"), split from vendor bills (#84). On the Expenses screen.
+
+| Topic | What the code does |
+|---|---|
+| Module | `bos_core::petty_cash` owns `petty_cash_fund` (one per location) and `petty_cash_entry` (purchases, top-ups and counts), migration 44. The money sits in 1060 Petty cash on lines tagged with the location; a fund's balance is the sum of its entries. Journals are posted by the system for the person (source `petty_cash`). |
+| Who | Set up, top up and count: `ledger.post` at the location (accountants and the owner). Purchases: `cash.operate` (location managers and the owner) or `ledger.post`. Readers with `ledger.read` see the fund. No new capability (*choice*: reuses the cash drawer and ledger ones). |
+| Purchase | $0.01 to $1,000 (*choice*), a description, an expense account of the company and a receipt photo the person uploaded themselves. Refused over the person's expense limit (the same limits as claims and bills, named in the message) and when the fund holds less than the amount. Posts debit the expense at the location, credit petty cash. |
+| Top-up | From a checking or savings account of the company (not a card, *choice*), $0.01 to $5,000 (*choice*). Posts debit petty cash, credit the bank's ledger account. Records cash someone took out; Business OS moves no money. |
+| Count | What was counted; a difference from the balance posts to 6950 Cash over and short (short: debit 6950, credit petty cash; over the reverse). A count that matches posts nothing. Every count is kept and audited. |
+| Edge cases | An archived location takes no entries. A closed period refuses the posting through the ledger's own check. One fund per location. |
+| Not yet | Archiving a fund; reviewing counts above an allowance (cash drawers' $10 rule) before they post. |
+

@@ -50,6 +50,7 @@ pub mod package;
 pub mod past_years;
 pub mod people;
 pub mod period;
+pub mod petty_cash;
 pub mod plaid;
 pub mod reconcile;
 pub mod report_versions;

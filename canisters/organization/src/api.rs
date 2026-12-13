@@ -40,6 +40,7 @@ pub type ApiResult<T> = Result<T, ApiError>;
 pub use crate::cash_api::*;
 pub use crate::customers_api::*;
 pub use crate::money_in::*;
+pub use crate::petty_cash_api::*;
 
 #[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoleKey {

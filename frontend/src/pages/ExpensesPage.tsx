@@ -10,7 +10,9 @@ import { downloadFile, uploadFile } from "../api/files";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { AskOutcome, ClaimStatus, type ReceiptDraft, type ClaimCategoryView, type ClaimInputView, type ClaimView, type NodeView } from "../bindings/organization/organization";
-import { useNodes } from "../shell/data";
+import { useMe, useNodes } from "../shell/data";
+import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/organization";
+import { PettyCash, type PettyCashActions } from "./PettyCash";
 import { dollars, parseDollars } from "./AdminPage";
 
 const input = "w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900";
@@ -61,6 +63,36 @@ export function ExpensesPage() {
     onSettled: refresh,
   });
   const [editing, setEditing] = useState<ClaimView | "new" | undefined>();
+  const petty = useQuery({
+    queryKey: ["petty_cash", principal],
+    enabled: !!api,
+    queryFn: async () => ok(await api!.list_petty_cash(null)),
+    retry: false,
+  });
+  // Accountants and the owner set up and top up petty cash (operate mode); the
+  // canister decides, this only hides a form nobody else could use.
+  const grants = useMe().data?.grants ?? [];
+  const managesPetty = grants.some((g) => g.mode === AccessMode.Operate && (g.role === RoleKey.Owner || g.role === RoleKey.Accountant));
+  const allNodes = nodes.data ?? [];
+  const pettyPlaces = managesPetty ? allNodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived) : [];
+  const pettyActions: PettyCashActions = {
+    fund: async (id) => ok(await api!.petty_cash_fund(id)),
+    open: (u, name) =>
+      m.mutateAsync(async () => {
+        const r = ok(await api!.open_petty_cash(u, name));
+        await qc.invalidateQueries({ queryKey: ["petty_cash"] });
+        return r;
+      }),
+    categories: async (u) => ok(await api!.claim_categories(u)),
+    bankAccounts: async (u) => {
+      const company = allNodes.find((n) => n.id === u)?.legal_entity_id;
+      return company === undefined ? [] : ok(await api!.list_bank_accounts(company));
+    },
+    upload: files ? async (f, u) => (await uploadFile(api!, files, f, u)).fileId : undefined,
+    purchase: async (p) => ok(await api!.add_petty_cash_purchase(p)),
+    topUp: async (t) => ok(await api!.top_up_petty_cash(t)),
+    count: async (f, c) => ok(await api!.count_petty_cash(f, c)),
+  };
 
   if (places.isLoading || mine.isLoading) return <p>Loading your expenses…</p>;
   const locations = [...new Set((places.data?.places ?? []).map((p) => p.place_id))];
@@ -121,6 +153,7 @@ export function ExpensesPage() {
           }
         />
       )}
+      {((petty.data?.length ?? 0) > 0 || pettyPlaces.length > 0) && <PettyCash funds={petty.data ?? []} units={pettyPlaces} actions={pettyActions} />}
     </section>
   );
 }
