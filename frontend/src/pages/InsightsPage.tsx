@@ -12,10 +12,11 @@ import { periodLabel, periodOfDate } from "../books/money";
 import { button, input, table, th } from "../books/style";
 import { EChart } from "../charts/EChart";
 import { change, changeText, compounded, margin, paybackText, roiOption, roiPercent, short, trendOption, trendSentence } from "../insights/figures";
+import { LoyaltyPanel } from "../insights/Loyalty";
 import { scopeFromKey, scopeKey } from "../reports/StatementView";
 
-type Tab = "Trends" | "Run rate" | "Programs and ROI";
-const TABS: Tab[] = ["Trends", "Run rate", "Programs and ROI"];
+type Tab = "Trends" | "Run rate" | "Programs and ROI" | "Customers and loyalty";
+const TABS: Tab[] = ["Trends", "Run rate", "Programs and ROI", "Customers and loyalty"];
 
 const card = "flex min-w-0 flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900";
 
@@ -232,7 +233,7 @@ export function Roi({ data }: { data: InsightsView }) {
   );
 }
 
-export function InsightsScreen({ api, principal }: { api: Pick<Api, "report_scopes" | "insights">; principal?: string }) {
+export function InsightsScreen({ api, principal }: { api: Pick<Api, "report_scopes" | "insights" | "customer_loyalty" | "export_at_risk_customers">; principal?: string }) {
   const scopes = useQuery({ queryKey: ["report_scopes", principal], queryFn: async () => ok(await api.report_scopes()) });
   const [picked, setPicked] = useState<string>();
   const [tab, setTab] = useState<Tab>("Trends");
@@ -240,7 +241,7 @@ export function InsightsScreen({ api, principal }: { api: Pick<Api, "report_scop
   const to = periodOfDate(new Date());
   const q = useQuery({
     queryKey: ["insights", principal, key, to],
-    enabled: !!key,
+    enabled: !!key && tab !== "Customers and loyalty",
     queryFn: async () => ok(await api.insights(scopeFromKey(key!), to)),
   });
   if (scopes.isLoading) return <p>Loading…</p>;
@@ -264,8 +265,9 @@ export function InsightsScreen({ api, principal }: { api: Pick<Api, "report_scop
           </button>
         ))}
       </nav>
-      {q.error && <p role="alert" className="text-sm text-red-700">{q.error.message}</p>}
-      {q.isLoading && <p>Loading…</p>}
+      {tab === "Customers and loyalty" && key && <LoyaltyPanel api={api} principal={principal} scope={scopeFromKey(key)} />}
+      {tab !== "Customers and loyalty" && q.error && <p role="alert" className="text-sm text-red-700">{q.error.message}</p>}
+      {tab !== "Customers and loyalty" && q.isLoading && <p>Loading…</p>}
       {q.data && tab === "Trends" && <Trends data={q.data} />}
       {q.data && tab === "Run rate" && <RunRate data={q.data} />}
       {q.data && tab === "Programs and ROI" && <Roi data={q.data} />}

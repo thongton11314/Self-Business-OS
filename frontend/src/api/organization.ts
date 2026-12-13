@@ -163,6 +163,8 @@ export type Api = Pick<
   | "sales_tax_report"
   | "cpa_package"
   | "insights"
+  | "customer_loyalty"
+  | "export_at_risk_customers"
   | "share_link_log"
   | "view_shared_files"
   | "download_shared_file"

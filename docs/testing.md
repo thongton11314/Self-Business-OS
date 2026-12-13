@@ -13,7 +13,7 @@ Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0
 | Canister integration tests | PocketIC (`pocket-ic` crate) | `tests/integration` | Rust job | Ready: install and `health` for every backend canister; the organization canister's SQLite database survives upgrades |
 | Upgrade tests | PocketIC | `tests/integration/tests/canisters.rs` | Rust job | Ready: upgrade to itself, and from the last release once one exists (#36). The organization canister's schema and audit trail survive upgrades and no migration runs twice (#66) |
 | Candid backward compatibility | `candid_parser` | same | Rust job | Ready: each `.did` checked against `main` (on PRs) and the last release; names the broken method |
-| Instruction benchmarks, 3-year dataset | PocketIC plus the canister's instruction counter (`bench` feature, never released) | `canisters/organization/core/src/bench.rs` (dataset and scenarios), `tests/integration/tests/benchmarks.rs`, baseline `benchmarks/organization.md` | Benchmarks job (on `main` only, [0025](decisions/0025-full-ci-once-per-pr.md)) | Ready (#38): fails over budget (screens 1B, writes 4B), and fails if the canary scan of journal lines stays under 1B. Add a scenario for each new screen or write |
+| Instruction benchmarks, 3-year dataset | PocketIC plus the canister's instruction counter (`bench` feature, never released) | `canisters/organization/core/src/bench.rs` (dataset and scenarios), `tests/integration/tests/benchmarks.rs`, baseline `benchmarks/organization.md` | Benchmarks job (on `main` only, [0025](decisions/0025-full-ci-once-per-pr.md)) | Ready (#38): fails over budget (screens 1B, writes 4B, timer steps 20B), and fails if the canary scan of journal lines stays under 1B. Add a scenario for each new screen or write |
 | Authorization matrix | Rust tests | `canisters/organization/core/src/matrix.rs` (every role × capability × place, expected table written by hand); `guard` tests in the canister (every Candid method declared and wrapped); PocketIC `tests/organization_access.rs` | Rust job | Ready (#39). Add each new capability to the table and each new method to `guard::METHODS` |
 | Outcalls and sync | Rust tests | `outcall.rs` (transform, caps, request shape), `bos_core::sync` (resume, leases, replays); staging probe in `health` | Rust job | Ready (#41). Calls themselves run only on ICP; PocketIC tests mock them |
 | Integrations and email | Rust tests, PocketIC with mocked outcalls | `bos_core::integrations` and `bos_core::email` (key never returned or logged, staff denied, retries); `tests/integrations.rs` (connect, timer sends, Test connection error, upgrade) | Rust job | Ready (#70) |
@@ -78,7 +78,7 @@ The organization canister's tables are created by numbered migrations in `canist
 
 ## Benchmarks
 
-`bos_core::bench` builds a synthetic organization the size of year three (10 locations, 100 staff, 100,000 journals with 300,000 lines, 2,000,000 audit events) from a fixed seed, in steps that each fit one update call. The canister's `bench` feature (CI only; the Candid file and release builds don't have it) seeds it and measures each scenario with `performance_counter`. Counts are deterministic, so a change in the table is a real change.
+`bos_core::bench` builds a synthetic organization the size of year three (10 locations, 100 staff, 100,000 journals with 300,000 lines, 2,000,000 audit events, 8,000 customers with 200,000 sales) from a fixed seed, in steps that each fit one update call. The canister's `bench` feature (CI only; the Candid file and release builds don't have it) seeds it and measures each scenario with `performance_counter`. Counts are deterministic, so a change in the table is a real change.
 
 ```sh
 CARGO_TARGET_DIR=target/bench ORGANIZATION_FEATURES=bench scripts/build-organization.sh
@@ -86,4 +86,4 @@ cargo test -p integration-tests --test benchmarks --release -- --ignored --nocap
 UPDATE_BENCHMARKS=1 cargo test ...   # same command; rewrites benchmarks/organization.md
 ```
 
-Each scenario runs inside an update transaction, so the numbers include a fixed cost of about 0.1B instructions per call (see the `noop` row); real query calls cost less. Timer-step budgets (20B) get scenarios when the first timer job lands. Visits are not in the dataset yet; they join when the visits table does.
+Each scenario runs inside an update transaction, so the numbers include a fixed cost of about 0.1B instructions per call (see the `noop` row); real query calls cost less. The loyalty refresh (#94) is the first timer-step scenario (20B). Point-of-sale customers (8,000) and sales (200,000) joined the dataset with the loyalty scenarios (#94).

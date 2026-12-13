@@ -20,6 +20,7 @@ pub mod guard;
 pub mod home_api;
 pub mod insights_api;
 pub mod invoices_api;
+pub mod loyalty_api;
 pub mod mailer;
 pub mod money_in;
 pub mod outcall;
@@ -45,6 +46,7 @@ use files_api::*;
 use home_api::*;
 use insights_api::*;
 use invoices_api::*;
+use loyalty_api::*;
 use people_api::*;
 use report_versions_api::*;
 use shares_api::*;
@@ -2317,6 +2319,30 @@ fn export_customer(customer_id: u64) -> ApiResult<CustomerExport> {
     let cid = id(customer_id)?;
     guard::update("export_customer", None, |c, ctx| {
         bos_core::customers::export(c, ctx, cid).map(Into::into)
+    })
+}
+
+/// Loyalty measures (repeat rate, visits, average sale, lifetime value, new
+/// versus returning) and at-risk customers for the organization, a company or a
+/// place, as of the timer's daily figures. Managers and the owner.
+#[ic_cdk::query]
+fn customer_loyalty(scope: ReportScopeKey) -> ApiResult<LoyaltyView> {
+    let scope = scope.to_core()?;
+    guard::query("customer_loyalty", |c, ctx| {
+        bos_core::loyalty::measures(c, ctx, scope).map(Into::into)
+    })
+}
+
+/// Every at-risk customer with contact details, for a manager to call.
+/// Audited.
+#[ic_cdk::update]
+fn export_at_risk_customers(scope: ReportScopeKey) -> ApiResult<Vec<AtRiskContactView>> {
+    let scope = scope.to_core()?;
+    guard::update("export_at_risk_customers", None, |c, ctx| {
+        Ok(bos_core::loyalty::export_at_risk(c, ctx, scope)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     })
 }
 

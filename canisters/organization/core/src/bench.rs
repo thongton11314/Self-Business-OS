@@ -38,6 +38,11 @@ pub struct Plan {
     pub journal_chunk: u64,
     /// Audit events per seeding step.
     pub audit_chunk: u64,
+    /// Point-of-sale customers (made with the structure) and sales.
+    pub customers: u64,
+    pub orders: u64,
+    /// Sales per seeding step.
+    pub order_chunk: u64,
 }
 
 impl Plan {
@@ -54,6 +59,9 @@ impl Plan {
             audit_events: 2_000_000,
             journal_chunk: 2_000,
             audit_chunk: 50_000,
+            customers: 8_000,
+            orders: 200_000,
+            order_chunk: 50_000,
         }
     }
 
@@ -69,6 +77,9 @@ impl Plan {
             audit_events: 1_000,
             journal_chunk: 100,
             audit_chunk: 400,
+            customers: 40,
+            orders: 600,
+            order_chunk: 300,
         }
     }
 }
@@ -77,8 +88,20 @@ impl Plan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Structure,
-    Journals { from: u64, to: u64 },
-    Audit { from: u64, to: u64 },
+    Journals {
+        from: u64,
+        to: u64,
+    },
+    Audit {
+        from: u64,
+        to: u64,
+    },
+    Orders {
+        from: u64,
+        to: u64,
+    },
+    /// The hourly timer's loyalty figures, as they would be on the day.
+    Loyalty,
 }
 
 pub fn steps(plan: &Plan) -> Vec<Step> {
@@ -95,6 +118,13 @@ pub fn steps(plan: &Plan) -> Vec<Step> {
         out.push(Step::Audit { from: n, to });
         n = to;
     }
+    n = 0;
+    while n < plan.orders {
+        let to = (n + plan.order_chunk).min(plan.orders);
+        out.push(Step::Orders { from: n, to });
+        n = to;
+    }
+    out.push(Step::Loyalty);
     out
 }
 
@@ -194,6 +224,8 @@ pub fn seed(conn: &Connection, plan: &Plan, step: Step) -> CoreResult<()> {
         Step::Structure => structure(conn, plan),
         Step::Journals { from, to } => journals(conn, plan, &shape(conn)?, from, to),
         Step::Audit { from, to } => audit(conn, plan, &shape(conn)?, from, to),
+        Step::Orders { from, to } => orders(conn, plan, &shape(conn)?, from, to),
+        Step::Loyalty => crate::loyalty::refresh(conn, NOW_NS, &mut || true).map(|_| ()),
     }
 }
 
@@ -261,6 +293,52 @@ fn structure(conn: &Connection, plan: &Plan) -> CoreResult<()> {
     for i in 0..plan.staff {
         let at = locations[i % locations.len()];
         give(staff_principal(i), Role::Staff, at, Mode::Operate)?;
+    }
+    let mut cust = conn.prepare_cached(
+        "INSERT INTO customer (id, first_name, last_name, home_unit_id, created_at_ns, updated_at_ns)
+         VALUES (?1, ?2, 'Bench', ?3, ?4, ?4)",
+    )?;
+    let mut link = conn
+        .prepare_cached("INSERT INTO customer_link (customer_ref, customer_id) VALUES (?1, ?2)")?;
+    for i in 1..=plan.customers as i64 {
+        let home = locations[i as usize % locations.len()];
+        cust.execute(params![i, format!("Customer {i}"), home, START_NS as i64])?;
+        link.execute(params![format!("BC-{i}"), i])?;
+    }
+    Ok(())
+}
+
+/// Point-of-sale sales spread over the plan's months; four in five name a
+/// customer, each of whom mostly visits their home location.
+fn orders(conn: &Connection, plan: &Plan, shape: &Shape, from: u64, to: u64) -> CoreResult<()> {
+    let units: Vec<i64> = shape
+        .companies
+        .iter()
+        .flat_map(|c| c.locations.iter().copied())
+        .collect();
+    let days = plan.months as i64 * 30;
+    let start = crate::localtime::days_from_civil(2024, 1, 1);
+    let mut stmt = conn.prepare_cached(
+        "INSERT INTO pos_order (unit_id, external_id, business_day, customer_ref, total_cents)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    for n in from..to {
+        let mut rng = Rng::new(plan.seed, 3, n);
+        let day = start + (n as i64 * days / plan.orders.max(1) as i64);
+        let (y, m, d) = crate::localtime::civil_from_days(day);
+        let customer =
+            (rng.below(5) != 0 && plan.customers > 0).then(|| 1 + rng.below(plan.customers) as i64);
+        let unit = match customer {
+            Some(c) if rng.below(10) != 0 => units[c as usize % units.len()],
+            _ => units[rng.below(units.len() as u64) as usize],
+        };
+        stmt.execute(params![
+            unit,
+            format!("B{n}"),
+            format!("{y:04}-{m:02}-{d:02}"),
+            customer.map(|c| format!("BC-{c}")),
+            1_000 + rng.below(20_000) as i64
+        ])?;
     }
     Ok(())
 }
@@ -433,6 +511,8 @@ pub enum Budget {
     Query,
     /// One write: 4B (10% of the 40B update limit).
     Write,
+    /// One step of a canister timer: 20B (half the 40B message limit).
+    Timer,
     /// Must go over the query budget: proves the dataset is big enough to catch a
     /// report that scans journal lines.
     Canary,
@@ -443,6 +523,7 @@ impl Budget {
         match self {
             Budget::Query | Budget::Canary => 1_000_000_000,
             Budget::Write => 4_000_000_000,
+            Budget::Timer => 20_000_000_000,
         }
     }
 }
@@ -473,6 +554,9 @@ pub const SCENARIOS: &[(&str, Budget)] = &[
     ("insights.location", Budget::Query),
     ("tasks.inbox", Budget::Query),
     ("dashboard.owner", Budget::Query),
+    ("loyalty.organization", Budget::Query),
+    ("loyalty.location", Budget::Query),
+    ("loyalty.refresh.organization", Budget::Timer),
     ("create_journal", Budget::Write),
     ("approve_journal.posts", Budget::Write),
     ("grant_access", Budget::Write),
@@ -514,6 +598,21 @@ pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
         "insights.organization" => {
             use crate::reports::Scope;
             crate::insights::insights(conn, &as_actor(OWNER), Scope::Organization, last_period)?;
+        }
+        "loyalty.organization" => {
+            use crate::reports::Scope;
+            crate::loyalty::measures(conn, &as_actor(OWNER), Scope::Organization)?;
+        }
+        "loyalty.location" => {
+            use crate::reports::Scope;
+            crate::loyalty::measures(conn, &as_actor(OWNER), Scope::Unit(c.locations[0]))?;
+        }
+        "loyalty.refresh.organization" => {
+            // The timer's biggest step: the whole organization, worked out again.
+            let root = s.root;
+            conn.execute("DELETE FROM loyalty_metric WHERE node_id = ?1", [root])?;
+            let mut once = true;
+            crate::loyalty::refresh(conn, NOW_NS, &mut || std::mem::take(&mut once))?;
         }
         "insights.location" => {
             use crate::reports::Scope;
