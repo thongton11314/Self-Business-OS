@@ -19,7 +19,12 @@ pub const RUN_TTL_NS: u64 = 24 * 3600 * 1_000_000_000;
 pub struct Recipient {
     pub recipient: String,
     pub at_ns: u64,
+    /// Exports use the key from this time: 24 hours after a change (#194).
+    pub active_from_ns: u64,
 }
+
+/// How long a changed export key waits before exports use it (#194).
+pub const KEY_WAIT_NS: u64 = 24 * 3600 * 1_000_000_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Run {
@@ -60,12 +65,13 @@ fn may_export(conn: &Connection, ctx: &Ctx) -> CoreResult<i64> {
 pub fn recipient(conn: &Connection) -> CoreResult<Option<Recipient>> {
     Ok(conn
         .query_row(
-            "SELECT recipient, at_ns FROM export_key WHERE id = 1",
+            "SELECT recipient, at_ns, active_from_ns FROM export_key WHERE id = 1",
             [],
             |r| {
                 Ok(Recipient {
                     recipient: r.get(0)?,
                     at_ns: r.get::<_, i64>(1)? as u64,
+                    active_from_ns: r.get::<_, i64>(2)? as u64,
                 })
             },
         )
@@ -73,7 +79,10 @@ pub fn recipient(conn: &Connection) -> CoreResult<Option<Recipient>> {
 }
 
 /// Sets the age public key exports are encrypted to. The owner only: whoever
-/// sets it can read every export.
+/// sets it can read every export. A change waits 24 hours before exports use it
+/// and the owner is emailed, so a stolen owner session can't quietly point the
+/// next export at its own key (#194); setting it again restarts the wait. The
+/// first key ever set starts at once.
 pub fn set_recipient(conn: &Connection, ctx: &Ctx, text: &str) -> CoreResult<()> {
     if !ops::is_owner(conn, ctx)? {
         return Err(CoreError::Denied(
@@ -81,10 +90,30 @@ pub fn set_recipient(conn: &Connection, ctx: &Ctx, text: &str) -> CoreResult<()>
         ));
     }
     age::parse_recipient(text)?;
+    let first = recipient(conn)?.is_none();
+    let from = if first { ctx.now_ns } else { ctx.now_ns + KEY_WAIT_NS };
     conn.execute(
-        "INSERT INTO export_key (id, recipient, by_principal, at_ns) VALUES (1, ?1, ?2, ?3)
-         ON CONFLICT (id) DO UPDATE SET recipient = ?1, by_principal = ?2, at_ns = ?3",
-        rusqlite::params![text.trim(), &ctx.actor, ctx.now_ns as i64],
+        "INSERT INTO export_key (id, recipient, by_principal, at_ns, active_from_ns)
+         VALUES (1, ?1, ?2, ?3, ?4)
+         ON CONFLICT (id) DO UPDATE SET recipient = ?1, by_principal = ?2, at_ns = ?3,
+             active_from_ns = ?4",
+        rusqlite::params![text.trim(), &ctx.actor, ctx.now_ns as i64, from as i64],
+    )?;
+    crate::email::notify_owner(
+        conn,
+        ctx,
+        "The export key was changed",
+        &format!(
+            "The key that encrypted database exports are locked to was {} by {}. {}If you \
+             didn't do this, freeze the app (Admin, Operations) and set your own key again.",
+            if first { "set" } else { "changed" },
+            ctx.actor,
+            if first {
+                String::new()
+            } else {
+                "Exports wait 24 hours before they use it. ".to_string()
+            }
+        ),
     )?;
     audit::record(
         conn,
@@ -143,7 +172,29 @@ pub fn check_start(conn: &Connection, ctx: &Ctx) -> CoreResult<[u8; 32]> {
             "the owner hasn't set the export key yet (Admin, Operations, Backups)".into(),
         )
     })?;
+    if ctx.now_ns < r.active_from_ns {
+        return Err(CoreError::Invalid(
+            "the export key was just changed; exports use it 24 hours after the change".into(),
+        ));
+    }
     age::parse_recipient(&r.recipient)
+}
+
+/// Blanks every service key and token in an export snapshot attached as
+/// `schema`, with secure delete so the old bytes don't stay in free pages
+/// (#194). Keys are write-only (0003 #15): after a restore the owner pastes
+/// them again.
+pub fn scrub(conn: &Connection, schema: &str) -> CoreResult<()> {
+    if !schema.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(CoreError::Invalid("schema name".into()));
+    }
+    conn.execute_batch(&format!(
+        "PRAGMA {schema}.secure_delete = ON;
+         UPDATE {schema}.integration SET secret = x'';
+         UPDATE {schema}.plaid_item SET access_token = x'';
+         UPDATE {schema}.export_run SET payload_key = NULL;"
+    ))?;
+    Ok(())
 }
 
 /// Seeds for one file from 32 random bytes.
@@ -296,6 +347,51 @@ mod tests {
             KEY
         );
         assert!(status(&s.conn, &ctx(STAFF)).is_err());
+    }
+
+    #[test]
+    fn a_changed_key_waits_24_hours() {
+        let s = sample();
+        set_recipient(&s.conn, &ctx(OWNER), KEY).unwrap();
+        assert!(check_start(&s.conn, &ctx(ADMIN)).is_ok(), "the first key starts at once");
+        set_recipient(&s.conn, &ctx(OWNER), KEY).unwrap();
+        assert!(matches!(
+            check_start(&s.conn, &ctx(ADMIN)),
+            Err(CoreError::Invalid(_))
+        ));
+        let later = Ctx {
+            actor: ADMIN.into(),
+            now_ns: crate::fixture::NOW + KEY_WAIT_NS,
+        };
+        assert!(check_start(&s.conn, &later).is_ok());
+    }
+
+    #[test]
+    fn a_snapshot_keeps_no_service_keys() {
+        let s = sample();
+        let secret = b"sk-live-SECRET-TOKEN-1234567890";
+        s.conn
+            .execute(
+                "INSERT INTO integration (service, secret, key_last4, status, active_from_ns,
+                     connected_by, connected_at_ns)
+                 VALUES ('square', ?1, '7890', 'ok', 0, 'x', 0)",
+                [&secret[..]],
+            )
+            .unwrap();
+        let path = std::env::temp_dir().join(format!("bos-scrub-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let p = path.to_str().unwrap();
+        s.conn.execute("VACUUM INTO ?1", [p]).unwrap();
+        s.conn.execute("ATTACH ?1 AS snap", [p]).unwrap();
+        scrub(&s.conn, "snap").unwrap();
+        s.conn.execute_batch("DETACH snap").unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert!(
+            !bytes.windows(secret.len()).any(|w| w == secret),
+            "the key is still in the file"
+        );
+        assert!(scrub(&s.conn, "snap; DROP TABLE x").is_err());
     }
 
     #[test]
