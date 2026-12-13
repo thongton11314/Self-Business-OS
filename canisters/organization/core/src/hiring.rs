@@ -271,13 +271,25 @@ pub fn request_hire(conn: &Connection, ctx: &Ctx, h: &HireInput) -> CoreResult<i
     if !HIRE_ROLES.contains(&h.role) {
         return Err(invalid("a hire starts as staff, a manager, HR, an accountant or a controller; the owner gives other access"));
     }
-    let name = h.display_name.trim();
+    // A rehire takes the name and work email from the person's record, so the
+    // invite can only reach that person (#192).
+    let rehire = h
+        .person_id
+        .map(|p| people::get_person(conn, ctx, p))
+        .transpose()?;
+    let name = match &rehire {
+        Some(r) => r.display_name.clone(),
+        None => h.display_name.trim().to_string(),
+    };
     if name.is_empty() || name.chars().count() > 80 {
         return Err(invalid("the name is 1 to 80 characters"));
     }
-    let email = match h.email.as_deref().map(str::trim).filter(|e| !e.is_empty()) {
-        Some(e) => Some(crate::email::valid_address(e)?),
-        None => None,
+    let email = match &rehire {
+        Some(r) => r.work_email.clone(),
+        None => match h.email.as_deref().map(str::trim).filter(|e| !e.is_empty()) {
+            Some(e) => Some(crate::email::valid_address(e)?),
+            None => None,
+        },
     };
     if !(1..=100_000_000).contains(&h.pay_cents) {
         return Err(invalid("enter the pay"));
@@ -285,9 +297,6 @@ pub fn request_hire(conn: &Connection, ctx: &Ctx, h: &HireInput) -> CoreResult<i
     let today = localtime::local_date(ctx.now_ns, &tz);
     if localtime::day_number(&h.start_date).is_none() || h.start_date < today {
         return Err(invalid("the start date is today or later"));
-    }
-    if let Some(p) = h.person_id {
-        people::get_person(conn, ctx, p)?;
     }
     let needs_owner = !within_range(conn, h.job_title_id, h.pay_type, h.pay_cents)?;
     conn.execute(
