@@ -239,6 +239,23 @@ Both are audited (`ops.freeze`, `ops.unfreeze`).
 
 Exports are encrypted to the owner's [age](https://age-encryption.org) public key. Once, on the owner's computer: `age-keygen -o business-os-export-key.txt` prints the public key (`age1...`); paste it into Admin, Operations, Backups, and keep the key file offline with the backup identity. Admin, Operations, Download encrypted export saves `business-os-YYYY-MM-DD.db.age`; open it with `age -d -i business-os-export-key.txt business-os-YYYY-MM-DD.db.age > business-os.db` (a SQLite file). The canister copies the database once per export and seals it 1 MiB at a time as the browser downloads, so the plaintext never leaves ICP; the run's key is dropped when the download ends or after 24 hours. Exports keep working while the app is frozen. Very large databases (over a few GB) will need a stepwise copy; that is not needed yet.
 
+### Nightly encrypted export (Owner, #227)
+
+Decision [0029](decisions/0029-release-gate-and-nightly-export.md) #3. Once the export key is set (Admin, Operations, Backups), a script on your computer saves the same encrypted export as the Admin button, every night, to your cloud drive folder:
+
+```bash
+scripts/export-nightly.sh owner ~/path/to/cloud-drive/business-os
+```
+
+It calls the organization canister's controller-only export (`start_export_by_controller`, `export_chunk_by_controller`, `finish_export_by_controller`; anyone who isn't a controller is refused), checks the size and that it's an age file, and saves `business-os-production-YYYY-MM-DD.db.age`. The plaintext never leaves the canister, so the folder only ever holds files that open with your private key. It keeps the newest 30 (`BOS_EXPORT_KEEP`). An interrupted run saves nothing and ends the export; the next run starts fresh. Each run is in the audit trail as `ops.export` by your controller principal, and it works while the app is frozen.
+
+Schedule it once a night with your computer's scheduler, signed in with the controller identity (`icp identity reauth owner` if the sign-in expired):
+
+- macOS or Linux, `crontab -e`: `30 2 * * * cd ~/Self-Business-OS && scripts/export-nightly.sh owner ~/path/to/cloud-drive/business-os >> ~/business-os-backups/nightly.log 2>&1`
+- Windows: Task Scheduler, a daily task that runs the same command in WSL or Git Bash.
+
+Try it on staging first: `BOS_ENV=staging scripts/export-nightly.sh owner /tmp/bos-test`, then open the file with `age -d -i business-os-export-key.txt <file> > test.db`.
+
 ### Weekly offsite backup (Owner, #34)
 
 Decision [0017](decisions/0017-pre-production-review-answers.md) #3: ICP snapshots sit on the same subnet and a controller can delete them, so once a week you keep a copy off ICP. On your computer:
@@ -252,7 +269,7 @@ BACKUP_AGE_RECIPIENT=age1...  BACKUP_OFFSITE_DIR=~/path/to/cloud-drive/business-
 - Interrupted? Run the same command again: it reuses the snapshots and resumes the download.
 - With `BACKUP_AGE_RECIPIENT` (the same `age1...` public key as the export) and `BACKUP_OFFSITE_DIR` (your cloud drive folder) it also writes `business-os-production-<date>.tar.age` there. The drive only ever holds encrypted files; the private key stays offline with the backup identity. Without them the copy stays on your computer only.
 - Check a backup any time: `cd ~/business-os-backups/production/<date> && sha256sum -c SHA256SUMS`.
-- The nightly encrypted export runs through a controller-only export method and a script on your computer ([0029](decisions/0029-release-gate-and-nightly-export.md) #3, #227, after #194). Until then, Admin, Operations, Download encrypted export does it by hand.
+- The nightly encrypted export is below.
 
 ### Restore drill, every quarter (Owner, #34)
 

@@ -777,7 +777,7 @@ pub(crate) fn insert_line(
 ) -> CoreResult<bool> {
     ledger::period_of(&row.posted_on)?;
     crate::reconcile::require_unlocked(conn, bank_account_id, &row.posted_on)?;
-    if row.amount_cents == 0 || row.amount_cents.abs() > ledger::MAX_LINE_CENTS {
+    if row.amount_cents == 0 || row.amount_cents.unsigned_abs() > ledger::MAX_LINE_CENTS as u64 {
         return Err(CoreError::Invalid(
             "an amount is not zero and at most $1,000,000,000".into(),
         ));
@@ -1373,5 +1373,70 @@ mod tests {
             .mapping
             .clone();
         assert_eq!(got, Some(m));
+    }
+
+    /// Hostile import batches (#48): too many rows, long or odd text, impossible
+    /// dates and amounts. A refused batch stores nothing, and nothing panics.
+    #[test]
+    fn hostile_import_batches_are_refused_whole() {
+        let mut s = sample();
+        let account = new_account(&s);
+        let a = ctx(ACCOUNTANT);
+        let lines = |s: &Sample| -> i64 {
+            s.conn
+                .query_row("SELECT count(*) FROM bank_line", [], |r| r.get(0))
+                .unwrap()
+        };
+        let p = start_import(&s.conn, &a, account, "hostile.csv", &[9; 32], MAX_BATCHES).unwrap();
+        let too_many: Vec<ImportRow> = (0..=MAX_BATCH_ROWS as i64)
+            .map(|i| row("2026-03-01", i + 1, "x", 1))
+            .collect();
+        let long = "x".repeat(MAX_DESCRIPTION_LEN + 1);
+        let hostile: Vec<Vec<ImportRow>> = vec![
+            too_many,
+            vec![],
+            vec![
+                row("2026-03-01", 100, "ok", 1),
+                row("2026-03-02", 200, &long, 1),
+            ],
+            vec![
+                row("2026-03-01", 100, "ok", 1),
+                row("2026-02-30", 5, "bad date", 1),
+            ],
+            vec![row("2026-03-01", 100, "ok", 1), row("", 5, "no date", 1)],
+            vec![
+                row("2026-03-01", 100, "ok", 1),
+                row("2026-03-01", i64::MIN, "min", 1),
+            ],
+            vec![
+                row("2026-03-01", 100, "ok", 1),
+                row("2026-03-01", 0, "zero", 0),
+            ],
+            vec![ImportRow {
+                provider_id: Some("p".repeat(10_000)),
+                ..row("2026-03-01", 100, "ok", 1)
+            }],
+        ];
+        for (i, rows) in hostile.iter().enumerate() {
+            let before = lines(&s);
+            let r = crate::with_tx(&mut s.conn, |tx| {
+                import_batch(tx, &a, p.import_id, i as u32, rows)
+            });
+            if r.is_err() {
+                assert_eq!(lines(&s), before, "batch {i} left lines behind");
+            }
+            if i == 5 {
+                assert!(r.is_err(), "the smallest i64 is refused, not wrapped");
+            }
+        }
+        // A batch index past the end is refused too.
+        assert!(import_batch(
+            &s.conn,
+            &a,
+            p.import_id,
+            MAX_BATCHES,
+            &[row("2026-03-01", 1, "x", 1)]
+        )
+        .is_err());
     }
 }

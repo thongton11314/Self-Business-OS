@@ -5,6 +5,11 @@
 //! so the plaintext never leaves the canister and only the owner can open the
 //! file. Only the owner sets the key. A run lasts 24 hours at most; finishing or
 //! starting another drops its key and snapshot.
+//!
+//! A canister controller can run the same export (decision 0029 #3, #227): the
+//! owner's nightly script. Controllers can already download full snapshots, so
+//! this adds no access; the file is the same, encrypted to the same key, and
+//! audited the same way. The canister checks the caller is a controller.
 
 use crate::access::cap;
 use crate::{access, age, audit, ops, CoreError, CoreResult, Ctx};
@@ -54,6 +59,21 @@ fn root(conn: &Connection) -> CoreResult<i64> {
     })
     .optional()?
     .ok_or_else(|| CoreError::NotFound("the organization isn't set up yet".into()))
+}
+
+/// Who is exporting: someone with an organization grant, or a canister
+/// controller (checked by the canister before it calls in here).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum By {
+    Grant,
+    Controller,
+}
+
+fn may(conn: &Connection, ctx: &Ctx, by: By) -> CoreResult<i64> {
+    match by {
+        By::Grant => may_export(conn, ctx),
+        By::Controller => root(conn),
+    }
 }
 
 fn may_export(conn: &Connection, ctx: &Ctx) -> CoreResult<i64> {
@@ -170,7 +190,11 @@ pub fn status(conn: &Connection, ctx: &Ctx) -> CoreResult<Status> {
 /// Checks the caller may export and a key is set; returns the key. Called
 /// before the canister takes the snapshot.
 pub fn check_start(conn: &Connection, ctx: &Ctx) -> CoreResult<[u8; 32]> {
-    may_export(conn, ctx)?;
+    check_start_by(conn, ctx, By::Grant)
+}
+
+pub fn check_start_by(conn: &Connection, ctx: &Ctx, by: By) -> CoreResult<[u8; 32]> {
+    may(conn, ctx, by)?;
     let r = recipient(conn)?.ok_or_else(|| {
         CoreError::Invalid(
             "the owner hasn't set the export key yet (Admin, Operations, Backups)".into(),
@@ -221,8 +245,18 @@ pub fn seeds(random: &[u8; 32]) -> age::Seeds {
 /// Records a new run over a snapshot of `plain_bytes` bytes (taken by the
 /// canister just before), closing any earlier one. Returns it.
 pub fn start(conn: &Connection, ctx: &Ctx, random: &[u8; 32], plain_bytes: u64) -> CoreResult<Run> {
-    let top = may_export(conn, ctx)?;
-    let to = check_start(conn, ctx)?;
+    start_by(conn, ctx, By::Grant, random, plain_bytes)
+}
+
+pub fn start_by(
+    conn: &Connection,
+    ctx: &Ctx,
+    by: By,
+    random: &[u8; 32],
+    plain_bytes: u64,
+) -> CoreResult<Run> {
+    let top = may(conn, ctx, by)?;
+    let to = check_start_by(conn, ctx, by)?;
     if plain_bytes == 0 {
         return Err(CoreError::Invalid("the snapshot is empty".into()));
     }
@@ -256,7 +290,11 @@ fn get(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Run> {
 
 /// The file's header (age header and payload nonce): the first bytes to save.
 pub fn header(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Vec<u8>> {
-    may_export(conn, ctx)?;
+    header_by(conn, ctx, By::Grant, id)
+}
+
+pub fn header_by(conn: &Connection, ctx: &Ctx, by: By, id: i64) -> CoreResult<Vec<u8>> {
+    may(conn, ctx, by)?;
     open_run(conn, ctx, id)?;
     Ok(
         conn.query_row("SELECT header FROM export_run WHERE id = ?1", [id], |r| {
@@ -292,7 +330,18 @@ pub fn chunk(
     index: u32,
     read: impl FnOnce(u64, u64) -> CoreResult<Vec<u8>>,
 ) -> CoreResult<Vec<u8>> {
-    may_export(conn, ctx)?;
+    chunk_by(conn, ctx, By::Grant, id, index, read)
+}
+
+pub fn chunk_by(
+    conn: &Connection,
+    ctx: &Ctx,
+    by: By,
+    id: i64,
+    index: u32,
+    read: impl FnOnce(u64, u64) -> CoreResult<Vec<u8>>,
+) -> CoreResult<Vec<u8>> {
+    may(conn, ctx, by)?;
     let (run, key) = open_run(conn, ctx, id)?;
     if index >= run.chunks {
         return Err(CoreError::Invalid(format!(
@@ -313,7 +362,11 @@ pub fn chunk(
 
 /// Ends a run: its key is dropped (the canister deletes the snapshot).
 pub fn finish(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
-    let top = may_export(conn, ctx)?;
+    finish_by(conn, ctx, By::Grant, id)
+}
+
+pub fn finish_by(conn: &Connection, ctx: &Ctx, by: By, id: i64) -> CoreResult<()> {
+    let top = may(conn, ctx, by)?;
     get(conn, ctx, id)?;
     conn.execute("UPDATE export_run SET payload_key = NULL, finished_at_ns = coalesce(finished_at_ns, ?2) WHERE id = ?1", rusqlite::params![id, ctx.now_ns as i64])?;
     audit::record(
@@ -462,5 +515,55 @@ mod tests {
             now_ns: crate::fixture::NOW + RUN_TTL_NS,
         };
         assert!(header(&s.conn, &late, r2.id).is_err());
+    }
+
+    #[test]
+    fn a_controller_exports_without_a_grant_and_is_audited() {
+        let s = sample();
+        let ctl = "controller-principal-nightly";
+        assert!(
+            matches!(
+                check_start_by(&s.conn, &ctx(ctl), By::Controller),
+                Err(CoreError::Invalid(_))
+            ),
+            "no key yet: the script says so"
+        );
+        set_recipient(&s.conn, &ctx(OWNER), KEY).unwrap();
+        // Without a grant the app path refuses the same principal.
+        assert!(check_start(&s.conn, &ctx(ctl)).is_err());
+        let before = crate::audit::count(&s.conn).unwrap();
+        let data: Vec<u8> = (0..(CHUNK + 5)).map(|i| (i % 11) as u8).collect();
+        let run = start_by(
+            &s.conn,
+            &ctx(ctl),
+            By::Controller,
+            &[9; 32],
+            data.len() as u64,
+        )
+        .unwrap();
+        assert_eq!(run.by, ctl);
+        assert_eq!(run.chunks, 2);
+        let mut file = header_by(&s.conn, &ctx(ctl), By::Controller, run.id).unwrap();
+        for i in 0..run.chunks {
+            file.extend(
+                chunk_by(&s.conn, &ctx(ctl), By::Controller, run.id, i, |o, l| {
+                    Ok(data[o as usize..(o + l) as usize].to_vec())
+                })
+                .unwrap(),
+            );
+        }
+        assert_eq!(file.len() as u64, run.file_bytes);
+        // Same file as the app's export: an age file to the owner's key.
+        assert!(file.starts_with(b"age-encryption.org/v1"));
+        assert!(!file.windows(data.len().min(64)).any(|w| w == &data[..64]));
+        finish_by(&s.conn, &ctx(ctl), By::Controller, run.id).unwrap();
+        assert_eq!(
+            crate::audit::count(&s.conn).unwrap(),
+            before + 2,
+            "ops.export and ops.export_done"
+        );
+        let st = status(&s.conn, &ctx(OWNER)).unwrap();
+        assert_eq!(st.runs[0].by, ctl);
+        assert!(!st.runs[0].open);
     }
 }
