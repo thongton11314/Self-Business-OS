@@ -293,6 +293,8 @@ pub fn apply(
                 "UPDATE bank_feed SET lines_added = lines_added + ?2 WHERE bank_account_id = ?1",
                 (bank_account, added as i64),
             )?;
+            // New lines go through the company's bank rules, as an imported file does (#89).
+            crate::matching::apply_rules(conn, ctx, bank_account)?;
         }
         out.added += added;
     }
@@ -478,6 +480,77 @@ mod tests {
         );
         // Unlinked accounts (ACT-2) add nothing; managers can't see feeds.
         assert!(list(&s.conn, &ctx(MANAGER), s.company_a).is_err());
+    }
+
+    #[test]
+    fn feed_lines_go_through_bank_rules() {
+        use crate::bank::LineStatus;
+        use crate::matching::{save_rule, Direction, Rule};
+        let s = sample();
+        let acct = account(&s, "Operating");
+        let now = 1_778_425_200 * 1_000_000_000u64;
+        let accountant = Ctx {
+            now_ns: now,
+            ..ctx(ACCOUNTANT)
+        };
+        link(
+            &s.conn,
+            &accountant,
+            acct,
+            Provider::SimpleFin,
+            "ACT-1",
+            "Business checking",
+        )
+        .unwrap();
+        let expense: i64 = s
+            .conn
+            .query_row(
+                "SELECT id FROM account WHERE legal_entity_id = ?1 AND account_type = 'expense'
+                 ORDER BY code LIMIT 1",
+                [s.company_a],
+                |r| r.get(0),
+            )
+            .unwrap();
+        save_rule(
+            &s.conn,
+            &accountant,
+            &Rule {
+                id: None,
+                legal_entity_id: s.company_a,
+                bank_account_id: None,
+                contains: "supply".into(),
+                direction: Direction::Out,
+                account_id: expense,
+                unit_id: None,
+                archived: false,
+                lines_matched: 0,
+            },
+        )
+        .unwrap();
+        let w = next_window(&s.conn, Provider::SimpleFin, now).unwrap();
+        let (accounts, notes) = simplefin::parse_accounts(200, ACCOUNTS.as_bytes()).unwrap();
+        apply(
+            &s.conn,
+            &sys(now),
+            Provider::SimpleFin,
+            w,
+            &accounts,
+            &notes,
+        )
+        .unwrap();
+        let lines = bank::list_lines(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            s.company_a,
+            &LineFilter {
+                limit: 50,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let status = |d: &str| lines.iter().find(|l| l.description == d).unwrap().status;
+        assert_eq!(status("Supply store"), LineStatus::Categorized);
+        assert_eq!(status("Square deposit"), LineStatus::New);
     }
 
     #[test]

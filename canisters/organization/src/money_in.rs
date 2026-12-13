@@ -591,3 +591,218 @@ impl LinkBankFeed {
         id(self.bank_account_id)
     }
 }
+
+// ---- bank matching and rules (#89) ----
+
+/// What a bank line can match.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum BankMatchTarget {
+    Bill(u64),
+    Invoice(u64),
+    /// A location's card deposit for a business day (YYYY-MM-DD).
+    SalesDeposit {
+        unit_id: u64,
+        day: String,
+    },
+    Journal(u64),
+    /// A location's cash deposit bag (cash drawers, #92).
+    CashBag(u64),
+}
+
+impl From<bos_core::matching::Target> for BankMatchTarget {
+    fn from(t: bos_core::matching::Target) -> Self {
+        use bos_core::matching::Target as T;
+        match t {
+            T::Bill(i) => Self::Bill(i as u64),
+            T::Invoice(i) => Self::Invoice(i as u64),
+            T::SalesDeposit { unit_id, day } => Self::SalesDeposit {
+                unit_id: unit_id as u64,
+                day,
+            },
+            T::Journal(i) => Self::Journal(i as u64),
+            T::CashBag(i) => Self::CashBag(i as u64),
+        }
+    }
+}
+
+impl BankMatchTarget {
+    pub fn to_core(&self) -> Result<bos_core::matching::Target, ApiError> {
+        use bos_core::matching::Target as T;
+        Ok(match self {
+            Self::Bill(i) => T::Bill(id(*i)?),
+            Self::Invoice(i) => T::Invoice(id(*i)?),
+            Self::SalesDeposit { unit_id, day } => T::SalesDeposit {
+                unit_id: id(*unit_id)?,
+                day: day.clone(),
+            },
+            Self::Journal(i) => T::Journal(id(*i)?),
+            Self::CashBag(i) => T::CashBag(id(*i)?),
+        })
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankCandidateView {
+    pub target: BankMatchTarget,
+    pub label: String,
+    pub date: String,
+    pub open_cents: i64,
+}
+
+impl From<bos_core::matching::Candidate> for BankCandidateView {
+    fn from(c: bos_core::matching::Candidate) -> Self {
+        Self {
+            target: c.target.into(),
+            label: c.label,
+            date: c.date,
+            open_cents: c.open_cents,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankMatchPart {
+    pub target: BankMatchTarget,
+    pub amount_cents: i64,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankMatchView {
+    /// `bill`, `invoice`, `sales_deposit`, `journal` or `category`.
+    pub kind: String,
+    pub ref_id: u64,
+    pub ref_day: Option<String>,
+    pub amount_cents: i64,
+    pub journal_id: Option<u64>,
+    pub rule_id: Option<u64>,
+    pub label: String,
+}
+
+impl From<bos_core::matching::Match> for BankMatchView {
+    fn from(m: bos_core::matching::Match) -> Self {
+        Self {
+            kind: m.kind,
+            ref_id: m.ref_id as u64,
+            ref_day: m.ref_day,
+            amount_cents: m.amount_cents,
+            journal_id: m.journal_id.map(|j| j as u64),
+            rule_id: m.rule_id.map(|r| r as u64),
+            label: m.label,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankLineDetailView {
+    pub line: BankLineView,
+    pub matches: Vec<BankMatchView>,
+    /// Exact-amount candidates, closest date first.
+    pub suggestions: Vec<BankCandidateView>,
+    /// Open bills or invoices in the line's direction, for a split.
+    pub open: Vec<BankCandidateView>,
+}
+
+impl From<bos_core::matching::Detail> for BankLineDetailView {
+    fn from(d: bos_core::matching::Detail) -> Self {
+        Self {
+            line: d.line.into(),
+            matches: d.matches.into_iter().map(Into::into).collect(),
+            suggestions: d.suggestions.into_iter().map(Into::into).collect(),
+            open: d.open.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BankRuleDirection {
+    In,
+    Out,
+    Any,
+}
+
+/// A rule: lines whose description contains the text are filed to the account.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankRuleView {
+    pub id: Option<u64>,
+    pub legal_entity_id: u64,
+    /// None: every bank account of the company.
+    pub bank_account_id: Option<u64>,
+    pub contains: String,
+    pub direction: BankRuleDirection,
+    pub account_id: u64,
+    /// None: the bank account's location on the line's date.
+    pub unit_id: Option<u64>,
+    pub archived: bool,
+    pub lines_matched: u64,
+}
+
+impl From<bos_core::matching::Rule> for BankRuleView {
+    fn from(r: bos_core::matching::Rule) -> Self {
+        use bos_core::matching::Direction as D;
+        Self {
+            id: r.id.map(|i| i as u64),
+            legal_entity_id: r.legal_entity_id as u64,
+            bank_account_id: r.bank_account_id.map(|i| i as u64),
+            contains: r.contains,
+            direction: match r.direction {
+                D::In => BankRuleDirection::In,
+                D::Out => BankRuleDirection::Out,
+                D::Any => BankRuleDirection::Any,
+            },
+            account_id: r.account_id as u64,
+            unit_id: r.unit_id.map(|i| i as u64),
+            archived: r.archived,
+            lines_matched: r.lines_matched,
+        }
+    }
+}
+
+impl BankRuleView {
+    pub fn to_core(&self) -> Result<bos_core::matching::Rule, ApiError> {
+        use bos_core::matching::Direction as D;
+        Ok(bos_core::matching::Rule {
+            id: self.id.map(id).transpose()?,
+            legal_entity_id: id(self.legal_entity_id)?,
+            bank_account_id: self.bank_account_id.map(id).transpose()?,
+            contains: self.contains.clone(),
+            direction: match self.direction {
+                BankRuleDirection::In => D::In,
+                BankRuleDirection::Out => D::Out,
+                BankRuleDirection::Any => D::Any,
+            },
+            account_id: id(self.account_id)?,
+            unit_id: self.unit_id.map(id).transpose()?,
+            archived: self.archived,
+            lines_matched: 0,
+        })
+    }
+}
+
+/// A bank account's month against its statement (#89).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankReconciliationView {
+    pub bank_account_id: u64,
+    /// YYYY-MM.
+    pub month: String,
+    pub book_end_cents: i64,
+    pub lines_to_review: u32,
+    pub statement_end_cents: Option<i64>,
+    pub statement_file_id: Option<u64>,
+    pub prepared_by: Option<String>,
+    pub signed_off_by: Option<String>,
+}
+
+impl From<bos_core::reconcile::Month> for BankReconciliationView {
+    fn from(m: bos_core::reconcile::Month) -> Self {
+        Self {
+            bank_account_id: m.bank_account_id as u64,
+            month: format!("{:04}-{:02}", m.period / 100, m.period % 100),
+            book_end_cents: m.book_end_cents,
+            lines_to_review: m.lines_to_review,
+            statement_end_cents: m.statement_end_cents,
+            statement_file_id: m.statement_file_id.map(|f| f as u64),
+            prepared_by: m.prepared_by,
+            signed_off_by: m.signed_off_by,
+        }
+    }
+}

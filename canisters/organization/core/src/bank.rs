@@ -141,7 +141,7 @@ impl Source {
             Source::Plaid => "plaid",
         }
     }
-    fn from_key(k: &str) -> Self {
+    pub(crate) fn from_key(k: &str) -> Self {
         match k {
             "simplefin" => Source::SimpleFin,
             "plaid" => Source::Plaid,
@@ -647,6 +647,7 @@ pub(crate) fn insert_line(
     import_id: Option<i64>,
 ) -> CoreResult<bool> {
     ledger::period_of(&row.posted_on)?;
+    crate::reconcile::require_unlocked(conn, bank_account_id, &row.posted_on)?;
     if row.amount_cents == 0 || row.amount_cents.abs() > ledger::MAX_LINE_CENTS {
         return Err(CoreError::Invalid(
             "an amount is not zero and at most $1,000,000,000".into(),
