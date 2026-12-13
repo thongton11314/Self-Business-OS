@@ -14,6 +14,10 @@ pub fn arm() {
     ic_cdk_timers::set_timer_interval(NUDGE_INTERVAL, || async {
         let sent =
             crate::db::with_conn(|c| bos_core::with_tx(c, |tx| t::nudge(tx, crate::now_ns())));
+        // Deposit bags not in the bank 2 days after close (#92).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::cash::remind_bags(tx, crate::now_ns()))
+        });
         if matches!(sent, Ok(n) if n > 0) {
             crate::mailer::kick();
         }
