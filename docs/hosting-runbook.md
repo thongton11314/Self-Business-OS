@@ -170,7 +170,7 @@ Once those files are on `main`, staging deploys automatically, at most once an h
    scripts/deploy-production.sh v0.2.0 owner
    ```
    What it does (#35):
-   1. Checks that the release is published, rebuilds it in the pinned Docker image, and stops if any hash differs from what CI built.
+   1. Checks that the tag is on `main` and the release is published, rebuilds it in the pinned Docker image, and stops if any hash differs from what CI built. It builds the frontend and refuses a bundle that contains the test sign-in (#51), and refuses to run with a `frontend/.env*` file present (security review #48).
    2. Turns on the read-only freeze (writes refused with a read-only message, timer jobs paused), stops the directory, organization and files canisters, and snapshots every canister. The frontend keeps running and shows "Business OS is being updated" while the backends are stopped.
    3. Upgrades (it never reinstalls, so data is kept) and checks the on-chain module hashes. **Any mismatch stops the script with an error and asks whether to roll back now.**
    4. Starts the backends still frozen, runs the smoke test, then lifts the freeze.
@@ -303,6 +303,7 @@ Owner settings to keep on (Settings → ...):
 - **Actions → General → Fork pull request workflows**: "Require approval for all external contributors".
 - **Code security**: Secret scanning and Push protection on (free for public repos).
 - **Environments → production**: add yourself as a Required reviewer (free on public repos), so a production deploy also needs your click in GitHub.
+- **Rules → Rulesets → New tag ruleset** for `v*`: restrict creations, updates and deletions to you (bypass list), so only you can create release tags (security review #48, decision 0028). The deploy script also refuses a tag that isn't on `main`.
 
 ## Reproducible builds
 

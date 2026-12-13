@@ -11,7 +11,8 @@
 # Knobs: FAKE_DEPLOY_SUMS (SHA256SUMS that `deploy` installs), FAKE_DEPLOY_DATA
 # (what `deploy` writes into data), FAKE_WRONG_HASH=<canister> (deploy installs
 # something else there), FAKE_DEPLOY_FAIL=<canister> (deploy fails at it),
-# FAKE_STOP_FAIL=<canister> (stop fails).
+# FAKE_STOP_FAIL=<canister> (stop fails), FAKE_DOWNLOAD_FAIL (first download
+# fails part way), FAKE_E2E_BUILD / FAKE_E2E_DEPLOY (frontend has the test sign-in).
 set -euo pipefail
 S="${FAKE_ICP:?FAKE_ICP state dir}"
 CANS=(directory organization files frontend)
@@ -65,7 +66,14 @@ case "${pos[0]:-} ${pos[1]:-}" in
       [[ "${FAKE_WRONG_HASH:-}" == "$c" ]] && h="ffff${h:4}"
       echo "$h" >"$(dir "$c")/hash"
       echo "${FAKE_DEPLOY_DATA:-upgraded}" >"$(dir "$c")/data"
-    done ;;
+    done
+    mkdir -p frontend/dist
+    echo "<script>${FAKE_E2E_DEPLOY:+e2e-test-identity}</script>" >frontend/dist/index.html ;;
+  "build "*)
+    # Stands in for the frontend build: a dist folder, with the test sign-in's
+    # marker when FAKE_E2E_BUILD is set.
+    mkdir -p frontend/dist
+    echo "<script>${FAKE_E2E_BUILD:+e2e-test-identity}</script>" >frontend/dist/index.html ;;
   "canister status")
     if [[ -n "${pos[2]:-}" ]]; then status_json "${pos[2]}"; else for c in "${CANS[@]}"; do status_json "$c"; done; fi ;;
   "canister stop")

@@ -14,9 +14,13 @@ setup() {
   rm -rf "${work:?}/repo" "${work:?}/bin" "${work:?}/state" "${work:?}/icp"
   mkdir -p "$work/repo" "$work/bin" "$work/state"
   cp -r "$src/scripts" "$work/repo/scripts"
+  mkdir -p "$work/repo/frontend/scripts"
+  cp "$src/frontend/scripts/check-no-e2e.mjs" "$work/repo/frontend/scripts/"
   cp "$src/scripts/testing/fake-icp" "$work/bin/icp"
   cat >"$work/bin/git" <<'EOF'
 #!/usr/bin/env bash
+# merge-base --is-ancestor fails with FAKE_NOT_ON_MAIN; everything else succeeds.
+[[ "$1" == merge-base && -n "${FAKE_NOT_ON_MAIN:-}" ]] && exit 1
 exit 0
 EOF
   cat >"$work/bin/gh" <<'EOF'
@@ -33,7 +37,7 @@ cd "$(dirname "$0")/.." && mkdir -p artifacts && cp "$FAKE_RELEASE_SUMS" artifac
 EOF
   chmod +x "$work/bin/"* "$work/repo/scripts/reproducible-build.sh"
   export PATH="$work/bin:$PATH" FAKE_ICP="$work/icp" BOS_STATE_DIR="$work/state" HOME="$work"
-  unset FAKE_WRONG_HASH FAKE_DEPLOY_FAIL FAKE_STOP_FAIL KEEP_FROZEN
+  unset FAKE_WRONG_HASH FAKE_DEPLOY_FAIL FAKE_STOP_FAIL KEEP_FROZEN FAKE_NOT_ON_MAIN FAKE_E2E_BUILD FAKE_E2E_DEPLOY VITE_E2E
 }
 
 sums() { # version -> SHA256SUMS file for that release
@@ -136,6 +140,29 @@ check "the re-run finishes the upgrade" \
 rollback v1.0.0
 check "rollback v1.0.0 restores v0.8.0's data, not the half-upgraded state" \
   bash -c "[[ '$(data_of organization)' == data-after-v0.8.0 ]]"
+
+# --- Only tags on main; never the test sign-in (security review #48) ------
+export FAKE_NOT_ON_MAIN=1
+code=0; deploy v1.0.1 || code=$?
+unset FAKE_NOT_ON_MAIN
+check "a tag that isn't on main is refused before anything changes" \
+  bash -c "[[ $code -ne 0 && '$(hash_of organization)' == '$(want v0.8.0 organization)' ]] && grep -q 'not on main' $work/out"
+export FAKE_E2E_BUILD=1
+code=0; deploy v1.0.2 || code=$?
+unset FAKE_E2E_BUILD
+check "a frontend build with the test sign-in is refused before the freeze" \
+  bash -c "[[ $code -ne 0 && '$(hash_of organization)' == '$(want v0.8.0 organization)' && '$(frozen)' == false ]]"
+touch "$work/repo/frontend/.env.local"
+code=0; deploy v1.0.3 || code=$?
+rm -f "$work/repo/frontend/.env.local"
+check "an untracked frontend env file is refused" bash -c "[[ $code -ne 0 ]] && grep -q 'env files' $work/out"
+export FAKE_E2E_DEPLOY=1
+code=0; deploy v1.0.4 "no" || code=$?
+unset FAKE_E2E_DEPLOY
+check "a deployed frontend with the test sign-in stops before unfreezing" \
+  bash -c "[[ $code -ne 0 && '$(frozen)' == true ]] && grep -q 'test sign-in' $work/out"
+rollback v1.0.4
+check "and rolls back to the release before it" bash -c "[[ '$(hash_of organization)' == '$(want v0.8.0 organization)' && '$(frozen)' == false ]]"
 
 # --- KEEP_FROZEN leaves an incident freeze on ----------------------------
 export KEEP_FROZEN=1

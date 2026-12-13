@@ -35,7 +35,9 @@ REPO="${REPO:-thongton11314/Self-Business-OS}"
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "release tag must look like v1.2.3"
 
 [[ -z "$(git status --porcelain)" ]] || die "Working tree not clean."
-git fetch --tags origin
+git fetch --tags origin main
+# Only a release cut from main (security review #48, decision 0028 #4).
+git merge-base --is-ancestor "refs/tags/$TAG" origin/main || die "$TAG is not on main; refusing to deploy it."
 git checkout --quiet "refs/tags/$TAG"
 
 # 1. The release exists, is published (not a draft), so the Release workflow finished.
@@ -47,6 +49,17 @@ gh release download "$TAG" -R "$REPO" -p SHA256SUMS -D .release
 # Rebuild locally and confirm a byte-for-byte match with what CI built and tested.
 scripts/reproducible-build.sh --verify .release/SHA256SUMS
 SUMS=artifacts/SHA256SUMS
+
+# The frontend's assets are built here, outside the pinned image, and aren't in
+# SHA256SUMS. Make sure the test sign-in (#51) can't slip in: no VITE_E2E from
+# the shell or an untracked .env file, and the built bundle is checked.
+unset VITE_E2E
+for f in frontend/.env*; do [[ -e "$f" ]] && die "remove $f first: env files can change the production build."; done
+check_frontend() {
+  node frontend/scripts/check-no-e2e.mjs frontend/dist
+}
+icpe build frontend
+check_frontend || die "the frontend build contains the test sign-in; nothing was changed."
 
 echo
 echo "About to deploy $TAG to ${BOS_ENV^^} as identity '$ID' ($(icp identity principal --identity "$ID"))."
@@ -86,6 +99,7 @@ if ! installed organization; then
   note "First install: the canisters have no code yet."
   icpe deploy
   verify_hashes || die "on-chain module hashes differ from $SUMS"
+  check_frontend || die "the deployed frontend contains the test sign-in; reinstall it from a clean build."
   scripts/smoke-test.sh "$BOS_ENV" --identity "$ID"
   echo "$BOS_ENV is on $TAG."
   exit 0
@@ -151,6 +165,8 @@ icpe deploy || offer_rollback "the upgrade failed part way. Re-running this scri
 
 note "Checking the module hashes on ICP."
 verify_hashes || offer_rollback "ICP does not run the modules built for $TAG."
+
+check_frontend || offer_rollback "the deployed frontend contains the test sign-in."
 
 # 4. Start still frozen, smoke-test, then lift the freeze.
 for c in "${BACKEND_CANISTERS[@]}"; do icpe canister start "$c"; done
