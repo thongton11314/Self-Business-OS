@@ -220,6 +220,37 @@ Both are audited (`ops.freeze`, `ops.unfreeze`).
 
 Exports are encrypted to the owner's [age](https://age-encryption.org) public key. Once, on the owner's computer: `age-keygen -o business-os-export-key.txt` prints the public key (`age1...`); paste it into Admin, Operations, Backups, and keep the key file offline with the backup identity. Admin, Operations, Download encrypted export saves `business-os-YYYY-MM-DD.db.age`; open it with `age -d -i business-os-export-key.txt business-os-YYYY-MM-DD.db.age > business-os.db` (a SQLite file). The canister copies the database once per export and seals it 1 MiB at a time as the browser downloads, so the plaintext never leaves ICP; the run's key is dropped when the download ends or after 24 hours. Exports keep working while the app is frozen. Very large databases (over a few GB) will need a stepwise copy; that is not needed yet.
 
+### Weekly offsite backup (Owner, #34)
+
+Decision [0017](decisions/0017-pre-production-review-answers.md) #3: ICP snapshots sit on the same subnet and a controller can delete them, so once a week you keep a copy off ICP. On your computer:
+
+```bash
+BACKUP_AGE_RECIPIENT=age1...  BACKUP_OFFSITE_DIR=~/path/to/cloud-drive/business-os \
+  scripts/backup-snapshots.sh owner
+```
+
+- It freezes the app (read-only for a minute or two), records each backend's `health()`, stops, snapshots and restarts each canister in turn, lifts the freeze, then downloads every snapshot to `~/business-os-backups/production/<date>/` with a `SHA256SUMS` manifest. The backup snapshots are then deleted from ICP, so release snapshots keep their slots.
+- Interrupted? Run the same command again: it reuses the snapshots and resumes the download.
+- With `BACKUP_AGE_RECIPIENT` (the same `age1...` public key as the export) and `BACKUP_OFFSITE_DIR` (your cloud drive folder) it also writes `business-os-production-<date>.tar.age` there. The drive only ever holds encrypted files; the private key stays offline with the backup identity. Without them the copy stays on your computer only.
+- Check a backup any time: `cd ~/business-os-backups/production/<date> && sha256sum -c SHA256SUMS`.
+- The nightly encrypted export runs through a controller-only export method and a script on your computer ([0029](decisions/0029-release-gate-and-nightly-export.md) #3, #227, after #194). Until then, Admin, Operations, Download encrypted export does it by hand.
+
+### Restore drill, every quarter (Owner, #34)
+
+Decision 0017 #4: drills never use staging, which the CI key controls. Each drill restores a backup into a new canister that only you and the offline backup key control, checks it, and deletes it (about 1T cycles, ~$1.35; most of it comes back on delete).
+
+```bash
+scripts/restore-drill.sh ~/business-os-backups/production/<date> <backup-principal> owner
+```
+
+It checks the manifest, creates the drill canister on the confidential subnet with exactly those two controllers, uploads and loads the organization snapshot, starts it, and compares its `health()` (name, version, schema version, audit event count) with what production reported when the backup was taken. On success it deletes the drill canister; on failure it leaves it and prints the delete command. Add a line to the log below. The trial-balance check joins when #42 adds a controller invariant check. Needs the backup key from #33.
+
+**Checklist each quarter:** run the weekly backup, run the drill on it, open the latest `.tar.age` from the cloud drive with your private key (`age -d -i business-os-export-key.txt <file> | tar -t`), and log the result.
+
+| Date | Backup | Result | Notes |
+|---|---|---|---|
+| | | | First drill: on staging data before go-live (`BOS_ENV=staging scripts/backup-snapshots.sh owner`, then the drill), then once on production after go-live |
+
 ### Staging budget
 
 `scripts/staging-budget-guard.sh` runs before every staging deploy. It compares this month's cycle use across the staging canisters with `STAGING_MONTHLY_CYCLES_CAP` and skips the deploy once the cap is reached. Each run's summary shows what's been spent. A rise since the last deploy counts as a top-up and moves the month's baseline up, so topping up never hides earlier spend (#155). The CI key can't top up canisters or create new ones, so staging can never spend more than you loaded into it.
