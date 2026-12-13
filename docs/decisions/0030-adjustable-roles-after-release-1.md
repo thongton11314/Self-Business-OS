@@ -1,7 +1,7 @@
 # 0030. Admin-adjustable roles with protected defaults, right after Release 1
 
 - Status: Accepted
-- Approved: 2026-12-13 by the owner, in the project thread (decision card, option "Right after Release 1"), answering [#241](https://github.com/thongton11314/Self-Business-OS/issues/241) and the role-matrix walkthrough on #48
+- Approved: 2026-12-13 by the owner, in the project thread (decision card, option "Right after Release 1"), answering [#241](https://github.com/thongton11314/Self-Business-OS/issues/241) and the role-matrix walkthrough on #48. The permission split in rules 1 to 5 was confirmed by Claude on the owner's delegation in the project thread (2026-12-13 20:31Z, "You have my permission to self decision")
 
 ## Decision
 
@@ -15,7 +15,7 @@ The design proposed in #241:
 4. Some things are locked for everyone: the Owner role and owner-only powers, separation of duties and the 24-hour waits, no approval permission for Staff, and approval amounts staying on the Limits screen.
 5. Every change is audited with before and after, and raises the security alert.
 
-Rules 1 to 5 are the recommendation the owner was shown. The owner confirms them on #242 before the work starts.
+Rules 1 to 5 were the recommendation shown to the owner, and they are confirmed as written. Production deploys, keys and spending still need the owner every time; this delegation doesn't cover them.
 
 ## Why
 
@@ -29,4 +29,4 @@ The owner wants flexibility without losing safe defaults. Changing who can touch
 ## Consequences
 
 - `matrix.rs` stays the source of the defaults; the new work adds stored overrides and a test for every locked rule.
-- #48's walkthrough needs only the current defaults confirmed for go-live.
+- #48's walkthrough confirmed today's defaults for go-live (2026-12-13), and #48 is closed.
