@@ -1,5 +1,5 @@
 # Full checks: Rust (unit, integration, upgrade, Candid compatibility, cycle
-# costs), Frontend, Security, Benchmarks and Reproducible build.
+# costs), Frontend and Security on PRs; Benchmarks and Reproducible build on main.
 # Branch protection requires Rust, Frontend and Security to pass.
 #
 # When it runs (decision 0025, #164):
@@ -7,7 +7,7 @@
 #     this workflow on the PR branch (and again on every later push while the
 #     label stays). Until then the required checks don't exist on the PR, so it
 #     can't merge. Each push before that gets the one quick job in ci-quick.yml.
-#   - On a push to main only Changes, Warm Rust cache and Reproducible build run: the branch had
+#   - On a push to main only Changes, Warm Rust cache, Benchmarks and Reproducible build run: the branch had
 #     to be up to date with main, so the squash commit's tree is the one the
 #     full checks already passed. Deploy staging waits for this run.
 #   - Docs-only changes skip Rust, Benchmarks and Reproducible build (#139).
@@ -129,7 +129,8 @@ jobs:
     # screen or write goes over its budget; the table is in the job summary.
     name: Benchmarks
     needs: changes
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.changes.outputs.code != 'false' }}
+    # main only (0025): a budget miss shows up after merge, as an issue to fix next.
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -194,7 +195,8 @@ jobs:
   reproducible-build:
     name: Reproducible build
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    # main only (0025): not a required check; keeps the image cache and release artifact.
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
