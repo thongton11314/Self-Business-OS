@@ -284,6 +284,10 @@ fn square_sales_are_read_by_timer_post_once_and_survive_an_upgrade() {
         .unwrap()
         .contains("PAGE-2"));
     reply(&o.pic, &reqs[0], 200, r#"{"orders":[]}"#);
+    // Then the customer seen on the sales (#93); Square no longer has them.
+    let reqs = pending(&o.pic);
+    assert!(reqs[0].url.ends_with("/v2/customers/bulk-retrieve"));
+    reply(&o.pic, &reqs[0], 200, r#"{"responses":{}}"#);
     assert!(pending(&o.pic).is_empty());
 
     let may1 = day(&o, accountant(), "2026-05-01").unwrap();
@@ -332,4 +336,139 @@ fn square_sales_are_read_by_timer_post_once_and_survive_an_upgrade() {
         view.connections[0].last_posted_day.as_deref(),
         Some("2026-05-03")
     );
+}
+
+fn staff() -> Principal {
+    user("staff")
+}
+
+/// Connects the sandbox and the location, and answers the first read (two
+/// pages of orders). Returns the next outcalls, if any.
+fn connect_and_read(o: &Org) -> Vec<CanisterHttpRequest> {
+    o.pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(
+        1_778_425_200_000_000_000,
+    ));
+    call_update::<ApiResult<IntegrationCard>>(
+        &o.pic,
+        o.id,
+        owner(),
+        "connect_integration",
+        (ConnectIntegration {
+            service: "square-sandbox".into(),
+            key: TOKEN.into(),
+            sender: None,
+        },),
+    )
+    .unwrap();
+    call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        owner(),
+        "save_pos_connection",
+        (SavePosConnection {
+            unit_id: o.location,
+            provider: PosProvider::Square,
+            square_location_id: Some("SQ-L1".into()),
+            default_business_line_id: None,
+        },),
+    )
+    .unwrap();
+    let reqs = pending(&o.pic);
+    reply(&o.pic, &reqs[0], 200, SEARCH);
+    let reqs = pending(&o.pic);
+    reply(&o.pic, &reqs[0], 200, r#"{"orders":[]}"#);
+    pending(&o.pic)
+}
+
+#[test]
+fn square_customers_are_matched_and_contact_views_are_for_managers() {
+    let o = setup();
+    call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "grant_access",
+        (GrantRequest {
+            principal: staff(),
+            role: RoleKey::Staff,
+            node_id: o.location,
+            mode: AccessMode::Operate,
+            valid_from_ns: None,
+            valid_to_ns: None,
+        },),
+    )
+    .unwrap();
+    // After the orders, one call fetches the customer seen on them.
+    let reqs = connect_and_read(&o);
+    assert_eq!(reqs.len(), 1);
+    assert_eq!(
+        reqs[0].url,
+        "https://connect.squareupsandbox.com/v2/customers/bulk-retrieve"
+    );
+    assert!(String::from_utf8(reqs[0].body.clone())
+        .unwrap()
+        .contains("CUST-1"));
+    reply(
+        &o.pic,
+        &reqs[0],
+        200,
+        r#"{"responses":{"CUST-1":{"customer":{"id":"CUST-1","given_name":"Anna","family_name":"Nguyen","email_address":"anna@example.com","phone_number":"+1 312 555 0101"}}}}"#,
+    );
+    assert!(pending(&o.pic).is_empty());
+
+    // Staff see first name, last initial and visits only.
+    let list: Vec<CustomerSummaryView> = call_query::<ApiResult<_>>(
+        &o.pic,
+        o.id,
+        staff(),
+        "list_customers",
+        (CustomerFilter {
+            limit: 50,
+            ..Default::default()
+        },),
+    )
+    .unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(
+        (
+            list[0].first_name.as_str(),
+            list[0].last_initial.as_str(),
+            list[0].visits
+        ),
+        ("Anna", "N", 1)
+    );
+    let id = list[0].id;
+    assert!(matches!(
+        call_update::<ApiResult<CustomerContactView>>(
+            &o.pic,
+            o.id,
+            staff(),
+            "open_customer_contact",
+            (id,)
+        ),
+        Err(ApiError::Denied(_))
+    ));
+    // The manager opens the contact details; the lookup by phone finds her.
+    let c: CustomerContactView =
+        call_update::<ApiResult<_>>(&o.pic, o.id, manager(), "open_customer_contact", (id,))
+            .unwrap();
+    assert_eq!(c.email.as_deref(), Some("anna@example.com"));
+    assert_eq!(c.phone.as_deref(), Some("13125550101"));
+    let found: Vec<CustomerSummaryView> = call_update::<ApiResult<_>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "find_customers_by_contact",
+        ("(312) 555-0101",),
+    )
+    .unwrap();
+    assert_eq!(found.len(), 1);
+
+    // Delete on request keeps the visit, and survives an upgrade.
+    call_update::<ApiResult<()>>(&o.pic, o.id, manager(), "erase_customer", (id,)).unwrap();
+    upgrade(&o.pic, o.controller, o.id, built_wasm("organization"));
+    let v: CustomerView =
+        call_query::<ApiResult<_>>(&o.pic, o.id, manager(), "get_customer", (id,)).unwrap();
+    assert!(v.summary.erased);
+    assert_eq!(v.visits.len(), 1);
 }

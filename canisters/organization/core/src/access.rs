@@ -158,6 +158,21 @@ pub mod cap {
         key: "sales.connect",
         kind: Manage,
     };
+    /// Customer records (#93): first name, last initial and visits (staff and
+    /// up); full contact details, each view logged (managers and the owner);
+    /// edit, consent, export and delete on request (managers and the owner).
+    pub const CUSTOMERS_READ: Cap = Cap {
+        key: "customers.read",
+        kind: Read,
+    };
+    pub const CUSTOMERS_CONTACT: Cap = Cap {
+        key: "customers.contact",
+        kind: Read,
+    };
+    pub const CUSTOMERS_MANAGE: Cap = Cap {
+        key: "customers.manage",
+        kind: Operate,
+    };
 
     /// See time entries and who is clocked in (#81): managers at their location,
     /// HR at their company.
@@ -221,6 +236,9 @@ pub mod cap {
         BANK_OPERATE,
         SALES_READ,
         SALES_CONNECT,
+        CUSTOMERS_READ,
+        CUSTOMERS_CONTACT,
+        CUSTOMERS_MANAGE,
         TIME_READ,
         TIME_MANAGE,
         TIME_APPROVE,
@@ -348,12 +366,15 @@ impl Role {
                 REPORTS_READ,
                 PEOPLE_READ,
                 SALES_READ,
+                CUSTOMERS_READ,
+                CUSTOMERS_CONTACT,
+                CUSTOMERS_MANAGE,
                 TIME_READ,
                 TIME_MANAGE,
                 TIME_APPROVE,
                 CLAIMS_REVIEW,
             ],
-            Role::Staff => &[ORG_READ, SELF_SERVICE],
+            Role::Staff => &[ORG_READ, SELF_SERVICE, CUSTOMERS_READ],
             Role::Cpa => &[
                 ORG_READ,
                 ORG_TAX_ID_READ,
