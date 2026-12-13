@@ -521,6 +521,8 @@ pub fn hard_close(conn: &Connection, ctx: &Ctx, entity: i64, period: u32) -> Cor
     }
     set_row(conn, ctx, entity, period, Status::HardClosed)?;
     audit::record(conn, ctx, &event("period.hard_close", entity, period))?;
+    // The sign-off freezes the month's statements and sales tax (#98).
+    crate::report_versions::freeze(conn, ctx, entity, period)?;
     Ok(())
 }
 
