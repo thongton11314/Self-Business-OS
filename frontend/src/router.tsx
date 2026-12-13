@@ -66,7 +66,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
   createRoute({
     getParentRoute: () => appRoute,
     path: item.path,
-    component: () => {
+    component: function Screen() {
       const roles = useRoles();
       const scope = useScope();
       if (item.id === "home") return <HomePage />;

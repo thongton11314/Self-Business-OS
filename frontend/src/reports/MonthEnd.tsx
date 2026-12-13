@@ -6,13 +6,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { uploadFile, type FilesApi } from "../api/files";
 import { ok, type Api } from "../api/organization";
-import {
-  FileKind,
-  PackageFormat,
-  ReportSheet,
-  type ReportVersionView,
-  type SalesTaxRow,
-} from "../bindings/organization/organization";
+import { FileKind, PackageFormat, ReportSheet, type ReportVersionView, type SalesTaxRow } from "../bindings/organization/organization";
 import { money, periodLabel } from "../books/money";
 import { button, primary, table, th } from "../books/style";
 import { saveBlob } from "../shares/save";
@@ -55,7 +49,10 @@ export async function fetchPackage(api: Pick<Api, "cpa_package">, versionId: big
   for (let i = 1; i < first.chunks; i++) parts.push(new Uint8Array(ok(await api.cpa_package(versionId, format, i)).bytes));
   const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
-  for (const p of parts) (all.set(p, at), (at += p.length));
+  for (const p of parts) {
+    all.set(p, at);
+    at += p.length;
+  }
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", all as BufferSource));
   if (hex(digest) !== hex(first.sha256)) throw new Error("The package didn't arrive whole. Try again.");
   return new File([all], first.name, { type: first.mime });
@@ -108,7 +105,11 @@ export function SalesTaxReport({ api, entity, period }: { api: MonthEndApi; enti
     <section aria-label="Sales tax" className="space-y-2">
       <h2 className="text-lg font-semibold">Sales tax collected, {periodLabel(period)}</h2>
       <p className="text-sm text-slate-500">From point-of-sale data. The state comes from each location's address; filing stays with the CPA.</p>
-      {q.error && <p role="alert" className="text-sm text-red-700">{errText(q.error)}</p>}
+      {q.error && (
+        <p role="alert" className="text-sm text-red-700">
+          {errText(q.error)}
+        </p>
+      )}
       {q.data && <SalesTaxTable rows={q.data} />}
     </section>
   );
@@ -152,17 +153,7 @@ function VersionDetail({ v }: { v: ReportVersionView }) {
   );
 }
 
-export function MonthEndVersions({
-  api,
-  entity,
-  canShare,
-  files,
-}: {
-  api: MonthEndApi & ShareApi;
-  entity: bigint;
-  canShare: boolean;
-  files?: (canisterId: string) => FilesApi;
-}) {
+export function MonthEndVersions({ api, entity, canShare, files }: { api: MonthEndApi & ShareApi; entity: bigint; canShare: boolean; files?: (canisterId: string) => FilesApi }) {
   const list = useQuery({ queryKey: ["report_versions", String(entity)], queryFn: async () => ok(await api.list_report_versions(entity)) });
   const [open, setOpen] = useState<bigint | undefined>();
   const current = open ?? list.data?.[0]?.id;
@@ -201,7 +192,12 @@ export function MonthEndVersions({
   });
 
   if (list.isLoading) return <p>Loading…</p>;
-  if (list.error) return <p role="alert" className="text-sm text-red-700">{errText(list.error)}</p>;
+  if (list.error)
+    return (
+      <p role="alert" className="text-sm text-red-700">
+        {errText(list.error)}
+      </p>
+    );
   if (!list.data?.length) return <p className="text-sm text-slate-500">No signed-off months yet. A version is frozen when a month is closed.</p>;
   const v = detail.data;
   return (
@@ -228,9 +224,8 @@ export function MonthEndVersions({
                 {v.company_name}: {periodLabel(v.summary.period)}, version {v.summary.version_no}
               </h2>
               <p className="text-sm text-slate-500">
-                Signed off by <span className="font-mono">{v.summary.signed_off_by.slice(0, 11)}…</span> on{" "}
-                {new Date(Number(v.summary.signed_off_at_ns / 1_000_000n)).toLocaleDateString()}. Fingerprint{" "}
-                <span className="font-mono">{hex(v.summary.content_sha256).slice(0, 16)}</span>
+                Signed off by <span className="font-mono">{v.summary.signed_off_by.slice(0, 11)}…</span> on {new Date(Number(v.summary.signed_off_at_ns / 1_000_000n)).toLocaleDateString()}.
+                Fingerprint <span className="font-mono">{hex(v.summary.content_sha256).slice(0, 16)}</span>
               </p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={primary} disabled={download.isPending} onClick={() => download.mutate(PackageFormat.Pdf)}>
@@ -250,7 +245,11 @@ export function MonthEndVersions({
                   Link made. It works for 7 days and is shown only now: <span className="break-all font-mono">{link}</span>
                 </p>
               )}
-              {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+              {error && (
+                <p role="alert" className="text-sm text-red-700">
+                  {error}
+                </p>
+              )}
             </header>
             <VersionDetail v={v} />
           </>
