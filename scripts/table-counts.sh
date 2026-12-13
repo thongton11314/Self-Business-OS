@@ -7,5 +7,5 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 source scripts/invariants.sh
 ENV="${1:?environment}"; shift || true
-out="$(icp canister call organization invariants '()' -e "$ENV" "$@" 2>/dev/null)" || exit 0
+out="$(icp canister call organization invariants '()' --query -e "$ENV" "$@" 2>/dev/null)" || exit 0
 table_rows <<<"$out"
