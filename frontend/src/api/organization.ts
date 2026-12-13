@@ -141,6 +141,17 @@ export type Api = Pick<
   | "decide_invoice_credit"
   | "send_invoice_reminder"
   | "invoice_aging"
+  | "list_vendors"
+  | "save_vendor"
+  | "create_bill"
+  | "update_bill"
+  | "submit_bill"
+  | "void_bill"
+  | "approve_bill"
+  | "record_bill_payment"
+  | "get_bill"
+  | "list_bills"
+  | "bill_aging"
 >;
 
 /** What a client holding an invoice's private link may call, without signing in. */
