@@ -37,6 +37,7 @@ export type Api = Pick<
   | "add_petty_cash_purchase"
   | "top_up_petty_cash"
   | "count_petty_cash"
+  | "review_petty_cash_count"
   | "save_business_line"
   | "save_program"
   | "archive_catalog_item"

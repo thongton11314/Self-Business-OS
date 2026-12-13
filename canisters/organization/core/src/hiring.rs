@@ -271,13 +271,25 @@ pub fn request_hire(conn: &Connection, ctx: &Ctx, h: &HireInput) -> CoreResult<i
     if !HIRE_ROLES.contains(&h.role) {
         return Err(invalid("a hire starts as staff, a manager, HR, an accountant or a controller; the owner gives other access"));
     }
-    let name = h.display_name.trim();
+    // A rehire takes the name and work email from the person's record, so the
+    // invite can only reach that person (#192).
+    let rehire = h
+        .person_id
+        .map(|p| people::get_person(conn, ctx, p))
+        .transpose()?;
+    let name = match &rehire {
+        Some(r) => r.display_name.clone(),
+        None => h.display_name.trim().to_string(),
+    };
     if name.is_empty() || name.chars().count() > 80 {
         return Err(invalid("the name is 1 to 80 characters"));
     }
-    let email = match h.email.as_deref().map(str::trim).filter(|e| !e.is_empty()) {
-        Some(e) => Some(crate::email::valid_address(e)?),
-        None => None,
+    let email = match &rehire {
+        Some(r) => r.work_email.clone(),
+        None => match h.email.as_deref().map(str::trim).filter(|e| !e.is_empty()) {
+            Some(e) => Some(crate::email::valid_address(e)?),
+            None => None,
+        },
     };
     if !(1..=100_000_000).contains(&h.pay_cents) {
         return Err(invalid("enter the pay"));
@@ -285,9 +297,6 @@ pub fn request_hire(conn: &Connection, ctx: &Ctx, h: &HireInput) -> CoreResult<i
     let today = localtime::local_date(ctx.now_ns, &tz);
     if localtime::day_number(&h.start_date).is_none() || h.start_date < today {
         return Err(invalid("the start date is today or later"));
-    }
-    if let Some(p) = h.person_id {
-        people::get_person(conn, ctx, p)?;
     }
     let needs_owner = !within_range(conn, h.job_title_id, h.pay_type, h.pay_cents)?;
     conn.execute(
@@ -584,6 +593,17 @@ fn principal_of(conn: &Connection, person: i64) -> CoreResult<Option<String>> {
         .filter(|p| !p.is_empty()))
 }
 
+fn owners(conn: &Connection, now_ns: u64) -> CoreResult<Vec<String>> {
+    Ok(conn
+        .prepare(
+            "SELECT DISTINCT principal FROM access_grant
+             WHERE role = 'owner' AND revoked_at_ns IS NULL AND valid_from_ns <= ?1
+               AND (valid_to_ns IS NULL OR valid_to_ns > ?1)",
+        )?
+        .query_map([now_ns as i64], |r| r.get(0))?
+        .collect::<Result<_, _>>()?)
+}
+
 /// Records a last day: every grant ends at local midnight after it, open
 /// invites are cancelled, current jobs end, and the offboarding checklist opens.
 pub fn record_last_day(
@@ -609,30 +629,93 @@ pub fn record_last_day(
         localtime::add_days(last_day, 1).ok_or_else(|| invalid("the last day is YYYY-MM-DD"))?;
     let tz = &places[0].1;
     let ends = local_midnight_ns(&next, tz)?;
-    let principal = principal_of(conn, person)?;
-    if let Some(p) = &principal {
-        if *p == ctx.actor {
-            return Err(CoreError::Denied(
-                "someone else records your own last day".into(),
-            ));
+    // Access is keyed by sign-in: the linked one, and whoever redeemed an invite
+    // for this person or to their work email (people who joined by a plain
+    // invite are often not linked), so a leaver's access really ends (#197).
+    let mut who: Vec<String> = principal_of(conn, person)?.into_iter().collect();
+    let redeemers: Vec<String> = conn
+        .prepare(
+            "SELECT DISTINCT redeemed_by FROM staff_invite
+             WHERE status = 'redeemed' AND redeemed_by IS NOT NULL
+               AND (person_id = ?1 OR (email IS NOT NULL AND lower(email) =
+                   (SELECT lower(work_email) FROM person WHERE id = ?1)))",
+        )?
+        .query_map([person], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for r in redeemers {
+        if !who.contains(&r) {
+            who.push(r);
         }
-        let holds_owner = access::active_grants(conn, p, ctx.now_ns)?
-            .iter()
-            .any(|g| matches!(g.role, Role::Owner | Role::Admin));
-        if holds_owner && !is_owner(conn, ctx)? {
+    }
+    if who.contains(&ctx.actor) {
+        return Err(CoreError::Denied(
+            "someone else records your own last day".into(),
+        ));
+    }
+    // Every grant still to come or running, pending Owner and Admin ones too.
+    let mut grants: Vec<(i64, String, i64)> = Vec::new();
+    for p in &who {
+        let mut stmt = conn.prepare_cached(
+            "SELECT id, role, node_id FROM access_grant
+             WHERE principal = ?1 AND revoked_at_ns IS NULL AND (valid_to_ns IS NULL OR valid_to_ns > ?2)",
+        )?;
+        let rows = stmt.query_map((p, ends as i64), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        for g in rows {
+            grants.push(g?);
+        }
+    }
+    let owner = is_owner(conn, ctx)?;
+    let mut left = Vec::new();
+    for (id, role, node) in &grants {
+        let role = Role::from_key(role);
+        let high = matches!(role, Some(Role::Owner | Role::Admin));
+        if high && !owner {
             return Err(CoreError::Denied(
                 "only the owner ends an owner's or admin's access".into(),
             ));
         }
-        conn.execute(
-            "UPDATE access_grant SET valid_to_ns = ?2
-             WHERE principal = ?1 AND revoked_at_ns IS NULL AND (valid_to_ns IS NULL OR valid_to_ns > ?2)",
-            (p, ends as i64),
+        // End only what the caller could have given; the rest goes to the owner
+        // (#197), so a location manager can't remove someone's company-wide role.
+        let may =
+            owner || role.is_some_and(|r| access::check_delegation(conn, ctx, r, *node).is_ok());
+        if may {
+            conn.execute(
+                "UPDATE access_grant SET valid_to_ns = ?2 WHERE id = ?1",
+                (id, ends as i64),
+            )?;
+        } else {
+            left.push(*id);
+        }
+    }
+    if !left.is_empty() {
+        crate::email::notify_owner(
+            conn,
+            ctx,
+            "A leaver still has access",
+            &format!(
+                "{} recorded a last day of {last_day} for person {person}, but {} of their \
+                 grants are outside what they can end. Review them in Admin, Access.",
+                ctx.actor,
+                left.len()
+            ),
         )?;
+        for o in owners(conn, ctx.now_ns)? {
+            crate::tasks::assign(
+                conn,
+                ctx,
+                &o,
+                "End a leaver's remaining access",
+                &format!("person:{person}"),
+                None,
+                Some(last_day),
+            )?;
+        }
     }
     conn.execute(
         "UPDATE staff_invite SET status = 'revoked', revoked_by = ?2, revoked_at_ns = ?3
-         WHERE person_id = ?1 AND status IN ('open', 'awaiting_approval')",
+         WHERE status IN ('open', 'awaiting_approval')
+           AND (person_id = ?1 OR (person_id IS NULL AND email IS NOT NULL AND lower(email) =
+               (SELECT lower(work_email) FROM person WHERE id = ?1)))",
         rusqlite::params![person, ctx.actor, ctx.now_ns as i64],
     )?;
     conn.execute(

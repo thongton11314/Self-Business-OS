@@ -92,6 +92,7 @@ export function ExpensesPage() {
     purchase: async (p) => ok(await api!.add_petty_cash_purchase(p)),
     topUp: async (t) => ok(await api!.top_up_petty_cash(t)),
     count: async (f, c) => ok(await api!.count_petty_cash(f, c)),
+    review: async (id) => ok(await api!.review_petty_cash_count(id)),
   };
 
   if (places.isLoading || mine.isLoading) return <p>Loading your expenses…</p>;

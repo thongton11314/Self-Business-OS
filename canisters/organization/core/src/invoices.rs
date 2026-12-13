@@ -1042,8 +1042,8 @@ pub enum CreditOutcome {
     WaitingOwner,
 }
 
-/// Credits or writes off part of a sent invoice, dated `date`. Up to $500 the
-/// accountant applies it; above, it goes to the owner (design doc limits;
+/// Credits or writes off part of a sent invoice, dated `date`. Up to $500 in
+/// total on the invoice the accountant applies it; above, it goes to the owner (design doc limits;
 /// decision 0016). The owner's own credits apply at once.
 pub fn credit_invoice(
     conn: &Connection,
@@ -1081,7 +1081,15 @@ pub fn credit_invoice(
     }
     ledger::period_of(date)?;
     let owner = access::allows(conn, ctx, cap::INVOICE_CREDIT_APPROVE, inv.legal_entity_id);
-    let over = amount_cents > CREDIT_LIMIT_CENTS && !owner;
+    // Credits on this invoice that didn't go through the owner add up, so a
+    // large credit can't be split into small ones (#191).
+    let unchecked: i64 = conn.query_row(
+        "SELECT COALESCE(SUM(amount_cents), 0) FROM invoice_credit
+         WHERE invoice_id = ?1 AND status = 'applied' AND decided_by = requested_by",
+        [id],
+        |r| r.get(0),
+    )?;
+    let over = unchecked + amount_cents > CREDIT_LIMIT_CENTS && !owner;
     conn.execute(
         "INSERT INTO invoice_credit (invoice_id, amount_cents, reason, status, requested_by, at_ns)
          VALUES (?1, ?2, ?3, 'waiting_owner', ?4, ?5)",
@@ -1675,6 +1683,20 @@ mod tests {
         )
         .is_err());
         assert!(credit_invoice(&s.conn, &ctx(ACCOUNTANT), id, 10, " ", "2026-11-15").is_err());
+    }
+
+    #[test]
+    fn small_credits_that_add_up_over_500_go_to_the_owner() {
+        let s = sample();
+        let id = sent(&s, 400_000);
+        let credit = |who, cents| {
+            credit_invoice(&s.conn, &ctx(who), id, cents, "split", "2026-11-15").unwrap()
+        };
+        assert_eq!(credit(ACCOUNTANT, 40_000), CreditOutcome::Applied);
+        // $400 already applied without the owner: $200 more is over $500 (#191).
+        assert_eq!(credit(ACCOUNTANT, 20_000), CreditOutcome::WaitingOwner);
+        assert_eq!(credit(ACCOUNTANT, 10_000), CreditOutcome::Applied);
+        assert_eq!(credit(ACCOUNTANT, 1), CreditOutcome::WaitingOwner);
     }
 
     #[test]
