@@ -20,6 +20,7 @@ import {
   SetupPage,
   IntegrationsPage,
   InvitationsPage,
+  RolesPage,
   JoinPage,
   InsightsPage,
   MePage,
@@ -98,6 +99,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
 // Admin sub-pages (reached from Admin; the canister decides who may use them).
 const integrationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/integrations", component: IntegrationsPage });
 const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/invitations", component: InvitationsPage });
+const rolesRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/roles", component: RolesPage });
 const businessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/business", component: BusinessSetupPage });
 const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/people", component: PeoplePage });
 const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: PayrollPage });
@@ -118,6 +120,7 @@ const routeTree = rootRoute.addChildren([
     ...screenRoutes,
     integrationsRoute,
     invitationsRoute,
+    rolesRoute,
     businessRoute,
     peopleRoute,
     payrollRoute,
