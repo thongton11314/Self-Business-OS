@@ -21,6 +21,7 @@ pub mod error;
 pub mod integrations;
 pub mod invitations;
 pub mod invite;
+pub mod invoices;
 pub mod ledger;
 pub mod limits;
 pub mod loans;

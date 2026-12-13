@@ -12,7 +12,9 @@ import { useAuth } from "./auth/auth";
 import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
 import { AdminPage } from "./pages/AdminPage";
 import { BankPage } from "./pages/BankPage";
+import { BillsPage } from "./pages/BillsPage";
 import { BooksPage } from "./pages/BooksPage";
+import { SharedInvoicePage } from "./pages/SharedInvoicePage";
 import { SalesPage } from "./pages/SalesPage";
 import { BusinessSetupPage } from "./pages/BusinessSetupPage";
 import { ReportsPage } from "./pages/ReportsPage";
@@ -36,6 +38,8 @@ const rootRoute = createRootRoute({ component: Outlet });
 
 const welcomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/welcome", component: WelcomePage });
 const joinRoute = createRoute({ getParentRoute: () => rootRoute, path: "/join", component: JoinPage });
+// A client opens their invoice from its private link, without signing in (#86).
+const invoiceLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: "/invoice", component: () => <SharedInvoicePage /> });
 
 function SignedIn() {
   const { state } = useAuth();
@@ -67,6 +71,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "me") return <MePage roles={roles} />;
       if (item.id === "time") return <TimePage />;
       if (item.id === "bank") return <BankPage />;
+      if (item.id === "bills") return <BillsPage />;
       if (item.id === "sales") return <SalesPage />;
       return <PlaceholderPage item={item} />;
     },
@@ -83,6 +88,7 @@ const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup",
 const routeTree = rootRoute.addChildren([
   welcomeRoute,
   joinRoute,
+  invoiceLinkRoute,
   appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute, businessRoute, peopleRoute, setupRoute]),
 ]);
 

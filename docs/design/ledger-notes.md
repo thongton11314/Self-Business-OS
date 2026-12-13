@@ -43,3 +43,7 @@ How `bos_core::period` reads the design doc's "Month-end close" and module 10. C
 | Approvals | Until Tasks (#104) ships, approvers approve or send back from the Journals tab. The amount is re-read through consensus (`journal_for_review`) before approving (0003 #13). |
 | General ledger | `general_ledger` returns posted lines newest first, 200 a page, by account and location; the trial balance links each account to its ledger lines. |
 | Who sees what | Buttons follow the roles at the current scope; the canister checks every call regardless. |
+
+## Subledger postings (#86)
+
+Invoices post at once through `ledger::post_subledger_journal` (needs `ledger.post`; sources `invoice`, `invoice_payment`, `invoice_credit`): the document carries its own controls, so there is no second approver. An owner-approved credit over $500 posts through `ledger::post_approved_journal`, crate-only, which skips the posting capability after the caller checked `invoice.credit_approve`. Both go through `insert_journal`, so closed months refuse them. See [invoices-notes.md](invoices-notes.md).
