@@ -33,6 +33,10 @@ pub enum Access {
     LinkHolder,
     /// Only this organization's files canister (inter-canister calls; #79).
     FilesCanister,
+    /// Like `Guarded`, but the cost filter also lets through someone whose access
+    /// starts later: a new hire doing onboarding before day one (#77). The core
+    /// still checks who may do what.
+    NewHire,
 }
 
 /// Every public method and its protection. Must match the Candid file.
@@ -64,8 +68,17 @@ pub const METHODS: &[(&str, Access)] = &[
     ("get_person", Access::Guarded),
     ("save_person", Access::Guarded),
     ("save_job", Access::Guarded),
-    ("my_profile", Access::Guarded),
-    ("update_my_profile", Access::Guarded),
+    ("my_profile", Access::NewHire),
+    ("update_my_profile", Access::NewHire),
+    ("request_hire", Access::Guarded),
+    ("hire_requests", Access::Guarded),
+    ("approve_hire", Access::Guarded),
+    ("reject_hire", Access::Guarded),
+    ("move_hire_start", Access::Guarded),
+    ("record_last_day", Access::Guarded),
+    ("hr_checklists", Access::Guarded),
+    ("set_hr_task", Access::NewHire),
+    ("my_onboarding", Access::NewHire),
     ("my_time", Access::Guarded),
     ("clock_in", Access::Guarded),
     ("tag_time", Access::Guarded),
@@ -371,7 +384,10 @@ pub fn update<R>(
     node: Option<i64>,
     f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
 ) -> ApiResult<R> {
-    debug_assert_eq!(access_of(method), Some(Access::Guarded), "{method}");
+    debug_assert!(
+        matches!(access_of(method), Some(Access::Guarded | Access::NewHire)),
+        "{method}"
+    );
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
     refuse_if_frozen(method)?;
@@ -388,7 +404,10 @@ pub fn update<R>(
 /// A guarded read. Queries can't store anything, so denied reads are refused but
 /// not audited; reads that must be logged (contact details, salaries) are updates.
 pub fn query<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {
-    debug_assert_eq!(access_of(method), Some(Access::Guarded), "{method}");
+    debug_assert!(
+        matches!(access_of(method), Some(Access::Guarded | Access::NewHire)),
+        "{method}"
+    );
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
     db::with_conn(|c| f(c, &ctx).map_err(Into::into))
@@ -542,6 +561,13 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         }
         // Called by the files canister, never by a person.
         Some(Access::FilesCanister) => false,
+        Some(Access::NewHire) => {
+            caller != access::ANONYMOUS
+                && db::with_conn(|c| {
+                    bos_core::hiring::has_current_or_future_grant(c, caller, now_ns)
+                        .unwrap_or(false)
+                })
+        }
         Some(Access::SignedIn | Access::Guarded) => {
             caller != access::ANONYMOUS
                 && db::with_conn(|c| {

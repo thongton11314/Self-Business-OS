@@ -29,6 +29,7 @@ pub mod email;
 pub mod error;
 pub mod feeds;
 pub mod files;
+pub mod hiring;
 pub mod home;
 pub mod insights;
 pub mod integrations;

@@ -584,6 +584,8 @@ type RedeemRow = (
     Option<String>,
     Option<String>,
     Option<i64>,
+    Option<i64>,
+    Option<i64>,
 );
 
 /// Accepts an invite: the caller gets the grant it describes. Every message is
@@ -607,7 +609,7 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
     let row: Option<RedeemRow> = conn
         .query_row(
             "SELECT id, role, node_id, mode, grant_valid_to_ns, status, expires_at_ns,
-                    created_by, approved_by, redeemed_by, grant_id
+                    created_by, approved_by, redeemed_by, grant_id, grant_valid_from_ns, person_id
              FROM staff_invite WHERE code_sha256 = ?1",
             [hash(code).as_slice()],
             |r| {
@@ -623,6 +625,8 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
                     r.get(8)?,
                     r.get(9)?,
                     r.get(10)?,
+                    r.get(11)?,
+                    r.get(12)?,
                 ))
             },
         )
@@ -639,6 +643,8 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
         approved_by,
         redeemed_by,
         grant_id,
+        valid_from,
+        hire_person,
     )) = row
     else {
         return Err(not_valid());
@@ -705,7 +711,10 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
                 role,
                 node_id,
                 mode,
-                valid_from_ns: None,
+                // A hire's access starts on the start date (#77).
+                valid_from_ns: valid_from
+                    .map(|t: i64| t as u64)
+                    .filter(|t| *t > ctx.now_ns),
                 valid_to_ns: valid_to.map(|t| t as u64),
             };
             let gid = access::grant(conn, &giver_ctx, &input).map_err(|e| match e {
@@ -727,6 +736,21 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
             (gid, from as u64)
         }
     };
+    // A hire's invite links the person who accepts to their directory record,
+    // unless that sign-in already belongs to someone else.
+    if let Some(person) = hire_person {
+        let taken: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM person WHERE principal = ?1 AND id <> ?2)",
+            (&ctx.actor, person),
+            |r| r.get(0),
+        )?;
+        if !taken {
+            conn.execute(
+                "UPDATE person SET principal = ?2 WHERE id = ?1 AND (principal IS NULL OR principal = '')",
+                (person, &ctx.actor),
+            )?;
+        }
+    }
     conn.execute(
         "UPDATE staff_invite SET status = 'redeemed', redeemed_by = ?2, redeemed_at_ns = ?3, grant_id = ?4
          WHERE id = ?1",

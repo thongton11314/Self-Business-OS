@@ -1,6 +1,7 @@
 // Signed-in frame: loads access, enforces the session length for the person's
 // roles, keeps the scope, and renders the role-shaped menus.
 import { Outlet, useNavigate } from "@tanstack/react-router";
+import { OnboardingGate } from "../people/Hiring";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { RoleKey } from "../bindings/organization/organization";
 import { useAuth } from "../auth/auth";
@@ -70,7 +71,7 @@ export function Shell() {
 
   if (me.isPending) return <Centered>Loading…</Centered>;
   if (me.isError) return <Centered>Couldn't load your access. {me.error.message}</Centered>;
-  if (grants.length === 0) return <NoAccessPage />;
+  if (grants.length === 0) return <OnboardingGate fallback={<NoAccessPage />} />;
   // Roles depend on the scope, so wait for the places before choosing menus or a landing page.
   if (nodes.isPending) return <Centered>Loading…</Centered>;
   if (nodes.isError) return <Centered>Couldn't load your places. {nodes.error.message}</Centered>;

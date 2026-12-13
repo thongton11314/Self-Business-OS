@@ -21,6 +21,7 @@ pub mod db;
 pub mod digest_api;
 pub mod files_api;
 pub mod guard;
+pub mod hiring_api;
 pub mod home_api;
 pub mod insights_api;
 pub mod invoices_api;
@@ -3057,6 +3058,100 @@ fn set_assistant_settings(settings: AssistantSettings) -> ApiResult<()> {
     })
 }
 
+// ---------------------------------------------------------------- hiring (#77)
+
+/// Opens a hire request at a location (managers) or company (HR). The pay is
+/// compared with the job title's range and not stored.
+#[ic_cdk::update]
+fn request_hire(req: hiring_api::HireRequestInput) -> ApiResult<u64> {
+    let input = req.to_core()?;
+    let id = guard::update("request_hire", None, |c, ctx| {
+        bos_core::hiring::request_hire(c, ctx, &input)
+    })?;
+    Ok(id as u64)
+}
+
+/// A company's hire requests the caller can see, newest first.
+#[ic_cdk::query]
+fn hire_requests(company_id: u64) -> ApiResult<Vec<hiring_api::HireRequestView>> {
+    let company = id(company_id)?;
+    guard::query("hire_requests", |c, ctx| {
+        Ok(bos_core::hiring::list(c, ctx, company)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Approves a hire: HR within the title's pay range, the owner otherwise. Adds
+/// the person, issues the invite (access from the start date) and the
+/// onboarding checklist. The code and link are shown this once.
+#[ic_cdk::update]
+async fn approve_hire(hire_id: u64, app_origin: String) -> ApiResult<hiring_api::HireApproved> {
+    let hire = id(hire_id)?;
+    let random = random_code().await?;
+    let out = guard::update("approve_hire", None, |c, ctx| {
+        bos_core::hiring::approve(c, ctx, hire, &app_origin, random)
+    })?;
+    mailer::kick();
+    Ok(out.into())
+}
+
+/// Turns a hire request down, with a note for the requester.
+#[ic_cdk::update]
+fn reject_hire(hire_id: u64, note: String) -> ApiResult<()> {
+    let hire = id(hire_id)?;
+    guard::update("reject_hire", None, |c, ctx| {
+        bos_core::hiring::reject(c, ctx, hire, &note)
+    })
+}
+
+/// Moves an approved hire's start date before it arrives; access moves with it.
+#[ic_cdk::update]
+fn move_hire_start(hire_id: u64, start_date: String) -> ApiResult<u64> {
+    let hire = id(hire_id)?;
+    guard::update("move_hire_start", None, |c, ctx| {
+        bos_core::hiring::move_start(c, ctx, hire, &start_date)
+    })
+}
+
+/// Records someone's last day: every grant ends at local midnight after it,
+/// their jobs end and the offboarding checklist opens. Records stay.
+#[ic_cdk::update]
+fn record_last_day(req: hiring_api::LastDayRequest) -> ApiResult<u64> {
+    let person = id(req.person_id)?;
+    guard::update("record_last_day", None, |c, ctx| {
+        bos_core::hiring::record_last_day(c, ctx, person, &req.last_day, &req.reason)
+    })
+}
+
+/// A person's onboarding and offboarding checklists and last day.
+#[ic_cdk::query]
+fn hr_checklists(person_id: u64) -> ApiResult<hiring_api::HrChecklists> {
+    let person = id(person_id)?;
+    guard::query("hr_checklists", |c, ctx| {
+        Ok(bos_core::hiring::checklists(c, ctx, person)?.into())
+    })
+}
+
+/// Ticks or unticks a checklist item: HR and managers any item at the person's
+/// places; a new hire their own items, even before their start date.
+#[ic_cdk::update]
+fn set_hr_task(task_id: u64, done: bool) -> ApiResult<()> {
+    let task = id(task_id)?;
+    guard::update("set_hr_task", None, |c, ctx| {
+        bos_core::hiring::set_task(c, ctx, task, done)
+    })
+}
+
+/// A new hire's start, place and onboarding items; none for everyone else.
+#[ic_cdk::query]
+fn my_onboarding() -> ApiResult<Option<hiring_api::MyOnboardingView>> {
+    guard::query("my_onboarding", |c, ctx| {
+        Ok(bos_core::hiring::my_onboarding(c, ctx)?.map(Into::into))
+    })
+}
+
 ic_cdk::export_candid!();
 
 #[cfg(test)]
@@ -3145,7 +3240,7 @@ mod tests {
                     body.contains(&format!("guard::link_holder(\"{name}\""))
                         || body.contains(&format!("guard::link_holder_update(\"{name}\""))
                 }
-                Some(guard::Access::Guarded) => {
+                Some(guard::Access::Guarded | guard::Access::NewHire) => {
                     body.contains(&format!("guard::update(\"{name}\""))
                         || body.contains(&format!("guard::query(\"{name}\""))
                 }
