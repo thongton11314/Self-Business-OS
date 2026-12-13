@@ -73,6 +73,7 @@ The "Issue triage" check labels incomplete issues `needs-triage` and comments wi
 ## Opening a PR
 
 - One issue per PR. Branch from `main`. The PR template's sections are all required.
+- **Migration numbers:** a new file in `canisters/organization/core/src/migrations/` takes the next free number on `main`, with no gaps. Several threads add migrations at once: whoever merges second renumbers (merge `main`, rename the file, update `MIGRATIONS`, regenerate the `.did`). The Metadata check fails a clash or a gap and names the next free number.
 - **Before pushing, run the Metadata check yourself** with the title, body and labels you will use: `scripts/check-pr-metadata.sh --title "feat(books): ..." --body-file /tmp/pr.md --labels "type: feature"`. It runs the same rules as CI against `git diff origin/main...HEAD` and prints the fix for each miss. After opening, `scripts/check-pr-metadata.sh --pr <n>` gives CI's answer for the live PR.
 - **Add the `type:` label in the very next call after creating the PR.** The create-PR API can't set labels; the check waits up to 60 s for it, then fails. (Until #130, 16 of 19 Metadata failures were this race.)
 - First line of the body: `Closes #<issue>` (or `Refs #<issue>` when it doesn't finish the issue).

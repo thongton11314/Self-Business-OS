@@ -18,6 +18,7 @@ pub mod catalogs;
 pub mod chart;
 pub mod claims;
 pub mod customers;
+pub mod dashboards;
 pub mod email;
 pub mod error;
 pub mod files;
@@ -43,6 +44,7 @@ pub mod setup;
 pub mod shares;
 pub mod square;
 pub mod sync;
+pub mod tasks;
 pub mod time;
 pub mod timesheet;
 

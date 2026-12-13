@@ -1,0 +1,61 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { vi } from "vitest";
+import { TaskKindKey, type TaskView } from "../bindings/organization/organization";
+import { AddReminder, dueLabel, TaskList } from "./TasksPage";
+
+function withRouter(ui: ReactNode) {
+  const root = createRootRoute({ component: Outlet });
+  const page = createRoute({ getParentRoute: () => root, path: "/", component: () => <>{ui}</> });
+  const router = createRouter({ routeTree: root.addChildren([page]), history: createMemoryHistory({ initialEntries: ["/"] }) });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+const claim: TaskView = {
+  key: "claim:4",
+  kind: TaskKindKey.Claim,
+  id: 4n,
+  title: "Expense claim from Ann: $30.00 at Corner Cafe",
+  since_ns: 1n,
+  due_date: "2026-12-15",
+  late: true,
+};
+const reminder: TaskView = { key: "task:2", kind: TaskKindKey.Reminder, id: 2n, title: "Order napkins", since_ns: 2n, due_date: "2026-12-20", late: false };
+
+test("due dates read as a day", () => {
+  expect(dueLabel("2026-12-15")).toBe("Due Tue, Dec 15");
+});
+
+test("approvals link to where they are decided and reminders can be finished", async () => {
+  const finish_task = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  withRouter(<TaskList api={{ finish_task } as never} tasks={[claim, reminder]} />);
+  const row = await screen.findByRole("listitem", { name: claim.title });
+  expect(row).toHaveTextContent("Late · Due Tue, Dec 15");
+  expect(screen.getByRole("link", { name: claim.title })).toHaveAttribute("href", "/expenses");
+  expect(screen.getByText("2 open · 1 late")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Done" })).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  await waitFor(() => expect(finish_task).toHaveBeenCalledWith(2n));
+});
+
+test("an empty inbox says so", async () => {
+  withRouter(<TaskList api={{} as never} tasks={[]} />);
+  expect(await screen.findByText(/Nothing waits for you/)).toBeInTheDocument();
+});
+
+test("a reminder is added with an optional due date", async () => {
+  const add_reminder = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: 9n }));
+  withRouter(<AddReminder api={{ add_reminder } as never} />);
+  const add = await screen.findByRole("button", { name: "Add reminder" });
+  expect(add).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("What"), { target: { value: "Call the landlord" } });
+  fireEvent.click(add);
+  await waitFor(() => expect(add_reminder).toHaveBeenCalledWith({ title: "Call the landlord", due_date: undefined }));
+});

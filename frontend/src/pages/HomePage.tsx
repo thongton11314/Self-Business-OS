@@ -44,7 +44,12 @@ export function HomePage() {
   const home = useQuery({ queryKey: ["home", principal], enabled: !!api, queryFn: async () => ok(await api!.home()), retry: false });
   return (
     <section className="max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold">Home</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Home</h1>
+        <Link to="/dashboards" className="text-sm underline">
+          Dashboards
+        </Link>
+      </div>
       {manages && setup.data && <SetupCard steps={setup.data} />}
       {home.isLoading && <p className="text-slate-500">Loading…</p>}
       {home.isError && <p className="text-slate-500">Home couldn't load. Try again in a moment.</p>}
