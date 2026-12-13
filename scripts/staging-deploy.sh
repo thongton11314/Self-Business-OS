@@ -37,8 +37,9 @@ git archive --format=tar HEAD | docker run --rm -i \
     echo "Deploying as $(icp identity principal)"
 
     scripts/staging-budget-guard.sh
+    scripts/table-counts.sh staging > /tmp/tables-before
     icp deploy -e staging
-    scripts/smoke-test.sh staging
+    scripts/smoke-test.sh staging --before /tmp/tables-before
 
     for ref in .icp/cache/artifacts/.refs/*; do
       cp ".icp/cache/artifacts/.modules/$(cat "$ref").wasm" "/out/$(basename "$ref").wasm"

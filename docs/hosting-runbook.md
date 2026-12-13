@@ -216,6 +216,8 @@ The organization canister also answers two health queries (#42). Both return agg
   - denied calls in the last 24 hours.
 - `invariants` (controllers only, also while frozen) returns whether the books balance, the companies that don't, every table's row count and the schema version. The smoke test compares it before and after a deploy.
 
+The deploy scripts call `scripts/table-counts.sh` before upgrading (production: once frozen, so no write lands in between) and pass the counts to `scripts/smoke-test.sh --before FILE`. The smoke test fails if any company's books don't balance or if any table has fewer rows than before; in production that stops the deploy, keeps the app frozen and offers the rollback. The row comparison is skipped when the old release didn't answer `invariants`, and the whole invariants check is skipped (with a note) after a rollback to a release from before it. CI tests how the smoke test reads the reply (`scripts/test-invariants.sh`) and the deploy and rollback paths against the fake icp (`scripts/test-production-scripts.sh`).
+
 ```bash
 icp canister call organization metrics '()' -e production --identity owner
 icp canister call organization invariants '()' -e production --identity owner

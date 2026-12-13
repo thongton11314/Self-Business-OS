@@ -37,7 +37,7 @@ cd "$(dirname "$0")/.." && mkdir -p artifacts && cp "$FAKE_RELEASE_SUMS" artifac
 EOF
   chmod +x "$work/bin/"* "$work/repo/scripts/reproducible-build.sh"
   export PATH="$work/bin:$PATH" FAKE_ICP="$work/icp" BOS_STATE_DIR="$work/state" HOME="$work"
-  unset FAKE_WRONG_HASH FAKE_DEPLOY_FAIL FAKE_STOP_FAIL KEEP_FROZEN FAKE_NOT_ON_MAIN FAKE_E2E_BUILD FAKE_E2E_DEPLOY VITE_E2E
+  unset FAKE_NO_INVARIANTS FAKE_UNBALANCED FAKE_WRONG_HASH FAKE_DEPLOY_FAIL FAKE_STOP_FAIL KEEP_FROZEN FAKE_NOT_ON_MAIN FAKE_E2E_BUILD FAKE_E2E_DEPLOY VITE_E2E
 }
 
 sums() { # version -> SHA256SUMS file for that release
@@ -169,6 +169,21 @@ export KEEP_FROZEN=1
 deploy v1.1.0
 check "KEEP_FROZEN=1 leaves the app frozen" bash -c "[[ '$(frozen)' == true ]]"
 unset KEEP_FROZEN
+
+# --- Invariants: books that don't balance stop the deploy (#42) ---------
+freeze_off() { echo false >"$work/icp/organization/frozen"; }
+freeze_off
+export FAKE_UNBALANCED=1
+code=0; deploy v1.2.0 "no" || code=$?
+unset FAKE_UNBALANCED
+check "books that don't balance after the upgrade stop the deploy, still frozen" \
+  bash -c "[[ $code -ne 0 && '$(frozen)' == true ]] && grep -q 'do not balance' $work/out"
+check "the table sizes from before were saved for the smoke test" test -s "$work/repo/.release/tables-before"
+export FAKE_NO_INVARIANTS=1
+rollback v1.2.0
+unset FAKE_NO_INVARIANTS
+check "rolling back to a release without invariants still passes the smoke test" \
+  bash -c "[[ '$(frozen)' == false ]] && grep -q 'no invariants in this release' $work/out"
 
 # --- Weekly backup and restore drill (#34) -------------------------------
 setup
