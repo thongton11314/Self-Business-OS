@@ -22,6 +22,7 @@ Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0
 | Frontend lint, coverage, bundle size | ESLint, Prettier, coverage | | | Missing: #52 |
 | End-to-end browser tests, accessibility | Playwright, axe | | | Missing: #51, with the first sign-in screen |
 | Staging smoke test | `scripts/smoke-test.sh` | after each staging deploy | Deploy staging | Ready: `health` on every backend canister |
+| Cycle costs | PocketIC cycle balance | `tests/integration/tests/cycles.rs`: backend canisters burn nothing while idle (catches runaway timers, #151); each upgrade under its budget (organization 30B, measured ~14B) | Rust job | Ready (#155). Numbers and incidents in [hosting-incidents.md](hosting-incidents.md) |
 | Security | cargo-deny, npm audit, shellcheck | | Security job | Ready |
 | Reproducible build | pinned Docker image | `scripts/reproducible-build.sh` | Reproducible build job | Runs, but not a required check yet (#43). Image cached between runs, skipped on docs-only changes ([CI minutes](#ci-minutes)) |
 

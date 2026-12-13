@@ -81,7 +81,7 @@ The "Issue triage" check labels incomplete issues `needs-triage` and comments wi
 - The `Metadata` check fails without the linked issue, a type label or the risk section. Its rules live in `scripts/check-pr-metadata.sh`; CI runs the base branch's copy, so a PR that changes the rules is checked by the old ones.
 - Changes under `.github/`, `build/`, `scripts/`, `icp.yaml`, `deny.toml` request the owner's review (CODEOWNERS); wait for it. Exception ([0020](docs/decisions/0020-integrations-and-test-merges.md)): a PR that changes CI only to add tests or checks may merge once checks pass, unless it adds secret access, a deployment environment or broader token permissions. Deploy, release, hosting and security config always wait.
 - Outside-service keys the app uses (Square, banks, email, Claude, maps) never go in chat, issues or GitHub secrets; the owner pastes them into the app ([docs/integrations.md](docs/integrations.md)).
-- Squash merge only. Claude reviews and merges to `main` once CI and `Metadata` pass; merge deploys to staging.
+- Squash merge only. Claude reviews and merges to `main` once CI and `Metadata` pass; staging deploys the newest `main` at most once an hour ([0024](docs/decisions/0024-staging-deploys-at-most-hourly.md)), or at once from the Deploy staging button.
 
 ## Working with GitHub Copilot
 
