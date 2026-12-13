@@ -133,6 +133,24 @@ fn text(v: &Option<String>, max: usize, what: &str) -> CoreResult<Option<String>
     }
 }
 
+/// A tagged client must belong to the entry's company (#204).
+fn check_client(conn: &Connection, job_id: i64, t: &Tag) -> CoreResult<()> {
+    let Some(c) = t.client_id else {
+        return Ok(());
+    };
+    let ok: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM client c JOIN job j ON j.company_id = c.legal_entity_id
+                        WHERE c.id = ?1 AND j.id = ?2)",
+        (c, job_id),
+        |r| r.get(0),
+    )?;
+    if ok {
+        Ok(())
+    } else {
+        Err(CoreError::NotFound("client".into()))
+    }
+}
+
 fn clean_tag(t: &Tag) -> CoreResult<Tag> {
     if t.client_id.is_some_and(|c| c <= 0) {
         return Err(CoreError::NotFound("client".into()));
@@ -426,6 +444,7 @@ pub fn tag(conn: &Connection, ctx: &Ctx, t: &Tag) -> CoreResult<()> {
     let before = open_of(conn, person, ctx.now_ns)?
         .ok_or_else(|| CoreError::Invalid("you are not clocked in".into()))?;
     let t = clean_tag(t)?;
+    check_client(conn, before.job_id, &t)?;
     conn.execute(
         "UPDATE time_entry SET client_id = ?1, project = ?2, updated_by = ?3, updated_at_ns = ?4
          WHERE id = ?5",
@@ -447,6 +466,7 @@ pub fn clock_out(conn: &Connection, ctx: &Ctx, c: &ClockOut) -> CoreResult<()> {
     let before = open_of(conn, person, ctx.now_ns)?
         .ok_or_else(|| CoreError::Invalid("you are not clocked in".into()))?;
     let t = clean_tag(&c.tag)?;
+    check_client(conn, before.job_id, &t)?;
     let tag = if t.client_id.is_none() && t.project.is_none() {
         Tag {
             client_id: before.client_id,

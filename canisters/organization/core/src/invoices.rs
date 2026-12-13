@@ -909,13 +909,13 @@ pub fn record_payment(
         Some(a) => {
             let ok: bool = conn.query_row(
                 "SELECT EXISTS(SELECT 1 FROM account WHERE id = ?1 AND legal_entity_id = ?2
-                   AND account_type = 'asset' AND status = 'active')",
-                (a, inv.legal_entity_id),
+                   AND account_type = 'asset' AND status = 'active' AND code != ?3)",
+                (a, inv.legal_entity_id, AR),
                 |r| r.get(0),
             )?;
             if !ok {
                 return Err(CoreError::Invalid(
-                    "pick an active asset account of this company".into(),
+                    "pick a bank or cash account of this company, not receivables".into(),
                 ));
             }
             a
@@ -1758,6 +1758,9 @@ mod tests {
     fn partial_payments_then_paid() {
         let s = sample();
         let id = sent(&s, 100_000);
+        // Not into receivables itself, which would mark it paid with no money (#204).
+        let ar = account_by_code(&s.conn, s.company_a, AR).unwrap();
+        assert!(record_payment(&s.conn, &ctx(ACCOUNTANT), id, "2026-11-10", 1, Some(ar)).is_err());
         record_payment(&s.conn, &ctx(ACCOUNTANT), id, "2026-11-10", 40_000, None).unwrap();
         assert_eq!(
             get_invoice(&s.conn, &ctx(ACCOUNTANT), id).unwrap().status,

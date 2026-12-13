@@ -27,3 +27,5 @@ Invoices are for the occasional business customer ([0014](../decisions/0014-b2c-
 ## Hourly invoices from approved time
 
 "From approved time" (`draft_from_time`) starts a draft for an hourly or mix client from `timesheet::approved_entries`: time tagged to the client, in weeks whose timesheet is approved, not yet billed, between two local dates. One line per person, project and rate; the rate is the job title's bill rate, else the client's hourly rate (no rate at all is refused). Hours are thousandths, rounded half up from minutes. The time is marked billed on the draft in the same transaction (`timesheet::mark_billed`), so it can't be invoiced twice; voiding the draft frees it (`unmark_billed`). Editing the draft's lines doesn't free the time.
+
+Payments are deposited to a bank or cash account, never to receivables itself (#204), and a time tag or expense claim takes only a client of its own company.

@@ -179,6 +179,8 @@ pub struct BackupsView {
     /// The owner's age public key exports are encrypted to.
     pub recipient: Option<String>,
     pub recipient_set_at_ns: Option<u64>,
+    /// Exports use the key from this time (24 hours after a change, #194).
+    pub recipient_active_from_ns: Option<u64>,
     pub runs: Vec<ExportRunView>,
 }
 
@@ -186,6 +188,7 @@ impl From<bos_core::backup::Status> for BackupsView {
     fn from(s: bos_core::backup::Status) -> Self {
         Self {
             recipient_set_at_ns: s.recipient.as_ref().map(|r| r.at_ns),
+            recipient_active_from_ns: s.recipient.as_ref().map(|r| r.active_from_ns),
             recipient: s.recipient.map(|r| r.recipient),
             runs: s.runs.into_iter().map(Into::into).collect(),
         }
