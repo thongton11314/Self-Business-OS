@@ -277,7 +277,11 @@ fn net_of(rows: &[Row], pred: impl Fn(&Row) -> bool) -> i64 {
     rows.iter().filter(|r| pred(r)).map(|r| r.net).sum()
 }
 
-pub(crate) fn first_period_of_fiscal_year(conn: &Connection, entity: i64, to: u32) -> CoreResult<u32> {
+pub(crate) fn first_period_of_fiscal_year(
+    conn: &Connection,
+    entity: i64,
+    to: u32,
+) -> CoreResult<u32> {
     let start: u32 = conn
         .query_row(
             "SELECT fiscal_year_start_month FROM legal_entity WHERE node_id = ?1",

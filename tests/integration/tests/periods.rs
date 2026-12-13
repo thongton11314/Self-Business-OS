@@ -344,8 +344,7 @@ fn the_sign_off_freezes_a_version_the_cpa_downloads_until_their_grant_ends() {
     assert_eq!((list[0].period, list[0].version_no), (NOV, 1));
     assert_eq!(list[0].signed_off_by, controller_role().to_text());
     let v: ReportVersionView =
-        call_query::<ApiResult<_>>(&b.pic, b.id, cpa, "get_report_version", (list[0].id,))
-            .unwrap();
+        call_query::<ApiResult<_>>(&b.pic, b.id, cpa, "get_report_version", (list[0].id,)).unwrap();
     assert!(v
         .totals
         .iter()

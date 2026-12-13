@@ -1611,10 +1611,12 @@ fn get_report_version(version_id: u64) -> ApiResult<ReportVersionView> {
 fn sales_tax_report(legal_entity_id: u64, period: u32) -> ApiResult<Vec<SalesTaxRow>> {
     let entity = id(legal_entity_id)?;
     guard::query("sales_tax_report", |c, ctx| {
-        Ok(bos_core::report_versions::sales_tax(c, ctx, entity, period)?
-            .into_iter()
-            .map(Into::into)
-            .collect())
+        Ok(
+            bos_core::report_versions::sales_tax(c, ctx, entity, period)?
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+        )
     })
 }
 

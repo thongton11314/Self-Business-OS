@@ -34,7 +34,12 @@ pub enum Sheet {
 }
 
 impl Sheet {
-    pub const ALL: [Sheet; 4] = [Sheet::Pnl, Sheet::PnlYtd, Sheet::BalanceSheet, Sheet::CashFlow];
+    pub const ALL: [Sheet; 4] = [
+        Sheet::Pnl,
+        Sheet::PnlYtd,
+        Sheet::BalanceSheet,
+        Sheet::CashFlow,
+    ];
     pub fn key(self) -> &'static str {
         match self {
             Sheet::Pnl => "pnl",
@@ -140,10 +145,10 @@ pub struct Version {
 // ---- sales tax ----
 
 const STATES: &[&str] = &[
-    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN",
-    "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH",
-    "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT",
-    "VT", "VA", "WA", "WV", "WI", "WY", "PR", "GU", "VI", "AS", "MP",
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA",
+    "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM",
+    "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA",
+    "WV", "WI", "WY", "PR", "GU", "VI", "AS", "MP",
 ];
 
 /// The state in a typed US address: the last two-letter state code, so
@@ -185,15 +190,20 @@ fn tax_rows(conn: &Connection, entity: i64, p: u32) -> CoreResult<Vec<TaxRow>> {
         .collect::<Result<_, _>>()?;
     rows.retain(|r| r.sales_cents != 0 || r.tax_cents != 0);
     rows.sort_by(|a, b| {
-        (a.state.is_empty(), &a.state, a.unit_name.to_lowercase())
-            .cmp(&(b.state.is_empty(), &b.state, b.unit_name.to_lowercase()))
+        (a.state.is_empty(), &a.state, a.unit_name.to_lowercase()).cmp(&(
+            b.state.is_empty(),
+            &b.state,
+            b.unit_name.to_lowercase(),
+        ))
     });
     Ok(rows)
 }
 
 fn read_company(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<()> {
     let kind: Option<String> = conn
-        .query_row("SELECT kind FROM node WHERE id = ?1", [entity], |r| r.get(0))
+        .query_row("SELECT kind FROM node WHERE id = ?1", [entity], |r| {
+            r.get(0)
+        })
         .optional()?;
     if kind.as_deref() != Some("legal_entity") {
         return Err(CoreError::NotFound(format!("company {entity}")));
@@ -250,7 +260,12 @@ fn digest(
         ));
     }
     for t in totals {
-        h.update(format!("T|{}|{}|{}\n", t.sheet.key(), t.name, t.amount_cents));
+        h.update(format!(
+            "T|{}|{}|{}\n",
+            t.sheet.key(),
+            t.name,
+            t.amount_cents
+        ));
     }
     for t in tax {
         h.update(format!(
@@ -341,7 +356,12 @@ pub(crate) fn freeze(conn: &Connection, ctx: &Ctx, entity: i64, p: u32) -> CoreR
              VALUES (?1, ?2, ?3, ?4)",
         )?;
         for t in &totals {
-            ins.execute(rusqlite::params![id, t.sheet.key(), &t.name, t.amount_cents])?;
+            ins.execute(rusqlite::params![
+                id,
+                t.sheet.key(),
+                &t.name,
+                t.amount_cents
+            ])?;
         }
         let mut ins = conn.prepare_cached(
             "INSERT INTO report_version_tax (version_id, position, state, unit_id, unit_name, sales_cents, tax_cents)
@@ -587,7 +607,11 @@ fn tables(v: &Version) -> Vec<Table> {
             .filter(|t| t.state == s)
             .fold((0, 0), |(a, b), t| (a + t.sales_cents, b + t.tax_cents));
         rows.push(vec![
-            Cell::Text(if s.is_empty() { "No state".into() } else { s.into() }),
+            Cell::Text(if s.is_empty() {
+                "No state".into()
+            } else {
+                s.into()
+            }),
             Cell::Text("State total".into()),
             Cell::Money(sales),
             Cell::Money(tax),
@@ -852,7 +876,10 @@ mod tests {
         let again = get(&s.conn, &ctx(CPA), v1.summary.id).unwrap();
         assert_eq!(ni(&again), 50_000, "the signed-off numbers stay");
         assert!(again.summary.superseded);
-        assert_eq!((&again.lines, &again.totals, &again.tax), (&v1.lines, &v1.totals, &v1.tax));
+        assert_eq!(
+            (&again.lines, &again.totals, &again.tax),
+            (&v1.lines, &v1.totals, &v1.tax)
+        );
         // The package only adds "(superseded)" to its heading.
         assert_eq!(package_bytes(&again, Format::Pdf).len(), pdf1.len() + 15);
         let list = super::list(&s.conn, &ctx(CPA), s.company_a).unwrap();
@@ -919,7 +946,14 @@ mod tests {
             Err(CoreError::Denied(_))
         ));
         // A second CPA with a current grant still can.
-        give(&s.conn, ADMIN, "cpa-two", Role::Cpa, s.company_a, Mode::Oversee);
+        give(
+            &s.conn,
+            ADMIN,
+            "cpa-two",
+            Role::Cpa,
+            s.company_a,
+            Mode::Oversee,
+        );
         assert!(package(&s.conn, &ctx("cpa-two"), id, Format::Pdf, 0).is_ok());
     }
 }

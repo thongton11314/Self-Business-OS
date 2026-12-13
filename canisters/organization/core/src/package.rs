@@ -166,7 +166,10 @@ pub fn xlsx(tables: &[Table]) -> Vec<u8> {
         rels.push_str(&format!(
             "<Relationship Id=\"rId{n}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{n}.xml\"/>"
         ));
-        parts.push((format!("xl/worksheets/sheet{n}.xml"), sheet_xml(t).into_bytes()));
+        parts.push((
+            format!("xl/worksheets/sheet{n}.xml"),
+            sheet_xml(t).into_bytes(),
+        ));
     }
     let styles_id = tables.len() + 1;
     rels.push_str(&format!(
@@ -377,7 +380,11 @@ pub fn pdf(heading: &[String], tables: &[Table]) -> Vec<u8> {
         // First column (code or state) narrow, second wide, the rest amounts.
         let usable = PAGE_W - 2.0 * MARGIN;
         let rest = cols.saturating_sub(2) as f32;
-        let money_w = if rest > 0.0 { (usable * 0.45) / rest } else { 0.0 };
+        let money_w = if rest > 0.0 {
+            (usable * 0.45) / rest
+        } else {
+            0.0
+        };
         let first_w = usable * 0.15;
         let second_w = usable - first_w - money_w * rest;
         let x_of = |c: usize| -> (f32, bool) {
@@ -466,7 +473,12 @@ pub fn pdf(heading: &[String], tables: &[Table]) -> Vec<u8> {
             let mut s = String::new();
             for (y, op) in ops {
                 match op {
-                    Op::Text { x, bold, size, s: t } => s.push_str(&format!(
+                    Op::Text {
+                        x,
+                        bold,
+                        size,
+                        s: t,
+                    } => s.push_str(&format!(
                         "BT /{} {size} Tf {x:.1} {y:.1} Td ({}) Tj ET\n",
                         if *bold { "F2" } else { "F1" },
                         pdf_text(t)
@@ -511,10 +523,7 @@ pub fn pdf(heading: &[String], tables: &[Table]) -> Vec<u8> {
 /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {} 0 R >>",
             6 + 2 * i
         ));
-        objects.push(format!(
-            "<< /Length {} >>\nstream\n{s}endstream",
-            s.len()
-        ));
+        objects.push(format!("<< /Length {} >>\nstream\n{s}endstream", s.len()));
     }
     let mut out = b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".to_vec();
     let mut offsets = Vec::new();
@@ -620,7 +629,12 @@ mod tests {
         assert_eq!(&b[at..at + 4], b"xref");
         // Every object offset points at its "N 0 obj".
         let xref = &text[at..];
-        for (n, line) in xref.lines().skip(3).take_while(|l| l.ends_with(" n ")).enumerate() {
+        for (n, line) in xref
+            .lines()
+            .skip(3)
+            .take_while(|l| l.ends_with(" n "))
+            .enumerate()
+        {
             let off: usize = line[..10].parse().unwrap();
             assert!(text[off..].starts_with(&format!("{} 0 obj", n + 1)));
         }
