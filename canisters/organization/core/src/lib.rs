@@ -33,6 +33,7 @@ pub mod ledger;
 pub mod limits;
 pub mod loans;
 pub mod localtime;
+pub mod locations_map;
 pub mod loyalty;
 pub mod migrate;
 pub mod org;

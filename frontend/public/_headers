@@ -1,8 +1,12 @@
 # Security headers for every file served by the frontend canister.
 # connect-src: canister calls (icp0.io, icp-api.io) and Internet Identity (id.ai, plus the
 # old identity.internetcomputer.org address). Sign-in opens id.ai in its own window.
+# Locations map (#102, decision 0020 #3): the Google Maps script and its tiles, fonts and
+# Places/Geocoding calls are allowed from Google's hosts only. The open map's tiles
+# (tile.openstreetmap.org) are not allowed yet: that waits for the owner's review (#169). The app loads the Google script only when the owner chose Google
+# and connected a key, so with the map off the browser never contacts Google.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self' https://icp0.io https://*.icp0.io https://icp-api.io https://id.ai https://identity.internetcomputer.org; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://maps.googleapis.com; connect-src 'self' https://icp0.io https://*.icp0.io https://icp-api.io https://id.ai https://identity.internetcomputer.org https://maps.googleapis.com https://places.googleapis.com; img-src 'self' data: https://*.googleapis.com https://*.gstatic.com https://*.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
