@@ -18,6 +18,7 @@ pub mod outcall;
 pub mod people_api;
 pub mod pos_sync;
 pub mod probe;
+pub mod time_api;
 
 use api::*;
 use books_api::*;
@@ -27,6 +28,7 @@ use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 use bos_core::period;
 use invoices_api::*;
 use people_api::*;
+use time_api::*;
 
 /// Name reported by `health`, used by smoke tests after each deploy.
 pub const CANISTER_NAME: &str = "organization";
@@ -475,6 +477,102 @@ fn update_my_profile(u: MyProfileUpdate) -> ApiResult<()> {
     let core = u.into();
     guard::update("update_my_profile", None, |c, ctx| {
         bos_core::people::update_my_profile(c, ctx, &core)
+    })
+}
+
+/// The caller's clock: where they can clock in, whether they are clocked in,
+/// and their entries that started in the period (up to 62 days).
+#[ic_cdk::query]
+fn my_time(from_ns: u64, to_ns: u64) -> ApiResult<MyTimeView> {
+    guard::query("my_time", |c, ctx| {
+        Ok(bos_core::time::my_time(c, ctx, from_ns, to_ns)?.into())
+    })
+}
+
+/// Clocks the caller in for one of their jobs; returns the entry id. An offline
+/// phone sends its own clock, which is kept and flagged.
+#[ic_cdk::update]
+fn clock_in(job_id: u64, device_time_ns: Option<u64>) -> ApiResult<u64> {
+    let job = id(job_id)?;
+    guard::update("clock_in", None, |c, ctx| {
+        bos_core::time::clock_in(c, ctx, job, device_time_ns).map(|v| v as u64)
+    })
+}
+
+/// Tags the caller's open entry to a client or project.
+#[ic_cdk::update]
+fn tag_time(tag: TimeTag) -> ApiResult<()> {
+    let core = tag.to_core()?;
+    guard::update("tag_time", None, |c, ctx| {
+        bos_core::time::tag(c, ctx, &core)
+    })
+}
+
+/// Clocks the caller out, with a tag where required and cash tips.
+#[ic_cdk::update]
+fn clock_out(req: ClockOutRequest) -> ApiResult<()> {
+    let core = req.to_core()?;
+    guard::update("clock_out", None, |c, ctx| {
+        bos_core::time::clock_out(c, ctx, &core)
+    })
+}
+
+/// Who is clocked in now at the caller's places; forgotten clock-outs flagged.
+#[ic_cdk::query]
+fn clocked_in() -> ApiResult<Vec<TimeEntryView>> {
+    guard::query("clocked_in", |c, ctx| {
+        Ok(bos_core::time::clocked_in(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Entries at a place and below that started in the period (up to 62 days).
+#[ic_cdk::query]
+fn place_time(place_id: u64, from_ns: u64, to_ns: u64) -> ApiResult<Vec<TimeEntryView>> {
+    let place = id(place_id)?;
+    guard::query("place_time", |c, ctx| {
+        Ok(
+            bos_core::time::place_entries(c, ctx, place, from_ns, to_ns)?
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+        )
+    })
+}
+
+/// A manager fixes someone's clock times, with a reason. Never their own.
+#[ic_cdk::update]
+fn fix_time_entry(
+    entry_id: u64,
+    started_at_ns: u64,
+    ended_at_ns: Option<u64>,
+    reason: String,
+) -> ApiResult<()> {
+    let entry = id(entry_id)?;
+    guard::update("fix_time_entry", None, |c, ctx| {
+        bos_core::time::fix_entry(c, ctx, entry, started_at_ns, ended_at_ns, &reason)
+    })
+}
+
+/// Where a tag is required at clock-out.
+#[ic_cdk::query]
+fn time_tag_rules() -> ApiResult<Vec<TagRuleView>> {
+    guard::query("time_tag_rules", |c, ctx| {
+        Ok(bos_core::time::tag_rules(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Requires a tag at a place or for a job title, or stops requiring it.
+#[ic_cdk::update]
+fn set_time_tag_rule(rule: TagRuleView, required: bool) -> ApiResult<()> {
+    let core = rule.to_core()?;
+    guard::update("set_time_tag_rule", None, |c, ctx| {
+        bos_core::time::set_tag_rule(c, ctx, &core, required)
     })
 }
 

@@ -157,6 +157,19 @@ type ClientView = record {
   archived : bool;
   business_line_id : opt nat64;
 };
+type ClockOutRequest = record {
+  tag : TimeTag;
+  note : opt text;
+  // The phone's clock, when it was offline.
+  device_time_ns : opt nat64;
+  cash_tips_cents : nat64;
+};
+type ClockPlaceView = record {
+  job_title : opt text;
+  job_id : nat64;
+  place_id : nat64;
+  tag_required : bool;
+};
 type CloseCheckState = variant {
   Done;
   // Doesn't apply this month; the note says why.
@@ -547,6 +560,13 @@ type MyProfileView = record {
   person : opt PersonView;
   prefs : PrefsView;
 };
+type MyTimeView = record {
+  places : vec ClockPlaceView;
+  open : opt TimeEntryView;
+  // False until HR adds the caller to the team and links their sign-in.
+  in_directory : bool;
+  recent : vec TimeEntryView;
+};
 type NewAccount = record {
   legal_entity_id : nat64;
   code : text;
@@ -828,47 +848,50 @@ type ReportScopeKey = variant {
 type ReportScopeView = record { name : text; scope : ReportScopeKey };
 type Result = variant { Ok : InviteIssued; Err : ApiError };
 type Result_1 = variant { Ok : Approval; Err : ApiError };
-type Result_10 = variant { Ok : JournalView; Err : ApiError };
-type Result_11 = variant { Ok : PersonView; Err : ApiError };
-type Result_12 = variant { Ok : BankImportProgress; Err : ApiError };
-type Result_13 = variant { Ok : vec AgingRowView; Err : ApiError };
-type Result_14 = variant { Ok : vec AccountView; Err : ApiError };
-type Result_15 = variant { Ok : vec ApprovalLimitView; Err : ApiError };
-type Result_16 = variant { Ok : vec BankAccountView; Err : ApiError };
-type Result_17 = variant { Ok : vec BankLineView; Err : ApiError };
-type Result_18 = variant { Ok : CatalogsView; Err : ApiError };
-type Result_19 = variant { Ok : vec ClientView; Err : ApiError };
+type Result_10 = variant { Ok : InvoiceView; Err : ApiError };
+type Result_11 = variant { Ok : JournalView; Err : ApiError };
+type Result_12 = variant { Ok : PersonView; Err : ApiError };
+type Result_13 = variant { Ok : BankImportProgress; Err : ApiError };
+type Result_14 = variant { Ok : vec AgingRowView; Err : ApiError };
+type Result_15 = variant { Ok : vec AccountView; Err : ApiError };
+type Result_16 = variant { Ok : vec ApprovalLimitView; Err : ApiError };
+type Result_17 = variant { Ok : vec BankAccountView; Err : ApiError };
+type Result_18 = variant { Ok : vec BankLineView; Err : ApiError };
+type Result_19 = variant { Ok : CatalogsView; Err : ApiError };
 type Result_2 = variant { Ok; Err : ApiError };
-type Result_20 = variant { Ok : vec GrantView; Err : ApiError };
-type Result_21 = variant { Ok : IntegrationsView; Err : ApiError };
-type Result_22 = variant { Ok : vec InviteView; Err : ApiError };
-type Result_23 = variant { Ok : vec InvoiceView; Err : ApiError };
-type Result_24 = variant { Ok : vec JournalView; Err : ApiError };
-type Result_25 = variant { Ok : vec LoanView; Err : ApiError };
-type Result_26 = variant { Ok : vec NodeView; Err : ApiError };
-type Result_27 = variant { Ok : vec PersonView; Err : ApiError };
-type Result_28 = variant { Ok : vec PeriodView; Err : ApiError };
-type Result_29 = variant { Ok : PosConnectionsView; Err : ApiError };
+type Result_20 = variant { Ok : vec ClientView; Err : ApiError };
+type Result_21 = variant { Ok : vec GrantView; Err : ApiError };
+type Result_22 = variant { Ok : IntegrationsView; Err : ApiError };
+type Result_23 = variant { Ok : vec InviteView; Err : ApiError };
+type Result_24 = variant { Ok : vec InvoiceView; Err : ApiError };
+type Result_25 = variant { Ok : vec JournalView; Err : ApiError };
+type Result_26 = variant { Ok : vec LoanView; Err : ApiError };
+type Result_27 = variant { Ok : vec NodeView; Err : ApiError };
+type Result_28 = variant { Ok : vec PersonView; Err : ApiError };
+type Result_29 = variant { Ok : vec PeriodView; Err : ApiError };
 type Result_3 = variant { Ok : nat64; Err : ApiError };
-type Result_30 = variant { Ok : vec PosItemView; Err : ApiError };
-type Result_31 = variant { Ok : vec SalesDayView; Err : ApiError };
-type Result_32 = variant { Ok : vec SquareLocationView; Err : ApiError };
-type Result_33 = variant { Ok : MyProfileView; Err : ApiError };
-type Result_34 = variant { Ok : PastYearsSummary; Err : ApiError };
-type Result_35 = variant { Ok : JoinedTeam; Err : ApiError };
-type Result_36 = variant { Ok : vec ReportScopeView; Err : ApiError };
-type Result_37 = variant { Ok : SentInvoice; Err : ApiError };
-type Result_38 = variant { Ok : vec SetupStepView; Err : ApiError };
-type Result_39 = variant { Ok : StatementView; Err : ApiError };
-type Result_4 = variant { Ok : vec CloseCheckView; Err : ApiError };
-type Result_40 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_41 = variant { Ok : PublicInvoiceView; Err : ApiError };
-type Result_42 = variant { Ok : Me; Err : ApiError };
-type Result_5 = variant { Ok : IntegrationCard; Err : ApiError };
-type Result_6 = variant { Ok : OwnerInvite; Err : ApiError };
-type Result_7 = variant { Ok : CreditOutcome; Err : ApiError };
-type Result_8 = variant { Ok : vec LedgerLineView; Err : ApiError };
-type Result_9 = variant { Ok : InvoiceView; Err : ApiError };
+type Result_30 = variant { Ok : PosConnectionsView; Err : ApiError };
+type Result_31 = variant { Ok : vec PosItemView; Err : ApiError };
+type Result_32 = variant { Ok : vec SalesDayView; Err : ApiError };
+type Result_33 = variant { Ok : vec SquareLocationView; Err : ApiError };
+type Result_34 = variant { Ok : MyProfileView; Err : ApiError };
+type Result_35 = variant { Ok : MyTimeView; Err : ApiError };
+type Result_36 = variant { Ok : PastYearsSummary; Err : ApiError };
+type Result_37 = variant { Ok : JoinedTeam; Err : ApiError };
+type Result_38 = variant { Ok : vec ReportScopeView; Err : ApiError };
+type Result_39 = variant { Ok : SentInvoice; Err : ApiError };
+type Result_4 = variant { Ok : vec TimeEntryView; Err : ApiError };
+type Result_40 = variant { Ok : vec SetupStepView; Err : ApiError };
+type Result_41 = variant { Ok : StatementView; Err : ApiError };
+type Result_42 = variant { Ok : vec TagRuleView; Err : ApiError };
+type Result_43 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_44 = variant { Ok : PublicInvoiceView; Err : ApiError };
+type Result_45 = variant { Ok : Me; Err : ApiError };
+type Result_5 = variant { Ok : vec CloseCheckView; Err : ApiError };
+type Result_6 = variant { Ok : IntegrationCard; Err : ApiError };
+type Result_7 = variant { Ok : OwnerInvite; Err : ApiError };
+type Result_8 = variant { Ok : CreditOutcome; Err : ApiError };
+type Result_9 = variant { Ok : vec LedgerLineView; Err : ApiError };
 type ReviewDecision = variant {
   Approved;
   // Sent back to the maker; the note says why.
@@ -1046,7 +1069,28 @@ type Storage = record {
   // Upgrades this database has survived.
   upgrades : nat64;
 };
+type TagRuleScope = variant { Place; JobTitle };
+type TagRuleView = record { scope : TagRuleScope; scope_id : nat64 };
 type ThemeKey = variant { Light; System; Dark };
+type TimeEntryView = record {
+  id : nat64;
+  started_at_ns : nat64;
+  note : opt text;
+  job_id : nat64;
+  person_id : nat64;
+  place_id : nat64;
+  // Still clocked in 16 hours later.
+  forgotten : bool;
+  client_id : opt nat64;
+  ended_at_ns : opt nat64;
+  // The start or end came from an offline phone's clock.
+  offline : bool;
+  cash_tips_cents : nat64;
+  person_name : text;
+  project : opt text;
+};
+// A client or project for the time.
+type TimeTag = record { client_id : opt nat64; project : opt text };
 type TrialBalanceRow = record {
   account_id : nat64;
   debit_cents : nat64;
@@ -1078,11 +1122,18 @@ service : () -> {
   cancel_period_reopen : (nat64) -> (Result_2);
   // Skips a guided setup step, marks it done by hand, or reopens it.
   change_setup_step : (SetupStepKey, SetupChange) -> (Result_2);
+  // Clocks the caller in for one of their jobs; returns the entry id. An offline
+  // phone sends its own clock, which is kept and flagged.
+  clock_in : (nat64, opt nat64) -> (Result_3);
+  // Clocks the caller out, with a tag where required and cash tips.
+  clock_out : (ClockOutRequest) -> (Result_2);
+  // Who is clocked in now at the caller's places; forgotten clock-outs flagged.
+  clocked_in : () -> (Result_4) query;
   // A month's close checklist: each office and location, each item.
-  close_checklist : (nat64, nat32) -> (Result_4) query;
+  close_checklist : (nat64, nat32) -> (Result_5) query;
   // Saves a service's key (replacing an earlier one). The key is never shown
   // again; the owner is emailed. Owner and admins.
-  connect_integration : (ConnectIntegration) -> (Result_5);
+  connect_integration : (ConnectIntegration) -> (Result_6);
   // Adds an account to a company's chart.
   create_account : (NewAccount) -> (Result_3);
   // Invites someone with a role at a place, by email link or QR code. You can only
@@ -1096,11 +1147,11 @@ service : () -> {
   create_legal_entity : (NewLegalEntity) -> (Result_3);
   // Creates a one-time owner invite, valid for 24 hours; an earlier unused one stops
   // working. Controllers only, and only while the organization has no owner.
-  create_owner_invite : () -> (Result_6);
+  create_owner_invite : () -> (Result_7);
   // Adds a location, head office or holding office to a company.
   create_unit : (NewUnit) -> (Result_3);
   // Credits or writes off part of an invoice. Over $500 it waits for the owner.
-  credit_invoice : (InvoiceCreditRequest) -> (Result_7);
+  credit_invoice : (InvoiceCreditRequest) -> (Result_8);
   // The owner approves or declines a credit over the accountant's limit.
   decide_invoice_credit : (CreditDecision) -> (Result_2);
   // The owner approves or declines a reopen request.
@@ -1110,15 +1161,17 @@ service : () -> {
   disconnect_integration : (text) -> (Result_2);
   // Enters a company's opening balances as one balanced journal for approval.
   enter_opening_balances : (NewOpeningBalances) -> (Result_3);
+  // A manager fixes someone's clock times, with a reason. Never their own.
+  fix_time_entry : (nat64, nat64, opt nat64, text) -> (Result_2);
   // Posted lines of a company or location, newest first; pass the last line id
   // you saw to get the next page.
-  general_ledger : (LedgerQueryView) -> (Result_8) query;
+  general_ledger : (LedgerQueryView) -> (Result_9) query;
   // One invoice with its lines, payments and credits.
-  get_invoice : (nat64) -> (Result_9) query;
+  get_invoice : (nat64) -> (Result_10) query;
   // One journal with its lines.
-  get_journal : (nat64) -> (Result_10) query;
+  get_journal : (nat64) -> (Result_11) query;
   // One person; personal fields for HR and the person only.
-  get_person : (nat64) -> (Result_11) query;
+  get_person : (nat64) -> (Result_12) query;
   // Gives a person a role at a place, operate or oversee, with optional dates.
   grant_access : (GrantRequest) -> (Result_3);
   // Hard closes a soft-closed month: nothing posts into it. A controller or the
@@ -1127,68 +1180,73 @@ service : () -> {
   // Liveness check used by the deploy pipeline's smoke test.
   health : () -> (Health) query;
   // Stores one batch of a file import; lines already in the account are skipped.
-  import_bank_batch : (nat64, nat32, vec BankImportRow) -> (Result_12);
+  import_bank_batch : (nat64, nat32, vec BankImportRow) -> (Result_13);
   // What clients owe on `today`, by how late it is.
-  invoice_aging : (nat64, text) -> (Result_13) query;
+  invoice_aging : (nat64, text) -> (Result_14) query;
   // A journal read through consensus, for approval cards: the amount shown is
   // verified (decision 0003 #13). Pass its total to approve_journal.
-  journal_for_review : (nat64) -> (Result_10);
+  journal_for_review : (nat64) -> (Result_11);
   // A company's chart of accounts.
-  list_accounts : (nat64) -> (Result_14) query;
+  list_accounts : (nat64) -> (Result_15) query;
   // A company's approval limits per role, journals and expenses.
-  list_approval_limits : (nat64) -> (Result_15) query;
+  list_approval_limits : (nat64) -> (Result_16) query;
   // A company's bank and card accounts with their saved file mapping and the
   // number of lines waiting in the inbox (accountant, controller, owner, CPA).
-  list_bank_accounts : (nat64) -> (Result_16) query;
+  list_bank_accounts : (nat64) -> (Result_17) query;
   // Bank inbox lines of a company, newest first.
-  list_bank_lines : (nat64, BankLineFilter) -> (Result_17) query;
+  list_bank_lines : (nat64, BankLineFilter) -> (Result_18) query;
   // Job titles, business lines and programs, archived ones included.
-  list_catalogs : () -> (Result_18) query;
+  list_catalogs : () -> (Result_19) query;
   // A company's business clients, by name.
-  list_clients : (nat64) -> (Result_19) query;
+  list_clients : (nat64) -> (Result_20) query;
   // Grants in force at a place and everything under it.
-  list_grants : (nat64) -> (Result_20) query;
+  list_grants : (nat64) -> (Result_21) query;
   // The Integrations page: a card per service (never the key) and email delivery
   // facts. Owner and admins.
-  list_integrations : () -> (Result_21) query;
+  list_integrations : () -> (Result_22) query;
   // Invites at a place and everything under it, newest first.
-  list_invites : (nat64) -> (Result_22) query;
+  list_invites : (nat64) -> (Result_23) query;
   // A company's invoices, newest first, a page at a time.
-  list_invoices : (InvoiceListRequest) -> (Result_23) query;
+  list_invoices : (InvoiceListRequest) -> (Result_24) query;
   // A company's journals, newest first. Pass the last id you saw to get the next page.
   list_journals : (nat64, opt JournalStatus, opt nat64, nat32) -> (
-      Result_24,
+      Result_25,
     ) query;
   // Every loan with its dated terms (owner only).
-  list_loans : () -> (Result_25) query;
+  list_loans : () -> (Result_26) query;
   // The organization, companies and locations you can see.
-  list_nodes : () -> (Result_26) query;
+  list_nodes : () -> (Result_27) query;
   // Grants made but not started yet at a place and under it: Admin and Owner
   // grants wait 24 hours, and the owner can cancel them with revoke_access.
-  list_pending_grants : (nat64) -> (Result_20) query;
+  list_pending_grants : (nat64) -> (Result_21) query;
   // The team directory: people with a job at the places the caller reaches,
   // optionally only at one place. Former staff are included (jobs not current).
-  list_people : (opt nat64) -> (Result_27) query;
+  list_people : (opt nat64) -> (Result_28) query;
   // A company's months, newest first, with their close status and checklist
   // progress. `current_period` (YYYYMM) is always listed.
-  list_periods : (nat64, nat32) -> (Result_28) query;
+  list_periods : (nat64, nat32) -> (Result_29) query;
   // Point-of-sale connections the caller may see, and how the Square read is going.
-  list_pos_connections : () -> (Result_29) query;
+  list_pos_connections : () -> (Result_30) query;
   // Menu items seen on the point of sale, untagged first.
-  list_pos_items : () -> (Result_30) query;
+  list_pos_items : () -> (Result_31) query;
   // Sales for a day (YYYY-MM-DD) at every location the caller may read, or one.
-  list_sales_days : (text, opt nat64) -> (Result_31) query;
+  list_sales_days : (text, opt nat64) -> (Result_32) query;
   // The Square locations the connected token sees, for the connection picker.
-  list_square_locations : () -> (Result_32);
+  list_square_locations : () -> (Result_33);
   // The caller's own profile and settings ("Me").
-  my_profile : () -> (Result_33) query;
+  my_profile : () -> (Result_34) query;
+  // The caller's clock: where they can clock in, whether they are clocked in,
+  // and their entries that started in the period (up to 62 days).
+  my_time : (nat64, nat64) -> (Result_35) query;
   // Saved past-year months and totals per year (owner only).
-  past_years_summary : () -> (Result_34) query;
+  past_years_summary : () -> (Result_36) query;
+  // Entries at a place and below that started in the period (up to 62 days).
+  place_time : (nat64, nat64, nat64) -> (Result_4) query;
   // Records a client payment (partial is fine) and posts it.
   record_invoice_payment : (InvoicePaymentRequest) -> (Result_3);
   // Accepts an invite with its code: your sign-in gets the role and place it
   // offers. Works once; wrong codes are counted and slowed down.
-  redeem_invite : (text) -> (Result_35);
+  redeem_invite : (text) -> (Result_37);
   // Accepts an owner invite: you become the owner of a new organization.
   redeem_owner_invite : (RedeemInvite) -> (Result_3);
   // Sends a journal back to its maker with a note.
@@ -1199,9 +1257,9 @@ service : () -> {
   rename_account : (nat64, text) -> (Result_2);
   // Replaces every saved past-year month (owner only). An empty list deletes
   // them. Never posts to the books.
-  replace_past_years : (vec PastMonthRow) -> (Result_34);
+  replace_past_years : (vec PastMonthRow) -> (Result_36);
   // The places you can report on: the whole organization, companies, locations.
-  report_scopes : () -> (Result_36) query;
+  report_scopes : () -> (Result_38) query;
   // Asks the owner to reopen a closed month. Approved reopens take effect 24 hours later.
   request_period_reopen : (nat64, nat32, text) -> (Result_3);
   // Restores an archived account.
@@ -1237,7 +1295,7 @@ service : () -> {
   save_program : (ProgramView) -> (Result_3);
   // Sends a draft: numbers it, posts it to the books, emails the client when they
   // have an email, and returns the private link once.
-  send_invoice : (SendInvoiceRequest) -> (Result_37);
+  send_invoice : (SendInvoiceRequest) -> (Result_39);
   // Emails an overdue invoice's client a reminder.
   send_invoice_reminder : (nat64, text, text) -> (Result_2);
   // Changes one role's approval limit at a company (owner only). No limit_cents
@@ -1252,26 +1310,32 @@ service : () -> {
   set_owner_alert_address : (text) -> (Result_2);
   // Tags a menu item with a business line; its sales carry it from now on.
   set_pos_item_line : (text, opt nat64) -> (Result_2);
+  // Requires a tag at a place or for a job title, or stops requiring it.
+  set_time_tag_rule : (TagRuleView, bool) -> (Result_2);
   // The guided setup checklist, for people who manage the organization.
-  setup_progress : () -> (Result_38) query;
+  setup_progress : () -> (Result_40) query;
   // Soft closes a month once the checklist is done: only manual entries go in. Accountant.
   soft_close_period : (nat64, nat32) -> (Result_2);
   // Starts a file import, or returns the unfinished import of the same file so
   // only the missing batches are sent.
-  start_bank_import : (StartBankImport) -> (Result_12);
+  start_bank_import : (StartBankImport) -> (Result_13);
   // A P&L, balance sheet or cash flow for a location, a company or the whole
   // organization, from the running balances. Each line lists its accounts for
   // drill-down.
-  statement : (StatementRequest) -> (Result_39) query;
+  statement : (StatementRequest) -> (Result_41) query;
   // Submits your draft journal for approval.
   submit_journal : (nat64) -> (Result_2);
+  // Tags the caller's open entry to a client or project.
+  tag_time : (TimeTag) -> (Result_2);
   // Tests a connection with a real call (for email: a message to Resend's test
   // inbox) and shows the result on the card. Owner and admins.
-  test_integration : (text) -> (Result_5);
+  test_integration : (text) -> (Result_6);
+  // Where a tag is required at clock-out.
+  time_tag_rules : () -> (Result_42) query;
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_40) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_43) query;
   // Takes back a soft close. Accountant.
   undo_soft_close : (nat64, nat32) -> (Result_2);
   // Replaces a draft's memo and lines.
@@ -1281,9 +1345,9 @@ service : () -> {
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_2);
   // An invoice for the client holding its private link; no sign-in needed.
-  view_shared_invoice : (text) -> (Result_41) query;
+  view_shared_invoice : (text) -> (Result_44) query;
   // Voids a draft that was never sent.
   void_invoice_draft : (nat64) -> (Result_2);
   // Who you are and the access you have now.
-  whoami : () -> (Result_42) query;
+  whoami : () -> (Result_45) query;
 }

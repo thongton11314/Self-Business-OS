@@ -1,6 +1,6 @@
 # Business-client invoices (#86)
 
-Invoices are for the occasional business customer ([0014](../decisions/0014-b2c-customers.md)); day-to-day sales come from Square. Code: `bos_core::invoices`, migration 17 `invoices` (tables `client`, `invoice`, `invoice_line`, `invoice_payment`, `invoice_credit`), Candid types in `invoices_api.rs`, screen `frontend/src/invoices/`, client page `/invoice#<code>`.
+Invoices are for the occasional business customer ([0014](../decisions/0014-b2c-customers.md)); day-to-day sales come from Square. Code: `bos_core::invoices`, migration 18 `invoices` (tables `client`, `invoice`, `invoice_line`, `invoice_payment`, `invoice_credit`), Candid types in `invoices_api.rs`, screen `frontend/src/invoices/`, client page `/invoice#<code>`.
 
 ## Rules
 

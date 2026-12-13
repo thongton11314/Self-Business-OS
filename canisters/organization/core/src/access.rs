@@ -159,6 +159,18 @@ pub mod cap {
         kind: Manage,
     };
 
+    /// See time entries and who is clocked in (#81): managers at their location,
+    /// HR at their company.
+    pub const TIME_READ: Cap = Cap {
+        key: "time.read",
+        kind: Browse,
+    };
+    /// Fix someone's clock times (a forgotten clock-out): location managers.
+    pub const TIME_MANAGE: Cap = Cap {
+        key: "time.manage",
+        kind: Manage,
+    };
+
     /// Approve a client invoice credit or write-off over the accountant's $500
     /// (owner only, design doc "Suggested approval limits"; #86).
     pub const INVOICE_CREDIT_APPROVE: Cap = Cap {
@@ -193,6 +205,8 @@ pub mod cap {
         BANK_OPERATE,
         SALES_READ,
         SALES_CONNECT,
+        TIME_READ,
+        TIME_MANAGE,
         INVOICE_CREDIT_APPROVE,
     ];
 }
@@ -304,6 +318,7 @@ impl Role {
                 PEOPLE_READ,
                 PEOPLE_PERSONAL_READ,
                 PEOPLE_MANAGE,
+                TIME_READ,
             ],
             Role::LocationManager => &[
                 ORG_READ,
@@ -312,6 +327,8 @@ impl Role {
                 REPORTS_READ,
                 PEOPLE_READ,
                 SALES_READ,
+                TIME_READ,
+                TIME_MANAGE,
             ],
             Role::Staff => &[ORG_READ, SELF_SERVICE],
             Role::Cpa => &[

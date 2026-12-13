@@ -25,6 +25,7 @@ import { InvitationsPage } from "./pages/InvitationsPage";
 import { JoinPage } from "./pages/JoinPage";
 import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
 import { PeoplePage } from "./pages/PeoplePage";
+import { TimePage } from "./pages/TimePage";
 import { Centered, SignInPage } from "./pages/SignInPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { Shell, useRoles, useScope } from "./shell/Shell";
@@ -68,6 +69,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "reports") return <ReportsPage />;
       if (item.id === "more") return <MorePage roles={roles} />;
       if (item.id === "me") return <MePage roles={roles} />;
+      if (item.id === "time") return <TimePage />;
       if (item.id === "bank") return <BankPage />;
       if (item.id === "bills") return <BillsPage />;
       if (item.id === "sales") return <SalesPage />;
