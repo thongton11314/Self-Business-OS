@@ -1,12 +1,6 @@
 // Statements on the Reports screen (#97): P&L, balance sheet and cash flow, each
 // number clickable to the ledger lines behind it.
-import {
-  StatementKind,
-  StatementSection,
-  type DrillRef,
-  type ReportScopeKey,
-  type StatementView,
-} from "../bindings/organization/organization";
+import { StatementKind, StatementSection, type DrillRef, type ReportScopeKey, type StatementView } from "../bindings/organization/organization";
 import { money, periodLabel } from "../books/money";
 import { table } from "../books/style";
 
@@ -94,12 +88,7 @@ export function Statement({ st, onDrill }: { st: StatementView; onDrill?: (refs:
                   </td>
                   <td className="text-right tabular-nums">
                     {onDrill && l.drill.length > 0 ? (
-                      <button
-                        type="button"
-                        className="text-teal-700 hover:underline dark:text-teal-400"
-                        aria-label={`Lines behind ${l.name}`}
-                        onClick={() => onDrill(l.drill, l.name)}
-                      >
+                      <button type="button" className="text-teal-700 hover:underline dark:text-teal-400" aria-label={`Lines behind ${l.name}`} onClick={() => onDrill(l.drill, l.name)}>
                         {money(l.amount_cents, true)}
                       </button>
                     ) : (
@@ -122,8 +111,8 @@ export function Statement({ st, onDrill }: { st: StatementView; onDrill?: (refs:
           ))}
           {st.kind === StatementKind.BalanceSheet && total("assets") !== total("liabilities") + total("equity") && (
             <tr>
-              <td colSpan={2} role="alert" className="text-red-700">
-                Assets don't equal liabilities plus equity. Tell the accountant.
+              <td colSpan={2} className="text-red-700">
+                <span role="alert">Assets don't equal liabilities plus equity. Tell the accountant.</span>
               </td>
             </tr>
           )}
