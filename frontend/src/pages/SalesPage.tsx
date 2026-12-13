@@ -22,6 +22,7 @@ import {
 import { useNodes } from "../shell/data";
 import { dollars } from "./AdminPage";
 import { CustomersSection } from "./CustomersSection";
+import { PosImport, type PosImportActions } from "./PosImport";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -78,6 +79,19 @@ export function SalesPage() {
     squareLocations: async () => ok(await api!.list_square_locations()),
     setItemLine: (k, l) => m.mutateAsync(async () => ok(await api!.set_pos_item_line(k, l ?? null))),
   };
+  const importActions: PosImportActions = useMemo(
+    () => ({
+      mapping: async (u) => ok(await api!.pos_file_mapping(u)) ?? undefined,
+      saveMapping: async (u, j) => ok(await api!.save_pos_file_mapping(u, j)),
+      importLines: async (u, rows) => {
+        const r = ok(await api!.import_pos_file(u, rows));
+        refresh();
+        return r;
+      },
+    }),
+    [api],
+  );
+  const filePlaces = (connections.data?.connections ?? []).filter((c) => c.provider === PosProvider.File);
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -101,6 +115,7 @@ export function SalesPage() {
           lines={catalogs.data?.business_lines ?? []}
           items={items.data}
           actions={actions}
+          fileImport={filePlaces.length ? <PosImport places={filePlaces} actions={importActions} /> : undefined}
           customers={<CustomersSection units={nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived)} />}
         />
       )}
@@ -118,11 +133,14 @@ export function SalesScreen(p: {
   actions: SalesActions;
   /** The customers tab (#93), when given. */
   customers?: ReactNode;
+  /** The file import tab (#91), when a place imports files. */
+  fileImport?: ReactNode;
 }) {
-  const [tab, setTab] = useState<"day" | "customers" | "setup">("day");
+  const [tab, setTab] = useState<"day" | "customers" | "import" | "setup">("day");
   const canManage = p.items !== undefined;
   const tabs: [typeof tab, string][] = [["day", "The day"]];
   if (p.customers) tabs.push(["customers", "Customers"]);
+  if (p.fileImport) tabs.push(["import", "Import a file"]);
   if (canManage) tabs.push(["setup", "Point of sale"]);
   return (
     <div className="mt-4">
@@ -145,6 +163,7 @@ export function SalesScreen(p: {
       <div className="mt-4">
         {tab === "day" && <Day days={p.days} lines={p.lines} connections={p.connections} />}
         {tab === "customers" && p.customers}
+        {tab === "import" && p.fileImport}
         {tab === "setup" && canManage && <Setup {...p} items={p.items!} />}
       </div>
     </div>

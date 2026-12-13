@@ -470,3 +470,53 @@ impl From<sales::DaySummary> for SalesDayView {
         }
     }
 }
+
+// ---- point-of-sale file import (#91) ----
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PosTender {
+    Card,
+    Cash,
+    Other,
+}
+
+/// One file line after the mapping: lines of one sale share `sale_id`.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PosFileRow {
+    pub sale_id: String,
+    /// Local date at the location, YYYY-MM-DD.
+    pub day: String,
+    pub item: String,
+    pub net_cents: i64,
+    pub tax_cents: i64,
+    pub tip_cents: i64,
+    pub tender: PosTender,
+    pub fee_cents: i64,
+    pub refund_cents: i64,
+}
+
+impl From<&PosFileRow> for sales::FileRow {
+    fn from(r: &PosFileRow) -> Self {
+        Self {
+            sale_id: r.sale_id.clone(),
+            day: r.day.clone(),
+            item: r.item.clone(),
+            net_cents: r.net_cents,
+            tax_cents: r.tax_cents,
+            tip_cents: r.tip_cents,
+            tender: match r.tender {
+                PosTender::Card => bos_core::square::TenderKind::Card,
+                PosTender::Cash => bos_core::square::TenderKind::Cash,
+                PosTender::Other => bos_core::square::TenderKind::Other,
+            },
+            fee_cents: r.fee_cents,
+            refund_cents: r.refund_cents,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PosFileResult {
+    pub sales_new: u32,
+    pub sales_seen: u32,
+}

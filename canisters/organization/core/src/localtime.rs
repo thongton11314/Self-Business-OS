@@ -94,6 +94,18 @@ pub fn offset_secs(tz: &str, utc_secs: i64) -> i64 {
     }
 }
 
+/// Noon local time on `date` (YYYY-MM-DD) as a UTC instant in nanoseconds, for
+/// sales that carry only a date (file imports). `None` for a bad date.
+pub fn local_noon_ns(date: &str, tz: &str) -> Option<u64> {
+    let days = day_number(date)?;
+    if format(days) != date {
+        return None;
+    }
+    let guess = days * SECS_PER_DAY + 12 * 3600;
+    let utc = guess - offset_secs(tz, guess);
+    u64::try_from(utc).ok().map(|s| s * NS_PER_SEC as u64)
+}
+
 /// The local date (YYYY-MM-DD) of a UTC instant in nanoseconds.
 pub fn local_date(utc_ns: u64, tz: &str) -> String {
     let secs = (utc_ns as i64).div_euclid(NS_PER_SEC);
@@ -253,5 +265,26 @@ mod tests {
             offset_secs(ny, (at("2026-11-01T06:00:00Z") / 1_000_000_000) as i64),
             -5 * 3600
         );
+    }
+}
+
+#[cfg(test)]
+mod noon_tests {
+    use super::*;
+
+    #[test]
+    fn local_noon_stays_on_its_day() {
+        for (d, tz) in [
+            ("2026-05-01", "America/Chicago"),
+            ("2026-03-08", "America/New_York"),
+            ("2026-11-01", "America/Los_Angeles"),
+            ("2026-01-15", "Pacific/Honolulu"),
+        ] {
+            let ns = local_noon_ns(d, tz).unwrap();
+            assert_eq!(local_date(ns, tz), d);
+            assert_eq!(local_hour(ns, tz), 12, "{d} {tz}");
+        }
+        assert_eq!(local_noon_ns("2026-02-30", "America/Chicago"), None);
+        assert_eq!(local_noon_ns("May 1", "America/Chicago"), None);
     }
 }

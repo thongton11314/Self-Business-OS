@@ -2329,6 +2329,38 @@ fn erase_customer(customer_id: u64) -> ApiResult<()> {
     })
 }
 
+/// Imports point-of-sale file lines for a place without Square. The same lines
+/// twice add nothing. Location managers and accountants.
+#[ic_cdk::update]
+fn import_pos_file(unit_id: u64, rows: Vec<PosFileRow>) -> ApiResult<PosFileResult> {
+    let unit = id(unit_id)?;
+    let rows: Vec<bos_core::sales::FileRow> = rows.iter().map(Into::into).collect();
+    guard::update("import_pos_file", None, |c, ctx| {
+        bos_core::sales::import_file_rows(c, ctx, unit, &rows).map(|r| PosFileResult {
+            sales_new: r.sales_new,
+            sales_seen: r.sales_seen,
+        })
+    })
+}
+
+/// The saved column mapping for a place's point-of-sale files (JSON).
+#[ic_cdk::query]
+fn pos_file_mapping(unit_id: u64) -> ApiResult<Option<String>> {
+    let unit = id(unit_id)?;
+    guard::query("pos_file_mapping", |c, ctx| {
+        bos_core::sales::file_mapping(c, ctx, unit)
+    })
+}
+
+/// Saves the column mapping for a place's point-of-sale files.
+#[ic_cdk::update]
+fn save_pos_file_mapping(unit_id: u64, mapping: String) -> ApiResult<()> {
+    let unit = id(unit_id)?;
+    guard::update("save_pos_file_mapping", None, |c, ctx| {
+        bos_core::sales::save_file_mapping(c, ctx, unit, &mapping)
+    })
+}
+
 ic_cdk::export_candid!();
 
 #[cfg(test)]
