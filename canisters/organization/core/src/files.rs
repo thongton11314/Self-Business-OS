@@ -192,6 +192,18 @@ pub fn check(req: &UploadRequest) -> CoreResult<()> {
     Ok(())
 }
 
+/// Issues a ticket to the caller for a file someone else already checked they
+/// may have (share links, #80).
+pub(crate) fn issue_ticket(
+    conn: &Connection,
+    ctx: &Ctx,
+    file: &FileRecord,
+    purpose: Purpose,
+    random: [u8; TICKET_BYTES],
+) -> CoreResult<Ticket> {
+    issue(conn, ctx, file, purpose, random)
+}
+
 fn issue(
     conn: &Connection,
     ctx: &Ctx,

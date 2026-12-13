@@ -38,6 +38,7 @@ pub mod period;
 pub mod reports;
 pub mod sales;
 pub mod setup;
+pub mod shares;
 pub mod square;
 pub mod sync;
 pub mod time;

@@ -3,13 +3,16 @@
 // print view that saves as a PDF.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import type { FilesApi } from "../api/files";
 import { ApiFailure, ok, type Api } from "../api/organization";
+import { Attachments } from "../shares/Attachments";
 import {
   BillingMethod,
   CreditOutcome,
   CreditStatus,
   InvoiceDelivery,
   InvoiceStatus,
+  RecordKind,
   type ClientView,
   type InvoiceLineInput,
   type InvoiceView,
@@ -23,6 +26,8 @@ export type Rights = { work: boolean; approveCredits: boolean };
 
 type Props = {
   api: Api;
+  /** The files canister as the signed-in person, for attachment downloads. */
+  files?: (id: string) => FilesApi;
   principal: string | undefined;
   company: NodeView;
   units: NodeView[];
@@ -45,7 +50,7 @@ export function isOverdue(inv: InvoiceView, on: string): boolean {
   return inv.status === InvoiceStatus.Sent && !!inv.due_date && daysBetween(inv.due_date, on) > 0;
 }
 
-export function InvoicesTab({ api, principal, company, units, rights }: Props) {
+export function InvoicesTab({ api, files, principal, company, units, rights }: Props) {
   const qc = useQueryClient();
   const entity = company.id;
   const key = (k: string, ...rest: unknown[]) => [k, principal, String(entity), ...rest.map(String)];
@@ -216,7 +221,7 @@ export function InvoicesTab({ api, principal, company, units, rights }: Props) {
         </table>
       </section>
 
-      {current && <InvoiceDetail api={api} inv={current} company={company} rights={rights} onChanged={refresh} />}
+      {current && <InvoiceDetail api={api} files={files} inv={current} company={company} rights={rights} onChanged={refresh} />}
 
       <section aria-label="Aging" className="print:hidden">
         <h2 className="text-lg font-semibold">Who owes what</h2>
@@ -597,12 +602,14 @@ function DraftForm({
 
 function InvoiceDetail({
   api,
+  files,
   inv,
   company,
   rights,
   onChanged,
 }: {
   api: Api;
+  files?: (id: string) => FilesApi;
   inv: InvoiceView;
   company: NodeView;
   rights: Rights;
@@ -719,6 +726,7 @@ function InvoiceDetail({
         </table>
       )}
 
+      <Attachments api={api} files={files} kind={RecordKind.Invoice} recordId={inv.id} entity={inv.legal_entity_id} canEdit={rights.work} />
       {(inv.payments.length > 0 || inv.credits.length > 0) && (
         <ul className="mt-3 text-sm text-slate-600 print:hidden dark:text-slate-400">
           {inv.payments.map((p) => (
