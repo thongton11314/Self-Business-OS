@@ -17,6 +17,7 @@ pub mod catalogs;
 pub mod chart;
 pub mod email;
 pub mod error;
+pub mod files;
 pub mod integrations;
 pub mod invitations;
 pub mod invite;

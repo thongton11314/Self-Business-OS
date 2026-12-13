@@ -14,5 +14,7 @@ pocket-ic = "16.1.0"
 # Candid types of the organization canister (native build of its library).
 organization = { path = "../../canisters/organization" }
 serde.workspace = true
+# SHA-256 of test files (#79).
+sha2 = "0.10"
 # Benchmark scenarios and budgets (tests/benchmarks.rs).
 bos-core = { path = "../../canisters/organization/core", features = ["bench"] }

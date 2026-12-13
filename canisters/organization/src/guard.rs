@@ -30,6 +30,8 @@ pub enum Access {
     /// Anyone holding a private link code, signed in or not: a client viewing
     /// their invoice (#86). The 256-bit code is the credential; queries only.
     LinkHolder,
+    /// Only this organization's files canister (inter-canister calls; #79).
+    FilesCanister,
 }
 
 /// Every public method and its protection. Must match the Candid file.
@@ -72,6 +74,11 @@ pub const METHODS: &[(&str, Access)] = &[
     ("fix_time_entry", Access::Guarded),
     ("time_tag_rules", Access::Guarded),
     ("set_time_tag_rule", Access::Guarded),
+    ("request_file_upload", Access::Guarded),
+    ("request_file_download", Access::Guarded),
+    ("my_files", Access::Guarded),
+    ("redeem_file_ticket", Access::FilesCanister),
+    ("file_stored", Access::FilesCanister),
     ("my_timesheet_week", Access::Guarded),
     ("submit_timesheet", Access::Guarded),
     ("timesheets_to_approve", Access::Guarded),
@@ -302,6 +309,33 @@ pub fn controller<R>(
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
+/// The files canister of this organization, from the canister environment
+/// variable icp-cli sets on every canister it deploys.
+pub fn files_canister() -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = "PUBLIC_CANISTER_ID:files";
+        ic_cdk::api::env_var_name_exists(name).then(|| ic_cdk::api::env_var_value(name))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        None
+    }
+}
+
+/// A change only this organization's files canister may make (#79).
+pub fn files<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::FilesCanister), "{method}");
+    let ctx = ctx();
+    if files_canister().as_deref() != Some(ctx.actor.as_str()) {
+        db::with_conn(|c| access::audit_denied(c, &ctx, method, None));
+        return Err(ApiError::Denied(format!(
+            "{method} is for this organization's files canister"
+        )));
+    }
+    db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
+}
+
 /// Cost filter for update calls (not a security check): drop calls from the
 /// anonymous principal and from principals with no grant before they cost cycles.
 pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, now_ns: u64) -> bool {
@@ -325,6 +359,8 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
                     }
                 })
         }
+        // Called by the files canister, never by a person.
+        Some(Access::FilesCanister) => false,
         Some(Access::SignedIn | Access::Guarded) => {
             caller != access::ANONYMOUS
                 && db::with_conn(|c| {
