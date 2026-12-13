@@ -1,0 +1,200 @@
+//! Clock in and out through the canister (#81).
+#![cfg(not(target_arch = "wasm32"))]
+
+use integration_tests::*;
+use organization::api::*;
+use organization::people_api::*;
+use organization::time_api::*;
+
+use candid::Principal;
+use integration_tests::{call_query as query, call_update as update};
+
+fn grant(
+    pic: &pocket_ic::PocketIc,
+    id: Principal,
+    by: Principal,
+    who: Principal,
+    role: RoleKey,
+    node: u64,
+) {
+    update::<ApiResult<u64>>(
+        pic,
+        id,
+        by,
+        "grant_access",
+        (GrantRequest {
+            principal: who,
+            role,
+            node_id: node,
+            mode: AccessMode::Operate,
+            valid_from_ns: None,
+            valid_to_ns: None,
+        },),
+    )
+    .unwrap();
+}
+
+fn job(company: u64, location: Option<u64>) -> JobInputView {
+    JobInputView {
+        id: None,
+        person_id: 0,
+        company_id: company,
+        location_id: location,
+        job_title_id: None,
+        manager_id: None,
+        start_date: "2020-01-06".into(),
+        end_date: None,
+        pay_type: PayTypeKey::Hourly,
+    }
+}
+
+fn person(name: &str, job: JobInputView, principal: Option<Principal>) -> PersonInputView {
+    PersonInputView {
+        id: None,
+        display_name: name.into(),
+        work_email: None,
+        work_phone: None,
+        principal: principal.map(|p| p.to_text()),
+        personal: Some(PersonalView {
+            legal_name: Some(format!("{name} Legal")),
+            emergency_name: None,
+            emergency_phone: None,
+        }),
+        first_job: Some(job),
+    }
+}
+
+#[test]
+fn staff_clock_in_once_tag_and_managers_see_who_is_in() {
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let company = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let north = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "North".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+    let (hr, manager, staff) = (user("hr"), user("manager"), user("staff"));
+    grant(&pic, id, owner, hr, RoleKey::HrManager, company);
+    grant(&pic, id, owner, manager, RoleKey::LocationManager, north);
+    grant(&pic, id, owner, staff, RoleKey::Staff, north);
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        hr,
+        "save_person",
+        (person("Ann", job(company, Some(north)), Some(staff)),),
+    )
+    .unwrap();
+
+    let now = pic.get_time().as_nanos_since_unix_epoch();
+    let day = 86_400_000_000_000u64;
+    let mine =
+        query::<ApiResult<MyTimeView>>(&pic, id, staff, "my_time", (now - day, now + day)).unwrap();
+    assert!(mine.in_directory);
+    let job_id = mine.places[0].job_id;
+    update::<ApiResult<u64>>(&pic, id, staff, "clock_in", (job_id, None::<u64>)).unwrap();
+    assert!(matches!(
+        update::<ApiResult<u64>>(&pic, id, staff, "clock_in", (job_id, None::<u64>)),
+        Err(ApiError::Invalid(_))
+    ));
+    // The owner requires a tag at North; clocking out untagged is refused.
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "set_time_tag_rule",
+        (
+            TagRuleView {
+                scope: TagRuleScope::Place,
+                scope_id: north,
+            },
+            true,
+        ),
+    )
+    .unwrap();
+    let out = ClockOutRequest {
+        tag: TimeTag::default(),
+        cash_tips_cents: 2_000,
+        note: None,
+        device_time_ns: None,
+    };
+    assert!(matches!(
+        update::<ApiResult<()>>(&pic, id, staff, "clock_out", (out.clone(),)),
+        Err(ApiError::Invalid(_))
+    ));
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        staff,
+        "tag_time",
+        (TimeTag {
+            client_id: None,
+            project: Some("Wedding".into()),
+        },),
+    )
+    .unwrap();
+    let inside =
+        query::<ApiResult<Vec<TimeEntryView>>>(&pic, id, manager, "clocked_in", ()).unwrap();
+    assert_eq!(inside.len(), 1);
+    assert_eq!(inside[0].person_name, "Ann");
+    // Staff can't see the team's clock.
+    assert!(
+        query::<ApiResult<Vec<TimeEntryView>>>(&pic, id, staff, "clocked_in", ())
+            .unwrap()
+            .is_empty()
+    );
+
+    pic.advance_time(std::time::Duration::from_secs(3600));
+    pic.tick();
+    update::<ApiResult<()>>(&pic, id, staff, "clock_out", (out,)).unwrap();
+    let now = pic.get_time().as_nanos_since_unix_epoch();
+    let list = query::<ApiResult<Vec<TimeEntryView>>>(
+        &pic,
+        id,
+        manager,
+        "place_time",
+        (north, now - day, now + day),
+    )
+    .unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].cash_tips_cents, 2_000);
+    assert_eq!(list[0].project.as_deref(), Some("Wedding"));
+}

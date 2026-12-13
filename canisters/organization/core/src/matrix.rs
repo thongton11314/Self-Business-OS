@@ -10,12 +10,12 @@ use crate::fixture::{ctx, give, sample, OWNER};
 
 /// role | target | allowed capabilities ("-" for none).
 const EXPECTED: &str = "
-owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen reports.read limits.manage self.service integrations.manage owner.alerts finance.plan bank.read bank.operate sales.read sales.connect people.read people.personal.read people.manage
-owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan sales.connect people.read people.personal.read people.manage
-owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan sales.connect people.read people.personal.read people.manage
-owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read
-owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read
-owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read
+owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen reports.read limits.manage self.service integrations.manage owner.alerts finance.plan bank.read bank.operate sales.read sales.connect people.read people.personal.read people.manage time.read time.manage
+owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan sales.connect people.read people.personal.read people.manage time.read time.manage
+owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan sales.connect people.read people.personal.read people.manage time.read time.manage
+owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read
+owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read
+owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read
 admin      | root | org.read org.tax_id.read org.manage access.read access.grant integrations.manage sales.connect people.read
 admin      | A    | org.read org.tax_id.read org.manage access.read access.grant integrations.manage sales.connect people.read
 admin      | L1   | org.read org.tax_id.read org.manage access.read access.grant integrations.manage sales.connect people.read
@@ -26,11 +26,11 @@ accountant | root | -
 accountant | A    | org.read org.tax_id.read ledger.read ledger.draft ledger.post ledger.approve period.close bank.read bank.operate sales.read
 accountant | L1   | org.read org.tax_id.read
 hr         | root | -
-hr         | A    | org.read access.read people.read people.personal.read people.manage
-hr         | L1   | org.read access.read people.read people.personal.read people.manage
+hr         | A    | org.read access.read people.read people.personal.read people.manage time.read
+hr         | L1   | org.read access.read people.read people.personal.read people.manage time.read
 manager    | root | -
 manager    | A    | -
-manager    | L1   | org.read access.read access.grant reports.read sales.read people.read
+manager    | L1   | org.read access.read access.grant reports.read sales.read people.read time.read time.manage
 staff      | root | -
 staff      | A    | -
 staff      | L1   | org.read self.service

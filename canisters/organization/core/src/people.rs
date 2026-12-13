@@ -532,6 +532,37 @@ fn my_id(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<i64>> {
         .optional()?)
 }
 
+/// The person linked to `principal` and their current jobs, for modules that
+/// act on someone's own behalf (clock in, claims). `None` if not in the directory.
+pub fn current_jobs_of(
+    conn: &Connection,
+    principal: &str,
+    now_ns: u64,
+) -> CoreResult<Option<(i64, String, Vec<Job>)>> {
+    let row: Option<(i64, String)> = conn
+        .query_row(
+            "SELECT id, display_name FROM person WHERE principal = ?1",
+            [principal],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((id, name)) = row else {
+        return Ok(None);
+    };
+    let jobs = jobs_of(conn, Some(id), &date_at(now_ns))?
+        .into_iter()
+        .filter(|j| j.current)
+        .collect();
+    Ok(Some((id, name, jobs)))
+}
+
+/// Display names by person id, for lists in other modules.
+pub fn names(conn: &Connection) -> CoreResult<HashMap<i64, String>> {
+    let mut stmt = conn.prepare_cached("SELECT id, display_name FROM person")?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 /// Anyone with access: their settings, and their directory record if they have one.
 fn require_member(conn: &Connection, ctx: &Ctx) -> CoreResult<()> {
     signed_in(ctx)?;
