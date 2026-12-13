@@ -141,6 +141,22 @@ pub const DATA_MAP: &[Field] = &[
         "admins and HR",
         WithTheRecords,
     ),
+    // Pay, date of birth and home address, sealed in the browser with vetKeys:
+    // the canister holds only ciphertext.
+    f(
+        "person_sensitive",
+        "hr_ciphertext",
+        Identity,
+        "HR at the company, in their browser",
+        WithTheRecords,
+    ),
+    f(
+        "person_sensitive",
+        "self_ciphertext",
+        Identity,
+        "the person, in their browser",
+        WithTheRecords,
+    ),
     f(
         "hire_request",
         "display_name",
