@@ -744,6 +744,100 @@ pub fn money(cents: i64) -> String {
     format!("{}${grouped}.{:02}", if neg { "-" } else { "" }, a % 100)
 }
 
+/// Minutes as thousandths of an hour, rounded half up (90 minutes = 1500).
+pub fn hours_milli(minutes: i64) -> i64 {
+    (minutes * 1000 + 30) / 60
+}
+
+/// Lines from approved time: one per person, project and rate, at the job
+/// title's bill rate or else the client's hourly rate.
+pub fn lines_from_time(
+    entries: &[crate::timesheet::BillableEntry],
+    client_rate_cents: i64,
+    from: &str,
+    to: &str,
+) -> CoreResult<Vec<Line>> {
+    let mut groups: Vec<(String, Option<String>, i64, i64)> = Vec::new();
+    for e in entries {
+        let rate = e
+            .bill_rate_cents
+            .filter(|r| *r > 0)
+            .unwrap_or(client_rate_cents);
+        if rate <= 0 {
+            return Err(CoreError::Invalid(format!(
+                "{}'s time has no rate: set the client's hourly rate or the job title's bill rate",
+                e.person_name
+            )));
+        }
+        match groups
+            .iter_mut()
+            .find(|g| g.0 == e.person_name && g.1 == e.project && g.2 == rate)
+        {
+            Some(g) => g.3 += e.minutes,
+            None => groups.push((e.person_name.clone(), e.project.clone(), rate, e.minutes)),
+        }
+    }
+    let span = if from == to {
+        from.to_string()
+    } else {
+        format!("{from} to {to}")
+    };
+    Ok(groups
+        .into_iter()
+        .filter(|g| g.3 > 0)
+        .map(|(name, project, rate, minutes)| Line {
+            description: match project {
+                Some(p) if !p.trim().is_empty() => format!("{name}, {}, {span}", p.trim()),
+                _ => format!("{name}, {span}"),
+            },
+            quantity_milli: hours_milli(minutes),
+            unit_price_cents: rate,
+            account_id: None,
+        })
+        .collect())
+}
+
+/// Starts a draft for a client from approved, unbilled time tagged to them
+/// between two local dates (YYYY-MM-DD), and marks that time billed on it so it
+/// can't be invoiced twice. Voiding the draft frees the time again.
+pub fn draft_from_time(
+    conn: &Connection,
+    ctx: &Ctx,
+    client_id: i64,
+    from: &str,
+    to: &str,
+) -> CoreResult<i64> {
+    let client = load_client(conn, client_id)?;
+    access::authorize(conn, ctx, cap::LEDGER_DRAFT, client.legal_entity_id)?;
+    let entries = crate::timesheet::approved_entries(
+        conn,
+        ctx,
+        client.legal_entity_id,
+        Some(client_id),
+        from,
+        to,
+    )?;
+    let lines = lines_from_time(&entries, client.hourly_rate_cents, from, to)?;
+    if lines.is_empty() {
+        return Err(CoreError::Invalid(format!(
+            "no approved, unbilled time for {} from {from} to {to}",
+            client.name
+        )));
+    }
+    let id = create_invoice(
+        conn,
+        ctx,
+        &Draft {
+            client_id,
+            memo: format!("Time from {from} to {to}"),
+            lines,
+        },
+    )?;
+    let ids: Vec<i64> = entries.iter().map(|e| e.entry_id).collect();
+    crate::timesheet::mark_billed(conn, ctx, client.legal_entity_id, &ids, id)?;
+    Ok(id)
+}
+
 /// Voids a draft (never sent, nothing posted). A sent invoice is credited instead.
 pub fn void_draft(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     let inv = load(conn, id)?;
@@ -754,6 +848,8 @@ pub fn void_draft(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
         ));
     }
     conn.execute("UPDATE invoice SET status = 'void' WHERE id = ?1", [id])?;
+    // Time billed on the draft can go on another invoice.
+    crate::timesheet::unmark_billed(conn, ctx, inv.legal_entity_id, id)?;
     audit::record(
         conn,
         ctx,
@@ -1680,5 +1776,131 @@ mod tests {
             Err(CoreError::Denied(_))
         ));
         send_invoice(&s.conn, &ctx(ACCOUNTANT), id, "2026-12-01", &CODE, ORIGIN).unwrap();
+    }
+
+    #[test]
+    fn hourly_drafts_come_from_approved_time_once() {
+        use crate::catalogs::PayType;
+        use crate::people::{self, JobInput, PersonInput};
+        let s = sample();
+        let mut c = Client {
+            id: 0,
+            legal_entity_id: s.company_a,
+            name: "Hourly Co".into(),
+            email: String::new(),
+            billing_method: BillingMethod::Hourly,
+            hourly_rate_cents: 9_000,
+            terms_days: 15,
+            delivery: Delivery::Link,
+            unit_id: s.location_1,
+            business_line_id: None,
+            archived: false,
+        };
+        c.id = save_client(&s.conn, &ctx(ACCOUNTANT), &c).unwrap();
+        let person = people::save_person(
+            &s.conn,
+            &ctx(HR),
+            &PersonInput {
+                id: None,
+                display_name: "Ann".into(),
+                work_email: None,
+                work_phone: None,
+                principal: None,
+                personal: None,
+            },
+            Some(&JobInput {
+                id: None,
+                person_id: 0,
+                company_id: s.company_a,
+                location_id: Some(s.location_1),
+                job_title_id: None,
+                manager_id: None,
+                start_date: "2026-01-05".into(),
+                end_date: None,
+                pay_type: PayType::Hourly,
+            }),
+        )
+        .unwrap();
+        let job: i64 = s
+            .conn
+            .query_row("SELECT id FROM job WHERE person_id = ?1", [person], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        // Monday 2026-12-07 15:00 UTC (9:00 in Chicago): 90 minutes, then 60 more.
+        let start = 1_796_655_600u64 * 1_000_000_000;
+        for (offset_h, minutes) in [(0u64, 90u64), (3, 60)] {
+            let a = start + offset_h * 3_600_000_000_000;
+            s.conn
+                .execute(
+                    "INSERT INTO time_entry (person_id, job_id, place_id, started_at_ns, ended_at_ns,
+                                             client_id, project, created_by, updated_by, updated_at_ns)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'Website', 'x', 'x', 1)",
+                    (person, job, s.location_1, a as i64, (a + minutes * 60_000_000_000) as i64, c.id),
+                )
+                .unwrap();
+        }
+        let draft_ =
+            || draft_from_time(&s.conn, &ctx(ACCOUNTANT), c.id, "2026-12-07", "2026-12-13");
+        assert!(draft_().is_err(), "the week isn't approved yet");
+        s.conn
+            .execute(
+                "INSERT INTO timesheet (person_id, place_id, week_start, status, minutes,
+                     overtime_minutes, needs_owner, submitted_by, submitted_at_ns)
+                 VALUES (?1, ?2, '2026-12-07', 'approved', 150, 0, 0, 'x', 1)",
+                (person, s.location_1),
+            )
+            .unwrap();
+        let id = draft_().unwrap();
+        let inv = get_invoice(&s.conn, &ctx(ACCOUNTANT), id).unwrap();
+        assert_eq!(inv.lines.len(), 1);
+        assert_eq!(inv.lines[0].0.quantity_milli, 2_500);
+        assert_eq!(
+            inv.lines[0].0.description,
+            "Ann, Website, 2026-12-07 to 2026-12-13"
+        );
+        assert_eq!(inv.total_cents, 22_500);
+        assert!(draft_().is_err(), "the time is billed now");
+        void_draft(&s.conn, &ctx(ACCOUNTANT), id).unwrap();
+        assert!(draft_().is_ok(), "voiding frees the time");
+    }
+
+    #[test]
+    fn time_rounds_and_groups() {
+        use crate::timesheet::BillableEntry;
+        let e = |name: &str, minutes, rate| BillableEntry {
+            entry_id: 1,
+            person_id: 1,
+            person_name: name.into(),
+            date: "2026-12-07".into(),
+            minutes,
+            client_id: Some(1),
+            project: None,
+            job_title_id: None,
+            bill_rate_cents: rate,
+        };
+        assert_eq!(hours_milli(1), 17);
+        assert_eq!(hours_milli(90), 1_500);
+        let lines = lines_from_time(
+            &[
+                e("Ann", 30, None),
+                e("Ann", 30, None),
+                e("Bo", 45, Some(12_000)),
+            ],
+            9_000,
+            "2026-12-07",
+            "2026-12-07",
+        )
+        .unwrap();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(
+            (lines[0].quantity_milli, lines[0].unit_price_cents),
+            (1_000, 9_000)
+        );
+        assert_eq!(
+            (lines[1].quantity_milli, lines[1].unit_price_cents),
+            (750, 12_000)
+        );
+        assert!(lines_from_time(&[e("Ann", 30, None)], 0, "2026-12-07", "2026-12-07").is_err());
     }
 }

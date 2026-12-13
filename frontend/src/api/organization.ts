@@ -117,6 +117,7 @@ export type Api = Pick<
   | "list_invoices"
   | "get_invoice"
   | "create_invoice"
+  | "draft_invoice_from_time"
   | "update_invoice_draft"
   | "void_invoice_draft"
   | "send_invoice"

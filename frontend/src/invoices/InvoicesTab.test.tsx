@@ -13,7 +13,7 @@ import {
   type PublicInvoiceView,
 } from "../bindings/organization/organization";
 import { SharedInvoicePage, linkCode } from "../pages/SharedInvoicePage";
-import { InvoicesTab, isOverdue, toInvoiceLines } from "./InvoicesTab";
+import { InvoicesTab, hourlyClients, isOverdue, lastWeek, toInvoiceLines } from "./InvoicesTab";
 import { lineAmount, parseQty, qtyText } from "./math";
 
 const company = { id: 9n, name: "Company A", kind: NodeKindKey.LegalEntity, time_zone: "America/Chicago", archived: false };
@@ -145,4 +145,23 @@ test("the client's link page shows the invoice, and a bad link says so", async (
   expect(await screen.findByText("Invoice 1")).toBeInTheDocument();
   expect(screen.getByText("Amount due").nextSibling).toHaveTextContent("$700.00");
   window.location.hash = "";
+});
+
+test("approved time makes a draft for an hourly client", async () => {
+  const hourly = { ...client, id: 4n, name: "Hourly Co", billing_method: BillingMethod.Hourly, hourly_rate_cents: 9000n };
+  expect(hourlyClients([client, hourly]).map((c) => c.name)).toEqual(["Hourly Co"]);
+  expect(lastWeek(new Date(2026, 11, 10))).toEqual(["2026-11-30", "2026-12-06"]);
+  const fill = vi.fn(async () => okr(8n));
+  const api = {
+    list_clients: async () => okr([client, hourly]),
+    list_invoices: async () => okr([]),
+    invoice_aging: async () => okr([]),
+    draft_invoice_from_time: fill,
+  } as unknown as Api;
+  render(wrap(<InvoicesTab api={api} principal="p" company={company} units={units} rights={{ work: true, approveCredits: false }} />));
+  const open = await screen.findByRole("button", { name: "From approved time" });
+  await waitFor(() => expect(open).toBeEnabled());
+  fireEvent.click(open);
+  fireEvent.click(screen.getByRole("button", { name: "Make draft" }));
+  await waitFor(() => expect(fill).toHaveBeenCalledWith(4n, expect.any(String), expect.any(String)));
 });

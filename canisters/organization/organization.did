@@ -1237,6 +1237,9 @@ service : () -> {
   // Removes a connection and its key (also cancels one still waiting its 24
   // hours). The owner is emailed. Owner and admins.
   disconnect_integration : (text) -> (Result_2);
+  // Starts a draft for a client from their approved, unbilled time between two
+  // local dates, and marks that time billed. Returns the draft's id.
+  draft_invoice_from_time : (nat64, text, text) -> (Result_3);
   // Enters a company's opening balances as one balanced journal for approval.
   enter_opening_balances : (NewOpeningBalances) -> (Result_3);
   // The files canister reports a file stored, its SHA-256 checked.
