@@ -26,7 +26,8 @@ thread_local! {
 pub fn kick() {
     #[cfg(target_arch = "wasm32")]
     {
-        if SENDING.get() {
+        // Paused while frozen; lifting the freeze kicks the queue again.
+        if SENDING.get() || crate::frozen() {
             return;
         }
         let Ok(Some(due)) = db::with_conn(|c| email::next_due_ns(c)) else {
@@ -44,6 +45,9 @@ pub fn kick() {
 #[cfg(target_arch = "wasm32")]
 async fn run() {
     ARMED.set(None);
+    if crate::frozen() {
+        return;
+    }
     SENDING.set(true);
     let tried = send_due().await;
     SENDING.set(false);

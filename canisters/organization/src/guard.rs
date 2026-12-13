@@ -108,6 +108,18 @@ pub const METHODS: &[(&str, Access)] = &[
     ("search_everything", Access::Guarded),
     ("comments", Access::Guarded),
     ("add_comment", Access::Guarded),
+    ("set_freeze", Access::Guarded),
+    ("freeze_by_controller", Access::Controller),
+    ("retention", Access::Guarded),
+    ("set_retention", Access::Guarded),
+    ("session_lengths", Access::Guarded),
+    ("set_session_length", Access::Guarded),
+    ("hosting_health", Access::Guarded),
+    ("backups", Access::Guarded),
+    ("set_export_key", Access::Guarded),
+    ("start_export", Access::Guarded),
+    ("export_chunk", Access::Guarded),
+    ("finish_export", Access::Guarded),
     ("list_vendors", Access::Guarded),
     ("save_vendor", Access::Guarded),
     ("create_bill", Access::Guarded),
@@ -300,6 +312,54 @@ fn reject_anonymous(method: &str, ctx: &Ctx) -> ApiResult<()> {
     Ok(())
 }
 
+/// Update methods that only read (or hand out a download), so they keep
+/// working while the owner has frozen the app (#73), plus the switches that
+/// lift the freeze. Every other update is refused.
+pub const RUNS_WHILE_FROZEN: &[&str] = &[
+    "set_freeze",
+    "freeze_by_controller",
+    "home",
+    "tasks",
+    "timesheets_to_approve",
+    "claims_to_review",
+    "list_bills",
+    "journal_for_review",
+    "request_file_download",
+    "redeem_file_ticket",
+    "download_shared_file",
+    "cpa_package",
+    "test_integration",
+    "list_square_locations",
+    "open_customer_contact",
+    "find_customers_by_contact",
+    "export_customer",
+    "start_export",
+    "finish_export",
+];
+
+/// Refuses a change while the app is frozen. Queries never get here.
+pub fn refuse_if_frozen(method: &str) -> ApiResult<()> {
+    if RUNS_WHILE_FROZEN.contains(&method) {
+        return Ok(());
+    }
+    if db::with_conn(|c| bos_core::ops::is_frozen(c)) {
+        return Err(ApiError::Invalid(bos_core::ops::FROZEN.into()));
+    }
+    Ok(())
+}
+
+/// True in an update call (and in tests); false in a query.
+fn is_update_call() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        ic_cdk::api::in_replicated_execution()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        true
+    }
+}
+
 /// A guarded change: one transaction; a denial is rolled back, then audited.
 pub fn update<R>(
     method: &str,
@@ -309,6 +369,7 @@ pub fn update<R>(
     debug_assert_eq!(access_of(method), Some(Access::Guarded), "{method}");
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
+    refuse_if_frozen(method)?;
     db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
         Ok(r) => Ok(r),
         Err(e @ bos_core::CoreError::Denied(_)) => {
@@ -336,6 +397,9 @@ pub fn signed_in<R>(
     debug_assert_eq!(access_of(method), Some(Access::SignedIn), "{method}");
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
+    if is_update_call() {
+        refuse_if_frozen(method)?;
+    }
     db::with_conn(|c| f(c, &ctx).map_err(Into::into))
 }
 
@@ -361,6 +425,7 @@ pub fn link_holder_update<R>(
     debug_assert_eq!(access_of(method), Some(Access::LinkHolder), "{method}");
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
+    refuse_if_frozen(method)?;
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
@@ -370,6 +435,7 @@ pub fn invite<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R
     debug_assert_eq!(access_of(method), Some(Access::Invite), "{method}");
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
+    refuse_if_frozen(method)?;
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
@@ -414,6 +480,7 @@ pub fn controller<R>(
             "{method} is for canister controllers"
         )));
     }
+    refuse_if_frozen(method)?;
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
@@ -441,6 +508,7 @@ pub fn files<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>
             "{method} is for this organization's files canister"
         )));
     }
+    refuse_if_frozen(method)?;
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 

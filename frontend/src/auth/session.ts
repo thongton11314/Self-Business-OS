@@ -1,12 +1,14 @@
 // Session length per role (design doc, Access: staff and managers 8 hours; Admin,
 // HR and Owner 1 hour by default). The canister only sees the caller, so the
-// length is enforced by the sign-in's expiry (pre-production review S14). The
-// admin portal makes these adjustable (1 to 24 hours) in a later issue.
+// length is enforced by the sign-in's expiry (pre-production review S14). Admins
+// set each role's length (1 to 24 hours) in Admin, Operations (#73); the canister
+// returns the caller's own length (the shortest of their roles) with whoami.
 import { RoleKey } from "../bindings/organization/organization";
 
 export const HOUR_MS = 60 * 60 * 1000;
 export const DEFAULT_HOURS = 8;
 export const PRIVILEGED_HOURS = 1;
+export const MAX_HOURS = 24;
 
 const PRIVILEGED: ReadonlySet<RoleKey> = new Set([RoleKey.Owner, RoleKey.Admin, RoleKey.HrManager]);
 
@@ -26,6 +28,8 @@ export interface SessionRecord {
   privileged: boolean;
   /** Whose roles `privileged` describes. */
   principal?: string;
+  /** The length the canister set for that person, to ask for next time. */
+  allowedHours?: number;
 }
 
 export function readSession(store: Storage = localStorage): SessionRecord | undefined {
@@ -49,7 +53,9 @@ export function writeSession(rec: SessionRecord, store: Storage = localStorage):
  */
 export function hoursToRequest(store: Storage = localStorage): number {
   const rec = readSession(store);
-  return rec && !rec.privileged ? DEFAULT_HOURS : PRIVILEGED_HOURS;
+  if (!rec) return PRIVILEGED_HOURS;
+  if (typeof rec.allowedHours === "number") return Math.min(MAX_HOURS, Math.max(PRIVILEGED_HOURS, Math.floor(rec.allowedHours)));
+  return rec.privileged ? PRIVILEGED_HOURS : DEFAULT_HOURS;
 }
 
 /**
@@ -61,7 +67,8 @@ export function longerThanVerified(rec: SessionRecord | undefined, hours: number
   return hours > PRIVILEGED_HOURS && rec?.principal !== principal;
 }
 
-/** When this sign-in must end for these roles (ms since epoch). */
-export function sessionEndsAt(rec: SessionRecord, roles: readonly RoleKey[]): number {
-  return rec.startedAtMs + Math.min(rec.hours, sessionHours(roles)) * HOUR_MS;
+/** When this sign-in must end (ms since epoch): the hours asked for at sign-in,
+ * cut to the length set for the person's roles (`allowed`, from the canister). */
+export function sessionEndsAt(rec: SessionRecord, roles: readonly RoleKey[], allowed?: number): number {
+  return rec.startedAtMs + Math.min(rec.hours, allowed ?? sessionHours(roles)) * HOUR_MS;
 }

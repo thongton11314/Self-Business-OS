@@ -24,6 +24,7 @@ import { DashboardsPage } from "./dashboards/DashboardsPage";
 import { LocationsPage } from "./map/LocationsPage";
 import { AuditPage } from "./search/AuditPage";
 import { SearchPage } from "./search/SearchPage";
+import { OperationsPage } from "./ops/OperationsPage";
 import { DashboardBuilderPage } from "./dashboards/DashboardBuilder";
 import { PeoplePage } from "./pages/PeoplePage";
 import { TimePage } from "./pages/TimePage";
@@ -96,6 +97,7 @@ const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/
 const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: DashboardsPage });
 const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: DashboardBuilderPage });
 const auditRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/audit", component: AuditPage });
+const operationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/operations", component: OperationsPage });
 const searchRoute = createRoute({ getParentRoute: () => appRoute, path: "/search", component: SearchPage });
 const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup", component: SetupPage });
 
@@ -104,7 +106,20 @@ const routeTree = rootRoute.addChildren([
   joinRoute,
   invoiceLinkRoute,
   shareLinkRoute,
-  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute, businessRoute, peopleRoute, dashboardsRoute, dashboardBuilderRoute, auditRoute, searchRoute, setupRoute]),
+  appRoute.addChildren([
+    indexRoute,
+    ...screenRoutes,
+    integrationsRoute,
+    invitationsRoute,
+    businessRoute,
+    peopleRoute,
+    dashboardsRoute,
+    dashboardBuilderRoute,
+    auditRoute,
+    operationsRoute,
+    searchRoute,
+    setupRoute,
+  ]),
 ]);
 
 export function makeRouter(history?: RouterHistory) {

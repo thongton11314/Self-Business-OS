@@ -144,6 +144,52 @@ pub fn migrate(now_ns: u64) {
         .unwrap_or_else(|e| panic!("schema migration failed: {e}"));
 }
 
+/// Where the export snapshot lives (#73): a second file in the canister's file
+/// system on ICP, a temp file in native tests.
+fn snapshot_path() -> std::path::PathBuf {
+    #[cfg(target_arch = "wasm32")]
+    {
+        std::path::PathBuf::from("db/export.db")
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::env::temp_dir().join(format!(
+            "bos-export-{}-{:?}.db",
+            std::process::id(),
+            std::thread::current().id()
+        ))
+    }
+}
+
+/// Copies the database to the export snapshot (one consistent copy, outside
+/// any transaction) and returns its size in bytes.
+pub fn take_snapshot() -> Result<u64, String> {
+    drop_snapshot();
+    let path = snapshot_path();
+    let p = path.to_str().ok_or("snapshot path")?.to_string();
+    with_conn(|c| c.execute("VACUUM INTO ?1", [&p]).map_err(|e| e.to_string()))?;
+    std::fs::metadata(&path)
+        .map(|m| m.len())
+        .map_err(|e| e.to_string())
+}
+
+/// Reads `len` bytes of the snapshot from `offset`.
+pub fn read_snapshot(offset: u64, len: u64) -> Result<Vec<u8>, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(snapshot_path()).map_err(|e| e.to_string())?;
+    f.seek(SeekFrom::Start(offset)).map_err(|e| e.to_string())?;
+    let mut buf = Vec::with_capacity(len as usize);
+    f.take(len)
+        .read_to_end(&mut buf)
+        .map_err(|e| e.to_string())?;
+    Ok(buf)
+}
+
+/// Deletes the export snapshot, if any.
+pub fn drop_snapshot() {
+    let _ = std::fs::remove_file(snapshot_path());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
