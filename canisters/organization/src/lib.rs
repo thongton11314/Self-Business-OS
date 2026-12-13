@@ -10,6 +10,7 @@ pub mod api;
 mod bench;
 pub mod books_api;
 pub mod db;
+pub mod files_api;
 pub mod guard;
 pub mod invoices_api;
 pub mod mailer;
@@ -26,6 +27,7 @@ use bos_core::access::{self, GrantInput};
 use bos_core::ledger::{self, AccountInput, JournalInput};
 use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 use bos_core::period;
+use files_api::*;
 use invoices_api::*;
 use people_api::*;
 use time_api::*;
@@ -636,6 +638,63 @@ fn reopen_timesheet(timesheet_id: u64, reason: String) -> ApiResult<()> {
     let sheet = id(timesheet_id)?;
     guard::update("reopen_timesheet", None, |c, ctx| {
         bos_core::timesheet::reopen(c, ctx, sheet, &reason)
+    })
+}
+
+/// Asks to upload a receipt or document at a place: returns a five-minute,
+/// single-use ticket for the files canister. Photos are shrunk in the browser
+/// first. The same file already stored comes back without a ticket.
+#[ic_cdk::update]
+async fn request_file_upload(req: FileUploadRequest) -> ApiResult<FileTicket> {
+    let core = req.to_core()?;
+    let random = random_code().await?;
+    guard::update("request_file_upload", Some(core.node_id), |c, ctx| {
+        let t = bos_core::files::request_upload(c, ctx, &core, random)?;
+        Ok(FileTicket::new(t, guard::files_canister()))
+    })
+}
+
+/// Asks to download a file: only its uploader and people who read the books
+/// at its place get a ticket.
+#[ic_cdk::update]
+async fn request_file_download(file_id: u64) -> ApiResult<FileTicket> {
+    let file = id(file_id)?;
+    let random = random_code().await?;
+    guard::update("request_file_download", None, |c, ctx| {
+        let t = bos_core::files::request_download(c, ctx, file, random)?;
+        Ok(FileTicket::new(t, guard::files_canister()))
+    })
+}
+
+/// The caller's own uploads, newest first.
+#[ic_cdk::query]
+fn my_files() -> ApiResult<Vec<FileView>> {
+    guard::query("my_files", |c, ctx| {
+        Ok(bos_core::files::mine(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// The files canister redeems a ticket a user handed it (used once).
+#[ic_cdk::update]
+fn redeem_file_ticket(
+    ticket: Vec<u8>,
+    user: Principal,
+    purpose: FilePurpose,
+) -> ApiResult<FileGrant> {
+    guard::files("redeem_file_ticket", |c, ctx| {
+        bos_core::files::redeem(c, ctx, &ticket, &user.to_text(), purpose.into()).map(Into::into)
+    })
+}
+
+/// The files canister reports a file stored, its SHA-256 checked.
+#[ic_cdk::update]
+fn file_stored(file_id: u64, sha256: Vec<u8>) -> ApiResult<()> {
+    let file = id(file_id)?;
+    guard::files("file_stored", |c, ctx| {
+        bos_core::files::stored(c, ctx, file, &sha256)
     })
 }
 
@@ -1714,6 +1773,9 @@ mod tests {
                 Some(guard::Access::Guarded) => {
                     body.contains(&format!("guard::update(\"{name}\""))
                         || body.contains(&format!("guard::query(\"{name}\""))
+                }
+                Some(guard::Access::FilesCanister) => {
+                    body.contains(&format!("guard::files(\"{name}\""))
                 }
                 None => false,
             };

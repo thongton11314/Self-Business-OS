@@ -12,3 +12,6 @@ crate-type = ["cdylib", "rlib"]
 candid.workspace = true
 ic-cdk.workspace = true
 serde.workspace = true
+# Chunks and file records in stable memory, so they survive upgrades.
+ic-stable-structures = "0.7.2"
+sha2 = "0.10"
