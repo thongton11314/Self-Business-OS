@@ -107,6 +107,21 @@ jobs:
             export PREVIOUS_RELEASE_CANDID_DIR="$RUNNER_TEMP/baselines/candid/release"
           fi
           cargo test -p integration-tests --locked
+      # Browser tests (#51): the app built with the test sign-in, against a local
+      # replica running the Wasm built above. Here rather than in its own job, so
+      # the Wasm and the PocketIC server don't have to be built or fetched twice.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Browser tests on a local replica (Playwright, axe)
+        run: |
+          cargo build -p integration-tests --bin e2e_replica --locked
+          cd frontend
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e -- --trace off
 
   warm-cache:
     # PR branches can only read caches saved on main. Rust no longer runs on
@@ -186,6 +201,8 @@ jobs:
           npm run coverage
           jq -r '.total | "### Frontend test coverage\n\n| Lines | Statements | Functions | Branches |\n|---:|---:|---:|---:|\n| \(.lines.pct)% | \(.statements.pct)% | \(.functions.pct)% | \(.branches.pct)% |"' coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
       - run: npm run build
+      - name: No test sign-in in the build (#51)
+        run: npm run check-no-e2e
       - name: Bundle size and first-load budget (250 KB gzipped, #44)
         run: npm run -s bundle-report >> "$GITHUB_STEP_SUMMARY"
 

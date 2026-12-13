@@ -3,6 +3,7 @@ import type { Identity } from "@icp-sdk/core/agent";
 import { createActor, type ApiError, type Organization } from "../bindings/organization/organization";
 import { organizationCanisterId } from "../config";
 import { watchMaintenance } from "../shell/maintenance";
+import { E2E } from "../auth/e2e";
 
 export type Api = Pick<
   Organization,
@@ -258,7 +259,8 @@ export type PublicApi = Pick<Organization, "view_shared_invoice">;
 export function organizationApi(identity: Identity): Api {
   const id = organizationCanisterId();
   if (!id) throw new Error("The organization canister id is not configured.");
-  return watchMaintenance(createActor(id, { agentOptions: { identity } }));
+  // A local replica (browser tests, #51) has its own root key; mainnet uses the built-in one.
+  return watchMaintenance(createActor(id, { agentOptions: { identity, shouldFetchRootKey: E2E } }));
 }
 
 /** An anonymous connection, for pages opened from a private link (#86). */
