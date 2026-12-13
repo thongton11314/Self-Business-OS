@@ -45,9 +45,20 @@ pub fn kick() {
 async fn run() {
     ARMED.set(None);
     SENDING.set(true);
-    let _ = send_due().await;
+    let tried = send_due().await;
     SENDING.set(false);
-    kick();
+    if should_rearm(tried) {
+        kick();
+    }
+}
+
+/// Whether a run arms the next one. Only after it tried to send: if email isn't
+/// connected (or the queue couldn't be read) nothing changed, the same email is
+/// still due, and re-arming would run again every round, burning cycles for
+/// nothing (#151). Connecting email, or queueing a new one, kicks the queue.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn should_rearm(tried: Result<bool, ()>) -> bool {
+    matches!(tried, Ok(true))
 }
 
 /// The request for one email.
@@ -117,8 +128,10 @@ pub fn record(ctx: &Ctx, id: i64, outcome: &resend::Outcome) {
     });
 }
 
+/// Sends the due emails. `Ok(true)` when it tried at least one, `Ok(false)` when
+/// email isn't connected or nothing was due.
 #[allow(dead_code)]
-async fn send_due() -> Result<(), ()> {
+async fn send_due() -> Result<bool, ()> {
     let now = now_ns();
     let (conn_info, due) = db::with_conn(|c| {
         Ok::<_, bos_core::CoreError>((
@@ -129,8 +142,9 @@ async fn send_due() -> Result<(), ()> {
     .map_err(|_| ())?;
     // Not connected (or no sender): leave the queue; connecting kicks it.
     let Some((key, Some(from))) = conn_info else {
-        return Ok(());
+        return Ok(false);
     };
+    let tried = !due.is_empty();
     for e in due {
         let outcome = deliver(&key, &from, &idempotency_key(e.id), &e).await;
         record(&Ctx::system(now_ns()), e.id, &outcome);
@@ -142,12 +156,19 @@ async fn send_due() -> Result<(), ()> {
             break;
         }
     }
-    Ok(())
+    Ok(tried)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_run_that_could_not_send_does_not_rearm_itself() {
+        assert!(should_rearm(Ok(true)));
+        assert!(!should_rearm(Ok(false)), "not connected: wait for connect");
+        assert!(!should_rearm(Err(())), "queue unreadable: don't spin");
+    }
 
     #[test]
     fn requests_are_non_replicated_posts_with_an_idempotency_key() {
