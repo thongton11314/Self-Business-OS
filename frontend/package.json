@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "bindings": "icp-bindgen --did-file ../canisters/organization/organization.did --out-dir src/bindings/organization --force",
+    "bindings": "icp-bindgen --did-file ../canisters/organization/organization.did --out-dir src/bindings/organization --force && icp-bindgen --did-file ../canisters/files/files.did --out-dir src/bindings/files --force",
     "dev": "npm run bindings && vite",
     "build": "npm run bindings && tsc --noEmit && vite build",
     "typecheck": "npm run bindings && tsc --noEmit",

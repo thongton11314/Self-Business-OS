@@ -1,5 +1,42 @@
+type ApiError = variant {
+  Internal;
+  Invalid : text;
+  NotFound : text;
+  Denied : text;
+};
+type DownloadStart = record {
+  sha256 : blob;
+  mime : text;
+  size : nat64;
+  chunks : nat32;
+  open_until_ns : nat64;
+  file_id : nat64;
+};
 type Health = record { version : text; canister : text };
+type Result = variant { Ok : UploadStart; Err : ApiError };
+type Result_1 = variant { Ok; Err : ApiError };
+type Result_2 = variant { Ok : blob; Err : ApiError };
+type Result_3 = variant { Ok : DownloadStart; Err : ApiError };
+type UploadStart = record {
+  chunk_bytes : nat64;
+  // Chunks already received (an interrupted upload resumes from here).
+  have : vec nat32;
+  size : nat64;
+  chunks : nat32;
+  file_id : nat64;
+};
 service : {
+  // Starts (or resumes) an upload with a ticket from the organization canister.
+  begin_upload : (blob) -> (Result);
+  // Checks the SHA-256 and tells the organization canister the file is stored.
+  // Safe to call again if that last step failed.
+  finish_upload : (nat64) -> (Result_1);
+  // One chunk of an open file.
+  get_chunk : (nat64, nat32) -> (Result_2) query;
   // Liveness check used by the deploy pipeline's smoke test.
   health : () -> (Health) query;
+  // Opens a file for ten minutes with a download ticket.
+  open_download : (blob) -> (Result_3);
+  // Sends chunk `index` (1 MiB; the last one shorter). Uploader only.
+  put_chunk : (nat64, nat32, blob) -> (Result_1);
 }
