@@ -1,6 +1,7 @@
 // Sign-in with Internet Identity and the signed-in person's API.
 import { AuthClient } from "@icp-sdk/auth/client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { filesApi, type FilesApi } from "../api/files";
 import { organizationApi, type Api } from "../api/organization";
 import { derivationOrigin } from "../config";
 import { HOUR_MS, PRIVILEGED_HOURS, hoursToRequest, longerThanVerified, readSession, writeSession } from "./session";
@@ -10,6 +11,8 @@ export interface Auth {
   /** Principal text of the signed-in person. */
   principal?: string;
   api?: Api;
+  /** The files canister (receipts), with the same identity. */
+  files?: (canisterId: string) => FilesApi;
   /** Shown on the sign-in screen, such as why the last session ended. */
   notice?: string;
   signIn(): Promise<void>;
@@ -43,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         state: "signed-in",
         principal: identity.getPrincipal().toText(),
         api: organizationApi(identity),
+        files: (id: string) => filesApi(id, identity),
       });
     },
     [client],
