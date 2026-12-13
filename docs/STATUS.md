@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-12. Update this file in the same PR whenever something here changes. Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
+Last updated: 2026-12-13. Update this file in the same PR whenever something here changes. Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
 
 ## Phase
 
@@ -46,6 +46,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Periods: soft and hard close, close checklist per location, owner-only reopen with a 24-hour wait, opening balances; posts into a closed month are denied | #95; [ledger-notes.md](design/ledger-notes.md#periods-and-close-95) |
 | 2026-12-12 | Books screens: chart of accounts (add, rename, archive), journal entry with keyboard shortcuts and a live balance check, journals with approve, send back and reverse, trial balance, general ledger with keyset paging, Periods with the close checklist and reopen, opening balances from a trial balance file | #96 |
 | 2026-12-12 | Statements: P&L (accrual or cash basis), balance sheet and cash flow by location, company or the whole organization, from running balances, with drill-down to ledger lines; location managers see only their location; Reports screen | #97; [reports-notes.md](design/reports-notes.md) |
+| 2026-12-13 | CI minutes cut without weakening checks: build image cached, docs-only changes skip Rust, Benchmarks and Reproducible build, board and triage bots skip no-op events; usage measured | #139; [testing.md](testing.md#ci-minutes) |
 
 ## In progress
 
@@ -66,6 +67,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | Payroll route for Release 2 | Owner, before Release 2 | Gusto's API is partner-only and does not support a company connecting its own account (0020) |
 | Google Maps key | Locations map feature | Owner created the key (2026-12-12, staging address only); paste it into the staging Integrations page when the map ships ([integrations.md](integrations.md)) |
 | Email sending domain | Owner, before invitations ship | Resend needs a domain the owner controls |
+| Optional Actions-minute savings in settings | Owner | Codespaces prebuilds use ~23 min of Actions per push to `main` (Settings, Codespaces: set to manual or delete); Copilot code review re-reviews every push (ruleset "Copilot code review": turn off review on push). See [testing.md](testing.md#ci-minutes) |
 
 ## Next
 
