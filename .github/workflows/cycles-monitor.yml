@@ -1,0 +1,104 @@
+# Watches staging cycles every 6 hours (#155; decision 0017 #5). Reads each
+# canister's balance, idle burn and real burn since the last run, and opens or
+# updates a needs-owner issue when a canister has under 14 days left above its
+# freezing reserve or burns over 5x its idle rate. Closes the issue when healthy.
+# Read-only: it never tops up or changes a canister.
+#
+# Uses the staging deploy key (already a staging controller, staging only) until
+# the read-only monitor key from #40 exists; production joins with that key.
+# Each run takes about a minute (~120 Actions minutes a month).
+name: Cycles monitor
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cycles-monitor
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    name: Staging cycles
+    runs-on: ubuntu-24.04
+    environment:
+      name: staging
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install icp-cli (same version as the build image)
+        run: |
+          v=$(sed -n 's/^ARG ICP_CLI_VERSION=//p' build/Dockerfile)
+          npm install -g "@icp-sdk/icp-cli@${v}"
+      - name: Restore the last reading
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .monitor
+          key: cycles-monitor-${{ github.run_id }}
+          restore-keys: cycles-monitor-
+      - name: Read staging cycles
+        id: read
+        env:
+          ICP_STAGING_DEPLOYER_PEM: ${{ secrets.ICP_STAGING_DEPLOYER_PEM }}
+          MONITOR_REPORT: ${{ runner.temp }}/report.md
+        run: |
+          set -uo pipefail
+          ICP_HOME="$(mktemp -d)"
+          export ICP_HOME
+          trap 'rm -rf "$ICP_HOME"' EXIT
+          ( umask 077; printf '%s\n' "$ICP_STAGING_DEPLOYER_PEM" > "$ICP_HOME/key.pem" )
+          icp identity import monitor --from-pem "$ICP_HOME/key.pem" --storage plaintext >/dev/null
+          rm -f "$ICP_HOME/key.pem"
+          scripts/cycles-monitor.sh staging --identity monitor
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          # 2 = alert (handled below); anything else non-zero = could not read.
+          if (( code != 0 && code != 2 )); then exit "$code"; fi
+      - name: Save the reading
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .monitor
+          key: cycles-monitor-${{ github.run_id }}
+      - name: Open, update or close the alert issue
+        if: steps.read.outputs.code == '0' || steps.read.outputs.code == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CODE: ${{ steps.read.outputs.code }}
+          REPORT: ${{ runner.temp }}/report.md
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="[Platform] Staging cycles alert"
+          open=$(gh api "repos/$REPO/issues?state=open&labels=needs-owner&per_page=100" \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          body="$(cat "$REPORT")
+
+          Run: $RUN_URL. What to do: docs/hosting-runbook.md#cycles-monitoring. Incidents: docs/hosting-incidents.md."
+          if [[ "$CODE" == "2" ]]; then
+            if [[ -n "$open" ]]; then
+              gh api "repos/$REPO/issues/$open/comments" -f body="$body" >/dev/null
+            else
+              gh api "repos/$REPO/issues" -f title="$title" -f body="$body" \
+                -f "labels[]=needs-owner" -f "assignees[]=thongton11314" >/dev/null
+            fi
+            echo "::warning::Staging cycles need attention; see the issue."
+          elif [[ -n "$open" ]]; then
+            gh api "repos/$REPO/issues/$open/comments" -f body="Healthy again.
+
+          $body" >/dev/null
+            gh api -X PATCH "repos/$REPO/issues/$open" -f state=closed >/dev/null
+          fi

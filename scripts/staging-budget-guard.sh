@@ -29,8 +29,19 @@ if [[ -z "$total" || "$count" -lt "${#CANISTERS[@]}" ]]; then
 fi
 
 baseline_file="$STATE_DIR/$MONTH.baseline"
+last_file="$STATE_DIR/$MONTH.last"
 [[ -f "$baseline_file" ]] || echo "$total" > "$baseline_file"
 baseline="$(cat "$baseline_file")"
+# A rise since the last deploy is a top-up, not negative spend: move the baseline
+# up by it, so cycles the owner adds don't hide what was already spent (#155).
+if [[ -f "$last_file" ]]; then
+  last="$(cat "$last_file")"
+  if (( total > last )); then
+    baseline=$(( baseline + total - last ))
+    echo "$baseline" > "$baseline_file"
+  fi
+fi
+echo "$total" > "$last_file"
 spent=$(( baseline > total ? baseline - total : 0 ))
 
 fmt() { awk -v c="$1" 'BEGIN { printf "%.3fT cycles (~$%.2f)", c/1e12, c/1e12*1.35 }'; }
