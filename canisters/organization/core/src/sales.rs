@@ -750,7 +750,7 @@ pub fn import_file_rows(
             r.refund_cents,
         ]
         .iter()
-        .any(|v| v.abs() > 100_000_000)
+        .any(|v| v.unsigned_abs() > 100_000_000)
         {
             return Err(line("an amount is too large"));
         }
