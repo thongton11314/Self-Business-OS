@@ -1574,9 +1574,19 @@ fn create_account(input: NewAccount) -> ApiResult<u64> {
                 code: input.code,
                 name: input.name,
                 account_type: input.account_type.into(),
+                bank: input.bank.unwrap_or(false),
             },
         )
         .map(|id| id as u64)
+    })
+}
+
+/// Marks an existing account as a bank or card account, or not. Owner only (#211).
+#[ic_cdk::update]
+fn set_bank_ledger_account(account_id: u64, bank: bool) -> ApiResult<()> {
+    let account = id(account_id)?;
+    guard::update("set_bank_ledger_account", None, |c, ctx| {
+        ledger::set_bank_flag(c, ctx, account, bank)
     })
 }
 
@@ -2726,6 +2736,27 @@ fn save_bank_rule(rule: BankRuleView) -> ApiResult<u64> {
             r.legal_entity_id,
         )?;
         Ok(id as u64)
+    })
+}
+
+/// Approves a bank rule so it also files lines from imported files. Not by
+/// whoever changed it last (#211).
+#[ic_cdk::update]
+fn approve_bank_rule(rule_id: u64) -> ApiResult<()> {
+    let rule = id(rule_id)?;
+    guard::update("approve_bank_rule", None, |c, ctx| {
+        let entity = bos_core::matching::approve_rule(c, ctx, rule)?;
+        bos_core::matching::apply_rules_for_company(c, &bos_core::Ctx::system(ctx.now_ns), entity)?;
+        Ok(())
+    })
+}
+
+/// Cancels a bank account's waiting change of books account (#211).
+#[ic_cdk::update]
+fn cancel_bank_ledger_change(bank_account_id: u64) -> ApiResult<()> {
+    let account = id(bank_account_id)?;
+    guard::update("cancel_bank_ledger_change", None, |c, ctx| {
+        bos_core::bank::cancel_ledger_change(c, ctx, account)
     })
 }
 

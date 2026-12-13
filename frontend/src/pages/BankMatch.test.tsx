@@ -52,10 +52,12 @@ test("a split must add up to the line before it matches", async () => {
   fireEvent.change(screen.getByLabelText("Amount for Bill from B"), { target: { value: "200.00" } });
   expect(go).toBeEnabled();
   fireEvent.click(go);
-  await waitFor(() => expect(a.match).toHaveBeenCalledWith(7n, [
-    { target: { __kind__: "Bill", Bill: 1n }, amount_cents: 10_000n },
-    { target: { __kind__: "Bill", Bill: 2n }, amount_cents: 20_000n },
-  ]));
+  await waitFor(() =>
+    expect(a.match).toHaveBeenCalledWith(7n, [
+      { target: { __kind__: "Bill", Bill: 1n }, amount_cents: 10_000n },
+      { target: { __kind__: "Bill", Bill: 2n }, amount_cents: 20_000n },
+    ]),
+  );
 });
 
 test("a line is filed to an account or excluded; a matched one shows its rule and can be undone", async () => {
@@ -69,7 +71,10 @@ test("a line is filed to an account or excluded; a matched one shows its rule an
 });
 
 test("a filed line shows its rule and readers get no controls", () => {
-  panel({ line: { ...line, status: BankLineStatus.Categorized }, matches: [{ kind: "category", ref_id: 50n, amount_cents: 30_000n, rule_id: 4n, label: "6100 Internet" }], suggestions: [], open: [] }, false);
+  panel(
+    { line: { ...line, status: BankLineStatus.Categorized }, matches: [{ kind: "category", ref_id: 50n, amount_cents: 30_000n, rule_id: 4n, label: "6100 Internet" }], suggestions: [], open: [] },
+    false,
+  );
   expect(screen.getByText("By rule")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
@@ -80,7 +85,7 @@ test("rules list and a new rule", async () => {
   render(
     <Rules
       company={10n}
-      rules={[{ id: 4n, legal_entity_id: 10n, contains: "comcast", direction: BankRuleDirection.Out, account_id: 50n, archived: false, lines_matched: 3n }]}
+      rules={[{ id: 4n, legal_entity_id: 10n, contains: "comcast", direction: BankRuleDirection.Out, account_id: 50n, archived: false, lines_matched: 3n, approved: true }]}
       accounts={accounts}
       categories={categories}
       units={units}
@@ -95,4 +100,22 @@ test("rules list and a new rule", async () => {
   await waitFor(() => expect(a.saveRule).toHaveBeenCalledWith(expect.objectContaining({ contains: "Square fee", account_id: 50n, legal_entity_id: 10n, direction: BankRuleDirection.Out })));
   fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
   await waitFor(() => expect(a.saveRule).toHaveBeenCalledWith(expect.objectContaining({ id: 4n, archived: true })));
+});
+
+test("a rule waiting for a second person can be approved", async () => {
+  const a = { ...actions(), approveRule: vi.fn(async () => {}) };
+  render(
+    <Rules
+      company={10n}
+      rules={[{ id: 4n, legal_entity_id: 10n, contains: "comcast", direction: BankRuleDirection.Out, account_id: 50n, archived: false, lines_matched: 0n, approved: false }]}
+      accounts={[]}
+      categories={categories}
+      units={units}
+      canOperate
+      actions={a}
+    />,
+  );
+  expect(screen.getByText(/once someone else approves it/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await waitFor(() => expect(a.approveRule).toHaveBeenCalledWith(4n));
 });

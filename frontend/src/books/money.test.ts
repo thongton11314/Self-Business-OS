@@ -1,7 +1,7 @@
 import { NodeKindKey, AccountTypeKey, type AccountView, type NodeView } from "../bindings/organization/organization";
 import { blankLine, checkDraft, fiscalYearStart, money, parseMoney, periodLabel, periodOf, readTrialBalanceCsv, toJournalLines, trialBalanceTemplate } from "./money";
 
-const acct = (id: bigint, code: string, archived = false): AccountView => ({ id, legal_entity_id: 1n, code, name: `Account ${code}`, archived, account_type: AccountTypeKey.Asset });
+const acct = (id: bigint, code: string, archived = false): AccountView => ({ id, legal_entity_id: 1n, code, name: `Account ${code}`, archived, account_type: AccountTypeKey.Asset, bank: false });
 const unit = (id: bigint, name: string): NodeView => ({ id, name, kind: NodeKindKey.Location, time_zone: "America/Chicago", archived: false, legal_entity_id: 1n });
 
 test("formats and parses money in cents", () => {
