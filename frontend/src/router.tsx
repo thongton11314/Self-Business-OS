@@ -28,6 +28,7 @@ import { InsightsPage } from "./pages/InsightsPage";
 import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
 import { TasksPage } from "./pages/TasksPage";
 import { DashboardsPage } from "./dashboards/DashboardsPage";
+import { LocationsPage } from "./map/LocationsPage";
 import { DashboardBuilderPage } from "./dashboards/DashboardBuilder";
 import { PeoplePage } from "./pages/PeoplePage";
 import { TimePage } from "./pages/TimePage";
@@ -84,6 +85,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "bills") return <BillsPage />;
       if (item.id === "sales") return <SalesPage />;
       if (item.id === "tasks") return <TasksPage />;
+      if (item.id === "locations") return <LocationsPage />;
       return <PlaceholderPage item={item} />;
     },
   }),
