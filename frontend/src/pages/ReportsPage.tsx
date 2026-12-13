@@ -13,11 +13,17 @@ import { button, input } from "../books/style";
 import { KIND_LABEL, Statement, scopeFromKey, scopeKey } from "../reports/StatementView";
 import { useNodes } from "../shell/data";
 import { MonthPicker } from "./BooksPage";
+import { MonthEndVersions, SalesTaxReport } from "../reports/MonthEnd";
+import { useRoles } from "../shell/Shell";
+import { RoleKey } from "../bindings/organization/organization";
 
-type View = StatementKind | "TrialBalance";
+type View = StatementKind | "TrialBalance" | "SalesTax" | "MonthEnd";
+const isStatement = (v: View): v is StatementKind => (Object.values(StatementKind) as string[]).includes(v);
 
 export function ReportsPage() {
-  const { api, principal } = useAuth();
+  const { api, principal, files } = useAuth();
+  const roles = useRoles();
+  const canShare = [RoleKey.Accountant, RoleKey.Owner, RoleKey.Cpa].some((r) => roles.includes(r));
   const nodes = useNodes(true).data ?? [];
   const scopes = useQuery({ queryKey: ["report_scopes", principal], enabled: !!api, queryFn: async () => ok(await api!.report_scopes()) });
   const [picked, setPicked] = useState<string | undefined>();
@@ -35,7 +41,7 @@ export function ReportsPage() {
 
   const st = useQuery({
     queryKey: ["statement", principal, key, view, basis, from, to],
-    enabled: !!api && !!scope && view !== "TrialBalance",
+    enabled: !!api && !!scope && isStatement(view),
     queryFn: async () => ok(await api!.statement({ scope: scope!, kind: view as StatementKind, basis, from_period: from, to_period: to })),
   });
   const tb = useQuery({
@@ -78,7 +84,8 @@ export function ReportsPage() {
     account_type: AccountTypeKey.Asset,
   }));
 
-  const views: View[] = [StatementKind.ProfitAndLoss, StatementKind.BalanceSheet, StatementKind.CashFlow, ...(company !== undefined ? (["TrialBalance"] as const) : [])];
+  const views: View[] = [StatementKind.ProfitAndLoss, StatementKind.BalanceSheet, StatementKind.CashFlow, ...(company !== undefined ? (["TrialBalance", "SalesTax", "MonthEnd"] as const) : [])];
+  const VIEW_LABEL: Record<string, string> = { TrialBalance: "Trial balance", SalesTax: "Sales tax", MonthEnd: "Month-end and CPA package" };
   return (
     <section className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
@@ -94,13 +101,14 @@ export function ReportsPage() {
       <nav aria-label="Reports" className="flex flex-wrap gap-1">
         {views.map((v) => (
           <button key={v} type="button" aria-pressed={view === v} className={`${button} ${view === v ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`} onClick={() => (setView(v), setDrill(null))}>
-            {v === "TrialBalance" ? "Trial balance" : KIND_LABEL[v]}
+            {VIEW_LABEL[v] ?? KIND_LABEL[v as StatementKind]}
           </button>
         ))}
       </nav>
+      {view !== "MonthEnd" && (
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        {view !== StatementKind.BalanceSheet && <MonthPicker label="From" value={from} onChange={setFrom} />}
-        <MonthPicker label={view === StatementKind.BalanceSheet ? "As of" : "To"} value={to} onChange={setTo} />
+        {view !== StatementKind.BalanceSheet && view !== "SalesTax" && <MonthPicker label="From" value={from} onChange={setFrom} />}
+        <MonthPicker label={view === StatementKind.BalanceSheet ? "As of" : view === "SalesTax" ? "Month" : "To"} value={to} onChange={setTo} />
         {view === StatementKind.ProfitAndLoss && (
           <select aria-label="Basis" className={input} value={basis} onChange={(e) => setBasis(e.target.value as BasisKey)}>
             <option value={BasisKey.Accrual}>Accrual</option>
@@ -108,8 +116,11 @@ export function ReportsPage() {
           </select>
         )}
       </div>
-      {st.error && <p role="alert" className="text-sm text-red-700">{String(st.error.message)}</p>}
-      {view !== "TrialBalance" && st.data && <Statement st={st.data} onDrill={(refs, label) => setDrill({ refs, label })} />}
+      )}
+      {isStatement(view) && st.error && <p role="alert" className="text-sm text-red-700">{String(st.error.message)}</p>}
+      {view === "SalesTax" && company !== undefined && <SalesTaxReport api={api!} entity={company} period={to} />}
+      {view === "MonthEnd" && company !== undefined && <MonthEndVersions api={api!} entity={company} canShare={canShare} files={files} />}
+      {isStatement(view) && st.data && <Statement st={st.data} onDrill={(refs, label) => setDrill({ refs, label })} />}
       {view === "TrialBalance" && <TrialBalanceTab rows={tb.data ?? []} accounts={accounts.data ?? []} />}
       {drill && (
         <aside aria-label="Lines behind the number" className="rounded-md border border-slate-200 p-3 dark:border-slate-800">

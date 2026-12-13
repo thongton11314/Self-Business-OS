@@ -277,7 +277,7 @@ fn net_of(rows: &[Row], pred: impl Fn(&Row) -> bool) -> i64 {
     rows.iter().filter(|r| pred(r)).map(|r| r.net).sum()
 }
 
-fn first_period_of_fiscal_year(conn: &Connection, entity: i64, to: u32) -> CoreResult<u32> {
+pub(crate) fn first_period_of_fiscal_year(conn: &Connection, entity: i64, to: u32) -> CoreResult<u32> {
     let start: u32 = conn
         .query_row(
             "SELECT fiscal_year_start_month FROM legal_entity WHERE node_id = ?1",
@@ -318,6 +318,21 @@ pub fn statement(
         }
     }
     let (entities, unit) = resolve(conn, ctx, scope)?;
+    build(conn, &entities, unit, kind, basis, from, to)
+}
+
+/// Builds a statement without an access check, for callers that checked
+/// already (frozen versions are taken inside the month's sign-off).
+pub(crate) fn build(
+    conn: &Connection,
+    entities: &[i64],
+    unit: Option<i64>,
+    kind: Kind,
+    basis: Basis,
+    from: u32,
+    to: u32,
+) -> CoreResult<Statement> {
+    let entities = entities.to_vec();
     let (lines, totals) = match kind {
         Kind::ProfitAndLoss => pnl(conn, &entities, unit, basis, from, to)?,
         Kind::BalanceSheet => balance_sheet(conn, &entities, unit, to)?,
