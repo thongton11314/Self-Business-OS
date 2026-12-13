@@ -227,6 +227,19 @@ pub mod cap {
         kind: Review,
     };
 
+    /// Cash drawers (#92): set up a location's drawer, take paid-outs and close
+    /// it with a blind count (location managers and the owner).
+    pub const CASH_OPERATE: Cap = Cap {
+        key: "cash.operate",
+        kind: Operate,
+    };
+    /// Review a close more than $10 off, and reopen a close (the owner and
+    /// finance controllers).
+    pub const CASH_REVIEW: Cap = Cap {
+        key: "cash.review",
+        kind: Review,
+    };
+
     pub const ALL: &[Cap] = &[
         ORG_READ,
         ORG_TAX_ID_READ,
@@ -266,6 +279,8 @@ pub mod cap {
         CLAIMS_REVIEW,
         BILLS_APPROVE,
         FILES_SHARE,
+        CASH_OPERATE,
+        CASH_REVIEW,
     ];
 }
 
@@ -359,6 +374,7 @@ impl Role {
                 SALES_READ,
                 CLAIMS_REVIEW,
                 BILLS_APPROVE,
+                CASH_REVIEW,
             ],
             Role::Accountant => &[
                 ORG_READ,
@@ -400,6 +416,7 @@ impl Role {
                 TIME_APPROVE,
                 CLAIMS_REVIEW,
                 BILLS_APPROVE,
+                CASH_OPERATE,
             ],
             Role::Staff => &[ORG_READ, SELF_SERVICE, CUSTOMERS_READ],
             Role::Cpa => &[

@@ -9,8 +9,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import {
+  AccessMode,
   NodeKindKey,
   PosProvider,
+  RoleKey,
   type BusinessLineView,
   type NodeView,
   type PosConnectionsView,
@@ -19,7 +21,9 @@ import {
   type SavePosConnection,
   type SquareLocationView,
 } from "../bindings/organization/organization";
-import { useNodes } from "../shell/data";
+import { uploadFile } from "../api/files";
+import { useMe, useNodes } from "../shell/data";
+import { CashDrawers, type CashActions } from "./CashDrawer";
 import { dollars } from "./AdminPage";
 import { CustomersSection } from "./CustomersSection";
 import { PosImport, type PosImportActions } from "./PosImport";
@@ -41,7 +45,7 @@ export type SalesActions = {
 };
 
 export function SalesPage() {
-  const { api, principal } = useAuth();
+  const { api, principal, files } = useAuth();
   const qc = useQueryClient();
   const [day, setDay] = useState(today());
   const nodes = useNodes(true).data ?? [];
@@ -67,7 +71,21 @@ export function SalesPage() {
     retry: false,
     queryFn: async () => ok(await api!.list_catalogs()),
   });
+  const drawers = useQuery({
+    queryKey: ["cash-drawers", principal],
+    enabled: !!api,
+    retry: false,
+    queryFn: async () => ok(await api!.list_cash_drawers(null)),
+  });
+  const toReview = useQuery({
+    queryKey: ["cash-review", principal],
+    enabled: !!api,
+    retry: false,
+    queryFn: async () => ok(await api!.cash_closes_to_review()),
+  });
   const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["cash-drawers"] });
+    qc.invalidateQueries({ queryKey: ["cash-review"] });
     qc.invalidateQueries({ queryKey: ["pos-connections"] });
     qc.invalidateQueries({ queryKey: ["pos-items"] });
     qc.invalidateQueries({ queryKey: ["sales-days"] });
@@ -91,6 +109,25 @@ export function SalesPage() {
     }),
     [api],
   );
+  const cashActions: CashActions = {
+    day: async (d) => ok(await api!.cash_drawer_day(d, null)),
+    saveDrawer: (d) => m.mutateAsync(async () => ok(await api!.save_cash_drawer(d))),
+    categories: async (u) => ok(await api!.claim_categories(u)),
+    upload: files ? async (f, u) => (await uploadFile(api!, files, f, u)).fileId : undefined,
+    addPaidOut: async (po) => ok(await api!.add_cash_paid_out(po)),
+    close: async (d, dy, c, n) => {
+      const r = ok(await api!.close_cash_drawer(d, dy, c, n));
+      refresh();
+      return r;
+    },
+    review: (c, n) => m.mutateAsync(async () => ok(await api!.review_cash_close(c, n))),
+    reopen: (c) => m.mutateAsync(async () => ok(await api!.reopen_cash_close(c))),
+  };
+  // Drawers are run by location managers and the owner (operate mode); the
+  // canister decides, this only hides a tab nobody else could use.
+  const grants = useMe().data?.grants ?? [];
+  const runsDrawers = grants.some((g) => g.mode === AccessMode.Operate && (g.role === RoleKey.Owner || g.role === RoleKey.LocationManager));
+  const places = nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived);
   const filePlaces = (connections.data?.connections ?? []).filter((c) => c.provider === PosProvider.File);
   return (
     <section>
@@ -116,6 +153,11 @@ export function SalesPage() {
           items={items.data}
           actions={actions}
           fileImport={filePlaces.length ? <PosImport places={filePlaces} actions={importActions} /> : undefined}
+          cash={
+            runsDrawers || (drawers.data?.length ?? 0) > 0 || (toReview.data?.length ?? 0) > 0 ? (
+              <CashDrawers drawers={drawers.data ?? []} units={runsDrawers ? places : []} toReview={toReview.data ?? []} actions={cashActions} />
+            ) : undefined
+          }
           customers={<CustomersSection units={nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived)} />}
         />
       )}
@@ -135,10 +177,13 @@ export function SalesScreen(p: {
   customers?: ReactNode;
   /** The file import tab (#91), when a place imports files. */
   fileImport?: ReactNode;
+  /** The cash drawer tab (#92), when the caller runs or reviews drawers. */
+  cash?: ReactNode;
 }) {
-  const [tab, setTab] = useState<"day" | "customers" | "import" | "setup">("day");
+  const [tab, setTab] = useState<"day" | "cash" | "customers" | "import" | "setup">("day");
   const canManage = p.items !== undefined;
   const tabs: [typeof tab, string][] = [["day", "The day"]];
+  if (p.cash) tabs.push(["cash", "Cash drawer"]);
   if (p.customers) tabs.push(["customers", "Customers"]);
   if (p.fileImport) tabs.push(["import", "Import a file"]);
   if (canManage) tabs.push(["setup", "Point of sale"]);
@@ -162,6 +207,7 @@ export function SalesScreen(p: {
       )}
       <div className="mt-4">
         {tab === "day" && <Day days={p.days} lines={p.lines} connections={p.connections} />}
+        {tab === "cash" && p.cash}
         {tab === "customers" && p.customers}
         {tab === "import" && p.fileImport}
         {tab === "setup" && canManage && <Setup {...p} items={p.items!} />}

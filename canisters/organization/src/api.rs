@@ -37,6 +37,7 @@ impl From<CoreError> for ApiError {
 
 pub type ApiResult<T> = Result<T, ApiError>;
 
+pub use crate::cash_api::*;
 pub use crate::customers_api::*;
 pub use crate::money_in::*;
 

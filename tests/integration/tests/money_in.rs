@@ -1,10 +1,14 @@
 //! Money coming in through the real canister: bank accounts and file import into
-//! the bank inbox (#87), across an upgrade.
+//! the bank inbox (#87), across an upgrade; cash drawers (#92); SimpleFIN bank feeds (#88) with the
+//! outcalls mocked.
 #![cfg(not(target_arch = "wasm32"))]
 
-use candid::Principal;
+use candid::{decode_one, encode_args, Principal};
 use integration_tests::*;
 use organization::api::*;
+use pocket_ic::common::rest::{
+    CanisterHttpReply, CanisterHttpRequest, CanisterHttpResponse, MockCanisterHttpResponse,
+};
 use pocket_ic::PocketIc;
 
 pub struct Org {
@@ -285,4 +289,410 @@ fn a_location_manager_cannot_see_or_import_bank_lines() {
         },),
     );
     assert!(matches!(r, Err(ApiError::Denied(_))));
+}
+
+/// Runs rounds until outcalls are pending, and returns them.
+fn pending(pic: &PocketIc) -> Vec<CanisterHttpRequest> {
+    for _ in 0..10 {
+        pic.tick();
+        let reqs = pic.get_canister_http();
+        if !reqs.is_empty() {
+            return reqs;
+        }
+    }
+    vec![]
+}
+
+fn reply(pic: &PocketIc, req: &CanisterHttpRequest, status: u16, body: &str) {
+    pic.mock_canister_http_response(MockCanisterHttpResponse {
+        subnet_id: req.subnet_id,
+        request_id: req.request_id,
+        response: CanisterHttpResponse::CanisterHttpReply(CanisterHttpReply {
+            status,
+            headers: vec![],
+            body: body.as_bytes().to_vec(),
+        }),
+        additional_responses: vec![],
+    });
+}
+
+const ACCOUNTS: &str = r#"{
+  "errlist": [{"code": "con.auth", "msg": "Sample Bank needs you to sign in again", "conn_id": "C1"}],
+  "accounts": [
+    {"id": "ACT-1", "name": "Business checking", "conn_id": "C1", "currency": "USD",
+     "balance": "1520.75", "balance-date": 1778400000, "org": {"name": "Sample Bank"},
+     "transactions": [
+       {"id": "TX-1", "posted": 1778227200, "amount": "-45.10", "description": "Supply store"},
+       {"id": "TX-2", "posted": 1778313600, "amount": "1200.00", "description": "Square deposit"},
+       {"id": "TX-3", "posted": 0, "amount": "-9.99", "description": "Pending coffee", "pending": true}
+     ]}
+  ]
+}"#;
+
+fn feeds(o: &Org, who: Principal) -> ApiResult<BankFeedsView> {
+    call_query(&o.pic, o.id, who, "list_bank_feeds", (o.company,))
+}
+
+#[test]
+fn simplefin_lines_arrive_by_timer_once_after_the_wait() {
+    let o = setup();
+    o.pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(
+        1_778_425_200_000_000_000,
+    ));
+    let account = add_bank_account(&o);
+    // The setup token (base64 of the claim URL) is claimed at once, by one node.
+    let token = "aHR0cHM6Ly9icmlkZ2UuZXhhbXBsZS5vcmcvc2ltcGxlZmluL2NsYWltL1RFU1QtVE9LRU4";
+    let msg = o
+        .pic
+        .submit_call(
+            o.id,
+            owner(),
+            "connect_integration",
+            encode_args((ConnectIntegration {
+                service: "simplefin".into(),
+                key: token.into(),
+                sender: None,
+            },))
+            .unwrap(),
+        )
+        .unwrap();
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs.len(), 1);
+    assert_eq!(
+        reqs[0].url,
+        "https://bridge.example.org/simplefin/claim/TEST-TOKEN"
+    );
+    reply(
+        &o.pic,
+        &reqs[0],
+        200,
+        "https://user:pa55word@bridge.example.org/simplefin",
+    );
+    let card: ApiResult<IntegrationCard> = decode_one(&o.pic.await_call(msg).unwrap()).unwrap();
+    let card = card.unwrap();
+    assert!(card.connected);
+    assert_eq!(
+        card.key_last4.as_deref(),
+        Some("efin"),
+        "the access address replaced the token"
+    );
+    assert!(
+        card.starts_at_ns.is_some(),
+        "bank connections wait 24 hours"
+    );
+
+    // Linking needs bank.operate; a manager can't see feeds.
+    let link = LinkBankFeed {
+        bank_account_id: account,
+        provider_account_id: "ACT-1".into(),
+        provider_name: "Sample Bank Business checking".into(),
+    };
+    assert!(call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "link_bank_feed",
+        (link.clone(),)
+    )
+    .is_err());
+    assert!(feeds(&o, manager()).is_err());
+    call_update::<ApiResult<()>>(&o.pic, o.id, accountant(), "link_bank_feed", (link,)).unwrap();
+    // Still in the 24-hour wait: nothing is read.
+    assert!(pending(&o.pic).is_empty());
+
+    // After the wait the 8-hour timer reads every linked account in one replicated call.
+    o.pic
+        .advance_time(std::time::Duration::from_secs(24 * 3600 + 60));
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs.len(), 1);
+    assert!(reqs[0]
+        .url
+        .starts_with("https://bridge.example.org/simplefin/accounts?start-date="));
+    assert!(!reqs[0].url.contains("pa55word"));
+    let auth = reqs[0]
+        .headers
+        .iter()
+        .find(|h| h.name.eq_ignore_ascii_case("authorization"))
+        .map(|h| h.value.clone());
+    assert_eq!(auth.as_deref(), Some("Basic dXNlcjpwYTU1d29yZA=="));
+    reply(&o.pic, &reqs[0], 200, ACCOUNTS);
+    for _ in 0..5 {
+        o.pic.tick();
+    }
+    let lines = inbox(&o);
+    assert_eq!(lines.len(), 2, "pending lines are left out");
+    assert!(lines.iter().all(|l| l.source == BankLineSource::SimpleFin));
+    let view = feeds(&o, accountant()).unwrap();
+    assert_eq!(view.feeds[0].lines_added, 2);
+    assert_eq!(
+        view.notes,
+        vec!["Sample Bank needs you to sign in again".to_string()]
+    );
+    assert!(view.last_read_ns.is_some());
+
+    // The next read overlaps the last one; nothing lands twice.
+    o.pic
+        .advance_time(std::time::Duration::from_secs(8 * 3600 + 60));
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs.len(), 1);
+    reply(&o.pic, &reqs[0], 200, ACCOUNTS);
+    for _ in 0..5 {
+        o.pic.tick();
+    }
+    assert_eq!(inbox(&o).len(), 2);
+}
+
+#[test]
+fn rules_file_imported_lines_and_lines_are_matched_or_undone() {
+    let o = setup();
+    let account = add_bank_account(&o);
+    let internet = call_query::<ApiResult<Vec<AccountView>>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "list_accounts",
+        (o.company,),
+    )
+    .unwrap()
+    .into_iter()
+    .find(|a| a.account_type == AccountTypeKey::Expense)
+    .unwrap()
+    .id;
+    let rule = BankRuleView {
+        id: None,
+        legal_entity_id: o.company,
+        bank_account_id: None,
+        contains: "Comcast".into(),
+        direction: BankRuleDirection::Out,
+        account_id: internet,
+        unit_id: None,
+        archived: false,
+        lines_matched: 0,
+    };
+    // Location managers can't set rules; accountants can.
+    assert!(call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "save_bank_rule",
+        (rule.clone(),)
+    )
+    .is_err());
+    call_update::<ApiResult<u64>>(&o.pic, o.id, accountant(), "save_bank_rule", (rule,)).unwrap();
+
+    let file = vec![
+        BankImportRow {
+            posted_on: "2026-05-04".into(),
+            amount_cents: -12_000,
+            description: "COMCAST CABLE".into(),
+            provider_id: None,
+            occurrence: 1,
+        },
+        BankImportRow {
+            posted_on: "2026-05-04".into(),
+            amount_cents: -4_510,
+            description: "Supply store".into(),
+            provider_id: None,
+            occurrence: 1,
+        },
+    ];
+    import(&o, account, 9, &file);
+    let lines = inbox(&o);
+    let comcast = lines
+        .iter()
+        .find(|l| l.description == "COMCAST CABLE")
+        .unwrap();
+    assert_eq!(
+        comcast.status,
+        BankLineStatus::Categorized,
+        "filed by the rule on arrival"
+    );
+    let detail: BankLineDetailView = call_query::<ApiResult<BankLineDetailView>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "bank_line_detail",
+        (comcast.id,),
+    )
+    .unwrap();
+    assert!(detail.matches[0].rule_id.is_some());
+
+    // The other line is filed by hand, undone, then excluded.
+    let supply = lines
+        .iter()
+        .find(|l| l.description == "Supply store")
+        .unwrap()
+        .id;
+    call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "categorize_bank_line",
+        (supply, internet, None::<u64>, "Paper"),
+    )
+    .unwrap();
+    assert!(
+        call_update::<ApiResult<()>>(&o.pic, o.id, manager(), "undo_bank_line", (supply,)).is_err()
+    );
+    call_update::<ApiResult<()>>(&o.pic, o.id, accountant(), "undo_bank_line", (supply,)).unwrap();
+    call_update::<ApiResult<()>>(&o.pic, o.id, accountant(), "exclude_bank_line", (supply,))
+        .unwrap();
+    let after = inbox(&o);
+    assert_eq!(
+        after.iter().find(|l| l.id == supply).unwrap().status,
+        BankLineStatus::Excluded
+    );
+    let rules = call_query::<ApiResult<Vec<BankRuleView>>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "list_bank_rules",
+        (o.company,),
+    )
+    .unwrap();
+    assert_eq!(
+        (rules[0].contains.as_str(), rules[0].lines_matched),
+        ("comcast", 1)
+    );
+}
+
+#[test]
+fn a_cash_drawer_closes_blind_and_its_bag_is_matched_in_the_bank() {
+    let o = setup();
+    // 2026-05-11, 10 AM in Chicago.
+    o.pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(
+        1_778_511_600_000_000_000,
+    ));
+    let drawer_input = CashDrawerInput {
+        id: None,
+        unit_id: o.location,
+        name: "Front desk".into(),
+        float_cents: 20_000,
+    };
+    // Accountants don't run drawers; the location manager does.
+    assert!(call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "save_cash_drawer",
+        (drawer_input.clone(),)
+    )
+    .is_err());
+    let drawer =
+        call_update::<ApiResult<u64>>(&o.pic, o.id, manager(), "save_cash_drawer", (drawer_input,))
+            .unwrap();
+    let day = call_query::<ApiResult<CashDayView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "cash_drawer_day",
+        (drawer, None::<String>),
+    )
+    .unwrap();
+    assert_eq!(day.day, "2026-05-11");
+    assert!(day.can_close && day.close.is_none());
+    // $15 short with no sales: a note is required and the owner gets a task.
+    assert!(call_update::<ApiResult<CashCloseView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "close_cash_drawer",
+        (drawer, "2026-05-11", 18_500i64, "")
+    )
+    .is_err());
+    let close = call_update::<ApiResult<CashCloseView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "close_cash_drawer",
+        (drawer, "2026-05-11", 18_500i64, "Change given twice"),
+    )
+    .unwrap();
+    assert_eq!(close.status, CashCloseStatus::Review);
+    assert_eq!(close.difference_cents, -1_500);
+    assert!(close.bag.is_none(), "nothing over the float to bag");
+    let tasks = call_update::<ApiResult<Vec<organization::tasks_api::TaskView>>>(
+        &o.pic,
+        o.id,
+        owner(),
+        "tasks",
+        (),
+    )
+    .unwrap();
+    assert!(tasks
+        .iter()
+        .any(|t| t.record.as_deref() == Some(&format!("cash_close:{}", close.id))));
+    call_update::<ApiResult<()>>(&o.pic, o.id, owner(), "reopen_cash_close", (close.id,)).unwrap();
+
+    // Recounted: $325, so $125 goes to the bank and is matched there.
+    let close = call_update::<ApiResult<CashCloseView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "close_cash_drawer",
+        (drawer, "2026-05-11", 32_500i64, "Found the bills"),
+    )
+    .unwrap();
+    let bag = close.bag.unwrap();
+    assert_eq!(bag.amount_cents, 12_500);
+    let account = add_bank_account(&o);
+    import(
+        &o,
+        account,
+        4,
+        &[BankImportRow {
+            posted_on: "2026-05-12".into(),
+            amount_cents: 12_500,
+            description: "BRANCH DEPOSIT".into(),
+            provider_id: None,
+            occurrence: 1,
+        }],
+    );
+    let line = inbox(&o)[0].id;
+    let detail = call_query::<ApiResult<BankLineDetailView>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "bank_line_detail",
+        (line,),
+    )
+    .unwrap();
+    assert_eq!(
+        detail.suggestions[0].target,
+        BankMatchTarget::CashBag(bag.id)
+    );
+    call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "match_bank_line",
+        (
+            line,
+            vec![BankMatchPart {
+                target: BankMatchTarget::CashBag(bag.id),
+                amount_cents: 12_500,
+            }],
+        ),
+    )
+    .unwrap();
+    let day = call_query::<ApiResult<CashDayView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "cash_drawer_day",
+        (drawer, Some("2026-05-11".to_string())),
+    )
+    .unwrap();
+    assert!(day.close.unwrap().bag.unwrap().deposited);
+    // The drawer, its close and its bag survive an upgrade.
+    upgrade(&o.pic, o.controller, o.id, built_wasm("organization"));
+    let day = call_query::<ApiResult<CashDayView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "cash_drawer_day",
+        (drawer, Some("2026-05-11".to_string())),
+    )
+    .unwrap();
+    assert_eq!(day.close.unwrap().counted_cents, 32_500);
 }

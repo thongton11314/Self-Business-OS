@@ -6,10 +6,12 @@ use candid::{CandidType, Principal};
 use serde::Deserialize;
 
 pub mod api;
+pub mod bank_sync;
 #[cfg(feature = "bench")]
 mod bench;
 pub mod bills_api;
 pub mod books_api;
+pub mod cash_api;
 pub mod claims_api;
 pub mod customers_api;
 pub mod dashboards_api;
@@ -120,6 +122,7 @@ fn init() {
     home_api::arm();
     tasks_api::arm();
     digest_api::arm();
+    bank_sync::arm();
     mailer::kick();
 }
 
@@ -133,6 +136,7 @@ fn post_upgrade() {
     home_api::arm();
     tasks_api::arm();
     digest_api::arm();
+    bank_sync::arm();
     mailer::kick();
 }
 
@@ -1921,14 +1925,26 @@ fn list_integrations() -> ApiResult<IntegrationsView> {
 
 /// Saves a service's key (replacing an earlier one). The key is never shown
 /// again; the owner is emailed. Owner and admins.
+/// SimpleFIN's one-time setup token is traded for its access address at once.
 #[ic_cdk::update]
-fn connect_integration(req: ConnectIntegration) -> ApiResult<IntegrationCard> {
+async fn connect_integration(req: ConnectIntegration) -> ApiResult<IntegrationCard> {
     let out = guard::update("connect_integration", None, |c, ctx| {
         bos_core::integrations::connect(c, ctx, &req.service, &req.key, req.sender.as_deref())
             .map(Into::into)
     });
     mailer::kick();
     pos_sync::kick();
+    if out.is_ok() && req.service == bos_core::integrations::SIMPLEFIN.key {
+        // A failed claim shows on the card; the token can't be claimed twice.
+        let _ = bank_sync::claim().await;
+        return guard::query("connect_integration", |c, ctx| {
+            bos_core::integrations::list(c, ctx)?
+                .into_iter()
+                .find(|card| card.service == bos_core::integrations::SIMPLEFIN.key)
+                .map(Into::into)
+                .ok_or_else(|| bos_core::CoreError::NotFound("SimpleFIN".into()))
+        });
+    }
     out
 }
 
@@ -1973,6 +1989,14 @@ async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
                 Err(m) => Err(m),
             }
         }
+        "simplefin" => match bank_sync::picker_accounts().await {
+            Ok(a) => Ok(format!(
+                "SimpleFIN accepted the connection and shows {} account{}.",
+                a.len(),
+                if a.len() == 1 { "" } else { "s" }
+            )),
+            Err(m) => Err(m),
+        },
         // Google checks a browser key in the browser, against the app's address.
         "google-maps" => Ok("Saved. Open Locations to see the map load with this key.".to_string()),
         _ => Err("this service has no test yet".to_string()),
@@ -2165,7 +2189,195 @@ fn import_bank_batch(
     let import = id(import_id)?;
     let rows: Vec<_> = rows.iter().map(BankImportRow::to_core).collect();
     guard::update("import_bank_batch", None, |c, ctx| {
-        bos_core::bank::import_batch(c, ctx, import, batch_index, &rows).map(Into::into)
+        let p = bos_core::bank::import_batch(c, ctx, import, batch_index, &rows)?;
+        // Rules file the new lines they fit (#89).
+        bos_core::matching::apply_rules_for_import(c, &bos_core::Ctx::system(ctx.now_ns), import)?;
+        Ok(p.into())
+    })
+}
+
+/// A bank line with how it was matched and, while new, what it could match.
+#[ic_cdk::query]
+fn bank_line_detail(line_id: u64) -> ApiResult<BankLineDetailView> {
+    let line = id(line_id)?;
+    guard::query("bank_line_detail", |c, ctx| {
+        bos_core::matching::detail(c, ctx, line).map(Into::into)
+    })
+}
+
+/// Matches a new line to bills, invoices, a card deposit or a journal; the
+/// parts add up to the line (accountants).
+#[ic_cdk::update]
+fn match_bank_line(line_id: u64, parts: Vec<BankMatchPart>) -> ApiResult<()> {
+    let line = id(line_id)?;
+    let parts = parts
+        .iter()
+        .map(|p| {
+            Ok(bos_core::matching::Part {
+                target: p.target.to_core()?,
+                amount_cents: p.amount_cents,
+            })
+        })
+        .collect::<Result<Vec<_>, ApiError>>()?;
+    guard::update("match_bank_line", None, |c, ctx| {
+        bos_core::matching::match_line(c, ctx, line, &parts)
+    })
+}
+
+/// Files a new line to an account at a location; returns the journal.
+#[ic_cdk::update]
+fn categorize_bank_line(
+    line_id: u64,
+    account_id: u64,
+    unit_id: Option<u64>,
+    memo: String,
+) -> ApiResult<u64> {
+    let line = id(line_id)?;
+    let account = id(account_id)?;
+    let unit = unit_id.map(id).transpose()?;
+    guard::update("categorize_bank_line", None, |c, ctx| {
+        bos_core::matching::categorize(c, ctx, line, account, unit, &memo).map(|j| j as u64)
+    })
+}
+
+/// Leaves a new line out of the books.
+#[ic_cdk::update]
+fn exclude_bank_line(line_id: u64) -> ApiResult<()> {
+    let line = id(line_id)?;
+    guard::update("exclude_bank_line", None, |c, ctx| {
+        bos_core::matching::exclude(c, ctx, line)
+    })
+}
+
+/// Puts a line back in the inbox, reversing what its match posted.
+#[ic_cdk::update]
+fn undo_bank_line(line_id: u64) -> ApiResult<()> {
+    let line = id(line_id)?;
+    guard::update("undo_bank_line", None, |c, ctx| {
+        bos_core::matching::undo(c, ctx, line)
+    })
+}
+
+/// A bank account's month: the books' ending balance, lines to review and the
+/// reconciliation if prepared.
+#[ic_cdk::query]
+fn bank_reconciliation(bank_account_id: u64, month: String) -> ApiResult<BankReconciliationView> {
+    let account = id(bank_account_id)?;
+    guard::query("bank_reconciliation", |c, ctx| {
+        bos_core::reconcile::month(c, ctx, account, &month).map(Into::into)
+    })
+}
+
+/// Agrees a month to the statement's ending balance, with the statement file.
+#[ic_cdk::update]
+fn prepare_bank_reconciliation(
+    bank_account_id: u64,
+    month: String,
+    statement_end_cents: i64,
+    statement_file_id: Option<u64>,
+) -> ApiResult<BankReconciliationView> {
+    let account = id(bank_account_id)?;
+    let file = statement_file_id.map(id).transpose()?;
+    guard::update("prepare_bank_reconciliation", None, |c, ctx| {
+        bos_core::reconcile::prepare(c, ctx, account, &month, statement_end_cents, file)
+            .map(Into::into)
+    })
+}
+
+/// Signs off a prepared month (the finance controller or the owner, not the
+/// preparer); its lines lock.
+#[ic_cdk::update]
+fn sign_off_bank_reconciliation(
+    bank_account_id: u64,
+    month: String,
+) -> ApiResult<BankReconciliationView> {
+    let account = id(bank_account_id)?;
+    guard::update("sign_off_bank_reconciliation", None, |c, ctx| {
+        bos_core::reconcile::sign_off(c, ctx, account, &month).map(Into::into)
+    })
+}
+
+/// A company's bank rules.
+#[ic_cdk::query]
+fn list_bank_rules(legal_entity_id: u64) -> ApiResult<Vec<BankRuleView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_bank_rules", |c, ctx| {
+        Ok(bos_core::matching::rules(c, ctx, entity)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds or changes a rule, then files the new lines it fits.
+#[ic_cdk::update]
+fn save_bank_rule(rule: BankRuleView) -> ApiResult<u64> {
+    let r = rule.to_core()?;
+    guard::update("save_bank_rule", Some(r.legal_entity_id), |c, ctx| {
+        let id = bos_core::matching::save_rule(c, ctx, &r)?;
+        bos_core::matching::apply_rules_for_company(
+            c,
+            &bos_core::Ctx::system(ctx.now_ns),
+            r.legal_entity_id,
+        )?;
+        Ok(id as u64)
+    })
+}
+
+/// A company's bank feeds and how reads are going (anyone who sees its bank accounts).
+#[ic_cdk::query]
+fn list_bank_feeds(legal_entity_id: u64) -> ApiResult<BankFeedsView> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_bank_feeds", |c, ctx| {
+        let feeds = bos_core::feeds::list(c, ctx, entity)?;
+        let state = bos_core::feeds::state(c, bos_core::feeds::Provider::SimpleFin)?;
+        Ok(BankFeedsView {
+            feeds: feeds.into_iter().map(Into::into).collect(),
+            last_read_ns: state.last_run_ns,
+            last_error: state.last_error,
+            notes: state.notes,
+        })
+    })
+}
+
+/// The accounts SimpleFIN sees, with balances, to pick one for a bank account
+/// (accountants and the owner). One call to SimpleFIN.
+#[ic_cdk::update]
+async fn list_simplefin_accounts(legal_entity_id: u64) -> ApiResult<Vec<FeedAccountView>> {
+    let entity = id(legal_entity_id)?;
+    guard::update("list_simplefin_accounts", Some(entity), |c, ctx| {
+        access::authorize(c, ctx, access::cap::BANK_OPERATE, entity)
+    })?;
+    bank_sync::picker_accounts()
+        .await
+        .map(|a| a.into_iter().map(Into::into).collect())
+        .map_err(ApiError::Invalid)
+}
+
+/// Links a SimpleFIN account to a bank account; its last 30 days are read soon.
+#[ic_cdk::update]
+fn link_bank_feed(req: LinkBankFeed) -> ApiResult<()> {
+    let account = req.account()?;
+    let out = guard::update("link_bank_feed", None, |c, ctx| {
+        bos_core::feeds::link(
+            c,
+            ctx,
+            account,
+            bos_core::feeds::Provider::SimpleFin,
+            &req.provider_account_id,
+            &req.provider_name,
+        )
+    });
+    bank_sync::kick();
+    out
+}
+
+/// Stops a bank account's feed; lines already in the inbox stay.
+#[ic_cdk::update]
+fn unlink_bank_feed(bank_account_id: u64) -> ApiResult<()> {
+    let account = id(bank_account_id)?;
+    guard::update("unlink_bank_feed", None, |c, ctx| {
+        bos_core::feeds::unlink(c, ctx, account)
     })
 }
 
@@ -2414,6 +2626,90 @@ fn save_pos_file_mapping(unit_id: u64, mapping: String) -> ApiResult<()> {
     let unit = id(unit_id)?;
     guard::update("save_pos_file_mapping", None, |c, ctx| {
         bos_core::sales::save_file_mapping(c, ctx, unit, &mapping)
+    })
+}
+
+// ---- cash drawers (#92) ----
+
+/// Cash drawers at a location, or at every location the caller may see.
+#[ic_cdk::query]
+fn list_cash_drawers(unit_id: Option<u64>) -> ApiResult<Vec<CashDrawerView>> {
+    let unit = unit_id.map(id).transpose()?;
+    guard::query("list_cash_drawers", |c, ctx| {
+        Ok(bos_core::cash::drawers(c, ctx, unit)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds a location's drawer, or changes its name and float.
+#[ic_cdk::update]
+fn save_cash_drawer(input: CashDrawerInput) -> ApiResult<u64> {
+    let d = input.to_core()?;
+    guard::update("save_cash_drawer", Some(d.unit_id), |c, ctx| {
+        bos_core::cash::save_drawer(c, ctx, &d).map(|i| i as u64)
+    })
+}
+
+/// A drawer's business day (today at the location when no day is given).
+#[ic_cdk::query]
+fn cash_drawer_day(drawer_id: u64, day: Option<String>) -> ApiResult<CashDayView> {
+    let drawer = id(drawer_id)?;
+    guard::query("cash_drawer_day", |c, ctx| {
+        bos_core::cash::day(c, ctx, drawer, day.as_deref()).map(Into::into)
+    })
+}
+
+/// Takes cash out of today's drawer for an expense, with a receipt photo.
+#[ic_cdk::update]
+fn add_cash_paid_out(input: CashPaidOutInput) -> ApiResult<u64> {
+    let p = input.to_core()?;
+    guard::update("add_cash_paid_out", None, |c, ctx| {
+        bos_core::cash::add_paid_out(c, ctx, &p).map(|i| i as u64)
+    })
+}
+
+/// Closes a drawer's day with the blind count; returns what was expected.
+#[ic_cdk::update]
+fn close_cash_drawer(
+    drawer_id: u64,
+    day: String,
+    counted_cents: i64,
+    note: String,
+) -> ApiResult<CashCloseView> {
+    let drawer = id(drawer_id)?;
+    guard::update("close_cash_drawer", None, |c, ctx| {
+        bos_core::cash::close(c, ctx, drawer, &day, counted_cents, &note).map(Into::into)
+    })
+}
+
+/// Closes more than $10 off that wait for the caller's review.
+#[ic_cdk::query]
+fn cash_closes_to_review() -> ApiResult<Vec<CashCloseView>> {
+    guard::query("cash_closes_to_review", |c, ctx| {
+        Ok(bos_core::cash::to_review(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Accepts a close more than $10 off and posts it to cash over and short.
+#[ic_cdk::update]
+fn review_cash_close(close_id: u64, note: String) -> ApiResult<CashCloseView> {
+    let close = id(close_id)?;
+    guard::update("review_cash_close", None, |c, ctx| {
+        bos_core::cash::review(c, ctx, close, &note).map(Into::into)
+    })
+}
+
+/// Reopens a close so the day can be counted again.
+#[ic_cdk::update]
+fn reopen_cash_close(close_id: u64) -> ApiResult<()> {
+    let close = id(close_id)?;
+    guard::update("reopen_cash_close", None, |c, ctx| {
+        bos_core::cash::reopen(c, ctx, close)
     })
 }
 

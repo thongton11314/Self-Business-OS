@@ -1,0 +1,1600 @@
+//! Bank matching and rules (#89; design doc "Bank review", module 9).
+//!
+//! Every bank line ends in one of three states: matched (to bills, invoices, a
+//! day's card deposit or a journal already in the books), categorized (to an
+//! account, by a person or a rule) or excluded. Matching a bill or invoice records
+//! its payment on the line's date from the bank account's ledger account, so the
+//! books and the bill agree; a card deposit moves the day's expected deposit out
+//! of deposits in transit. A journal already in the books is only linked.
+//!
+//! Accountants (`bank.operate` and `ledger.post` at the company) match. Rules they
+//! set ("descriptions containing COMCAST are Internet, Location B") categorize new
+//! lines as they arrive, posted by the system and marked with the rule.
+
+use crate::access::{self, cap};
+use crate::bank::{self, LineStatus};
+use crate::ledger::{self, JournalInput, LineInput};
+use crate::{audit, bills, invoices, CoreError, CoreResult, Ctx};
+use rusqlite::{Connection, OptionalExtension};
+
+/// Days around a line's date a suggestion may be.
+const WINDOW_DAYS: i64 = 7;
+const DEPOSITS_IN_TRANSIT: &str = "1090";
+const MAX_SUGGESTIONS: usize = 5;
+const MAX_OPEN: usize = 50;
+const MAX_PARTS: usize = 20;
+
+/// What a bank line can match.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    Bill(i64),
+    Invoice(i64),
+    /// A location's card deposit for a business day.
+    SalesDeposit {
+        unit_id: i64,
+        day: String,
+    },
+    /// A posted journal that already moved the bank account.
+    Journal(i64),
+    /// A location's cash deposit bag (cash drawers, #92).
+    CashBag(i64),
+}
+
+impl Target {
+    fn kind(&self) -> &'static str {
+        match self {
+            Target::Bill(_) => "bill",
+            Target::Invoice(_) => "invoice",
+            Target::SalesDeposit { .. } => "sales_deposit",
+            Target::Journal(_) => "journal",
+            Target::CashBag(_) => "cash_bag",
+        }
+    }
+}
+
+/// A candidate for a line: exact amount (suggestions) or anything open in the
+/// line's direction (for splits).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Candidate {
+    pub target: Target,
+    pub label: String,
+    pub date: String,
+    /// What is still open on it (or the journal's bank amount).
+    pub open_cents: i64,
+}
+
+/// One part of a match.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    pub target: Target,
+    pub amount_cents: i64,
+}
+
+/// How a line was matched or categorized.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Match {
+    pub kind: String,
+    pub ref_id: i64,
+    pub ref_day: Option<String>,
+    pub amount_cents: i64,
+    pub journal_id: Option<i64>,
+    pub rule_id: Option<i64>,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Detail {
+    pub line: bank::BankLine,
+    pub matches: Vec<Match>,
+    /// Exact-amount candidates, closest date first (new lines only).
+    pub suggestions: Vec<Candidate>,
+    /// Open bills or invoices in the line's direction, for a split.
+    pub open: Vec<Candidate>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Direction {
+    In,
+    Out,
+    Any,
+}
+
+impl Direction {
+    pub fn key(self) -> &'static str {
+        match self {
+            Direction::In => "in",
+            Direction::Out => "out",
+            Direction::Any => "any",
+        }
+    }
+    fn from_key(k: &str) -> Self {
+        match k {
+            "in" => Direction::In,
+            "out" => Direction::Out,
+            _ => Direction::Any,
+        }
+    }
+    fn fits(self, amount: i64) -> bool {
+        match self {
+            Direction::In => amount > 0,
+            Direction::Out => amount < 0,
+            Direction::Any => true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rule {
+    pub id: Option<i64>,
+    pub legal_entity_id: i64,
+    pub bank_account_id: Option<i64>,
+    pub contains: String,
+    pub direction: Direction,
+    pub account_id: i64,
+    pub unit_id: Option<i64>,
+    pub archived: bool,
+    pub lines_matched: u64,
+}
+
+// ---- helpers ----
+
+struct Head {
+    line: bank::BankLine,
+    entity: i64,
+    ledger_account: i64,
+}
+
+fn head(conn: &Connection, line_id: i64) -> CoreResult<Head> {
+    let row = conn
+        .query_row(
+            "SELECT l.id, l.bank_account_id, l.posted_on, l.amount_cents, l.description,
+                    l.source, l.status, a.legal_entity_id, a.ledger_account_id
+             FROM bank_line l JOIN bank_account a ON a.id = l.bank_account_id
+             WHERE l.id = ?1",
+            [line_id],
+            |r| {
+                Ok((
+                    bank::BankLine {
+                        id: r.get(0)?,
+                        bank_account_id: r.get(1)?,
+                        posted_on: r.get(2)?,
+                        amount_cents: r.get(3)?,
+                        description: r.get(4)?,
+                        source: bank::Source::from_key(&r.get::<_, String>(5)?),
+                        status: LineStatus::from_key(&r.get::<_, String>(6)?),
+                    },
+                    r.get::<_, i64>(7)?,
+                    r.get::<_, i64>(8)?,
+                ))
+            },
+        )
+        .optional()?
+        .ok_or_else(|| CoreError::NotFound(format!("bank line {line_id}")))?;
+    Ok(Head {
+        line: row.0,
+        entity: row.1,
+        ledger_account: row.2,
+    })
+}
+
+fn operate(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<()> {
+    access::authorize(conn, ctx, cap::BANK_OPERATE, entity)?;
+    access::authorize(conn, ctx, cap::LEDGER_POST, entity)?;
+    Ok(())
+}
+
+fn set_status(conn: &Connection, line_id: i64, s: LineStatus) -> CoreResult<()> {
+    conn.execute(
+        "UPDATE bank_line SET status = ?2 WHERE id = ?1",
+        (line_id, s.key()),
+    )?;
+    Ok(())
+}
+
+fn account_code(conn: &Connection, entity: i64, code: &str) -> CoreResult<i64> {
+    conn.query_row(
+        "SELECT id FROM account WHERE legal_entity_id = ?1 AND code = ?2",
+        (entity, code),
+        |r| r.get(0),
+    )
+    .optional()?
+    .ok_or_else(|| CoreError::NotFound(format!("account {code}")))
+}
+
+fn unit_for(conn: &Connection, h: &Head, unit: Option<i64>) -> CoreResult<i64> {
+    match unit {
+        Some(u) => {
+            ledger::require_unit_of(conn, h.entity, u)?;
+            Ok(u)
+        }
+        None => bank::unit_on(conn, h.line.bank_account_id, &h.line.posted_on)?.ok_or_else(|| {
+            CoreError::Invalid("the bank account has no location on that date; pick one".into())
+        }),
+    }
+}
+
+/// The journal moving the bank account by the line's amount against `other`.
+fn line_journal(h: &Head, other: i64, unit: i64, memo: &str) -> JournalInput {
+    let amount = h.line.amount_cents.abs();
+    let money_in = h.line.amount_cents > 0;
+    let l = |acct: i64, debit: bool| LineInput {
+        account_id: acct,
+        unit_id: unit,
+        debit_cents: if debit { amount } else { 0 },
+        credit_cents: if debit { 0 } else { amount },
+        memo: memo.to_string(),
+        business_line_id: None,
+        program_id: None,
+    };
+    JournalInput {
+        legal_entity_id: h.entity,
+        entry_date: h.line.posted_on.clone(),
+        memo: memo.to_string(),
+        lines: vec![l(h.ledger_account, money_in), l(other, !money_in)],
+        submit: true,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn insert_match(
+    conn: &Connection,
+    ctx: &Ctx,
+    line_id: i64,
+    kind: &str,
+    ref_id: i64,
+    ref_day: Option<&str>,
+    amount: i64,
+    journal: Option<i64>,
+    rule: Option<i64>,
+) -> CoreResult<()> {
+    conn.execute(
+        "INSERT INTO bank_match (bank_line_id, kind, ref_id, ref_day, amount_cents, journal_id,
+             rule_id, created_by, created_at_ns)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        rusqlite::params![
+            line_id,
+            kind,
+            ref_id,
+            ref_day,
+            amount,
+            journal,
+            rule,
+            &ctx.actor,
+            ctx.now_ns as i64
+        ],
+    )
+    .map_err(|e| match e {
+        rusqlite::Error::SqliteFailure(f, _)
+            if f.code == rusqlite::ErrorCode::ConstraintViolation =>
+        {
+            CoreError::Invalid("that deposit or journal is already matched to another line".into())
+        }
+        e => e.into(),
+    })?;
+    Ok(())
+}
+
+fn days_between(a: &str, b: &str) -> CoreResult<i64> {
+    Ok((ledger_day(a)? - ledger_day(b)?).abs())
+}
+
+fn ledger_day(d: &str) -> CoreResult<i64> {
+    // Days since 2000-01-01 via the invoices date helper's inverse.
+    let base = "2000-01-01";
+    let mut lo = 0i64;
+    let mut hi = 60_000i64;
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        if invoices::add_days(base, mid)?.as_str() < d {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(lo)
+}
+
+// ---- candidates ----
+
+fn bill_candidates(conn: &Connection, h: &Head, exact: bool) -> CoreResult<Vec<Candidate>> {
+    // Money out pays bills; money in is a vendor's refund on a credit.
+    let kind = if h.line.amount_cents < 0 {
+        "bill"
+    } else {
+        "credit"
+    };
+    let mut stmt = conn.prepare_cached(
+        "SELECT b.id, v.name, coalesce(b.vendor_ref, ''), b.due_date, b.total_cents - b.paid_cents
+         FROM bill b JOIN vendor v ON v.id = b.vendor_id
+         WHERE b.legal_entity_id = ?1 AND b.kind = ?2 AND b.status = 'posted'
+           AND (?3 = 0 OR b.total_cents - b.paid_cents = ?4)
+         ORDER BY b.due_date LIMIT 200",
+    )?;
+    let rows = stmt.query_map(
+        rusqlite::params![h.entity, kind, exact as i64, h.line.amount_cents.abs()],
+        |r| {
+            let vref: String = r.get(2)?;
+            Ok(Candidate {
+                target: Target::Bill(r.get(0)?),
+                label: format!(
+                    "{} {}{}",
+                    if kind == "bill" {
+                        "Bill from"
+                    } else {
+                        "Credit from"
+                    },
+                    r.get::<_, String>(1)?,
+                    if vref.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({vref})")
+                    }
+                ),
+                date: r.get(3)?,
+                open_cents: r.get(4)?,
+            })
+        },
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn invoice_candidates(conn: &Connection, h: &Head, exact: bool) -> CoreResult<Vec<Candidate>> {
+    if h.line.amount_cents < 0 {
+        return Ok(vec![]);
+    }
+    let mut stmt = conn.prepare_cached(
+        "SELECT i.id, c.name, coalesce(i.number, 0), coalesce(i.due_date, ''),
+                i.total_cents - i.paid_cents - i.credited_cents
+         FROM invoice i JOIN client c ON c.id = i.client_id
+         WHERE i.legal_entity_id = ?1 AND i.status = 'sent'
+           AND (?2 = 0 OR i.total_cents - i.paid_cents - i.credited_cents = ?3)
+         ORDER BY i.due_date LIMIT 200",
+    )?;
+    let rows = stmt.query_map(
+        rusqlite::params![h.entity, exact as i64, h.line.amount_cents],
+        |r| {
+            Ok(Candidate {
+                target: Target::Invoice(r.get(0)?),
+                label: format!(
+                    "Invoice {} to {}",
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, String>(1)?
+                ),
+                date: r.get(3)?,
+                open_cents: r.get(4)?,
+            })
+        },
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn deposit_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
+    if h.line.amount_cents < 0 {
+        return Ok(vec![]);
+    }
+    let earliest = invoices::add_days(&h.line.posted_on, -WINDOW_DAYS)?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT d.unit_id, n.name, d.business_day, d.expected_deposit_cents
+         FROM pos_day d JOIN node n ON n.id = d.unit_id
+         WHERE n.legal_entity_id = ?1 AND d.expected_deposit_cents = ?2
+           AND d.business_day BETWEEN ?3 AND ?4
+           AND NOT EXISTS (SELECT 1 FROM bank_match m WHERE m.kind = 'sales_deposit'
+                           AND m.ref_id = d.unit_id AND m.ref_day = d.business_day)
+         ORDER BY d.business_day DESC",
+    )?;
+    let rows = stmt.query_map(
+        rusqlite::params![h.entity, h.line.amount_cents, earliest, h.line.posted_on],
+        |r| {
+            let unit: i64 = r.get(0)?;
+            let day: String = r.get(2)?;
+            Ok(Candidate {
+                label: format!("Card deposit, {} sales of {day}", r.get::<_, String>(1)?),
+                target: Target::SalesDeposit {
+                    unit_id: unit,
+                    day: day.clone(),
+                },
+                date: day,
+                open_cents: r.get(3)?,
+            })
+        },
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Posted journals that moved the bank account by exactly the line's amount and
+/// aren't matched yet (a payment recorded on a bill, a journal the accountant entered).
+fn journal_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
+    let from = invoices::add_days(&h.line.posted_on, -WINDOW_DAYS)?;
+    let to = invoices::add_days(&h.line.posted_on, WINDOW_DAYS)?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT j.id, j.memo, j.entry_date, sum(l.debit_cents - l.credit_cents) AS net
+         FROM journal j JOIN journal_line l ON l.journal_id = j.id
+         WHERE j.legal_entity_id = ?1 AND j.status = 'posted' AND l.account_id = ?2
+           AND j.entry_date BETWEEN ?3 AND ?4
+           AND j.source NOT IN ('bank_deposit', 'bank_line', 'bank_rule', 'bank_undo')
+           AND NOT EXISTS (SELECT 1 FROM bank_match m WHERE m.journal_id = j.id
+                           OR (m.kind = 'journal' AND m.ref_id = j.id))
+         GROUP BY j.id HAVING net = ?5
+         ORDER BY j.entry_date",
+    )?;
+    let rows = stmt.query_map(
+        rusqlite::params![h.entity, h.ledger_account, from, to, h.line.amount_cents],
+        |r| {
+            Ok(Candidate {
+                target: Target::Journal(r.get(0)?),
+                label: format!("Journal: {}", r.get::<_, String>(1)?),
+                date: r.get(2)?,
+                open_cents: r.get::<_, i64>(3)?.abs(),
+            })
+        },
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Cash deposit bags (#92) closed in the week before the line, for exactly its amount.
+fn bag_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
+    if h.line.amount_cents < 0 {
+        return Ok(vec![]);
+    }
+    Ok(
+        crate::cash::bag_candidates(conn, h.entity, h.line.amount_cents, &h.line.posted_on)?
+            .into_iter()
+            .map(|b| Candidate {
+                target: Target::CashBag(b.id),
+                label: b.label,
+                date: b.day,
+                open_cents: b.amount_cents,
+            })
+            .collect(),
+    )
+}
+
+fn suggestions(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
+    let mut all = deposit_candidates(conn, h)?;
+    all.extend(bag_candidates(conn, h)?);
+    all.extend(journal_candidates(conn, h)?);
+    all.extend(bill_candidates(conn, h, true)?);
+    all.extend(invoice_candidates(conn, h, true)?);
+    let mut keyed = all
+        .into_iter()
+        .map(|c| Ok((days_between(&c.date, &h.line.posted_on).unwrap_or(9_999), c)))
+        .collect::<CoreResult<Vec<_>>>()?;
+    keyed.sort_by_key(|(d, _)| *d);
+    Ok(keyed
+        .into_iter()
+        .map(|(_, c)| c)
+        .take(MAX_SUGGESTIONS)
+        .collect())
+}
+
+fn matches_of(conn: &Connection, line_id: i64) -> CoreResult<Vec<Match>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT m.kind, m.ref_id, m.ref_day, m.amount_cents, m.journal_id, m.rule_id,
+                CASE m.kind
+                  WHEN 'bill' THEN (SELECT 'Bill from ' || v.name FROM bill b
+                                    JOIN vendor v ON v.id = b.vendor_id WHERE b.id = m.ref_id)
+                  WHEN 'invoice' THEN (SELECT 'Invoice ' || coalesce(i.number, '') || ' to ' || c.name
+                                    FROM invoice i JOIN client c ON c.id = i.client_id
+                                    WHERE i.id = m.ref_id)
+                  WHEN 'sales_deposit' THEN (SELECT 'Card deposit, ' || n.name || ' sales of ' || m.ref_day
+                                    FROM node n WHERE n.id = m.ref_id)
+                  WHEN 'journal' THEN (SELECT 'Journal: ' || j.memo FROM journal j WHERE j.id = m.ref_id)
+                  WHEN 'cash_bag' THEN (SELECT 'Cash deposit bag, ' || n.name || ' ' || c.business_day
+                                    FROM cash_bag b JOIN cash_close c ON c.id = b.close_id
+                                    JOIN cash_drawer d ON d.id = c.drawer_id
+                                    JOIN node n ON n.id = d.unit_id WHERE b.id = m.ref_id)
+                  ELSE (SELECT a.code || ' ' || a.name FROM account a WHERE a.id = m.ref_id)
+                END
+         FROM bank_match m WHERE m.bank_line_id = ?1 ORDER BY m.id",
+    )?;
+    let rows = stmt.query_map([line_id], |r| {
+        Ok(Match {
+            kind: r.get(0)?,
+            ref_id: r.get(1)?,
+            ref_day: r.get(2)?,
+            amount_cents: r.get(3)?,
+            journal_id: r.get(4)?,
+            rule_id: r.get(5)?,
+            label: r.get::<_, Option<String>>(6)?.unwrap_or_default(),
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// A line with how it was matched, and for a new line what it could match.
+pub fn detail(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<Detail> {
+    let h = head(conn, line_id)?;
+    access::authorize(conn, ctx, cap::BANK_READ, h.entity)?;
+    let new = h.line.status == LineStatus::New;
+    let operator = access::allows(conn, ctx, cap::BANK_OPERATE, h.entity);
+    let (suggestions, open) = if new && operator {
+        let mut open = bill_candidates(conn, &h, false)?;
+        open.extend(invoice_candidates(conn, &h, false)?);
+        open.truncate(MAX_OPEN);
+        (suggestions(conn, &h)?, open)
+    } else {
+        (vec![], vec![])
+    };
+    Ok(Detail {
+        matches: matches_of(conn, line_id)?,
+        line: h.line,
+        suggestions,
+        open,
+    })
+}
+
+fn require_new(conn: &Connection, h: &Head) -> CoreResult<()> {
+    crate::reconcile::require_unlocked(conn, h.line.bank_account_id, &h.line.posted_on)?;
+    if h.line.status != LineStatus::New {
+        return Err(CoreError::Invalid(
+            "that line is already matched, categorized or excluded; undo it first".into(),
+        ));
+    }
+    Ok(())
+}
+
+// ---- matching ----
+
+/// Matches a new line to one or more bills, invoices, a card deposit or a
+/// journal. The parts add up to the line's amount. Bills and invoices get a
+/// payment on the line's date from the bank account; a card deposit moves out of
+/// deposits in transit; a journal is only linked.
+pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) -> CoreResult<()> {
+    let h = head(conn, line_id)?;
+    operate(conn, ctx, h.entity)?;
+    require_new(conn, &h)?;
+    if parts.is_empty() || parts.len() > MAX_PARTS {
+        return Err(CoreError::Invalid(format!(
+            "match a line to 1 to {MAX_PARTS} items"
+        )));
+    }
+    if parts.iter().any(|p| p.amount_cents <= 0) {
+        return Err(CoreError::Invalid("each part is more than $0".into()));
+    }
+    let total: i64 = parts.iter().map(|p| p.amount_cents).sum();
+    if total != h.line.amount_cents.abs() {
+        return Err(CoreError::Invalid(format!(
+            "the parts add up to {}, not the line's {}",
+            invoices::money(total),
+            invoices::money(h.line.amount_cents.abs())
+        )));
+    }
+    let money_in = h.line.amount_cents > 0;
+    for p in parts {
+        let (ref_id, day, journal) = match &p.target {
+            Target::Bill(id) => {
+                let entity: Option<(i64, String)> = conn
+                    .query_row(
+                        "SELECT legal_entity_id, kind FROM bill WHERE id = ?1",
+                        [id],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                match entity {
+                    Some((e, kind)) if e == h.entity && (kind == "credit") == money_in => {}
+                    Some(_) => {
+                        return Err(CoreError::Invalid(if money_in {
+                            "money in matches a vendor credit, not a bill".into()
+                        } else {
+                            "money out matches a bill of this company".into()
+                        }))
+                    }
+                    None => return Err(CoreError::NotFound(format!("bill {id}"))),
+                }
+                let j = bills::record_payment(
+                    conn,
+                    ctx,
+                    *id,
+                    &h.line.posted_on,
+                    p.amount_cents,
+                    h.ledger_account,
+                )?;
+                (*id, None, Some(j))
+            }
+            Target::Invoice(id) => {
+                if !money_in {
+                    return Err(CoreError::Invalid("invoices are paid by money in".into()));
+                }
+                let e: Option<i64> = conn
+                    .query_row(
+                        "SELECT legal_entity_id FROM invoice WHERE id = ?1",
+                        [id],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if e != Some(h.entity) {
+                    return Err(CoreError::NotFound(format!("invoice {id}")));
+                }
+                let j = invoices::record_payment(
+                    conn,
+                    ctx,
+                    *id,
+                    &h.line.posted_on,
+                    p.amount_cents,
+                    Some(h.ledger_account),
+                )?;
+                (*id, None, Some(j))
+            }
+            Target::SalesDeposit { unit_id, day } => {
+                if !money_in || parts.len() != 1 {
+                    return Err(CoreError::Invalid(
+                        "a card deposit matches one whole line of money in".into(),
+                    ));
+                }
+                let expected: Option<i64> = conn
+                    .query_row(
+                        "SELECT d.expected_deposit_cents FROM pos_day d JOIN node n ON n.id = d.unit_id
+                         WHERE d.unit_id = ?1 AND d.business_day = ?2 AND n.legal_entity_id = ?3",
+                        rusqlite::params![unit_id, day, h.entity],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if expected != Some(p.amount_cents) {
+                    return Err(CoreError::Invalid(
+                        "the line isn't that day's expected card deposit".into(),
+                    ));
+                }
+                let transit = account_code(conn, h.entity, DEPOSITS_IN_TRANSIT)?;
+                let mut j = line_journal(&h, transit, *unit_id, &format!("Card deposit for {day}"));
+                j.lines[0].unit_id = *unit_id;
+                let id = ledger::post_subledger_journal(conn, ctx, &j, "bank_deposit")?;
+                (*unit_id, Some(day.as_str()), Some(id))
+            }
+            Target::CashBag(id) => {
+                if !money_in || parts.len() != 1 {
+                    return Err(CoreError::Invalid(
+                        "a cash bag matches one whole line of money in".into(),
+                    ));
+                }
+                let bag = crate::cash::bag_for_deposit(conn, *id, h.entity, p.amount_cents)?;
+                let transit = account_code(conn, h.entity, DEPOSITS_IN_TRANSIT)?;
+                let mut j = line_journal(&h, transit, bag.unit_id, &bag.label);
+                j.lines[0].unit_id = bag.unit_id;
+                let journal = ledger::post_subledger_journal(conn, ctx, &j, "bank_deposit")?;
+                (*id, None, Some(journal))
+            }
+            Target::Journal(id) => {
+                if parts.len() != 1 {
+                    return Err(CoreError::Invalid(
+                        "a journal matches one whole line".into(),
+                    ));
+                }
+                let net: Option<(i64, String)> = conn
+                    .query_row(
+                        "SELECT coalesce(sum(l.debit_cents - l.credit_cents), 0), j.status
+                         FROM journal j LEFT JOIN journal_line l
+                              ON l.journal_id = j.id AND l.account_id = ?2
+                         WHERE j.id = ?1 AND j.legal_entity_id = ?3",
+                        rusqlite::params![id, h.ledger_account, h.entity],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                match net {
+                    Some((n, status)) if n == h.line.amount_cents && status == "posted" => {}
+                    Some(_) => {
+                        return Err(CoreError::Invalid(
+                            "that journal didn't move this bank account by the line's amount"
+                                .into(),
+                        ))
+                    }
+                    None => return Err(CoreError::NotFound(format!("journal {id}"))),
+                }
+                (*id, None, None)
+            }
+        };
+        insert_match(
+            conn,
+            ctx,
+            line_id,
+            p.target.kind(),
+            ref_id,
+            day,
+            p.amount_cents,
+            journal,
+            None,
+        )?;
+    }
+    set_status(conn, line_id, LineStatus::Matched)?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("bank.match")
+            .node(h.entity)
+            .record(&format!("bank_line:{line_id}"))
+            .after(format!("parts={}", parts.len()).as_bytes()),
+    )?;
+    Ok(())
+}
+
+fn require_category(conn: &Connection, h: &Head, account_id: i64) -> CoreResult<()> {
+    let t: Option<String> = conn
+        .query_row(
+            "SELECT account_type FROM account WHERE id = ?1 AND legal_entity_id = ?2 AND status = 'active'",
+            (account_id, h.entity),
+            |r| r.get(0),
+        )
+        .optional()?;
+    if t.is_none() || account_id == h.ledger_account {
+        return Err(CoreError::Invalid(
+            "pick an active account of this company other than the bank account".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Files a new line to an account (an expense, revenue, owner draw...) at a
+/// location: posts the bank side and the account side on the line's date.
+pub fn categorize(
+    conn: &Connection,
+    ctx: &Ctx,
+    line_id: i64,
+    account_id: i64,
+    unit_id: Option<i64>,
+    memo: &str,
+) -> CoreResult<i64> {
+    let h = head(conn, line_id)?;
+    operate(conn, ctx, h.entity)?;
+    require_new(conn, &h)?;
+    require_category(conn, &h, account_id)?;
+    let unit = unit_for(conn, &h, unit_id)?;
+    let memo = memo.trim();
+    if memo.chars().count() > 200 || memo.chars().any(char::is_control) {
+        return Err(CoreError::Invalid("a memo is up to 200 characters".into()));
+    }
+    let memo = if memo.is_empty() {
+        h.line.description.clone()
+    } else {
+        memo.to_string()
+    };
+    let j = ledger::post_subledger_journal(
+        conn,
+        ctx,
+        &line_journal(&h, account_id, unit, &memo),
+        "bank_line",
+    )?;
+    insert_match(
+        conn,
+        ctx,
+        line_id,
+        "category",
+        account_id,
+        None,
+        h.line.amount_cents.abs(),
+        Some(j),
+        None,
+    )?;
+    set_status(conn, line_id, LineStatus::Categorized)?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("bank.categorize")
+            .node(h.entity)
+            .record(&format!("bank_line:{line_id}"))
+            .after(format!("account={account_id} unit={unit}").as_bytes()),
+    )?;
+    Ok(j)
+}
+
+/// Leaves a new line out of the books (a transfer already entered, a line the
+/// bank sent twice).
+pub fn exclude(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<()> {
+    let h = head(conn, line_id)?;
+    access::authorize(conn, ctx, cap::BANK_OPERATE, h.entity)?;
+    require_new(conn, &h)?;
+    set_status(conn, line_id, LineStatus::Excluded)?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("bank.exclude")
+            .node(h.entity)
+            .record(&format!("bank_line:{line_id}")),
+    )?;
+    Ok(())
+}
+
+/// Puts a line back in the inbox. A category or card deposit is reversed on the
+/// line's date and a journal link removed; a bill or invoice payment stays, so
+/// undo it on the bill or invoice first (*choice*: payments are their own record).
+pub fn undo(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<()> {
+    let h = head(conn, line_id)?;
+    access::authorize(conn, ctx, cap::BANK_OPERATE, h.entity)?;
+    crate::reconcile::require_unlocked(conn, h.line.bank_account_id, &h.line.posted_on)?;
+    if h.line.status == LineStatus::New {
+        return Ok(());
+    }
+    let matches = matches_of(conn, line_id)?;
+    if matches
+        .iter()
+        .any(|m| m.kind == "bill" || m.kind == "invoice")
+    {
+        return Err(CoreError::Invalid(
+            "this line recorded a bill or invoice payment; reverse the payment's journal in the books, then exclude the line"
+                .into(),
+        ));
+    }
+    if matches.iter().any(|m| m.journal_id.is_some()) {
+        access::authorize(conn, ctx, cap::LEDGER_POST, h.entity)?;
+    }
+    for m in &matches {
+        if let Some(j) = m.journal_id {
+            post_opposite(conn, ctx, h.entity, j, &h.line.posted_on, line_id)?;
+        }
+    }
+    conn.execute("DELETE FROM bank_match WHERE bank_line_id = ?1", [line_id])?;
+    set_status(conn, line_id, LineStatus::New)?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("bank.unmatch")
+            .node(h.entity)
+            .record(&format!("bank_line:{line_id}")),
+    )?;
+    Ok(())
+}
+
+/// Posts the mirror of a journal this module posted (debits and credits
+/// swapped) on the line's date, so an undo leaves the books as they were.
+fn post_opposite(
+    conn: &Connection,
+    ctx: &Ctx,
+    entity: i64,
+    journal: i64,
+    date: &str,
+    line_id: i64,
+) -> CoreResult<i64> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT account_id, unit_id, debit_cents, credit_cents, memo, business_line_id, program_id
+         FROM journal_line WHERE journal_id = ?1 ORDER BY id",
+    )?;
+    let lines = stmt
+        .query_map([journal], |r| {
+            Ok(LineInput {
+                account_id: r.get(0)?,
+                unit_id: r.get(1)?,
+                debit_cents: r.get(3)?,
+                credit_cents: r.get(2)?,
+                memo: r.get::<_, Option<String>>(4)?.unwrap_or_default(),
+                business_line_id: r.get(5)?,
+                program_id: r.get(6)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    ledger::post_subledger_journal(
+        conn,
+        ctx,
+        &JournalInput {
+            legal_entity_id: entity,
+            entry_date: date.to_string(),
+            memo: format!("Undo bank line {line_id}"),
+            lines,
+            submit: true,
+        },
+        "bank_undo",
+    )
+}
+
+// ---- rules ----
+
+fn check_rule(conn: &Connection, r: &Rule) -> CoreResult<String> {
+    let text = r.contains.trim().to_lowercase();
+    if text.chars().count() < 3 || text.chars().count() > 80 || text.chars().any(char::is_control) {
+        return Err(CoreError::Invalid(
+            "a rule's text is 3 to 80 characters".into(),
+        ));
+    }
+    if let Some(a) = r.bank_account_id {
+        if bank::account(conn, a)?.legal_entity_id != r.legal_entity_id {
+            return Err(CoreError::NotFound(format!("bank account {a}")));
+        }
+    }
+    let ok: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM account WHERE id = ?1 AND legal_entity_id = ?2 AND status = 'active')
+            AND NOT EXISTS(SELECT 1 FROM bank_account WHERE ledger_account_id = ?1)",
+        (r.account_id, r.legal_entity_id),
+        |x| x.get(0),
+    )?;
+    if !ok {
+        return Err(CoreError::Invalid(
+            "a rule files lines to an active account of the company that isn't a bank account"
+                .into(),
+        ));
+    }
+    if let Some(u) = r.unit_id {
+        ledger::require_unit_of(conn, r.legal_entity_id, u)?;
+    }
+    Ok(text)
+}
+
+/// Adds a rule or changes one. Changing it doesn't touch lines it already filed.
+pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
+    operate(conn, ctx, r.legal_entity_id)?;
+    let text = check_rule(conn, r)?;
+    let id = match r.id {
+        None => {
+            conn.execute(
+                "INSERT INTO bank_rule (legal_entity_id, bank_account_id, contains, direction,
+                     account_id, unit_id, created_by, created_at_ns)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                rusqlite::params![
+                    r.legal_entity_id,
+                    r.bank_account_id,
+                    text,
+                    r.direction.key(),
+                    r.account_id,
+                    r.unit_id,
+                    &ctx.actor,
+                    ctx.now_ns as i64
+                ],
+            )?;
+            conn.last_insert_rowid()
+        }
+        Some(id) => {
+            let n = conn.execute(
+                "UPDATE bank_rule SET bank_account_id = ?3, contains = ?4, direction = ?5,
+                     account_id = ?6, unit_id = ?7, archived = ?8
+                 WHERE id = ?1 AND legal_entity_id = ?2",
+                rusqlite::params![
+                    id,
+                    r.legal_entity_id,
+                    r.bank_account_id,
+                    text,
+                    r.direction.key(),
+                    r.account_id,
+                    r.unit_id,
+                    r.archived as i64
+                ],
+            )?;
+            if n == 0 {
+                return Err(CoreError::NotFound(format!("rule {id}")));
+            }
+            id
+        }
+    };
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("bank.rule.save")
+            .node(r.legal_entity_id)
+            .record(&format!("bank_rule:{id}"))
+            .after(format!("{}|{}|{}", text, r.direction.key(), r.account_id).as_bytes()),
+    )?;
+    Ok(id)
+}
+
+/// A company's rules (`bank.read`).
+pub fn rules(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<Vec<Rule>> {
+    access::authorize(conn, ctx, cap::BANK_READ, entity)?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT id, legal_entity_id, bank_account_id, contains, direction, account_id, unit_id,
+                archived, lines_matched
+         FROM bank_rule WHERE legal_entity_id = ?1 ORDER BY archived, contains",
+    )?;
+    let rows = stmt.query_map([entity], |r| {
+        Ok(Rule {
+            id: Some(r.get(0)?),
+            legal_entity_id: r.get(1)?,
+            bank_account_id: r.get(2)?,
+            contains: r.get(3)?,
+            direction: Direction::from_key(&r.get::<_, String>(4)?),
+            account_id: r.get(5)?,
+            unit_id: r.get(6)?,
+            archived: r.get::<_, i64>(7)? != 0,
+            lines_matched: r.get::<_, i64>(8)? as u64,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Files the account's new lines that a rule fits: the account's own rules
+/// first, then the longest text. System only (after an import or a feed read).
+/// A line a rule can't post (a closed month) stays in the inbox.
+pub fn apply_rules(conn: &Connection, ctx: &Ctx, bank_account_id: i64) -> CoreResult<u32> {
+    if ctx.actor != audit::SYSTEM_ACTOR {
+        return Err(CoreError::Denied("only the system applies rules".into()));
+    }
+    let a = bank::account(conn, bank_account_id)?;
+    let mut rules: Vec<Rule> = {
+        let mut stmt = conn.prepare_cached(
+            "SELECT id, bank_account_id, contains, direction, account_id, unit_id
+             FROM bank_rule WHERE legal_entity_id = ?1 AND archived = 0
+               AND (bank_account_id IS NULL OR bank_account_id = ?2)",
+        )?;
+        let rows = stmt.query_map((a.legal_entity_id, bank_account_id), |r| {
+            Ok(Rule {
+                id: Some(r.get(0)?),
+                legal_entity_id: a.legal_entity_id,
+                bank_account_id: r.get(1)?,
+                contains: r.get(2)?,
+                direction: Direction::from_key(&r.get::<_, String>(3)?),
+                account_id: r.get(4)?,
+                unit_id: r.get(5)?,
+                archived: false,
+                lines_matched: 0,
+            })
+        })?;
+        rows.collect::<Result<_, _>>()?
+    };
+    if rules.is_empty() {
+        return Ok(0);
+    }
+    rules.sort_by_key(|r| {
+        (
+            r.bank_account_id.is_none(),
+            std::cmp::Reverse(r.contains.len()),
+        )
+    });
+    let ids: Vec<i64> = {
+        let mut stmt = conn.prepare_cached(
+            "SELECT id FROM bank_line WHERE bank_account_id = ?1 AND status = 'new' ORDER BY id",
+        )?;
+        let rows = stmt.query_map([bank_account_id], |r| r.get(0))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let mut filed = 0;
+    for id in ids {
+        let h = head(conn, id)?;
+        let text = h.line.description.to_lowercase();
+        let Some(rule) = rules
+            .iter()
+            .find(|r| r.direction.fits(h.line.amount_cents) && text.contains(&r.contains))
+        else {
+            continue;
+        };
+        let Ok(unit) = unit_for(conn, &h, rule.unit_id) else {
+            continue;
+        };
+        let j = line_journal(&h, rule.account_id, unit, &h.line.description);
+        // A savepoint, so a line that can't post leaves nothing behind.
+        conn.execute_batch("SAVEPOINT bank_rule_line")?;
+        let posted = ledger::post_system_journal(conn, ctx, &j, "bank_rule").and_then(|jid| {
+            insert_match(
+                conn,
+                ctx,
+                id,
+                "category",
+                rule.account_id,
+                None,
+                h.line.amount_cents.abs(),
+                Some(jid),
+                rule.id,
+            )?;
+            set_status(conn, id, LineStatus::Categorized)?;
+            conn.execute(
+                "UPDATE bank_rule SET lines_matched = lines_matched + 1 WHERE id = ?1",
+                [rule.id],
+            )?;
+            Ok(())
+        });
+        match posted {
+            Ok(()) => {
+                conn.execute_batch("RELEASE bank_rule_line")?;
+                filed += 1;
+            }
+            Err(_) => conn.execute_batch("ROLLBACK TO bank_rule_line; RELEASE bank_rule_line")?,
+        }
+    }
+    if filed > 0 {
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok("bank.rule.apply")
+                .node(a.legal_entity_id)
+                .record(&format!("bank_account:{bank_account_id}"))
+                .after(format!("lines={filed}").as_bytes()),
+        )?;
+    }
+    Ok(filed)
+}
+
+/// Applies rules to every bank account of a company (after a rule is saved).
+pub fn apply_rules_for_company(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<u32> {
+    let ids: Vec<i64> = {
+        let mut stmt = conn.prepare_cached(
+            "SELECT id FROM bank_account WHERE legal_entity_id = ?1 AND archived = 0",
+        )?;
+        let rows = stmt.query_map([entity], |r| r.get(0))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let mut n = 0;
+    for id in ids {
+        n += apply_rules(conn, ctx, id)?;
+    }
+    Ok(n)
+}
+
+/// Applies rules to the account a file import fills (after each batch).
+pub fn apply_rules_for_import(conn: &Connection, ctx: &Ctx, import_id: i64) -> CoreResult<u32> {
+    let account: i64 = conn.query_row(
+        "SELECT bank_account_id FROM bank_import WHERE id = ?1",
+        [import_id],
+        |r| r.get(0),
+    )?;
+    apply_rules(conn, ctx, account)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bank::{AccountInput, AccountKind, ImportRow, Source, UnitFrom};
+    use crate::bills::{BillInput, Kind, Line, Vendor};
+    use crate::fixture::{ctx, sample, Sample, ACCOUNTANT, MANAGER, NOW, STAFF};
+
+    fn code(s: &Sample, c: &str) -> i64 {
+        account_code(&s.conn, s.company_a, c).unwrap()
+    }
+
+    fn bank_account(s: &Sample) -> i64 {
+        bank::save_account(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            &AccountInput {
+                id: None,
+                legal_entity_id: s.company_a,
+                name: "Operating".into(),
+                institution: "Sample Bank".into(),
+                last4: "1234".into(),
+                kind: AccountKind::Checking,
+                ledger_account_id: code(s, "1000"),
+                first_unit: Some(UnitFrom {
+                    effective_on: "2026-01-01".into(),
+                    unit_id: s.location_1,
+                }),
+            },
+        )
+        .unwrap()
+    }
+
+    fn line(s: &Sample, acct: i64, date: &str, cents: i64, desc: &str) -> i64 {
+        bank::insert_line(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            acct,
+            &ImportRow {
+                posted_on: date.into(),
+                amount_cents: cents,
+                description: desc.into(),
+                provider_id: None,
+                occurrence: 1,
+            },
+            Source::File,
+            None,
+        )
+        .unwrap();
+        s.conn.last_insert_rowid()
+    }
+
+    fn expense(s: &Sample) -> i64 {
+        s.conn
+            .query_row(
+                "SELECT id FROM account WHERE legal_entity_id = ?1 AND account_type = 'expense'
+                 ORDER BY code LIMIT 1",
+                [s.company_a],
+                |r| r.get(0),
+            )
+            .unwrap()
+    }
+
+    fn posted_bill(s: &Sample, cents: i64, r: &str) -> i64 {
+        let v = bills::save_vendor(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            &Vendor {
+                id: None,
+                legal_entity_id: s.company_a,
+                name: format!("Vendor {r}"),
+                email: None,
+                terms_days: 30,
+                archived: false,
+            },
+        )
+        .unwrap();
+        let b = bills::create(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            &BillInput {
+                legal_entity_id: s.company_a,
+                vendor_id: v,
+                kind: Kind::Bill,
+                vendor_ref: Some(r.into()),
+                bill_date: "2026-12-01".into(),
+                due_date: None,
+                unit_id: s.location_1,
+                memo: None,
+                file_id: None,
+                lines: vec![Line {
+                    account_id: expense(s),
+                    amount_cents: cents,
+                    memo: None,
+                }],
+            },
+        )
+        .unwrap();
+        bills::submit(&s.conn, &ctx(ACCOUNTANT), b.id).unwrap();
+        bills::approve(&s.conn, &ctx(MANAGER), b.id).unwrap();
+        b.id
+    }
+
+    fn bank_balance(s: &Sample) -> i64 {
+        s.conn
+            .query_row(
+                "SELECT coalesce(sum(l.debit_cents - l.credit_cents), 0) FROM journal_line l
+                 JOIN journal j ON j.id = l.journal_id
+                 WHERE l.account_id = ?1 AND j.status = 'posted'",
+                [code(s, "1000")],
+                |r| r.get(0),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn a_payment_line_matches_its_bill_and_splits_across_two() {
+        let s = sample();
+        let acct = bank_account(&s);
+        let b1 = posted_bill(&s, 40_000, "A-1");
+        let b2 = posted_bill(&s, 10_000, "A-2");
+        let l1 = line(&s, acct, "2026-12-05", -40_000, "ACH Vendor A-1");
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l1).unwrap();
+        assert_eq!(d.suggestions[0].target, Target::Bill(b1));
+        assert_eq!(d.open.len(), 2);
+        // Staff and managers can't match.
+        assert!(match_line(
+            &s.conn,
+            &ctx(MANAGER),
+            l1,
+            &[Part {
+                target: Target::Bill(b1),
+                amount_cents: 40_000
+            }]
+        )
+        .is_err());
+        // Parts must add up.
+        assert!(match_line(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            l1,
+            &[Part {
+                target: Target::Bill(b1),
+                amount_cents: 30_000
+            }]
+        )
+        .is_err());
+        match_line(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            l1,
+            &[Part {
+                target: Target::Bill(b1),
+                amount_cents: 40_000,
+            }],
+        )
+        .unwrap();
+        assert_eq!(
+            bills::get(&s.conn, &ctx(ACCOUNTANT), b1).unwrap().status,
+            bills::Status::Paid
+        );
+        assert_eq!(bank_balance(&s), -40_000);
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l1).unwrap();
+        assert_eq!(d.line.status, LineStatus::Matched);
+        assert_eq!(d.matches[0].label, "Bill from Vendor A-1");
+        // A matched line can't match again, and a bill payment isn't undone here.
+        assert!(match_line(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            l1,
+            &[Part {
+                target: Target::Bill(b2),
+                amount_cents: 40_000
+            }]
+        )
+        .is_err());
+        assert!(undo(&s.conn, &ctx(ACCOUNTANT), l1).is_err());
+
+        // One line paying two bills, the second only in part.
+        let b3 = posted_bill(&s, 25_000, "A-3");
+        let l2 = line(&s, acct, "2026-12-06", -30_000, "Check 1001");
+        match_line(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            l2,
+            &[
+                Part {
+                    target: Target::Bill(b2),
+                    amount_cents: 10_000,
+                },
+                Part {
+                    target: Target::Bill(b3),
+                    amount_cents: 20_000,
+                },
+            ],
+        )
+        .unwrap();
+        let b3 = bills::get(&s.conn, &ctx(ACCOUNTANT), b3).unwrap();
+        assert_eq!(b3.balance_cents(), 5_000);
+        assert_eq!(matches_of(&s.conn, l2).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn categorize_exclude_undo_and_journal_links() {
+        let s = sample();
+        let acct = bank_account(&s);
+        let l = line(&s, acct, "2026-12-07", -8_999, "Office supplies");
+        assert!(
+            categorize(&s.conn, &ctx(ACCOUNTANT), l, code(&s, "1000"), None, "").is_err(),
+            "not the bank account itself"
+        );
+        categorize(&s.conn, &ctx(ACCOUNTANT), l, expense(&s), None, "").unwrap();
+        assert_eq!(bank_balance(&s), -8_999);
+        undo(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(bank_balance(&s), 0, "the category is reversed");
+        assert_eq!(
+            detail(&s.conn, &ctx(ACCOUNTANT), l).unwrap().line.status,
+            LineStatus::New
+        );
+        exclude(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert!(exclude(&s.conn, &ctx(STAFF), l).is_err());
+        undo(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+
+        // A payment already recorded on a bill shows as a journal to link.
+        let b = posted_bill(&s, 8_999, "S-1");
+        bills::record_payment(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            b,
+            "2026-12-06",
+            8_999,
+            code(&s, "1000"),
+        )
+        .unwrap();
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        let Target::Journal(j) = d.suggestions[0].target.clone() else {
+            panic!("expected a journal suggestion, got {:?}", d.suggestions);
+        };
+        match_line(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            l,
+            &[Part {
+                target: Target::Journal(j),
+                amount_cents: 8_999,
+            }],
+        )
+        .unwrap();
+        // Linking posts nothing new.
+        assert_eq!(bank_balance(&s), -8_999);
+        let l2 = line(&s, acct, "2026-12-07", -8_999, "Office supplies again");
+        assert!(
+            match_line(
+                &s.conn,
+                &ctx(ACCOUNTANT),
+                l2,
+                &[Part {
+                    target: Target::Journal(j),
+                    amount_cents: 8_999
+                }]
+            )
+            .is_err(),
+            "a journal matches one line"
+        );
+    }
+
+    #[test]
+    fn a_rule_files_matching_lines_as_they_arrive() {
+        let s = sample();
+        let acct = bank_account(&s);
+        let rule = Rule {
+            id: None,
+            legal_entity_id: s.company_a,
+            bank_account_id: None,
+            contains: "  COMCAST ".into(),
+            direction: Direction::Out,
+            account_id: expense(&s),
+            unit_id: Some(s.location_2),
+            archived: false,
+            lines_matched: 0,
+        };
+        assert!(save_rule(&s.conn, &ctx(MANAGER), &rule).is_err());
+        let id = save_rule(&s.conn, &ctx(ACCOUNTANT), &rule).unwrap();
+        assert!(save_rule(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            &Rule {
+                contains: "ab".into(),
+                ..rule.clone()
+            }
+        )
+        .is_err());
+        assert!(save_rule(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            &Rule {
+                account_id: code(&s, "1000"),
+                ..rule.clone()
+            }
+        )
+        .is_err());
+        let hit = line(&s, acct, "2026-12-08", -12_000, "COMCAST CABLE 8774");
+        let refund = line(&s, acct, "2026-12-08", 500, "Comcast refund");
+        let other = line(&s, acct, "2026-12-08", -3_000, "Hardware store");
+        assert!(
+            apply_rules(&s.conn, &ctx(ACCOUNTANT), acct).is_err(),
+            "system only"
+        );
+        assert_eq!(apply_rules(&s.conn, &Ctx::system(NOW), acct).unwrap(), 1);
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), hit).unwrap();
+        assert_eq!(d.line.status, LineStatus::Categorized);
+        assert_eq!(d.matches[0].rule_id, Some(id));
+        assert_eq!(
+            detail(&s.conn, &ctx(ACCOUNTANT), refund)
+                .unwrap()
+                .line
+                .status,
+            LineStatus::New,
+            "money in doesn't fit an out rule"
+        );
+        assert_eq!(
+            detail(&s.conn, &ctx(ACCOUNTANT), other)
+                .unwrap()
+                .line
+                .status,
+            LineStatus::New
+        );
+        let r = rules(&s.conn, &ctx(ACCOUNTANT), s.company_a).unwrap();
+        assert_eq!((r[0].contains.as_str(), r[0].lines_matched), ("comcast", 1));
+        // The expense landed at the rule's location.
+        let unit: i64 = s
+            .conn
+            .query_row(
+                "SELECT l.unit_id FROM bank_match m JOIN journal_line l ON l.journal_id = m.journal_id
+                 WHERE m.bank_line_id = ?1 AND l.account_id = ?2",
+                (hit, expense(&s)),
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(unit, s.location_2);
+        // Running again files nothing twice.
+        assert_eq!(apply_rules(&s.conn, &Ctx::system(NOW), acct).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_card_deposit_matches_its_sales_day_once() {
+        let s = sample();
+        let acct = bank_account(&s);
+        s.conn
+            .execute(
+                "INSERT INTO pos_day (unit_id, business_day, journal_id, entry_date,
+                     expected_deposit_cents, posted_at_ns)
+                 VALUES (?1, '2026-12-03', NULL, '2026-12-03', 13960, 0)",
+                [s.location_2],
+            )
+            .unwrap();
+        let l = line(&s, acct, "2026-12-05", 13_960, "SQUARE INC DEPOSIT");
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        let target = Target::SalesDeposit {
+            unit_id: s.location_2,
+            day: "2026-12-03".into(),
+        };
+        assert_eq!(d.suggestions[0].target, target);
+        match_line(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            l,
+            &[Part {
+                target: target.clone(),
+                amount_cents: 13_960,
+            }],
+        )
+        .unwrap();
+        let transit: i64 = s
+            .conn
+            .query_row(
+                "SELECT coalesce(sum(l.credit_cents - l.debit_cents), 0) FROM journal_line l
+                 WHERE l.account_id = ?1 AND l.unit_id = ?2",
+                (code(&s, "1090"), s.location_2),
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            transit, 13_960,
+            "out of deposits in transit at the sales location"
+        );
+        // The same day can't match a second line.
+        let again = line(&s, acct, "2026-12-05", 13_960, "SQUARE INC DEPOSIT 2");
+        assert!(detail(&s.conn, &ctx(ACCOUNTANT), again)
+            .unwrap()
+            .suggestions
+            .is_empty());
+        assert!(match_line(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            again,
+            &[Part {
+                target,
+                amount_cents: 13_960
+            }]
+        )
+        .is_err());
+        // Undo reverses the deposit and frees the day.
+        undo(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(
+            detail(&s.conn, &ctx(ACCOUNTANT), again)
+                .unwrap()
+                .suggestions
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn a_cash_bag_matches_its_deposit_and_can_be_undone() {
+        use crate::cash;
+        let s = sample();
+        let acct = bank_account(&s);
+        // 2026-05-11, 10 AM in Chicago.
+        let at = |who: &str| Ctx {
+            now_ns: 1_778_511_600 * 1_000_000_000,
+            ..ctx(who)
+        };
+        let drawer = cash::save_drawer(
+            &s.conn,
+            &at(MANAGER),
+            &cash::DrawerInput {
+                id: None,
+                unit_id: s.location_1,
+                name: "Front desk".into(),
+                float_cents: 20_000,
+            },
+        )
+        .unwrap();
+        let close = cash::close(
+            &s.conn,
+            &at(MANAGER),
+            drawer,
+            "2026-05-11",
+            32_500,
+            "Tips left in",
+        )
+        .unwrap();
+        let bag = close.bag.unwrap();
+        assert_eq!(bag.amount_cents, 12_500);
+        let l = line(&s, acct, "2026-05-12", 12_500, "BRANCH DEPOSIT");
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(d.suggestions[0].target, Target::CashBag(bag.id));
+        let part = Part {
+            target: Target::CashBag(bag.id),
+            amount_cents: 12_500,
+        };
+        match_line(&s.conn, &ctx(ACCOUNTANT), l, std::slice::from_ref(&part)).unwrap();
+        let transit = |s: &Sample| -> i64 {
+            s.conn
+                .query_row(
+                    "SELECT coalesce(sum(l.debit_cents - l.credit_cents), 0) FROM journal_line l
+                     JOIN journal j ON j.id = l.journal_id
+                     WHERE l.account_id = ?1 AND j.status = 'posted'",
+                    [code(s, "1090")],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        assert_eq!(transit(&s), 0, "the bag left deposits in transit");
+        assert!(cash::remind_bags(&s.conn, u64::MAX / 2).unwrap() == 0);
+        // A matched bag can't be reopened, or matched twice.
+        assert!(cash::reopen(&s.conn, &at(crate::fixture::OWNER), close.id).is_err());
+        let again = line(&s, acct, "2026-05-12", 12_500, "BRANCH DEPOSIT 2");
+        assert!(match_line(&s.conn, &ctx(ACCOUNTANT), again, &[part]).is_err());
+        undo(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(transit(&s), 12_500);
+        assert_eq!(
+            detail(&s.conn, &ctx(ACCOUNTANT), again)
+                .unwrap()
+                .suggestions[0]
+                .target,
+            Target::CashBag(bag.id)
+        );
+    }
+
+    #[test]
+    fn days_count_across_months() {
+        assert_eq!(days_between("2026-12-01", "2026-11-24").unwrap(), 7);
+        assert_eq!(days_between("2027-01-02", "2026-12-30").unwrap(), 3);
+    }
+}
