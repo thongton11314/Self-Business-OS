@@ -1001,6 +1001,48 @@ pub fn reverse_journal(
     insert_journal(conn, ctx, &input, total, Some(id), "manual")
 }
 
+/// Reverses a posted journal at once, for a module whose own approval covers
+/// it: a corrected payroll register replacing a posted one (#261). The caller
+/// must have authorized that approval. Closed months refuse it like any post.
+pub(crate) fn post_approved_reversal(
+    conn: &Connection,
+    ctx: &Ctx,
+    id: i64,
+    entry_date: &str,
+    memo: &str,
+    source: &str,
+) -> CoreResult<i64> {
+    let original = get_journal_unchecked(conn, id)?;
+    require_legal_entity(conn, original.legal_entity_id)?;
+    if original.status != Status::Posted
+        || original.reversed_by_journal_id.is_some()
+        || original.reverses_journal_id.is_some()
+    {
+        return Err(CoreError::Invalid(format!(
+            "journal {id} can't be reversed: it isn't posted or is already part of a reversal"
+        )));
+    }
+    let input = JournalInput {
+        legal_entity_id: original.legal_entity_id,
+        entry_date: entry_date.to_string(),
+        memo: memo.to_string(),
+        lines: original
+            .lines
+            .iter()
+            .map(|l| LineInput {
+                debit_cents: l.credit_cents,
+                credit_cents: l.debit_cents,
+                ..l.clone()
+            })
+            .collect(),
+        submit: true,
+    };
+    let total = validate_lines(conn, input.legal_entity_id, &input.lines)?;
+    let rid = insert_journal(conn, ctx, &input, total, Some(id), source)?;
+    post(conn, ctx, rid)?;
+    Ok(rid)
+}
+
 fn get_journal_unchecked(conn: &Connection, id: i64) -> CoreResult<Journal> {
     let mut j = conn
         .query_row(

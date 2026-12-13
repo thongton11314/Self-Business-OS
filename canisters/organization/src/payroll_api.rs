@@ -303,3 +303,243 @@ pub struct SetPayrollProviderIdRequest {
     /// None or empty clears it.
     pub provider_id: Option<String>,
 }
+
+// --- Register import (#261) -------------------------------------------------
+
+use bos_core::payroll_register as reg;
+
+/// One register row as the browser mapped it. Amounts are cents.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PayrollRegisterRow {
+    pub provider_id: String,
+    pub gross_cents: u64,
+    pub cash_tips_cents: u64,
+    pub paycheck_tips_cents: u64,
+    pub reimbursement_cents: u64,
+    pub employee_taxes_cents: u64,
+    pub deductions_cents: u64,
+    pub employer_taxes_cents: u64,
+    /// Everything paid to the person: deposit and cash.
+    pub net_cents: u64,
+    /// The part of net pay paid in cash.
+    pub cash_pay_cents: u64,
+    pub minutes: Option<u64>,
+    pub period_start: Option<String>,
+    pub period_end: Option<String>,
+}
+
+fn cents(v: u64) -> i64 {
+    // Out of range values become -1, which the core refuses with the row.
+    i64::try_from(v).unwrap_or(-1)
+}
+
+impl From<PayrollRegisterRow> for reg::RegisterRow {
+    fn from(r: PayrollRegisterRow) -> Self {
+        reg::RegisterRow {
+            provider_id: r.provider_id,
+            gross_cents: cents(r.gross_cents),
+            cash_tips_cents: cents(r.cash_tips_cents),
+            paycheck_tips_cents: cents(r.paycheck_tips_cents),
+            reimbursement_cents: cents(r.reimbursement_cents),
+            employee_taxes_cents: cents(r.employee_taxes_cents),
+            deductions_cents: cents(r.deductions_cents),
+            employer_taxes_cents: cents(r.employer_taxes_cents),
+            net_cents: cents(r.net_cents),
+            cash_pay_cents: cents(r.cash_pay_cents),
+            minutes: r.minutes.map(cents),
+            period_start: r.period_start,
+            period_end: r.period_end,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ImportPayrollRegisterRequest {
+    pub company_id: u64,
+    pub start: String,
+    pub file_name: String,
+    /// SHA-256 of the file, hex, for the audit trail.
+    pub file_sha256: String,
+    pub rows: Vec<PayrollRegisterRow>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PostPayrollRegisterRequest {
+    pub company_id: u64,
+    pub start: String,
+    /// YYYY-MM-DD: the journal's date.
+    pub pay_date: String,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PayrollImportStatus {
+    Draft,
+    Posted,
+    Replaced,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PayrollPersonPayView {
+    pub person_id: u64,
+    pub person_name: String,
+    pub provider_id: String,
+    pub gross_cents: u64,
+    pub cash_tips_cents: u64,
+    pub paycheck_tips_cents: u64,
+    pub reimbursement_cents: u64,
+    pub employee_taxes_cents: u64,
+    pub deductions_cents: u64,
+    pub employer_taxes_cents: u64,
+    pub net_cents: u64,
+    pub cash_pay_cents: u64,
+    pub minutes: Option<u64>,
+    pub approved_minutes: i64,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum PayrollDifference {
+    NotInRegister {
+        person_id: u64,
+        person_name: String,
+    },
+    NoApprovedTime {
+        person_id: u64,
+        person_name: String,
+    },
+    Hours {
+        person_id: u64,
+        person_name: String,
+        register_minutes: i64,
+        approved_minutes: i64,
+    },
+    CashTips {
+        person_id: u64,
+        person_name: String,
+        register_cents: i64,
+        approved_cents: i64,
+    },
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PayrollRegisterTotals {
+    pub gross_cents: u64,
+    pub employee_taxes_cents: u64,
+    pub deductions_cents: u64,
+    pub employer_taxes_cents: u64,
+    pub net_cents: u64,
+    pub cash_pay_cents: u64,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PayrollImportView {
+    pub id: u64,
+    pub period_start: String,
+    pub period_end: String,
+    pub status: PayrollImportStatus,
+    pub file_name: String,
+    pub imported_by: String,
+    pub imported_at_ns: u64,
+    pub replaces_posted_import_id: Option<u64>,
+    pub corrects_import_id: Option<u64>,
+    pub pay_date: Option<String>,
+    pub journal_id: Option<u64>,
+    pub people: Vec<PayrollPersonPayView>,
+    pub differences: Vec<PayrollDifference>,
+    pub totals: PayrollRegisterTotals,
+}
+
+fn u(v: i64) -> u64 {
+    v.max(0) as u64
+}
+
+impl From<reg::ImportView> for PayrollImportView {
+    fn from(v: reg::ImportView) -> Self {
+        PayrollImportView {
+            id: u(v.id),
+            period_start: v.period_start,
+            period_end: v.period_end,
+            status: match v.status {
+                reg::ImportStatus::Draft => PayrollImportStatus::Draft,
+                reg::ImportStatus::Posted => PayrollImportStatus::Posted,
+                reg::ImportStatus::Replaced => PayrollImportStatus::Replaced,
+            },
+            file_name: v.file_name,
+            imported_by: v.imported_by,
+            imported_at_ns: v.imported_at_ns,
+            replaces_posted_import_id: v.replaces_posted_import_id.map(u),
+            corrects_import_id: v.corrects_import_id.map(u),
+            pay_date: v.pay_date,
+            journal_id: v.journal_id.map(u),
+            people: v
+                .people
+                .into_iter()
+                .map(|p| PayrollPersonPayView {
+                    person_id: u(p.person_id),
+                    person_name: p.person_name,
+                    provider_id: p.provider_id,
+                    gross_cents: u(p.gross_cents),
+                    cash_tips_cents: u(p.cash_tips_cents),
+                    paycheck_tips_cents: u(p.paycheck_tips_cents),
+                    reimbursement_cents: u(p.reimbursement_cents),
+                    employee_taxes_cents: u(p.employee_taxes_cents),
+                    deductions_cents: u(p.deductions_cents),
+                    employer_taxes_cents: u(p.employer_taxes_cents),
+                    net_cents: u(p.net_cents),
+                    cash_pay_cents: u(p.cash_pay_cents),
+                    minutes: p.minutes.map(u),
+                    approved_minutes: p.approved_minutes,
+                })
+                .collect(),
+            differences: v
+                .differences
+                .into_iter()
+                .map(|d| match d {
+                    reg::Difference::NotInRegister {
+                        person_id,
+                        person_name,
+                    } => PayrollDifference::NotInRegister {
+                        person_id: u(person_id),
+                        person_name,
+                    },
+                    reg::Difference::NoApprovedTime {
+                        person_id,
+                        person_name,
+                    } => PayrollDifference::NoApprovedTime {
+                        person_id: u(person_id),
+                        person_name,
+                    },
+                    reg::Difference::Hours {
+                        person_id,
+                        person_name,
+                        register_minutes,
+                        approved_minutes,
+                    } => PayrollDifference::Hours {
+                        person_id: u(person_id),
+                        person_name,
+                        register_minutes,
+                        approved_minutes,
+                    },
+                    reg::Difference::CashTips {
+                        person_id,
+                        person_name,
+                        register_cents,
+                        approved_cents,
+                    } => PayrollDifference::CashTips {
+                        person_id: u(person_id),
+                        person_name,
+                        register_cents,
+                        approved_cents,
+                    },
+                })
+                .collect(),
+            totals: PayrollRegisterTotals {
+                gross_cents: u(v.totals.gross_cents),
+                employee_taxes_cents: u(v.totals.employee_taxes_cents),
+                deductions_cents: u(v.totals.deductions_cents),
+                employer_taxes_cents: u(v.totals.employer_taxes_cents),
+                net_cents: u(v.totals.net_cents),
+                cash_pay_cents: u(v.totals.cash_pay_cents),
+            },
+        }
+    }
+}

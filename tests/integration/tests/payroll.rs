@@ -1,11 +1,13 @@
 //! Pay periods through the canister (#259): the owner sets a schedule and
 //! approves a finished period, exports it and marks it submitted (#260),
-//! staff can't read or export payroll, and periods survive an upgrade.
+//! imports and posts the provider's register (#261), staff can't read or
+//! export payroll, and periods survive an upgrade.
 #![cfg(not(target_arch = "wasm32"))]
 
 use integration_tests::*;
 use organization::api::*;
 use organization::payroll_api::*;
+use organization::people_api::*;
 
 use integration_tests::{call_query as query, call_update as update};
 
@@ -158,7 +160,116 @@ fn owner_sets_a_schedule_and_approves_a_period() {
     )
     .unwrap();
 
+    // The register (#261): a salaried person with no time is booked to their
+    // job's location. Staff can't import; the owner imports and posts.
+    let person = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "save_person",
+        (PersonInputView {
+            id: None,
+            display_name: "Cy".into(),
+            work_email: None,
+            work_phone: None,
+            principal: None,
+            personal: None,
+            first_job: Some(JobInputView {
+                id: None,
+                person_id: 0,
+                company_id: company,
+                location_id: Some(_location),
+                job_title_id: None,
+                manager_id: None,
+                start_date: "2020-01-01".into(),
+                end_date: None,
+                pay_type: PayTypeKey::Salary,
+            }),
+        },),
+    )
+    .unwrap();
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "set_payroll_provider_id",
+        (SetPayrollProviderIdRequest {
+            company_id: company,
+            person_id: person,
+            provider_id: Some("G-3".into()),
+        },),
+    )
+    .unwrap();
+    let import = ImportPayrollRegisterRequest {
+        company_id: company,
+        start: start.clone(),
+        file_name: "register.csv".into(),
+        file_sha256: "ab".repeat(32),
+        rows: vec![PayrollRegisterRow {
+            provider_id: "G-3".into(),
+            gross_cents: 400_000,
+            cash_tips_cents: 0,
+            paycheck_tips_cents: 0,
+            reimbursement_cents: 0,
+            employee_taxes_cents: 60_000,
+            deductions_cents: 10_000,
+            employer_taxes_cents: 31_000,
+            net_cents: 330_000,
+            cash_pay_cents: 0,
+            minutes: None,
+            period_start: Some(start.clone()),
+            period_end: None,
+        }],
+    };
+    assert!(update::<ApiResult<PayrollImportView>>(
+        &pic,
+        id,
+        staff,
+        "import_payroll_register",
+        (import.clone(),)
+    )
+    .is_err());
+    let v = update::<ApiResult<PayrollImportView>>(
+        &pic,
+        id,
+        owner,
+        "import_payroll_register",
+        (import,),
+    )
+    .unwrap();
+    assert_eq!(v.status, PayrollImportStatus::Draft);
+    assert!(matches!(
+        v.differences.as_slice(),
+        [PayrollDifference::NoApprovedTime { .. }]
+    ));
+    let journal = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "post_payroll_register",
+        (PostPayrollRegisterRequest {
+            company_id: company,
+            start: start.clone(),
+            pay_date: v.period_end.clone(),
+        },),
+    )
+    .unwrap();
+
     upgrade(&pic, controller, id, built_wasm("organization"));
+    let v = query::<ApiResult<Option<PayrollImportView>>>(
+        &pic,
+        id,
+        owner,
+        "payroll_register_import",
+        (company, start.clone()),
+    )
+    .unwrap()
+    .expect("the posted import");
+    assert_eq!(
+        (v.status, v.journal_id),
+        (PayrollImportStatus::Posted, Some(journal))
+    );
+    assert_eq!(v.totals.gross_cents, 400_000);
     let o =
         query::<ApiResult<PayrollOverviewView>>(&pic, id, owner, "payroll_overview", (company,))
             .unwrap();
