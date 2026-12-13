@@ -23,7 +23,7 @@ Readiness check: 2026-12-12, after the mockups were approved ([0019](decisions/0
 | End-to-end browser tests, accessibility | Playwright, axe | | | Missing: #51, with the first sign-in screen |
 | Staging smoke test | `scripts/smoke-test.sh` | after each staging deploy | Deploy staging | Ready: `health` on every backend canister |
 | Security | cargo-deny, npm audit, shellcheck | | Security job | Ready |
-| Reproducible build | pinned Docker image | `scripts/reproducible-build.sh` | Reproducible build job | Runs, but not a required check yet (#43) |
+| Reproducible build | pinned Docker image | `scripts/reproducible-build.sh` | Reproducible build job | Runs, but not a required check yet (#43). Image cached between runs, skipped on docs-only changes ([CI minutes](#ci-minutes)) |
 
 ## Running locally
 
@@ -50,6 +50,24 @@ Optional inputs for the integration tests (CI sets them with `scripts/test-basel
 ## Required checks on `main`
 
 Branch protection requires Rust, Frontend, Security and Metadata, with linear history and resolved conversations. Metadata's rules are in `scripts/check-pr-metadata.sh` (run it before pushing; CI runs the base branch's copy and waits up to 60 s for the type label that lands just after a PR opens). Reproducible build and a staging-before-release gate are added by #43.
+
+## CI minutes
+
+The repo is private, so every job bills GitHub Actions minutes, rounded up to the minute per job (#139). Measured over 30 hours of busy work on 2026-12-11 to 13: about 4,600 billed minutes. The free plan includes 2,000 a month.
+
+| Source | Billed min | What we did |
+| --- | --- | --- |
+| Reproducible build | 1,102 | ~13 of ~16 min was rebuilding the pinned image. CI now caches the image (`docker save`, zstd) under the same input hash as its tag; only `main` writes the cache. `REUSE_BUILD_IMAGE=1` tells `scripts/build-image.sh` to use a loaded image with that tag. Both builds and the hash compare still run |
+| Codespaces prebuilds | 1,027 | Repo setting, not a workflow: a ~23 min prebuild on every push to `main`. Removed by the owner ([0023](decisions/0023-no-automatic-copilot-review.md)) |
+| Issue triage | 461 | Skips events that can't change its answer: title or body edits, and labels other than `type:`, `area:`, `epic`, `needs-owner`, `needs-triage`. Bursts per issue collapse to the latest event |
+| Project board | 331 | Skips events the script already ignored: other labels, PR edits without a body change, reviews that only comment |
+| Rust, Benchmarks | 599 | Skipped when a change is docs only (below) |
+| Copilot code review | 251 | Re-reviewed every push. Automatic review removed by the owner ([0023](decisions/0023-no-automatic-copilot-review.md)) |
+| Deploy staging, Security, Frontend, Metadata, Label PR | 854 | Unchanged |
+
+**Docs-only changes.** The `Changes` job in CI lists the changed files (a PR's merge commit against its first parent; a push against `before`). If every file is under `docs/`, or is `README.md`, `CLAUDE.md`, an issue or PR template or `.github/copilot-instructions.md`, then Rust, Benchmarks and Reproducible build are skipped. A skipped required job reports as passed, so the skip only happens on a positive answer: if `Changes` fails or can't tell, every job runs. Other `.md` files are not docs (tests read `benchmarks/organization.md`). Frontend, Security, Metadata, the push CI on `main` and the staging deploy run as before.
+
+Considered and not done, because they would move a check to after the merge or the gain is small: benchmarks only on `main`, skipping CI on draft PRs, frontend-only or Rust-only path filters (the frontend bindings come from the `.did` files and the reproducible build includes the frontend), caching the WASI SDK (its install takes about 6 s).
 
 ## Schema migrations
 

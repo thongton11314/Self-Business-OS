@@ -9,8 +9,9 @@ name: PR and issue metadata
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+  # No "edited": the triage reads only labels and the milestone, never the title or body (#139).
   issues:
-    types: [opened, edited, reopened, labeled, unlabeled, milestoned, demilestoned]
+    types: [opened, reopened, labeled, unlabeled, milestoned, demilestoned]
 
 permissions:
   contents: read
@@ -52,7 +53,17 @@ jobs:
 
   issue:
     name: Issue triage
-    if: github.event_name == 'issues' && github.event.issue.state == 'open'
+    # Label events only matter for the labels the triage reads; others don't start
+    # a runner (each run bills a full minute). Bursts per issue collapse to the
+    # latest event, which carries the latest labels (#139).
+    if: >-
+      github.event_name == 'issues' && github.event.issue.state == 'open' &&
+      ((github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+       startsWith(github.event.label.name, 'type: ') || startsWith(github.event.label.name, 'area: ') ||
+       contains(fromJSON('["epic","needs-owner","needs-triage"]'), github.event.label.name))
+    concurrency:
+      group: issue-triage-${{ github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     permissions:
       issues: write

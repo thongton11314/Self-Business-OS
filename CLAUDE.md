@@ -87,7 +87,7 @@ The "Issue triage" check labels incomplete issues `needs-triage` and comments wi
 
 Copilot is a helper; you are primary ([decision 0010](docs/decisions/0010-copilot-as-helper.md)).
 
-- **Copilot code review** runs automatically on every PR. Read its comments, fix what is right, and reply in one line on what you reject. It is not a required check; don't wait on it to merge.
+- **Copilot code review** no longer runs automatically ([0023](docs/decisions/0023-no-automatic-copilot-review.md), to save Actions minutes). If someone requests one on a PR, read its comments, fix what is right, and reply in one line on what you reject. It is never a required check.
 - **Handing a task to Copilot:** only small issues that meet the definition of ready and need no judgment calls (clear bug fix, tests, docs, small refactor). Add the `copilot` label and assign Copilot to the issue (the owner can also assign it from the issue page). Never hand it anything gated, security-related, touching hosting/release config, or needing an owner decision.
 - **Copilot's PRs** are reviewed and merged by you under the same rules: checks green, template filled, criteria met. Copilot never merges or deploys.
 - Copilot reads `.github/copilot-instructions.md`; keep it in step with this file.
