@@ -65,17 +65,7 @@ export function HiringPanel({ nodes, titles }: { nodes: readonly NodeView[]; tit
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
   const [company, setCompany] = useState(companies[0]?.id);
   if (!api || company === undefined) return null;
-  return (
-    <HiringScreen
-      api={api}
-      principal={String(principal ?? "")}
-      company={company}
-      companies={companies}
-      setCompany={setCompany}
-      nodes={nodes}
-      titles={titles}
-    />
-  );
+  return <HiringScreen api={api} principal={String(principal ?? "")} company={company} companies={companies} setCompany={setCompany} nodes={nodes} titles={titles} />;
 }
 
 export function HiringScreen({
@@ -138,8 +128,7 @@ export function HiringScreen({
       {issued && (
         <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-sm dark:bg-teal-950">
           Approved. {issued.invite.emailed ? "The invite was emailed." : "Share this invite link now; it isn't shown again: "}
-          {!issued.invite.emailed && issued.invite.link && <code className="break-all">{issued.invite.link}</code>} Access starts{" "}
-          {new Date(Number(issued.starts_at_ns / 1_000_000n)).toLocaleString()}.
+          {!issued.invite.emailed && issued.invite.link && <code className="break-all">{issued.invite.link}</code>} Access starts {new Date(Number(issued.starts_at_ns / 1_000_000n)).toLocaleString()}.
         </p>
       )}
       {requests.length === 0 ? (
@@ -445,7 +434,7 @@ export function PersonHrScreen({ api, principal, person }: { api: HrApi; princip
         <div>
           <h3 className="font-medium">Last day {data.last_day.last_day}</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            {data.last_day.reason}. Access ends {new Date(Number(data.last_day.access_ends_ns / 1_000_000n)).toLocaleString()}. The record stays, read-only.
+            {data.last_day.reason ? `${data.last_day.reason}. ` : ""}Access ends {new Date(Number(data.last_day.access_ends_ns / 1_000_000n)).toLocaleString()}. The record stays, read-only.
           </p>
           <TaskList tasks={off} canTick={() => true} onTick={(t, done) => tick.mutate({ t, done })} />
         </div>

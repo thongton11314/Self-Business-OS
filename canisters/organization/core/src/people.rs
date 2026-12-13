@@ -424,12 +424,15 @@ fn view(reach: &mut Reach<'_>, ctx: &Ctx, row: Row, jobs: Vec<Job>) -> CoreResul
     let me = row.principal.as_deref() == Some(ctx.actor.as_str());
     let mut visible = Vec::new();
     let (mut personal_ok, mut manage_ok) = (me, false);
+    // Personal fields follow where the person works now; a former employer's HR
+    // keeps them only while the person works nowhere else here (#204).
+    let any_current = jobs.iter().any(|j| j.current);
     for j in jobs {
         let place = j.place();
-        if reach.allows(cap::PEOPLE_MANAGE, place)? {
+        if j.current && reach.allows(cap::PEOPLE_MANAGE, place)? {
             manage_ok = true;
         }
-        if reach.allows(cap::PEOPLE_PERSONAL_READ, place)? {
+        if (j.current || !any_current) && reach.allows(cap::PEOPLE_PERSONAL_READ, place)? {
             personal_ok = true;
         }
         if me || reach.allows(cap::PEOPLE_READ, place)? {

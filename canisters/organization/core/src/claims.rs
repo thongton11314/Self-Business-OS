@@ -327,6 +327,17 @@ pub fn save(conn: &Connection, ctx: &Ctx, input: &ClaimInput) -> CoreResult<i64>
     if ok_account.is_none() {
         return Err(CoreError::Invalid("pick a category".into()));
     }
+    if let Some(c) = input.client_id {
+        // Only a client of the claim's company (#204).
+        let ok: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM client WHERE id = ?1 AND legal_entity_id = ?2)",
+            (c, company),
+            |r| r.get(0),
+        )?;
+        if !ok {
+            return Err(CoreError::Invalid("pick a client of this company".into()));
+        }
+    }
     if let Some(f) = input.file_id {
         let file = files::get(conn, f)?;
         if file.owner != ctx.actor {
@@ -791,13 +802,37 @@ mod tests {
             c.decision_note.as_deref(),
             Some("Which client was this for?")
         );
-        // The claimant fixes it and submits again.
+        // The claimant fixes it and submits again, with a client of the company;
+        // another company's client is refused (#204).
+        let client = |company: i64| {
+            s.conn
+                .execute(
+                    "INSERT INTO client (legal_entity_id, name, billing_method, unit_id, updated_by,
+                         updated_at_ns)
+                     VALUES (?1, 'Acme', 'fixed', ?1, 'x', 0)",
+                    [company],
+                )
+                .unwrap();
+            s.conn.last_insert_rowid()
+        };
+        let theirs = client(s.company_b);
+        assert!(save(
+            &s.conn,
+            &at(ANN),
+            &ClaimInput {
+                id: Some(id),
+                client_id: Some(theirs),
+                ..claim(&s, meals, 2_000, None)
+            },
+        )
+        .is_err());
+        let ours = client(s.company_a);
         save(
             &s.conn,
             &at(ANN),
             &ClaimInput {
                 id: Some(id),
-                client_id: Some(4),
+                client_id: Some(ours),
                 ..claim(&s, meals, 2_000, None)
             },
         )
