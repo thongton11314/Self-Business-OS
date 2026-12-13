@@ -612,6 +612,62 @@ pub struct LinkBankFeed {
     pub provider: Option<String>,
 }
 
+fn provider_of(key: Option<&str>) -> Result<bos_core::feeds::Provider, ApiError> {
+    match key {
+        None | Some("simplefin") => Ok(bos_core::feeds::Provider::SimpleFin),
+        Some("plaid") => Ok(bos_core::feeds::Provider::Plaid),
+        Some(_) => Err(ApiError::Invalid("unknown feed provider".into())),
+    }
+}
+
+/// A feed account either provider sees and the company it belongs to (#195;
+/// owner and admins).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct FeedAccountCompanyView {
+    /// `simplefin` or `plaid`.
+    pub provider: String,
+    pub account: FeedAccountView,
+    /// None: not given to a company yet (only the owner and admins see it).
+    pub legal_entity_id: Option<u64>,
+    /// The bank account it fills, if linked.
+    pub bank_account_id: Option<u64>,
+}
+
+impl From<bos_core::feed_accounts::FeedAccount> for FeedAccountCompanyView {
+    fn from(a: bos_core::feed_accounts::FeedAccount) -> Self {
+        Self {
+            provider: a.provider.key().into(),
+            account: FeedAccountView {
+                id: a.id,
+                name: a.name,
+                institution: a.institution,
+                currency: a.currency,
+                balance_cents: a.balance_cents,
+            },
+            legal_entity_id: a.legal_entity_id.map(|e| e as u64),
+            bank_account_id: a.bank_account_id.map(|b| b as u64),
+        }
+    }
+}
+
+/// Gives a feed account to a company, or takes it back (`legal_entity_id` none).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct AssignFeedAccount {
+    /// `simplefin` or `plaid`.
+    pub provider: String,
+    pub provider_account_id: String,
+    pub legal_entity_id: Option<u64>,
+}
+
+impl AssignFeedAccount {
+    pub fn provider(&self) -> Result<bos_core::feeds::Provider, ApiError> {
+        provider_of(Some(&self.provider))
+    }
+    pub fn entity(&self) -> Result<Option<i64>, ApiError> {
+        self.legal_entity_id.map(id).transpose()
+    }
+}
+
 /// A bank signed in through Plaid Link (no token).
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct PlaidBankView {
@@ -650,11 +706,7 @@ impl LinkBankFeed {
     }
 
     pub fn provider(&self) -> Result<bos_core::feeds::Provider, ApiError> {
-        match self.provider.as_deref() {
-            None | Some("simplefin") => Ok(bos_core::feeds::Provider::SimpleFin),
-            Some("plaid") => Ok(bos_core::feeds::Provider::Plaid),
-            Some(_) => Err(ApiError::Invalid("unknown feed provider".into())),
-        }
+        provider_of(self.provider.as_deref())
     }
 }
 

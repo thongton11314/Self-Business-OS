@@ -92,8 +92,20 @@ fn record_card(ok: bool, detail: &str) {
     });
 }
 
+/// Counts SimpleFIN requests against today's budget before a call (#195): Bridge
+/// asks for 24 a day or fewer. Refused calls wait for tomorrow.
+fn spend(requests: i64) -> Result<(), String> {
+    db::with_conn(|c| {
+        bos_core::with_tx(c, |tx| {
+            bos_core::feed_accounts::spend_simplefin(tx, now_ns(), requests)
+        })
+    })
+    .map_err(|e| e.to_string())
+}
+
 /// Trades a just-pasted setup token for the access address. Does nothing when
-/// the stored key is already an access address.
+/// the stored key is already an access address. A key pasted again while the
+/// claim was out is kept (#195).
 pub async fn claim() -> Result<(), String> {
     let key = db::with_conn(|c| {
         integrations::waiting_secret(c, &Ctx::system(now_ns()), integrations::SIMPLEFIN.key)
@@ -105,7 +117,7 @@ pub async fn claim() -> Result<(), String> {
     if token.starts_with("https://") {
         return Ok(());
     }
-    let result = match simplefin::claim_url(&token) {
+    let result = match simplefin::claim_url(&token).and_then(|u| spend(1).map(|_| u)) {
         Ok(url) => match outcall::send(&claim_request(url)).await {
             Ok((resp, _)) => simplefin::parse_claim(resp.status, &resp.body),
             Err(e) => Err(e),
@@ -119,8 +131,10 @@ pub async fn claim() -> Result<(), String> {
                     tx,
                     &Ctx::system(now_ns()),
                     integrations::SIMPLEFIN.key,
+                    &token,
                     &access,
                 )
+                .map(|_| ())
             })
         })
         .map_err(|e| e.to_string()),
@@ -144,13 +158,39 @@ fn access(now: u64) -> Result<Option<(String, String)>, String> {
     }
 }
 
-/// The SimpleFIN accounts for the picker, with balances and no lines.
-pub async fn picker_accounts() -> Result<Vec<simplefin::Account>, String> {
+/// Asks SimpleFIN for its accounts (balances, no lines) and keeps the list for
+/// the picker. One request from today's budget.
+pub async fn refresh_accounts() -> Result<Vec<simplefin::Account>, String> {
     let Some((base, auth)) = access(now_ns())? else {
         return Err("Connect SimpleFIN on the Integrations page first; a new connection reads after its 24-hour wait.".into());
     };
+    spend(1)?;
     let (resp, _) = outcall::send(&balances_request(&base, &auth)).await?;
-    simplefin::parse_accounts(resp.status, &resp.body).map(|(a, _)| a)
+    let accounts = simplefin::parse_accounts(resp.status, &resp.body).map(|(a, _)| a)?;
+    db::with_conn(|c| {
+        bos_core::with_tx(c, |tx| {
+            bos_core::feed_accounts::remember_simplefin(tx, now_ns(), &accounts)
+        })
+    })
+    .map_err(|e| e.to_string())?;
+    Ok(accounts)
+}
+
+/// Refreshes the picker's cached list when it's missing or old and today's
+/// budget allows. A cached list stays usable when the refresh can't run.
+pub async fn refresh_if_stale() -> Result<(), String> {
+    let stale = db::with_conn(|c| bos_core::feed_accounts::simplefin_cache_stale(c, now_ns()))
+        .map_err(|e| e.to_string())?;
+    if !stale {
+        return Ok(());
+    }
+    let had_list =
+        !db::with_conn(|c| bos_core::feed_accounts::simplefin_cache_stale(c, 0)).unwrap_or(true);
+    match refresh_accounts().await {
+        Ok(_) => Ok(()),
+        Err(_) if had_list => Ok(()),
+        Err(m) => Err(m),
+    }
 }
 
 #[allow(dead_code)]
@@ -207,6 +247,12 @@ async fn read() -> Result<(), ()> {
     };
     let window =
         db::with_conn(|c| feeds::next_window(c, Provider::SimpleFin, now)).map_err(|_| ())?;
+    if let Err(msg) = spend(bos_core::feed_accounts::REPLICATED_REQUESTS) {
+        // Today's requests are used up: the same window is read tomorrow.
+        let _ =
+            db::with_conn(|c| feeds::fail(c, &Ctx::system(now), Provider::SimpleFin, &msg, false));
+        return Err(());
+    }
     let reply = outcall::send(&accounts_request(&base, &auth, window)).await;
     if crate::frozen() {
         // Frozen while the read was out: keep nothing (#196).
@@ -228,6 +274,7 @@ async fn read() -> Result<(), ()> {
     };
     let stored = db::with_conn(|c| {
         bos_core::with_tx(c, |tx| {
+            bos_core::feed_accounts::remember_simplefin(tx, ctx.now_ns, &accounts)?;
             feeds::apply(tx, &ctx, Provider::SimpleFin, window, &accounts, &notes)
         })
     });
@@ -252,16 +299,16 @@ mod tests {
     #[test]
     fn reads_are_replicated_and_the_claim_is_one_post() {
         let (base, auth) =
-            simplefin::access_parts("https://u:p@bridge.example.org/simplefin").unwrap();
+            simplefin::access_parts("https://u:p@bridge.simplefin.org/simplefin").unwrap();
         let r = accounts_request(&base, &auth, (100, 200));
         assert_eq!(r.mode, Mode::Replicated);
         assert!(r
             .url
-            .starts_with("https://bridge.example.org/simplefin/accounts?"));
+            .starts_with("https://bridge.simplefin.org/simplefin/accounts?"));
         assert!(!r.url.contains("u:p"));
         assert!(r.headers.contains(&("authorization".into(), auth.clone())));
         assert_eq!(balances_request(&base, &auth).mode, Mode::NonReplicated);
-        let c = claim_request("https://bridge.example.org/claim/X".into());
+        let c = claim_request("https://bridge.simplefin.org/claim/X".into());
         assert_eq!(c.mode, Mode::NonReplicated);
         assert!(c.post_body.is_some());
         // 3 replicated reads on a 7-node subnet stay under Bridge's 24 a day.

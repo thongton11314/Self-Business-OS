@@ -27,6 +27,7 @@ pub mod dashboards;
 pub mod digest;
 pub mod email;
 pub mod error;
+pub mod feed_accounts;
 pub mod feeds;
 pub mod files;
 pub mod hiring;
