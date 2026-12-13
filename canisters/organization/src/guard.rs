@@ -99,6 +99,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("save_dashboard", Access::Guarded),
     ("archive_dashboard", Access::Guarded),
     ("save_my_dashboard", Access::Guarded),
+    ("digest_settings", Access::Guarded),
+    ("set_digest_settings", Access::Guarded),
     ("list_vendors", Access::Guarded),
     ("save_vendor", Access::Guarded),
     ("create_bill", Access::Guarded),

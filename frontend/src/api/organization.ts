@@ -86,6 +86,8 @@ export type Api = Pick<
   | "save_dashboard"
   | "archive_dashboard"
   | "save_my_dashboard"
+  | "digest_settings"
+  | "set_digest_settings"
   | "my_timesheet_week"
   | "submit_timesheet"
   | "timesheets_to_approve"
