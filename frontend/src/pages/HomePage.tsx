@@ -189,7 +189,7 @@ export function Alerts({ alerts }: { alerts: readonly AlertView[] }) {
       <ul className="mt-2 space-y-1 text-sm">
         {shown.map((a, i) => (
           <li key={i} className="flex items-start gap-2">
-            <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[a.level]}`} aria-label={HEALTH_WORD[a.level]} />
+            <span role="img" className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[a.level]}`} aria-label={HEALTH_WORD[a.level]} />
             {a.text}
           </li>
         ))}
