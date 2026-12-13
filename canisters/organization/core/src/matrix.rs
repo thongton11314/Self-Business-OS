@@ -297,6 +297,7 @@ fn every_guarded_operation_denies_an_outsider() {
                         code: "9999".into(),
                         name: "X".into(),
                         account_type: ledger::AccountType::Expense,
+                        bank: false,
                     },
                 )
                 .map(|_| ()),

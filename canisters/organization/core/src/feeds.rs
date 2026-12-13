@@ -532,6 +532,7 @@ mod tests {
                 unit_id: None,
                 archived: false,
                 lines_matched: 0,
+                approved: false,
             },
         )
         .unwrap();

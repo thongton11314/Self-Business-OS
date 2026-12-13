@@ -553,6 +553,8 @@ pub struct AccountView {
     pub name: String,
     pub account_type: AccountTypeKey,
     pub archived: bool,
+    /// A bank or card account: the only kind a bank account maps to (#211).
+    pub bank: bool,
 }
 
 impl From<bos_core::ledger::Account> for AccountView {
@@ -564,6 +566,7 @@ impl From<bos_core::ledger::Account> for AccountView {
             name: a.name,
             account_type: a.account_type.into(),
             archived: a.archived,
+            bank: a.bank,
         }
     }
 }
@@ -574,6 +577,8 @@ pub struct NewAccount {
     pub code: String,
     pub name: String,
     pub account_type: AccountTypeKey,
+    /// A bank or card account (#211). Missing means no.
+    pub bank: Option<bool>,
 }
 
 /// One journal line. Amounts are whole cents; a line has a debit or a credit.
