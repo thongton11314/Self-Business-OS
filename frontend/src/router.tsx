@@ -14,6 +14,7 @@ import { AdminPage } from "./pages/AdminPage";
 import { BankPage } from "./pages/BankPage";
 import { BillsPage } from "./pages/BillsPage";
 import { BooksPage } from "./pages/BooksPage";
+import { SharedFilesPage } from "./pages/SharedFilesPage";
 import { SharedInvoicePage } from "./pages/SharedInvoicePage";
 import { SalesPage } from "./pages/SalesPage";
 import { BusinessSetupPage } from "./pages/BusinessSetupPage";
@@ -39,6 +40,8 @@ const rootRoute = createRootRoute({ component: Outlet });
 const welcomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/welcome", component: WelcomePage });
 const joinRoute = createRoute({ getParentRoute: () => rootRoute, path: "/join", component: JoinPage });
 // A client opens their invoice from its private link, without signing in (#86).
+// Files shared by link: the visitor signs in, no account needed (#80).
+const shareLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: "/share", component: SharedFilesPage });
 const invoiceLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: "/invoice", component: () => <SharedInvoicePage /> });
 
 function SignedIn() {
@@ -89,6 +92,7 @@ const routeTree = rootRoute.addChildren([
   welcomeRoute,
   joinRoute,
   invoiceLinkRoute,
+  shareLinkRoute,
   appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute, businessRoute, peopleRoute, setupRoute]),
 ]);
 

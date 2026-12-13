@@ -50,6 +50,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Books screens: chart of accounts (add, rename, archive), journal entry with keyboard shortcuts and a live balance check, journals with approve, send back and reverse, trial balance, general ledger with keyset paging, Periods with the close checklist and reopen, opening balances from a trial balance file | #96 |
 | 2026-12-12 | Statements: P&L (accrual or cash basis), balance sheet and cash flow by location, company or the whole organization, from running balances, with drill-down to ledger lines; location managers see only their location; Reports screen | #97; [reports-notes.md](design/reports-notes.md) |
 | 2026-12-12 | Business-client invoices: clients with billing method, terms and delivery; drafts, send with the next number and a books entry; private link the client opens without an account (only its hash kept); partial payments; credits over $500 go to the owner; aging and overdue reminders; print or save as PDF. Hourly invoices from approved, unbilled time, marked billed so it can't be invoiced twice | #86; [invoices-notes.md](design/invoices-notes.md) |
+| 2026-12-13 | Attachments on journals and invoices; share links for a company's files (1 to 7 days, revocable, only the code's hash kept, every download attempt logged, visitor signs in without an account) | #80; [shares-notes.md](design/shares-notes.md) |
 | 2026-12-13 | CI minutes cut without weakening checks: build image cached, docs-only changes skip Rust, Benchmarks and Reproducible build, board and triage bots skip no-op events; usage measured. Owner removed automatic Copilot review and the Codespaces prebuild | #139, [0023](decisions/0023-no-automatic-copilot-review.md); [testing.md](testing.md#ci-minutes) |
 
 ## In progress
@@ -59,7 +60,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
 | Step 3 of the plan, money in: customers (#93), cash drawers (#92), point-of-sale file import (#91), feeds (#88), matching (#89) | #87 to #93 | Bank inbox (#87) and Square (#90) done; the rest in plan order. Staging check of Square waits for the owner's sandbox token |
-| Step 4, month-end: share links (#80, after files #79) and the CPA package with sales tax (#98) | #95 to #98, #80, #86 | Built in their own thread, one PR per issue |
+| Step 4, month-end: the CPA package with sales tax (#98) | #95 to #98, #80, #86 | Built in their own thread, one PR per issue |
 
 ## Blocked or open
 

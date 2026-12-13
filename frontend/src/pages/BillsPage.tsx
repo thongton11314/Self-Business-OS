@@ -10,7 +10,7 @@ import { useState } from "react";
 import { companyFor, unitsOf } from "./BooksPage";
 
 export function BillsPage() {
-  const { api, principal } = useAuth();
+  const { api, principal, files } = useAuth();
   const roles = useRoles();
   const scope = useScope();
   const nodes = useNodes(true).data ?? [];
@@ -43,6 +43,7 @@ export function BillsPage() {
         <InvoicesTab
           key={String(company.id)}
           api={api}
+          files={files}
           principal={principal}
           company={company}
           units={unitsOf(nodes, company.id)}

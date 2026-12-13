@@ -5,15 +5,17 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useEffect, useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { NodeKindKey, RoleKey, type CloseCheckState, type CloseItem, type NodeView } from "../bindings/organization/organization";
+import { NodeKindKey, RecordKind, RoleKey, type CloseCheckState, type CloseItem, type NodeView } from "../bindings/organization/organization";
 import { AccountsTab, JournalsTab, LedgerTab, OpeningTab, PeriodDetail, PeriodsList, TrialBalanceTab } from "../books/BooksTabs";
 import { JournalForm } from "../books/JournalForm";
+import { Attachments } from "../shares/Attachments";
+import { ShareFilesTab } from "../shares/ShareFilesTab";
 import { fiscalYearStart, periodLabel, periodOfDate } from "../books/money";
 import { button, input } from "../books/style";
 import { useNodes } from "../shell/data";
 import { useRoles, useScope } from "../shell/Shell";
 
-export const TABS = ["Accounts", "New entry", "Journals", "Trial balance", "General ledger", "Periods", "Opening balances"] as const;
+export const TABS = ["Accounts", "New entry", "Journals", "Trial balance", "General ledger", "Periods", "Opening balances", "Share files"] as const;
 export type Tab = (typeof TABS)[number];
 
 /** The company the screens work on: the scope's company, else the first one visible. */
@@ -32,7 +34,7 @@ export function unitsOf(nodes: readonly NodeView[], company: bigint | undefined)
 const PAGE = 50;
 
 export function BooksPage() {
-  const { api, principal } = useAuth();
+  const { api, principal, files } = useAuth();
   const qc = useQueryClient();
   const roles = useRoles();
   const scope = useScope();
@@ -53,6 +55,7 @@ export function BooksPage() {
 
   const has = (...r: RoleKey[]) => r.some((x) => roles.includes(x));
   const canDraft = has(RoleKey.Accountant);
+  const canShare = has(RoleKey.Accountant, RoleKey.Owner, RoleKey.Cpa);
   const canApprove = has(RoleKey.Accountant, RoleKey.FinanceController, RoleKey.Owner);
   const rights = { close: has(RoleKey.Accountant), signOff: has(RoleKey.FinanceController, RoleKey.Owner), reopen: has(RoleKey.Owner) };
 
@@ -207,6 +210,7 @@ export function BooksPage() {
           canApprove={canApprove}
           canDraft={canDraft}
           hasMore={!!journals.hasNextPage}
+          attachments={(id) => <Attachments api={api!} files={files} kind={RecordKind.Journal} recordId={id} entity={entity!} canEdit={canDraft} />}
           actions={{
             submit: (id) => run(async () => ok(await api!.submit_journal(id))),
             approve: (id) =>
@@ -266,6 +270,12 @@ export function BooksPage() {
           />
         ) : (
           <p className="text-sm text-slate-500">Opening balances are entered by the company's accountant.</p>
+        ))}
+      {tab === "Share files" &&
+        (canShare ? (
+          <ShareFilesTab api={api!} entity={entity!} />
+        ) : (
+          <p className="text-sm text-slate-500">Files are shared by the accountant, the owner or the CPA.</p>
         ))}
     </section>
   );
