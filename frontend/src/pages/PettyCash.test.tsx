@@ -1,12 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import {
-  BankAccountKind,
-  NodeKindKey,
-  PettyCashEntryKind,
-  type BankAccountView,
-  type PettyCashDetailView,
-  type PettyCashFundView,
-} from "../bindings/organization/organization";
+import { BankAccountKind, NodeKindKey, PettyCashEntryKind, type BankAccountView, type PettyCashDetailView, type PettyCashFundView } from "../bindings/organization/organization";
 import { PettyCash, type PettyCashActions } from "./PettyCash";
 
 const fund: PettyCashFundView = { id: 1n, unit_id: 5n, unit_name: "Seattle", name: "Front desk tin", balance_cents: 16_000n };
@@ -25,7 +18,18 @@ function detail(over: Partial<PettyCashDetailView> = {}): PettyCashDetailView {
   };
 }
 
-const bank: BankAccountView = { id: 4n, legal_entity_id: 2n, institution: "", kind: BankAccountKind.Checking, name: "Operating", last4: "1234", units: [], archived: false, new_lines: 0n, ledger_account_id: 9n };
+const bank: BankAccountView = {
+  id: 4n,
+  legal_entity_id: 2n,
+  institution: "",
+  kind: BankAccountKind.Checking,
+  name: "Operating",
+  last4: "1234",
+  units: [],
+  archived: false,
+  new_lines: 0n,
+  ledger_account_id: 9n,
+};
 
 function show(view: PettyCashDetailView, units = [] as { id: bigint; name: string }[]) {
   const actions: PettyCashActions = {
@@ -38,13 +42,7 @@ function show(view: PettyCashDetailView, units = [] as { id: bigint; name: strin
     topUp: vi.fn(async () => 1n),
     count: vi.fn(async () => 1n),
   };
-  render(
-    <PettyCash
-      funds={[fund]}
-      units={units.map((u) => ({ ...u, kind: NodeKindKey.Location, time_zone: "America/Los_Angeles", archived: false }))}
-      actions={actions}
-    />,
-  );
+  render(<PettyCash funds={[fund]} units={units.map((u) => ({ ...u, kind: NodeKindKey.Location, time_zone: "America/Los_Angeles", archived: false }))} actions={actions} />);
   return actions;
 }
 
@@ -73,9 +71,7 @@ test("a purchase over the limit is stopped before it is sent, and one within it 
   expect(await screen.findByText("Take a photo of the receipt.")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Receipt photo"), { target: { files: [new File(["x"], "r.jpg", { type: "image/jpeg" })] } });
   fireEvent.click(screen.getByRole("button", { name: "Save purchase" }));
-  await waitFor(() =>
-    expect(a.purchase).toHaveBeenCalledWith({ fund_id: 1n, amount_cents: 4_000n, description: "Printer paper", account_id: 7n, receipt_file_id: 3n }),
-  );
+  await waitFor(() => expect(a.purchase).toHaveBeenCalledWith({ fund_id: 1n, amount_cents: 4_000n, description: "Printer paper", account_id: 7n, receipt_file_id: 3n }));
 });
 
 test("an accountant tops up from checking and counts", async () => {

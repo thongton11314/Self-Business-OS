@@ -251,9 +251,7 @@ function Purchase({ view, actions, reload }: Part) {
         }
       }}
     >
-      <p className="w-full text-sm font-medium">
-        Record a purchase {limit !== undefined && <span className="font-normal text-slate-500">(up to {dollars(limit)})</span>}
-      </p>
+      <p className="w-full text-sm font-medium">Record a purchase {limit !== undefined && <span className="font-normal text-slate-500">(up to {dollars(limit)})</span>}</p>
       <label className="text-sm">
         Amount ($) <input className={`${input} w-24`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </label>
