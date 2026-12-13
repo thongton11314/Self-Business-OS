@@ -1,0 +1,34 @@
+// Screens loaded on first visit (#44): each becomes its own chunk, so the first
+// page load carries only sign-in and the shell. Keep this list in step with router.tsx.
+import { lazy } from "react";
+
+export const AdminPage = lazy(() => import("./AdminPage").then((m) => ({ default: m.AdminPage })));
+export const BankPage = lazy(() => import("./BankPage").then((m) => ({ default: m.BankPage })));
+export const BillsPage = lazy(() => import("./BillsPage").then((m) => ({ default: m.BillsPage })));
+export const BooksPage = lazy(() => import("./BooksPage").then((m) => ({ default: m.BooksPage })));
+export const SharedFilesPage = lazy(() => import("./SharedFilesPage").then((m) => ({ default: m.SharedFilesPage })));
+export const SharedInvoicePage = lazy(() => import("./SharedInvoicePage").then((m) => ({ default: m.SharedInvoicePage })));
+export const SalesPage = lazy(() => import("./SalesPage").then((m) => ({ default: m.SalesPage })));
+export const BusinessSetupPage = lazy(() => import("./BusinessSetupPage").then((m) => ({ default: m.BusinessSetupPage })));
+export const ReportsPage = lazy(() => import("./ReportsPage").then((m) => ({ default: m.ReportsPage })));
+export const HomePage = lazy(() => import("./HomePage").then((m) => ({ default: m.HomePage })));
+export const SetupPage = lazy(() => import("./SetupPage").then((m) => ({ default: m.SetupPage })));
+export const IntegrationsPage = lazy(() => import("./IntegrationsPage").then((m) => ({ default: m.IntegrationsPage })));
+export const InvitationsPage = lazy(() => import("./InvitationsPage").then((m) => ({ default: m.InvitationsPage })));
+export const JoinPage = lazy(() => import("./JoinPage").then((m) => ({ default: m.JoinPage })));
+export const InsightsPage = lazy(() => import("./InsightsPage").then((m) => ({ default: m.InsightsPage })));
+export const MePage = lazy(() => import("./ScreenPages").then((m) => ({ default: m.MePage })));
+export const MorePage = lazy(() => import("./ScreenPages").then((m) => ({ default: m.MorePage })));
+export const PlaceholderPage = lazy(() => import("./ScreenPages").then((m) => ({ default: m.PlaceholderPage })));
+export const TasksPage = lazy(() => import("./TasksPage").then((m) => ({ default: m.TasksPage })));
+export const DashboardsPage = lazy(() => import("../dashboards/DashboardsPage").then((m) => ({ default: m.DashboardsPage })));
+export const LocationsPage = lazy(() => import("../map/LocationsPage").then((m) => ({ default: m.LocationsPage })));
+export const AuditPage = lazy(() => import("../search/AuditPage").then((m) => ({ default: m.AuditPage })));
+export const SearchPage = lazy(() => import("../search/SearchPage").then((m) => ({ default: m.SearchPage })));
+export const OperationsPage = lazy(() => import("../ops/OperationsPage").then((m) => ({ default: m.OperationsPage })));
+export const DashboardBuilderPage = lazy(() => import("../dashboards/DashboardBuilder").then((m) => ({ default: m.DashboardBuilderPage })));
+export const PeoplePage = lazy(() => import("./PeoplePage").then((m) => ({ default: m.PeoplePage })));
+export const TimePage = lazy(() => import("./TimePage").then((m) => ({ default: m.TimePage })));
+export const ExpensesPage = lazy(() => import("./ExpensesPage").then((m) => ({ default: m.ExpensesPage })));
+export const AskPage = lazy(() => import("../assistant/Ask").then((m) => ({ default: m.AskPage })));
+export const WelcomePage = lazy(() => import("./WelcomePage").then((m) => ({ default: m.WelcomePage })));

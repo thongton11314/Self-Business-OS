@@ -2,6 +2,7 @@
 import type { Identity } from "@icp-sdk/core/agent";
 import { createActor, type ApiError, type Organization } from "../bindings/organization/organization";
 import { organizationCanisterId } from "../config";
+import { watchMaintenance } from "../shell/maintenance";
 
 export type Api = Pick<
   Organization,
@@ -244,14 +245,14 @@ export type PublicApi = Pick<Organization, "view_shared_invoice">;
 export function organizationApi(identity: Identity): Api {
   const id = organizationCanisterId();
   if (!id) throw new Error("The organization canister id is not configured.");
-  return createActor(id, { agentOptions: { identity } });
+  return watchMaintenance(createActor(id, { agentOptions: { identity } }));
 }
 
 /** An anonymous connection, for pages opened from a private link (#86). */
 export function publicApi(): PublicApi {
   const id = organizationCanisterId();
   if (!id) throw new Error("The organization canister id is not configured.");
-  return createActor(id);
+  return watchMaintenance(createActor(id));
 }
 
 type Res<T> = { __kind__: "Ok"; Ok: T } | { __kind__: "Err"; Err: ApiError };

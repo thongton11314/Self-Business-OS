@@ -1,13 +1,17 @@
-// Bundle size report (#52; budgets come with #44).
+// Bundle size report (#52) and first-load budget (#44).
 // Reads dist/ after `npm run build` and prints a Markdown table of gzipped
 // sizes: what the first page load fetches (the entry script, its preloaded
 // chunks and styles in index.html) and all JavaScript and CSS together.
-// Usage: node scripts/bundle-report.mjs [distDir]
+// With --budget-kb N it exits 1 when the first load is over N KB gzipped.
+// Usage: node scripts/bundle-report.mjs [--budget-kb N] [distDir]
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
-const dist = process.argv[2] ?? "dist";
+const args = process.argv.slice(2);
+const at = args.indexOf("--budget-kb");
+const budgetKb = at >= 0 ? Number(args.splice(at, 2)[1]) : undefined;
+const dist = args[0] ?? "dist";
 const html = readFileSync(join(dist, "index.html"), "utf8");
 
 const initial = new Set();
@@ -43,4 +47,10 @@ const lines = [
   "",
   ...largest.map(([f, n]) => `- \`${f}\`: ${kb(n)}${initial.has(f) ? " (first load)" : ""}`),
 ];
+const first = sum(initialFiles);
+if (budgetKb !== undefined) lines.splice(5, 0, `| First-load budget | ${budgetKb} KB |`);
 console.log(lines.join("\n"));
+if (budgetKb !== undefined && first > budgetKb * 1024) {
+  console.error(`First page load is ${kb(first)} gzipped, over the ${budgetKb} KB budget (#44). Load the new code on first visit (see src/pages/lazy.ts) or trim it.`);
+  process.exit(1);
+}

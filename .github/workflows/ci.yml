@@ -186,7 +186,7 @@ jobs:
           npm run coverage
           jq -r '.total | "### Frontend test coverage\n\n| Lines | Statements | Functions | Branches |\n|---:|---:|---:|---:|\n| \(.lines.pct)% | \(.statements.pct)% | \(.functions.pct)% | \(.branches.pct)% |"' coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
       - run: npm run build
-      - name: Bundle size report
+      - name: Bundle size and first-load budget (250 KB gzipped, #44)
         run: npm run -s bundle-report >> "$GITHUB_STEP_SUMMARY"
 
   security:

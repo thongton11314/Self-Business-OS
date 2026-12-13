@@ -16,7 +16,7 @@
     "lint": "oxlint src",
     "format:check": "scripts/format-check-changed.sh",
     "coverage": "npm run bindings && vitest run --coverage",
-    "bundle-report": "node scripts/bundle-report.mjs"
+    "bundle-report": "node scripts/bundle-report.mjs --budget-kb 250"
   },
   "dependencies": {
     "@icp-sdk/auth": "11.3.0",
