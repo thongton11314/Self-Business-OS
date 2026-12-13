@@ -170,5 +170,46 @@ deploy v1.1.0
 check "KEEP_FROZEN=1 leaves the app frozen" bash -c "[[ '$(frozen)' == true ]]"
 unset KEEP_FROZEN
 
+# --- Weekly backup and restore drill (#34) -------------------------------
+setup
+deploy v0.1.0
+deploy v0.2.0
+bk="$work/backups/2026-12-13"
+export FAKE_DOWNLOAD_FAIL=1
+code=0; "$work/repo/scripts/backup-snapshots.sh" owner "$bk" >"$work/out" 2>&1 || code=$?
+unset FAKE_DOWNLOAD_FAIL
+check "an interrupted download exits non-zero and leaves the app writable" \
+  bash -c "[[ $code -ne 0 && '$(frozen)' == false ]]"
+check "every canister is running after the interruption" all_running
+"$work/repo/scripts/backup-snapshots.sh" owner "$bk" >"$work/out" 2>&1
+check "the re-run resumes the download with the same snapshots" bash -c "[[ -s $work/icp/resumed && -f $bk/SHA256SUMS ]]"
+check "the backup's manifest checks out" bash -c "cd $bk && sha256sum --quiet -c SHA256SUMS"
+check "the backup was taken frozen and the app is writable again" \
+  bash -c "[[ \$(sed -n 3p $bk/organization/snapshot.bin) == true && '$(frozen)' == false ]]"
+check "backup snapshots are deleted from ICP once downloaded; release snapshots stay" \
+  bash -c "[[ $(snaps organization) == 1 && $(snaps directory) == 1 ]]"
+
+mkdir -p "$work/offsite"
+age-keygen -o "$work/age.key" 2>/dev/null || true
+if command -v age >/dev/null && [[ -s "$work/age.key" ]]; then
+  bk2="$work/backups/2026-12-20"
+  BACKUP_AGE_RECIPIENT="$(age-keygen -y "$work/age.key")" BACKUP_OFFSITE_DIR="$work/offsite" \
+    "$work/repo/scripts/backup-snapshots.sh" owner "$bk2" >"$work/out" 2>&1
+  enc="$work/offsite/business-os-production-2026-12-20.tar.age"
+  check "the offsite copy is age-encrypted" bash -c "[[ -s $enc ]] && ! grep -q data-after $enc && head -c 21 $enc | grep -q age-encryption.org"
+  check "the offsite copy opens with the private key" bash -c "age -d -i $work/age.key $enc | tar -t | grep -q organization/snapshot.bin"
+fi
+
+: >"$work/icp/calls.log"
+printf 'drill\n' | "$work/repo/scripts/restore-drill.sh" "$bk" backup-principal owner >"$work/out" 2>&1
+check "the drill boots the backup and matches production's health" grep -q PASSED "$work/out"
+check "the drill canister has only the owner and backup key as controllers" \
+  bash -c "cat $work/icp/drill-*/controllers 2>/dev/null; grep -q 'controller aaaaa-owner-principal --controller backup-principal' $work/icp/calls.log"
+check "the drill canister is deleted afterwards" bash -c "grep -q 'deleted drill-' $work/icp/deleted"
+check "the drill never touches a staging or production canister" bash -c "! grep -q -- ' -e ' $work/icp/calls.log"
+echo tampered >>"$bk/organization/snapshot.bin"
+code=0; printf 'drill\n' | "$work/repo/scripts/restore-drill.sh" "$bk" backup-principal owner >"$work/out" 2>&1 || code=$?
+check "a damaged backup is refused before anything is created" bash -c "[[ $code -ne 0 ]] && grep -q manifest $work/out"
+
 if ((failures)); then echo "$failures failed"; exit 1; fi
 echo "All production script tests passed."
