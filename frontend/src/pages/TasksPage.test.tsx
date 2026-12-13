@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -58,4 +58,31 @@ test("a reminder is added with an optional due date", async () => {
   fireEvent.change(screen.getByLabelText("What"), { target: { value: "Call the landlord" } });
   fireEvent.click(add);
   await waitFor(() => expect(add_reminder).toHaveBeenCalledWith({ title: "Call the landlord", due_date: undefined }));
+});
+
+test("given a task ticked done, when the save is in flight, then it is already gone, and a failure puts it back with a message (#44)", async () => {
+  let fail!: (e: Error) => void;
+  const finish_task = vi.fn(() => new Promise<never>((_, reject) => (fail = reject)));
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  qc.setQueryData(["tasks", "me"], [claim, reminder]);
+  function Inbox() {
+    const tasks = useQuery({ queryKey: ["tasks", "me"], queryFn: async () => [claim, reminder] as readonly TaskView[] });
+    return <TaskList api={{ finish_task } as never} tasks={tasks.data ?? []} />;
+  }
+  const root = createRootRoute({ component: Outlet });
+  const page = createRoute({ getParentRoute: () => root, path: "/", component: Inbox });
+  const router = createRouter({ routeTree: root.addChildren([page]), history: createMemoryHistory({ initialEntries: ["/"] }) });
+  render(
+    <QueryClientProvider client={qc}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+  await waitFor(() => expect(screen.queryByRole("listitem", { name: reminder.title })).not.toBeInTheDocument());
+  expect(finish_task).toHaveBeenCalledWith(2n);
+
+  fail(new Error("The canister said no."));
+  expect(await screen.findByRole("listitem", { name: reminder.title })).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("Couldn't mark it done, so it's back on the list. The canister said no.");
 });

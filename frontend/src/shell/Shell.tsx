@@ -2,7 +2,7 @@
 // roles, keeps the scope, and renders the role-shaped menus.
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { OnboardingGate } from "../people/Hiring";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { Suspense, createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { RoleKey } from "../bindings/organization/organization";
 import { useAuth } from "../auth/auth";
 import { DEFAULT_HOURS, PRIVILEGED_HOURS, readSession, sessionEndsAt, sessionHours, writeSession } from "../auth/session";
@@ -90,7 +90,10 @@ export function Shell() {
           onSignOut={() => signOut()}
         >
           {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
-          <Outlet />
+          {/* Screens load on first visit (#44); the menus stay while one loads. */}
+          <Suspense fallback={<p className="p-4 text-sm text-slate-500">Loading…</p>}>
+            <Outlet />
+          </Suspense>
         </ShellView>
       </ScopeProvider>
     </RolesProvider>

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
+import { useOptimisticSave } from "../api/optimistic";
 import { useAuth } from "../auth/auth";
 import { TaskKindKey, type TaskView } from "../bindings/organization/organization";
 
@@ -42,10 +43,11 @@ export function TasksPage() {
 }
 
 export function TaskList({ api, tasks }: { api: Pick<Api, "finish_task">; tasks: readonly TaskView[] }) {
-  const qc = useQueryClient();
-  const finish = useMutation({
-    mutationFn: async (id: bigint) => ok(await api.finish_task(id)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
+  // Done takes the task off the list at once; it comes back if the save fails (#44).
+  const finish = useOptimisticSave<bigint, null, readonly TaskView[]>({
+    queryKey: ["tasks"],
+    save: async (id) => ok(await api.finish_task(id)),
+    apply: (list, id) => list.filter((t) => t.id !== id),
   });
   if (tasks.length === 0) return <p className={card}>Nothing waits for you. New approvals, reminders and mentions show up here.</p>;
   const late = tasks.filter((t) => t.late).length;
@@ -81,7 +83,11 @@ export function TaskList({ api, tasks }: { api: Pick<Api, "finish_task">; tasks:
           );
         })}
       </ul>
-      {finish.isError && <p className="mt-2 text-sm text-red-700">{String(finish.error.message)}</p>}
+      {finish.isError && (
+        <p role="alert" className="mt-2 text-sm text-red-700">
+          Couldn't mark it done, so it's back on the list. {String(finish.error.message)}
+        </p>
+      )}
     </div>
   );
 }
