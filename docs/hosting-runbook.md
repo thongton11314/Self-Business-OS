@@ -233,7 +233,7 @@ BACKUP_AGE_RECIPIENT=age1...  BACKUP_OFFSITE_DIR=~/path/to/cloud-drive/business-
 - Interrupted? Run the same command again: it reuses the snapshots and resumes the download.
 - With `BACKUP_AGE_RECIPIENT` (the same `age1...` public key as the export) and `BACKUP_OFFSITE_DIR` (your cloud drive folder) it also writes `business-os-production-<date>.tar.age` there. The drive only ever holds encrypted files; the private key stays offline with the backup identity. Without them the copy stays on your computer only.
 - Check a backup any time: `cd ~/business-os-backups/production/<date> && sha256sum -c SHA256SUMS`.
-- The nightly encrypted export from a script waits on your answer in #209 (question 3). Until then, Admin, Operations, Download encrypted export does it by hand.
+- The nightly encrypted export runs through a controller-only export method and a script on your computer ([0029](decisions/0029-release-gate-and-nightly-export.md) #3, #227, after #194). Until then, Admin, Operations, Download encrypted export does it by hand.
 
 ### Restore drill, every quarter (Owner, #34)
 
