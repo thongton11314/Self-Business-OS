@@ -33,7 +33,7 @@ How Release 1 step 3 (bank accounts and inbox #87, Square #90, point-of-sale fil
 
 | Topic | What the code does |
 |---|---|
-| Module | `bos_core::customers` owns `customer`, `customer_link` and `customer_key` (migration 20). It reads `pos_order` (sales) for visits and never writes it. |
+| Module | `bos_core::customers` owns `customer`, `customer_link` and `customer_key` (migration 21). It reads `pos_order` (sales) for visits and never writes it. |
 | Who | `customers.read`: staff, location managers and the owner see first name, last initial, home location and visits, at the places the customer belongs to (home and every place they visited). `customers.contact`: location managers and the owner open phone and email; each view is audited (`customers.contact_view`), as is each lookup by phone or email (with the search's keyed hash, never the text). `customers.manage`: location managers and the owner add or edit customers, set consent, export and delete on request. Admins, accountants, HR and the CPA see no customers. |
 | Protection | Decision 0017 #1: phone and email stay readable inside the canister (confidential subnet) so matching, reminders and export work; vetKeys stays for HR fields. Contact values never go in the audit log. |
 | Blind index | HMAC-SHA256 of the normalized phone (digits with country code; US numbers get a leading 1) and email (trimmed, lowercased) under a 32-byte key the canister makes once with `raw_rand`. The key is stored in the canister and never returned by any method. |

@@ -11,7 +11,7 @@ This is how Business OS is built, hosted on the Internet Computer (ICP), and rel
 | Staging (test copy) | 4 canisters on the confidential subnet | Owner, the offline backup key, and the CI deploy key (staging only) |
 | Production (live app) | 4 canisters on the confidential subnet | The owner and the offline backup key only. CI has no production key |
 
-Canisters: `directory`, `organization` (the first organization; later, one per organization), `files`, and `frontend` (the web app, served by the certified static-site canister).
+Canisters: `directory`, `organization` (the first organization; later, one per organization), `files`, and `frontend` (the web app, served by the certified static-site canister). The organization and files canisters find each other through the `PUBLIC_CANISTER_ID:<name>` canister environment variables icp-cli sets on every deploy (#79); nothing to configure by hand. If a deploy ever skips them, uploads fail with a clear error and nothing is stored.
 
 Every canister lives on the **confidential (AMD SEV-SNP) subnet** `re2t4-faa75-v3vhk-kdmdr-uyrkl-aik2l-ixd6u-p3fyr-zlfkc-6c5af-zae`, where node operators cannot read memory. The ICP dashboard API confirmed it as `confidential` with 7 nodes on 2026-12-11. `scripts/create-canisters.sh` always creates canisters there.
 

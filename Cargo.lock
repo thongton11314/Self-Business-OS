@@ -677,7 +677,9 @@ version = "0.1.0"
 dependencies = [
  "candid",
  "ic-cdk",
+ "ic-stable-structures",
  "serde",
+ "sha2",
 ]
 
 [[package]]
@@ -1315,6 +1317,7 @@ dependencies = [
  "organization",
  "pocket-ic",
  "serde",
+ "sha2",
 ]
 
 [[package]]
