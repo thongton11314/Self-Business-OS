@@ -470,6 +470,7 @@ pub const SCENARIOS: &[(&str, Budget)] = &[
     ("audit.count", Budget::Query),
     ("home.owner", Budget::Query),
     ("tasks.inbox", Budget::Query),
+    ("dashboard.owner", Budget::Query),
     ("create_journal", Budget::Write),
     ("approve_journal.posts", Budget::Write),
     ("grant_access", Budget::Write),
@@ -510,6 +511,10 @@ pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
         }
         "tasks.inbox" => {
             crate::tasks::inbox(conn, &as_actor(OWNER))?;
+        }
+        "dashboard.owner" => {
+            let owner = crate::dashboards::Which::Template("owner".into());
+            crate::dashboards::view(conn, &as_actor(OWNER), &owner, &Default::default())?;
         }
         "trial_balance.company.year" => {
             ledger::trial_balance(conn, &acct, c.id, None, last_year_from, last_period)?;

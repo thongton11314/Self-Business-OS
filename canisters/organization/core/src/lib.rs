@@ -18,6 +18,7 @@ pub mod catalogs;
 pub mod chart;
 pub mod claims;
 pub mod customers;
+pub mod dashboards;
 pub mod email;
 pub mod error;
 pub mod files;
