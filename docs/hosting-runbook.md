@@ -359,6 +359,62 @@ To let another of your own principals control staging (for example your NNS app 
 
 Add the new owner's principal as a controller on every canister with `--add-controller`, confirm they can run `icp canister status`, and then remove the old principal with `--remove-controller`. Always keep at least two controllers. For two-person approval later, the plan is a multi-approval wallet such as DFINITY's Orbit.
 
+### New customer install (Owner, spends cycles, #126)
+
+Each business gets its own separate install: its own four canisters, data, owner and cycles, with nothing shared ([0022](decisions/0022-one-business-per-install.md), [0032](decisions/0032-customer-installs-deploy-like-production.md)). An install is set up like production and only you deploy it. Run these on your own computer, signed in as your controller identity:
+
+1. **Create it.** Pick a short neutral name (2 to 30 lowercase letters, digits and dashes, such as `acme-bakery` or `c02`). The name is public because it goes into `icp.yaml`, so use a code if the customer's name should stay private. Then choose how many cycles each canister starts with. There is no default. `2t` matches production: about $2.70 per canister, so about $11 for the four, of which ICP keeps about $0.70 per canister as the creation fee.
+
+   ```bash
+   scripts/new-install.sh acme-bakery owner <backup-principal> --cycles 2t
+   ```
+
+   - The script adds the install to `icp.yaml` with production's settings.
+   - It shows your balance and asks you to type the name before it spends anything.
+   - It then creates the canisters on the confidential subnet, with you and your backup as the only controllers.
+   - If it stops part way, for example because cycles ran low, it lists what exists. Top up and run the same command again: it creates only what is missing and never touches another install.
+2. **Commit** `icp.yaml` and `.icp/data/mappings/<name>.ids.json` through a PR. Claude can open it if you paste the IDs. If the install will have its own custom domains, add them in `frontend/domains/<name>.txt` (see Custom domain below).
+3. **Deploy the current release** with the same script and checks as production:
+
+   ```bash
+   BOS_ENV=acme-bakery scripts/deploy-production.sh v1.2.3 owner
+   ```
+
+   Its frontend is built from its own mapping, so its sign-in origins name only this install (#252).
+4. **Invite its owner:**
+
+   ```bash
+   scripts/install-owner-invite.sh acme-bakery owner
+   ```
+
+   The link goes into `~/.business-os/acme-bakery-owner-invite.txt`, which only you can read, and is never printed. Send it to the customer privately and delete the file. It works once, within 24 hours.
+5. **Watch its cycles.** Run `scripts/cycles-monitor.sh acme-bakery --identity owner` now and then. It uses production's thresholds. The daily GitHub monitor covers staging and production only.
+
+Every later release goes to each install the same way: `BOS_ENV=<name> scripts/deploy-production.sh <tag> owner`. Rollback works the same way: `BOS_ENV=<name> scripts/rollback-production.sh <tag> owner`.
+
+### Hand an install over to a buyer
+
+Do this only when the buyer asks to run the install themselves, for example after buying it outright. Until then, you stay the controller and run its releases.
+
+1. **Ask for the buyer's principals.** You need two: their main identity and an offline backup, made as in step 2 of One-time setup. Never take their keys or seed phrases, only the principals.
+2. **Add their principals as controllers** on all four canisters:
+
+   ```bash
+   icp canister settings update <canister> -e <name> --identity owner --add-controller <buyer-principal> --add-controller <buyer-backup>
+   ```
+
+   Ask them to run `icp canister status <canister> -e <name> --identity <theirs>` on each canister to confirm it works.
+3. **Agree on cycles.** Whatever cycles are left in the canisters go with them. From now on, the buyer tops up, from the NNS app or `icp canister top-up`.
+4. **Check the app owner.** The Owner signed in inside the app is separate from the canister controllers. In-app ownership transfer, with its 72-hour wait, comes in Release 2. Until then, make sure the buyer's own person is the one who accepted the install's owner invite.
+5. **Remove your access, only once they ask:**
+
+   ```bash
+   icp canister settings update <canister> -e <name> --identity owner --remove-controller <your-backup> --remove-controller <your-principal>
+   ```
+
+   Remove your principal last, in a separate command, after `icp canister status` shows theirs. Keep at least two controllers at every step.
+6. **Clean up the repo.** Remove the install's entry from `icp.yaml`, its mapping and any domains file in a PR. The canisters keep running under the buyer, and the IDs stay in git history.
+
 ### Custom domain (later)
 
 Start on the free `icp0.io` address. Before staff join, a custom domain can be pointed at the frontend canister (see the ICP custom domains guide).
