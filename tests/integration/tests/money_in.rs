@@ -1,10 +1,14 @@
 //! Money coming in through the real canister: bank accounts and file import into
-//! the bank inbox (#87), across an upgrade.
+//! the bank inbox (#87), across an upgrade; SimpleFIN bank feeds (#88) with the
+//! outcalls mocked.
 #![cfg(not(target_arch = "wasm32"))]
 
-use candid::Principal;
+use candid::{decode_one, encode_args, Principal};
 use integration_tests::*;
 use organization::api::*;
+use pocket_ic::common::rest::{
+    CanisterHttpReply, CanisterHttpRequest, CanisterHttpResponse, MockCanisterHttpResponse,
+};
 use pocket_ic::PocketIc;
 
 pub struct Org {
@@ -285,4 +289,155 @@ fn a_location_manager_cannot_see_or_import_bank_lines() {
         },),
     );
     assert!(matches!(r, Err(ApiError::Denied(_))));
+}
+
+/// Runs rounds until outcalls are pending, and returns them.
+fn pending(pic: &PocketIc) -> Vec<CanisterHttpRequest> {
+    for _ in 0..10 {
+        pic.tick();
+        let reqs = pic.get_canister_http();
+        if !reqs.is_empty() {
+            return reqs;
+        }
+    }
+    vec![]
+}
+
+fn reply(pic: &PocketIc, req: &CanisterHttpRequest, status: u16, body: &str) {
+    pic.mock_canister_http_response(MockCanisterHttpResponse {
+        subnet_id: req.subnet_id,
+        request_id: req.request_id,
+        response: CanisterHttpResponse::CanisterHttpReply(CanisterHttpReply {
+            status,
+            headers: vec![],
+            body: body.as_bytes().to_vec(),
+        }),
+        additional_responses: vec![],
+    });
+}
+
+const ACCOUNTS: &str = r#"{
+  "errlist": [{"code": "con.auth", "msg": "Sample Bank needs you to sign in again", "conn_id": "C1"}],
+  "accounts": [
+    {"id": "ACT-1", "name": "Business checking", "conn_id": "C1", "currency": "USD",
+     "balance": "1520.75", "balance-date": 1778400000, "org": {"name": "Sample Bank"},
+     "transactions": [
+       {"id": "TX-1", "posted": 1778227200, "amount": "-45.10", "description": "Supply store"},
+       {"id": "TX-2", "posted": 1778313600, "amount": "1200.00", "description": "Square deposit"},
+       {"id": "TX-3", "posted": 0, "amount": "-9.99", "description": "Pending coffee", "pending": true}
+     ]}
+  ]
+}"#;
+
+fn feeds(o: &Org, who: Principal) -> ApiResult<BankFeedsView> {
+    call_query(&o.pic, o.id, who, "list_bank_feeds", (o.company,))
+}
+
+#[test]
+fn simplefin_lines_arrive_by_timer_once_after_the_wait() {
+    let o = setup();
+    o.pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(
+        1_778_425_200_000_000_000,
+    ));
+    let account = add_bank_account(&o);
+    // The setup token (base64 of the claim URL) is claimed at once, by one node.
+    let token = "aHR0cHM6Ly9icmlkZ2UuZXhhbXBsZS5vcmcvc2ltcGxlZmluL2NsYWltL1RFU1QtVE9LRU4";
+    let msg = o
+        .pic
+        .submit_call(
+            o.id,
+            owner(),
+            "connect_integration",
+            encode_args((ConnectIntegration {
+                service: "simplefin".into(),
+                key: token.into(),
+                sender: None,
+            },))
+            .unwrap(),
+        )
+        .unwrap();
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs.len(), 1);
+    assert_eq!(
+        reqs[0].url,
+        "https://bridge.example.org/simplefin/claim/TEST-TOKEN"
+    );
+    reply(
+        &o.pic,
+        &reqs[0],
+        200,
+        "https://user:pa55word@bridge.example.org/simplefin",
+    );
+    let card: ApiResult<IntegrationCard> = decode_one(&o.pic.await_call(msg).unwrap()).unwrap();
+    let card = card.unwrap();
+    assert!(card.connected);
+    assert_eq!(
+        card.key_last4.as_deref(),
+        Some("efin"),
+        "the access address replaced the token"
+    );
+    assert!(
+        card.starts_at_ns.is_some(),
+        "bank connections wait 24 hours"
+    );
+
+    // Linking needs bank.operate; a manager can't see feeds.
+    let link = LinkBankFeed {
+        bank_account_id: account,
+        provider_account_id: "ACT-1".into(),
+        provider_name: "Sample Bank Business checking".into(),
+    };
+    assert!(call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "link_bank_feed",
+        (link.clone(),)
+    )
+    .is_err());
+    assert!(feeds(&o, manager()).is_err());
+    call_update::<ApiResult<()>>(&o.pic, o.id, accountant(), "link_bank_feed", (link,)).unwrap();
+    // Still in the 24-hour wait: nothing is read.
+    assert!(pending(&o.pic).is_empty());
+
+    // After the wait the 8-hour timer reads every linked account in one replicated call.
+    o.pic
+        .advance_time(std::time::Duration::from_secs(24 * 3600 + 60));
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs.len(), 1);
+    assert!(reqs[0]
+        .url
+        .starts_with("https://bridge.example.org/simplefin/accounts?start-date="));
+    assert!(!reqs[0].url.contains("pa55word"));
+    let auth = reqs[0]
+        .headers
+        .iter()
+        .find(|h| h.name.eq_ignore_ascii_case("authorization"))
+        .map(|h| h.value.clone());
+    assert_eq!(auth.as_deref(), Some("Basic dXNlcjpwYTU1d29yZA=="));
+    reply(&o.pic, &reqs[0], 200, ACCOUNTS);
+    for _ in 0..5 {
+        o.pic.tick();
+    }
+    let lines = inbox(&o);
+    assert_eq!(lines.len(), 2, "pending lines are left out");
+    assert!(lines.iter().all(|l| l.source == BankLineSource::SimpleFin));
+    let view = feeds(&o, accountant()).unwrap();
+    assert_eq!(view.feeds[0].lines_added, 2);
+    assert_eq!(
+        view.notes,
+        vec!["Sample Bank needs you to sign in again".to_string()]
+    );
+    assert!(view.last_read_ns.is_some());
+
+    // The next read overlaps the last one; nothing lands twice.
+    o.pic
+        .advance_time(std::time::Duration::from_secs(8 * 3600 + 60));
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs.len(), 1);
+    reply(&o.pic, &reqs[0], 200, ACCOUNTS);
+    for _ in 0..5 {
+        o.pic.tick();
+    }
+    assert_eq!(inbox(&o).len(), 2);
 }

@@ -52,7 +52,16 @@ pub const SQUARE_SANDBOX: Service = Service {
     delayed: false,
 };
 
-/// Services with a card. Banks, Anthropic and the map join with their issues.
+/// SimpleFIN Bridge bank feeds (#88). The owner pastes the one-time setup token;
+/// the canister claims it at once and keeps only the access address. Bank
+/// connections wait 24 hours before they read (0003 #9).
+pub const SIMPLEFIN: Service = Service {
+    key: "simplefin",
+    name: "Bank feeds (SimpleFIN)",
+    needs_sender: false,
+    delayed: true,
+};
+
 /// Google Maps (#102; decision 0020 #3): a browser key limited to the app's
 /// addresses and to Maps JavaScript, Places and Geocoding. Unlike the other
 /// keys it is handed to signed-in people who can see the locations map, since
@@ -64,7 +73,7 @@ pub const GOOGLE_MAPS: Service = Service {
     delayed: false,
 };
 
-pub const SERVICES: &[Service] = &[RESEND, SQUARE, SQUARE_SANDBOX, GOOGLE_MAPS];
+pub const SERVICES: &[Service] = &[RESEND, SQUARE, SQUARE_SANDBOX, SIMPLEFIN, GOOGLE_MAPS];
 
 /// A bank-like service used only by tests of the 24-hour wait.
 #[cfg(test)]
@@ -291,6 +300,54 @@ pub fn connect(
     }
     email::notify_owner(conn, ctx, &format!("{} {verb}", s.name), &text)?;
     card(conn, ctx.now_ns, s)
+}
+
+/// Replaces a stored key with what the service gave in exchange for it (the
+/// SimpleFIN access address for its setup token). System only; the waiting
+/// period is kept. Audited without the key.
+pub fn exchange_secret(
+    conn: &Connection,
+    ctx: &Ctx,
+    service_key: &str,
+    secret: &str,
+) -> CoreResult<()> {
+    if ctx.actor != audit::SYSTEM_ACTOR {
+        return Err(CoreError::Denied("only the system exchanges keys".into()));
+    }
+    let s = service(service_key)?;
+    let n = conn.execute(
+        "UPDATE integration SET secret = ?2, key_last4 = ?3 WHERE service = ?1",
+        (s.key, secret.as_bytes(), last4(secret)),
+    )?;
+    if n == 0 {
+        return Err(CoreError::NotFound(format!("{} is not connected", s.name)));
+    }
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("integration.exchange").record(&format!("integration:{}", s.key)),
+    )?;
+    Ok(())
+}
+
+/// The stored key even while the connection waits its 24 hours (to exchange a
+/// one-time token at once). System only.
+pub fn waiting_secret(
+    conn: &Connection,
+    ctx: &Ctx,
+    service_key: &str,
+) -> CoreResult<Option<String>> {
+    if ctx.actor != audit::SYSTEM_ACTOR {
+        return Err(CoreError::Denied("only the system reads keys".into()));
+    }
+    let k: Option<Vec<u8>> = conn
+        .query_row(
+            "SELECT secret FROM integration WHERE service = ?1",
+            [service_key],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(k.and_then(|k| String::from_utf8(k).ok()))
 }
 
 /// Removes a connection and its key. Also cancels a waiting one.

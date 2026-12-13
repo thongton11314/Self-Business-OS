@@ -3,7 +3,7 @@
 // the bank inbox where every line lands once. Accountants operate; controllers,
 // the owner and the CPA read. The canister decides who may do what.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import {
@@ -24,6 +24,7 @@ import { applyMapping, bankBatches, DATE_FORMATS, fileDigest, guessMapping, OFX_
 import type { Row } from "../imports/batch";
 import { useNodes } from "../shell/data";
 import { dollars } from "./AdminPage";
+import { BankFeeds, type FeedActions } from "./BankFeeds";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -79,7 +80,14 @@ export function BankPage() {
     enabled,
     queryFn: async () => ok(await api!.list_bank_lines(company!, { limit: 200 })),
   });
+  const feeds = useQuery({
+    queryKey: ["bank-feeds", principal, company?.toString()],
+    enabled,
+    retry: false,
+    queryFn: async () => ok(await api!.list_bank_feeds(company!)),
+  });
   const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["bank-feeds"] });
     qc.invalidateQueries({ queryKey: ["bank-accounts"] });
     qc.invalidateQueries({ queryKey: ["bank-lines"] });
   };
@@ -100,6 +108,11 @@ export function BankPage() {
       refresh();
       return p;
     },
+  };
+  const feedActions: FeedActions = {
+    choices: async () => ok(await api!.list_simplefin_accounts(company!)),
+    link: (id, a) => m.mutateAsync(async () => ok(await api!.link_bank_feed({ bank_account_id: id, provider_account_id: a.id, provider_name: [a.institution, a.name].filter(Boolean).join(" ") }))),
+    unlink: (id) => m.mutateAsync(async () => ok(await api!.unlink_bank_feed(id))),
   };
   if (companies.length === 0) return <p>No company yet. Add one in Admin, Business setup.</p>;
   return (
@@ -134,6 +147,7 @@ export function BankPage() {
           lines={lines.data ?? []}
           canOperate={!ledger.error}
           actions={actions}
+          feeds={feeds.data && <BankFeeds accounts={accounts.data ?? []} view={feeds.data} canOperate={!ledger.error} actions={feedActions} />}
         />
       )}
     </section>
@@ -148,12 +162,15 @@ export function BankScreen(p: {
   lines: BankLineView[];
   canOperate: boolean;
   actions: BankActions;
+  /** The Bank feeds tab (#88), when the caller may see it. */
+  feeds?: ReactNode;
 }) {
-  const [tab, setTab] = useState<"inbox" | "import" | "accounts">(p.accounts.length === 0 ? "accounts" : "inbox");
+  const [tab, setTab] = useState<"inbox" | "import" | "feeds" | "accounts">(p.accounts.length === 0 ? "accounts" : "inbox");
   const waiting = p.accounts.reduce((n, a) => n + Number(a.new_lines), 0);
   const tabs: [typeof tab, string][] = [
     ["inbox", `Inbox${waiting ? ` (${waiting})` : ""}`],
     ["import", "Import a file"],
+    ...(p.feeds ? ([["feeds", "Bank feeds"]] as [typeof tab, string][]) : []),
     ["accounts", "Accounts"],
   ];
   return (
@@ -175,6 +192,7 @@ export function BankScreen(p: {
       <div className="mt-4">
         {tab === "inbox" && <Inbox accounts={p.accounts} lines={p.lines} />}
         {tab === "import" && (p.accounts.some((a) => !a.archived) ? <ImportFlow accounts={p.accounts.filter((a) => !a.archived)} actions={p.actions} /> : <p className="text-sm text-slate-500">Add a bank account first.</p>)}
+        {tab === "feeds" && p.feeds}
         {tab === "accounts" && <Accounts {...p} />}
       </div>
     </div>
@@ -222,7 +240,7 @@ function Inbox({ accounts, lines }: { accounts: BankAccountView[]; lines: BankLi
             {shown.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-3 text-slate-500">
-                  No lines yet. Import a file from your bank.
+                  No lines yet. Import a file from your bank or link a bank feed.
                 </td>
               </tr>
             )}

@@ -6,6 +6,7 @@ use candid::{CandidType, Principal};
 use serde::Deserialize;
 
 pub mod api;
+pub mod bank_sync;
 #[cfg(feature = "bench")]
 mod bench;
 pub mod bills_api;
@@ -118,6 +119,7 @@ fn init() {
     home_api::arm();
     tasks_api::arm();
     digest_api::arm();
+    bank_sync::arm();
     mailer::kick();
 }
 
@@ -131,6 +133,7 @@ fn post_upgrade() {
     home_api::arm();
     tasks_api::arm();
     digest_api::arm();
+    bank_sync::arm();
     mailer::kick();
 }
 
@@ -1919,14 +1922,26 @@ fn list_integrations() -> ApiResult<IntegrationsView> {
 
 /// Saves a service's key (replacing an earlier one). The key is never shown
 /// again; the owner is emailed. Owner and admins.
+/// SimpleFIN's one-time setup token is traded for its access address at once.
 #[ic_cdk::update]
-fn connect_integration(req: ConnectIntegration) -> ApiResult<IntegrationCard> {
+async fn connect_integration(req: ConnectIntegration) -> ApiResult<IntegrationCard> {
     let out = guard::update("connect_integration", None, |c, ctx| {
         bos_core::integrations::connect(c, ctx, &req.service, &req.key, req.sender.as_deref())
             .map(Into::into)
     });
     mailer::kick();
     pos_sync::kick();
+    if out.is_ok() && req.service == bos_core::integrations::SIMPLEFIN.key {
+        // A failed claim shows on the card; the token can't be claimed twice.
+        let _ = bank_sync::claim().await;
+        return guard::query("connect_integration", |c, ctx| {
+            bos_core::integrations::list(c, ctx)?
+                .into_iter()
+                .find(|card| card.service == bos_core::integrations::SIMPLEFIN.key)
+                .map(Into::into)
+                .ok_or_else(|| bos_core::CoreError::NotFound("SimpleFIN".into()))
+        });
+    }
     out
 }
 
@@ -1971,6 +1986,14 @@ async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
                 Err(m) => Err(m),
             }
         }
+        "simplefin" => match bank_sync::picker_accounts().await {
+            Ok(a) => Ok(format!(
+                "SimpleFIN accepted the connection and shows {} account{}.",
+                a.len(),
+                if a.len() == 1 { "" } else { "s" }
+            )),
+            Err(m) => Err(m),
+        },
         // Google checks a browser key in the browser, against the app's address.
         "google-maps" => Ok("Saved. Open Locations to see the map load with this key.".to_string()),
         _ => Err("this service has no test yet".to_string()),
@@ -2164,6 +2187,63 @@ fn import_bank_batch(
     let rows: Vec<_> = rows.iter().map(BankImportRow::to_core).collect();
     guard::update("import_bank_batch", None, |c, ctx| {
         bos_core::bank::import_batch(c, ctx, import, batch_index, &rows).map(Into::into)
+    })
+}
+
+/// A company's bank feeds and how reads are going (anyone who sees its bank accounts).
+#[ic_cdk::query]
+fn list_bank_feeds(legal_entity_id: u64) -> ApiResult<BankFeedsView> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_bank_feeds", |c, ctx| {
+        let feeds = bos_core::feeds::list(c, ctx, entity)?;
+        let state = bos_core::feeds::state(c, bos_core::feeds::Provider::SimpleFin)?;
+        Ok(BankFeedsView {
+            feeds: feeds.into_iter().map(Into::into).collect(),
+            last_read_ns: state.last_run_ns,
+            last_error: state.last_error,
+            notes: state.notes,
+        })
+    })
+}
+
+/// The accounts SimpleFIN sees, with balances, to pick one for a bank account
+/// (accountants and the owner). One call to SimpleFIN.
+#[ic_cdk::update]
+async fn list_simplefin_accounts(legal_entity_id: u64) -> ApiResult<Vec<FeedAccountView>> {
+    let entity = id(legal_entity_id)?;
+    guard::update("list_simplefin_accounts", Some(entity), |c, ctx| {
+        access::authorize(c, ctx, access::cap::BANK_OPERATE, entity)
+    })?;
+    bank_sync::picker_accounts()
+        .await
+        .map(|a| a.into_iter().map(Into::into).collect())
+        .map_err(ApiError::Invalid)
+}
+
+/// Links a SimpleFIN account to a bank account; its last 30 days are read soon.
+#[ic_cdk::update]
+fn link_bank_feed(req: LinkBankFeed) -> ApiResult<()> {
+    let account = req.account()?;
+    let out = guard::update("link_bank_feed", None, |c, ctx| {
+        bos_core::feeds::link(
+            c,
+            ctx,
+            account,
+            bos_core::feeds::Provider::SimpleFin,
+            &req.provider_account_id,
+            &req.provider_name,
+        )
+    });
+    bank_sync::kick();
+    out
+}
+
+/// Stops a bank account's feed; lines already in the inbox stay.
+#[ic_cdk::update]
+fn unlink_bank_feed(bank_account_id: u64) -> ApiResult<()> {
+    let account = id(bank_account_id)?;
+    guard::update("unlink_bank_feed", None, |c, ctx| {
+        bos_core::feeds::unlink(c, ctx, account)
     })
 }
 

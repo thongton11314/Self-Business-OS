@@ -56,6 +56,12 @@ const STEPS: Record<string, string[]> = {
     "Copy the sandbox access token, paste it here, save, then press Test connection.",
     "It is used only while the live Square card isn't connected.",
   ],
+  simplefin: [
+    "Sign up at beta-bridge.simplefin.org (about $15 a year) and connect your banks there.",
+    "Under Apps, create a new setup token and copy it. It works once.",
+    "Paste it here and save. Business OS trades it for a private access address at once and keeps only that.",
+    "Bank connections wait 24 hours before the first read. Then, on the Bank screen, Bank feeds tab, link each account.",
+  ],
 };
 
 type Actions = {
