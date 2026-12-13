@@ -226,11 +226,11 @@ pub(crate) fn allowed(
     ))
 }
 
-fn period_of(day: &str) -> u32 {
+pub(crate) fn period_of(day: &str) -> u32 {
     crate::ledger::period_of(day).unwrap_or(0)
 }
 
-fn previous_period(p: u32) -> u32 {
+pub(crate) fn previous_period(p: u32) -> u32 {
     if p % 100 == 1 {
         (p / 100 - 1) * 100 + 12
     } else {
@@ -250,7 +250,7 @@ pub(crate) fn day_of_ns(ns: u64, tz: &str) -> i64 {
 }
 
 /// Cash at a company now: every cash account, all periods.
-fn cash_of(conn: &Connection, entity: i64) -> CoreResult<i64> {
+pub(crate) fn cash_of(conn: &Connection, entity: i64) -> CoreResult<i64> {
     Ok(conn.query_row(
         "SELECT coalesce(sum(b.debit_cents - b.credit_cents), 0) FROM balance b
          JOIN account a ON a.id = b.account_id
@@ -261,7 +261,7 @@ fn cash_of(conn: &Connection, entity: i64) -> CoreResult<i64> {
 }
 
 /// Revenue, expenses and labor for a period, at a company or one unit.
-fn month_of(
+pub(crate) fn month_of(
     conn: &Connection,
     entity: i64,
     unit: Option<i64>,

@@ -27,6 +27,8 @@ import { JoinPage } from "./pages/JoinPage";
 import { InsightsPage } from "./pages/InsightsPage";
 import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
 import { TasksPage } from "./pages/TasksPage";
+import { DashboardsPage } from "./dashboards/DashboardsPage";
+import { DashboardBuilderPage } from "./dashboards/DashboardBuilder";
 import { PeoplePage } from "./pages/PeoplePage";
 import { TimePage } from "./pages/TimePage";
 import { ExpensesPage } from "./pages/ExpensesPage";
@@ -92,6 +94,8 @@ const integrationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/
 const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/invitations", component: InvitationsPage });
 const businessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/business", component: BusinessSetupPage });
 const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/people", component: PeoplePage });
+const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: DashboardsPage });
+const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: DashboardBuilderPage });
 const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup", component: SetupPage });
 
 const routeTree = rootRoute.addChildren([
@@ -99,7 +103,7 @@ const routeTree = rootRoute.addChildren([
   joinRoute,
   invoiceLinkRoute,
   shareLinkRoute,
-  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute, businessRoute, peopleRoute, setupRoute]),
+  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute, businessRoute, peopleRoute, dashboardsRoute, dashboardBuilderRoute, setupRoute]),
 ]);
 
 export function makeRouter(history?: RouterHistory) {

@@ -12,6 +12,7 @@ pub mod bills_api;
 pub mod books_api;
 pub mod claims_api;
 pub mod customers_api;
+pub mod dashboards_api;
 pub mod db;
 pub mod files_api;
 pub mod guard;
@@ -37,6 +38,7 @@ use bos_core::ledger::{self, AccountInput, JournalInput};
 use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 use bos_core::period;
 use claims_api::*;
+use dashboards_api::*;
 use files_api::*;
 use home_api::*;
 use insights_api::*;
@@ -974,6 +976,60 @@ fn finish_task(task_id: u64) -> ApiResult<()> {
     let id = tasks_api::task_id(task_id)?;
     guard::update("finish_task", None, |c, ctx| {
         bos_core::tasks::finish(c, ctx, id)
+    })
+}
+
+/// The Release 1 widget library.
+#[ic_cdk::query]
+fn dashboard_widgets() -> ApiResult<Vec<WidgetInfoView>> {
+    guard::query("dashboard_widgets", |_, _| Ok(dashboards_api::library()))
+}
+
+/// Dashboards the caller can open (builders see every one and the templates).
+#[ic_cdk::query]
+fn dashboards() -> ApiResult<Vec<DashboardView>> {
+    guard::query("dashboards", |c, ctx| {
+        Ok(bos_core::dashboards::list(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// A dashboard with every widget computed for the caller's grants and filters.
+#[ic_cdk::query]
+fn dashboard(which: WhichView, filter: DashboardFilterView) -> ApiResult<DashboardDataView> {
+    let w = which.to_core()?;
+    let f = filter.to_core()?;
+    guard::query("dashboard", |c, ctx| {
+        bos_core::dashboards::view(c, ctx, &w, &f).map(Into::into)
+    })
+}
+
+/// Saves a dashboard (admins). Returns its id.
+#[ic_cdk::update]
+fn save_dashboard(dashboard: DashboardView) -> ApiResult<u64> {
+    let d = dashboard.to_core()?;
+    guard::update("save_dashboard", None, |c, ctx| {
+        bos_core::dashboards::save(c, ctx, &d).map(|id| id as u64)
+    })
+}
+
+/// Archives a dashboard (admins).
+#[ic_cdk::update]
+fn archive_dashboard(dashboard_id: u64) -> ApiResult<()> {
+    let id = api::id(dashboard_id)?;
+    guard::update("archive_dashboard", None, |c, ctx| {
+        bos_core::dashboards::archive(c, ctx, id)
+    })
+}
+
+/// Hides or adds widgets on the caller's own view of a dashboard.
+#[ic_cdk::update]
+fn save_my_dashboard(which: WhichView, hidden: Vec<String>, added: Vec<String>) -> ApiResult<()> {
+    let w = which.to_core()?;
+    guard::update("save_my_dashboard", None, |c, ctx| {
+        bos_core::dashboards::save_personal(c, ctx, &w, &hidden, &added)
     })
 }
 
