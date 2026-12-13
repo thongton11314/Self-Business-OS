@@ -72,6 +72,8 @@ const OWNER_ONLY: &[&str] = &[
     "sales.connect",
     "invoice.credit_approve",
     "time.approve_overtime",
+    "payroll.read",
+    "payroll.approve",
 ];
 
 /// Approving or signing off. Staff never get these (rule 4).
@@ -85,6 +87,7 @@ const APPROVALS: &[&str] = &[
     "bills.approve",
     "invoice.credit_approve",
     "cash.review",
+    "payroll.approve",
 ];
 
 /// Most custom roles an organization keeps (a cost limit, #200).

@@ -10,12 +10,12 @@ use crate::fixture::{ctx, give, sample, OWNER};
 
 /// role | target | allowed capabilities ("-" for none).
 const EXPECTED: &str = "
-owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen reports.read limits.manage self.service integrations.manage owner.alerts finance.plan bank.read bank.operate sales.read sales.connect people.read people.personal.read people.manage people.staffing time.read time.manage time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact customers.manage files.share sales.import cash.operate cash.review
+owner-operate | root | org.read org.tax_id.read org.manage access.read access.grant audit.read ledger.read ledger.draft ledger.post ledger.approve period.close period.signoff period.reopen reports.read limits.manage self.service integrations.manage owner.alerts finance.plan bank.read bank.operate sales.read sales.connect people.read people.personal.read people.manage people.staffing time.read time.manage time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact customers.manage files.share sales.import cash.operate cash.review payroll.read payroll.approve
 owner-operate | A    | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan sales.connect people.read people.personal.read people.manage people.staffing time.read time.manage
 owner-operate | L1   | org.read org.tax_id.read org.manage access.read access.grant limits.manage integrations.manage owner.alerts finance.plan sales.connect people.read people.personal.read people.manage people.staffing time.read time.manage
-owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact files.share cash.review
-owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact files.share cash.review
-owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact files.share cash.review
+owner-oversee | root | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact files.share cash.review payroll.read payroll.approve
+owner-oversee | A    | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact files.share cash.review payroll.read payroll.approve
+owner-oversee | L1   | org.read org.tax_id.read access.read audit.read ledger.read ledger.approve period.signoff period.reopen reports.read bank.read sales.read people.read people.personal.read time.read time.approve time.approve_overtime invoice.credit_approve claims.review bills.approve customers.read customers.contact files.share cash.review payroll.read payroll.approve
 admin      | root | org.read org.tax_id.read org.manage access.read access.grant integrations.manage sales.connect people.read
 admin      | A    | org.read org.tax_id.read org.manage access.read access.grant integrations.manage sales.connect people.read
 admin      | L1   | org.read org.tax_id.read org.manage access.read access.grant integrations.manage sales.connect people.read
@@ -26,7 +26,7 @@ accountant | root | -
 accountant | A    | org.read org.tax_id.read ledger.read ledger.draft ledger.post ledger.approve period.close bank.read bank.operate sales.read claims.review bills.approve files.share sales.import
 accountant | L1   | org.read org.tax_id.read
 hr         | root | -
-hr         | A    | org.read access.read people.read people.personal.read people.manage people.staffing time.read
+hr         | A    | org.read access.read people.read people.personal.read people.manage people.staffing time.read payroll.read
 hr         | L1   | org.read access.read people.read people.personal.read people.manage people.staffing time.read
 manager    | root | -
 manager    | A    | -
