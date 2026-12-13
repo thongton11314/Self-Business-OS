@@ -360,7 +360,6 @@ pub const RUNS_WHILE_FROZEN: &[&str] = &[
     "redeem_file_ticket",
     "download_shared_file",
     "cpa_package",
-    "test_integration",
     "list_square_locations",
     "open_customer_contact",
     "find_customers_by_contact",

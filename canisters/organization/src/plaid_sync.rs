@@ -157,6 +157,9 @@ pub async fn tell_removed(service: &str, access_token: &str) -> bool {
 /// Reads every due bank, a few pages each. True when a bank has more pages
 /// waiting (the caller runs again shortly).
 pub async fn read() -> bool {
+    if crate::frozen() {
+        return false;
+    }
     let now = now_ns();
     let Ok(due) = db::with_conn(|c| plaid::due_items(c, &Ctx::system(now))) else {
         return false;
@@ -194,6 +197,10 @@ pub async fn read() -> bool {
                     break;
                 }
             }
+        }
+        if crate::frozen() {
+            // Frozen while the pages were out: keep nothing (#196).
+            return false;
         }
         let ctx = Ctx::system(now_ns());
         let stored = match &error {
