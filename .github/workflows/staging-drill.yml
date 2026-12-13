@@ -1,0 +1,63 @@
+# Manual only: a dry run of the owner's production deploy, rollback and nightly
+# export logic against staging, with the real icp-cli and the CI staging key
+# (scripts/staging-drill.sh). It reinstalls the Wasm staging already runs, so it
+# ships nothing new; it costs about one staging backend upgrade plus snapshots,
+# and the same monthly cap as Deploy staging applies. Production keys never
+# touch CI.
+name: Staging drill
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never alongside a staging deploy.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    name: Deploy, roll back and export on staging
+    runs-on: ubuntu-24.04
+    environment:
+      name: staging
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch the Wasm staging runs (newest Deploy staging artifact)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          read -r id name < <(gh api "repos/$REPO/actions/artifacts?per_page=100" --jq '
+            [.artifacts[] | select(.name | startswith("staging-wasm-")) | select(.expired | not)]
+            | sort_by(.created_at) | last | "\(.id) \(.name)"')
+          [[ -n "${id:-}" && "$id" != "null" ]] || { echo "::error::No staging-wasm artifact; run Deploy staging first."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/wasm"
+          gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/wasm.zip"
+          unzip -q "$RUNNER_TEMP/wasm.zip" -d "$RUNNER_TEMP/wasm"
+          echo "### Staging drill with $name" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/wasm/SHA256SUMS"
+      - name: Install icp-cli
+        run: npm i -g @icp-sdk/icp-cli@1.10.0
+      - name: Month for the budget baseline
+        id: month
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - name: Restore this month's staging budget baseline
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget
+          key: staging-budget-${{ steps.month.outputs.month }}-${{ github.run_id }}
+          restore-keys: staging-budget-${{ steps.month.outputs.month }}-
+      - name: Run the drill
+        env:
+          ICP_STAGING_DEPLOYER_PEM: ${{ secrets.ICP_STAGING_DEPLOYER_PEM }}
+          STAGING_MONTHLY_CYCLES_CAP: ${{ vars.STAGING_MONTHLY_CYCLES_CAP }}
+          DO_NOT_TRACK: "1"
+        run: scripts/staging-drill.sh "$RUNNER_TEMP/wasm" ci-deployer

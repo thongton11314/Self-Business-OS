@@ -22,25 +22,27 @@ CANS=(directory organization files frontend)
 mkdir -p "$S"
 echo "icp $*" >>"$S/calls.log"
 
-pos=() json=0 quiet=0 replace="" output="" input="" controllers=()
+pos=() json=0 quiet=0 replace="" output="" input="" controllers=() wasm=""
 while (($#)); do
   case "$1" in
-    -e | --identity | -n | --subnet | --cycles | -o | --output | -i | --input | --replace | --controller | --args-format | --candid)
+    -e | --identity | -n | --subnet | --cycles | -o | --output | -i | --input | --replace | --controller | --args-format | --candid | --wasm | -m | --mode)
       case "$1" in
         --replace) replace="$2" ;;
         -o | --output) output="$2" ;;
         -i | --input) input="$2" ;;
         --controller) controllers+=("$2") ;;
+        --wasm) wasm="$2" ;;
       esac
       shift 2 ;;
     --json) json=1; shift ;;
     -q | --quiet) quiet=1; shift ;;
     --resume) echo resume >>"$S/resumed"; shift ;;
-    --detached | --query | --debug | -y | --yes) shift ;;
+    --query) query=1; shift ;;
+    --detached | --debug | -y | --yes) shift ;;
     *) pos+=("$1"); shift ;;
   esac
 done
-: "$json" "$quiet"
+: "$json" "$quiet" "${query:=}"
 
 dir() { echo "$S/$1"; }
 ensure() { # canister
@@ -79,6 +81,11 @@ case "${pos[0]:-} ${pos[1]:-}" in
     # marker when FAKE_E2E_BUILD is set.
     mkdir -p frontend/dist
     echo "<script>${FAKE_E2E_BUILD:+e2e-test-identity}</script>" >frontend/dist/index.html ;;
+  "canister install")
+    # Upgrade to a given Wasm: the hash becomes its SHA-256 (works stopped).
+    [[ -f "$wasm" ]] || fail "no wasm $wasm"
+    sha256sum "$wasm" | cut -d' ' -f1 >"$(dir "${pos[2]}")/hash"
+    echo upgraded >"$(dir "${pos[2]}")/data" ;;
   "canister status")
     [[ -z "${FAKE_STATUS_FAIL:-}" ]] || fail "the caller is not allowed to read the status of this canister"
     if [[ -n "${pos[2]:-}" ]]; then status_json "${pos[2]}"; else for c in "${CANS[@]}"; do status_json "$c"; done; fi ;;
@@ -100,12 +107,22 @@ case "${pos[0]:-} ${pos[1]:-}" in
         # FAKE_NO_INVARIANTS: an older release without the method;
         # FAKE_UNBALANCED: the books don't balance.
         [[ -z "${FAKE_NO_INVARIANTS:-}" ]] || fail "Canister $c has no query method 'invariants'"
+        # Like the canister: a controller read sent as an update (icp-cli's
+        # default without --query) is refused while frozen.
+        if [[ -z "$query" && "$(cat "$d/frozen")" == true ]]; then
+          echo '(variant { Err = variant { Invalid = "Business OS is read-only for maintenance" } })'
+          exit 0
+        fi
         echo "(record { books_balance = $([[ -n "${FAKE_UNBALANCED:-}" ]] && echo false || echo true); unbalanced = vec {}; tables = vec { record { rows = 3 : nat64; table = \"person\" } }; schema = 47 : nat32 })" ;;
       start_export_by_controller | export_chunk_by_controller | finish_export_by_controller)
         # FAKE_EXPORT_FILE stands for the encrypted export: the first 64 bytes
         # are the header, the rest comes in two chunks. Blobs are printed the
         # way Candid text does (\hh escapes), FAKE_EXPORT_FAIL=<chunk> breaks one.
-        f="${FAKE_EXPORT_FILE:?}" size="$(wc -c <"$FAKE_EXPORT_FILE" | tr -d ' ')"
+        if [[ -z "${FAKE_EXPORT_FILE:-}" ]]; then
+          echo '(variant { Err = variant { Invalid = "the owner has not set the export key yet (Admin, Operations, Backups)" } })'
+          exit 0
+        fi
+        f="$FAKE_EXPORT_FILE" size="$(wc -c <"$FAKE_EXPORT_FILE" | tr -d ' ')"
         enc() { node -e 'const b=require("fs").readFileSync(0);let o="";for(const x of b){o+=(x>=32&&x<127&&x!==34&&x!==92)?String.fromCharCode(x):"\\"+x.toString(16).padStart(2,"0")}process.stdout.write(o)'; }
         half=$(( (size - 64 + 1) / 2 ))
         case "$m" in

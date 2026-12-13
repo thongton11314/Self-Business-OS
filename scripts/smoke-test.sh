@@ -17,7 +17,7 @@ for c in "${BACKEND_CANISTERS[@]}"; do
   grep -q "canister = \"$c\"" <<<"$out" || { echo "health check failed for $c" >&2; exit 1; }
 done
 
-if ! inv="$(icp canister call organization invariants '()' -e "$ENV" "$@" 2>&1)"; then
+if ! inv="$(icp canister call organization invariants '()' --query -e "$ENV" "$@" 2>&1)"; then
   # A release from before #42 (say, after a rollback) has no `invariants`.
   if grep -qiE "no (query |update )?method|method .*not found" <<<"$inv"; then
     echo "organization: no invariants in this release; skipped"
@@ -27,7 +27,9 @@ if ! inv="$(icp canister call organization invariants '()' -e "$ENV" "$@" 2>&1)"
   echo "invariants failed: $inv" >&2
   exit 1
 fi
-books_balance <<<"$inv" || { echo "the books do not balance after the deploy" >&2; exit 1; }
+# --query: icp-cli sends an update otherwise, which the canister refuses while
+# frozen, and the deploy smoke-tests before lifting the freeze (#247).
+books_balance <<<"$inv" || { echo "the books do not balance after the deploy: $inv" >&2; exit 1; }
 echo "organization: books balance"
 if [[ -n "$BEFORE" && -s "$BEFORE" ]]; then
   lost="$(table_rows <<<"$inv" | lost_rows "$BEFORE")"
