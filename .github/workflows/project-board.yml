@@ -40,6 +40,14 @@ concurrency:
 jobs:
   board:
     name: Board
+    # Skip events the script below returns early on, so they don't start a runner
+    # (#139): labels other than needs-owner/blocked, PR edits that don't change the
+    # body, and reviews that neither approve nor request changes (e.g. Copilot comments).
+    if: >-
+      !((github.event_name == 'issues' && (github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
+         github.event.label.name != 'needs-owner' && github.event.label.name != 'blocked') ||
+        (github.event_name == 'pull_request_target' && github.event.action == 'edited' && !github.event.changes.body) ||
+        (github.event_name == 'pull_request_review' && github.event.review.state != 'approved' && github.event.review.state != 'changes_requested'))
     runs-on: ubuntu-24.04
     steps:
       - name: Check for the token

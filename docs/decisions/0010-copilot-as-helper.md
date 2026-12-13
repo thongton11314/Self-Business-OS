@@ -1,6 +1,6 @@
 # 0010. GitHub Copilot helps; Claude stays primary
 
-- Status: Accepted
+- Status: Accepted (point 1, automatic review, removed by [0023](0023-no-automatic-copilot-review.md))
 - Approved: 2026-12-12 by the owner, in the project chat ("Sure, ensure that it work well with your, your decision is still primary"), for issue #18
 
 ## Decision

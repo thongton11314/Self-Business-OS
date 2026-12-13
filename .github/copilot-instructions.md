@@ -1,6 +1,6 @@
 # Instructions for GitHub Copilot
 
-Business OS is an ICP + Rust back-office app (Rust canisters under `canisters/`, frontend under `frontend/`). Claude is the primary developer here; you help with code review and small tasks it hands you. Read `CLAUDE.md` for the full rules. The essentials:
+Business OS is an ICP + Rust back-office app (Rust canisters under `canisters/`, frontend under `frontend/`). Claude is the primary developer here; you help with small tasks it hands you, and with code review when someone requests one on a PR (automatic review is off, decision 0023). Read `CLAUDE.md` for the full rules. The essentials:
 
 ## When reviewing a PR
 

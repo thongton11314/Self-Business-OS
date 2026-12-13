@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-12. Update this file in the same PR whenever something here changes. Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
+Last updated: 2026-12-13. Update this file in the same PR whenever something here changes. Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
 
 ## Phase
 
@@ -49,6 +49,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Books screens: chart of accounts (add, rename, archive), journal entry with keyboard shortcuts and a live balance check, journals with approve, send back and reverse, trial balance, general ledger with keyset paging, Periods with the close checklist and reopen, opening balances from a trial balance file | #96 |
 | 2026-12-12 | Statements: P&L (accrual or cash basis), balance sheet and cash flow by location, company or the whole organization, from running balances, with drill-down to ledger lines; location managers see only their location; Reports screen | #97; [reports-notes.md](design/reports-notes.md) |
 | 2026-12-12 | Business-client invoices: clients with billing method, terms and delivery; drafts, send with the next number and a books entry; private link the client opens without an account (only its hash kept); partial payments; credits over $500 go to the owner; aging and overdue reminders; print or save as PDF. Hourly invoices from approved, unbilled time, marked billed so it can't be invoiced twice | #86; [invoices-notes.md](design/invoices-notes.md) |
+| 2026-12-13 | CI minutes cut without weakening checks: build image cached, docs-only changes skip Rust, Benchmarks and Reproducible build, board and triage bots skip no-op events; usage measured. Owner removed automatic Copilot review and the Codespaces prebuild | #139, [0023](decisions/0023-no-automatic-copilot-review.md); [testing.md](testing.md#ci-minutes) |
 
 ## In progress
 
