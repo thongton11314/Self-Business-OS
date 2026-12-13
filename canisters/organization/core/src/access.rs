@@ -174,6 +174,18 @@ pub mod cap {
         kind: Operate,
     };
 
+    /// See time entries and who is clocked in (#81): managers at their location,
+    /// HR at their company.
+    pub const TIME_READ: Cap = Cap {
+        key: "time.read",
+        kind: Browse,
+    };
+    /// Fix someone's clock times (a forgotten clock-out): location managers.
+    pub const TIME_MANAGE: Cap = Cap {
+        key: "time.manage",
+        kind: Manage,
+    };
+
     pub const ALL: &[Cap] = &[
         ORG_READ,
         ORG_TAX_ID_READ,
@@ -204,6 +216,8 @@ pub mod cap {
         CUSTOMERS_READ,
         CUSTOMERS_CONTACT,
         CUSTOMERS_MANAGE,
+        TIME_READ,
+        TIME_MANAGE,
     ];
 }
 
@@ -314,6 +328,7 @@ impl Role {
                 PEOPLE_READ,
                 PEOPLE_PERSONAL_READ,
                 PEOPLE_MANAGE,
+                TIME_READ,
             ],
             Role::LocationManager => &[
                 ORG_READ,
@@ -325,6 +340,8 @@ impl Role {
                 CUSTOMERS_READ,
                 CUSTOMERS_CONTACT,
                 CUSTOMERS_MANAGE,
+                TIME_READ,
+                TIME_MANAGE,
             ],
             Role::Staff => &[ORG_READ, SELF_SERVICE, CUSTOMERS_READ],
             Role::Cpa => &[
