@@ -6,12 +6,14 @@
 //! the location (one of their current job places) and a receipt from the files
 //! canister. They keep a draft, then submit it. A receipt is required over $75.
 //! Only the claimant and reviewers (`claims.review` at the location or its
-//! company) see a claim; a reviewer sends it back with a note, and approval
-//! within limits comes with #85. The same receipt on two claims is flagged.
+//! company) see a claim; a reviewer sends it back with a note or approves it
+//! (#85). An approval within the reviewer's expense limit is final and creates
+//! the reimbursement bill; above it, the approval is kept and the claim waits
+//! for someone with a higher limit. The same receipt on two claims is flagged.
 //! Amounts are US dollars only.
 
 use crate::access::{self, cap};
-use crate::{audit, files, ledger, people, CoreError, CoreResult, Ctx};
+use crate::{audit, bills, files, ledger, people, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 
 /// A receipt is required above this ($75).
@@ -91,6 +93,21 @@ pub struct Claim {
     /// Another open claim uses the same receipt.
     pub duplicate_receipt_of: Option<i64>,
     pub mine: bool,
+    /// The claimant's principal.
+    pub owner: String,
+    /// Approvals so far, oldest first.
+    pub approvals: Vec<Approval>,
+    /// The reimbursement bill, once approved.
+    pub bill_id: Option<i64>,
+}
+
+/// One reviewer's approval of a claim.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Approval {
+    pub by: String,
+    /// Their limit then; None is no limit.
+    pub limit_cents: Option<i64>,
+    pub at_ns: u64,
 }
 
 /// An expense account a claim can go to.
@@ -103,7 +120,7 @@ pub struct Category {
 
 const SELECT: &str = "SELECT c.id, c.person_id, p.display_name, c.company_id, c.location_id,
         c.spent_on, c.vendor, c.amount_cents, c.account_id, a.name, c.client_id, c.note,
-        c.file_id, c.status, c.decision_note, c.owner_principal
+        c.file_id, c.status, c.decision_note, c.owner_principal, c.bill_id
      FROM claim c JOIN person p ON p.id = c.person_id JOIN account a ON a.id = c.account_id";
 
 fn row(conn: &Connection, ctx: &Ctx, r: &rusqlite::Row<'_>) -> rusqlite::Result<Claim> {
@@ -120,6 +137,20 @@ fn row(conn: &Connection, ctx: &Ctx, r: &rusqlite::Row<'_>) -> rusqlite::Result<
             .optional()?,
         None => None,
     };
+    let mut stmt = conn.prepare_cached(
+        "SELECT approver, limit_cents, at_ns FROM claim_approval WHERE claim_id = ?1
+         ORDER BY at_ns, approver",
+    )?;
+    let approvals = stmt
+        .query_map([id], |r| {
+            Ok(Approval {
+                by: r.get(0)?,
+                limit_cents: r.get(1)?,
+                at_ns: r.get::<_, i64>(2)? as u64,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let owner: String = r.get(15)?;
     Ok(Claim {
         id,
         person_id: r.get(1)?,
@@ -137,7 +168,10 @@ fn row(conn: &Connection, ctx: &Ctx, r: &rusqlite::Row<'_>) -> rusqlite::Result<
         status: Status::from_key(&r.get::<_, String>(13)?),
         decision_note: r.get(14)?,
         duplicate_receipt_of: duplicate,
-        mine: r.get::<_, String>(15)? == ctx.actor,
+        mine: owner == ctx.actor,
+        owner,
+        approvals,
+        bill_id: r.get(16)?,
     })
 }
 
@@ -151,7 +185,7 @@ fn load(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Claim> {
 
 fn digest(c: &Claim) -> String {
     format!(
-        "{}|{}|{}|{}|{}|{}|{:?}|{:?}|{}|{:?}",
+        "{}|{}|{}|{}|{}|{}|{:?}|{:?}|{}|{:?}|{}|{:?}",
         c.location_id,
         c.spent_on,
         c.vendor,
@@ -161,7 +195,9 @@ fn digest(c: &Claim) -> String {
         c.client_id,
         c.file_id,
         c.person_id,
-        c.decision_note
+        c.decision_note,
+        c.approvals.len(),
+        c.bill_id
     )
 }
 
@@ -389,6 +425,7 @@ pub fn submit(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Claim> {
             "a receipt is required for claims over $75".into(),
         ));
     }
+    conn.execute("DELETE FROM claim_approval WHERE claim_id = ?1", [id])?;
     conn.execute(
         "UPDATE claim SET status = 'submitted', submitted_at_ns = ?1, updated_at_ns = ?1,
              decided_by = NULL, decided_at_ns = NULL
@@ -444,13 +481,17 @@ pub fn mine(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Claim>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Submitted claims the caller reviews, oldest first. Never their own.
+/// Submitted claims the caller reviews, oldest first. Never their own, nor
+/// ones they already approved that wait for a higher limit.
 pub fn to_review(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Claim>> {
     if ctx.actor == access::ANONYMOUS {
         return Err(CoreError::Denied("needs a signed-in user".into()));
     }
     let mut stmt = conn.prepare_cached(&format!(
-        "{SELECT} WHERE c.status = 'submitted' AND c.owner_principal != ?1 ORDER BY c.id"
+        "{SELECT} WHERE c.status = 'submitted' AND c.owner_principal != ?1
+             AND NOT EXISTS (SELECT 1 FROM claim_approval x
+                             WHERE x.claim_id = c.id AND x.approver = ?1)
+         ORDER BY c.id"
     ))?;
     let all = stmt
         .query_map([&ctx.actor], |r| row(conn, ctx, r))?
@@ -487,6 +528,87 @@ pub fn send_back(conn: &Connection, ctx: &Ctx, id: i64, note: &str) -> CoreResul
     )?;
     let after = load(conn, ctx, id)?;
     event(conn, ctx, "claim.send_back", Some(&before), &after)
+}
+
+/// A reviewer approves a submitted claim. Never their own, and once each.
+/// Within their expense limit (read now) the claim is approved and its
+/// reimbursement bill is created and posted; above it, the approval is kept
+/// and the claim waits for someone with a higher limit.
+pub fn approve(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Claim> {
+    let before = load(conn, ctx, id)?;
+    if !may_review(conn, ctx, before.location_id, before.company_id) {
+        access::authorize(conn, ctx, cap::CLAIMS_REVIEW, before.location_id)?;
+    }
+    if before.mine {
+        return Err(CoreError::Denied(
+            "your own claim is approved by someone else".into(),
+        ));
+    }
+    if before.status != Status::Submitted {
+        return Err(CoreError::Invalid(
+            "that claim is not waiting for review".into(),
+        ));
+    }
+    if before.approvals.iter().any(|a| a.by == ctx.actor) {
+        return Err(CoreError::Invalid(
+            "you already approved it; it waits for a higher limit".into(),
+        ));
+    }
+    let limit = bills::limit_through(
+        conn,
+        ctx,
+        cap::CLAIMS_REVIEW,
+        before.company_id,
+        before.location_id,
+    )?;
+    conn.execute(
+        "INSERT INTO claim_approval (claim_id, approver, limit_cents, at_ns) VALUES (?1, ?2, ?3, ?4)",
+        rusqlite::params![id, &ctx.actor, limit, ctx.now_ns as i64],
+    )?;
+    let within = limit.is_none_or(|l| before.amount_cents <= l);
+    if within {
+        conn.execute(
+            "UPDATE claim SET status = 'approved', decided_by = ?1, decided_at_ns = ?2,
+                 updated_at_ns = ?2, decision_note = NULL
+             WHERE id = ?3",
+            rusqlite::params![&ctx.actor, ctx.now_ns as i64, id],
+        )?;
+        let approved = load(conn, ctx, id)?;
+        let bill = bills::reimburse_claim(conn, ctx, &approved)?;
+        conn.execute("UPDATE claim SET bill_id = ?1 WHERE id = ?2", (bill, id))?;
+    } else {
+        conn.execute(
+            "UPDATE claim SET updated_at_ns = ?1 WHERE id = ?2",
+            rusqlite::params![ctx.now_ns as i64, id],
+        )?;
+    }
+    let after = load(conn, ctx, id)?;
+    let action = if within {
+        "claim.approve"
+    } else {
+        "claim.approve_step"
+    };
+    event(conn, ctx, action, Some(&before), &after)?;
+    Ok(after)
+}
+
+/// Its reimbursement bill was paid in full.
+pub(crate) fn mark_reimbursed(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
+    let before = load(conn, ctx, id)?;
+    if before.status != Status::Approved {
+        return Ok(());
+    }
+    conn.execute(
+        "UPDATE claim SET status = 'reimbursed', updated_at_ns = ?1 WHERE id = ?2",
+        rusqlite::params![ctx.now_ns as i64, id],
+    )?;
+    event(
+        conn,
+        ctx,
+        "claim.reimburse",
+        Some(&before),
+        &load(conn, ctx, id)?,
+    )
 }
 
 #[cfg(test)]
@@ -774,5 +896,120 @@ mod tests {
         assert!(delete_draft(&s.conn, &at(BAO), d).is_err());
         delete_draft(&s.conn, &at(ANN), d).unwrap();
         assert!(mine(&s.conn, &at(ANN)).unwrap().is_empty());
+    }
+
+    fn posted(s: &Sample, code: &str) -> i64 {
+        s.conn
+            .query_row(
+                "SELECT coalesce(sum(l.debit_cents - l.credit_cents), 0) FROM journal_line l
+                 JOIN journal j ON j.id = l.journal_id JOIN account a ON a.id = l.account_id
+                 WHERE a.code = ?1 AND a.legal_entity_id = ?2 AND l.unit_id = ?3
+                   AND j.status = 'posted'",
+                (code, s.company_a, s.location_1),
+                |r| r.get(0),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn a_700_claim_goes_from_the_manager_to_the_accountant_then_becomes_a_bill() {
+        let (s, meals) = setup();
+        let f = receipt(&s, ANN, 3);
+        let id = save(&s.conn, &at(ANN), &claim(&s, meals, 70_000, Some(f))).unwrap();
+        submit(&s.conn, &at(ANN), id).unwrap();
+        // Never your own, nor a stranger's.
+        assert!(matches!(
+            approve(&s.conn, &at(ANN), id),
+            Err(CoreError::Denied(_))
+        ));
+        assert!(matches!(
+            approve(&s.conn, &at(BAO), id),
+            Err(CoreError::Denied(_))
+        ));
+        // Over the manager's $500: kept, and it moves on.
+        let c = approve(&s.conn, &at(MAI), id).unwrap();
+        assert_eq!(
+            (c.status, c.approvals.len(), c.bill_id),
+            (Status::Submitted, 1, None)
+        );
+        assert_eq!(c.approvals[0].limit_cents, Some(50_000));
+        assert!(to_review(&s.conn, &at(MAI)).unwrap().is_empty());
+        assert!(matches!(
+            approve(&s.conn, &at(MAI), id),
+            Err(CoreError::Invalid(_))
+        ));
+        assert_eq!(to_review(&s.conn, &at(ACCOUNTANT)).unwrap().len(), 1);
+        // The accountant's $2,500 covers it: approved, and the bill is posted.
+        let c = approve(&s.conn, &at(ACCOUNTANT), id).unwrap();
+        assert_eq!(c.status, Status::Approved);
+        let bill = bills::get(&s.conn, &at(ACCOUNTANT), c.bill_id.unwrap()).unwrap();
+        assert_eq!(bill.status, bills::Status::Posted);
+        assert_eq!(
+            (bill.total_cents, bill.unit_id, bill.claim_id),
+            (70_000, s.location_1, Some(id))
+        );
+        assert_eq!(bill.created_by, ANN);
+        assert_eq!(bill.approved_by.as_deref(), Some(ACCOUNTANT));
+        assert_eq!(bill.file_id, Some(f));
+        assert_eq!(posted(&s, bills::REIMBURSABLE), -70_000);
+        assert_eq!(posted(&s, bills::PAYABLE), 0);
+        // The person is a hidden vendor, not in the vendor picker.
+        assert!(bills::vendors(&s.conn, &at(ACCOUNTANT), s.company_a)
+            .unwrap()
+            .iter()
+            .all(|v| v.name != "Ann"));
+        // Paid in full: reimbursed.
+        let cash: i64 = s
+            .conn
+            .query_row(
+                "SELECT id FROM account WHERE legal_entity_id = ?1 AND code = '1000'",
+                [s.company_a],
+                |r| r.get(0),
+            )
+            .unwrap();
+        bills::record_payment(
+            &s.conn,
+            &at(ACCOUNTANT),
+            bill.id,
+            "2026-12-11",
+            70_000,
+            cash,
+        )
+        .unwrap();
+        assert_eq!(
+            get(&s.conn, &at(ANN), id).unwrap().status,
+            Status::Reimbursed
+        );
+        assert_eq!(posted(&s, bills::REIMBURSABLE), 0);
+    }
+
+    #[test]
+    fn within_the_limit_one_approval_is_final_and_the_current_limit_applies() {
+        let (s, meals) = setup();
+        let id = save(&s.conn, &at(ANN), &claim(&s, meals, 3_000, None)).unwrap();
+        submit(&s.conn, &at(ANN), id).unwrap();
+        let c = approve(&s.conn, &at(MAI), id).unwrap();
+        assert_eq!(c.status, Status::Approved);
+        assert!(c.bill_id.is_some());
+        // The owner lowers managers to $20; a $30 claim now waits.
+        crate::limits::set(
+            &s.conn,
+            &at(OWNER),
+            s.company_a,
+            crate::limits::LimitKind::Expense,
+            Role::LocationManager,
+            Some(2_000),
+        )
+        .unwrap();
+        let next = save(&s.conn, &at(BAO), &claim(&s, meals, 3_000, None)).unwrap();
+        submit(&s.conn, &at(BAO), next).unwrap();
+        assert_eq!(
+            approve(&s.conn, &at(MAI), next).unwrap().status,
+            Status::Submitted
+        );
+        // Sent back and submitted again, earlier approvals are cleared.
+        send_back(&s.conn, &at(ACCOUNTANT), next, "Add the client").unwrap();
+        submit(&s.conn, &at(BAO), next).unwrap();
+        assert!(get(&s.conn, &at(BAO), next).unwrap().approvals.is_empty());
     }
 }

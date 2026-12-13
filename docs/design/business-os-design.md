@@ -1,5 +1,5 @@
 <!--
-Snapshot of the living design doc, exported 2026-12-12 (doc revision 135).
+Snapshot of the living design doc, exported 2026-12-13 (doc revision 136).
 Live doc: https://claude.ai/artifact/RZhUdcj9AdoHucz92G2pNa
 Mockups:  https://claude.ai/artifact/1GyHynMzV7Bmc2aFsHgZTd
 The three diagrams in the live doc are not included here. The live doc wins if
@@ -62,6 +62,13 @@ The browser talks to the canisters directly with the user's signed session. Bank
 
 TypeScript bindings are generated from each canister's Candid file, so a changed method breaks the web build instead of a user's screen. ICP limits shape three rules: uploads and exports move in chunks under the 2 MiB message cap; reports read precomputed balances so a query stays under 5 billion instructions; long jobs such as a bank sync run in timer steps under the 40 billion instruction cap per update.
 
+Performance rules every feature follows (pre-production review S3 to S5):
+
+- **Verified amounts:** amounts on approval cards and payroll are fetched by an update call when the card opens, about 1 to 2 seconds. That gives a consensus-backed answer for decision 0003 #13 without building a certification tree over SQLite.
+- **Balances and rollups:** running balances are keyed by company, location, account and period. Business-line and program totals live in separate sparse rollups, and dashboards read a daily metrics table. Reports read only these, never journals.
+- **Lists and replies:** lists page by keyset (the last id seen), never by offset, on composite indexes. Every reply stays under the 2 MiB message cap.
+- **Memory:** the SQLite page cache is bounded (64 MiB), far under the 3 GiB production heap, so a large database never traps on memory.
+
 ### Modules
 
 Inside the organization canister the code is split into Rust modules: access, organization, ledger, treasury, revenue and expenses, planning, reporting, governance and audit. Each module owns its own SQLite tables and exposes a small Rust interface to the others; no module writes another module's tables. Business rules live in plain Rust with no ICP code, so they are unit-tested on a laptop in milliseconds.
@@ -99,6 +106,7 @@ Users sign in with Google, Apple, Microsoft or a passkey; nobody has to create o
 
 - **Linking a person to their company:** an admin invites someone by email or QR code. The invite holds a one-time code; the first sign-in redeems it and binds that login to the employee profile and its grants. The app never relies on the sign-in provider sharing an email address.
 - **Session:** Internet Identity gives the browser a signed, time-limited delegation (8 hours by default). Every canister call carries it, and the canister checks the caller against its grants.
+- **Session length is enforced in the browser:** the sign-in expiry is set when the browser asks Internet Identity for the delegation. The canister sees only the caller, not when that sign-in expires, so decision 0003 #8 is a browser-side limit, and a stolen session lasts up to its length. Short lengths for Admin, HR and Owner (1 hour by default) keep that window small (review S14).
 - **Staff on shared devices:** a location manager can issue a short-lived passkey enrollment code instead of a username and password.
 
 [Why Internet Identity 2.0](https://identitysupport.dfinity.org/hc/articles/39593373981588)
