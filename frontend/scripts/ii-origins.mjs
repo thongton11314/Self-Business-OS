@@ -1,0 +1,72 @@
+// Writes this install's Internet Identity alternative origins file (#252, #37)
+// into the build, for the environment icp-cli builds (ICP_CLI_ENVIRONMENT).
+//
+// The app signs everyone in under its own frontend canister's icp0.io address
+// (derivationOrigin, src/config.ts). Internet Identity lets another address use
+// that only if the icp0.io address lists it here. Each install lists only its
+// own: the canister's ic0.app address and the custom domains in
+// frontend/domains/<env>.txt (one host per line). Never another install's, or
+// whoever controls that install could sign people in as users of this one.
+// A build with no canister mapping (local, CI, the release build) lists none.
+//
+// Usage: node frontend/scripts/ii-origins.mjs [distDir]
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** Internet Identity reads at most 10 alternative origins. */
+export const MAX_ORIGINS = 10;
+
+const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const CANISTER_ID = /^[a-z0-9]{5}(-[a-z0-9]{5}){3}-[a-z0-9]{3}$/;
+
+/** Custom domains from a domains file: one host per line, # comments. */
+export function parseDomains(text) {
+  const hosts = text
+    .split("\n")
+    .map((l) => l.replace(/#.*/, "").trim().toLowerCase())
+    .filter(Boolean);
+  for (const h of hosts) {
+    if (!HOST.test(h)) throw new Error(`"${h}" is not a bare host name (like books.example.com)`);
+  }
+  return [...new Set(hosts)];
+}
+
+/** The alternative origins for a frontend canister and its custom domains. */
+export function originsFor(frontendId, domains) {
+  if (!frontendId) return [];
+  if (!CANISTER_ID.test(frontendId)) throw new Error(`"${frontendId}" is not a canister id`);
+  const list = [`https://${frontendId}.ic0.app`, ...domains.map((d) => `https://${d}`)];
+  if (list.length > MAX_ORIGINS) {
+    throw new Error(`Internet Identity reads ${MAX_ORIGINS} origins at most; this install has ${list.length}`);
+  }
+  return list;
+}
+
+/** Reads the environment's mapping and domains and writes the files into dist. */
+export function writeFiles(root, env, dist) {
+  const mapping = join(root, ".icp/data/mappings", `${env}.ids.json`);
+  const frontendId = existsSync(mapping) ? JSON.parse(readFileSync(mapping, "utf8")).frontend : undefined;
+  const domainsFile = join(root, "frontend/domains", `${env}.txt`);
+  const domains = existsSync(domainsFile) ? parseDomains(readFileSync(domainsFile, "utf8")) : [];
+  if (domains.length > 0 && !frontendId) throw new Error(`${env} has custom domains but no frontend canister yet`);
+  const origins = originsFor(frontendId, domains);
+  const dir = join(dist, ".well-known");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "ii-alternative-origins"), JSON.stringify({ alternativeOrigins: origins }) + "\n");
+  if (domains.length > 0) writeFileSync(join(dir, "ic-domains"), domains.join("\n") + "\n");
+  return origins;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+  const env = process.env.ICP_CLI_ENVIRONMENT || "local";
+  const dist = process.argv[2] ?? join(root, "frontend/dist");
+  try {
+    const origins = writeFiles(root, env, dist);
+    console.log(`ii-alternative-origins for ${env}: ${origins.length ? origins.join(", ") : "none"}`);
+  } catch (e) {
+    console.error(`ii-origins: ${e.message}`);
+    process.exit(1);
+  }
+}

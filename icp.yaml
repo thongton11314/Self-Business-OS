@@ -50,6 +50,8 @@ canisters:
         build:
           - npm ci --prefix frontend
           - npm run build --prefix frontend
+          # This install's sign-in origins only (#252): from its own mapping.
+          - node frontend/scripts/ii-origins.mjs
 
 environments:
   # Test copy. Auto-deployed by GitHub Actions on every merge to main.
