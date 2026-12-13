@@ -24,6 +24,10 @@ use rusqlite::{Connection, OptionalExtension};
 pub const CONTEXT: &[u8] = b"business-os/people-sensitive/v1";
 /// Ciphertext size limit for one copy: the fields fit in well under 1 KiB.
 pub const MAX_CIPHERTEXT: usize = 4096;
+/// Keys one person may have released in an hour (#200): each costs a vetKD
+/// call, and the browser keeps the keys it has for the session.
+pub const MAX_KEYS_PER_HOUR: i64 = 10;
+const HOUR_NS: u64 = 3_600 * 1_000_000_000;
 
 pub fn hr_identity(company_id: i64, version: u32) -> Vec<u8> {
     format!("hr:{company_id}:v{version}").into_bytes()
@@ -98,6 +102,17 @@ fn my_person(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<i64>> {
 /// Checks the caller may have a key and returns what to derive. Audited, so
 /// every key release is on record; refusals are audited by the canister.
 pub fn key(conn: &Connection, ctx: &Ctx, want: KeyFor) -> CoreResult<KeyGrant> {
+    let recent: i64 = conn.query_row(
+        "SELECT count(*) FROM audit_event WHERE actor = ?1 AND at_ns > ?2
+             AND action = 'people.sensitive_key' AND outcome = 'ok'",
+        rusqlite::params![&ctx.actor, ctx.now_ns.saturating_sub(HOUR_NS) as i64],
+        |r| r.get(0),
+    )?;
+    if recent >= MAX_KEYS_PER_HOUR {
+        return Err(CoreError::Invalid(
+            "too many private-detail key requests this hour; try again later".into(),
+        ));
+    }
     match want {
         KeyFor::Company(company, v) => {
             if !is_company(conn, company)? {
@@ -471,5 +486,25 @@ mod tests {
         )
         .is_err());
         assert!(save(&s.conn, &ctx(HR), ann, s.company_a, 1, b"", b"own").is_err());
+    }
+
+    #[test]
+    fn the_eleventh_key_in_an_hour_is_refused() {
+        let s = sample();
+        let at = |ns: u64| Ctx {
+            actor: HR.into(),
+            now_ns: ns,
+        };
+        let want = KeyFor::Company(s.company_a, None);
+        let start = crate::fixture::NOW;
+        for i in 0..MAX_KEYS_PER_HOUR as u64 {
+            key(&s.conn, &at(start + i), want).unwrap();
+        }
+        assert!(matches!(
+            key(&s.conn, &at(start + 20), want),
+            Err(CoreError::Invalid(_))
+        ));
+        // An hour after the first, there is room again.
+        key(&s.conn, &at(start + HOUR_NS), want).unwrap();
     }
 }

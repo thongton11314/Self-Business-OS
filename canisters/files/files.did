@@ -25,7 +25,7 @@ type UploadStart = record {
   chunks : nat32;
   file_id : nat64;
 };
-service : {
+service : () -> {
   // Starts (or resumes) an upload with a ticket from the organization canister.
   begin_upload : (blob) -> (Result);
   // Checks the SHA-256 and tells the organization canister the file is stored.

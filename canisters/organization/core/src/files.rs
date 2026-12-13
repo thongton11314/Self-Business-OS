@@ -32,6 +32,12 @@ pub const MAX_NAME_LEN: usize = 120;
 /// Upload tickets per person per hour (stops cycle drain).
 pub const MAX_UPLOADS_PER_HOUR: i64 = 60;
 const HOUR_NS: u64 = 3_600 * 1_000_000_000;
+/// Storage one person may fill, and the whole organization (#200). Stored files
+/// count, and uploads started in the last day; the files canister drops an
+/// upload left unfinished for a day.
+pub const PERSON_QUOTA_BYTES: i64 = 2 * 1024 * 1024 * 1024;
+pub const ORG_QUOTA_BYTES: i64 = 20 * 1024 * 1024 * 1024;
+pub const UNFINISHED_UPLOAD_NS: u64 = 24 * HOUR_NS;
 
 pub const IMAGE_TYPES: &[&str] = &["image/jpeg", "image/png", "image/webp"];
 pub const OTHER_TYPES: &[&str] = &["application/pdf"];
@@ -286,6 +292,25 @@ pub fn request_upload(
         }
         return issue(conn, ctx, &f, Purpose::Upload, random);
     }
+    let used = |who: Option<&str>| -> CoreResult<i64> {
+        Ok(conn.query_row(
+            "SELECT coalesce(sum(size), 0) FROM file
+             WHERE (?1 IS NULL OR owner_principal = ?1)
+               AND (status = 'stored' OR created_at_ns > ?2)",
+            rusqlite::params![who, ctx.now_ns.saturating_sub(UNFINISHED_UPLOAD_NS) as i64],
+            |r| r.get(0),
+        )?)
+    };
+    if used(Some(&ctx.actor))? + req.size as i64 > PERSON_QUOTA_BYTES {
+        return Err(CoreError::Invalid(
+            "you have reached the 2 GiB of file storage one person may use".into(),
+        ));
+    }
+    if used(None)? + req.size as i64 > ORG_QUOTA_BYTES {
+        return Err(CoreError::Invalid(
+            "the business has reached its 20 GiB of file storage; tell the owner".into(),
+        ));
+    }
     conn.execute(
         "INSERT INTO file (owner_principal, node_id, kind, name, mime, size, sha256, status,
              created_at_ns)
@@ -446,7 +471,7 @@ pub fn used_as_receipt(conn: &Connection, file_id: i64) -> CoreResult<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixture::{sample, ACCOUNTANT, MANAGER, STAFF, STRANGER};
+    use crate::fixture::{sample, ACCOUNTANT, MANAGER, OWNER, STAFF, STRANGER};
 
     const FILES: &str = "files-canister";
     const NOW: u64 = 1_797_000_000_000_000_000;
@@ -501,6 +526,44 @@ mod tests {
             ..pdf
         })
         .is_err());
+    }
+
+    #[test]
+    fn storage_is_capped_per_person_and_for_the_business() {
+        let s = sample();
+        let fill = |who: &str, size: i64, status: &str, at_ns: u64| {
+            s.conn
+                .execute(
+                    "INSERT INTO file (owner_principal, node_id, kind, name, mime, size, sha256,
+                         status, created_at_ns)
+                     VALUES (?1, ?2, 'receipt', 'x.pdf', 'application/pdf', ?3, zeroblob(32), ?4, ?5)",
+                    rusqlite::params![who, s.location_1, size, status, at_ns as i64],
+                )
+                .unwrap();
+        };
+        let ask = |who: &str, n: u64| {
+            request_upload(
+                &s.conn,
+                &at(who, NOW),
+                &photo(s.location_1, n),
+                [n as u8; 32],
+            )
+        };
+        fill(STAFF, PERSON_QUOTA_BYTES - 100_000, "stored", 0);
+        assert!(matches!(ask(STAFF, 200_000), Err(CoreError::Invalid(_))));
+        assert!(ask(STAFF, 50_000).is_ok());
+        // An upload abandoned more than a day ago no longer counts.
+        fill(
+            MANAGER,
+            PERSON_QUOTA_BYTES,
+            "pending",
+            NOW - UNFINISHED_UPLOAD_NS - 1,
+        );
+        ask(MANAGER, 200_000).unwrap();
+        for _ in 0..9 {
+            fill(OWNER, PERSON_QUOTA_BYTES, "stored", 0);
+        }
+        assert!(matches!(ask(MANAGER, 200_001), Err(CoreError::Invalid(_))));
     }
 
     #[test]
