@@ -59,7 +59,6 @@ pub fn heap_bytes() -> Option<u64> {
     }
 }
 
-
 // ---------------------------------------------------------------- types shared with the organization canister
 
 #[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

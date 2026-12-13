@@ -132,7 +132,6 @@ pub fn heap_bytes() -> Option<u64> {
     }
 }
 
-
 /// Current time in nanoseconds (0 in native unit tests).
 /// The owner froze changes (#73): timer jobs pause until it is lifted.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]

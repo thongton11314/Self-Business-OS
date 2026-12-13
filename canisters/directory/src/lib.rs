@@ -38,7 +38,6 @@ pub fn heap_bytes() -> Option<u64> {
     }
 }
 
-
 /// Liveness check used by the deploy pipeline's smoke test.
 #[ic_cdk::query]
 fn health() -> Health {
