@@ -21,9 +21,9 @@ Every canister lives on the **confidential (AMD SEV-SNP) subnet** `re2t4-faa75-v
 PR ──CI (Rust, Frontend, Security)──► merge to main ──► Deploy staging (automatic, $2/month cap)
                                                           │
              tag vX.Y.Z (or run "Release") ◄──────────────┘
-                     │
-                     ▼
-     Reproducible build + published GitHub release (Wasm + SHA-256)
+                     │   only if CI (with Reproducible build) passed on main
+                     ▼   and staging deployed that exact commit
+     Reproducible build, same hashes as staging + published GitHub release
                      │
          Owner reads the release notes and hashes  ◄── GitHub emails watchers
                      │
@@ -163,6 +163,7 @@ Once those files are on `main`, staging deploys automatically, at most once an h
 
 1. Make sure staging looks right.
 2. Start a release: Actions → **Release** → Run workflow → version `v0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). Claude may start releases when a feature is done.
+   The Release workflow first checks the commit (#43, `scripts/release-gate.sh`): CI must have passed on `main` with the **Reproducible build** job, and **Deploy staging** must have deployed that exact commit successfully in the last 30 days (a deploy the budget guard refused doesn't count). It then rebuilds and stops unless its Wasm hashes equal the ones staging runs. If staging hasn't run the commit yet (deploys are at most hourly), press **Deploy staging** → Run workflow, check it, then release. Docs-only commits skip Reproducible build, so release the newest commit where it ran. From the button, no tag is created when the check fails; for a pushed tag, delete it (`git push --delete origin v0.2.0`) and tag a commit that passed.
 3. When the Release workflow finishes, open the release on GitHub and read the notes and hashes. Nothing reaches production until you run the next step.
 4. On your computer:
    ```bash
