@@ -1,6 +1,7 @@
 // "Me": the signed-in person's own profile fields and settings (#76). They change
 // their preferred name, phone, legal name and emergency contact, and language,
 // theme and display time zone. Never their job, which HR keeps.
+import { MyPay } from "./PayStubs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
@@ -45,6 +46,11 @@ export function MeProfile() {
   return (
     <>
       <MeProfileScreen profile={q.data!} zones={zones.data ?? []} nodes={nodes.data ?? []} onSave={(u) => save.mutateAsync(u)} />
+      {me && (
+        <div className="mt-6 max-w-2xl">
+          <MyPay name={me.display_name} />
+        </div>
+      )}
       {me && api && (
         <div className="mt-6 max-w-2xl">
           <Sensitive api={api} personId={me.id} companies={(nodes.data ?? []).filter((n) => me.jobs.some((j) => j.company_id === n.id))} mine />

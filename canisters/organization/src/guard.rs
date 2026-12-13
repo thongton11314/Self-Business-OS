@@ -337,6 +337,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("import_payroll_register", Access::Guarded),
     ("payroll_register_import", Access::Guarded),
     ("post_payroll_register", Access::Guarded),
+    ("my_pay_stubs", Access::NewHire),
+    ("person_pay_stubs", Access::Guarded),
 ];
 
 /// Benchmark methods (the `bench` feature only; never in a release build).

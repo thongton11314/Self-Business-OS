@@ -543,3 +543,51 @@ impl From<reg::ImportView> for PayrollImportView {
         }
     }
 }
+
+// --- Pay stubs (#262) -------------------------------------------------------
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PayStubView {
+    pub import_id: u64,
+    pub company_id: u64,
+    pub company_name: String,
+    pub period_start: String,
+    pub period_end: String,
+    pub pay_date: String,
+    pub gross_cents: u64,
+    pub cash_tips_cents: u64,
+    pub paycheck_tips_cents: u64,
+    pub reimbursement_cents: u64,
+    pub employee_taxes_cents: u64,
+    pub deductions_cents: u64,
+    pub net_cents: u64,
+    /// Net pay by direct deposit.
+    pub deposit_cents: u64,
+    /// Net pay in cash.
+    pub cash_pay_cents: u64,
+    /// From a corrected register.
+    pub corrected: bool,
+}
+
+impl From<reg::PayStub> for PayStubView {
+    fn from(s: reg::PayStub) -> Self {
+        PayStubView {
+            import_id: u(s.import_id),
+            company_id: u(s.company_id),
+            company_name: s.company_name,
+            period_start: s.period_start,
+            period_end: s.period_end,
+            pay_date: s.pay_date,
+            gross_cents: u(s.gross_cents),
+            cash_tips_cents: u(s.cash_tips_cents),
+            paycheck_tips_cents: u(s.paycheck_tips_cents),
+            reimbursement_cents: u(s.reimbursement_cents),
+            employee_taxes_cents: u(s.employee_taxes_cents),
+            deductions_cents: u(s.deductions_cents),
+            net_cents: u(s.net_cents),
+            deposit_cents: u(s.deposit_cents),
+            cash_pay_cents: u(s.cash_pay_cents),
+            corrected: s.corrected,
+        }
+    }
+}

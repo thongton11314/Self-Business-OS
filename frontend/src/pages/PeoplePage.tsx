@@ -2,6 +2,7 @@
 // HR adds people and changes jobs per company; location managers see their own
 // location's team; admins see everyone. The canister decides what each person
 // sees, including personal fields, which never appear in the list.
+import { PersonPay } from "./PayStubs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HiringPanel, PersonHr } from "../people/Hiring";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -79,7 +80,12 @@ export function PeoplePage() {
         actions={actions}
         hiring={<HiringPanel nodes={nodes.data ?? []} titles={(catalogs.data?.job_titles ?? []).filter((t) => !t.archived)} />}
         personExtra={(p) => <PersonHr person={p} />}
-        privateDetails={(p) => <PersonSensitive person={p} nodes={nodes.data ?? []} />}
+        privateDetails={(p) => (
+          <>
+            <PersonSensitive person={p} nodes={nodes.data ?? []} />
+            <PersonPay person={p} nodes={nodes.data ?? []} />
+          </>
+        )}
       />
       {api && (
         <div className="mt-6 space-y-2">

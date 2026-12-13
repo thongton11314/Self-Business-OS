@@ -238,6 +238,8 @@ export type Api = Pick<
   | "import_payroll_register"
   | "payroll_register_import"
   | "post_payroll_register"
+  | "my_pay_stubs"
+  | "person_pay_stubs"
   | "report_scopes"
   | "statement"
   | "list_clients"

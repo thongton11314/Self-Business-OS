@@ -3423,6 +3423,30 @@ fn post_payroll_register(req: PostPayrollRegisterRequest) -> ApiResult<u64> {
     Ok(out as u64)
 }
 
+/// The caller's own pay stubs, newest first (#262).
+#[ic_cdk::query]
+fn my_pay_stubs() -> ApiResult<Vec<PayStubView>> {
+    guard::query("my_pay_stubs", |c, ctx| {
+        Ok(bos_core::payroll_register::my_stubs(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// A person's pay stubs at a company (#262). The owner and HR managers; an
+/// update so each view of someone else's pay is recorded.
+#[ic_cdk::update]
+fn person_pay_stubs(company_id: u64, person_id: u64) -> ApiResult<Vec<PayStubView>> {
+    let (cid, pid) = (id(company_id)?, id(person_id)?);
+    guard::update("person_pay_stubs", Some(cid), |c, ctx| {
+        Ok(bos_core::payroll_register::person_stubs(c, ctx, cid, pid)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
 /// Deletes a customer on request: name and contact wiped, visits kept.
 #[ic_cdk::update]
 fn erase_customer(customer_id: u64) -> ApiResult<()> {
