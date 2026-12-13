@@ -91,7 +91,11 @@ pub fn set_recipient(conn: &Connection, ctx: &Ctx, text: &str) -> CoreResult<()>
     }
     age::parse_recipient(text)?;
     let first = recipient(conn)?.is_none();
-    let from = if first { ctx.now_ns } else { ctx.now_ns + KEY_WAIT_NS };
+    let from = if first {
+        ctx.now_ns
+    } else {
+        ctx.now_ns + KEY_WAIT_NS
+    };
     conn.execute(
         "INSERT INTO export_key (id, recipient, by_principal, at_ns, active_from_ns)
          VALUES (1, ?1, ?2, ?3, ?4)
@@ -185,7 +189,10 @@ pub fn check_start(conn: &Connection, ctx: &Ctx) -> CoreResult<[u8; 32]> {
 /// (#194). Keys are write-only (0003 #15): after a restore the owner pastes
 /// them again.
 pub fn scrub(conn: &Connection, schema: &str) -> CoreResult<()> {
-    if !schema.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+    if !schema
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
         return Err(CoreError::Invalid("schema name".into()));
     }
     conn.execute_batch(&format!(
@@ -353,7 +360,10 @@ mod tests {
     fn a_changed_key_waits_24_hours() {
         let s = sample();
         set_recipient(&s.conn, &ctx(OWNER), KEY).unwrap();
-        assert!(check_start(&s.conn, &ctx(ADMIN)).is_ok(), "the first key starts at once");
+        assert!(
+            check_start(&s.conn, &ctx(ADMIN)).is_ok(),
+            "the first key starts at once"
+        );
         set_recipient(&s.conn, &ctx(OWNER), KEY).unwrap();
         assert!(matches!(
             check_start(&s.conn, &ctx(ADMIN)),

@@ -170,7 +170,8 @@ pub fn take_snapshot() -> Result<u64, String> {
     with_conn(|c| c.execute("VACUUM INTO ?1", [&p]).map_err(|e| e.to_string()))?;
     // Service keys never leave in an export (#194).
     with_conn(|c| {
-        c.execute("ATTACH ?1 AS snap", [&p]).map_err(|e| e.to_string())?;
+        c.execute("ATTACH ?1 AS snap", [&p])
+            .map_err(|e| e.to_string())?;
         let scrubbed = bos_core::backup::scrub(c, "snap").map_err(|e| e.to_string());
         let detached = c.execute_batch("DETACH snap").map_err(|e| e.to_string());
         scrubbed.and(detached)
