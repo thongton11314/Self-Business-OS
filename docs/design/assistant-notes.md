@@ -30,11 +30,11 @@ Decision [0015](../decisions/0015-ai-assistant.md), mockup boards 22 and 23. Cod
 | Questions per person per day | 30 | Owner |
 | Monthly spend cap | **$0: paused until the owner sets one** (decision 0015 estimates $20 to $60 a month) | Owner only |
 
-When the cap or a limit is reached, asking returns a plain message ("Ask is paused: this month's spend limit is reached") and no call is made. The check uses the spend so far plus a reserve for one more question, so a question in progress can go a little over, never by more than one question.
+When the cap or a limit is reached, asking returns a plain message ("Ask is paused: this month's spend limit is reached") and no call is made. Starting a question checks the spend so far plus a $0.25 reserve. Then, before each model call, the canister holds that call's worst case (every byte of the request counted as an input token, plus the full 4,000 output tokens; a receipt counts its text plus 50,000 tokens for the file) and checks spend so far, plus what other calls under way hold, plus this hold, against the cap. A call that would pass it stops the answer with a plain message. When the call returns, its real cost is recorded and the hold is released. So many questions at once can't go over the cap (#201). Each person has at most 2 questions being answered at once. A hold left by a call that failed badly stops counting after 15 minutes.
 
 ## Redaction
 
-Before anything leaves the canister, these are replaced with placeholders: email addresses, phone numbers, US SSNs and ITINs, card and bank numbers (runs of 8 or more digits), and the names of people in Business OS (display and legal names) and of customers. Amounts, dates, account names and place names stay (they are what the answers are about). Tool results are built from typed rows, so personal fields are redacted by field, not only by pattern. Tests check that no protected value reaches a request body.
+Before anything leaves the canister, these are replaced with placeholders: email addresses, phone numbers, US SSNs and ITINs, card and bank numbers (runs of 8 or more digits), and the names the asker may read: display names of people in their directory, legal names where they read personal details, and customers they may read (#201). A name the asker can't see goes as typed, so a placeholder never shows that someone is in the business. Tool results redact their own name fields as before. Amounts, dates, account names and place names stay (they are what the answers are about). Tool results are built from typed rows, so personal fields are redacted by field, not only by pattern. Tests check that no protected value reaches a request body.
 
 ## Prompt injection
 

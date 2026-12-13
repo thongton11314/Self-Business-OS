@@ -29,7 +29,7 @@ PR ──CI (Rust, Frontend, Security)──► merge to main ──► Deploy s
                      │
                      ▼
    Owner runs scripts/deploy-production.sh vX.Y.Z on their own computer
-   (rebuilds, compares hashes, snapshots, upgrades, smoke-tests)
+   (rebuilds, compares hashes, freezes, snapshots, upgrades, verifies, smoke-tests, unfreezes)
 ```
 
 ### Notifications (email)
@@ -169,15 +169,31 @@ Once those files are on `main`, staging deploys automatically, at most once an h
    git checkout main && git pull
    scripts/deploy-production.sh v0.2.0 owner
    ```
-   The script checks that the release is published, rebuilds it in the pinned Docker image, and stops if any hash differs from what CI built. It then snapshots every canister, upgrades them (it never reinstalls, so data is kept), checks the on-chain module hashes, and runs the smoke test. Each canister pauses for a few seconds while it is snapshotted.
+   What it does (#35):
+   1. Checks that the tag is on `main` and the release is published, rebuilds it in the pinned Docker image, and stops if any hash differs from what CI built. It builds the frontend and refuses a bundle that contains the test sign-in (#51), and refuses to run with a `frontend/.env*` file present (security review #48).
+   2. Turns on the read-only freeze (writes refused with a read-only message, timer jobs paused), stops the directory, organization and files canisters, and snapshots every canister. The frontend keeps running and shows "Business OS is being updated" while the backends are stopped.
+   3. Upgrades (it never reinstalls, so data is kept) and checks the on-chain module hashes. **Any mismatch stops the script with an error and asks whether to roll back now.**
+   4. Starts the backends still frozen, runs the smoke test, then lifts the freeze.
+
+   The app is read-only for the few minutes this takes. If the app was already frozen for an incident, run it with `KEEP_FROZEN=1` so it stays frozen afterwards.
+
+**Snapshots kept.** Each snapshot is named by the release it was taken before, in a log on your computer: `~/.business-os/production-snapshots.tsv` (tag, canister, snapshot id, time, kept or deleted). Directory, organization and frontend keep the last 3, so after two bad deploys in a row the snapshot from before the first is still there (ICP allows 10 per canister). The files canister keeps one only through its own upgrade and deletes it once the hashes and smoke test pass, because receipts make it large. The script only ever deletes snapshots that this log recorded; if a canister reaches ICP's limit of 10 with others, it stops and says which to delete.
+
+**If it is interrupted** (network error, laptop closed), run the same command again. A re-run of the same tag reuses the snapshots it already took, so they still hold the state from before the release, and carries on from the upgrade.
+
+**If a canister won't stop**, the script starts the others again, lifts the freeze and exits without upgrading anything. Try again in a few minutes.
+
+**Dry run on staging** (test plan for #35, with your own identity): `BOS_ENV=staging scripts/deploy-production.sh v0.2.0 owner`, then `BOS_ENV=staging scripts/rollback-production.sh v0.2.0 owner`. The staging log is `~/.business-os/staging-snapshots.tsv`. The next CI deploy to staging puts `main` back. The deploy and rollback logic is also tested in CI against a fake icp-cli (`scripts/test-production-scripts.sh`): hash mismatch, two bad deploys, pruning, a canister that won't stop, an interrupted re-run.
 
 ### Roll back
 
 ```bash
-scripts/rollback-production.sh owner
+scripts/rollback-production.sh v0.3.0 owner
 ```
 
-This restores every production canister to the snapshot taken just before the last deploy. Anything written since then is lost, so use it for a broken release, not for undoing a single mistake.
+This restores production to the snapshots taken just before `v0.3.0` was deployed: directory, organization and frontend (and files, if its upgrade snapshot still exists, which is only when that deploy did not finish). It checks that every one of those snapshots still exists before it changes anything, so it restores all of them or none. The snapshots come back frozen, so nothing is written until the smoke test passes and the freeze is lifted. Anything written since that deploy is lost, so use it for a broken release, not for undoing a single mistake.
+
+After a finished deploy the files canister keeps its data and code on rollback: its interface stays backward compatible, and receipts uploaded since are simply no longer referenced.
 
 ### Check health and cycles
 
@@ -303,6 +319,7 @@ Owner settings to keep on (Settings → ...):
 - **Actions → General → Fork pull request workflows**: "Require approval for all external contributors".
 - **Code security**: Secret scanning and Push protection on (free for public repos).
 - **Environments → production**: add yourself as a Required reviewer (free on public repos), so a production deploy also needs your click in GitHub.
+- **Rules → Rulesets → New tag ruleset** for `v*`: restrict creations, updates and deletions to you (bypass list), so only you can create release tags (security review #48, decision 0028). The deploy script also refuses a tag that isn't on `main`.
 
 ## Reproducible builds
 

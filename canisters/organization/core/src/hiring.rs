@@ -768,17 +768,24 @@ pub fn checklists(
     ctx: &Ctx,
     person: i64,
 ) -> CoreResult<(Vec<Task>, Option<Offboarding>)> {
-    people::get_person(conn, ctx, person)?;
+    // The reason for leaving can be personal: HR (who may read personal fields)
+    // and whoever recorded it see it; other managers see the date only (#204).
+    let hr = people::get_person(conn, ctx, person)?.personal.is_some();
     let off = conn
         .query_row(
-            "SELECT person_id, last_day, reason, access_ends_ns FROM offboarding
+            "SELECT person_id, last_day, reason, access_ends_ns, recorded_by FROM offboarding
              WHERE person_id = ?1 ORDER BY id DESC LIMIT 1",
             [person],
             |r| {
+                let by: String = r.get(4)?;
                 Ok(Offboarding {
                     person_id: r.get(0)?,
                     last_day: r.get(1)?,
-                    reason: r.get(2)?,
+                    reason: if hr || by == ctx.actor {
+                        r.get(2)?
+                    } else {
+                        String::new()
+                    },
                     access_ends_ns: r.get::<_, i64>(3)? as u64,
                 })
             },
