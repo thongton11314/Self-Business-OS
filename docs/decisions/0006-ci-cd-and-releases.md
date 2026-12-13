@@ -1,6 +1,6 @@
 # 0006. CI/CD and release pipeline
 
-- Status: Accepted
+- Status: Accepted (staging cadence amended by [0024](0024-staging-deploys-at-most-hourly.md); when CI runs amended by [0025](0025-full-ci-once-per-pr.md))
 - Approved: 2026-12-11 by the owner ([design doc, "Deployment"](../design/business-os-design.md#deployment); [hosting runbook](../hosting-runbook.md))
 
 | Rule | Decision |

@@ -1,14 +1,21 @@
-# Tests and security checks for every pull request and every push to main.
-# Branch protection requires the Rust, Frontend and Security jobs to pass.
+# Full checks: Rust (unit, integration, upgrade, Candid compatibility, cycle
+# costs), Frontend, Security, Benchmarks and Reproducible build.
+# Branch protection requires Rust, Frontend and Security to pass.
 #
-# Minutes (#139): when a change touches only docs, the Rust, Benchmarks and
-# Reproducible build jobs are skipped (a skipped required job reports as
-# passed). The "Changes" job decides; if it fails or can't tell, everything
-# runs. Frontend and Security always run. See docs/testing.md#ci-minutes.
+# When it runs (decision 0025, #164):
+#   - On a pull request only once it is labeled `ready`: "CI quick" dispatches
+#     this workflow on the PR branch (and again on every later push while the
+#     label stays). Until then the required checks don't exist on the PR, so it
+#     can't merge. Each push before that gets the one quick job in ci-quick.yml.
+#   - On a push to main only Changes, Warm Rust cache and Reproducible build run: the branch had
+#     to be up to date with main, so the squash commit's tree is the one the
+#     full checks already passed. Deploy staging waits for this run.
+#   - Docs-only changes skip Rust, Benchmarks and Reproducible build (#139).
+# See docs/testing.md#ci-minutes.
 name: CI
 
 on:
-  pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -40,8 +47,9 @@ jobs:
           # code=false only when every changed file is docs; any doubt -> true.
           # *.md outside these paths is not docs: tests read benchmarks/organization.md.
           code=true
-          if [[ "$EVENT" == "pull_request" ]]; then
-            base=HEAD^1   # the PR merge commit's first parent is the base branch
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            # A PR branch: everything it changes since it left main (fetch-depth 0 has origin/main).
+            base=$(git merge-base origin/main HEAD || true)
           else
             base="$BEFORE"
           fi
@@ -57,13 +65,15 @@ jobs:
   rust:
     name: Rust
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install pinned toolchain (rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: rust
       - name: Format
         run: cargo fmt --all --check
       - name: Lint
@@ -92,12 +102,34 @@ jobs:
           fi
           cargo test -p integration-tests --locked
 
+  warm-cache:
+    # PR branches can only read caches saved on main. Rust no longer runs on
+    # main, so this keeps a recent build there for Quick and Rust to start from.
+    name: Warm Rust cache
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: rust
+      - name: Build what Quick and Rust compile
+        run: |
+          cargo clippy --workspace --all-targets --locked
+          cargo test --workspace --locked --no-run
+
   benchmarks:
     # Instruction counts on the year-three dataset (issue #38). Fails when a
     # screen or write goes over its budget; the table is in the job summary.
     name: Benchmarks
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -121,6 +153,7 @@ jobs:
 
   frontend:
     name: Frontend
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -139,6 +172,7 @@ jobs:
 
   security:
     name: Security
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

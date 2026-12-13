@@ -63,6 +63,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-13 | Email timer no longer spins when email isn't connected: it re-ran every round for a queued email on staging and burned about 1.2T cycles overnight | #151 |
 | 2026-12-13 | ICP hosting tracked, tested and watched: incident log with measured costs, CI cycle-cost tests (idle burn, upgrade budget), Cycles monitor every 6 hours with a needs-owner alert issue, budget guard counts top-ups; staging deploys at most hourly (cap 3T, set by the owner) | #155, #156, [0024](decisions/0024-staging-deploys-at-most-hourly.md); [hosting-incidents.md](hosting-incidents.md) |
 | 2026-12-13 | Metadata check catches clashing or skipped organization migration numbers against the base branch and names the next free one; tested in CI | #161 |
+| 2026-12-13 | CI runs the full required checks once per PR, when it is labeled `ready`; each push before that gets one quick job, and `main` no longer repeats the full suite after merge. Roughly halves Actions minutes | #164, [0025](decisions/0025-full-ci-once-per-pr.md); [testing.md](testing.md#ci-minutes) |
 
 ## In progress
 
