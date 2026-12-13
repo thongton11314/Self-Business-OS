@@ -137,6 +137,7 @@ fn init() {
     db::configure();
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
     db::migrate(now_ns());
+    bos_core::invitations::set_app_origins(guard::app_origins());
     probe::arm();
     pos_sync::arm();
     home_api::arm();
@@ -151,6 +152,7 @@ fn post_upgrade() {
     db::configure();
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
     db::migrate(now_ns());
+    bos_core::invitations::set_app_origins(guard::app_origins());
     probe::arm();
     pos_sync::arm();
     home_api::arm();
