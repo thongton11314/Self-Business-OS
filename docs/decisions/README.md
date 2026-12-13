@@ -31,6 +31,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0025](0025-full-ci-once-per-pr.md) | Full CI runs once per PR, when labeled `ready`; quick job on each push (#164) | 2026-12-13 | Accepted |
 | [0026](0026-public-repo.md) | The repo is public (free Actions minutes); fork PRs never reach secrets | 2026-12-13 | Accepted |
 | [0027](0027-open-map-tiles-and-tab-data-copy.md) | Open map tiles allowed in the security policy; screen data kept in the browser for the open tab only | 2026-12-13 | Accepted |
+| [0028](0028-security-review-follow-ups.md) | Security review follow-ups: imported bank lines filed by someone else, Admin-given HR or posting grants wait 24 hours, invoice links expire and log views, only the owner tags releases | 2026-12-13 | Accepted |
 
 ## Adding or changing a decision
 
