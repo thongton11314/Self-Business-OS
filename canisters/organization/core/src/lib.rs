@@ -9,8 +9,10 @@
 //! writes another module's tables.
 
 pub mod access;
+pub mod age;
 pub mod assistant;
 pub mod audit;
+pub mod backup;
 pub mod bank;
 #[cfg(any(test, feature = "bench"))]
 pub mod bench;
@@ -42,6 +44,7 @@ pub mod locations_map;
 pub mod loyalty;
 pub mod matching;
 pub mod migrate;
+pub mod ops;
 pub mod org;
 pub mod package;
 pub mod past_years;

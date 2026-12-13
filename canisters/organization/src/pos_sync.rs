@@ -41,7 +41,7 @@ pub fn kick() {
 
 #[cfg(target_arch = "wasm32")]
 async fn run() {
-    if RUNNING.get() {
+    if RUNNING.get() || crate::frozen() {
         return;
     }
     RUNNING.set(true);

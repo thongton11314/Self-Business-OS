@@ -187,7 +187,22 @@ scripts/smoke-test.sh production --identity owner
 icp canister top-up <canister> --amount 1t -e production --identity owner
 ```
 
-The admin portal will show cycles, burn, days left, and alerts at 90 and 30 days once that feature is built.
+Admin, Operations shows the organization canister's cycles, burn per day (from one sample a day, ignoring top-ups), days left, database, stable memory and heap, with alerts at 90 and 30 days (#73). The files and directory canisters are still checked with the commands above.
+
+### Freeze the app (incident response, step 1)
+
+The owner freezes from Admin, Operations: every change is refused with a read-only message, reads keep working, and timer jobs (emails, Square reads, reminders, the digest) pause until the freeze is lifted. If the owner's sign-in may be the problem, a controller can do the same:
+
+```bash
+icp canister call organization freeze_by_controller '(true, opt "incident")' -e production --identity owner
+icp canister call organization freeze_by_controller '(false, null)' -e production --identity owner
+```
+
+Both are audited (`ops.freeze`, `ops.unfreeze`).
+
+### Encrypted export (backups)
+
+Exports are encrypted to the owner's [age](https://age-encryption.org) public key. Once, on the owner's computer: `age-keygen -o business-os-export-key.txt` prints the public key (`age1...`); paste it into Admin, Operations, Backups, and keep the key file offline with the backup identity. Admin, Operations, Download encrypted export saves `business-os-YYYY-MM-DD.db.age`; open it with `age -d -i business-os-export-key.txt business-os-YYYY-MM-DD.db.age > business-os.db` (a SQLite file). The canister copies the database once per export and seals it 1 MiB at a time as the browser downloads, so the plaintext never leaves ICP; the run's key is dropped when the download ends or after 24 hours. Exports keep working while the app is frozen. Very large databases (over a few GB) will need a stepwise copy; that is not needed yet.
 
 ### Staging budget
 

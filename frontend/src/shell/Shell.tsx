@@ -36,24 +36,26 @@ export function Shell() {
   const current = options.some((o) => o.id === scope) ? scope : options[0]?.id;
   const roles = useMemo(() => rolesAt(grants, nodes.data ?? [], current), [grants, nodes.data, current]);
 
-  // Session length follows the strictest role the person holds anywhere.
+  // Session length follows the strictest role the person holds anywhere, as
+  // set by the admins (whoami returns it); the built-in defaults otherwise.
+  const allowed = me.data?.session_hours ?? (allRoles.length > 0 ? sessionHours(allRoles) : undefined);
   useEffect(() => {
-    if (allRoles.length === 0) return;
+    if (allRoles.length === 0 || allowed === undefined) return;
     const rec = readSession() ?? { startedAtMs: Date.now(), hours: DEFAULT_HOURS, privileged: false };
-    // Remembered so the next sign-in on this device asks for the short length.
-    const privileged = sessionHours(allRoles) === PRIVILEGED_HOURS;
-    if (!readSession() || rec.privileged !== privileged || rec.principal !== principal) {
-      writeSession({ ...rec, privileged, principal });
+    // Remembered so the next sign-in on this device asks for this length.
+    const privileged = allowed <= PRIVILEGED_HOURS;
+    if (!readSession() || rec.privileged !== privileged || rec.principal !== principal || rec.allowedHours !== allowed) {
+      writeSession({ ...rec, privileged, principal, allowedHours: allowed });
     }
-    const wait = sessionEndsAt(rec, allRoles) - Date.now();
-    const end = () => signOut(`Your session ended after ${sessionHours(allRoles)} hour(s), as set for your role. Sign in again to continue.`);
+    const wait = sessionEndsAt(rec, allRoles, allowed) - Date.now();
+    const end = () => signOut(`Your session ended after ${Math.min(rec.hours, allowed)} hour(s), as set for your role. Sign in again to continue.`);
     if (wait <= 0) {
       end();
       return;
     }
     const t = setTimeout(end, Math.min(wait, 2 ** 31 - 1));
     return () => clearTimeout(t);
-  }, [allRoles, signOut, principal]);
+  }, [allRoles, allowed, signOut, principal]);
 
   // ⌘K or Ctrl+K opens Ask.
   useEffect(() => {
@@ -77,19 +79,30 @@ export function Shell() {
   return (
     <RolesProvider value={roles}>
       <ScopeProvider value={current}>
-      <ShellView
-        roles={roles}
-        scopes={options}
-        scope={current}
-        onScope={(id) => {
-          localStorage.setItem(SCOPE_KEY, id.toString());
-          setScope(id);
-        }}
-        onSignOut={() => signOut()}
-      >
-        <Outlet />
-      </ShellView>
+        <ShellView
+          roles={roles}
+          scopes={options}
+          scope={current}
+          onScope={(id) => {
+            localStorage.setItem(SCOPE_KEY, id.toString());
+            setScope(id);
+          }}
+          onSignOut={() => signOut()}
+        >
+          {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
+          <Outlet />
+        </ShellView>
       </ScopeProvider>
     </RolesProvider>
+  );
+}
+
+/** Shown on every screen while the owner has frozen changes (#73). */
+export function FrozenBanner({ reason }: { reason?: string }) {
+  return (
+    <p role="status" className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+      The app is read-only for now: the owner froze changes. You can still view everything.
+      {reason ? ` Reason: ${reason}` : ""}
+    </p>
   );
 }

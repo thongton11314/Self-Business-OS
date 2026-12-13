@@ -28,7 +28,7 @@ Design doc "Onboarding" and "Offboarding", mockup board 11, approval matrix row 
 | Pay | Compared with the title's range when the request is made, then **not stored**: individual pay waits for vetKeys (#78) and payroll. The form says to give it to payroll directly |
 | Audit | `hire.request`, `hire.approve`, `hire.reject`, `hire.move_start`, `people.offboard`, `hr_task.done` / `hr_task.undone`, plus the usual `invite.*` and `access.grant` events |
 
-New tables (migration `0040_hiring`): `hire_request`, `offboarding`, `hr_task`; `staff_invite` gains `grant_valid_from_ns` and `person_id`.
+New tables (migration `0041_hiring`): `hire_request`, `offboarding`, `hr_task`; `staff_invite` gains `grant_valid_from_ns` and `person_id`.
 
 ## Before the start date
 

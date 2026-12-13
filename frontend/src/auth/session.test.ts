@@ -25,6 +25,16 @@ test("the session ends at the shorter of what was asked and what the role allows
   expect(sessionEndsAt(rec, [RoleKey.Staff])).toBe(1_000 + 8 * HOUR_MS);
 });
 
+test("the length set by the admins is asked for next time and cuts this session", () => {
+  writeSession({ startedAtMs: 0, hours: 1, privileged: false, principal: "owner", allowedHours: 12 });
+  expect(hoursToRequest()).toBe(12);
+  writeSession({ startedAtMs: 0, hours: 1, privileged: false, allowedHours: 99 });
+  expect(hoursToRequest()).toBe(24);
+  const rec = { startedAtMs: 1_000, hours: 8, privileged: false };
+  expect(sessionEndsAt(rec, [RoleKey.Staff], 4)).toBe(1_000 + 4 * HOUR_MS);
+  expect(sessionEndsAt(rec, [RoleKey.Owner], 12)).toBe(1_000 + 8 * HOUR_MS);
+});
+
 test("another account on the device can't ride on the last person's 8 hours", () => {
   const staff = { startedAtMs: 0, hours: 8, privileged: false, principal: "staff" };
   expect(longerThanVerified(staff, 8, "staff")).toBe(false);

@@ -11,6 +11,9 @@ pub const DIGEST_INTERVAL: std::time::Duration = std::time::Duration::from_secs(
 pub fn arm() {
     #[cfg(target_arch = "wasm32")]
     ic_cdk_timers::set_timer_interval(DIGEST_INTERVAL, || async {
+        if crate::frozen() {
+            return;
+        }
         let sent = crate::db::with_conn(|c| bos_core::with_tx(c, |tx| d::run(tx, crate::now_ns())));
         if matches!(sent, Ok(n) if n > 0) {
             crate::mailer::kick();
