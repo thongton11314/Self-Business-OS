@@ -1,0 +1,96 @@
+//! Candid types for the tasks inbox (#104) and the hourly approval reminders.
+
+use crate::api::{id, ApiError};
+use bos_core::tasks as t;
+use candid::CandidType;
+use serde::Deserialize;
+
+/// How often late approvals are checked for reminder emails.
+pub const NUDGE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// Starts the hourly reminder timer (on install and upgrade).
+pub fn arm() {
+    #[cfg(target_arch = "wasm32")]
+    ic_cdk_timers::set_timer_interval(NUDGE_INTERVAL, || async {
+        let sent =
+            crate::db::with_conn(|c| bos_core::with_tx(c, |tx| t::nudge(tx, crate::now_ns())));
+        if matches!(sent, Ok(n) if n > 0) {
+            crate::mailer::kick();
+        }
+    });
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TaskKindKey {
+    Claim,
+    Timesheet,
+    Bill,
+    InvoiceCredit,
+    Reminder,
+    Mention,
+}
+
+impl From<t::Kind> for TaskKindKey {
+    fn from(v: t::Kind) -> Self {
+        match v {
+            t::Kind::Claim => TaskKindKey::Claim,
+            t::Kind::Timesheet => TaskKindKey::Timesheet,
+            t::Kind::Bill => TaskKindKey::Bill,
+            t::Kind::InvoiceCredit => TaskKindKey::InvoiceCredit,
+            t::Kind::Reminder => TaskKindKey::Reminder,
+            t::Kind::Mention => TaskKindKey::Mention,
+        }
+    }
+}
+
+/// One line in the inbox.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TaskView {
+    pub key: String,
+    pub kind: TaskKindKey,
+    pub id: u64,
+    pub title: String,
+    pub node_id: Option<u64>,
+    pub record: Option<String>,
+    pub since_ns: u64,
+    pub due_date: Option<String>,
+    pub late: bool,
+}
+
+impl From<t::Task> for TaskView {
+    fn from(v: t::Task) -> Self {
+        Self {
+            key: v.key,
+            kind: v.kind.into(),
+            id: v.id as u64,
+            title: v.title,
+            node_id: v.node_id.map(|n| n as u64),
+            record: v.record,
+            since_ns: v.since_ns,
+            due_date: v.due_date,
+            late: v.late,
+        }
+    }
+}
+
+/// A reminder to set for yourself.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ReminderView {
+    pub title: String,
+    pub due_date: Option<String>,
+    pub record: Option<String>,
+}
+
+impl ReminderView {
+    pub fn to_core(&self) -> t::ReminderInput {
+        t::ReminderInput {
+            title: self.title.clone(),
+            due_date: self.due_date.clone(),
+            record: self.record.clone(),
+        }
+    }
+}
+
+pub fn task_id(v: u64) -> Result<i64, ApiError> {
+    id(v)
+}

@@ -25,6 +25,7 @@ pub mod pos_sync;
 pub mod probe;
 pub mod report_versions_api;
 pub mod shares_api;
+pub mod tasks_api;
 pub mod time_api;
 
 use api::*;
@@ -41,6 +42,7 @@ use invoices_api::*;
 use people_api::*;
 use report_versions_api::*;
 use shares_api::*;
+use tasks_api::*;
 use time_api::*;
 
 /// Name reported by `health`, used by smoke tests after each deploy.
@@ -106,6 +108,7 @@ fn init() {
     probe::arm();
     pos_sync::arm();
     home_api::arm();
+    tasks_api::arm();
     mailer::kick();
 }
 
@@ -117,6 +120,7 @@ fn post_upgrade() {
     probe::arm();
     pos_sync::arm();
     home_api::arm();
+    tasks_api::arm();
     mailer::kick();
 }
 
@@ -938,6 +942,36 @@ fn home_targets() -> ApiResult<Vec<HomeTargetView>> {
             .into_iter()
             .map(Into::into)
             .collect())
+    })
+}
+
+/// The caller's tasks: approvals waiting for them under their current grants,
+/// their reminders and mentions. An update call, like Home (review S3).
+#[ic_cdk::update]
+fn tasks() -> ApiResult<Vec<TaskView>> {
+    guard::update("tasks", None, |c, ctx| {
+        Ok(bos_core::tasks::inbox(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds a reminder for the caller. Returns its id.
+#[ic_cdk::update]
+fn add_reminder(reminder: ReminderView) -> ApiResult<u64> {
+    let r = reminder.to_core();
+    guard::update("add_reminder", None, |c, ctx| {
+        bos_core::tasks::add_reminder(c, ctx, &r).map(|id| id as u64)
+    })
+}
+
+/// Marks one of the caller's reminders or mentions done.
+#[ic_cdk::update]
+fn finish_task(task_id: u64) -> ApiResult<()> {
+    let id = tasks_api::task_id(task_id)?;
+    guard::update("finish_task", None, |c, ctx| {
+        bos_core::tasks::finish(c, ctx, id)
     })
 }
 
