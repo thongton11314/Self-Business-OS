@@ -198,6 +198,12 @@ pub mod cap {
         key: "claims.review",
         kind: Review,
     };
+    /// Approve and post vendor bills within one's expense limit, never one's
+    /// own (#84, maker-checker).
+    pub const BILLS_APPROVE: Cap = Cap {
+        key: "bills.approve",
+        kind: Review,
+    };
     pub const TIME_APPROVE_OVERTIME: Cap = Cap {
         key: "time.approve_overtime",
         kind: Review,
@@ -245,6 +251,7 @@ pub mod cap {
         TIME_APPROVE_OVERTIME,
         INVOICE_CREDIT_APPROVE,
         CLAIMS_REVIEW,
+        BILLS_APPROVE,
     ];
 }
 
@@ -337,6 +344,7 @@ impl Role {
                 BANK_READ,
                 SALES_READ,
                 CLAIMS_REVIEW,
+                BILLS_APPROVE,
             ],
             Role::Accountant => &[
                 ORG_READ,
@@ -350,6 +358,7 @@ impl Role {
                 BANK_OPERATE,
                 SALES_READ,
                 CLAIMS_REVIEW,
+                BILLS_APPROVE,
             ],
             Role::HrManager => &[
                 ORG_READ,
@@ -373,6 +382,7 @@ impl Role {
                 TIME_MANAGE,
                 TIME_APPROVE,
                 CLAIMS_REVIEW,
+                BILLS_APPROVE,
             ],
             Role::Staff => &[ORG_READ, SELF_SERVICE, CUSTOMERS_READ],
             Role::Cpa => &[
