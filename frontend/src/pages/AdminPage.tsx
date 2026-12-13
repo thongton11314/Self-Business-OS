@@ -71,12 +71,14 @@ export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigin
 
 /** The other admin screens this person can open: invitations for anyone who
  * manages access, integrations for owners and admins (the canister checks both). */
-type AdminPath = "/admin/business" | "/setup" | "/admin/invitations" | "/admin/integrations";
+type AdminPath = "/admin/business" | "/setup" | "/admin/people" | "/admin/invitations" | "/admin/integrations";
 
 export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: string }[] {
   const links: { to: AdminPath; label: string }[] = [];
   // Owner and Admin manage the organization: business setup and the setup checklist.
   if (roles.some(isDelayed)) links.push({ to: "/admin/business", label: "Business setup" }, { to: "/setup", label: "Guided setup" });
+  // The team directory: HR, location managers and admins (the canister filters who they see).
+  if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/admin/people", label: "Team" });
   if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: "Invitations" });
   if (roles.some(isDelayed)) links.push({ to: "/admin/integrations", label: "Integrations" });
   return links;

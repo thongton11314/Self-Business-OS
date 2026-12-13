@@ -162,7 +162,7 @@ fn check_address(address: &Option<String>) -> CoreResult<Option<String>> {
     }
 }
 
-fn check_time_zone(tz: &str) -> CoreResult<()> {
+pub(crate) fn check_time_zone(tz: &str) -> CoreResult<()> {
     if TIME_ZONES.contains(&tz) {
         Ok(())
     } else {
@@ -449,7 +449,7 @@ pub fn set_archived(conn: &Connection, ctx: &Ctx, id: i64, archived: bool) -> Co
     Ok(())
 }
 
-fn get(conn: &Connection, id: i64) -> CoreResult<Node> {
+pub(crate) fn get(conn: &Connection, id: i64) -> CoreResult<Node> {
     conn.query_row(
         "SELECT n.id, n.parent_id, n.kind, n.name, n.legal_entity_id, n.time_zone, n.status,
                 e.entity_type, e.tax_id, e.currency, e.fiscal_year_start_month, e.basis,

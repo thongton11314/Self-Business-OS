@@ -4,6 +4,7 @@ import { useAuth } from "../auth/auth";
 import { moreMenu, type MenuItem } from "../nav/menus";
 import { ThemeToggle } from "../shell/ThemeToggle";
 import { ROLE_LABEL } from "../nav/roles";
+import { MeProfile } from "./MeProfile";
 
 /** A screen whose features arrive with their own Release 1 issue. */
 export function PlaceholderPage({ item }: { item: MenuItem }) {
@@ -64,6 +65,7 @@ export function MePage({ roles }: { roles: readonly RoleKey[] }) {
       <button type="button" className="mt-6 rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700" onClick={() => signOut()}>
         Sign out
       </button>
+      <MeProfile />
     </section>
   );
 }
