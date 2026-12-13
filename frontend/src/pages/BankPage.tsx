@@ -10,11 +10,14 @@ import {
   AccountTypeKey,
   BankAccountKind,
   BankLineStatus,
+  FileKind,
   NodeKindKey,
   type AccountView,
   type BankAccountView,
   type BankImportProgress,
   type BankImportRow,
+  type BankLineDetailView,
+  type BankRuleView,
   type BankLineView,
   type BankMappingView,
   type NodeView,
@@ -25,6 +28,9 @@ import type { Row } from "../imports/batch";
 import { useNodes } from "../shell/data";
 import { dollars } from "./AdminPage";
 import { BankFeeds, type FeedActions } from "./BankFeeds";
+import { LinePanel, Rules, type MatchActions } from "./BankMatch";
+import { Reconcile, type ReconcileActions } from "./BankReconcile";
+import { uploadFile } from "../api/files";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -37,6 +43,13 @@ export const KIND_LABEL: Record<BankAccountKind, string> = {
 };
 
 /** Signed amount as money: "+$250.00" in, "−$12.50" out. */
+const STATUS_LABEL: Record<BankLineStatus, string> = {
+  [BankLineStatus.New]: "To review",
+  [BankLineStatus.Matched]: "Matched",
+  [BankLineStatus.Categorized]: "Filed",
+  [BankLineStatus.Excluded]: "Excluded",
+};
+
 export function signed(cents: bigint): string {
   const s = dollars(cents < 0n ? -cents : cents);
   return cents < 0n ? `−${s}` : `+${s}`;
@@ -57,7 +70,7 @@ export type BankActions = {
 };
 
 export function BankPage() {
-  const { api, principal } = useAuth();
+  const { api, principal, files } = useAuth();
   const qc = useQueryClient();
   const nodes = useNodes(true).data ?? [];
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
@@ -86,7 +99,13 @@ export function BankPage() {
     retry: false,
     queryFn: async () => ok(await api!.list_bank_feeds(company!)),
   });
+  const rules = useQuery({
+    queryKey: ["bank-rules", principal, company?.toString()],
+    enabled,
+    queryFn: async () => ok(await api!.list_bank_rules(company!)),
+  });
   const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["bank-rules"] });
     qc.invalidateQueries({ queryKey: ["bank-feeds"] });
     qc.invalidateQueries({ queryKey: ["bank-accounts"] });
     qc.invalidateQueries({ queryKey: ["bank-lines"] });
@@ -113,6 +132,23 @@ export function BankPage() {
     choices: async () => ok(await api!.list_simplefin_accounts(company!)),
     link: (id, a) => m.mutateAsync(async () => ok(await api!.link_bank_feed({ bank_account_id: id, provider_account_id: a.id, provider_name: [a.institution, a.name].filter(Boolean).join(" ") }))),
     unlink: (id) => m.mutateAsync(async () => ok(await api!.unlink_bank_feed(id))),
+  };
+  const matchActions: MatchActions = {
+    match: (id, parts) => m.mutateAsync(async () => ok(await api!.match_bank_line(id, parts))),
+    categorize: (id, account, unit, memo) => m.mutateAsync(async () => ok(await api!.categorize_bank_line(id, account, unit, memo))),
+    exclude: (id) => m.mutateAsync(async () => ok(await api!.exclude_bank_line(id))),
+    undo: (id) => m.mutateAsync(async () => ok(await api!.undo_bank_line(id))),
+    saveRule: (r) => m.mutateAsync(async () => ok(await api!.save_bank_rule(r))),
+  };
+  const reconcileActions: ReconcileActions = {
+    load: async (id, month) => ok(await api!.bank_reconciliation(id, month)),
+    prepare: async (id, month, cents, file) => {
+      const v = ok(await api!.prepare_bank_reconciliation(id, month, cents, file));
+      refresh();
+      return v;
+    },
+    signOff: async (id, month) => ok(await api!.sign_off_bank_reconciliation(id, month)),
+    upload: files && company !== undefined ? async (f) => (await uploadFile(api!, files, f, company, FileKind.Document)).fileId : undefined,
   };
   if (companies.length === 0) return <p>No company yet. Add one in Admin, Business setup.</p>;
   return (
@@ -148,6 +184,10 @@ export function BankPage() {
           canOperate={!ledger.error}
           actions={actions}
           feeds={feeds.data && <BankFeeds accounts={accounts.data ?? []} view={feeds.data} canOperate={!ledger.error} actions={feedActions} />}
+          rules={rules.data ?? []}
+          openLine={async (id) => ok(await api!.bank_line_detail(id))}
+          matchActions={matchActions}
+          reconcile={<Reconcile accounts={(accounts.data ?? []).filter((a) => !a.archived)} canPrepare={!ledger.error} actions={reconcileActions} me={principal} />}
         />
       )}
     </section>
@@ -164,13 +204,20 @@ export function BankScreen(p: {
   actions: BankActions;
   /** The Bank feeds tab (#88), when the caller may see it. */
   feeds?: ReactNode;
+  rules?: BankRuleView[];
+  openLine?: (id: bigint) => Promise<BankLineDetailView>;
+  matchActions?: MatchActions;
+  /** The Reconcile tab, when the caller may see it. */
+  reconcile?: ReactNode;
 }) {
-  const [tab, setTab] = useState<"inbox" | "import" | "feeds" | "accounts">(p.accounts.length === 0 ? "accounts" : "inbox");
+  const [tab, setTab] = useState<"inbox" | "import" | "feeds" | "rules" | "reconcile" | "accounts">(p.accounts.length === 0 ? "accounts" : "inbox");
   const waiting = p.accounts.reduce((n, a) => n + Number(a.new_lines), 0);
   const tabs: [typeof tab, string][] = [
     ["inbox", `Inbox${waiting ? ` (${waiting})` : ""}`],
     ["import", "Import a file"],
     ...(p.feeds ? ([["feeds", "Bank feeds"]] as [typeof tab, string][]) : []),
+    ...(p.rules && p.matchActions ? ([["rules", "Rules"]] as [typeof tab, string][]) : []),
+    ...(p.reconcile && p.accounts.length > 0 ? ([["reconcile", "Reconcile"]] as [typeof tab, string][]) : []),
     ["accounts", "Accounts"],
   ];
   return (
@@ -190,7 +237,11 @@ export function BankScreen(p: {
         ))}
       </div>
       <div className="mt-4">
-        {tab === "inbox" && <Inbox accounts={p.accounts} lines={p.lines} />}
+        {tab === "inbox" && <Inbox accounts={p.accounts} lines={p.lines} ledgerAccounts={p.ledgerAccounts} units={p.units} canOperate={p.canOperate} openLine={p.openLine} actions={p.matchActions} />}
+        {tab === "reconcile" && p.reconcile}
+        {tab === "rules" && p.rules && p.matchActions && (
+          <Rules company={p.company} rules={p.rules} accounts={p.accounts.filter((a) => !a.archived)} categories={categoriesOf(p.ledgerAccounts, p.accounts)} units={p.units} canOperate={p.canOperate} actions={p.matchActions} />
+        )}
         {tab === "import" && (p.accounts.some((a) => !a.archived) ? <ImportFlow accounts={p.accounts.filter((a) => !a.archived)} actions={p.actions} /> : <p className="text-sm text-slate-500">Add a bank account first.</p>)}
         {tab === "feeds" && p.feeds}
         {tab === "accounts" && <Accounts {...p} />}
@@ -199,14 +250,47 @@ export function BankScreen(p: {
   );
 }
 
-function Inbox({ accounts, lines }: { accounts: BankAccountView[]; lines: BankLineView[] }) {
+/** Accounts a line can be filed to: active, and not a bank account's own. */
+function categoriesOf(ledger: AccountView[], banks: BankAccountView[]): AccountView[] {
+  const own = new Set(banks.map((b) => b.ledger_account_id));
+  return ledger.filter((a) => !a.archived && !own.has(a.id));
+}
+
+function Inbox({
+  accounts,
+  lines,
+  ledgerAccounts,
+  units,
+  canOperate,
+  openLine,
+  actions,
+}: {
+  accounts: BankAccountView[];
+  lines: BankLineView[];
+  ledgerAccounts: AccountView[];
+  units: NodeView[];
+  canOperate: boolean;
+  openLine?: (id: bigint) => Promise<BankLineDetailView>;
+  actions?: MatchActions;
+}) {
   const [account, setAccount] = useState<string>("");
+  const [detail, setDetail] = useState<BankLineDetailView>();
+  const [error, setError] = useState<string>();
+  async function open(id: bigint) {
+    if (!openLine) return;
+    setError(undefined);
+    try {
+      setDetail(await openLine(id));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
   const name = (id: bigint) => accounts.find((a) => a.id === id)?.name ?? "";
   const shown = lines.filter((l) => account === "" || l.bank_account_id.toString() === account);
   return (
     <section aria-label="Bank inbox">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-500">Every line from files and feeds lands here once, duplicates removed. Matching comes next.</p>
+        <p className="text-sm text-slate-500">Every line from files and feeds lands here once, duplicates removed. Pick a line to match it, file it or exclude it.</p>
         <select aria-label="Account" className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
           <option value="">All accounts</option>
           {accounts.map((a) => (
@@ -216,6 +300,12 @@ function Inbox({ accounts, lines }: { accounts: BankAccountView[]; lines: BankLi
           ))}
         </select>
       </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm">
+          {error}
+        </p>
+      )}
+      {detail && actions && <LinePanel detail={detail} canOperate={canOperate} categories={categoriesOf(ledgerAccounts, accounts)} units={units} actions={actions} close={() => setDetail(undefined)} />}
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-slate-500">
@@ -231,10 +321,18 @@ function Inbox({ accounts, lines }: { accounts: BankAccountView[]; lines: BankLi
             {shown.map((l) => (
               <tr key={l.id.toString()}>
                 <td className="whitespace-nowrap py-2 pr-3">{l.posted_on}</td>
-                <td className="py-2 pr-3">{l.description}</td>
+                <td className="py-2 pr-3">
+                  {openLine ? (
+                    <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => open(l.id)}>
+                      {l.description}
+                    </button>
+                  ) : (
+                    l.description
+                  )}
+                </td>
                 <td className="py-2 pr-3">{name(l.bank_account_id)}</td>
                 <td className={`whitespace-nowrap py-2 pr-3 text-right tabular-nums ${l.amount_cents > 0n ? "text-teal-700 dark:text-teal-400" : ""}`}>{signed(l.amount_cents)}</td>
-                <td className="py-2 pr-3">{l.status === BankLineStatus.New ? "To review" : l.status}</td>
+                <td className="py-2 pr-3">{STATUS_LABEL[l.status]}</td>
               </tr>
             ))}
             {shown.length === 0 && (

@@ -441,3 +441,117 @@ fn simplefin_lines_arrive_by_timer_once_after_the_wait() {
     }
     assert_eq!(inbox(&o).len(), 2);
 }
+
+#[test]
+fn rules_file_imported_lines_and_lines_are_matched_or_undone() {
+    let o = setup();
+    let account = add_bank_account(&o);
+    let internet = call_query::<ApiResult<Vec<AccountView>>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "list_accounts",
+        (o.company,),
+    )
+    .unwrap()
+    .into_iter()
+    .find(|a| a.account_type == AccountTypeKey::Expense)
+    .unwrap()
+    .id;
+    let rule = BankRuleView {
+        id: None,
+        legal_entity_id: o.company,
+        bank_account_id: None,
+        contains: "Comcast".into(),
+        direction: BankRuleDirection::Out,
+        account_id: internet,
+        unit_id: None,
+        archived: false,
+        lines_matched: 0,
+    };
+    // Location managers can't set rules; accountants can.
+    assert!(call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "save_bank_rule",
+        (rule.clone(),)
+    )
+    .is_err());
+    call_update::<ApiResult<u64>>(&o.pic, o.id, accountant(), "save_bank_rule", (rule,)).unwrap();
+
+    let file = vec![
+        BankImportRow {
+            posted_on: "2026-05-04".into(),
+            amount_cents: -12_000,
+            description: "COMCAST CABLE".into(),
+            provider_id: None,
+            occurrence: 1,
+        },
+        BankImportRow {
+            posted_on: "2026-05-04".into(),
+            amount_cents: -4_510,
+            description: "Supply store".into(),
+            provider_id: None,
+            occurrence: 1,
+        },
+    ];
+    import(&o, account, 9, &file);
+    let lines = inbox(&o);
+    let comcast = lines
+        .iter()
+        .find(|l| l.description == "COMCAST CABLE")
+        .unwrap();
+    assert_eq!(
+        comcast.status,
+        BankLineStatus::Categorized,
+        "filed by the rule on arrival"
+    );
+    let detail: BankLineDetailView = call_query::<ApiResult<BankLineDetailView>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "bank_line_detail",
+        (comcast.id,),
+    )
+    .unwrap();
+    assert!(detail.matches[0].rule_id.is_some());
+
+    // The other line is filed by hand, undone, then excluded.
+    let supply = lines
+        .iter()
+        .find(|l| l.description == "Supply store")
+        .unwrap()
+        .id;
+    call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "categorize_bank_line",
+        (supply, internet, None::<u64>, "Paper"),
+    )
+    .unwrap();
+    assert!(
+        call_update::<ApiResult<()>>(&o.pic, o.id, manager(), "undo_bank_line", (supply,)).is_err()
+    );
+    call_update::<ApiResult<()>>(&o.pic, o.id, accountant(), "undo_bank_line", (supply,)).unwrap();
+    call_update::<ApiResult<()>>(&o.pic, o.id, accountant(), "exclude_bank_line", (supply,))
+        .unwrap();
+    let after = inbox(&o);
+    assert_eq!(
+        after.iter().find(|l| l.id == supply).unwrap().status,
+        BankLineStatus::Excluded
+    );
+    let rules = call_query::<ApiResult<Vec<BankRuleView>>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "list_bank_rules",
+        (o.company,),
+    )
+    .unwrap();
+    assert_eq!(
+        (rules[0].contains.as_str(), rules[0].lines_matched),
+        ("comcast", 1)
+    );
+}

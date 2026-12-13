@@ -2186,7 +2186,138 @@ fn import_bank_batch(
     let import = id(import_id)?;
     let rows: Vec<_> = rows.iter().map(BankImportRow::to_core).collect();
     guard::update("import_bank_batch", None, |c, ctx| {
-        bos_core::bank::import_batch(c, ctx, import, batch_index, &rows).map(Into::into)
+        let p = bos_core::bank::import_batch(c, ctx, import, batch_index, &rows)?;
+        // Rules file the new lines they fit (#89).
+        bos_core::matching::apply_rules_for_import(c, &bos_core::Ctx::system(ctx.now_ns), import)?;
+        Ok(p.into())
+    })
+}
+
+/// A bank line with how it was matched and, while new, what it could match.
+#[ic_cdk::query]
+fn bank_line_detail(line_id: u64) -> ApiResult<BankLineDetailView> {
+    let line = id(line_id)?;
+    guard::query("bank_line_detail", |c, ctx| {
+        bos_core::matching::detail(c, ctx, line).map(Into::into)
+    })
+}
+
+/// Matches a new line to bills, invoices, a card deposit or a journal; the
+/// parts add up to the line (accountants).
+#[ic_cdk::update]
+fn match_bank_line(line_id: u64, parts: Vec<BankMatchPart>) -> ApiResult<()> {
+    let line = id(line_id)?;
+    let parts = parts
+        .iter()
+        .map(|p| {
+            Ok(bos_core::matching::Part {
+                target: p.target.to_core()?,
+                amount_cents: p.amount_cents,
+            })
+        })
+        .collect::<Result<Vec<_>, ApiError>>()?;
+    guard::update("match_bank_line", None, |c, ctx| {
+        bos_core::matching::match_line(c, ctx, line, &parts)
+    })
+}
+
+/// Files a new line to an account at a location; returns the journal.
+#[ic_cdk::update]
+fn categorize_bank_line(
+    line_id: u64,
+    account_id: u64,
+    unit_id: Option<u64>,
+    memo: String,
+) -> ApiResult<u64> {
+    let line = id(line_id)?;
+    let account = id(account_id)?;
+    let unit = unit_id.map(id).transpose()?;
+    guard::update("categorize_bank_line", None, |c, ctx| {
+        bos_core::matching::categorize(c, ctx, line, account, unit, &memo).map(|j| j as u64)
+    })
+}
+
+/// Leaves a new line out of the books.
+#[ic_cdk::update]
+fn exclude_bank_line(line_id: u64) -> ApiResult<()> {
+    let line = id(line_id)?;
+    guard::update("exclude_bank_line", None, |c, ctx| {
+        bos_core::matching::exclude(c, ctx, line)
+    })
+}
+
+/// Puts a line back in the inbox, reversing what its match posted.
+#[ic_cdk::update]
+fn undo_bank_line(line_id: u64) -> ApiResult<()> {
+    let line = id(line_id)?;
+    guard::update("undo_bank_line", None, |c, ctx| {
+        bos_core::matching::undo(c, ctx, line)
+    })
+}
+
+/// A bank account's month: the books' ending balance, lines to review and the
+/// reconciliation if prepared.
+#[ic_cdk::query]
+fn bank_reconciliation(bank_account_id: u64, month: String) -> ApiResult<BankReconciliationView> {
+    let account = id(bank_account_id)?;
+    guard::query("bank_reconciliation", |c, ctx| {
+        bos_core::reconcile::month(c, ctx, account, &month).map(Into::into)
+    })
+}
+
+/// Agrees a month to the statement's ending balance, with the statement file.
+#[ic_cdk::update]
+fn prepare_bank_reconciliation(
+    bank_account_id: u64,
+    month: String,
+    statement_end_cents: i64,
+    statement_file_id: Option<u64>,
+) -> ApiResult<BankReconciliationView> {
+    let account = id(bank_account_id)?;
+    let file = statement_file_id.map(id).transpose()?;
+    guard::update("prepare_bank_reconciliation", None, |c, ctx| {
+        bos_core::reconcile::prepare(c, ctx, account, &month, statement_end_cents, file)
+            .map(Into::into)
+    })
+}
+
+/// Signs off a prepared month (the finance controller or the owner, not the
+/// preparer); its lines lock.
+#[ic_cdk::update]
+fn sign_off_bank_reconciliation(
+    bank_account_id: u64,
+    month: String,
+) -> ApiResult<BankReconciliationView> {
+    let account = id(bank_account_id)?;
+    guard::update("sign_off_bank_reconciliation", None, |c, ctx| {
+        bos_core::reconcile::sign_off(c, ctx, account, &month).map(Into::into)
+    })
+}
+
+/// A company's bank rules.
+#[ic_cdk::query]
+fn list_bank_rules(legal_entity_id: u64) -> ApiResult<Vec<BankRuleView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_bank_rules", |c, ctx| {
+        Ok(bos_core::matching::rules(c, ctx, entity)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds or changes a rule, then files the new lines it fits.
+#[ic_cdk::update]
+fn save_bank_rule(rule: BankRuleView) -> ApiResult<u64> {
+    let r = rule.to_core()?;
+    guard::update("save_bank_rule", Some(r.legal_entity_id), |c, ctx| {
+        let id = bos_core::matching::save_rule(c, ctx, &r)?;
+        bos_core::matching::apply_rules_for_company(
+            c,
+            &bos_core::Ctx::system(ctx.now_ns),
+            r.legal_entity_id,
+        )?;
+        Ok(id as u64)
     })
 }
 
