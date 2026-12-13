@@ -361,7 +361,7 @@ Add the new owner's principal as a controller on every canister with `--add-cont
 
 ### New customer install (Owner, spends cycles, #126)
 
-Each business gets its own separate install: its own four canisters, data, owner and cycles, with nothing shared ([0022](decisions/0022-one-business-per-install.md), [0031](decisions/0031-customer-installs-deploy-like-production.md)). An install is set up like production and only you deploy it. Run these on your own computer, signed in as your controller identity:
+Each business gets its own separate install: its own four canisters, data, owner and cycles, with nothing shared ([0022](decisions/0022-one-business-per-install.md), [0032](decisions/0032-customer-installs-deploy-like-production.md)). An install is set up like production and only you deploy it. Run these on your own computer, signed in as your controller identity:
 
 1. **Create it.** Pick a short neutral name (2 to 30 lowercase letters, digits and dashes, such as `acme-bakery` or `c02`). The name is public because it goes into `icp.yaml`, so use a code if the customer's name should stay private. Then choose how many cycles each canister starts with. There is no default. `2t` matches production: about $2.70 per canister, so about $11 for the four, of which ICP keeps about $0.70 per canister as the creation fee.
 
