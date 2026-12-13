@@ -7,6 +7,8 @@ use serde::Deserialize;
 
 pub mod api;
 pub mod bank_sync;
+
+pub mod assistant_api;
 #[cfg(feature = "bench")]
 mod bench;
 pub mod bills_api;
@@ -37,6 +39,7 @@ pub mod tasks_api;
 pub mod time_api;
 
 use api::*;
+use assistant_api::{AskReply, AskRequest, AssistantOverview, AssistantSettings};
 use bills_api::*;
 use books_api::*;
 use bos_core::access::{self, GrantInput};
@@ -2031,6 +2034,7 @@ async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
                 | bos_core::email::resend::Outcome::Retry(m) => Err(m),
             }
         }
+        "anthropic" => assistant_api::test_key(&key).await,
         "square" | "square-sandbox" => {
             match pos_sync::locations(&key, service == "square-sandbox").await {
                 Ok(l) => Ok(format!(
@@ -2762,6 +2766,33 @@ fn reopen_cash_close(close_id: u64) -> ApiResult<()> {
     let close = id(close_id)?;
     guard::update("reopen_cash_close", None, |c, ctx| {
         bos_core::cash::reopen(c, ctx, close)
+    })
+}
+
+/// Ask Business OS: answers a question in plain English with the caller's own
+/// access, with "Open this" links. Personal details are replaced before the
+/// question leaves Business OS and put back in the browser. Audited (no words).
+#[ic_cdk::update]
+async fn ask(req: AskRequest) -> ApiResult<AskReply> {
+    let question = assistant_api::check_question(&req.question)?;
+    let begin = guard::update("ask", None, bos_core::assistant::begin)?;
+    assistant_api::answer(question, begin).await
+}
+
+/// Ask's settings and this month's use, for Admin. Owner and admins.
+#[ic_cdk::query]
+fn assistant_overview() -> ApiResult<AssistantOverview> {
+    guard::query("assistant_overview", |c, ctx| {
+        bos_core::assistant::overview(c, ctx).map(Into::into)
+    })
+}
+
+/// Changes Ask's settings. Owner and admins; only owners change the monthly
+/// spend limit or the model. Audited.
+#[ic_cdk::update]
+fn set_assistant_settings(settings: AssistantSettings) -> ApiResult<()> {
+    guard::update("set_assistant_settings", None, |c, ctx| {
+        bos_core::assistant::set_settings(c, ctx, &settings.to_core())
     })
 }
 

@@ -9,6 +9,7 @@
 //! writes another module's tables.
 
 pub mod access;
+pub mod assistant;
 pub mod audit;
 pub mod bank;
 #[cfg(any(test, feature = "bench"))]

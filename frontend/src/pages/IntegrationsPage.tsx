@@ -12,6 +12,7 @@ import {
   type IntegrationsView,
 } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
+import { AskSettingsCard } from "../assistant/AskSettings";
 
 /** Plain status line for a card. */
 export function statusText(card: IntegrationCard, nowMs = Date.now()): string {
@@ -62,6 +63,12 @@ const STEPS: Record<string, string[]> = {
     "Paste it here and save. Business OS trades it for a private access address at once and keeps only that.",
     "Bank connections wait 24 hours before the first read. Then, on the Bank screen, Bank feeds tab, link each account.",
   ],
+  anthropic: [
+    "For Ask Business OS. Sign in at console.anthropic.com with the business's account and add a payment method there.",
+    "Under API Keys, create a key just for Business OS.",
+    "Paste it here, save, then press Test connection. Questions go to Anthropic with names and contact details replaced.",
+    "Then set a monthly spend limit in the Ask Business OS card below: Ask stays paused until you do.",
+  ],
 };
 
 type Actions = {
@@ -111,7 +118,14 @@ export function IntegrationsPage() {
       </section>
     );
   }
-  return <IntegrationsScreen view={page.data} isOwner={roles.includes(RoleKey.Owner)} actions={actions} />;
+  return (
+    <>
+      <IntegrationsScreen view={page.data} isOwner={roles.includes(RoleKey.Owner)} actions={actions} />
+      <div className="max-w-2xl">
+        <AskSettingsCard api={api!} principal={String(principal ?? "")} />
+      </div>
+    </>
+  );
 }
 
 export function IntegrationsScreen({

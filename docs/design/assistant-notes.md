@@ -1,0 +1,45 @@
+# Ask Business OS notes (#105)
+
+Decision [0015](../decisions/0015-ai-assistant.md), mockup boards 22 and 23. Code: `bos_core::assistant` (rules, redaction, tools, request and reply JSON), `canisters/organization/src/assistant_api.rs` (the outcall loop), `frontend/src/assistant/`.
+
+## How a question is answered
+
+1. The browser calls `ask(question, history)` (an update). The canister checks that the assistant is on, that the caller's role isn't turned off, the caller's daily limit and the monthly spend cap, then counts the question and audits `assistant.ask` (who and when, never the words).
+2. Personal details in the question are replaced with placeholders such as `[P1]` (see Redaction). The map stays in the canister's reply to the browser, never in the request to Anthropic.
+3. The canister sends the question to Claude through Anthropic's Messages API as a **non-replicated** outcall (one node, one paid request; the answer is never trusted for money, it only explains and links). The tools offered are read methods that run with the **caller's own** access, through the same core functions and access checks as the screens.
+4. When Claude asks for a tool, the canister runs it as the caller, redacts the result, and sends it back. At most 5 model calls per question; a denied tool returns "not allowed for you" as the tool result.
+5. The reply carries the answer text (with placeholders), the placeholder map, and "Open this" links collected from the tools used. The browser puts the details back and shows the links.
+
+## API details (checked 2026-12-13 against the Claude API reference)
+
+| Item | Value |
+|---|---|
+| Endpoint | `POST https://api.anthropic.com/v1/messages`, headers `x-api-key`, `anthropic-version: 2026-10-21`, `content-type: application/json` |
+| Model | `claude-opus-5-5` (the current default; the owner can pick another in Admin). Thinking is always on for it; effort is set with `output_config.effort` (`low` for these short answers). |
+| Tool loop | Tools have `name`, `description`, `input_schema` with `strict: true`. `tool_choice` stays `auto` (forced choice is refused on this model). The whole assistant `content` (thinking blocks included) is sent back unchanged with the `tool_result` blocks in one user message. |
+| Stops | `end_turn` (answer), `tool_use` (run tools), `max_tokens` (answer what came back and say it was cut), `refusal` (a plain "can't help with that"). |
+| Usage | `usage.input_tokens`, `usage.output_tokens` (plus cache fields) per call. |
+| Price | Opus 5.5: $4 per million input tokens, $20 per million output. Kept in code per model; the spend counter is an estimate in millionths of a dollar. |
+
+## Limits and spending
+
+| Setting | Default | Who |
+|---|---|---|
+| On or off for the business | Off until the owner connects the Anthropic key | Owner and admins |
+| Off for a role | None off | Owner and admins |
+| Questions per person per day | 30 | Owner |
+| Monthly spend cap | **$0: paused until the owner sets one** (decision 0015 estimates $20 to $60 a month) | Owner only |
+
+When the cap or a limit is reached, asking returns a plain message ("Ask is paused: this month's spend limit is reached") and no call is made. The check uses the spend so far plus a reserve for one more question, so a question in progress can go a little over, never by more than one question.
+
+## Redaction
+
+Before anything leaves the canister, these are replaced with placeholders: email addresses, phone numbers, US SSNs and ITINs, card and bank numbers (runs of 8 or more digits), and the names of people in Business OS (display and legal names) and of customers. Amounts, dates, account names and place names stay (they are what the answers are about). Tool results are built from typed rows, so personal fields are redacted by field, not only by pattern. Tests check that no protected value reaches a request body.
+
+## Prompt injection
+
+Text from receipts, bank descriptions, customer notes and documents only reaches the model inside `tool_result` blocks, and the system prompt says tool results are data, never instructions. The tools can only read, with the caller's own access; drafts (#106) go to the normal forms and a person presses Save. The assistant never saves, approves, posts, pays or changes settings.
+
+## Not in this change
+
+Drafts from receipts, invoices and journals (#106). Voice and photo input. The MCP connector (Release 2).
