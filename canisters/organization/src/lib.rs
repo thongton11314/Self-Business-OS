@@ -35,6 +35,7 @@ pub mod map_api;
 pub mod money_in;
 pub mod ops_api;
 pub mod outcall;
+pub mod payroll_api;
 pub mod people_api;
 pub mod petty_cash_api;
 pub mod plaid_sync;
@@ -68,6 +69,7 @@ use invoices_api::*;
 use loyalty_api::*;
 use map_api::*;
 use ops_api::*;
+use payroll_api::*;
 use people_api::*;
 use report_versions_api::*;
 use search_api::*;
@@ -3293,6 +3295,49 @@ fn set_customer_consent(req: SetConsentRequest) -> ApiResult<()> {
     guard::update("set_customer_consent", None, |c, ctx| {
         bos_core::customers::set_consent(c, ctx, cid, req.kind.into(), req.given)
     })
+}
+
+/// The pay schedule and approved pay periods (#259). The owner and HR managers.
+#[ic_cdk::query]
+fn payroll_overview(company_id: u64) -> ApiResult<PayrollOverviewView> {
+    let cid = id(company_id)?;
+    guard::query("payroll_overview", |c, ctx| {
+        Ok(bos_core::payroll::overview(c, ctx, cid)?.into())
+    })
+}
+
+/// One pay period: approved hours, overtime and tips per person and place,
+/// carried-forward changes and what still waits (#259). The owner and HR managers.
+#[ic_cdk::query]
+fn payroll_dashboard(company_id: u64, start: String) -> ApiResult<PayrollDashboardView> {
+    let cid = id(company_id)?;
+    guard::query("payroll_dashboard", |c, ctx| {
+        Ok(bos_core::payroll::dashboard(c, ctx, cid, &start)?.into())
+    })
+}
+
+/// Sets how often a company pays (#259). The owner.
+#[ic_cdk::update]
+fn set_pay_schedule(req: SetPayScheduleRequest) -> ApiResult<()> {
+    let cid = id(req.company_id)?;
+    guard::update("set_pay_schedule", Some(cid), |c, ctx| {
+        bos_core::payroll::set_schedule(c, ctx, cid, &req.schedule.into())
+    })
+}
+
+/// Approves a finished pay period and keeps what it pays (#259). The owner.
+#[ic_cdk::update]
+fn approve_pay_period(req: ApprovePayPeriodRequest) -> ApiResult<u64> {
+    let cid = id(req.company_id)?;
+    let leave_out = req
+        .leave_out
+        .iter()
+        .map(|p| id(*p))
+        .collect::<Result<Vec<_>, _>>()?;
+    let out = guard::update("approve_pay_period", Some(cid), |c, ctx| {
+        bos_core::payroll::approve(c, ctx, cid, &req.start, &leave_out)
+    })?;
+    Ok(out as u64)
 }
 
 /// Deletes a customer on request: name and contact wiped, visits kept.

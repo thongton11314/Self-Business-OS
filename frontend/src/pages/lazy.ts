@@ -28,6 +28,7 @@ export const AuditPage = lazy(() => import("../search/AuditPage").then((m) => ({
 export const SearchPage = lazy(() => import("../search/SearchPage").then((m) => ({ default: m.SearchPage })));
 export const OperationsPage = lazy(() => import("../ops/OperationsPage").then((m) => ({ default: m.OperationsPage })));
 export const DashboardBuilderPage = lazy(() => import("../dashboards/DashboardBuilder").then((m) => ({ default: m.DashboardBuilderPage })));
+export const PayrollPage = lazy(() => import("./PayrollPage").then((m) => ({ default: m.PayrollPage })));
 export const PeoplePage = lazy(() => import("./PeoplePage").then((m) => ({ default: m.PeoplePage })));
 export const TimePage = lazy(() => import("./TimePage").then((m) => ({ default: m.TimePage })));
 export const ExpensesPage = lazy(() => import("./ExpensesPage").then((m) => ({ default: m.ExpensesPage })));

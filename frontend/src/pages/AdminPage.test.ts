@@ -68,6 +68,7 @@ test("admin links follow the roles held", () => {
     "Guided setup",
     "Team",
     "Team time",
+    "Payroll",
     "Invitations",
     "Roles",
     "Integrations",
@@ -88,7 +89,7 @@ test("admin links follow the roles held", () => {
     "/admin/audit",
   ]);
   expect(adminLinks([RoleKey.LocationManager]).map((l) => l.label)).toEqual(["Team", "Team time", "Invitations"]);
-  expect(adminLinks([RoleKey.HrManager]).map((l) => l.label)).toEqual(["Team", "Team time"]);
+  expect(adminLinks([RoleKey.HrManager]).map((l) => l.label)).toEqual(["Team", "Team time", "Payroll"]);
   expect(adminLinks([RoleKey.Accountant])).toEqual([]);
   expect(adminLinks([RoleKey.FinanceController]).map((l) => l.label)).toContain("Audit trail");
 });

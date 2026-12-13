@@ -246,6 +246,18 @@ pub mod cap {
         kind: Review,
     };
 
+    /// See pay periods: hours, overtime and tips per person (#259; the owner and
+    /// HR managers).
+    pub const PAYROLL_READ: Cap = Cap {
+        key: "payroll.read",
+        kind: Read,
+    };
+    /// Approve a pay period and export it for the payroll provider (the owner).
+    pub const PAYROLL_APPROVE: Cap = Cap {
+        key: "payroll.approve",
+        kind: Review,
+    };
+
     pub const ALL: &[Cap] = &[
         ORG_READ,
         ORG_TAX_ID_READ,
@@ -288,6 +300,8 @@ pub mod cap {
         FILES_SHARE,
         CASH_OPERATE,
         CASH_REVIEW,
+        PAYROLL_READ,
+        PAYROLL_APPROVE,
     ];
 }
 
@@ -407,6 +421,7 @@ impl Role {
                 PEOPLE_MANAGE,
                 PEOPLE_STAFFING,
                 TIME_READ,
+                PAYROLL_READ,
             ],
             Role::LocationManager => &[
                 ORG_READ,

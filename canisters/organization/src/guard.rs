@@ -326,6 +326,10 @@ pub const METHODS: &[(&str, Access)] = &[
     ("erase_customer", Access::Guarded),
     ("customer_consent_history", Access::Guarded),
     ("set_customer_consent", Access::Guarded),
+    ("payroll_overview", Access::Guarded),
+    ("payroll_dashboard", Access::Guarded),
+    ("set_pay_schedule", Access::Guarded),
+    ("approve_pay_period", Access::Guarded),
 ];
 
 /// Benchmark methods (the `bench` feature only; never in a release build).

@@ -65,7 +65,18 @@ export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigin
 
 /** The other admin screens this person can open: invitations for anyone who
  * manages access, integrations for owners and admins (the canister checks both). */
-type AdminPath = "/admin/business" | "/setup" | "/admin/people" | "/time" | "/admin/invitations" | "/admin/roles" | "/admin/integrations" | "/admin/dashboards" | "/admin/audit" | "/admin/operations";
+type AdminPath =
+  | "/admin/business"
+  | "/setup"
+  | "/admin/people"
+  | "/time"
+  | "/admin/invitations"
+  | "/admin/roles"
+  | "/admin/integrations"
+  | "/admin/dashboards"
+  | "/admin/audit"
+  | "/admin/operations"
+  | "/admin/payroll";
 
 export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: string }[] {
   const links: { to: AdminPath; label: string }[] = [];
@@ -75,6 +86,8 @@ export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: s
   if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/admin/people", label: "Team" });
   // Who is clocked in, forgotten clock-outs and tag rules.
   if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/time", label: "Team time" });
+  // Pay periods: the owner approves, HR managers review (#259).
+  if (roles.some((r) => r === RoleKey.Owner || r === RoleKey.HrManager)) links.push({ to: "/admin/payroll", label: "Payroll" });
   if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: "Invitations" });
   // What each role can do (#246): owners and admins (org.manage).
   if (roles.some(isDelayed)) links.push({ to: "/admin/roles", label: "Roles" });

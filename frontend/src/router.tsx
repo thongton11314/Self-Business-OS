@@ -34,6 +34,7 @@ import {
   OperationsPage,
   DashboardBuilderPage,
   PeoplePage,
+  PayrollPage,
   TimePage,
   ExpensesPage,
   AskPage,
@@ -101,6 +102,7 @@ const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/a
 const rolesRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/roles", component: RolesPage });
 const businessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/business", component: BusinessSetupPage });
 const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/people", component: PeoplePage });
+const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: PayrollPage });
 const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: DashboardsPage });
 const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: DashboardBuilderPage });
 const auditRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/audit", component: AuditPage });
@@ -121,6 +123,7 @@ const routeTree = rootRoute.addChildren([
     rolesRoute,
     businessRoute,
     peopleRoute,
+    payrollRoute,
     dashboardsRoute,
     dashboardBuilderRoute,
     auditRoute,
