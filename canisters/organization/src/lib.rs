@@ -14,6 +14,7 @@ pub mod claims_api;
 pub mod customers_api;
 pub mod dashboards_api;
 pub mod db;
+pub mod digest_api;
 pub mod files_api;
 pub mod guard;
 pub mod home_api;
@@ -39,6 +40,7 @@ use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 use bos_core::period;
 use claims_api::*;
 use dashboards_api::*;
+use digest_api::*;
 use files_api::*;
 use home_api::*;
 use insights_api::*;
@@ -113,6 +115,7 @@ fn init() {
     pos_sync::arm();
     home_api::arm();
     tasks_api::arm();
+    digest_api::arm();
     mailer::kick();
 }
 
@@ -125,6 +128,7 @@ fn post_upgrade() {
     pos_sync::arm();
     home_api::arm();
     tasks_api::arm();
+    digest_api::arm();
     mailer::kick();
 }
 
@@ -1030,6 +1034,30 @@ fn save_my_dashboard(which: WhichView, hidden: Vec<String>, added: Vec<String>) 
     let w = which.to_core()?;
     guard::update("save_my_dashboard", None, |c, ctx| {
         bos_core::dashboards::save_personal(c, ctx, &w, &hidden, &added)
+    })
+}
+
+/// When the weekly digest goes out (admins).
+#[ic_cdk::query]
+fn digest_settings() -> ApiResult<DigestSettingsView> {
+    guard::query("digest_settings", |c, ctx| {
+        bos_core::digest::get(c, ctx).map(Into::into)
+    })
+}
+
+/// Sets when the weekly digest goes out (admins). `app_origin` is the app's
+/// address, so links in the email open it.
+#[ic_cdk::update]
+fn set_digest_settings(settings: DigestSettingsView, app_origin: String) -> ApiResult<()> {
+    guard::update("set_digest_settings", None, |c, ctx| {
+        bos_core::digest::set(
+            c,
+            ctx,
+            settings.enabled,
+            settings.weekday,
+            settings.hour,
+            &app_origin,
+        )
     })
 }
 

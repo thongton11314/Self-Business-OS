@@ -1,5 +1,6 @@
 // Admin: people's access at the current scope, and approval limits per company
 // (#75). The canister decides every rule; this screen only reflects them.
+import { DigestSection } from "./DigestSection";
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -65,13 +66,14 @@ export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigin
       <AdminLinks roles={grants.filter((g) => g.mode === AccessMode.Operate).map((g) => g.role)} />
       {scope !== undefined && <AccessSection mine={mine} scope={scope} nodes={nodes} />}
       <LimitsSection roles={roles} nodes={nodes} scope={scope} />
+      {grants.some((g) => g.mode === AccessMode.Operate && isDelayed(g.role)) && <DigestSection />}
     </section>
   );
 }
 
 /** The other admin screens this person can open: invitations for anyone who
  * manages access, integrations for owners and admins (the canister checks both). */
-type AdminPath = "/admin/business" | "/setup" | "/admin/people" | "/time" | "/admin/invitations" | "/admin/integrations";
+type AdminPath = "/admin/business" | "/setup" | "/admin/people" | "/time" | "/admin/invitations" | "/admin/integrations" | "/admin/dashboards";
 
 export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: string }[] {
   const links: { to: AdminPath; label: string }[] = [];
@@ -82,7 +84,7 @@ export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: s
   // Who is clocked in, forgotten clock-outs and tag rules.
   if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/time", label: "Team time" });
   if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: "Invitations" });
-  if (roles.some(isDelayed)) links.push({ to: "/admin/integrations", label: "Integrations" });
+  if (roles.some(isDelayed)) links.push({ to: "/admin/integrations", label: "Integrations" }, { to: "/admin/dashboards", label: "Dashboards" });
   return links;
 }
 
