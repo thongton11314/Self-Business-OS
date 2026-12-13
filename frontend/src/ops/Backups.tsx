@@ -70,7 +70,8 @@ export function Backups({ api, isOwner }: { api: BackupsApi; isOwner: boolean })
     onSettled: () => void qc.invalidateQueries({ queryKey: ["backups"] }),
   });
   if (!status.data) return null;
-  const { recipient, runs } = status.data;
+  const { recipient, runs, recipient_active_from_ns: activeFrom } = status.data;
+  const waiting = activeFrom !== undefined && Number(activeFrom / 1_000_000n) > Date.now();
   const last = runs.find((r) => r.finished_at_ns !== undefined);
   return (
     <section aria-labelledby="backups" className={card}>
@@ -82,7 +83,10 @@ export function Backups({ api, isOwner }: { api: BackupsApi; isOwner: boolean })
       </p>
       <p className="mt-2 text-sm">{last ? `Last export: ${when(last.started_at_ns)}${last.by_name ? ` by ${last.by_name}` : ""}, ${bytes(last.file_bytes)}.` : "No export yet."}</p>
       {recipient ? (
-        <p className="mt-1 break-all text-xs text-slate-500">Encrypted to {recipient}</p>
+        <>
+          <p className="mt-1 break-all text-xs text-slate-500">Encrypted to {recipient}</p>
+          {waiting && <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">The key was just changed. Exports use it from {when(activeFrom)}; the owner was emailed.</p>}
+        </>
       ) : (
         <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">{isOwner ? "Add your age public key below to turn exports on." : "The owner hasn't added their export key yet."}</p>
       )}
@@ -97,7 +101,7 @@ export function Backups({ api, isOwner }: { api: BackupsApi; isOwner: boolean })
       {setRecipient.isError && <p className="mt-2 text-sm text-red-700">{setRecipient.error.message}</p>}
       {recipient && (
         <div className="mt-3 flex items-center gap-3">
-          <button type="button" className={button} disabled={exportNow.isPending} onClick={() => exportNow.mutate()}>
+          <button type="button" className={button} disabled={exportNow.isPending || waiting} onClick={() => exportNow.mutate()}>
             Download encrypted export
           </button>
           {progress && <p className="text-sm text-slate-500">{progress}</p>}

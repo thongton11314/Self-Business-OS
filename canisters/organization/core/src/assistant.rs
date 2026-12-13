@@ -14,6 +14,8 @@ use crate::reports::{self, Basis, Kind, Scope};
 use crate::{audit, home, integrations, localtime, org, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{json, Value};
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 
 /// The Integrations card the Anthropic key is pasted into.
 pub const SERVICE: &str = "anthropic";
@@ -21,6 +23,14 @@ pub const SERVICE: &str = "anthropic";
 pub const MAX_CALLS: usize = 5;
 /// Spend kept free for one more question when checking the cap: $0.25.
 pub const RESERVE_MICROS: i64 = 250_000;
+/// Customer names Ask looks for in a question, newest customers first.
+pub const MAX_CUSTOMER_NAMES: usize = 5_000;
+/// Questions one person may have being answered at once (#201).
+pub const MAX_IN_FLIGHT: usize = 2;
+/// A hold not released after this long (its call trapped) stops counting.
+pub const HOLD_EXPIRY_NS: u64 = 15 * 60 * 1_000_000_000;
+/// Input tokens counted for a receipt image or PDF, on top of the request's text.
+pub const RECEIPT_FILE_TOKENS: i64 = 50_000;
 /// Longest question accepted, in characters.
 pub const MAX_QUESTION: usize = 2_000;
 /// Output tokens per call: answers are short.
@@ -225,6 +235,8 @@ pub enum Begin {
         key: String,
         today: String,
         roles: Vec<String>,
+        /// This question's place in the spend holds; free it with [`finish_question`].
+        slot: u64,
     },
     /// A plain reason, shown instead of an answer. Nothing is sent.
     Paused(String),
@@ -261,7 +273,7 @@ pub fn begin(conn: &Connection, ctx: &Ctx) -> CoreResult<Begin> {
         ));
     }
     let (_, spent) = month_use(conn, &month_of(&day))?;
-    if spent + RESERVE_MICROS > s.monthly_cap_cents * 10_000 {
+    if spent + held_micros(ctx.now_ns, None) + RESERVE_MICROS > s.monthly_cap_cents * 10_000 {
         return Ok(Begin::Paused(
             "Ask is paused: this month's spend limit is reached. It starts again next month, or when the owner raises the limit.".into(),
         ));
@@ -279,6 +291,11 @@ pub fn begin(conn: &Connection, ctx: &Ctx) -> CoreResult<Begin> {
             "You've asked {asked} questions today, the daily limit. Ask again tomorrow."
         )));
     }
+    if in_flight(&ctx.actor, ctx.now_ns) >= MAX_IN_FLIGHT {
+        return Ok(Begin::Paused(format!(
+            "You have {MAX_IN_FLIGHT} questions still being answered. Ask again when one finishes."
+        )));
+    }
     conn.execute(
         "INSERT INTO assistant_usage (day, actor, questions) VALUES (?1, ?2, 1)
          ON CONFLICT (day, actor) DO UPDATE SET questions = questions + 1",
@@ -290,7 +307,126 @@ pub fn begin(conn: &Connection, ctx: &Ctx) -> CoreResult<Begin> {
         key,
         today: day,
         roles,
+        slot: open_slot(&ctx.actor, ctx.now_ns),
     })
+}
+
+// ---------------------------------------------------------------- spend holds
+
+/// A question being answered, and what its next model call could cost at most.
+struct Hold {
+    actor: String,
+    since_ns: u64,
+    micros: i64,
+}
+
+thread_local! {
+    static HOLDS: RefCell<BTreeMap<u64, Hold>> = const { RefCell::new(BTreeMap::new()) };
+    static NEXT_SLOT: Cell<u64> = const { Cell::new(1) };
+}
+
+fn live<R>(now_ns: u64, f: impl FnOnce(&mut BTreeMap<u64, Hold>) -> R) -> R {
+    HOLDS.with(|h| {
+        let mut h = h.borrow_mut();
+        h.retain(|_, x| now_ns.saturating_sub(x.since_ns) < HOLD_EXPIRY_NS);
+        f(&mut h)
+    })
+}
+
+fn open_slot(actor: &str, now_ns: u64) -> u64 {
+    let id = NEXT_SLOT.with(|n| {
+        let id = n.get();
+        n.set(id + 1);
+        id
+    });
+    live(now_ns, |h| {
+        h.insert(
+            id,
+            Hold {
+                actor: actor.to_string(),
+                since_ns: now_ns,
+                micros: 0,
+            },
+        )
+    });
+    id
+}
+
+fn in_flight(actor: &str, now_ns: u64) -> usize {
+    live(now_ns, |h| h.values().filter(|x| x.actor == actor).count())
+}
+
+/// Spend held for calls under way, leaving out `except`.
+fn held_micros(now_ns: u64, except: Option<u64>) -> i64 {
+    live(now_ns, |h| {
+        h.iter()
+            .filter(|(id, _)| Some(**id) != except)
+            .map(|(_, x)| x.micros)
+            .sum()
+    })
+}
+
+/// The most one call can cost: every input token counted (a token is at least
+/// a byte, so the request's size bounds it) plus the full output allowance.
+pub fn worst_call_micros(model: &str, input_tokens: i64) -> i64 {
+    cost_micros(
+        model,
+        &Usage {
+            input_tokens,
+            output_tokens: MAX_TOKENS as i64,
+            ..Usage::default()
+        },
+    )
+}
+
+/// Checks the monthly cap before one model call, counting the spend already
+/// recorded, what other calls under way could still cost, and the worst this
+/// call could cost; then holds that worst case until [`settle_call`]. Returns
+/// why not when the call would go over the cap (#201).
+pub fn hold_call(
+    conn: &Connection,
+    ctx: &Ctx,
+    slot: u64,
+    model: &str,
+    input_tokens: i64,
+) -> CoreResult<Option<String>> {
+    let s = settings(conn)?;
+    let day = today(conn, ctx)?;
+    let (_, spent) = month_use(conn, &month_of(&day))?;
+    let worst = worst_call_micros(model, input_tokens);
+    if spent + held_micros(ctx.now_ns, Some(slot)) + worst > s.monthly_cap_cents * 10_000 {
+        return Ok(Some(
+            "Ask stopped: answering would go over this month's spend limit. It starts again next month, or when the owner raises the limit.".into(),
+        ));
+    }
+    live(ctx.now_ns, |h| match h.get_mut(&slot) {
+        Some(x) => x.micros = worst,
+        None => {
+            h.insert(
+                slot,
+                Hold {
+                    actor: ctx.actor.clone(),
+                    since_ns: ctx.now_ns,
+                    micros: worst,
+                },
+            );
+        }
+    });
+    Ok(None)
+}
+
+/// A call finished (its real cost is recorded with [`record_call`]): stop holding its worst case.
+pub fn settle_call(slot: u64) {
+    HOLDS.with(|h| {
+        if let Some(x) = h.borrow_mut().get_mut(&slot) {
+            x.micros = 0;
+        }
+    });
+}
+
+/// The question is done, answered or not: free its place.
+pub fn finish_question(slot: u64) {
+    HOLDS.with(|h| h.borrow_mut().remove(&slot));
 }
 
 /// Token counts from one reply.
@@ -355,22 +491,24 @@ fn is_email_char(c: char) -> bool {
 }
 
 impl Redactor {
-    /// Loads the names to look for: people's display and legal names and
-    /// customers' full names (single words under 3 letters are skipped).
-    pub fn new(conn: &Connection) -> CoreResult<Self> {
-        let mut names = Vec::new();
-        let mut stmt = conn.prepare(
-            "SELECT display_name FROM person UNION SELECT legal_name FROM person WHERE legal_name IS NOT NULL
-             UNION SELECT trim(first_name || ' ' || last_name) FROM customer WHERE erased_at_ns IS NULL",
-        )?;
-        for n in stmt.query_map([], |r| r.get::<_, Option<String>>(0))? {
-            if let Some(n) = n? {
-                let n = n.trim().to_lowercase();
-                if n.chars().count() >= 3 {
-                    names.push(n);
-                }
-            }
-        }
+    /// Loads the names to look for: only those the caller may read (people's
+    /// display names, legal names where they read personal details, and
+    /// customers' full names), so a placeholder never shows that someone the
+    /// caller can't see is in the business (#201). Emails, phone, identity,
+    /// card and bank numbers are still found by pattern for everyone. Single
+    /// words under 3 letters are skipped.
+    pub fn new(conn: &Connection, ctx: &Ctx) -> CoreResult<Self> {
+        let mut names = crate::people::readable_names(conn, ctx)?;
+        names.extend(crate::customers::readable_names(
+            conn,
+            ctx,
+            MAX_CUSTOMER_NAMES,
+        )?);
+        let names = names
+            .into_iter()
+            .map(|n| n.trim().to_lowercase())
+            .filter(|n| n.chars().count() >= 3)
+            .collect();
         Ok(Self::with_names(names))
     }
 

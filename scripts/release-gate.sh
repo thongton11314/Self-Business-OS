@@ -3,7 +3,7 @@
 #   1. passed CI on main, including the Reproducible build job (two builds in
 #      fresh containers gave the same hashes), and
 #   2. was deployed to staging by the Deploy staging workflow (automatic,
-#      catch-up or the button). A deploy the budget guard refused fails, so it
+#      catch-up or the button), and that run passed, smoke test included. A deploy the budget guard refused fails, so it
 #      doesn't count. The deploy's Wasm hashes are saved for the comparison.
 # The Release workflow then rebuilds the commit and checks that its hashes equal
 # the ones staging runs, so what the owner deploys is what was tested.
@@ -40,8 +40,12 @@ echo "CI run $built passed on main for $short, with Reproducible build."
 # 2. A successful staging deploy of this commit (its artifact exists only then).
 name="staging-wasm-$SHA"
 art="$(gh api "repos/$REPO/actions/artifacts?name=$name&per_page=20" \
-  --jq '[.artifacts[] | select(.expired == false)] | .[0].id // empty')"
-[[ -n "$art" ]] || fail "Commit $short has no successful staging deploy in the last 30 days (skipped, refused by the budget guard, or failed). Deploy it to staging first (Actions, Deploy staging, Run workflow), check it there, then release."
+  --jq '[.artifacts[] | select(.expired == false) | .id] | .[]' | while read -r a; do
+    run="$(gh api "repos/$REPO/actions/artifacts/$a" --jq .workflow_run.id)"
+    # The whole Deploy staging run must have passed, including the browser smoke test (#188).
+    [[ "$(gh api "repos/$REPO/actions/runs/$run" --jq .conclusion)" == success ]] && { echo "$a"; break; }
+  done || true)"
+[[ -n "$art" ]] || fail "Commit $short has no successful staging deploy in the last 30 days (skipped, refused by the budget guard, failed, or its smoke test failed). Deploy it to staging first (Actions, Deploy staging, Run workflow), check it there, then release."
 tmp="$(mktemp -d)"
 gh api "repos/$REPO/actions/artifacts/$art/zip" >"$tmp/staging.zip"
 unzip -p "$tmp/staging.zip" SHA256SUMS >"$OUT/staging.SHA256SUMS"

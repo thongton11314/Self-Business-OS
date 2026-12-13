@@ -4,6 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "e2e",
+  // The staging smoke runs after a deploy, with its own config (#188).
+  testIgnore: "staging/**",
   globalSetup: "./e2e/replica.mjs",
   fullyParallel: false,
   workers: 1,
