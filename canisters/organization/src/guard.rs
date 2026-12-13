@@ -27,8 +27,9 @@ pub enum Access {
     Invite,
     /// The core checks a capability at a place (central guard).
     Guarded,
-    /// Anyone holding a private link code, signed in or not: a client viewing
-    /// their invoice (#86). The 256-bit code is the credential; queries only.
+    /// Anyone holding a private link code: a client viewing their invoice (#86,
+    /// no sign-in) or someone downloading through a share link (#80, signed in).
+    /// The 256-bit code is the credential.
     LinkHolder,
     /// Only this organization's files canister (inter-canister calls; #79).
     FilesCanister,
@@ -148,6 +149,16 @@ pub const METHODS: &[(&str, Access)] = &[
     ("send_invoice_reminder", Access::Guarded),
     ("invoice_aging", Access::Guarded),
     ("view_shared_invoice", Access::LinkHolder),
+    ("attach_file", Access::Guarded),
+    ("detach_file", Access::Guarded),
+    ("list_attachments", Access::Guarded),
+    ("company_files", Access::Guarded),
+    ("create_share_link", Access::Guarded),
+    ("revoke_share_link", Access::Guarded),
+    ("list_share_links", Access::Guarded),
+    ("share_link_log", Access::Guarded),
+    ("view_shared_files", Access::LinkHolder),
+    ("download_shared_file", Access::LinkHolder),
     ("list_periods", Access::Guarded),
     ("close_checklist", Access::Guarded),
     ("set_close_check", Access::Guarded),
@@ -290,6 +301,18 @@ pub fn link_holder<R>(method: &str, f: impl FnOnce(&Connection) -> CoreResult<R>
     db::with_conn(|c| f(c).map_err(Into::into))
 }
 
+/// A change for whoever holds a private link, signed in (any Internet Identity,
+/// no grant needed): one transaction. Used for share-link downloads (#80).
+pub fn link_holder_update<R>(
+    method: &str,
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::LinkHolder), "{method}");
+    let ctx = ctx();
+    reject_anonymous(method, &ctx)?;
+    db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
+}
+
 /// Redeems an invite: any signed-in caller, one transaction. The code is the
 /// credential, so a wrong code is refused by the core like any invalid request.
 pub fn invite<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {
@@ -376,8 +399,8 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
     match access_of(method) {
         None => false,
         Some(Access::Public) => true,
-        // Query methods only; an update call to one has no reason to exist.
-        Some(Access::LinkHolder) => false,
+        // Link holders sign in for downloads (#80); queries never get here.
+        Some(Access::LinkHolder) => caller != access::ANONYMOUS,
         Some(Access::Controller) => caller_is_controller,
         // Only while there is an invite to redeem.
         // Owner invite: only while one can be redeemed. Staff invites: once any

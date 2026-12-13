@@ -221,6 +221,12 @@ pub mod cap {
         kind: Review,
     };
 
+    /// Share a company's files by expiring link (#80): accountant, owner, CPA.
+    pub const FILES_SHARE: Cap = Cap {
+        key: "files.share",
+        kind: Review,
+    };
+
     pub const ALL: &[Cap] = &[
         ORG_READ,
         ORG_TAX_ID_READ,
@@ -259,6 +265,7 @@ pub mod cap {
         INVOICE_CREDIT_APPROVE,
         CLAIMS_REVIEW,
         BILLS_APPROVE,
+        FILES_SHARE,
     ];
 }
 
@@ -366,6 +373,7 @@ impl Role {
                 SALES_READ,
                 CLAIMS_REVIEW,
                 BILLS_APPROVE,
+                FILES_SHARE,
                 SALES_IMPORT,
             ],
             Role::HrManager => &[
@@ -400,6 +408,7 @@ impl Role {
                 LEDGER_READ,
                 AUDIT_READ,
                 BANK_READ,
+                FILES_SHARE,
             ],
         }
     }

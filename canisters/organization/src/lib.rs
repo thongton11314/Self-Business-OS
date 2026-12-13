@@ -23,6 +23,7 @@ pub mod outcall;
 pub mod people_api;
 pub mod pos_sync;
 pub mod probe;
+pub mod shares_api;
 pub mod time_api;
 
 use api::*;
@@ -37,6 +38,7 @@ use files_api::*;
 use home_api::*;
 use invoices_api::*;
 use people_api::*;
+use shares_api::*;
 use time_api::*;
 
 /// Name reported by `health`, used by smoke tests after each deploy.
@@ -1446,6 +1448,139 @@ fn view_shared_invoice(code: String) -> ApiResult<PublicInvoiceView> {
     })
 }
 
+/// Attaches a stored file of the record's company to a journal or invoice.
+#[ic_cdk::update]
+fn attach_file(file_id: u64, kind: RecordKind, record_id: u64) -> ApiResult<u64> {
+    let (file, record) = (id(file_id)?, id(record_id)?);
+    guard::update("attach_file", None, |c, ctx| {
+        bos_core::shares::attach(c, ctx, file, kind.into(), record).map(|id| id as u64)
+    })
+}
+
+/// Removes an attachment (kept in the history).
+#[ic_cdk::update]
+fn detach_file(attachment_id: u64) -> ApiResult<()> {
+    let a = id(attachment_id)?;
+    guard::update("detach_file", None, |c, ctx| {
+        bos_core::shares::detach(c, ctx, a)
+    })
+}
+
+/// A journal's or invoice's attachments.
+#[ic_cdk::query]
+fn list_attachments(kind: RecordKind, record_id: u64) -> ApiResult<Vec<AttachmentView>> {
+    let record = id(record_id)?;
+    guard::query("list_attachments", |c, ctx| {
+        Ok(bos_core::shares::attachments(c, ctx, kind.into(), record)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// A company's stored files, newest first, a page at a time.
+#[ic_cdk::query]
+fn company_files(
+    legal_entity_id: u64,
+    before_id: Option<u64>,
+    limit: u32,
+) -> ApiResult<Vec<FileView>> {
+    let entity = id(legal_entity_id)?;
+    let before = before_id.map(id).transpose()?;
+    guard::query("company_files", |c, ctx| {
+        Ok(
+            bos_core::shares::company_files(c, ctx, entity, before, limit)?
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+        )
+    })
+}
+
+/// A link to some of a company's files for 1 to 7 days. The link is shown once.
+#[ic_cdk::update]
+async fn create_share_link(req: NewShareLink) -> ApiResult<ShareLinkCreated> {
+    let entity = id(req.legal_entity_id)?;
+    let file_ids = req
+        .file_ids
+        .iter()
+        .map(|f| id(*f))
+        .collect::<Result<Vec<_>, _>>()?;
+    let code = random_code().await?;
+    guard::update("create_share_link", Some(entity), |c, ctx| {
+        let link = bos_core::shares::create_link(
+            c,
+            ctx,
+            &bos_core::shares::NewLink {
+                legal_entity_id: entity,
+                label: req.label.clone(),
+                file_ids,
+                days: req.days,
+            },
+            &code,
+            &req.app_origin,
+        )?;
+        Ok(ShareLinkCreated {
+            id: link as u64,
+            link: bos_core::shares::link_url(&req.app_origin, &code),
+        })
+    })
+}
+
+/// Turns a share link off at once.
+#[ic_cdk::update]
+fn revoke_share_link(link_id: u64) -> ApiResult<()> {
+    let link = id(link_id)?;
+    guard::update("revoke_share_link", None, |c, ctx| {
+        bos_core::shares::revoke_link(c, ctx, link)
+    })
+}
+
+/// A company's share links with their state and download counts.
+#[ic_cdk::query]
+fn list_share_links(legal_entity_id: u64) -> ApiResult<Vec<ShareLinkView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_share_links", |c, ctx| {
+        Ok(bos_core::shares::list_links(c, ctx, entity)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Every attempt through a share link, allowed or refused.
+#[ic_cdk::query]
+fn share_link_log(link_id: u64) -> ApiResult<Vec<ShareAccessView>> {
+    let link = id(link_id)?;
+    guard::query("share_link_log", |c, ctx| {
+        Ok(bos_core::shares::link_log(c, ctx, link)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// The files behind a share link, for whoever holds it.
+#[ic_cdk::query]
+fn view_shared_files(code: String) -> ApiResult<SharedFilesView> {
+    guard::link_holder("view_shared_files", |c| {
+        bos_core::shares::view(c, &code, guard::ctx().now_ns).map(Into::into)
+    })
+}
+
+/// A download ticket for one file of a share link, for the signed-in holder.
+/// Every attempt is logged, refused ones too.
+#[ic_cdk::update]
+async fn download_shared_file(code: String, file_id: u64) -> ApiResult<FileTicket> {
+    let file = id(file_id)?;
+    let random = random_code().await?;
+    let out = guard::link_holder_update("download_shared_file", |c, ctx| {
+        bos_core::shares::download(c, ctx, &code, file, random)
+    })?;
+    out.map(|t| FileTicket::new(t, guard::files_canister()))
+        .map_err(ApiError::Invalid)
+}
+
 /// A company's months, newest first, with their close status and checklist
 /// progress. `current_period` (YYYYMM) is always listed.
 #[ic_cdk::query]
@@ -2132,6 +2267,7 @@ mod tests {
                 }
                 Some(guard::Access::LinkHolder) => {
                     body.contains(&format!("guard::link_holder(\"{name}\""))
+                        || body.contains(&format!("guard::link_holder_update(\"{name}\""))
                 }
                 Some(guard::Access::Guarded) => {
                     body.contains(&format!("guard::update(\"{name}\""))
