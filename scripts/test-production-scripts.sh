@@ -253,5 +253,21 @@ if command -v age >/dev/null && command -v node >/dev/null; then
   unset FAKE_EXPORT_FILE
 fi
 
+# --- Staging drill (the same logic with the real icp-cli in a workflow) ----
+setup
+w="$work/wasm"; mkdir -p "$w"
+for c in directory organization files frontend; do echo "$c module" >"$w/$c.wasm"; done
+(cd "$w" && sha256sum ./*.wasm | sed "s# \./# #") >"$w/SHA256SUMS"
+export FAKE_RELEASE_SUMS="$w/SHA256SUMS" FAKE_DEPLOY_SUMS="$w/SHA256SUMS" FAKE_DEPLOY_DATA=staging-data
+printf 'deploy v0.1.0\n' | "$work/repo/scripts/deploy-production.sh" v0.1.0 owner >/dev/null 2>&1
+export BOS_ENV=staging
+"$work/repo/scripts/staging-drill.sh" "$w" ci-deployer >"$work/out" 2>&1 && code=0 || code=$?
+check "the staging drill passes and skips the export without a key" \
+  bash -c "[[ $code -eq 0 ]] && grep -q 'Staging drill passed' $work/out && grep -q 'skipped' $work/out"
+check "it rolls back to the data from before the drill" bash -c "[[ '$(data_of organization)' == staging-data && '$(frozen)' == false ]]"
+check "it leaves no snapshots behind" bash -c "[[ $(snaps organization) == 0 && $(snaps directory) == 0 && $(snaps files) == 0 ]]"
+check "every canister is running afterwards" all_running
+unset BOS_ENV FAKE_RELEASE_SUMS FAKE_DEPLOY_SUMS FAKE_DEPLOY_DATA
+
 if ((failures)); then echo "$failures failed"; exit 1; fi
 echo "All production script tests passed."

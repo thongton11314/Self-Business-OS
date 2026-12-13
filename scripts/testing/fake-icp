@@ -19,15 +19,16 @@ CANS=(directory organization files frontend)
 mkdir -p "$S"
 echo "icp $*" >>"$S/calls.log"
 
-pos=() json=0 quiet=0 replace="" output="" input="" controllers=()
+pos=() json=0 quiet=0 replace="" output="" input="" controllers=() wasm=""
 while (($#)); do
   case "$1" in
-    -e | --identity | -n | --subnet | --cycles | -o | --output | -i | --input | --replace | --controller | --args-format | --candid)
+    -e | --identity | -n | --subnet | --cycles | -o | --output | -i | --input | --replace | --controller | --args-format | --candid | --wasm | -m | --mode)
       case "$1" in
         --replace) replace="$2" ;;
         -o | --output) output="$2" ;;
         -i | --input) input="$2" ;;
         --controller) controllers+=("$2") ;;
+        --wasm) wasm="$2" ;;
       esac
       shift 2 ;;
     --json) json=1; shift ;;
@@ -75,6 +76,11 @@ case "${pos[0]:-} ${pos[1]:-}" in
     # marker when FAKE_E2E_BUILD is set.
     mkdir -p frontend/dist
     echo "<script>${FAKE_E2E_BUILD:+e2e-test-identity}</script>" >frontend/dist/index.html ;;
+  "canister install")
+    # Upgrade to a given Wasm: the hash becomes its SHA-256 (works stopped).
+    [[ -f "$wasm" ]] || fail "no wasm $wasm"
+    sha256sum "$wasm" | cut -d' ' -f1 >"$(dir "${pos[2]}")/hash"
+    echo upgraded >"$(dir "${pos[2]}")/data" ;;
   "canister status")
     if [[ -n "${pos[2]:-}" ]]; then status_json "${pos[2]}"; else for c in "${CANS[@]}"; do status_json "$c"; done; fi ;;
   "canister stop")
@@ -100,7 +106,11 @@ case "${pos[0]:-} ${pos[1]:-}" in
         # FAKE_EXPORT_FILE stands for the encrypted export: the first 64 bytes
         # are the header, the rest comes in two chunks. Blobs are printed the
         # way Candid text does (\hh escapes), FAKE_EXPORT_FAIL=<chunk> breaks one.
-        f="${FAKE_EXPORT_FILE:?}" size="$(wc -c <"$FAKE_EXPORT_FILE" | tr -d ' ')"
+        if [[ -z "${FAKE_EXPORT_FILE:-}" ]]; then
+          echo '(variant { Err = variant { Invalid = "the owner has not set the export key yet (Admin, Operations, Backups)" } })'
+          exit 0
+        fi
+        f="$FAKE_EXPORT_FILE" size="$(wc -c <"$FAKE_EXPORT_FILE" | tr -d ' ')"
         enc() { node -e 'const b=require("fs").readFileSync(0);let o="";for(const x of b){o+=(x>=32&&x<127&&x!==34&&x!==92)?String.fromCharCode(x):"\\"+x.toString(16).padStart(2,"0")}process.stdout.write(o)'; }
         half=$(( (size - 64 + 1) / 2 ))
         case "$m" in
