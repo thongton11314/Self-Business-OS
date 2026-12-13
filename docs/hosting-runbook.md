@@ -279,13 +279,34 @@ Decision [0024](decisions/0024-staging-deploys-at-most-hourly.md). When CI passe
 
 ### Cycles monitoring
 
-The **Cycles monitor** workflow runs every 6 hours (and from the Actions tab on demand). `scripts/cycles-monitor.sh staging` reads each staging canister's cycles, idle burn and memory, measures the real burn since the last run, and works out days left above the freezing reserve (staging 30 days, production 180). It opens or updates the issue **[Platform] Staging cycles alert** (labeled `needs-owner`, assigned to you) when a canister has under 14 days left, or burns over 5 times its idle rate and over 0.5T a day; it comments and closes the issue when things are healthy again. If it can't read status the run fails, and GitHub emails you (see Notifications).
+The **Cycles monitor** workflow ([cycles-monitor.yml](../.github/workflows/cycles-monitor.yml), also on demand from the Actions tab) runs `scripts/cycles-monitor.sh` for staging every 6 hours and for production once a day (07:43 UTC). For each canister it reads cycles, idle burn and memory, measures the real burn since the last run, and works out days left above the freezing reserve (staging 30 days, production 180). For each backend it reads the Wasm heap from the public `health()` query and compares it with the canister's Wasm memory limit (staging 512 MiB, production 3 GiB). It opens or updates **[Platform] Staging cycles alert** or **[Platform] Production cycles alert** (labeled `needs-owner`, assigned to you) when:
+
+- a canister has fewer days left above its reserve than 14 (staging) or 60 (production),
+- it burns over 5 times its idle rate and over 0.5T a day,
+- a backend's heap is over 70% of its Wasm memory limit, or
+- status couldn't be read for two days in a row (a single failed read only fails the run, and GitHub emails you; see Notifications).
+
+It comments and closes the issue when things are healthy again.
 
 When the alert opens:
-1. Low: top up the canister named in the table (`icp canister top-up <canister> --amount 1t -e staging --identity owner`, or from the NNS app). Keep a few hundred billion cycles above the reserve in the organization canister; an upgrade prepays its instruction limit.
-2. Spike: something runs with nothing to do (the #151 email timer was one). Look at the canister's logs (`icp canister logs <canister> -e staging --identity owner`), log it in [hosting-incidents.md](hosting-incidents.md), and fix it with a test.
+1. Low: top up the canister named in the table (`icp canister top-up <canister> --amount 1t -e <env> --identity owner`, or from the NNS app). Keep a few hundred billion cycles above the reserve in the organization canister; an upgrade prepays its instruction limit.
+2. Spike: something runs with nothing to do (the #151 email timer was one). Look at the canister's logs (`icp canister logs <canister> -e <env> --identity owner`), log it in [hosting-incidents.md](hosting-incidents.md), and fix it with a test.
+3. Heap: the canister is filling its Wasm memory (production also warns the canister itself at 512 MiB left). Log it as an incident; the fix is a code change (a cache or leak), not a bigger limit.
+4. Unreadable: check the monitor key is still a status viewer of every canister (below), and that `ICP_MONITOR_PEM` is set.
 
-It uses the staging deploy key for now (already a staging controller). Production joins once the read-only monitor key from #40 exists (decision 0017 #5). Costs and past incidents: [hosting-incidents.md](hosting-incidents.md).
+Staging uses the staging deploy key (already a staging controller). **Production uses a read-only monitor key** (decision [0017](decisions/0017-pre-production-review-answers.md) #5, #40): a status viewer with no controller rights, so if it leaks it can read cycles, memory, module hash and controllers, and nothing else. It can't upgrade, stop, top up or change any canister. Until it exists the production job notes that it skipped. Once the production canisters exist, on your computer (you create the key; Claude never handles private keys):
+
+```bash
+icp identity new monitor --storage plaintext            # a key used only for this
+MONITOR=$(icp identity principal --identity monitor)
+for c in directory organization files frontend; do
+  icp canister settings update "$c" -e production --identity owner --add-status-viewer "$MONITOR"
+done
+icp canister status -e production --identity monitor     # should list all four, with cycles
+icp identity export monitor > monitor.pem                # paste into GitHub, then delete it
+```
+
+Paste `monitor.pem` into the repo's **Settings, Secrets and variables, Actions, New repository secret** named `ICP_MONITOR_PEM`, then delete the file (`rm monitor.pem`) and the identity (`icp identity delete monitor`). Run the **Cycles monitor** workflow from the Actions tab to check the production job reads all four. To revoke it: `--remove-status-viewer "$MONITOR"` on each canister and delete the secret. Costs and past incidents: [hosting-incidents.md](hosting-incidents.md).
 
 ### Revoke the CI deploy key
 

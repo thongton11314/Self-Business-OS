@@ -37,7 +37,7 @@ cd "$(dirname "$0")/.." && mkdir -p artifacts && cp "$FAKE_RELEASE_SUMS" artifac
 EOF
   chmod +x "$work/bin/"* "$work/repo/scripts/reproducible-build.sh"
   export PATH="$work/bin:$PATH" FAKE_ICP="$work/icp" BOS_STATE_DIR="$work/state" HOME="$work"
-  unset FAKE_NO_INVARIANTS FAKE_UNBALANCED FAKE_WRONG_HASH FAKE_DEPLOY_FAIL FAKE_STOP_FAIL KEEP_FROZEN FAKE_NOT_ON_MAIN FAKE_E2E_BUILD FAKE_E2E_DEPLOY VITE_E2E
+  unset FAKE_STATUS_FAIL FAKE_LOW_CYCLES FAKE_HEAP_BYTES FAKE_NO_INVARIANTS FAKE_UNBALANCED FAKE_WRONG_HASH FAKE_DEPLOY_FAIL FAKE_STOP_FAIL KEEP_FROZEN FAKE_NOT_ON_MAIN FAKE_E2E_BUILD FAKE_E2E_DEPLOY VITE_E2E
 }
 
 sums() { # version -> SHA256SUMS file for that release
@@ -181,7 +181,7 @@ check "books that don't balance after the upgrade stop the deploy, still frozen"
 check "the table sizes from before were saved for the smoke test" test -s "$work/repo/.release/tables-before"
 export FAKE_NO_INVARIANTS=1
 rollback v1.2.0
-unset FAKE_NO_INVARIANTS
+unset FAKE_STATUS_FAIL FAKE_LOW_CYCLES FAKE_HEAP_BYTES FAKE_NO_INVARIANTS
 check "rolling back to a release without invariants still passes the smoke test" \
   bash -c "[[ '$(frozen)' == false ]] && grep -q 'no invariants in this release' $work/out"
 
@@ -191,6 +191,7 @@ deploy v0.1.0
 deploy v0.2.0
 bk="$work/backups/2026-12-13"
 export FAKE_DOWNLOAD_FAIL=1
+export FAKE_HEAP_BYTES=65_536  # health at backup time reports a heap (#40)
 code=0; "$work/repo/scripts/backup-snapshots.sh" owner "$bk" >"$work/out" 2>&1 || code=$?
 unset FAKE_DOWNLOAD_FAIL
 check "an interrupted download exits non-zero and leaves the app writable" \
@@ -216,7 +217,8 @@ if command -v age >/dev/null && [[ -s "$work/age.key" ]]; then
 fi
 
 : >"$work/icp/calls.log"
-printf 'drill\n' | "$work/repo/scripts/restore-drill.sh" "$bk" backup-principal owner >"$work/out" 2>&1
+# The heap differs from the backup's health (#40); the drill ignores it.
+printf 'drill\n' | FAKE_HEAP_BYTES=131_072 "$work/repo/scripts/restore-drill.sh" "$bk" backup-principal owner >"$work/out" 2>&1
 check "the drill boots the backup and matches production's health" grep -q PASSED "$work/out"
 check "the drill canister has only the owner and backup key as controllers" \
   bash -c "cat $work/icp/drill-*/controllers 2>/dev/null; grep -q 'controller aaaaa-owner-principal --controller backup-principal' $work/icp/calls.log"
@@ -225,6 +227,41 @@ check "the drill never touches a staging or production canister" bash -c "! grep
 echo tampered >>"$bk/organization/snapshot.bin"
 code=0; printf 'drill\n' | "$work/repo/scripts/restore-drill.sh" "$bk" backup-principal owner >"$work/out" 2>&1 || code=$?
 check "a damaged backup is refused before anything is created" bash -c "[[ $code -ne 0 ]] && grep -q manifest $work/out"
+
+# --- Cycles monitor (#155, #40) ---------------------------------------------
+setup
+icp canister status >/dev/null  # creates the fake canisters
+for c in directory organization files frontend; do echo 0123 >"$work/icp/$c/hash"; done
+mon() { # environment -> exit code; report in $work/report
+  local code=0
+  MONITOR_STATE_DIR="$work/monitor" MONITOR_REPORT="$work/report" \
+    "$work/repo/scripts/cycles-monitor.sh" "$1" --identity monitor >"$work/out" 2>&1 || code=$?
+  echo "$code"
+}
+export FAKE_HEAP_BYTES=3_211_264
+check "healthy canisters pass, with each backend's heap against its limit" \
+  bash -c "[[ $(mon production) == 0 ]] && grep -q '| organization |.*| 3 of 536 MB (0%) |' $work/report"
+check "the monitor only reads: no call changes a canister" \
+  bash -c "! grep -qE 'canister (install|stop|start|delete|top-up|settings)|deploy' $work/icp/calls.log"
+FAKE_LOW_CYCLES=organization
+export FAKE_LOW_CYCLES
+check "under 60 days above the reserve in production raises an alert" \
+  bash -c "[[ $(mon production) == 2 ]] && grep -q 'LOW: under 60 days' $work/report"
+unset FAKE_LOW_CYCLES
+FAKE_HEAP_BYTES=400_000_000
+check "a heap over 70% of the Wasm memory limit raises an alert" \
+  bash -c "[[ $(mon staging) == 2 ]] && grep -q 'HEAP: over 70%' $work/report"
+FAKE_HEAP_BYTES=3_211_264
+export FAKE_STATUS_FAIL=1
+check "status unreadable once fails the run without an alert" \
+  bash -c "[[ $(mon production) == 1 ]] && grep -q 'not allowed' $work/out"
+echo $(( $(date -u +%s) - 3 * 86400 )) >"$work/monitor/production.unreadable-since"
+check "status unreadable for two days raises an alert" \
+  bash -c "[[ $(mon production) == 2 ]] && grep -q 'status unreadable' $work/report"
+unset FAKE_STATUS_FAIL
+check "a good read clears the unreadable clock" \
+  bash -c "[[ $(mon production) == 0 && ! -e $work/monitor/production.unreadable-since ]]"
+unset FAKE_HEAP_BYTES
 
 if ((failures)); then echo "$failures failed"; exit 1; fi
 echo "All production script tests passed."

@@ -15,6 +15,9 @@ fn every_canister_installs_and_answers_health() {
         let h = health(&pic, id);
         assert_eq!(h.canister, name);
         assert_eq!(h.version, env!("CARGO_PKG_VERSION"));
+        // The cycles monitor reads the heap anonymously (#40).
+        let heap = h.heap_bytes.expect("health reports the heap");
+        assert!(heap > 0 && heap % 65_536 == 0, "{name}: {heap}");
     }
 }
 

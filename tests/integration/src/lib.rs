@@ -31,6 +31,8 @@ const TEST_CYCLES: u128 = 2_000_000_000_000;
 pub struct Health {
     pub canister: String,
     pub version: String,
+    /// Wasm heap in use (#40), for the cycles monitor.
+    pub heap_bytes: Option<u64>,
 }
 
 /// Repository root (two levels above this crate).

@@ -1,4 +1,9 @@
-type Health = record { version : text; canister : text };
+type Health = record {
+  version : text;
+  canister : text;
+  // Wasm heap in use, in bytes (#40); absent outside a canister.
+  heap_bytes : opt nat64;
+};
 service : {
   // Liveness check used by the deploy pipeline's smoke test.
   health : () -> (Health) query;
