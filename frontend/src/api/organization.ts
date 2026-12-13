@@ -248,6 +248,8 @@ export type Api = Pick<
   | "credit_invoice"
   | "decide_invoice_credit"
   | "send_invoice_reminder"
+  | "replace_invoice_link"
+  | "revoke_invoice_link"
   | "invoice_aging"
   | "list_vendors"
   | "save_vendor"
@@ -263,7 +265,7 @@ export type Api = Pick<
 >;
 
 /** What a client holding an invoice's private link may call, without signing in. */
-export type PublicApi = Pick<Organization, "view_shared_invoice">;
+export type PublicApi = Pick<Organization, "open_shared_invoice">;
 
 export function organizationApi(identity: Identity): Api {
   const id = organizationCanisterId();
