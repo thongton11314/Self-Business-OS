@@ -1,7 +1,10 @@
 # Production release. Push a version tag (v1.2.3) or run this workflow by hand.
 #
-# 1. Builds the tag in the pinned image and creates a DRAFT GitHub release with the
-#    Wasm modules and their SHA-256 hashes.
+# 0. Gate (#43): the commit must have passed CI on main with Reproducible build, and
+#    been deployed to staging successfully (scripts/release-gate.sh). Otherwise the
+#    run stops with a clear message and, from the button, no tag is created.
+# 1. Builds the commit in the pinned image, checks its Wasm hashes equal the ones
+#    staging runs, and creates a DRAFT GitHub release with the modules and hashes.
 # 2. Publishes the release in the "production" environment, which only accepts v* tags
 #    and main (watchers get release notes by email). There is no reviewer step.
 # 3. The owner checks the notes and hashes, then deploys from their own computer: scripts/deploy-production.sh <tag>.
@@ -19,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: release
@@ -34,24 +38,39 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Resolve tag
+      - name: Resolve tag and commit
         id: tag
         env:
           INPUT_VERSION: ${{ inputs.version }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             [[ "$INPUT_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like v1.2.3"; exit 1; }
             [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::run this from main"; exit 1; }
-            git tag "$INPUT_VERSION" && git push origin "$INPUT_VERSION"
-            tag="$INPUT_VERSION"
+            ! git rev-parse -q --verify "refs/tags/$INPUT_VERSION" >/dev/null || { echo "::error::tag $INPUT_VERSION already exists"; exit 1; }
+            tag="$INPUT_VERSION"; sha="$GITHUB_SHA"
           else
-            tag="$GITHUB_REF_NAME"
+            tag="$GITHUB_REF_NAME"; sha="$(git rev-parse "refs/tags/$tag^{commit}")"
           fi
-          git checkout --quiet "refs/tags/$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - name: Reproducible build
-        run: scripts/reproducible-build.sh
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: CI passed on main with Reproducible build, and staging runs this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ steps.tag.outputs.sha }}
+        run: scripts/release-gate.sh "$SHA" "$RUNNER_TEMP/gate"
+      - name: Tag the commit (Run workflow only)
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          SHA: ${{ steps.tag.outputs.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            git tag "$TAG" "$SHA" && git push origin "$TAG"
+          fi
+          git checkout --quiet "refs/tags/$TAG"
+          [[ "$(git rev-parse HEAD)" == "$SHA" ]] || { echo "::error::tag $TAG does not point at $SHA"; exit 1; }
+      - name: Reproducible build, same hashes as staging
+        run: scripts/reproducible-build.sh --verify "$RUNNER_TEMP/gate/staging.SHA256SUMS"
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,6 +78,8 @@ jobs:
         run: |
           {
             echo "Commit: $(git rev-parse HEAD)"
+            echo
+            echo "Passed CI on main with Reproducible build, and staging ran these exact modules (#43)."
             echo
             echo "Module hashes (SHA-256):"
             echo '```'
