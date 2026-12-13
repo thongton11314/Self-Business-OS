@@ -289,7 +289,7 @@ fn the_request_carries_no_key_and_no_personal_details() {
     let v: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(v["model"], DEFAULT_MODEL);
     assert_eq!(v["tool_choice"]["type"], "auto");
-    assert_eq!(v["tools"].as_array().unwrap().len(), 3);
+    assert_eq!(v["tools"].as_array().unwrap().len(), 5);
     assert!(v["messages"][0]["content"]
         .as_str()
         .unwrap()
@@ -319,6 +319,7 @@ fn the_request_carries_no_key_and_no_personal_details() {
             content: "[]".into(),
             is_error: false,
             link: None,
+            draft: None,
         },
     )]));
     let v: Value = serde_json::from_slice(&request_body(DEFAULT_MODEL, &messages)).unwrap();
@@ -339,4 +340,235 @@ fn errors_read_plainly() {
             .contains("busy")
     );
     assert!(parse_reply(200, b"not json").is_err());
+}
+
+// ---------------------------------------------------------------- drafts (#106)
+
+use crate::fixture::ACCOUNTANT;
+
+fn journal_input(s: &Sample, debit: i64, credit: i64) -> Value {
+    json!({
+        "company_id": s.company_a,
+        "entry_date": "2026-12-01",
+        "memo": "December rent",
+        "lines": [
+            {"account_code": "6100", "place_id": s.location_1, "debit_cents": debit, "credit_cents": 0, "memo": ""},
+            {"account_code": "1000", "place_id": s.location_1, "debit_cents": 0, "credit_cents": credit, "memo": ""}
+        ]
+    })
+}
+
+fn journals(s: &Sample) -> i64 {
+    s.conn
+        .query_row("SELECT COUNT(*) FROM journal", [], |r| r.get(0))
+        .unwrap()
+}
+
+#[test]
+fn a_journal_draft_is_checked_audited_and_not_stored() {
+    let s = sample();
+    let mut red = Redactor::default();
+    let before = journals(&s);
+    let out = run_tool(
+        &s.conn,
+        &at(ACCOUNTANT),
+        &mut red,
+        "draft_journal",
+        &journal_input(&s, 250_000, 250_000),
+    );
+    assert!(!out.is_error, "{}", out.content);
+    let Some(Draft::Journal(j)) = out.draft else {
+        panic!("expected a journal draft")
+    };
+    assert_eq!(
+        (j.legal_entity_id, j.lines.len(), j.submit),
+        (s.company_a, 2, false)
+    );
+    assert_eq!(out.link.unwrap().path, "/books?draft=journal");
+    assert_eq!(journals(&s), before, "a draft is never saved");
+    let audited: i64 = s
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM audit_event WHERE action = 'assistant.draft'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(audited, 1);
+
+    let unbalanced = run_tool(
+        &s.conn,
+        &at(ACCOUNTANT),
+        &mut red,
+        "draft_journal",
+        &journal_input(&s, 250_000, 240_000),
+    );
+    assert!(unbalanced.is_error && unbalanced.content.contains("equal"));
+    let mut other = journal_input(&s, 100, 100);
+    other["lines"][0]["place_id"] = json!(s.location_3);
+    let wrong_place = run_tool(&s.conn, &at(ACCOUNTANT), &mut red, "draft_journal", &other);
+    assert!(wrong_place.is_error && wrong_place.content.contains("isn't an office or location"));
+}
+
+#[test]
+fn staff_cant_draft_journals() {
+    let s = sample();
+    let out = run_tool(
+        &s.conn,
+        &at(STAFF),
+        &mut Redactor::default(),
+        "draft_journal",
+        &journal_input(&s, 100, 100),
+    );
+    assert!(out.is_error && out.content.contains("not allowed"));
+    assert!(out.draft.is_none());
+}
+
+#[test]
+fn an_invoice_draft_finds_the_client_by_name() {
+    use crate::invoices::{save_client, BillingMethod, Client, Delivery};
+    let s = sample();
+    save_client(
+        &s.conn,
+        &at(ACCOUNTANT),
+        &Client {
+            id: 0,
+            legal_entity_id: s.company_a,
+            name: "Acme Studio".into(),
+            email: String::new(),
+            billing_method: BillingMethod::Hourly,
+            hourly_rate_cents: 9_000,
+            terms_days: 30,
+            delivery: Delivery::Link,
+            unit_id: s.location_1,
+            business_line_id: None,
+            archived: false,
+        },
+    )
+    .unwrap();
+    let input = json!({"client_name": "acme studio", "memo": "December", "lines": [
+        {"description": "Design work", "quantity_milli": 10_000, "unit_price_cents": 9_000}
+    ]});
+    let out = run_tool(
+        &s.conn,
+        &at(ACCOUNTANT),
+        &mut Redactor::default(),
+        "draft_invoice",
+        &input,
+    );
+    let Some(Draft::Invoice {
+        company_id,
+        draft: d,
+    }) = out.draft
+    else {
+        panic!("{}", out.content)
+    };
+    assert_eq!(company_id, s.company_a);
+    assert_eq!(
+        (d.lines[0].quantity_milli, d.lines[0].unit_price_cents),
+        (10_000, 9_000)
+    );
+    let invoices: i64 = s
+        .conn
+        .query_row("SELECT COUNT(*) FROM invoice", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(invoices, 0);
+    let missing = run_tool(
+        &s.conn,
+        &at(ACCOUNTANT),
+        &mut Redactor::default(),
+        "draft_invoice",
+        &json!({"client_name": "Nobody", "memo": "", "lines": [{"description": "x", "quantity_milli": 1000, "unit_price_cents": 1}]}),
+    );
+    assert!(missing.is_error);
+}
+
+#[test]
+fn no_tool_approves_posts_pays_or_sends() {
+    let names: Vec<String> = tools()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "list_places",
+            "financial_statement",
+            "home_summary",
+            "draft_journal",
+            "draft_invoice"
+        ]
+    );
+    for bad in ["approve", "post", "pay", "send", "save", "submit", "delete"] {
+        assert!(names.iter().all(|n| !n.contains(bad)), "{bad}");
+    }
+    let out = run_tool(
+        &sample().conn,
+        &at(OWNER),
+        &mut Redactor::default(),
+        "approve_journal",
+        &json!({}),
+    );
+    assert!(out.is_error);
+    assert!(SYSTEM.contains("can't save, submit, approve, post, pay"));
+}
+
+#[test]
+fn receipts_are_read_into_checked_fields() {
+    let cats = vec![
+        crate::claims::Category {
+            account_id: 41,
+            code: "6400".into(),
+            name: "Meals".into(),
+        },
+        crate::claims::Category {
+            account_id: 42,
+            code: "6500".into(),
+            name: "Supplies".into(),
+        },
+    ];
+    let f = parse_receipt(
+        r#"{"vendor":" Corner Cafe ","amount_cents":2350,"spent_on":"2026-12-10","category":"6400","note":"Team lunch","unreadable":false}"#,
+        &cats,
+    );
+    assert_eq!(f.vendor, "Corner Cafe");
+    assert_eq!(
+        (f.amount_cents, f.account_id, f.unreadable),
+        (Some(2350), Some(41), false)
+    );
+    assert_eq!(f.spent_on.as_deref(), Some("2026-12-10"));
+    let bad = parse_receipt(
+        r#"{"vendor":null,"amount_cents":-5,"spent_on":"12/10/2026","category":"9999","note":null,"unreadable":true}"#,
+        &cats,
+    );
+    assert_eq!(
+        (
+            bad.amount_cents,
+            bad.spent_on,
+            bad.account_id,
+            bad.unreadable
+        ),
+        (None, None, None, true)
+    );
+    assert!(parse_receipt("not json", &cats).unreadable);
+
+    assert!(check_receipt("image/gif", b"x").is_err());
+    assert!(check_receipt("image/jpeg", &vec![0; MAX_RECEIPT_BYTES + 1]).is_err());
+    let body = String::from_utf8(receipt_body(
+        "claude-opus-5-5",
+        "image/png",
+        b"abc",
+        &cats,
+        "2026-12-13",
+    ))
+    .unwrap();
+    assert!(
+        body.contains(r#""data":"YWJj""#)
+            && body.contains("6400 Meals")
+            && body.contains("json_schema")
+    );
+    assert_eq!(base64(b"hello!?"), "aGVsbG8hPw==");
+    assert_eq!(base64(b"ab"), "YWI=");
 }

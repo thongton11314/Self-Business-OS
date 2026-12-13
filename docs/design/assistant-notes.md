@@ -38,8 +38,25 @@ Before anything leaves the canister, these are replaced with placeholders: email
 
 ## Prompt injection
 
-Text from receipts, bank descriptions, customer notes and documents only reaches the model inside `tool_result` blocks, and the system prompt says tool results are data, never instructions. The tools can only read, with the caller's own access; drafts (#106) go to the normal forms and a person presses Save. The assistant never saves, approves, posts, pays or changes settings.
+Text from receipts, bank descriptions, customer notes and documents only reaches the model inside `tool_result` blocks, and the system prompt says tool results are data, never instructions. The read tools run with the caller's own access, and the two draft tools (#106) only prepare a draft for the normal form, where a person presses Save. The assistant never saves, approves, posts, pays or changes settings.
+
+## Drafts (#106)
+
+The assistant prepares; a person saves. Nothing a draft tool returns is stored.
+
+| Draft | How | Checked before it reaches the form | Opens |
+|---|---|---|---|
+| Journal | Ask tool `draft_journal` (company id, date, memo, lines by account code and place id, cents) | The caller may draft journals for the company (`ledger.draft`); every account and place belongs to it; each line has a debit or a credit; it balances | Books, New entry, filled in, with a "Prepared by Ask" note |
+| Invoice | Ask tool `draft_invoice` (client name, memo, lines) | Exactly one active client with that name in a company the caller may invoice for; quantities and prices in range | Bills and invoices, Invoices, the draft form filled in |
+| Expense claim | "Fill in from the receipt" on the claim form, `draft_claim_from_receipt` | JPEG, PNG, WebP or PDF up to 1 MB (photos are shrunk first); only the location's own claim categories; amount, date and category are dropped unless they check out | The same claim form, fields filled in |
+
+- **Not stored.** A draft travels in the reply to the browser and waits in memory until its form opens. Leaving the page drops it. The form's normal Save or Submit stores it under the person, through the same checks and approval limits as typing it.
+- **Audit.** Each prepared draft is recorded as `assistant.draft` with its kind (`journal`, `invoice`, `expense_claim`) and place, by the person who asked. The save is recorded as usual.
+- **Never approves.** No tool approves, posts, submits, pays or sends, a test checks the tool list, and the instructions tell the model to say which screen does it.
+- **Receipts and privacy.** A picture can't have names taken out the way text does, so the receipt goes to Anthropic as it is, under decision 0015's "expense from a receipt" (receipts usually show only a card's last four digits). The prompt asks for no names, card or phone numbers back, and only the checked fields return to the form. The picture isn't kept by the assistant; the receipt file itself is stored as before, by the upload.
+- **Structured output.** The receipt call uses `output_config.format` with a JSON schema, so the reply is always valid JSON; an unreadable picture comes back as `unreadable: true` and the form says to fill it in by hand.
+- **Cost.** A receipt is one call and one Ask question against the daily and monthly limits: about 1,500 input tokens for a photo, roughly $0.01 at Claude Opus 5.5 list price. The outcall carries up to 1.4 MB of base64, the largest request this canister sends.
 
 ## Not in this change
 
-Drafts from receipts, invoices and journals (#106). Voice and photo input. The MCP connector (Release 2).
+Voice input, photos in the Ask box (receipts are read on the claim form), and drafts of bills, claims or schedule changes from a question. The MCP connector (Release 2).

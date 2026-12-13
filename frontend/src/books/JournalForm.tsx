@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { AccountView, JournalLine, NodeView } from "../bindings/organization/organization";
 import { blankLine, checkDraft, money, toJournalLines, today, type DraftLine } from "./money";
 import { button, input, primary } from "./style";
+import { PREPARED } from "../assistant/drafts";
 
 export type JournalDraft = { entryDate: string; memo: string; lines: JournalLine[]; submit: boolean };
 
@@ -12,16 +13,22 @@ export function JournalForm({
   units,
   onSave,
   saving,
+  initial,
 }: {
   accounts: readonly AccountView[];
   units: readonly NodeView[];
   onSave: (d: JournalDraft) => Promise<unknown>;
   saving?: boolean;
+  /** A draft from Ask (#106), shown until saved. */
+  initial?: { entry_date: string; memo: string; lines: readonly JournalLine[] };
 }) {
   const firstUnit = units.length === 1 ? String(units[0].id) : "";
-  const [date, setDate] = useState(today());
-  const [memo, setMemo] = useState("");
-  const [lines, setLines] = useState<DraftLine[]>([blankLine(firstUnit), blankLine(firstUnit)]);
+  const [date, setDate] = useState(initial?.entry_date ?? today());
+  const [memo, setMemo] = useState(initial?.memo ?? "");
+  const [lines, setLines] = useState<DraftLine[]>(() =>
+    initial ? initial.lines.map(fromJournalLine) : [blankLine(firstUnit), blankLine(firstUnit)],
+  );
+  const [prepared, setPrepared] = useState(!!initial);
   const [error, setError] = useState("");
   const check = checkDraft(lines);
   const active = accounts.filter((a) => !a.archived);
@@ -35,6 +42,7 @@ export function JournalForm({
     setError("");
     try {
       await onSave({ entryDate: date, memo: memo.trim(), lines: toJournalLines(lines), submit });
+      setPrepared(false);
       setMemo("");
       setLines([blankLine(firstUnit), blankLine(firstUnit)]);
       firstField.current?.focus();
@@ -58,6 +66,11 @@ export function JournalForm({
 
   return (
     <form aria-label="Journal entry" onKeyDown={onKey} onSubmit={(e) => (e.preventDefault(), void save(true))} className="space-y-3">
+      {prepared && (
+        <p role="note" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {PREPARED}
+        </p>
+      )}
       <div className="flex flex-wrap gap-3">
         <label className="text-sm">
           Date
@@ -166,4 +179,11 @@ export function JournalForm({
       </div>
     </form>
   );
+}
+
+const amountText = (c: bigint) => (c === 0n ? "" : (Number(c) / 100).toFixed(2));
+
+/** A saved-form line from a journal line (Ask drafts). */
+export function fromJournalLine(l: JournalLine): DraftLine {
+  return { accountId: String(l.account_id), unitId: String(l.unit_id), debit: amountText(l.debit_cents), credit: amountText(l.credit_cents), memo: l.memo };
 }

@@ -4,11 +4,12 @@
 // Reviewers (location managers, accountants, controllers, the owner) see claims
 // waiting at their places and send one back with a note. USD only.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { readReceipt } from "../assistant/drafts";
 import { useState } from "react";
 import { downloadFile, uploadFile } from "../api/files";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { ClaimStatus, type ClaimCategoryView, type ClaimInputView, type ClaimView, type NodeView } from "../bindings/organization/organization";
+import { AskOutcome, ClaimStatus, type ReceiptDraft, type ClaimCategoryView, type ClaimInputView, type ClaimView, type NodeView } from "../bindings/organization/organization";
 import { useNodes } from "../shell/data";
 import { dollars, parseDollars } from "./AdminPage";
 
@@ -88,6 +89,7 @@ export function ExpensesPage() {
           nodes={nodes.data ?? []}
           loadCategories={async (loc) => ok(await api!.claim_categories(loc))}
           upload={async (file, loc) => (await uploadFile(api!, files!, file, loc)).fileId}
+          readReceipt={(file, loc) => readReceipt(api!, file, loc)}
           onSave={(c, submit) =>
             m.mutateAsync(async () => {
               const id = ok(await api!.save_claim(c));
@@ -129,6 +131,7 @@ export function ClaimForm({
   nodes,
   loadCategories,
   upload,
+  readReceipt,
   onSave,
   onCancel,
 }: {
@@ -137,6 +140,8 @@ export function ClaimForm({
   nodes: readonly NodeView[];
   loadCategories: (location: bigint) => Promise<ClaimCategoryView[]>;
   upload: (file: File, location: bigint) => Promise<bigint>;
+  /** Ask reads the receipt into the fields (#106); absent when Ask is unavailable. */
+  readReceipt?: (file: File, location: bigint) => Promise<ReceiptDraft>;
   onSave: (c: ClaimInputView, submit: boolean) => Promise<unknown>;
   onCancel: () => void;
 }) {
@@ -150,6 +155,8 @@ export function ClaimForm({
   const [fileId, setFileId] = useState<bigint | undefined>(claim?.file_id);
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
+  const [picked, setPicked] = useState<File>();
+  const [prepared, setPrepared] = useState<string>();
   const cats = useQuery({
     queryKey: ["claim_categories", String(location)],
     enabled: location !== undefined,
@@ -163,8 +170,31 @@ export function ClaimForm({
     if (!f || location === undefined) return;
     setError(undefined);
     setBusy("Uploading the receipt…");
+    setPicked(f);
     try {
       setFileId(await upload(f, location));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  const fill = async () => {
+    if (!picked || location === undefined || !readReceipt) return;
+    setError(undefined);
+    setBusy("Reading the receipt…");
+    try {
+      const r = await readReceipt(picked, location);
+      if (r.outcome !== AskOutcome.Answered) {
+        setPrepared(r.message);
+        return;
+      }
+      if (r.vendor) setVendor(r.vendor);
+      if (r.amount_cents !== undefined) setAmount((Number(r.amount_cents) / 100).toFixed(2));
+      if (r.spent_on) setSpentOn(r.spent_on);
+      if (r.account_id !== undefined) setAccount(String(r.account_id));
+      if (r.note) setNote(r.note);
+      setPrepared("Filled in by Ask from the receipt. Check every field: nothing is saved until you save or submit.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -208,6 +238,16 @@ export function ClaimForm({
         <input className="mt-1 block text-sm" type="file" accept="image/*,application/pdf" capture="environment" aria-label="Receipt photo" onChange={(e) => pick(e.target.files?.[0])} />
       </label>
       {fileId !== undefined && <p className="text-sm text-teal-700 dark:text-teal-300">Receipt attached.</p>}
+      {picked && readReceipt && (
+        <button type="button" className={button} disabled={!!busy} onClick={fill}>
+          Fill in from the receipt
+        </button>
+      )}
+      {prepared && (
+        <p role="note" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {prepared}
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
           Amount (USD)

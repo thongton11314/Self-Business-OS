@@ -583,7 +583,7 @@ pub struct JournalLine {
     pub program_id: Option<u64>,
 }
 
-#[derive(CandidType, Deserialize, Clone, Debug)]
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct NewJournal {
     pub legal_entity_id: u64,
     /// YYYY-MM-DD.
