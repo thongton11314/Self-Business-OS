@@ -1,6 +1,6 @@
 # Attachments and share links (#80)
 
-Decision [0003](../decisions/0003-security-by-design.md) #14: CPA share links expire after 7 days, can be revoked, and every download is logged. Code: `bos_core::shares` and migration 24 `shares` (tables `attachment`, `share_link`, `share_link_file` and `share_access`), Candid types in `shares_api.rs`, screens in `frontend/src/shares/`, the visitor page at `/share#<code>`. Files themselves are #79 (`bos_core::files`, the files canister).
+Decision [0003](../decisions/0003-security-by-design.md) #14: CPA share links expire after 7 days, can be revoked, and every download is logged. Code: `bos_core::shares` and migration 25 `shares` (tables `attachment`, `share_link`, `share_link_file` and `share_access`), Candid types in `shares_api.rs`, screens in `frontend/src/shares/`, the visitor page at `/share#<code>`. Files themselves are #79 (`bos_core::files`, the files canister).
 
 ## Rules
 

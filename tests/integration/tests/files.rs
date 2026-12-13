@@ -428,4 +428,27 @@ fn staff_claim_with_a_receipt_and_only_reviewers_see_it() {
     .unwrap();
     let mine = query::<ApiResult<Vec<ClaimView>>>(&o.pic, o.org, ann, "my_claims", ()).unwrap();
     assert_eq!(mine[0].status, ClaimStatus::SentBack);
+    // Submitted again, the owner (no limit) approves: the reimbursement bill is
+    // posted at Ann's location with her receipt (#85).
+    update::<ApiResult<ClaimView>>(&o.pic, o.org, ann, "submit_claim", (id,)).unwrap();
+    assert!(matches!(
+        update::<ApiResult<ClaimView>>(&o.pic, o.org, ann, "approve_claim", (id,)),
+        Err(ApiError::Denied(_))
+    ));
+    let c = update::<ApiResult<ClaimView>>(&o.pic, o.org, o.owner, "approve_claim", (id,)).unwrap();
+    assert_eq!(c.status, ClaimStatus::Approved);
+    let bill = query::<ApiResult<organization::bills_api::BillView>>(
+        &o.pic,
+        o.org,
+        o.owner,
+        "get_bill",
+        (c.bill_id.unwrap(),),
+    )
+    .unwrap();
+    assert_eq!(bill.status, organization::bills_api::BillStatus::Posted);
+    assert_eq!(
+        (bill.claim_id, bill.unit_id, bill.file_id),
+        (Some(id), o.location, Some(s.file_id))
+    );
+    assert_eq!(bill.total_cents, 9_000);
 }
