@@ -520,3 +520,74 @@ pub struct PosFileResult {
     pub sales_new: u32,
     pub sales_seen: u32,
 }
+
+// ---- bank feeds (#88) ----
+
+/// A bank account's feed.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankFeedView {
+    pub bank_account_id: u64,
+    /// `simplefin` (Plaid joins later).
+    pub provider: String,
+    pub provider_account_id: String,
+    pub provider_name: String,
+    pub lines_added: u64,
+}
+
+impl From<bos_core::feeds::Feed> for BankFeedView {
+    fn from(f: bos_core::feeds::Feed) -> Self {
+        Self {
+            bank_account_id: f.bank_account_id as u64,
+            provider: f.provider.key().into(),
+            provider_account_id: f.provider_account_id,
+            provider_name: f.provider_name,
+            lines_added: f.lines_added,
+        }
+    }
+}
+
+/// A company's feeds and how SimpleFIN reads are going.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankFeedsView {
+    pub feeds: Vec<BankFeedView>,
+    pub last_read_ns: Option<u64>,
+    pub last_error: Option<String>,
+    /// SimpleFIN's own messages (for example a bank that needs signing in again).
+    pub notes: Vec<String>,
+}
+
+/// An account SimpleFIN sees, for the picker.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct FeedAccountView {
+    pub id: String,
+    pub name: String,
+    pub institution: String,
+    pub currency: String,
+    pub balance_cents: Option<i64>,
+}
+
+impl From<bos_core::simplefin::Account> for FeedAccountView {
+    fn from(a: bos_core::simplefin::Account) -> Self {
+        Self {
+            id: a.id,
+            name: a.name,
+            institution: a.institution,
+            currency: a.currency,
+            balance_cents: a.balance_cents,
+        }
+    }
+}
+
+/// Links a SimpleFIN account to a bank account.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct LinkBankFeed {
+    pub bank_account_id: u64,
+    pub provider_account_id: String,
+    pub provider_name: String,
+}
+
+impl LinkBankFeed {
+    pub fn account(&self) -> Result<i64, ApiError> {
+        id(self.bank_account_id)
+    }
+}
