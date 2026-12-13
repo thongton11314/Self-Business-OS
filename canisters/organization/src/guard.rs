@@ -323,6 +323,8 @@ pub fn access_of(method: &str) -> Option<Access> {
 pub fn ctx() -> Ctx {
     #[cfg(target_arch = "wasm32")]
     {
+        // icp-cli may set the frontend's id after install: read it on every call (#193).
+        bos_core::invitations::set_app_origins(app_origins());
         Ctx {
             actor: ic_cdk::api::msg_caller().to_text(),
             now_ns: ic_cdk::api::time(),
