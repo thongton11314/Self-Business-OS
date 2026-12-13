@@ -5,8 +5,10 @@
 # Places/Geocoding calls are allowed from Google's hosts only. The open map's tiles
 # (tile.openstreetmap.org) are not allowed yet: that waits for the owner's review (#169). The app loads the Google script only when the owner chose Google
 # and connected a key, so with the map off the browser never contacts Google.
+# Plaid Link (#88, decisions 0003 #17 and 0020 #2): its script and window come from
+# cdn.plaid.com only, loaded on the Integrations page when someone connects a bank.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://maps.googleapis.com; connect-src 'self' https://icp0.io https://*.icp0.io https://icp-api.io https://id.ai https://identity.internetcomputer.org https://maps.googleapis.com https://places.googleapis.com; img-src 'self' data: https://*.googleapis.com https://*.gstatic.com https://*.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://maps.googleapis.com https://cdn.plaid.com; frame-src 'self' https://cdn.plaid.com; connect-src 'self' https://icp0.io https://*.icp0.io https://icp-api.io https://id.ai https://identity.internetcomputer.org https://maps.googleapis.com https://places.googleapis.com; img-src 'self' data: https://*.googleapis.com https://*.gstatic.com https://*.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY

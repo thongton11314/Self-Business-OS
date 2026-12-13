@@ -62,6 +62,26 @@ pub const SIMPLEFIN: Service = Service {
     delayed: true,
 };
 
+/// Plaid bank feeds (#88; decision 0020 #2), alongside SimpleFIN: the client id
+/// and secret from the Plaid dashboard, pasted as `client_id:secret`. The live key
+/// (Plaid's free Trial, then Production) waits 24 hours like any bank connection;
+/// each bank signed in through Plaid Link waits again.
+pub const PLAID: Service = Service {
+    key: "plaid",
+    name: "Bank feeds (Plaid)",
+    needs_sender: false,
+    delayed: true,
+};
+
+/// Plaid's sandbox, for trying the connection with test banks. Used only while
+/// the live Plaid card isn't connected.
+pub const PLAID_SANDBOX: Service = Service {
+    key: "plaid-sandbox",
+    name: "Plaid sandbox (test banks)",
+    needs_sender: false,
+    delayed: false,
+};
+
 /// Google Maps (#102; decision 0020 #3): a browser key limited to the app's
 /// addresses and to Maps JavaScript, Places and Geocoding. Unlike the other
 /// keys it is handed to signed-in people who can see the locations map, since
@@ -87,6 +107,8 @@ pub const SERVICES: &[Service] = &[
     SQUARE,
     SQUARE_SANDBOX,
     SIMPLEFIN,
+    PLAID,
+    PLAID_SANDBOX,
     GOOGLE_MAPS,
     ANTHROPIC,
 ];
@@ -166,7 +188,8 @@ fn root(conn: &Connection) -> CoreResult<i64> {
 }
 
 /// Checks that the caller may manage integrations (owner and admins).
-fn guard(conn: &Connection, ctx: &Ctx) -> CoreResult<i64> {
+/// Checks the caller manages integrations (owner and admins); returns the root.
+pub fn guard(conn: &Connection, ctx: &Ctx) -> CoreResult<i64> {
     let root = root(conn)?;
     authorize(conn, ctx, cap::INTEGRATIONS_MANAGE, root)?;
     Ok(root)
@@ -250,6 +273,11 @@ pub fn connect(
     {
         return Err(CoreError::Invalid(
             "that doesn't look like a key: paste it exactly as the service shows it".into(),
+        ));
+    }
+    if s.key.starts_with("plaid") && crate::plaid::Keys::parse(secret).is_none() {
+        return Err(CoreError::Invalid(
+            "paste Plaid's client id and secret as client_id:secret".into(),
         ));
     }
     let sender = match (s.needs_sender, sender) {

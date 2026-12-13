@@ -1,4 +1,5 @@
-//! Reads SimpleFIN bank feeds by timer (#88; decision 0020 #2).
+//! Reads SimpleFIN bank feeds by timer (#88; decision 0020 #2); the same timer
+//! reads Plaid banks (`crate::plaid_sync`).
 //!
 //! The owner pastes SimpleFIN's one-time setup token on the Integrations page.
 //! [`claim`] trades it at once for the access address (one node, so it is claimed
@@ -162,8 +163,20 @@ async fn run() {
         RUNNING.set(true);
     }
     let _ = read().await;
+    let more = crate::plaid_sync::read().await;
     #[cfg(target_arch = "wasm32")]
-    RUNNING.set(false);
+    {
+        RUNNING.set(false);
+        // A Plaid bank with pages waiting reads on in a few minutes (Plaid's
+        // per-bank rate limit); the next pages pick up from its cursor.
+        if more {
+            ic_cdk_timers::set_timer(std::time::Duration::from_secs(3 * 60), async {
+                run().await
+            });
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = more;
 }
 
 async fn read() -> Result<(), ()> {

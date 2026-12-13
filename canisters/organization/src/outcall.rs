@@ -27,6 +27,9 @@ pub const MAX_RESPONSE_BYTES: u64 = 256 * 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Replicated,
+    /// Replicated, and the JSON body also loses the fields that differ per node
+    /// (Plaid's request id and live balances, see `bos_core::plaid::normalize`).
+    ReplicatedJson,
     NonReplicated,
 }
 
@@ -82,16 +85,25 @@ impl Request {
         }
         match self.mode {
             Mode::NonReplicated => b.non_replicated(),
-            Mode::Replicated => b
+            Mode::Replicated | Mode::ReplicatedJson => b
                 .with_transform(TransformContext {
                     function: TransformFunc(candid::Func {
                         principal: me,
                         method: "outcall_transform".to_string(),
                     }),
-                    context: vec![],
+                    context: if self.mode == Mode::ReplicatedJson {
+                        JSON_CONTEXT.to_vec()
+                    } else {
+                        vec![]
+                    },
                 })
-                // The transform only copies the status and body.
-                .with_expected_transform_instructions(5_000_000),
+                // The transform copies the status and body; the JSON cleanup parses
+                // and writes the body once (a 256 KB page is well under this).
+                .with_expected_transform_instructions(if self.mode == Mode::ReplicatedJson {
+                    100_000_000
+                } else {
+                    5_000_000
+                }),
         }
     }
 
@@ -145,8 +157,15 @@ pub fn to_response(reply: HttpRequestResult, cap: u64) -> Result<Response, Strin
 /// body, drops the headers. Called by the system, not part of the Candid API.
 #[ic_cdk::query(hidden = true)]
 fn outcall_transform(args: TransformArgs) -> HttpRequestResult {
-    transform(args.response)
+    let mut out = transform(args.response);
+    if args.context == JSON_CONTEXT {
+        out.body = bos_core::plaid::normalize(&out.body);
+    }
+    out
 }
+
+/// The transform context that asks for [`Mode::ReplicatedJson`]'s cleanup.
+const JSON_CONTEXT: &[u8] = b"json";
 
 pub fn transform(response: HttpRequestResult) -> HttpRequestResult {
     HttpRequestResult {

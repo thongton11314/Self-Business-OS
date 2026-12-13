@@ -1,6 +1,7 @@
-// Bank feeds (#88; design doc "Bank connections"): link a SimpleFIN account to a
-// bank account so its lines land in the bank inbox by themselves, 3 times a day.
-// The owner connects SimpleFIN on the Integrations page; accountants link here.
+// Bank feeds (#88; design doc "Bank connections"): link a SimpleFIN or Plaid
+// account to a bank account so its lines land in the bank inbox by themselves,
+// 3 times a day. The owner connects SimpleFIN, or Plaid and its banks, on the
+// Integrations page; accountants link here.
 import { useState } from "react";
 import type { BankAccountView, BankFeedsView, FeedAccountView } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
@@ -9,10 +10,15 @@ const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
 
+/** An account a provider sees, with the provider (`simplefin` or `plaid`). */
+export type FeedChoice = FeedAccountView & { provider: string };
+
+const PROVIDER: Record<string, string> = { simplefin: "SimpleFIN", plaid: "Plaid" };
+
 export type FeedActions = {
-  /** Asks SimpleFIN which accounts it sees (one call). */
-  choices: () => Promise<FeedAccountView[]>;
-  link: (bankAccountId: bigint, account: FeedAccountView) => Promise<unknown>;
+  /** The accounts SimpleFIN (one call) and the Plaid banks show. */
+  choices: () => Promise<FeedChoice[]>;
+  link: (bankAccountId: bigint, account: FeedChoice) => Promise<unknown>;
   unlink: (bankAccountId: bigint) => Promise<unknown>;
 };
 
@@ -21,7 +27,7 @@ function when(ns: bigint): string {
 }
 
 export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView; canOperate: boolean; actions: FeedActions }) {
-  const [choices, setChoices] = useState<FeedAccountView[]>();
+  const [choices, setChoices] = useState<FeedChoice[]>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const feedOf = (id: bigint) => p.view.feeds.find((f) => f.bank_account_id === id);
@@ -51,7 +57,8 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
   return (
     <section aria-label="Bank feeds">
       <p className="text-sm text-slate-500">
-        A linked account brings its bank lines into the inbox by itself, 3 times a day, starting with the last 30 days. The owner connects SimpleFIN on the Integrations page first; a new connection starts reading after its 24-hour wait.
+        A linked account brings its bank lines into the inbox by itself, 3 times a day, starting with the last 30 days. The owner connects SimpleFIN or Plaid on the Integrations page first; a new
+        connection starts reading after its 24-hour wait.
       </p>
       <p className="mt-2 text-sm">
         {p.view.last_read_ns !== undefined ? `Last read ${when(p.view.last_read_ns)}.` : "Not read yet."}
@@ -62,7 +69,7 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
         )}
       </p>
       {p.view.notes.length > 0 && (
-        <ul aria-label="Messages from SimpleFIN" className="mt-2 list-disc pl-5 text-sm text-amber-700 dark:text-amber-400">
+        <ul aria-label="Messages from the bank feeds" className="mt-2 list-disc pl-5 text-sm text-amber-700 dark:text-amber-400">
           {p.view.notes.map((n) => (
             <li key={n}>{n}</li>
           ))}
@@ -75,7 +82,7 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
       )}
       {p.canOperate && choices === undefined && (
         <button type="button" className={`${primary} mt-3`} disabled={busy} onClick={load}>
-          {busy ? "Asking SimpleFIN…" : "Link accounts from SimpleFIN"}
+          {busy ? "Asking the bank feeds…" : "Link accounts from a bank feed"}
         </button>
       )}
       <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
@@ -89,7 +96,7 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
                   <span className="font-medium">{a.name}</span>
                   {a.last4 && <span className="ml-1">··{a.last4}</span>}
                   <span className="ml-2 text-slate-500">
-                    {feed ? `SimpleFIN: ${feed.provider_name || feed.provider_account_id} · ${feed.lines_added} lines so far` : "File import only"}
+                    {feed ? `${PROVIDER[feed.provider] ?? feed.provider}: ${feed.provider_name || feed.provider_account_id} · ${feed.lines_added} lines so far` : "File import only"}
                   </span>
                 </span>
                 {p.canOperate && feed && (
@@ -99,11 +106,11 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
                 )}
                 {p.canOperate && !feed && choices !== undefined && (
                   <select
-                    aria-label={`SimpleFIN account for ${a.name}`}
+                    aria-label={`Feed account for ${a.name}`}
                     className={input}
                     value=""
                     onChange={(e) => {
-                      const pick = choices.find((c) => c.id === e.target.value);
+                      const pick = choices.find((c) => `${c.provider}:${c.id}` === e.target.value);
                       if (pick) run(() => p.actions.link(a.id, pick));
                     }}
                   >
@@ -111,8 +118,8 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
                     {choices
                       .filter((c) => !taken.has(c.id))
                       .map((c) => (
-                        <option key={c.id} value={c.id} disabled={c.currency !== "" && c.currency !== "USD"}>
-                          {[c.institution, c.name, c.balance_cents !== undefined ? dollars(c.balance_cents) : ""].filter(Boolean).join(" · ")}
+                        <option key={`${c.provider}:${c.id}`} value={`${c.provider}:${c.id}`} disabled={c.currency !== "" && c.currency !== "USD"}>
+                          {[PROVIDER[c.provider] ?? c.provider, c.institution, c.name, c.balance_cents !== undefined ? dollars(c.balance_cents) : ""].filter(Boolean).join(" · ")}
                         </option>
                       ))}
                   </select>

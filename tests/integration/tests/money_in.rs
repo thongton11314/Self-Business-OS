@@ -1,6 +1,6 @@
 //! Money coming in through the real canister: bank accounts and file import into
-//! the bank inbox (#87), across an upgrade; cash drawers (#92); SimpleFIN bank feeds (#88) with the
-//! outcalls mocked.
+//! the bank inbox (#87), across an upgrade; cash drawers (#92); SimpleFIN and Plaid bank feeds (#88) with
+//! the outcalls mocked.
 #![cfg(not(target_arch = "wasm32"))]
 
 use candid::{decode_one, encode_args, Principal};
@@ -386,6 +386,7 @@ fn simplefin_lines_arrive_by_timer_once_after_the_wait() {
         bank_account_id: account,
         provider_account_id: "ACT-1".into(),
         provider_name: "Sample Bank Business checking".into(),
+        provider: None,
     };
     assert!(call_update::<ApiResult<()>>(
         &o.pic,
@@ -439,6 +440,196 @@ fn simplefin_lines_arrive_by_timer_once_after_the_wait() {
     for _ in 0..5 {
         o.pic.tick();
     }
+    assert_eq!(inbox(&o).len(), 2);
+}
+
+const PLAID_KEY: &str = "0123456789abcdef01234567:abcdef0123456789abcdef0123456";
+
+const PLAID_ACCOUNTS: &str = r#"{"accounts": [
+  {"account_id": "PLAID-CHK", "name": "Plaid Checking", "mask": "0000",
+   "balances": {"current": 110.0, "iso_currency_code": "USD"}}],
+  "item": {"item_id": "ITEM-1"}, "request_id": "r1"}"#;
+
+fn plaid_page(cursor: &str, more: bool, request_id: &str) -> String {
+    let added = if more {
+        r#"{"transaction_id": "tx-1", "account_id": "PLAID-CHK", "amount": -500.25,
+            "date": "2026-05-04", "pending": false, "name": "DEPOSIT SQUARE INC", "iso_currency_code": "USD"},
+           {"transaction_id": "tx-p", "account_id": "PLAID-CHK", "amount": 9.99,
+            "date": "2026-05-09", "pending": true, "name": "COFFEE", "iso_currency_code": "USD"}"#
+    } else {
+        r#"{"transaction_id": "tx-2", "account_id": "PLAID-CHK", "amount": 42.1,
+            "date": "2026-05-05", "pending": false, "name": "OFFICE DEPOT 123", "iso_currency_code": "USD"}"#
+    };
+    format!(
+        r#"{{"accounts": [], "added": [{added}], "modified": [], "removed": [],
+            "next_cursor": "{cursor}", "has_more": {more}, "request_id": "{request_id}"}}"#
+    )
+}
+
+fn body_of(req: &CanisterHttpRequest) -> String {
+    String::from_utf8(req.body.clone()).unwrap()
+}
+
+#[test]
+fn plaid_banks_connect_through_link_and_an_interrupted_sync_resumes() {
+    let o = setup();
+    o.pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(
+        1_778_425_200_000_000_000,
+    ));
+    let account = add_bank_account(&o);
+    call_update::<ApiResult<IntegrationCard>>(
+        &o.pic,
+        o.id,
+        owner(),
+        "connect_integration",
+        (ConnectIntegration {
+            service: "plaid-sandbox".into(),
+            key: PLAID_KEY.into(),
+            sender: None,
+        },),
+    )
+    .unwrap();
+    // Only integration managers get a link token; it is one call from one node.
+    assert!(
+        call_update::<ApiResult<String>>(&o.pic, o.id, accountant(), "plaid_link_token", ())
+            .is_err()
+    );
+    let msg = o
+        .pic
+        .submit_call(o.id, owner(), "plaid_link_token", encode_args(()).unwrap())
+        .unwrap();
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs.len(), 1);
+    assert_eq!(reqs[0].url, "https://sandbox.plaid.com/link/token/create");
+    assert!(body_of(&reqs[0]).contains("\"products\":[\"transactions\"]"));
+    reply(
+        &o.pic,
+        &reqs[0],
+        200,
+        r#"{"link_token": "link-sandbox-1", "request_id": "q"}"#,
+    );
+    let token: ApiResult<String> = decode_one(&o.pic.await_call(msg).unwrap()).unwrap();
+    assert_eq!(token.unwrap(), "link-sandbox-1");
+
+    // Plaid Link's public token is traded for the access token, then the accounts are read.
+    let msg = o
+        .pic
+        .submit_call(
+            o.id,
+            owner(),
+            "connect_plaid_bank",
+            encode_args((
+                "public-sandbox-1".to_string(),
+                "First Platypus Bank".to_string(),
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+    let reqs = pending(&o.pic);
+    assert_eq!(
+        reqs[0].url,
+        "https://sandbox.plaid.com/item/public_token/exchange"
+    );
+    reply(
+        &o.pic,
+        &reqs[0],
+        200,
+        r#"{"access_token": "access-sandbox-1", "item_id": "ITEM-1", "request_id": "q"}"#,
+    );
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs[0].url, "https://sandbox.plaid.com/accounts/get");
+    reply(&o.pic, &reqs[0], 200, PLAID_ACCOUNTS);
+    let bank: ApiResult<PlaidBankView> = decode_one(&o.pic.await_call(msg).unwrap()).unwrap();
+    let bank = bank.unwrap();
+    assert_eq!(bank.institution, "First Platypus Bank");
+    assert_eq!(bank.accounts[0].name, "Plaid Checking ending 0000");
+    let listed: Vec<PlaidBankView> =
+        call_query::<ApiResult<_>>(&o.pic, o.id, owner(), "list_plaid_banks", ()).unwrap();
+    assert!(
+        !format!("{listed:?}").contains("access-sandbox-1"),
+        "the token is never shown"
+    );
+
+    // An accountant picks the Plaid account for the bank account; that reads at once.
+    let picker: Vec<FeedAccountView> = call_query::<ApiResult<_>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "list_plaid_accounts",
+        (o.company,),
+    )
+    .unwrap();
+    assert_eq!(picker.len(), 1);
+    call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "link_bank_feed",
+        (LinkBankFeed {
+            bank_account_id: account,
+            provider_account_id: "PLAID-CHK".into(),
+            provider_name: "First Platypus Bank Plaid Checking".into(),
+            provider: Some("plaid".into()),
+        },),
+    )
+    .unwrap();
+    // Page 1 arrives (replicated, from the start), page 2 fails: nothing of the run is kept.
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs.len(), 1);
+    assert_eq!(reqs[0].url, "https://sandbox.plaid.com/transactions/sync");
+    assert!(!body_of(&reqs[0]).contains("cursor"));
+    reply(&o.pic, &reqs[0], 200, &plaid_page("CURSOR-1", true, "a1"));
+    let reqs = pending(&o.pic);
+    assert!(body_of(&reqs[0]).contains("\"cursor\":\"CURSOR-1\""));
+    reply(
+        &o.pic,
+        &reqs[0],
+        500,
+        r#"{"error_code": "INTERNAL_SERVER_ERROR", "error_message": "try again later", "request_id": "x"}"#,
+    );
+    for _ in 0..5 {
+        o.pic.tick();
+    }
+    assert!(inbox(&o).is_empty());
+    let view = feeds(&o, accountant()).unwrap();
+    assert!(
+        view.notes[0].contains("INTERNAL_SERVER_ERROR"),
+        "{:?}",
+        view.notes
+    );
+
+    // The next timer run starts again from the stored (empty) cursor; nothing lands twice.
+    o.pic
+        .advance_time(std::time::Duration::from_secs(8 * 3600 + 60));
+    let reqs = pending(&o.pic);
+    assert!(!body_of(&reqs[0]).contains("cursor"));
+    reply(&o.pic, &reqs[0], 200, &plaid_page("CURSOR-1", true, "b1"));
+    let reqs = pending(&o.pic);
+    reply(&o.pic, &reqs[0], 200, &plaid_page("CURSOR-2", false, "b2"));
+    for _ in 0..5 {
+        o.pic.tick();
+    }
+    let lines = inbox(&o);
+    assert_eq!(lines.len(), 2, "pending lines are left out");
+    assert!(lines.iter().all(|l| l.source == BankLineSource::Plaid));
+    assert!(feeds(&o, accountant()).unwrap().notes.is_empty());
+
+    // Removing the bank tells Plaid and stops the feed; the lines stay.
+    let msg = o
+        .pic
+        .submit_call(
+            o.id,
+            owner(),
+            "remove_plaid_bank",
+            encode_args(("ITEM-1".to_string(),)).unwrap(),
+        )
+        .unwrap();
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs[0].url, "https://sandbox.plaid.com/item/remove");
+    reply(&o.pic, &reqs[0], 200, r#"{"request_id": "z"}"#);
+    let done: ApiResult<()> = decode_one(&o.pic.await_call(msg).unwrap()).unwrap();
+    done.unwrap();
+    assert!(feeds(&o, accountant()).unwrap().feeds.is_empty());
     assert_eq!(inbox(&o).len(), 2);
 }
 
