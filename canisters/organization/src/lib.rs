@@ -97,6 +97,8 @@ pub struct Health {
     pub storage: Option<Storage>,
     /// Outcall measurements (staging only, #41 spike); absent elsewhere.
     pub probe: Option<Vec<probe::OutcallSample>>,
+    /// Wasm heap in use, in bytes (#40); absent outside a canister.
+    pub heap_bytes: Option<u64>,
 }
 
 /// Builds the health report without touching the IC system API, so it can be unit tested.
@@ -115,6 +117,20 @@ pub fn health_report() -> Health {
         version: env!("CARGO_PKG_VERSION").to_string(),
         storage,
         probe: Some(probe::samples()).filter(|s| !s.is_empty()),
+        heap_bytes: heap_bytes(),
+    }
+}
+
+/// Wasm heap in use, in bytes (#40): the cycles monitor compares it with the
+/// canister's Wasm memory limit. None outside a canister.
+pub fn heap_bytes() -> Option<u64> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        Some(core::arch::wasm32::memory_size(0) as u64 * 65_536)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        None
     }
 }
 

@@ -1,17 +1,23 @@
-# Watches staging cycles every 6 hours (#155; decision 0017 #5). Reads each
-# canister's balance, idle burn and real burn since the last run, and opens or
-# updates a needs-owner issue when a canister has under 14 days left above its
-# freezing reserve or burns over 5x its idle rate. Closes the issue when healthy.
-# Read-only: it never tops up or changes a canister.
+# Watches cycles and memory (#155, #40; decision 0017 #5). Reads each
+# canister's balance, idle burn and real burn since the last run, and each
+# backend's heap, and opens or updates a needs-owner issue when a canister has
+# too few days left above its freezing reserve (staging 14, production 60),
+# burns over 5x its idle rate, uses over 70% of its Wasm memory limit, or can't
+# be read for two days. Closes the issue when healthy. Read-only: it never tops
+# up or changes a canister.
 #
-# Uses the staging deploy key (already a staging controller, staging only) until
-# the read-only monitor key from #40 exists; production joins with that key.
-# Each run takes about a minute (~120 Actions minutes a month).
+# Staging: every 6 hours, with the staging deploy key (already a staging
+# controller). Production: daily, with the read-only monitor key
+# (ICP_MONITOR_PEM, a status viewer with no controller rights; the owner creates
+# it, runbook "Cycles monitoring"). Until that key and the production canisters
+# exist, the production job only notes that it skipped. Each run takes about a
+# minute (~150 Actions minutes a month).
 name: Cycles monitor
 
 on:
   schedule:
     - cron: "17 */6 * * *"
+    - cron: "43 7 * * *"
   workflow_dispatch:
 
 permissions:
@@ -24,6 +30,7 @@ concurrency:
 jobs:
   staging:
     name: Staging cycles
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 */6 * * *'
     runs-on: ubuntu-24.04
     environment:
       name: staging
@@ -46,8 +53,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .monitor
-          key: cycles-monitor-${{ github.run_id }}
-          restore-keys: cycles-monitor-
+          key: cycles-monitor-staging-${{ github.run_id }}
+          restore-keys: cycles-monitor-staging-
       - name: Read staging cycles
         id: read
         env:
@@ -71,7 +78,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .monitor
-          key: cycles-monitor-${{ github.run_id }}
+          key: cycles-monitor-staging-${{ github.run_id }}
       - name: Open, update or close the alert issue
         if: steps.read.outputs.code == '0' || steps.read.outputs.code == '2'
         env:
@@ -80,25 +87,78 @@ jobs:
           CODE: ${{ steps.read.outputs.code }}
           REPORT: ${{ runner.temp }}/report.md
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/monitor-alert-issue.sh "[Platform] Staging cycles alert" "$CODE" "$REPORT"
+
+  production:
+    name: Production cycles
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '43 7 * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the monitor key and production canisters exist
+        id: ready
+        env:
+          HAS_KEY: ${{ secrets.ICP_MONITOR_PEM != '' }}
         run: |
-          set -euo pipefail
-          title="[Platform] Staging cycles alert"
-          open=$(gh api "repos/$REPO/issues?state=open&labels=needs-owner&per_page=100" \
-            --jq ".[] | select(.title == \"$title\") | .number" | head -1)
-          body="$(cat "$REPORT")
-
-          Run: $RUN_URL. What to do: docs/hosting-runbook.md#cycles-monitoring. Incidents: docs/hosting-incidents.md."
-          if [[ "$CODE" == "2" ]]; then
-            if [[ -n "$open" ]]; then
-              gh api "repos/$REPO/issues/$open/comments" -f body="$body" >/dev/null
-            else
-              gh api "repos/$REPO/issues" -f title="$title" -f body="$body" \
-                -f "labels[]=needs-owner" -f "assignees[]=thongton11314" >/dev/null
-            fi
-            echo "::warning::Staging cycles need attention; see the issue."
-          elif [[ -n "$open" ]]; then
-            gh api "repos/$REPO/issues/$open/comments" -f body="Healthy again.
-
-          $body" >/dev/null
-            gh api -X PATCH "repos/$REPO/issues/$open" -f state=closed >/dev/null
+          if [[ "$HAS_KEY" != true ]]; then
+            echo "::notice::Production skipped: no ICP_MONITOR_PEM yet (#40, runbook Cycles monitoring)."
+          elif [[ ! -f .icp/data/mappings/production.ids.json ]]; then
+            echo "::notice::Production skipped: the production canisters don't exist yet."
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.ready.outputs.go == 'true'
+        with:
+          node-version-file: .nvmrc
+      - name: Install icp-cli (same version as the build image)
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          v=$(sed -n 's/^ARG ICP_CLI_VERSION=//p' build/Dockerfile)
+          npm install -g "@icp-sdk/icp-cli@${v}"
+      - name: Restore the last reading
+        if: steps.ready.outputs.go == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .monitor
+          key: cycles-monitor-production-${{ github.run_id }}
+          restore-keys: cycles-monitor-production-
+      - name: Read production cycles and memory
+        id: read
+        if: steps.ready.outputs.go == 'true'
+        env:
+          ICP_MONITOR_PEM: ${{ secrets.ICP_MONITOR_PEM }}
+          MONITOR_REPORT: ${{ runner.temp }}/report.md
+        run: |
+          set -uo pipefail
+          ICP_HOME="$(mktemp -d)"
+          export ICP_HOME
+          trap 'rm -rf "$ICP_HOME"' EXIT
+          ( umask 077; printf '%s\n' "$ICP_MONITOR_PEM" > "$ICP_HOME/key.pem" )
+          icp identity import monitor --from-pem "$ICP_HOME/key.pem" --storage plaintext >/dev/null
+          rm -f "$ICP_HOME/key.pem"
+          scripts/cycles-monitor.sh production --identity monitor
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if (( code != 0 && code != 2 )); then exit "$code"; fi
+      - name: Save the reading
+        if: always() && steps.ready.outputs.go == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .monitor
+          key: cycles-monitor-production-${{ github.run_id }}
+      - name: Open, update or close the alert issue
+        if: steps.read.outputs.code == '0' || steps.read.outputs.code == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CODE: ${{ steps.read.outputs.code }}
+          REPORT: ${{ runner.temp }}/report.md
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/monitor-alert-issue.sh "[Platform] Production cycles alert" "$CODE" "$REPORT"
