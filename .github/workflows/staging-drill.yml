@@ -8,6 +8,11 @@ name: Staging drill
 
 on:
   workflow_dispatch:
+    inputs:
+      delete_leftover_snapshots:
+        description: "First delete every snapshot of the staging backends (left by a drill that stopped early)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,4 +65,5 @@ jobs:
           ICP_STAGING_DEPLOYER_PEM: ${{ secrets.ICP_STAGING_DEPLOYER_PEM }}
           STAGING_MONTHLY_CYCLES_CAP: ${{ vars.STAGING_MONTHLY_CYCLES_CAP }}
           DO_NOT_TRACK: "1"
+          DELETE_LEFTOVER_SNAPSHOTS: ${{ inputs.delete_leftover_snapshots && '1' || '' }}
         run: scripts/staging-drill.sh "$RUNNER_TEMP/wasm" ci-deployer
