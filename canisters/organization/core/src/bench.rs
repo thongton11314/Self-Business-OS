@@ -469,6 +469,8 @@ pub const SCENARIOS: &[(&str, Budget)] = &[
     ("authorize.staff", Budget::Query),
     ("audit.count", Budget::Query),
     ("home.owner", Budget::Query),
+    ("insights.organization", Budget::Query),
+    ("insights.location", Budget::Query),
     ("tasks.inbox", Budget::Query),
     ("dashboard.owner", Budget::Query),
     ("create_journal", Budget::Write),
@@ -508,6 +510,15 @@ pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
         "noop" => {}
         "home.owner" => {
             crate::home::home(conn, &as_actor(OWNER))?;
+        }
+        "insights.organization" => {
+            use crate::reports::Scope;
+            crate::insights::insights(conn, &as_actor(OWNER), Scope::Organization, last_period)?;
+        }
+        "insights.location" => {
+            use crate::reports::Scope;
+            let scope = Scope::Unit(c.locations[0]);
+            crate::insights::insights(conn, &as_actor(OWNER), scope, last_period)?;
         }
         "tasks.inbox" => {
             crate::tasks::inbox(conn, &as_actor(OWNER))?;
