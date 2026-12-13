@@ -865,6 +865,300 @@ pub fn approve(
     Ok(id)
 }
 
+// ---------------------------------------------------------------- export (#260)
+
+/// Longest provider employee ID.
+pub const MAX_PROVIDER_ID: usize = 40;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    /// Gusto's payroll CSV upload: one row per person.
+    Gusto,
+    /// Any provider: one row per person, place and pay type.
+    Neutral,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExportPerson {
+    pub person_id: i64,
+    pub person_name: String,
+    pub provider_id: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExportFile {
+    pub file_name: String,
+    pub content: String,
+    pub rows: i64,
+}
+
+fn stored_period(conn: &Connection, company: i64, start: &str) -> CoreResult<Stored> {
+    let d = day(start)?;
+    stored(conn, company)?
+        .into_iter()
+        .find(|p| p.start == d)
+        .ok_or_else(|| CoreError::Invalid("approve this period before exporting it".into()))
+}
+
+fn provider_id_map(conn: &Connection, company: i64) -> CoreResult<HashMap<i64, String>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT person_id, provider_id FROM payroll_provider_id WHERE company_id = ?1",
+    )?;
+    let rows = stmt
+        .query_map([company], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    Ok(rows)
+}
+
+/// A text cell: quoted when needed, and a leading = + - @ or tab made plain
+/// text so a spreadsheet doesn't run it as a formula.
+fn text_cell(v: &str) -> String {
+    let mut v = v.to_string();
+    if v.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        v.insert(0, '\'');
+    }
+    if v.contains([',', '"', '\n', '\r']) || v.starts_with(' ') || v.ends_with(' ') {
+        format!("\"{}\"", v.replace('"', "\"\""))
+    } else {
+        v
+    }
+}
+
+/// Minutes as hours with two decimals: 2430 → "40.50".
+fn hours_cell(minutes: i64) -> String {
+    let sign = if minutes < 0 { "-" } else { "" };
+    let m = minutes.unsigned_abs();
+    // Round to the hundredth of an hour.
+    let hundredths = (m * 100 + 30) / 60;
+    format!("{sign}{}.{:02}", hundredths / 100, hundredths % 100)
+}
+
+fn cents_cell(cents: i64) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let c = cents.unsigned_abs();
+    format!("{sign}{}.{:02}", c / 100, c % 100)
+}
+
+/// "Ann Marie Tran" → ("Ann Marie", "Tran"); one word is a first name.
+fn split_name(name: &str) -> (String, String) {
+    let n = name.trim();
+    match n.rsplit_once(' ') {
+        Some((first, last)) => (first.trim().to_string(), last.to_string()),
+        None => (n.to_string(), String::new()),
+    }
+}
+
+/// People paid in an approved period, with their provider employee IDs
+/// (`payroll.read`).
+pub fn export_people(
+    conn: &Connection,
+    ctx: &Ctx,
+    company: i64,
+    start: &str,
+) -> CoreResult<Vec<ExportPerson>> {
+    require_company(conn, company)?;
+    access::authorize(conn, ctx, cap::PAYROLL_READ, company)?;
+    let p = stored_period(conn, company, start)?;
+    let names = Names::load(conn)?;
+    let ids = provider_id_map(conn, company)?;
+    let (own, carried) = stored_lines(conn, &names, &p)?;
+    let mut seen = HashSet::new();
+    let mut out: Vec<ExportPerson> = own
+        .iter()
+        .chain(carried.iter())
+        .filter(|l| seen.insert(l.person_id))
+        .map(|l| ExportPerson {
+            person_id: l.person_id,
+            person_name: l.person_name.clone(),
+            provider_id: ids.get(&l.person_id).cloned(),
+        })
+        .collect();
+    out.sort_by(|a, b| (&a.person_name, a.person_id).cmp(&(&b.person_name, b.person_id)));
+    Ok(out)
+}
+
+/// Sets or clears a person's employee ID at the company's payroll provider
+/// (`people.manage`).
+pub fn set_provider_id(
+    conn: &Connection,
+    ctx: &Ctx,
+    company: i64,
+    person: i64,
+    provider_id: Option<&str>,
+) -> CoreResult<()> {
+    require_company(conn, company)?;
+    access::authorize(conn, ctx, cap::PEOPLE_MANAGE, company)?;
+    let works: Option<i64> = conn
+        .query_row(
+            "SELECT 1 FROM job WHERE person_id = ?1 AND company_id = ?2 LIMIT 1",
+            params![person, company],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if works.is_none() {
+        return Err(CoreError::NotFound(format!(
+            "person {person} at this company"
+        )));
+    }
+    let value = match provider_id.map(str::trim) {
+        None | Some("") => None,
+        Some(v) => {
+            if v.chars().count() > MAX_PROVIDER_ID || v.chars().any(char::is_control) {
+                return Err(CoreError::Invalid(format!(
+                    "a provider employee ID is up to {MAX_PROVIDER_ID} characters"
+                )));
+            }
+            Some(v.to_string())
+        }
+    };
+    match &value {
+        Some(v) => conn.execute(
+            "INSERT INTO payroll_provider_id (company_id, person_id, provider_id, updated_by, updated_at_ns)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (company_id, person_id) DO UPDATE SET provider_id = excluded.provider_id,
+                 updated_by = excluded.updated_by, updated_at_ns = excluded.updated_at_ns",
+            params![company, person, v, ctx.actor, ctx.now_ns as i64],
+        )?,
+        None => conn.execute(
+            "DELETE FROM payroll_provider_id WHERE company_id = ?1 AND person_id = ?2",
+            params![company, person],
+        )?,
+    };
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("payroll.provider_id")
+            .node(company)
+            .record(&format!("person:{person}"))
+            .after(value.as_deref().unwrap_or("").as_bytes()),
+    )?;
+    Ok(())
+}
+
+/// The approved period as a file for the payroll provider (`payroll.approve`).
+/// Names, provider IDs, hours and tips only: no pay rates, tax IDs or bank
+/// details. Refused while someone paid has no provider ID. Each download is
+/// audited.
+pub fn export(
+    conn: &Connection,
+    ctx: &Ctx,
+    company: i64,
+    start: &str,
+    layout: Layout,
+) -> CoreResult<ExportFile> {
+    require_company(conn, company)?;
+    access::authorize(conn, ctx, cap::PAYROLL_APPROVE, company)?;
+    let p = stored_period(conn, company, start)?;
+    let names = Names::load(conn)?;
+    let ids = provider_id_map(conn, company)?;
+    let (own, carried) = stored_lines(conn, &names, &p)?;
+    let all: Vec<&Line> = own.iter().chain(carried.iter()).collect();
+    let missing: std::collections::BTreeSet<String> = all
+        .iter()
+        .filter(|l| !ids.contains_key(&l.person_id))
+        .map(|l| l.person_name.clone())
+        .collect();
+    if !missing.is_empty() {
+        return Err(CoreError::Invalid(format!(
+            "add the payroll provider's employee ID for {}",
+            missing.into_iter().collect::<Vec<_>>().join(", ")
+        )));
+    }
+    let (from, to) = (date_of(p.start), date_of(p.end));
+    let mut out = String::new();
+    let mut rows = 0i64;
+    match layout {
+        Layout::Gusto => {
+            out.push_str("Last_name,First_name,Gusto_employee_id,Regular_hours,Overtime_hours,Double_overtime_hours,cash_tips\r\n");
+            let mut per: BTreeMap<(String, i64), Totals> = BTreeMap::new();
+            for l in &all {
+                let t = per.entry((l.person_name.clone(), l.person_id)).or_default();
+                t.regular += l.regular_minutes;
+                t.overtime += l.overtime_minutes;
+                t.tips += l.tips_cents;
+            }
+            for ((name, person), t) in per {
+                let (first, last) = split_name(&name);
+                out.push_str(&format!(
+                    "{},{},{},{},{},0.00,{}\r\n",
+                    text_cell(&last),
+                    text_cell(&first),
+                    text_cell(&ids[&person]),
+                    hours_cell(t.regular),
+                    hours_cell(t.overtime),
+                    cents_cell(t.tips)
+                ));
+                rows += 1;
+            }
+        }
+        Layout::Neutral => {
+            out.push_str("provider_employee_id,name,location,pay_type,hours,amount,period_start,period_end,worked_in_period_start\r\n");
+            for l in &all {
+                let id = text_cell(&ids[&l.person_id]);
+                let name = text_cell(&l.person_name);
+                let place = text_cell(&l.place_name);
+                let mut row = |kind: &str, hours: String, amount: String| {
+                    out.push_str(&format!(
+                        "{id},{name},{place},{kind},{hours},{amount},{from},{to},{}\r\n",
+                        l.worked_in
+                    ));
+                    rows += 1;
+                };
+                if l.regular_minutes != 0 {
+                    row("regular", hours_cell(l.regular_minutes), String::new());
+                }
+                if l.overtime_minutes != 0 {
+                    row("overtime", hours_cell(l.overtime_minutes), String::new());
+                }
+                if l.tips_cents != 0 {
+                    row("cash_tips", String::new(), cents_cell(l.tips_cents));
+                }
+            }
+        }
+    }
+    let kind = match layout {
+        Layout::Gusto => "gusto",
+        Layout::Neutral => "payroll",
+    };
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("payroll.export")
+            .node(company)
+            .record(&format!("payroll_period:{}:{kind}", p.id))
+            .after(out.as_bytes()),
+    )?;
+    Ok(ExportFile {
+        file_name: format!("{kind}-{from}-to-{to}.csv"),
+        content: out,
+        rows,
+    })
+}
+
+/// "I've submitted payroll": marks an approved period as sent to the provider
+/// (`payroll.approve`).
+pub fn mark_submitted(conn: &Connection, ctx: &Ctx, company: i64, start: &str) -> CoreResult<()> {
+    require_company(conn, company)?;
+    access::authorize(conn, ctx, cap::PAYROLL_APPROVE, company)?;
+    let p = stored_period(conn, company, start)?;
+    if p.status == PeriodStatus::Exported {
+        return Ok(());
+    }
+    conn.execute(
+        "UPDATE payroll_period SET status = 'exported', exported_by = ?1, exported_at_ns = ?2
+         WHERE id = ?3",
+        params![ctx.actor, ctx.now_ns as i64, p.id],
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("payroll.submitted")
+            .node(company)
+            .record(&format!("payroll_period:{}", p.id)),
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1182,5 +1476,81 @@ mod tests {
         );
         assert!(period_at(&monthly, "2028-02-02").is_err());
         assert!(day("2026-02-31").is_err());
+    }
+
+    #[test]
+    fn export_needs_provider_ids_and_guards_cells() {
+        let s = setup();
+        long_week(&s);
+        approve_sheet(&s);
+        let start = "2026-12-07";
+        assert!(matches!(
+            export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto),
+            Err(CoreError::Invalid(_))
+        ));
+        approve(&s.conn, &at(OWNER, TUE), s.company_a, start, &[]).unwrap();
+        let people = export_people(&s.conn, &at(OWNER, TUE), s.company_a, start).unwrap();
+        assert_eq!(people.len(), 1);
+        assert_eq!(people[0].provider_id, None);
+        let err = export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto);
+        assert!(matches!(err, Err(CoreError::Invalid(m)) if m.contains("Ann")));
+        // Staff can't set IDs; HR can. HR can't export.
+        let ann = people[0].person_id;
+        assert!(matches!(
+            set_provider_id(&s.conn, &at(STAFF, TUE), s.company_a, ann, Some("1")),
+            Err(CoreError::Denied(_))
+        ));
+        set_provider_id(&s.conn, &at(HR, TUE), s.company_a, ann, Some("=E-17,\"x\"")).unwrap();
+        assert!(matches!(
+            export(&s.conn, &at(HR, TUE), s.company_a, start, Layout::Gusto),
+            Err(CoreError::Denied(_))
+        ));
+        let g = export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto).unwrap();
+        assert_eq!(
+            g.content,
+            "Last_name,First_name,Gusto_employee_id,Regular_hours,Overtime_hours,Double_overtime_hours,cash_tips\r\n\
+             ,Ann,\"'=E-17,\"\"x\"\"\",40.00,5.00,0.00,50.00\r\n"
+        );
+        assert_eq!(g.file_name, "gusto-2026-12-07-to-2026-12-13.csv");
+        set_provider_id(&s.conn, &at(HR, TUE), s.company_a, ann, Some("E17")).unwrap();
+        let n = export(
+            &s.conn,
+            &at(OWNER, TUE),
+            s.company_a,
+            start,
+            Layout::Neutral,
+        )
+        .unwrap();
+        assert_eq!(n.rows, 3);
+        assert!(n
+            .content
+            .contains("E17,Ann,Location 1,overtime,5.00,,2026-12-07,2026-12-13,2026-12-07\r\n"));
+        assert!(n.content.contains("E17,Ann,Location 1,cash_tips,,50.00,"));
+        mark_submitted(&s.conn, &at(OWNER, TUE), s.company_a, start).unwrap();
+        let d = dashboard(&s.conn, &at(OWNER, TUE), s.company_a, start).unwrap();
+        assert_eq!(d.status, Some(PeriodStatus::Exported));
+        let audits: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_event WHERE action = 'payroll.export'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(audits, 2);
+    }
+
+    #[test]
+    fn cells_and_numbers() {
+        assert_eq!(hours_cell(2430), "40.50");
+        assert_eq!(hours_cell(-60), "-1.00");
+        assert_eq!(hours_cell(1), "0.02");
+        assert_eq!(cents_cell(-5), "-0.05");
+        assert_eq!(text_cell("@SUM(A1)"), "'@SUM(A1)");
+        assert_eq!(text_cell("Tran, Ann"), "\"Tran, Ann\"");
+        assert_eq!(
+            split_name("Ann Marie Tran"),
+            ("Ann Marie".into(), "Tran".into())
+        );
     }
 }

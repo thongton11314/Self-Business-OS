@@ -236,3 +236,70 @@ pub struct ApprovePayPeriodRequest {
     /// People whose time waits for a later period.
     pub leave_out: Vec<u64>,
 }
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PayrollLayout {
+    /// Gusto's payroll CSV upload: one row per person.
+    Gusto,
+    /// Any provider: one row per person, place and pay type.
+    Neutral,
+}
+
+impl From<PayrollLayout> for p::Layout {
+    fn from(l: PayrollLayout) -> Self {
+        match l {
+            PayrollLayout::Gusto => p::Layout::Gusto,
+            PayrollLayout::Neutral => p::Layout::Neutral,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PayrollExportPersonView {
+    pub person_id: u64,
+    pub person_name: String,
+    pub provider_id: Option<String>,
+}
+
+impl From<p::ExportPerson> for PayrollExportPersonView {
+    fn from(x: p::ExportPerson) -> Self {
+        PayrollExportPersonView {
+            person_id: x.person_id as u64,
+            person_name: x.person_name,
+            provider_id: x.provider_id,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PayrollExportRequest {
+    pub company_id: u64,
+    pub start: String,
+    pub layout: PayrollLayout,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PayrollFileView {
+    pub file_name: String,
+    /// CSV text.
+    pub content: String,
+    pub rows: u64,
+}
+
+impl From<p::ExportFile> for PayrollFileView {
+    fn from(f: p::ExportFile) -> Self {
+        PayrollFileView {
+            file_name: f.file_name,
+            content: f.content,
+            rows: f.rows.max(0) as u64,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SetPayrollProviderIdRequest {
+    pub company_id: u64,
+    pub person_id: u64,
+    /// None or empty clears it.
+    pub provider_id: Option<String>,
+}

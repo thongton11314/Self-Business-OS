@@ -330,6 +330,10 @@ pub const METHODS: &[(&str, Access)] = &[
     ("payroll_dashboard", Access::Guarded),
     ("set_pay_schedule", Access::Guarded),
     ("approve_pay_period", Access::Guarded),
+    ("payroll_export_people", Access::Guarded),
+    ("set_payroll_provider_id", Access::Guarded),
+    ("export_pay_period", Access::Guarded),
+    ("mark_pay_period_submitted", Access::Guarded),
 ];
 
 /// Benchmark methods (the `bench` feature only; never in a release build).

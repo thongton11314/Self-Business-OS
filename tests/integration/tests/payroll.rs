@@ -1,6 +1,6 @@
 //! Pay periods through the canister (#259): the owner sets a schedule and
-//! approves a finished period, staff can't read payroll, and approved periods
-//! survive an upgrade.
+//! approves a finished period, exports it and marks it submitted (#260),
+//! staff can't read or export payroll, and periods survive an upgrade.
 #![cfg(not(target_arch = "wasm32"))]
 
 use integration_tests::*;
@@ -129,13 +129,42 @@ fn owner_sets_a_schedule_and_approves_a_period() {
     // Twice is refused.
     assert!(update::<ApiResult<u64>>(&pic, id, owner, "approve_pay_period", (req,)).is_err());
 
+    // An empty period exports a header-only file; staff can't export.
+    let req = PayrollExportRequest {
+        company_id: company,
+        start: start.clone(),
+        layout: PayrollLayout::Gusto,
+    };
+    assert!(update::<ApiResult<PayrollFileView>>(
+        &pic,
+        id,
+        staff,
+        "export_pay_period",
+        (req.clone(),)
+    )
+    .is_err());
+    let file =
+        update::<ApiResult<PayrollFileView>>(&pic, id, owner, "export_pay_period", (req,)).unwrap();
+    assert_eq!(file.rows, 0);
+    assert!(file
+        .content
+        .starts_with("Last_name,First_name,Gusto_employee_id"));
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "mark_pay_period_submitted",
+        (company, start.clone()),
+    )
+    .unwrap();
+
     upgrade(&pic, controller, id, built_wasm("organization"));
     let o =
         query::<ApiResult<PayrollOverviewView>>(&pic, id, owner, "payroll_overview", (company,))
             .unwrap();
     assert_eq!(o.periods.len(), 1);
     assert_eq!(o.periods[0].id, period);
-    assert_eq!(o.periods[0].status, PayPeriodStatus::Approved);
+    assert_eq!(o.periods[0].status, PayPeriodStatus::Exported);
     let dash = query::<ApiResult<PayrollDashboardView>>(
         &pic,
         id,
@@ -144,5 +173,5 @@ fn owner_sets_a_schedule_and_approves_a_period() {
         (company, start),
     )
     .unwrap();
-    assert_eq!(dash.status, Some(PayPeriodStatus::Approved));
+    assert_eq!(dash.status, Some(PayPeriodStatus::Exported));
 }
