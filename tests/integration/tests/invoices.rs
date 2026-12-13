@@ -11,7 +11,7 @@ use organization::api::*;
 use organization::invoices_api::*;
 use pocket_ic::PocketIc;
 
-const ORIGIN: &str = "https://abcde-aaaaa-aaaaa-aaaaa-cai.icp0.io";
+const ORIGIN: &str = "https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io";
 
 struct Books {
     pic: PocketIc,

@@ -49,6 +49,7 @@ fn setup() -> Org {
     let org = pic.create_canister_with_settings(Some(controller), None);
     let files = pic.create_canister_with_settings(Some(controller), None);
     let env = vec![
+        integration_tests::frontend_env(),
         EnvironmentVariable {
             name: "PUBLIC_CANISTER_ID:organization".into(),
             value: org.to_text(),
@@ -203,7 +204,7 @@ fn a_link_downloads_until_revoked_and_every_attempt_is_logged() {
             label: "November for the CPA".into(),
             file_ids: vec![file],
             days: None,
-            app_origin: "https://abcde-aaaaa-aaaaa-aaaaa-cai.icp0.io".into(),
+            app_origin: "https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io".into(),
         },),
     )
     .unwrap();
@@ -219,7 +220,7 @@ fn a_link_downloads_until_revoked_and_every_attempt_is_logged() {
             label: "x".into(),
             file_ids: vec![file],
             days: None,
-            app_origin: "https://abcde-aaaaa-aaaaa-aaaaa-cai.icp0.io".into(),
+            app_origin: "https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io".into(),
         },),
     )
     .is_err());

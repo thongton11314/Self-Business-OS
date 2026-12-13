@@ -1,3 +1,4 @@
+import { csvCell } from "../search/csv";
 // Money and month helpers for the books screens. Amounts are integer cents (bigint).
 import { splitCsv } from "../pages/OwnerMoneySections";
 import type { AccountView, JournalLine, NodeView } from "../bindings/organization/organization";
@@ -85,7 +86,7 @@ export function checkDraft(lines: readonly DraftLine[]): DraftCheck {
     const c = parseMoney(l.credit);
     const n = i + 1;
     if (d === null || c === null) problems.push(`Line ${n}: amounts are numbers like 125.50`);
-    else if ((d > 0n) === (c > 0n)) problems.push(`Line ${n}: enter a debit or a credit`);
+    else if (d > 0n === c > 0n) problems.push(`Line ${n}: enter a debit or a credit`);
     if (!l.accountId) problems.push(`Line ${n}: pick an account`);
     if (!l.unitId) problems.push(`Line ${n}: pick a location`);
     debits += d ?? 0n;
@@ -153,9 +154,8 @@ export function readTrialBalanceCsv(text: string, accounts: readonly AccountView
 
 /** A CSV template listing every active account for the first location. */
 export function trialBalanceTemplate(accounts: readonly AccountView[], firstUnit: string): string {
-  const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  const rows = accounts
-    .filter((a) => !a.archived)
-    .map((a) => [a.code, q(a.name), q(firstUnit), "", ""].join(","));
+  // Names are neutralised so a spreadsheet never runs them as formulas (#202).
+  const q = csvCell;
+  const rows = accounts.filter((a) => !a.archived).map((a) => [a.code, q(a.name), q(firstUnit), "", ""].join(","));
   return ["account,name,location,debit,credit", ...rows].join("\n") + "\n";
 }

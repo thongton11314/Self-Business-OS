@@ -30,6 +30,7 @@ export type PettyCashActions = {
   purchase: (p: PettyCashPurchaseInput) => Promise<unknown>;
   topUp: (t: PettyCashTopUpInput) => Promise<unknown>;
   count: (fund: bigint, counted: bigint) => Promise<unknown>;
+  review?: (entry: bigint) => Promise<unknown>;
 };
 
 const kindText: Record<PettyCashEntryKind, string> = {
@@ -152,39 +153,68 @@ export function Fund({ fund, actions }: { fund: PettyCashFundView; actions: Pett
           {view.can_purchase && <Purchase view={view} actions={actions} reload={load} />}
           {view.can_manage && <TopUp view={view} actions={actions} reload={load} />}
           {view.can_manage && <Count view={view} actions={actions} reload={load} />}
-          <Entries view={view} />
+          <Entries view={view} actions={actions} reload={load} />
         </>
       )}
     </div>
   );
 }
 
-function Entries({ view }: { view: PettyCashDetailView }) {
+function Entries({ view, actions, reload }: Part) {
+  const [error, setError] = useState<string>();
   if (view.entries.length === 0) return <p className="text-sm text-slate-500">Nothing recorded yet. Top it up to put the first cash in.</p>;
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="text-left text-slate-500">
-          <th className="py-1">Date</th>
-          <th>What</th>
-          <th>Details</th>
-          <th className="text-right">Change</th>
-        </tr>
-      </thead>
-      <tbody>
-        {view.entries.map((e) => (
-          <tr key={e.id.toString()} className="border-t border-slate-100 dark:border-slate-800">
-            <td className="py-1">{e.entry_date}</td>
-            <td>{kindText[e.kind]}</td>
-            <td>
-              {e.description}
-              {e.receipt_file_id !== undefined && " (receipt photo)"}
-            </td>
-            <td className="text-right">{signed(e.amount_cents)}</td>
+    <>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-slate-500">
+            <th className="py-1">Date</th>
+            <th>What</th>
+            <th>Details</th>
+            <th className="text-right">Change</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {view.entries.map((e) => (
+            <tr key={e.id.toString()} className="border-t border-slate-100 dark:border-slate-800">
+              <td className="py-1">{e.entry_date}</td>
+              <td>{kindText[e.kind]}</td>
+              <td>
+                {e.description}
+                {e.receipt_file_id !== undefined && " (receipt photo)"}
+              </td>
+              <td className="text-right">
+                {e.pending_cents === undefined ? (
+                  signed(e.amount_cents)
+                ) : (
+                  <>
+                    {signed(e.pending_cents)} waiting for review
+                    {view.can_review && actions.review && (
+                      <button
+                        type="button"
+                        className={`${button} ml-2`}
+                        onClick={async () => {
+                          setError(undefined);
+                          try {
+                            await actions.review!(e.id);
+                            await reload();
+                          } catch (err) {
+                            setError((err as Error).message);
+                          }
+                        }}
+                      >
+                        Accept count
+                      </button>
+                    )}
+                  </>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Alert text={error} />
+    </>
   );
 }
 
