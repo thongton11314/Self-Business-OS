@@ -37,6 +37,7 @@ pub mod pos_sync;
 pub mod probe;
 pub mod report_versions_api;
 pub mod search_api;
+pub mod sensitive_api;
 pub mod shares_api;
 pub mod tasks_api;
 pub mod time_api;
@@ -64,6 +65,7 @@ use ops_api::*;
 use people_api::*;
 use report_versions_api::*;
 use search_api::*;
+use sensitive_api::*;
 use shares_api::*;
 use tasks_api::*;
 use time_api::*;
@@ -1300,6 +1302,118 @@ fn finish_export(export_id: u64) -> ApiResult<()> {
         db::drop_snapshot();
     }
     r
+}
+
+/// The public key the browser encrypts salary, date of birth and home address
+/// to (with the identities from `sensitive_key`).
+#[ic_cdk::update]
+async fn sensitive_public_key() -> ApiResult<SensitivePublicKey> {
+    guard::signed_in("sensitive_public_key", |_, _| Ok(()))?;
+    Ok(SensitivePublicKey {
+        public_key: sensitive_api::public_key().await?,
+    })
+}
+
+/// A vetKey for a company's HR fields (HR and the owner) or your own, encrypted
+/// to a one-time key from your browser. Every release is audited.
+#[ic_cdk::update]
+async fn sensitive_key(
+    target: SensitiveKeyFor,
+    transport_public_key: Vec<u8>,
+) -> ApiResult<SensitiveKey> {
+    if transport_public_key.len() > 256 {
+        return Err(ApiError::Invalid("that transport key is too long".into()));
+    }
+    let want = match target {
+        SensitiveKeyFor::Company {
+            company_id,
+            version,
+        } => bos_core::sensitive::KeyFor::Company(id(company_id)?, version),
+        SensitiveKeyFor::Me => bos_core::sensitive::KeyFor::Me,
+    };
+    let grant = guard::update("sensitive_key", None, |c, ctx| {
+        bos_core::sensitive::key(c, ctx, want)
+    })?;
+    let encrypted_key = sensitive_api::derive(grant.identity.clone(), transport_public_key).await?;
+    Ok(SensitiveKey {
+        encrypted_key,
+        identity: grant.identity,
+        version: grant.version,
+    })
+}
+
+/// A person's sealed sensitive fields. HR and the person reading is a logged
+/// view; anyone else who sees them in the directory gets ciphertext only.
+#[ic_cdk::update]
+fn person_sensitive(person_id: u64) -> ApiResult<Vec<SealedView>> {
+    let person = id(person_id)?;
+    guard::update("person_sensitive", None, |c, ctx| {
+        Ok(bos_core::sensitive::read(c, ctx, person)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Saves a person's sealed fields at a company (HR there).
+#[ic_cdk::update]
+fn save_person_sensitive(req: SaveSensitive) -> ApiResult<()> {
+    let (person, company) = (id(req.person_id)?, id(req.company_id)?);
+    guard::update("save_person_sensitive", Some(company), |c, ctx| {
+        bos_core::sensitive::save(
+            c,
+            ctx,
+            person,
+            company,
+            req.hr_version,
+            &req.hr_ciphertext,
+            &req.self_ciphertext,
+        )
+    })
+}
+
+/// Starts a new HR key version for a company (HR or the owner).
+#[ic_cdk::update]
+fn rotate_hr_key(company_id: u64) -> ApiResult<u32> {
+    let company = id(company_id)?;
+    guard::update("rotate_hr_key", Some(company), |c, ctx| {
+        bos_core::sensitive::rotate(c, ctx, company)
+    })
+}
+
+/// A company's current HR key version, to seal new records to (HR).
+#[ic_cdk::query]
+fn hr_key_version(company_id: u64) -> ApiResult<u32> {
+    let company = id(company_id)?;
+    guard::query("hr_key_version", |c, ctx| {
+        bos_core::sensitive::current_version(c, ctx, company)
+    })
+}
+
+/// Records at a company still sealed to an older HR key.
+#[ic_cdk::query]
+fn stale_sensitive(company_id: u64) -> ApiResult<Vec<SealedView>> {
+    let company = id(company_id)?;
+    guard::query("stale_sensitive", |c, ctx| {
+        Ok(bos_core::sensitive::stale(c, ctx, company)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Re-seals one record's HR copy to the current key version.
+#[ic_cdk::update]
+fn reseal_person_sensitive(
+    person_id: u64,
+    company_id: u64,
+    hr_version: u32,
+    hr_ciphertext: Vec<u8>,
+) -> ApiResult<()> {
+    let (person, company) = (id(person_id)?, id(company_id)?);
+    guard::update("reseal_person_sensitive", Some(company), |c, ctx| {
+        bos_core::sensitive::reseal(c, ctx, person, company, hr_version, &hr_ciphertext)
+    })
 }
 
 /// What is still owed to each vendor, by days past due.
