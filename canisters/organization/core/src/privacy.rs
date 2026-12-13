@@ -345,6 +345,8 @@ pub const NOT_PERSONAL: &[(&str, &str)] = &[
     // Keyed hashes for matching; useless without the canister's key.
     ("customer", "phone_index"),
     ("customer", "email_index"),
+    // A yes/no flag: whether the person confirmed their work email (#203).
+    ("person", "work_email_confirmed"),
 ];
 
 /// True for a column name that suggests personal data.
