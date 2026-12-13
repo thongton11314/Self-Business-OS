@@ -414,13 +414,22 @@ fn get_chunk(file_id: u64, index: u32) -> FilesResult<Vec<u8>> {
 #[ic_cdk::inspect_message]
 fn inspect_message() {
     let caller = ic_cdk::api::msg_caller();
-    let ok = match ic_cdk::api::msg_method_name().as_str() {
-        "begin_upload" | "finish_upload" | "open_download" => caller != Principal::anonymous(),
-        "put_chunk" => caller != Principal::anonymous() && uploading(caller),
-        _ => false,
-    };
-    if ok {
+    let signed_in = caller != Principal::anonymous();
+    if accepts(&ic_cdk::api::msg_method_name(), signed_in, || {
+        uploading(caller)
+    }) {
         ic_cdk::api::accept_message();
+    }
+}
+
+/// Which ingress messages the canister accepts. `health` is open to anyone, as
+/// the deploy smoke test calls it as an update (`icp canister call`).
+pub fn accepts(method: &str, signed_in: bool, uploading: impl FnOnce() -> bool) -> bool {
+    match method {
+        "health" => true,
+        "begin_upload" | "finish_upload" | "open_download" => signed_in,
+        "put_chunk" => signed_in && uploading(),
+        _ => false,
     }
 }
 
@@ -442,6 +451,19 @@ mod tests {
             size: data.len() as u64,
             sha256: Sha256::digest(data).to_vec(),
         }
+    }
+
+    #[test]
+    fn ingress_filter_lets_the_smoke_test_reach_health() {
+        // Anyone may call health, even anonymously (the deploy smoke test).
+        assert!(accepts("health", false, || false));
+        assert!(accepts("begin_upload", true, || false));
+        assert!(!accepts("begin_upload", false, || true));
+        assert!(accepts("put_chunk", true, || true));
+        assert!(!accepts("put_chunk", true, || false));
+        // Internal methods never come in from outside.
+        assert!(!accepts("redeem_file_ticket", true, || true));
+        assert!(!accepts("file_stored", true, || true));
     }
 
     #[test]
