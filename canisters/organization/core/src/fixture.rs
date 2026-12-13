@@ -73,14 +73,12 @@ pub fn give(conn: &Connection, by: &str, who: &str, role: Role, node: i64, mode:
         },
     )
     .unwrap_or_else(|e| panic!("grant {role:?} to {who}: {e}"));
-    if access::is_delayed(role) {
-        // Tests run at NOW; skip the 24-hour wait so the grant applies.
-        conn.execute(
-            "UPDATE access_grant SET valid_from_ns = ?1 WHERE id = ?2",
-            (NOW as i64, id),
-        )
-        .unwrap();
-    }
+    // Tests run at NOW; skip any 24-hour wait so the grant applies.
+    conn.execute(
+        "UPDATE access_grant SET valid_from_ns = ?1 WHERE id = ?2 AND valid_from_ns > ?1",
+        (NOW as i64, id),
+    )
+    .unwrap();
     id
 }
 
