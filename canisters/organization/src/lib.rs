@@ -23,6 +23,7 @@ pub mod outcall;
 pub mod people_api;
 pub mod pos_sync;
 pub mod probe;
+pub mod report_versions_api;
 pub mod shares_api;
 pub mod time_api;
 
@@ -38,6 +39,7 @@ use files_api::*;
 use home_api::*;
 use invoices_api::*;
 use people_api::*;
+use report_versions_api::*;
 use shares_api::*;
 use time_api::*;
 
@@ -1579,6 +1581,53 @@ async fn download_shared_file(code: String, file_id: u64) -> ApiResult<FileTicke
     })?;
     out.map(|t| FileTicket::new(t, guard::files_canister()))
         .map_err(ApiError::Invalid)
+}
+
+/// A company's frozen month-end versions, newest first. Taken at each sign-off
+/// (hard close); a reopened and re-closed month has more than one.
+#[ic_cdk::query]
+fn list_report_versions(legal_entity_id: u64) -> ApiResult<Vec<ReportVersionSummary>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_report_versions", |c, ctx| {
+        Ok(bos_core::report_versions::list(c, ctx, entity)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// One frozen version with its statements and sales tax.
+#[ic_cdk::query]
+fn get_report_version(version_id: u64) -> ApiResult<ReportVersionView> {
+    let v = id(version_id)?;
+    guard::query("get_report_version", |c, ctx| {
+        bos_core::report_versions::get(c, ctx, v).map(Into::into)
+    })
+}
+
+/// Sales tax collected by state and location in a company's month, from
+/// point-of-sale data.
+#[ic_cdk::query]
+fn sales_tax_report(legal_entity_id: u64, period: u32) -> ApiResult<Vec<SalesTaxRow>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("sales_tax_report", |c, ctx| {
+        Ok(
+            bos_core::report_versions::sales_tax(c, ctx, entity, period)?
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+        )
+    })
+}
+
+/// One part of a version's CPA package (PDF or Excel). An update so the
+/// download is audited; larger packages come in several parts.
+#[ic_cdk::update]
+fn cpa_package(version_id: u64, format: PackageFormat, chunk: u32) -> ApiResult<PackageChunk> {
+    let v = id(version_id)?;
+    guard::update("cpa_package", None, |c, ctx| {
+        bos_core::report_versions::package(c, ctx, v, format.into(), chunk).map(Into::into)
+    })
 }
 
 /// A company's months, newest first, with their close status and checklist
