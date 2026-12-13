@@ -160,13 +160,23 @@ pub async fn read_receipt(
     begin: a::Begin,
     categories: Vec<bos_core::claims::Category>,
 ) -> ApiResult<ReceiptDraft> {
-    let (model, key, today) = match begin {
+    let (model, key, today, slot) = match begin {
         a::Begin::Ready {
-            model, key, today, ..
-        } => (model, key, today),
+            model,
+            key,
+            today,
+            slot,
+            ..
+        } => (model, key, today, Slot(slot)),
         a::Begin::Paused(why) => return Ok(ReceiptDraft::not_read(AskOutcome::Paused, why)),
     };
     let body = a::receipt_body(&model, &req.mime, &req.bytes, &categories, &today);
+    // The file's tokens don't follow its size: count a fixed allowance for it.
+    let text_len = body.len().saturating_sub(req.bytes.len() * 4 / 3);
+    let tokens = text_len + a::RECEIPT_FILE_TOKENS as usize;
+    if let Some(why) = hold("draft_claim_from_receipt", slot.0, &model, tokens)? {
+        return Ok(ReceiptDraft::not_read(AskOutcome::Paused, why));
+    }
     let resp = match outcall::send(&request(&key, body)).await {
         Ok((resp, _)) => resp,
         Err(_) => return Ok(ReceiptDraft::not_read(
@@ -181,6 +191,7 @@ pub async fn read_receipt(
     guard::update("draft_claim_from_receipt", None, |c, ctx| {
         a::record_call(c, ctx, &model, &r.usage)
     })?;
+    a::settle_call(slot.0);
     let f = a::parse_receipt(&r.text(), &categories);
     if r.stop_reason == "refusal" || f.unreadable {
         return Ok(ReceiptDraft::not_read(
@@ -197,6 +208,22 @@ pub async fn read_receipt(
         spent_on: f.spent_on,
         account_id: f.account_id.map(u),
         note: f.note,
+    })
+}
+
+/// Frees the question's place in the spend holds however the answer ends (#201).
+struct Slot(u64);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        a::finish_question(self.0);
+    }
+}
+
+/// Holds the worst case of one model call against the monthly cap; `Some(why)` when it can't go.
+fn hold(method: &str, slot: u64, model: &str, input_tokens: usize) -> ApiResult<Option<String>> {
+    guard::update(method, None, |c, ctx| {
+        a::hold_call(c, ctx, slot, model, input_tokens as i64)
     })
 }
 
@@ -294,13 +321,14 @@ pub fn check_question(q: &str) -> ApiResult<String> {
 /// the audit, run by the `ask` method's guard) lets it go ahead. See
 /// `bos_core::assistant` and docs/design/assistant-notes.md.
 pub async fn answer(question: String, begin: a::Begin) -> ApiResult<AskReply> {
-    let (model, key, today, roles) = match begin {
+    let (model, key, today, roles, slot) = match begin {
         a::Begin::Ready {
             model,
             key,
             today,
             roles,
-        } => (model, key, today, roles),
+            slot,
+        } => (model, key, today, roles, Slot(slot)),
         a::Begin::Paused(why) => {
             return Ok(reply(
                 AskOutcome::Paused,
@@ -310,12 +338,17 @@ pub async fn answer(question: String, begin: a::Begin) -> ApiResult<AskReply> {
             ))
         }
     };
-    let mut red = db::with_conn(|c| a::Redactor::new(c)).map_err(ApiError::from)?;
+    let ctx = guard::ctx();
+    let mut red = db::with_conn(|c| a::Redactor::new(c, &ctx)).map_err(ApiError::from)?;
     let q = red.text(&question);
     let mut messages = a::first_messages(&q, &today, &roles);
     let mut found = Found::default();
     for call in 0..a::MAX_CALLS {
-        let sent = outcall::send(&request(&key, a::request_body(&model, &messages))).await;
+        let body = a::request_body(&model, &messages);
+        if let Some(why) = hold("ask", slot.0, &model, body.len())? {
+            return Ok(reply(AskOutcome::Paused, why, &red, found));
+        }
+        let sent = outcall::send(&request(&key, body)).await;
         let resp = match sent {
             Ok((resp, _)) => resp,
             Err(_) => {
@@ -334,6 +367,7 @@ pub async fn answer(question: String, begin: a::Begin) -> ApiResult<AskReply> {
         guard::update("ask", None, |c, ctx| {
             a::record_call(c, ctx, &model, &r.usage)
         })?;
+        a::settle_call(slot.0);
         match r.stop_reason.as_str() {
             "tool_use" if call + 1 < a::MAX_CALLS => {
                 let calls = r.tool_calls();
