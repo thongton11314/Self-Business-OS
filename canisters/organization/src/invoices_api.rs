@@ -250,6 +250,10 @@ pub struct InvoiceView {
     pub credits: Vec<InvoiceCreditView>,
     pub has_link: bool,
     pub last_reminded_at_ns: Option<u64>,
+    /// When the private link stops working: 90 days after full payment.
+    pub link_ends_at_ns: Option<u64>,
+    /// The last views through the private link, newest first (time only).
+    pub link_views_ns: Vec<u64>,
 }
 
 impl From<inv::Invoice> for InvoiceView {
@@ -308,6 +312,8 @@ impl From<inv::Invoice> for InvoiceView {
                 .collect(),
             has_link: i.has_link,
             last_reminded_at_ns: i.last_reminded_at_ns,
+            link_ends_at_ns: i.link_ends_at_ns,
+            link_views_ns: i.link_views_ns,
         }
     }
 }

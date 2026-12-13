@@ -25,6 +25,10 @@ fn owner() -> Principal {
 fn accountant() -> Principal {
     user("accountant")
 }
+/// A second accountant: files lines someone else imported (#211).
+fn accountant_2() -> Principal {
+    user("accountant-2")
+}
 fn manager() -> Principal {
     user("location-manager")
 }
@@ -76,6 +80,7 @@ fn setup() -> Org {
     .unwrap();
     for (who, role, node) in [
         (accountant(), RoleKey::Accountant, company),
+        (accountant_2(), RoleKey::Accountant, company),
         (manager(), RoleKey::LocationManager, location),
     ] {
         call_update::<ApiResult<u64>>(
@@ -341,7 +346,7 @@ fn simplefin_lines_arrive_by_timer_once_after_the_wait() {
     ));
     let account = add_bank_account(&o);
     // The setup token (base64 of the claim URL) is claimed at once, by one node.
-    let token = "aHR0cHM6Ly9icmlkZ2UuZXhhbXBsZS5vcmcvc2ltcGxlZmluL2NsYWltL1RFU1QtVE9LRU4";
+    let token = "aHR0cHM6Ly9icmlkZ2Uuc2ltcGxlZmluLm9yZy9zaW1wbGVmaW4vY2xhaW0vVEVTVC1UT0tFTg";
     let msg = o
         .pic
         .submit_call(
@@ -360,13 +365,13 @@ fn simplefin_lines_arrive_by_timer_once_after_the_wait() {
     assert_eq!(reqs.len(), 1);
     assert_eq!(
         reqs[0].url,
-        "https://bridge.example.org/simplefin/claim/TEST-TOKEN"
+        "https://bridge.simplefin.org/simplefin/claim/TEST-TOKEN"
     );
     reply(
         &o.pic,
         &reqs[0],
         200,
-        "https://user:pa55word@bridge.example.org/simplefin",
+        "https://user:pa55word@bridge.simplefin.org/simplefin",
     );
     let card: ApiResult<IntegrationCard> = decode_one(&o.pic.await_call(msg).unwrap()).unwrap();
     let card = card.unwrap();
@@ -380,6 +385,76 @@ fn simplefin_lines_arrive_by_timer_once_after_the_wait() {
         card.starts_at_ns.is_some(),
         "bank connections wait 24 hours"
     );
+
+    // After the wait, the owner's list of feed accounts asks SimpleFIN once (one
+    // node) and keeps the list; no company sees an account until it's given one.
+    o.pic
+        .advance_time(std::time::Duration::from_secs(24 * 3600 + 60));
+    for _ in 0..3 {
+        o.pic.tick();
+    }
+    assert!(pending(&o.pic).is_empty(), "nothing is linked yet: no read");
+    let msg = o
+        .pic
+        .submit_call(
+            o.id,
+            owner(),
+            "list_feed_accounts",
+            encode_args(()).unwrap(),
+        )
+        .unwrap();
+    let reqs = pending(&o.pic);
+    assert_eq!(reqs.len(), 1);
+    assert!(reqs[0].url.contains("balances-only=1"));
+    reply(&o.pic, &reqs[0], 200, ACCOUNTS);
+    let listed: ApiResult<Vec<FeedAccountCompanyView>> =
+        decode_one(&o.pic.await_call(msg).unwrap()).unwrap();
+    let listed = listed.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert!(listed.iter().all(|a| a.legal_entity_id.is_none()));
+    let link = LinkBankFeed {
+        bank_account_id: account,
+        provider_account_id: "ACT-1".into(),
+        provider_name: "Sample Bank Business checking".into(),
+        provider: None,
+    };
+    assert!(
+        call_update::<ApiResult<()>>(
+            &o.pic,
+            o.id,
+            accountant(),
+            "link_bank_feed",
+            (link.clone(),)
+        )
+        .is_err(),
+        "not given to the company yet"
+    );
+    let give = AssignFeedAccount {
+        provider: "simplefin".into(),
+        provider_account_id: "ACT-1".into(),
+        legal_entity_id: Some(o.company),
+    };
+    assert!(call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "assign_feed_account",
+        (give.clone(),)
+    )
+    .is_err());
+    call_update::<ApiResult<()>>(&o.pic, o.id, owner(), "assign_feed_account", (give,)).unwrap();
+    // The accountant's picker answers from the kept list: no call to SimpleFIN.
+    let picker: ApiResult<Vec<FeedAccountView>> = call_update(
+        &o.pic,
+        o.id,
+        accountant(),
+        "list_simplefin_accounts",
+        (o.company,),
+    );
+    let picker = picker.unwrap();
+    assert_eq!(picker.len(), 1);
+    assert_eq!(picker[0].id, "ACT-1");
+    assert!(pending(&o.pic).is_empty());
 
     // Linking needs bank.operate; a manager can't see feeds.
     let link = LinkBankFeed {
@@ -398,17 +473,16 @@ fn simplefin_lines_arrive_by_timer_once_after_the_wait() {
     .is_err());
     assert!(feeds(&o, manager()).is_err());
     call_update::<ApiResult<()>>(&o.pic, o.id, accountant(), "link_bank_feed", (link,)).unwrap();
-    // Still in the 24-hour wait: nothing is read.
-    assert!(pending(&o.pic).is_empty());
 
-    // After the wait the 8-hour timer reads every linked account in one replicated call.
-    o.pic
-        .advance_time(std::time::Duration::from_secs(24 * 3600 + 60));
+    // Linking reads soon: every linked account in one replicated call.
+    for _ in 0..3 {
+        o.pic.tick();
+    }
     let reqs = pending(&o.pic);
     assert_eq!(reqs.len(), 1);
     assert!(reqs[0]
         .url
-        .starts_with("https://bridge.example.org/simplefin/accounts?start-date="));
+        .starts_with("https://bridge.simplefin.org/simplefin/accounts?start-date="));
     assert!(!reqs[0].url.contains("pa55word"));
     let auth = reqs[0]
         .headers
@@ -550,6 +624,30 @@ fn plaid_banks_connect_through_link_and_an_interrupted_sync_resumes() {
         "the token is never shown"
     );
 
+    // The owner gives the Plaid account to the company (#195); until then no
+    // accountant sees it.
+    let picker: Vec<FeedAccountView> = call_query::<ApiResult<_>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "list_plaid_accounts",
+        (o.company,),
+    )
+    .unwrap();
+    assert!(picker.is_empty());
+    call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        owner(),
+        "assign_feed_account",
+        (AssignFeedAccount {
+            provider: "plaid".into(),
+            provider_account_id: "PLAID-CHK".into(),
+            legal_entity_id: Some(o.company),
+        },),
+    )
+    .unwrap();
+
     // An accountant picks the Plaid account for the bank account; that reads at once.
     let picker: Vec<FeedAccountView> = call_query::<ApiResult<_>>(
         &o.pic,
@@ -659,6 +757,7 @@ fn rules_file_imported_lines_and_lines_are_matched_or_undone() {
         unit_id: None,
         archived: false,
         lines_matched: 0,
+        approved: None,
     };
     // Location managers can't set rules; accountants can.
     assert!(call_update::<ApiResult<u64>>(
@@ -669,7 +768,26 @@ fn rules_file_imported_lines_and_lines_are_matched_or_undone() {
         (rule.clone(),)
     )
     .is_err());
-    call_update::<ApiResult<u64>>(&o.pic, o.id, accountant(), "save_bank_rule", (rule,)).unwrap();
+    let rule_id =
+        call_update::<ApiResult<u64>>(&o.pic, o.id, accountant(), "save_bank_rule", (rule,))
+            .unwrap();
+    // It files lines from imported files once someone else approves it (#211).
+    assert!(call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "approve_bank_rule",
+        (rule_id,)
+    )
+    .is_err());
+    call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
+        "approve_bank_rule",
+        (rule_id,),
+    )
+    .unwrap();
 
     let file = vec![
         BankImportRow {
@@ -714,10 +832,19 @@ fn rules_file_imported_lines_and_lines_are_matched_or_undone() {
         .find(|l| l.description == "Supply store")
         .unwrap()
         .id;
-    call_update::<ApiResult<u64>>(
+    // The accountant imported the file, so someone else files its lines (#211).
+    assert!(call_update::<ApiResult<u64>>(
         &o.pic,
         o.id,
         accountant(),
+        "categorize_bank_line",
+        (supply, internet, None::<u64>, "Paper"),
+    )
+    .is_err());
+    call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
         "categorize_bank_line",
         (supply, internet, None::<u64>, "Paper"),
     )
@@ -852,10 +979,11 @@ fn a_cash_drawer_closes_blind_and_its_bag_is_matched_in_the_bank() {
         detail.suggestions[0].target,
         BankMatchTarget::CashBag(bag.id)
     );
+    // Someone other than the importer matches it (#211).
     call_update::<ApiResult<()>>(
         &o.pic,
         o.id,
-        accountant(),
+        accountant_2(),
         "match_bank_line",
         (
             line,

@@ -114,6 +114,11 @@ if [[ -n "$(log_id "$TAG" organization)" ]]; then
 fi
 freeze true "release $TAG" || die "Could not freeze the organization canister; nothing was changed."
 
+# Table sizes once frozen, for the smoke test to compare after the upgrade (#42).
+# Empty when this release's canister predates `invariants`; the smoke test then
+# skips the row comparison.
+scripts/table-counts.sh "$BOS_ENV" --identity "$ID" > .release/tables-before
+
 stopped=()
 for c in "${BACKEND_CANISTERS[@]}"; do
   if icpe canister stop "$c"; then
@@ -170,7 +175,7 @@ check_frontend || offer_rollback "the deployed frontend contains the test sign-i
 
 # 4. Start still frozen, smoke-test, then lift the freeze.
 for c in "${BACKEND_CANISTERS[@]}"; do icpe canister start "$c"; done
-scripts/smoke-test.sh "$BOS_ENV" --identity "$ID" || offer_rollback "the smoke test failed."
+scripts/smoke-test.sh "$BOS_ENV" --before .release/tables-before --identity "$ID" || offer_rollback "the smoke test failed."
 
 if [[ "${KEEP_FROZEN:-}" == 1 ]]; then
   note "KEEP_FROZEN=1: the app stays read-only. Lift it in Admin, Operations or with freeze_by_controller."

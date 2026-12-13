@@ -28,7 +28,9 @@ const account = (a: Partial<BankAccountView> = {}): BankAccountView => ({
 });
 
 const ledger: AccountView[] = [
-  { id: 100n, code: "1000", name: "Operating bank account", account_type: AccountTypeKey.Asset, archived: false } as AccountView,
+  { id: 100n, code: "1000", name: "Operating bank account", account_type: AccountTypeKey.Asset, archived: false, bank: true } as AccountView,
+  // An asset that isn't marked as a bank account (accounts receivable): never offered (#211).
+  { id: 102n, code: "1100", name: "Accounts receivable", account_type: AccountTypeKey.Asset, archived: false, bank: false } as AccountView,
   { id: 101n, code: "6100", name: "Rent", account_type: AccountTypeKey.Expense, archived: false } as AccountView,
 ];
 const units = [{ id: 20n, name: "Location 1", kind: NodeKindKey.Location, legal_entity_id: 10n, time_zone: "America/Chicago", archived: false } as NodeView];
@@ -49,6 +51,7 @@ function show(accounts: BankAccountView[], lines: BankLineView[] = [], canOperat
     saveAccount: vi.fn(async () => 1n),
     archiveAccount: vi.fn(async () => {}),
     saveMapping: vi.fn(async () => {}),
+    cancelLedgerChange: vi.fn(async () => {}),
     importFile: vi.fn(async (_a, _n, _d, _r, onProgress) => {
       onProgress(progress);
       return progress;
@@ -109,4 +112,12 @@ test("readers see accounts but no add or archive buttons", () => {
   expect(screen.getByText("Operating checking")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "+ Add a bank account" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Archive/ })).not.toBeInTheDocument();
+});
+
+test("a waiting change of books account shows and can be cancelled", async () => {
+  const actions = show([account({ pending_ledger_account_id: 102n, pending_from_ns: 1_765_000_000_000_000_000n })]);
+  fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
+  expect(screen.getByText(/Posts to 1100 Accounts receivable from/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel change" }));
+  await waitFor(() => expect(actions.cancelLedgerChange).toHaveBeenCalledWith(1n));
 });

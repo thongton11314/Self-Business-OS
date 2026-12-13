@@ -17,6 +17,12 @@ pub fn arm() {
         }
         let sent =
             crate::db::with_conn(|c| bos_core::with_tx(c, |tx| t::nudge(tx, crate::now_ns())));
+        // Bank accounts' books account changes whose 24 hours passed (#211).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| {
+                bos_core::bank::apply_due_ledger_changes(tx, crate::now_ns())
+            })
+        });
         // Deposit bags not in the bank 2 days after close (#92).
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::cash::remind_bags(tx, crate::now_ns()))

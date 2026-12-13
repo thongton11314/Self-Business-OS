@@ -91,6 +91,11 @@ case "${pos[0]:-} ${pos[1]:-}" in
       freeze_by_controller)
         if [[ "${pos[4]}" == "(true"* ]]; then echo true >"$d/frozen"; else echo false >"$d/frozen"; fi
         echo "(variant { Ok = record { frozen = $(cat "$d/frozen"); reason = null; at_ns = null } })" ;;
+      invariants)
+        # FAKE_NO_INVARIANTS: an older release without the method;
+        # FAKE_UNBALANCED: the books don't balance.
+        [[ -z "${FAKE_NO_INVARIANTS:-}" ]] || fail "Canister $c has no query method 'invariants'"
+        echo "(record { books_balance = $([[ -n "${FAKE_UNBALANCED:-}" ]] && echo false || echo true); unbalanced = vec {}; tables = vec { record { rows = 3 : nat64; table = \"person\" } }; schema = 47 : nat32 })" ;;
       start_export_by_controller | export_chunk_by_controller | finish_export_by_controller)
         # FAKE_EXPORT_FILE stands for the encrypted export: the first 64 bytes
         # are the header, the rest comes in two chunks. Blobs are printed the

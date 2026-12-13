@@ -134,6 +134,9 @@ pub struct Rule {
     pub unit_id: Option<i64>,
     pub archived: bool,
     pub lines_matched: u64,
+    /// Someone other than its last editor approved it, so it also files lines
+    /// from imported files (#211). Ignored when saving.
+    pub approved: bool,
 }
 
 // ---- helpers ----
@@ -142,14 +145,17 @@ struct Head {
     line: bank::BankLine,
     entity: i64,
     ledger_account: i64,
+    /// Who imported the file the line came from, if it came from a file.
+    imported_by: Option<String>,
 }
 
 fn head(conn: &Connection, line_id: i64) -> CoreResult<Head> {
     let row = conn
         .query_row(
             "SELECT l.id, l.bank_account_id, l.posted_on, l.amount_cents, l.description,
-                    l.source, l.status, a.legal_entity_id, a.ledger_account_id
+                    l.source, l.status, a.legal_entity_id, a.ledger_account_id, i.created_by
              FROM bank_line l JOIN bank_account a ON a.id = l.bank_account_id
+             LEFT JOIN bank_import i ON i.id = l.import_id AND l.source = 'file'
              WHERE l.id = ?1",
             [line_id],
             |r| {
@@ -165,6 +171,7 @@ fn head(conn: &Connection, line_id: i64) -> CoreResult<Head> {
                     },
                     r.get::<_, i64>(7)?,
                     r.get::<_, i64>(8)?,
+                    r.get::<_, Option<String>>(9)?,
                 ))
             },
         )
@@ -174,6 +181,7 @@ fn head(conn: &Connection, line_id: i64) -> CoreResult<Head> {
         line: row.0,
         entity: row.1,
         ledger_account: row.2,
+        imported_by: row.3,
     })
 }
 
@@ -523,6 +531,19 @@ pub fn detail(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<Detail> 
     })
 }
 
+/// A line from an imported file is filed by someone other than whoever
+/// imported it, so one person can't post through the inbox alone (#211). The
+/// owner may file their own imports: in a business with one accountant, the
+/// owner is the second person.
+fn require_second_hand(conn: &Connection, ctx: &Ctx, h: &Head) -> CoreResult<()> {
+    if h.imported_by.as_deref() == Some(ctx.actor.as_str()) && !crate::ops::is_owner(conn, ctx)? {
+        return Err(CoreError::Denied(
+            "you imported this file, so someone else files its lines".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn require_new(conn: &Connection, h: &Head) -> CoreResult<()> {
     crate::reconcile::require_unlocked(conn, h.line.bank_account_id, &h.line.posted_on)?;
     if h.line.status != LineStatus::New {
@@ -543,6 +564,7 @@ pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) ->
     let h = head(conn, line_id)?;
     operate(conn, ctx, h.entity)?;
     require_new(conn, &h)?;
+    require_second_hand(conn, ctx, &h)?;
     if parts.is_empty() || parts.len() > MAX_PARTS {
         return Err(CoreError::Invalid(format!(
             "match a line to 1 to {MAX_PARTS} items"
@@ -735,6 +757,7 @@ pub fn categorize(
     let h = head(conn, line_id)?;
     operate(conn, ctx, h.entity)?;
     require_new(conn, &h)?;
+    require_second_hand(conn, ctx, &h)?;
     require_category(conn, &h, account_id)?;
     let unit = unit_for(conn, &h, unit_id)?;
     let memo = memo.trim();
@@ -909,12 +932,15 @@ fn check_rule(conn: &Connection, r: &Rule) -> CoreResult<String> {
 pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
     operate(conn, ctx, r.legal_entity_id)?;
     let text = check_rule(conn, r)?;
+    // A rule the owner saves counts as approved; anyone else's waits for a
+    // second person before it files lines from imported files (#211).
+    let approved_by = crate::ops::is_owner(conn, ctx)?.then(|| ctx.actor.clone());
     let id = match r.id {
         None => {
             conn.execute(
                 "INSERT INTO bank_rule (legal_entity_id, bank_account_id, contains, direction,
-                     account_id, unit_id, created_by, created_at_ns)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                     account_id, unit_id, created_by, created_at_ns, changed_by, approved_by)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?7, ?9)",
                 rusqlite::params![
                     r.legal_entity_id,
                     r.bank_account_id,
@@ -923,7 +949,8 @@ pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
                     r.account_id,
                     r.unit_id,
                     &ctx.actor,
-                    ctx.now_ns as i64
+                    ctx.now_ns as i64,
+                    approved_by
                 ],
             )?;
             conn.last_insert_rowid()
@@ -931,7 +958,8 @@ pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
         Some(id) => {
             let n = conn.execute(
                 "UPDATE bank_rule SET bank_account_id = ?3, contains = ?4, direction = ?5,
-                     account_id = ?6, unit_id = ?7, archived = ?8
+                     account_id = ?6, unit_id = ?7, archived = ?8, changed_by = ?9,
+                     approved_by = ?10
                  WHERE id = ?1 AND legal_entity_id = ?2",
                 rusqlite::params![
                     id,
@@ -941,7 +969,9 @@ pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
                     r.direction.key(),
                     r.account_id,
                     r.unit_id,
-                    r.archived as i64
+                    r.archived as i64,
+                    &ctx.actor,
+                    approved_by
                 ],
             )?;
             if n == 0 {
@@ -961,12 +991,44 @@ pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
     Ok(id)
 }
 
+/// Approves a rule so it also files lines from imported files: `bank.operate`
+/// and `ledger.post`, and not whoever last changed it (#211). Audited. Returns
+/// the rule's company.
+pub fn approve_rule(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<i64> {
+    let (entity, changed_by): (i64, Option<String>) = conn
+        .query_row(
+            "SELECT legal_entity_id, changed_by FROM bank_rule WHERE id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?
+        .ok_or_else(|| CoreError::NotFound(format!("rule {id}")))?;
+    operate(conn, ctx, entity)?;
+    if changed_by.as_deref() == Some(ctx.actor.as_str()) {
+        return Err(CoreError::Denied(
+            "you changed this rule last, so someone else approves it".into(),
+        ));
+    }
+    conn.execute(
+        "UPDATE bank_rule SET approved_by = ?2 WHERE id = ?1",
+        (id, &ctx.actor),
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("bank.rule.approve")
+            .node(entity)
+            .record(&format!("bank_rule:{id}")),
+    )?;
+    Ok(entity)
+}
+
 /// A company's rules (`bank.read`).
 pub fn rules(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<Vec<Rule>> {
     access::authorize(conn, ctx, cap::BANK_READ, entity)?;
     let mut stmt = conn.prepare_cached(
         "SELECT id, legal_entity_id, bank_account_id, contains, direction, account_id, unit_id,
-                archived, lines_matched
+                archived, lines_matched, approved_by IS NOT NULL
          FROM bank_rule WHERE legal_entity_id = ?1 ORDER BY archived, contains",
     )?;
     let rows = stmt.query_map([entity], |r| {
@@ -980,6 +1042,7 @@ pub fn rules(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<Vec<Rule>>
             unit_id: r.get(6)?,
             archived: r.get::<_, i64>(7)? != 0,
             lines_matched: r.get::<_, i64>(8)? as u64,
+            approved: r.get(9)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -995,7 +1058,8 @@ pub fn apply_rules(conn: &Connection, ctx: &Ctx, bank_account_id: i64) -> CoreRe
     let a = bank::account(conn, bank_account_id)?;
     let mut rules: Vec<Rule> = {
         let mut stmt = conn.prepare_cached(
-            "SELECT id, bank_account_id, contains, direction, account_id, unit_id
+            "SELECT id, bank_account_id, contains, direction, account_id, unit_id,
+                    approved_by IS NOT NULL
              FROM bank_rule WHERE legal_entity_id = ?1 AND archived = 0
                AND (bank_account_id IS NULL OR bank_account_id = ?2)",
         )?;
@@ -1010,6 +1074,7 @@ pub fn apply_rules(conn: &Connection, ctx: &Ctx, bank_account_id: i64) -> CoreRe
                 unit_id: r.get(5)?,
                 archived: false,
                 lines_matched: 0,
+                approved: r.get(6)?,
             })
         })?;
         rows.collect::<Result<_, _>>()?
@@ -1034,10 +1099,13 @@ pub fn apply_rules(conn: &Connection, ctx: &Ctx, bank_account_id: i64) -> CoreRe
     for id in ids {
         let h = head(conn, id)?;
         let text = h.line.description.to_lowercase();
-        let Some(rule) = rules
-            .iter()
-            .find(|r| r.direction.fits(h.line.amount_cents) && text.contains(&r.contains))
-        else {
+        // Lines from an imported file only go through approved rules (#211).
+        let from_file = h.imported_by.is_some();
+        let Some(rule) = rules.iter().find(|r| {
+            (r.approved || !from_file)
+                && r.direction.fits(h.line.amount_cents)
+                && text.contains(&r.contains)
+        }) else {
             continue;
         };
         let Ok(unit) = unit_for(conn, &h, rule.unit_id) else {
@@ -1391,6 +1459,7 @@ mod tests {
             unit_id: Some(s.location_2),
             archived: false,
             lines_matched: 0,
+            approved: false,
         };
         assert!(save_rule(&s.conn, &ctx(MANAGER), &rule).is_err());
         let id = save_rule(&s.conn, &ctx(ACCOUNTANT), &rule).unwrap();
@@ -1596,5 +1665,185 @@ mod tests {
     fn days_count_across_months() {
         assert_eq!(days_between("2026-12-01", "2026-11-24").unwrap(), 7);
         assert_eq!(days_between("2027-01-02", "2026-12-30").unwrap(), 3);
+    }
+
+    const OTHER: &str = "accountant-2-principal";
+
+    fn second_accountant(s: &Sample) {
+        crate::fixture::give(
+            &s.conn,
+            crate::fixture::OWNER,
+            OTHER,
+            crate::access::Role::Accountant,
+            s.company_a,
+            crate::access::Mode::Operate,
+        );
+    }
+
+    /// Imports one file line as `who`; returns the line's id.
+    fn imported(s: &Sample, who: &str, acct: i64, cents: i64, desc: &str) -> i64 {
+        let c = ctx(who);
+        let p = bank::start_import(&s.conn, &c, acct, "march.csv", &[cents as u8; 32], 1).unwrap();
+        bank::import_batch(
+            &s.conn,
+            &c,
+            p.import_id,
+            0,
+            &[ImportRow {
+                posted_on: "2026-12-05".into(),
+                amount_cents: cents,
+                description: desc.into(),
+                provider_id: None,
+                occurrence: 1,
+            }],
+        )
+        .unwrap();
+        s.conn
+            .query_row(
+                "SELECT id FROM bank_line WHERE import_id = ?1",
+                [p.import_id],
+                |r| r.get(0),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn whoever_imported_a_file_cannot_file_its_lines() {
+        let s = sample();
+        second_accountant(&s);
+        let acct = bank_account(&s);
+        let id = imported(&s, ACCOUNTANT, acct, -900_000, "TRANSFER OUT");
+        assert!(matches!(
+            categorize(&s.conn, &ctx(ACCOUNTANT), id, expense(&s), None, ""),
+            Err(CoreError::Denied(_))
+        ));
+        assert!(matches!(
+            match_line(
+                &s.conn,
+                &ctx(ACCOUNTANT),
+                id,
+                &[Part {
+                    target: Target::Journal(1),
+                    amount_cents: 900_000
+                }]
+            ),
+            Err(CoreError::Denied(_))
+        ));
+        categorize(&s.conn, &ctx(OTHER), id, expense(&s), None, "").unwrap();
+    }
+
+    #[test]
+    fn rules_file_imported_lines_only_once_someone_else_approves_them() {
+        let s = sample();
+        second_accountant(&s);
+        let acct = bank_account(&s);
+        let rule = Rule {
+            id: None,
+            legal_entity_id: s.company_a,
+            bank_account_id: None,
+            contains: "comcast".into(),
+            direction: Direction::Out,
+            account_id: expense(&s),
+            unit_id: None,
+            archived: false,
+            lines_matched: 0,
+            approved: true, // ignored
+        };
+        let rule_id = save_rule(&s.conn, &ctx(ACCOUNTANT), &rule).unwrap();
+        assert!(!rules(&s.conn, &ctx(ACCOUNTANT), s.company_a).unwrap()[0].approved);
+        let id = imported(&s, OTHER, acct, -12_000, "COMCAST 123");
+        let system = Ctx::system(NOW);
+        assert_eq!(
+            apply_rules(&s.conn, &system, acct).unwrap(),
+            0,
+            "not approved yet"
+        );
+        assert!(matches!(
+            approve_rule(&s.conn, &ctx(ACCOUNTANT), rule_id),
+            Err(CoreError::Denied(_))
+        ));
+        approve_rule(&s.conn, &ctx(OTHER), rule_id).unwrap();
+        assert_eq!(apply_rules(&s.conn, &system, acct).unwrap(), 1);
+        assert_eq!(
+            head(&s.conn, id).unwrap().line.status,
+            LineStatus::Categorized
+        );
+        // Changing the rule takes the approval away again.
+        save_rule(
+            &s.conn,
+            &ctx(OTHER),
+            &Rule {
+                id: Some(rule_id),
+                ..rule
+            },
+        )
+        .unwrap();
+        assert!(!rules(&s.conn, &ctx(OTHER), s.company_a).unwrap()[0].approved);
+    }
+
+    #[test]
+    fn a_bank_account_maps_only_to_bank_accounts_and_changes_wait_a_day() {
+        let s = sample();
+        crate::email::set_owner_address(&s.conn, "owner@example.com").unwrap();
+        let acct = bank_account(&s);
+        let input = |ledger: i64| AccountInput {
+            id: Some(acct),
+            legal_entity_id: s.company_a,
+            name: "Operating".into(),
+            institution: "Sample Bank".into(),
+            last4: "1234".into(),
+            kind: AccountKind::Checking,
+            ledger_account_id: ledger,
+            first_unit: None,
+        };
+        // Accounts receivable is not a bank or card account.
+        assert!(bank::save_account(&s.conn, &ctx(ACCOUNTANT), &input(code(&s, "1100"))).is_err());
+        // A new chart account marked as a bank account can be used, after 24 hours.
+        let new = ledger::create_account(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            &ledger::AccountInput {
+                legal_entity_id: s.company_a,
+                code: "1020".into(),
+                name: "Second checking".into(),
+                account_type: ledger::AccountType::Asset,
+                bank: true,
+            },
+        )
+        .unwrap();
+        bank::save_account(&s.conn, &ctx(ACCOUNTANT), &input(new)).unwrap();
+        let a = bank::account(&s.conn, acct).unwrap();
+        assert_eq!(a.ledger_account_id, code(&s, "1000"), "not yet");
+        assert_eq!(
+            a.pending_ledger,
+            Some((new, NOW + bank::LEDGER_CHANGE_WAIT_NS))
+        );
+        let emailed: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM email_outbox WHERE to_addr = 'owner@example.com'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(emailed, 1);
+        assert_eq!(bank::apply_due_ledger_changes(&s.conn, NOW + 1).unwrap(), 0);
+        assert_eq!(
+            bank::apply_due_ledger_changes(&s.conn, NOW + bank::LEDGER_CHANGE_WAIT_NS).unwrap(),
+            1
+        );
+        let a = bank::account(&s.conn, acct).unwrap();
+        assert_eq!((a.ledger_account_id, a.pending_ledger), (new, None));
+        // A waiting change can be cancelled.
+        bank::save_account(&s.conn, &ctx(ACCOUNTANT), &input(code(&s, "1000"))).unwrap();
+        bank::cancel_ledger_change(&s.conn, &ctx(ACCOUNTANT), acct).unwrap();
+        assert_eq!(bank::account(&s.conn, acct).unwrap().pending_ledger, None);
+        // Only the owner marks an existing account.
+        let ar = code(&s, "1100");
+        assert!(ledger::set_bank_flag(&s.conn, &ctx(ACCOUNTANT), ar, true).is_err());
+        assert!(
+            ledger::set_bank_flag(&s.conn, &ctx(crate::fixture::OWNER), new, false).is_err(),
+            "in use"
+        );
     }
 }

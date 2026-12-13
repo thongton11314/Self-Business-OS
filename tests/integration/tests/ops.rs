@@ -1,5 +1,5 @@
 //! Admin operations through the canister (#73): the read-only freeze, the
-//! retention floor and session lengths.
+//! retention floor and session lengths; metrics and post-deploy invariants (#42).
 #![cfg(not(target_arch = "wasm32"))]
 
 use integration_tests::*;
@@ -254,6 +254,82 @@ fn an_encrypted_export_downloads_in_chunks() {
     let b = query::<ApiResult<BackupsView>>(&pic, id, owner, "backups", ()).unwrap();
     assert_eq!(b.recipient.as_deref(), Some(key));
     assert!(!b.runs[0].open);
+}
+
+#[test]
+fn metrics_and_invariants_are_for_the_owner_and_controllers() {
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    let stranger = user("stranger");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "set_session_length",
+        (RoleKey::Staff, 4u32),
+    )
+    .unwrap();
+
+    let m = query::<ApiResult<MetricsView>>(&pic, id, owner, "metrics", ()).unwrap();
+    assert!(m.invariants.books_balance);
+    assert!(m
+        .invariants
+        .tables
+        .iter()
+        .any(|t| t.table == "node" && t.rows >= 1));
+    assert!(m.audit_events > 0);
+    let calls = m
+        .methods
+        .iter()
+        .find(|s| s.method == "set_session_length")
+        .expect("update calls are counted");
+    assert_eq!((calls.calls, calls.errors), (1, 0));
+    assert!(calls.instructions_max > 0);
+    assert!(m.heap_bytes > 0 && m.database_bytes > 0);
+
+    // A controller reads both; a signed-in stranger reads neither.
+    assert!(query::<ApiResult<MetricsView>>(&pic, id, controller, "metrics", ()).is_ok());
+    let inv = query::<ApiResult<InvariantsView>>(&pic, id, controller, "invariants", ()).unwrap();
+    assert!(inv.books_balance && inv.unbalanced.is_empty());
+    assert!(matches!(
+        query::<ApiResult<MetricsView>>(&pic, id, stranger, "metrics", ()),
+        Err(ApiError::Denied(_))
+    ));
+    assert!(matches!(
+        query::<ApiResult<InvariantsView>>(&pic, id, owner, "invariants", ()),
+        Err(ApiError::Denied(_))
+    ));
+
+    // The counters start again after an upgrade; the invariants don't change.
+    upgrade(&pic, controller, id, built_wasm("organization"));
+    let after = query::<ApiResult<MetricsView>>(&pic, id, owner, "metrics", ()).unwrap();
+    assert!(after
+        .methods
+        .iter()
+        .all(|s| s.method != "set_session_length"));
+    for before in &m.invariants.tables {
+        let now = after
+            .invariants
+            .tables
+            .iter()
+            .find(|t| t.table == before.table)
+            .unwrap();
+        assert!(now.rows >= before.rows, "{} lost rows", before.table);
+    }
 }
 
 /// The owner's nightly script (decision 0029 #3, #227): a controller exports

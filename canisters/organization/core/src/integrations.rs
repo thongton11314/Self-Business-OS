@@ -347,31 +347,39 @@ pub fn connect(
 }
 
 /// Replaces a stored key with what the service gave in exchange for it (the
-/// SimpleFIN access address for its setup token). System only; the waiting
-/// period is kept. Audited without the key.
+/// SimpleFIN access address for its setup token), only while the stored key is
+/// still `exchanged`: a key pasted again during the exchange is kept, and this
+/// returns false (#195). System only; the waiting period is kept. Audited
+/// without the key.
 pub fn exchange_secret(
     conn: &Connection,
     ctx: &Ctx,
     service_key: &str,
+    exchanged: &str,
     secret: &str,
-) -> CoreResult<()> {
+) -> CoreResult<bool> {
     if ctx.actor != audit::SYSTEM_ACTOR {
         return Err(CoreError::Denied("only the system exchanges keys".into()));
     }
     let s = service(service_key)?;
     let n = conn.execute(
-        "UPDATE integration SET secret = ?2, key_last4 = ?3 WHERE service = ?1",
-        (s.key, secret.as_bytes(), last4(secret)),
+        "UPDATE integration SET secret = ?2, key_last4 = ?3 WHERE service = ?1 AND secret = ?4",
+        (
+            s.key,
+            secret.as_bytes(),
+            last4(secret),
+            exchanged.as_bytes(),
+        ),
     )?;
     if n == 0 {
-        return Err(CoreError::NotFound(format!("{} is not connected", s.name)));
+        return Ok(false);
     }
     audit::record(
         conn,
         ctx,
         &audit::Event::ok("integration.exchange").record(&format!("integration:{}", s.key)),
     )?;
-    Ok(())
+    Ok(true)
 }
 
 /// The stored key even while the connection waits its 24 hours (to exchange a
@@ -755,5 +763,37 @@ mod tests {
                 .as_deref(),
             Some("new@example.com")
         );
+    }
+
+    #[test]
+    fn a_key_pasted_again_during_a_claim_is_kept() {
+        let s = sample();
+        let sys = Ctx::system(NOW);
+        connect(&s.conn, &ctx(OWNER), "simplefin", "OLD-SETUP-TOKEN", None).unwrap();
+        // The owner pastes a new token while the old one's claim is out.
+        connect(&s.conn, &ctx(OWNER), "simplefin", "NEW-SETUP-TOKEN", None).unwrap();
+        let swapped = exchange_secret(
+            &s.conn,
+            &sys,
+            "simplefin",
+            "OLD-SETUP-TOKEN",
+            "https://u:p@bridge.simplefin.org/simplefin",
+        )
+        .unwrap();
+        assert!(!swapped);
+        assert_eq!(
+            waiting_secret(&s.conn, &sys, "simplefin")
+                .unwrap()
+                .as_deref(),
+            Some("NEW-SETUP-TOKEN")
+        );
+        assert!(exchange_secret(
+            &s.conn,
+            &sys,
+            "simplefin",
+            "NEW-SETUP-TOKEN",
+            "https://u:p@bridge.simplefin.org/simplefin"
+        )
+        .unwrap());
     }
 }

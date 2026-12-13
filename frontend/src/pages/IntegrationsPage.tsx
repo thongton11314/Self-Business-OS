@@ -7,6 +7,7 @@ import { useAuth } from "../auth/auth";
 import { IntegrationStatus, RoleKey, type ConnectIntegration, type IntegrationCard, type IntegrationsView } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
 import { AskSettingsCard } from "../assistant/AskSettings";
+import { FeedAccounts } from "./FeedAccounts";
 import { PlaidBanks } from "./PlaidBanks";
 
 /** Plain status line for a card. */
@@ -78,6 +79,11 @@ const STEPS: Record<string, string[]> = {
 };
 
 /** True when a Plaid card is connected and started, so banks can be connected. */
+/** True when SimpleFIN or Plaid is connected, so feed accounts can be given to companies. */
+export function feedsConnected(view: IntegrationsView): boolean {
+  return view.cards.some((c) => (c.service === "simplefin" || c.service.startsWith("plaid")) && c.connected);
+}
+
 export function plaidReady(view: IntegrationsView): boolean {
   return view.cards.some((c) => c.service.startsWith("plaid") && c.connected && c.starts_at_ns === undefined);
 }
@@ -135,6 +141,11 @@ export function IntegrationsPage() {
       {plaidReady(page.data) && (
         <div className="mt-4 max-w-2xl">
           <PlaidBanks />
+        </div>
+      )}
+      {feedsConnected(page.data) && (
+        <div className="mt-4 max-w-2xl">
+          <FeedAccounts />
         </div>
       )}
       <div className="max-w-2xl">

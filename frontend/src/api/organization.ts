@@ -142,6 +142,8 @@ export type Api = Pick<
   | "list_bank_accounts"
   | "list_bank_feeds"
   | "list_simplefin_accounts"
+  | "list_feed_accounts"
+  | "assign_feed_account"
   | "list_plaid_accounts"
   | "list_plaid_banks"
   | "plaid_link_token"
@@ -153,6 +155,7 @@ export type Api = Pick<
   | "assign_bank_account_unit"
   | "archive_bank_account"
   | "save_bank_mapping"
+  | "cancel_bank_ledger_change"
   | "start_bank_import"
   | "import_bank_batch"
   | "list_bank_lines"
@@ -163,10 +166,12 @@ export type Api = Pick<
   | "undo_bank_line"
   | "list_bank_rules"
   | "save_bank_rule"
+  | "approve_bank_rule"
   | "bank_reconciliation"
   | "prepare_bank_reconciliation"
   | "sign_off_bank_reconciliation"
   | "create_account"
+  | "set_bank_ledger_account"
   | "rename_account"
   | "archive_account"
   | "restore_account"
@@ -246,6 +251,8 @@ export type Api = Pick<
   | "credit_invoice"
   | "decide_invoice_credit"
   | "send_invoice_reminder"
+  | "replace_invoice_link"
+  | "revoke_invoice_link"
   | "invoice_aging"
   | "list_vendors"
   | "save_vendor"
@@ -261,7 +268,7 @@ export type Api = Pick<
 >;
 
 /** What a client holding an invoice's private link may call, without signing in. */
-export type PublicApi = Pick<Organization, "view_shared_invoice">;
+export type PublicApi = Pick<Organization, "open_shared_invoice">;
 
 export function organizationApi(identity: Identity): Api {
   const id = organizationCanisterId();

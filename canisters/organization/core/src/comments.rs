@@ -9,7 +9,7 @@
 //! so the audit trail notes that a comment was added, never its text.
 
 use crate::access::{self, cap};
-use crate::{audit, bills, claims, tasks, CoreError, CoreResult, Ctx};
+use crate::{audit, bills, claims, people, tasks, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 
 pub const MAX_BODY: usize = 2_000;
@@ -149,7 +149,13 @@ pub fn add(
             .record(&format!("comment:{id}")),
     )?;
     let mut told = 0;
+    let mut seen = std::collections::HashSet::new();
     for person in mentions {
+        // Each person once, and only people the author sees in the directory
+        // (#200), so a mention can't probe who else is in the business.
+        if !seen.insert(*person) || people::get_person(conn, ctx, *person).is_err() {
+            continue;
+        }
         let principal: Option<String> = conn
             .query_row(
                 "SELECT principal FROM person WHERE id = ?1",
@@ -208,7 +214,14 @@ mod tests {
                 rusqlite::params![principal, name],
             )
             .unwrap();
-        s.conn.last_insert_rowid()
+        let id = s.conn.last_insert_rowid();
+        s.conn
+            .execute(
+                "INSERT INTO job (person_id, company_id, location_id, start_date, pay_type, updated_by, updated_at_ns) VALUES (?1, ?2, ?3, '2026-01-01', 'hourly', 'test', 0)",
+                rusqlite::params![id, s.company_a, s.location_1],
+            )
+            .unwrap();
+        id
     }
 
     fn journal(s: &Sample) -> String {
@@ -253,9 +266,27 @@ mod tests {
             add(&s.conn, &at(OWNER), &rec, "again", &[mai]).unwrap().1,
             0
         );
+        // The same person twice is told once; someone who can't see the
+        // directory tells nobody.
+        let mai_again = give(
+            &s.conn,
+            ADMIN,
+            MAI,
+            Role::LocationManager,
+            s.location_1,
+            Mode::Operate,
+        );
+        assert!(mai_again > 0);
+        assert_eq!(
+            add(&s.conn, &at(OWNER), &rec, "twice", &[mai, mai])
+                .unwrap()
+                .1,
+            1
+        );
+        assert_eq!(add(&s.conn, &at(STAFF), &rec, "hi", &[mai]).unwrap().1, 0);
         // The audit notes the comment, not its words.
         let n: i64 = s.conn.query_row("SELECT count(*) FROM audit_event WHERE action = 'comment.add' AND after_digest IS NULL", [], |r| r.get(0)).unwrap();
-        assert_eq!(n, 2);
+        assert_eq!(n, 4);
     }
 
     #[test]

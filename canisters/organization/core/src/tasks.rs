@@ -398,7 +398,7 @@ pub fn mention(
 
 /// Gives `who` (a principal) a reminder another part of the app raises, such as
 /// a drawer to review or a deposit bag to take to the bank (#92). Someone with no
-/// access, or a full inbox, gets nothing. Returns the task id.
+/// access gets nothing; a full inbox still gets it. Returns the task id.
 #[allow(clippy::too_many_arguments)]
 pub fn assign(
     conn: &Connection,
@@ -412,9 +412,9 @@ pub fn assign(
     let title = clean_title(title)?;
     let record = clean_record(Some(record))?
         .ok_or_else(|| CoreError::Invalid("a task needs a record".into()))?;
-    if access::active_grants(conn, who, ctx.now_ns)?.is_empty()
-        || open_count(conn, who)? >= MAX_OPEN
-    {
+    // The open-task cap limits what people send each other; a reminder the app
+    // raises is never dropped by it (#200).
+    if access::active_grants(conn, who, ctx.now_ns)?.is_empty() {
         return Ok(None);
     }
     conn.execute(
@@ -798,6 +798,38 @@ mod tests {
             mention(&s.conn, &at(MAI, NOW), STRANGER, "bill:7", None, "hi").unwrap(),
             None
         );
+    }
+
+    #[test]
+    fn a_full_inbox_drops_mentions_but_not_reminders_the_app_raises() {
+        let (s, _, _) = setup();
+        for i in 1..=MAX_OPEN {
+            mention(
+                &s.conn,
+                &at(MAI, NOW),
+                ANN,
+                &format!("bill:{i}"),
+                None,
+                "hi",
+            )
+            .unwrap()
+            .unwrap();
+        }
+        assert_eq!(
+            mention(&s.conn, &at(MAI, NOW), ANN, "bill:999", None, "hi").unwrap(),
+            None
+        );
+        assert!(assign(
+            &s.conn,
+            &at(MAI, NOW),
+            ANN,
+            "Take the bag to the bank",
+            "bill:1000",
+            None,
+            None
+        )
+        .unwrap()
+        .is_some());
     }
 
     #[test]
