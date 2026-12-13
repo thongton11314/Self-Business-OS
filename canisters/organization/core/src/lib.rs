@@ -27,6 +27,7 @@ pub mod localtime;
 pub mod migrate;
 pub mod org;
 pub mod past_years;
+pub mod people;
 pub mod period;
 pub mod reports;
 pub mod sales;
