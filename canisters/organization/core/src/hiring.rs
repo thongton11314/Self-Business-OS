@@ -273,7 +273,10 @@ pub fn request_hire(conn: &Connection, ctx: &Ctx, h: &HireInput) -> CoreResult<i
     }
     // A rehire takes the name and work email from the person's record, so the
     // invite can only reach that person (#192).
-    let rehire = h.person_id.map(|p| people::get_person(conn, ctx, p)).transpose()?;
+    let rehire = h
+        .person_id
+        .map(|p| people::get_person(conn, ctx, p))
+        .transpose()?;
     let name = match &rehire {
         Some(r) => r.display_name.clone(),
         None => h.display_name.trim().to_string(),

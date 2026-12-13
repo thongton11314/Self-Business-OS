@@ -783,7 +783,12 @@ pub fn save_person(
 /// their private details, so it is guarded (#192): only the owner changes or
 /// clears an existing link, nobody else links a record to themselves, and every
 /// link change by someone else than the owner is emailed to the owner.
-fn check_link(conn: &Connection, ctx: &Ctx, before: Option<&str>, new: Option<&str>) -> CoreResult<()> {
+fn check_link(
+    conn: &Connection,
+    ctx: &Ctx,
+    before: Option<&str>,
+    new: Option<&str>,
+) -> CoreResult<()> {
     let owner = crate::ops::is_owner(conn, ctx)?;
     if before.is_some() && !owner {
         return Err(CoreError::Denied(
