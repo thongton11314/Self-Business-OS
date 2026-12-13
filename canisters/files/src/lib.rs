@@ -26,6 +26,8 @@ pub const CHUNK_BYTES: u64 = 1024 * 1024;
 /// Matches the organization canister's cap; a ticket never declares more.
 pub const MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
 pub const DOWNLOAD_WINDOW_NS: u64 = 10 * 60 * 1_000_000_000;
+/// An upload left unfinished this long is removed with its chunks (#200).
+pub const UNFINISHED_UPLOAD_NS: u64 = 24 * 60 * 60 * 1_000_000_000;
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Health {
@@ -100,6 +102,8 @@ pub struct FileRec {
     pub complete: bool,
     /// The organization canister has been told it is stored.
     pub confirmed: bool,
+    /// When the upload began; records from before #200 get it at the first sweep.
+    pub started_ns: Option<u64>,
 }
 
 impl Storable for FileRec {
@@ -153,7 +157,7 @@ fn invalid(m: &str) -> ApiError {
 
 /// Starts or resumes an upload once the organization canister has redeemed the
 /// caller's ticket.
-pub fn start_upload(g: &FileGrant) -> FilesResult<UploadStart> {
+pub fn start_upload(g: &FileGrant, now_ns: u64) -> FilesResult<UploadStart> {
     if g.size == 0 || g.size > MAX_FILE_BYTES || g.sha256.len() != 32 {
         return Err(invalid("the ticket's file size or SHA-256 is not valid"));
     }
@@ -178,6 +182,7 @@ pub fn start_upload(g: &FileGrant) -> FilesResult<UploadStart> {
                     sha256: g.sha256.clone(),
                     complete: false,
                     confirmed: false,
+                    started_ns: Some(now_ns),
                 },
             )
         });
@@ -267,6 +272,43 @@ pub fn complete(caller: Principal, file_id: u64) -> FilesResult<Vec<u8>> {
     Ok(sha)
 }
 
+/// Removes uploads left unfinished for a day, with their chunks. A record with
+/// no start time (from before #200) gets one now. Returns how many went.
+pub fn sweep(now_ns: u64) -> usize {
+    let mut stale = Vec::new();
+    let mut undated = Vec::new();
+    FILES.with(|f| {
+        for e in f.borrow().iter() {
+            let (id, r) = (*e.key(), e.value());
+            if r.complete {
+                continue;
+            }
+            match r.started_ns {
+                None => undated.push((id, r)),
+                Some(t) if now_ns.saturating_sub(t) >= UNFINISHED_UPLOAD_NS => stale.push((id, r)),
+                Some(_) => {}
+            }
+        }
+    });
+    FILES.with(|f| {
+        let mut f = f.borrow_mut();
+        for (id, mut r) in undated {
+            r.started_ns = Some(now_ns);
+            f.insert(id, r);
+        }
+    });
+    for (id, r) in &stale {
+        CHUNKS.with(|c| {
+            let mut c = c.borrow_mut();
+            for i in 0..chunks_of(r.size) {
+                c.remove(&(*id, i));
+            }
+        });
+        FILES.with(|f| f.borrow_mut().remove(id));
+    }
+    stale.len()
+}
+
 pub fn mark_confirmed(file_id: u64) {
     FILES.with(|f| {
         let mut f = f.borrow_mut();
@@ -352,6 +394,24 @@ async fn redeem(_ticket: Vec<u8>, _purpose: FilePurpose) -> FilesResult<FileGran
     Err(ApiError::Internal)
 }
 
+/// Starts the hourly sweep of unfinished uploads (on install and upgrade).
+fn arm() {
+    #[cfg(target_arch = "wasm32")]
+    ic_cdk_timers::set_timer_interval(std::time::Duration::from_secs(3_600), || async {
+        sweep(ic_cdk::api::time());
+    });
+}
+
+#[ic_cdk::init]
+fn init() {
+    arm();
+}
+
+#[ic_cdk::post_upgrade]
+fn post_upgrade() {
+    arm();
+}
+
 /// Liveness check used by the deploy pipeline's smoke test.
 #[ic_cdk::query]
 fn health() -> Health {
@@ -362,7 +422,7 @@ fn health() -> Health {
 #[ic_cdk::update]
 async fn begin_upload(ticket: Vec<u8>) -> FilesResult<UploadStart> {
     let g = redeem(ticket, FilePurpose::Upload).await?;
-    start_upload(&g)
+    start_upload(&g, ic_cdk::api::time())
 }
 
 /// Sends chunk `index` (1 MiB; the last one shorter). Uploader only.
@@ -487,7 +547,7 @@ mod tests {
     fn upload_resumes_checks_the_hash_and_downloads_need_an_open_window() {
         let data: Vec<u8> = (0..(CHUNK_BYTES + 10)).map(|i| (i % 251) as u8).collect();
         let g = grant(1, &data);
-        let s = start_upload(&g).unwrap();
+        let s = start_upload(&g, 0).unwrap();
         assert_eq!((s.chunks, s.have.len()), (2, 0));
         // Someone else can't send chunks; wrong sizes are refused.
         assert!(put(who(2), 1, 0, data[..CHUNK_BYTES as usize].to_vec()).is_err());
@@ -495,10 +555,10 @@ mod tests {
         put(who(1), 1, 0, data[..CHUNK_BYTES as usize].to_vec()).unwrap();
         assert!(complete(who(1), 1).is_err(), "a chunk is missing");
         // Interrupted: starting again reports what is already in.
-        assert_eq!(start_upload(&g).unwrap().have, vec![0]);
+        assert_eq!(start_upload(&g, 0).unwrap().have, vec![0]);
         put(who(1), 1, 1, data[CHUNK_BYTES as usize..].to_vec()).unwrap();
         assert_eq!(complete(who(1), 1).unwrap(), g.sha256);
-        assert!(start_upload(&g).is_err(), "already stored");
+        assert!(start_upload(&g, 0).is_err(), "already stored");
         // Download only inside the window opened by a redeemed ticket.
         assert!(chunk(who(3), 1, 0, 100).is_err());
         open(who(3), &g, 100).unwrap();
@@ -514,10 +574,35 @@ mod tests {
     fn a_wrong_hash_drops_the_chunks() {
         let mut g = grant(2, b"hello");
         g.sha256 = Sha256::digest(b"other").to_vec();
-        start_upload(&g).unwrap();
+        start_upload(&g, 0).unwrap();
         put(who(1), 2, 0, b"hello".to_vec()).unwrap();
         assert!(complete(who(1), 2).is_err());
-        assert!(start_upload(&g).unwrap().have.is_empty());
+        assert!(start_upload(&g, 0).unwrap().have.is_empty());
+    }
+
+    #[test]
+    fn an_upload_left_unfinished_for_a_day_is_removed() {
+        let day = UNFINISHED_UPLOAD_NS;
+        let abandoned = grant(3, b"left behind");
+        start_upload(&abandoned, 0).unwrap();
+        put(who(1), 3, 0, b"left behind".to_vec()).unwrap();
+        let done = grant(4, b"kept");
+        start_upload(&done, 0).unwrap();
+        put(who(1), 4, 0, b"kept".to_vec()).unwrap();
+        complete(who(1), 4).unwrap();
+        let recent = grant(5, b"recent");
+        start_upload(&recent, day / 2).unwrap();
+        assert_eq!(sweep(day - 1), 0);
+        assert_eq!(sweep(day), 1);
+        assert!(FILES.with(|f| f.borrow().contains_key(&5)), "under a day");
+        assert!(FILES.with(|f| !f.borrow().contains_key(&3)));
+        assert!(CHUNKS.with(|c| !c.borrow().contains_key(&(3, 0))));
+        assert!(
+            CHUNKS.with(|c| c.borrow().contains_key(&(4, 0))),
+            "stored files stay"
+        );
+        // Started again later, it begins from nothing.
+        assert!(start_upload(&abandoned, day).unwrap().have.is_empty());
     }
 
     #[test]

@@ -193,7 +193,7 @@ async fn link_customers() -> Result<(), ()> {
         return Ok(());
     }
     if !has_key {
-        let key = crate::random_code().await.map_err(|_| ())?;
+        let key = crate::random_bytes().await.map_err(|_| ())?;
         db::with_conn(|c| customers::set_index_key(c, &key)).map_err(|_| ())?;
     }
     let found = match outcall::send(&customers_request(&token, sandbox, &refs)).await {
