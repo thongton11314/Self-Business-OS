@@ -1778,8 +1778,6 @@ service : () -> {
   home_targets : () -> (Result_27) query;
   // Stores one batch of a file import; lines already in the account are skipped.
   import_bank_batch : (nat64, nat32, vec BankImportRow) -> (Result_28);
-  // A P&L, balance sheet or cash flow for a location, a company or the whole
-  // organization, from the running balances. Each line lists its accounts for
   // Insights for a place: monthly trends over 3 years and the year before,
   // year-over-year totals, run-rate figures, growth and ROI by location and
   // business line. `to_period` (YYYYMM) is the current month.
@@ -1977,6 +1975,8 @@ service : () -> {
   // Starts a file import, or returns the unfinished import of the same file so
   // only the missing batches are sent.
   start_bank_import : (StartBankImport) -> (Result_28);
+  // A P&L, balance sheet or cash flow for a location, a company or the whole
+  // organization, from the running balances. Each line lists its accounts for
   // drill-down.
   statement : (StatementRequest) -> (Result_68) query;
   // Sends a draft bill for approval.
