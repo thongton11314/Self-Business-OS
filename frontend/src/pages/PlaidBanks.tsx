@@ -13,11 +13,9 @@ const PLAID_SCRIPT = "https://cdn.plaid.com/link/v2/stable/link-initialize.js";
 
 type LinkMeta = { institution?: { name?: string } | null };
 type PlaidGlobal = {
-  create: (o: {
-    token: string;
-    onSuccess: (publicToken: string, meta: LinkMeta) => void;
-    onExit: (err: { display_message?: string | null; error_message?: string } | null) => void;
-  }) => { open: () => void };
+  create: (o: { token: string; onSuccess: (publicToken: string, meta: LinkMeta) => void; onExit: (err: { display_message?: string | null; error_message?: string } | null) => void }) => {
+    open: () => void;
+  };
 };
 
 let loading: Promise<PlaidGlobal> | undefined;
@@ -94,7 +92,11 @@ export function PlaidBanksList({ banks, actions }: { banks: PlaidBankView[]; act
                 {b.accounts.map((a) => [a.name, a.balance_cents !== undefined ? dollars(a.balance_cents) : ""].filter(Boolean).join(" ")).join(" · ") || "No accounts"}
               </span>
               <span className="block text-slate-500">
-                {b.starts_at_ns !== undefined ? `Starts reading ${when(b.starts_at_ns)} (remove it to cancel).` : b.last_read_ns !== undefined ? `Last read ${when(b.last_read_ns)}.` : "Reads once an account is linked on the Bank screen."}
+                {b.starts_at_ns !== undefined
+                  ? `Starts reading ${when(b.starts_at_ns)} (remove it to cancel).`
+                  : b.last_read_ns !== undefined
+                    ? `Last read ${when(b.last_read_ns)}.`
+                    : "Reads once an account is linked on the Bank screen."}
               </span>
               {b.last_error && (
                 <span role="alert" className="block text-red-700 dark:text-red-400">
@@ -115,7 +117,12 @@ export function PlaidBanksList({ banks, actions }: { banks: PlaidBankView[]; act
         ))}
         {banks.length === 0 && <li className="py-2 text-sm text-slate-500">No banks yet.</li>}
       </ul>
-      <button type="button" disabled={busy} onClick={() => run(actions.connect)} className="mt-2 rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => run(actions.connect)}
+        className="mt-2 rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900"
+      >
         {busy ? "Working…" : "Connect a bank"}
       </button>
       {error && (

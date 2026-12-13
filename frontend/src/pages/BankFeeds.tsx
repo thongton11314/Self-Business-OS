@@ -57,7 +57,8 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
   return (
     <section aria-label="Bank feeds">
       <p className="text-sm text-slate-500">
-        A linked account brings its bank lines into the inbox by itself, 3 times a day, starting with the last 30 days. The owner connects SimpleFIN or Plaid on the Integrations page first; a new connection starts reading after its 24-hour wait.
+        A linked account brings its bank lines into the inbox by itself, 3 times a day, starting with the last 30 days. The owner connects SimpleFIN or Plaid on the Integrations page first; a new
+        connection starts reading after its 24-hour wait.
       </p>
       <p className="mt-2 text-sm">
         {p.view.last_read_ns !== undefined ? `Last read ${when(p.view.last_read_ns)}.` : "Not read yet."}

@@ -22,7 +22,10 @@ function show(view: BankFeedsView, canOperate = true) {
 }
 
 test("an accountant links a SimpleFIN or Plaid account to a bank account", async () => {
-  const a = show({ feeds: [{ bank_account_id: 1n, provider: "simplefin", provider_account_id: "ACT-1", provider_name: "Business checking", lines_added: 2n }], notes: ["Sample Bank needs you to sign in again"] });
+  const a = show({
+    feeds: [{ bank_account_id: 1n, provider: "simplefin", provider_account_id: "ACT-1", provider_name: "Business checking", lines_added: 2n }],
+    notes: ["Sample Bank needs you to sign in again"],
+  });
   expect(screen.getByText(/SimpleFIN: Business checking · 2 lines so far/)).toBeInTheDocument();
   expect(screen.getByText("Sample Bank needs you to sign in again")).toBeInTheDocument();
   expect(screen.getByText("Not read yet.")).toBeInTheDocument();

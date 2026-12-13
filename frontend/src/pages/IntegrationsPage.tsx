@@ -4,13 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import {
-  IntegrationStatus,
-  RoleKey,
-  type ConnectIntegration,
-  type IntegrationCard,
-  type IntegrationsView,
-} from "../bindings/organization/organization";
+import { IntegrationStatus, RoleKey, type ConnectIntegration, type IntegrationCard, type IntegrationsView } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
 import { AskSettingsCard } from "../assistant/AskSettings";
 import { PlaidBanks } from "./PlaidBanks";
@@ -150,21 +144,11 @@ export function IntegrationsPage() {
   );
 }
 
-export function IntegrationsScreen({
-  view,
-  isOwner,
-  actions,
-}: {
-  view: IntegrationsView;
-  isOwner: boolean;
-  actions: Actions;
-}) {
+export function IntegrationsScreen({ view, isOwner, actions }: { view: IntegrationsView; isOwner: boolean; actions: Actions }) {
   return (
     <section className="max-w-2xl">
       <h1 className="text-2xl font-semibold">Integrations</h1>
-      <p className="mt-1 text-slate-600 dark:text-slate-400">
-        Keys are entered once and never shown again. Every change emails the owner.
-      </p>
+      <p className="mt-1 text-slate-600 dark:text-slate-400">Keys are entered once and never shown again. Every change emails the owner.</p>
       <AlertAddress view={view} isOwner={isOwner} actions={actions} />
       <ul className="mt-6 space-y-4">
         {view.cards.map((c) => (
@@ -216,9 +200,7 @@ function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOw
           </button>
         </form>
       ) : (
-        <p className="mt-1 text-sm">
-          {view.owner_alert_address ? `Sent to ${view.owner_alert_address}` : "The owner hasn't set an alert address yet."}
-        </p>
+        <p className="mt-1 text-sm">{view.owner_alert_address ? `Sent to ${view.owner_alert_address}` : "The owner hasn't set an alert address yet."}</p>
       )}
       <p className="mt-2 text-xs text-slate-500">Settings changes, new admins and new connections are emailed here right away.</p>
       {error && (
