@@ -31,6 +31,9 @@ pub enum Access {
     /// no sign-in) or someone downloading through a share link (#80, signed in).
     /// The 256-bit code is the credential.
     LinkHolder,
+    /// Anyone, signed in or not, opening a client's invoice link: an update, so
+    /// each view is recorded (#212). The 256-bit code is the credential.
+    InvoiceLink,
     /// Only this organization's files canister (inter-canister calls; #79).
     FilesCanister,
     /// Like `Guarded`, but the cost filter also lets through someone whose access
@@ -203,6 +206,9 @@ pub const METHODS: &[(&str, Access)] = &[
     ("send_invoice_reminder", Access::Guarded),
     ("invoice_aging", Access::Guarded),
     ("view_shared_invoice", Access::LinkHolder),
+    ("open_shared_invoice", Access::InvoiceLink),
+    ("replace_invoice_link", Access::Guarded),
+    ("revoke_invoice_link", Access::Guarded),
     ("attach_file", Access::Guarded),
     ("detach_file", Access::Guarded),
     ("list_attachments", Access::Guarded),
@@ -465,6 +471,18 @@ pub fn link_holder<R>(method: &str, f: impl FnOnce(&Connection) -> CoreResult<R>
     db::with_conn(|c| f(c).map_err(Into::into))
 }
 
+/// Opening a client's invoice link (#212): anyone, signed in or not, one
+/// transaction, so the view is recorded with the read.
+pub fn invoice_link<R>(
+    method: &str,
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::InvoiceLink), "{method}");
+    let ctx = ctx();
+    refuse_if_frozen(method)?;
+    db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
+}
+
 /// A change for whoever holds a private link, signed in (any Internet Identity,
 /// no grant needed): one transaction. Used for share-link downloads (#80).
 pub fn link_holder_update<R>(
@@ -594,6 +612,8 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         Some(Access::Public) => true,
         // Link holders sign in for downloads (#80); queries never get here.
         Some(Access::LinkHolder) => caller != access::ANONYMOUS,
+        // The client has no account; the core reads a wrong code like a missing one.
+        Some(Access::InvoiceLink) => true,
         Some(Access::Controller) => caller_is_controller,
         // Only while there is an invite to redeem.
         // Owner invite: only while one can be redeemed. Staff invites: once any
