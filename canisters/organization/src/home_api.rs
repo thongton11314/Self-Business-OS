@@ -17,6 +17,13 @@ pub const LOYALTY_STEP_UNTIL: u64 = 15_000_000_000;
 pub fn arm() {
     #[cfg(target_arch = "wasm32")]
     ic_cdk_timers::set_timer_interval(METRICS_INTERVAL, || async {
+        // One cycles balance a day for hosting health (#73), frozen or not.
+        let _ = crate::db::with_conn(|c| {
+            bos_core::ops::sample(c, crate::now_ns(), ic_cdk::api::canister_cycle_balance())
+        });
+        if crate::frozen() {
+            return;
+        }
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::home::refresh_metrics(tx, crate::now_ns()))
         });

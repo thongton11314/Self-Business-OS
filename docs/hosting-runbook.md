@@ -187,7 +187,18 @@ scripts/smoke-test.sh production --identity owner
 icp canister top-up <canister> --amount 1t -e production --identity owner
 ```
 
-The admin portal will show cycles, burn, days left, and alerts at 90 and 30 days once that feature is built.
+Admin, Operations shows the organization canister's cycles, burn per day (from one sample a day, ignoring top-ups), days left, database, stable memory and heap, with alerts at 90 and 30 days (#73). The files and directory canisters are still checked with the commands above.
+
+### Freeze the app (incident response, step 1)
+
+The owner freezes from Admin, Operations: every change is refused with a read-only message, reads keep working, and timer jobs (emails, Square reads, reminders, the digest) pause until the freeze is lifted. If the owner's sign-in may be the problem, a controller can do the same:
+
+```bash
+icp canister call organization freeze_by_controller '(true, opt "incident")' -e production --identity owner
+icp canister call organization freeze_by_controller '(false, null)' -e production --identity owner
+```
+
+Both are audited (`ops.freeze`, `ops.unfreeze`).
 
 ### Staging budget
 

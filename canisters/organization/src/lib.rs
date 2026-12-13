@@ -28,6 +28,7 @@ pub mod loyalty_api;
 pub mod mailer;
 pub mod map_api;
 pub mod money_in;
+pub mod ops_api;
 pub mod outcall;
 pub mod people_api;
 pub mod pos_sync;
@@ -57,6 +58,7 @@ use insights_api::*;
 use invoices_api::*;
 use loyalty_api::*;
 use map_api::*;
+use ops_api::*;
 use people_api::*;
 use report_versions_api::*;
 use search_api::*;
@@ -108,6 +110,12 @@ pub fn health_report() -> Health {
 }
 
 /// Current time in nanoseconds (0 in native unit tests).
+/// The owner froze changes (#73): timer jobs pause until it is lifted.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub(crate) fn frozen() -> bool {
+    db::with_conn(|c| bos_core::ops::is_frozen(c))
+}
+
 pub(crate) fn now_ns() -> u64 {
     #[cfg(target_arch = "wasm32")]
     {
@@ -234,12 +242,16 @@ async fn random_code() -> ApiResult<[u8; bos_core::invite::CODE_BYTES]> {
 #[ic_cdk::query]
 fn whoami() -> ApiResult<Me> {
     guard::signed_in("whoami", |c, ctx| {
+        let freeze = bos_core::ops::freeze_state(c)?;
         Ok(Me {
             principal: Principal::from_text(&ctx.actor).unwrap_or(Principal::anonymous()),
             grants: access::active_grants(c, &ctx.actor, ctx.now_ns)?
                 .into_iter()
                 .map(Into::into)
                 .collect(),
+            session_hours: bos_core::ops::my_session_hours(c, &ctx.actor, ctx.now_ns)?,
+            frozen: freeze.frozen,
+            frozen_reason: freeze.reason,
         })
     })
 }
@@ -1149,6 +1161,82 @@ fn add_comment(record: String, body: String, mentions: Vec<u64>) -> ApiResult<Co
             comment: comment.into(),
             told,
         })
+    })
+}
+
+/// Turns the read-only freeze on or off (the owner only). While frozen every
+/// change is refused and reads keep working.
+#[ic_cdk::update]
+fn set_freeze(on: bool, reason: Option<String>) -> ApiResult<FreezeView> {
+    let r = guard::update("set_freeze", None, |c, ctx| {
+        bos_core::ops::set_freeze(c, ctx, on, reason.as_deref()).map(Into::into)
+    });
+    if matches!(r, Ok(FreezeView { frozen: false, .. })) {
+        mailer::kick();
+        pos_sync::kick();
+    }
+    r
+}
+
+/// The same switch with the controller key (incident response, step 1).
+#[ic_cdk::update]
+fn freeze_by_controller(on: bool, reason: Option<String>) -> ApiResult<FreezeView> {
+    let r = guard::controller("freeze_by_controller", |c, ctx| {
+        bos_core::ops::set_freeze_by_controller(c, ctx, on, reason.as_deref()).map(Into::into)
+    });
+    if matches!(r, Ok(FreezeView { frozen: false, .. })) {
+        mailer::kick();
+        pos_sync::kick();
+    }
+    r
+}
+
+/// How long each kind of record is kept (admins and the owner).
+#[ic_cdk::query]
+fn retention() -> ApiResult<Vec<RetentionView>> {
+    guard::query("retention", |c, ctx| {
+        Ok(bos_core::ops::retention(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Sets how many years a kind of record is kept, at or above its floor.
+#[ic_cdk::update]
+fn set_retention(record_type: RecordTypeKey, years: u32) -> ApiResult<()> {
+    guard::update("set_retention", None, |c, ctx| {
+        bos_core::ops::set_retention(c, ctx, record_type.into(), years)
+    })
+}
+
+/// Session length for every role (admins and the owner).
+#[ic_cdk::query]
+fn session_lengths() -> ApiResult<Vec<SessionLengthView>> {
+    guard::query("session_lengths", |c, ctx| {
+        Ok(bos_core::ops::sessions(c, ctx)?
+            .into_iter()
+            .map(|(r, hours)| SessionLengthView {
+                role: r.into(),
+                hours,
+            })
+            .collect())
+    })
+}
+
+/// Sets a role's session length, 1 to 24 hours.
+#[ic_cdk::update]
+fn set_session_length(role: RoleKey, hours: u32) -> ApiResult<()> {
+    guard::update("set_session_length", None, |c, ctx| {
+        bos_core::ops::set_session(c, ctx, role.into(), hours)
+    })
+}
+
+/// Cycles, burn, days left and storage (admins and the owner).
+#[ic_cdk::query]
+fn hosting_health() -> ApiResult<HostingView> {
+    guard::query("hosting_health", |c, ctx| {
+        bos_core::ops::hosting(c, ctx, ops_api::measure(c)).map(Into::into)
     })
 }
 
@@ -2920,6 +3008,34 @@ mod tests {
             guard::METHODS.len(),
             "every listed method was checked"
         );
+    }
+
+    /// While frozen every update is refused with the read-only message, the
+    /// listed reads and the switch keep working, and queries are untouched (#73).
+    #[test]
+    fn freeze_refuses_changes_but_not_reads() {
+        init();
+        db::with_conn(|c| {
+            c.execute(
+                "INSERT INTO ops_freeze (id, frozen, by_principal, at_ns) VALUES (1, 1, 'test', 0)
+                 ON CONFLICT (id) DO UPDATE SET frozen = 1",
+                [],
+            )
+            .unwrap()
+        });
+        let e = guard::refuse_if_frozen("create_bill").unwrap_err();
+        assert!(
+            matches!(e, ApiError::Invalid(ref m) if m.contains("read-only")),
+            "{e:?}"
+        );
+        assert!(guard::refuse_if_frozen("home").is_ok());
+        assert!(guard::refuse_if_frozen("set_freeze").is_ok());
+        // Every listed method exists and is an update or a controller switch.
+        for m in guard::RUNS_WHILE_FROZEN {
+            assert!(guard::access_of(m).is_some(), "{m} is not a method");
+        }
+        db::with_conn(|c| c.execute("UPDATE ops_freeze SET frozen = 0", []).unwrap());
+        assert!(guard::refuse_if_frozen("create_bill").is_ok());
     }
 
     #[test]
