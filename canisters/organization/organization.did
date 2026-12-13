@@ -856,6 +856,8 @@ type Health = record {
   canister : text;
   // Outcall measurements (staging only, #41 spike); absent elsewhere.
   probe : opt vec OutcallSample;
+  // Wasm heap in use, in bytes (#40); absent outside a canister.
+  heap_bytes : opt nat64;
 };
 type HealthKey = variant { Red; Green; Amber };
 // An approved hire: the invite's code and link are shown this once.

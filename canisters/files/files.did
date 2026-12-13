@@ -12,7 +12,12 @@ type DownloadStart = record {
   open_until_ns : nat64;
   file_id : nat64;
 };
-type Health = record { version : text; canister : text };
+type Health = record {
+  version : text;
+  canister : text;
+  // Wasm heap in use, in bytes (#40); absent outside a canister.
+  heap_bytes : opt nat64;
+};
 type Result = variant { Ok : UploadStart; Err : ApiError };
 type Result_1 = variant { Ok; Err : ApiError };
 type Result_2 = variant { Ok : blob; Err : ApiError };

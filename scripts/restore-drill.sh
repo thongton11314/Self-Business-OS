@@ -68,7 +68,10 @@ want="$(cat "$DIR/health/$CAN.txt" 2>/dev/null || true)"
   echo "Drill canister:            $got"
 } >"$report"
 grep -q "canister = \"$CAN\"" <<<"$got" || keep "health() names a different canister"
-[[ -z "$want" || "$got" == "$want" ]] || keep "health() differs from production at backup time"
+# The heap size (#40) moves with every call, so it is left out of the match.
+sans_heap() { tr '\n' ' ' | sed -E 's/heap_bytes = opt \(?[0-9_]+( : nat64)?\)?;? *//g; s/  +/ /g'; }
+[[ -z "$want" || "$(sans_heap <<<"$got")" == "$(sans_heap <<<"$want")" ]] ||
+  keep "health() differs from production at backup time"
 
 icpn canister stop "$drill"
 icpn canister delete "$drill"
