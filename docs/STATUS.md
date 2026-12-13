@@ -56,6 +56,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-12 | Statements: P&L (accrual or cash basis), balance sheet and cash flow by location, company or the whole organization, from running balances, with drill-down to ledger lines; location managers see only their location; Reports screen | #97; [reports-notes.md](design/reports-notes.md) |
 | 2026-12-12 | Business-client invoices: clients with billing method, terms and delivery; drafts, send with the next number and a books entry; private link the client opens without an account (only its hash kept); partial payments; credits over $500 go to the owner; aging and overdue reminders; print or save as PDF. Hourly invoices from approved, unbilled time, marked billed so it can't be invoiced twice | #86; [invoices-notes.md](design/invoices-notes.md) |
 | 2026-12-13 | CI minutes cut without weakening checks: build image cached, docs-only changes skip Rust, Benchmarks and Reproducible build, board and triage bots skip no-op events; usage measured. Owner removed automatic Copilot review and the Codespaces prebuild | #139, [0023](decisions/0023-no-automatic-copilot-review.md); [testing.md](testing.md#ci-minutes) |
+| 2026-12-13 | Design doc states the performance rules (verified amounts by update call, balance and rollup keys, daily metrics, keyset paging, replies under 2 MiB, bounded page cache) and that session length is enforced in the browser; snapshot refreshed to revision 136 | #45, this PR |
 
 ## In progress
 
