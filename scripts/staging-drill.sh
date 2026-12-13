@@ -23,13 +23,13 @@ source scripts/config.sh
 export BOS_ENV=staging
 DIR="${1:?folder with the SHA256SUMS and Wasm that staging runs}"
 ID="${2:-ci-deployer}"
+own_home=""
 export BOS_STATE_DIR="${BOS_STATE_DIR:-$(mktemp -d)}"
 # In CI the staging deploy key comes in as a secret; import it into a throwaway
 # icp home, as scripts/staging-add-controller.sh does. It controls staging only.
 if [[ -n "${ICP_STAGING_DEPLOYER_PEM:-}" ]]; then
   export ICP_HOME
-  ICP_HOME="$(mktemp -d)"
-  trap 'rm -rf "$ICP_HOME"' EXIT
+  ICP_HOME="$(mktemp -d)"; own_home=1
   (umask 077; printf "%s\n" "$ICP_STAGING_DEPLOYER_PEM" >"$ICP_HOME/deployer.pem")
   unset ICP_STAGING_DEPLOYER_PEM
   icp identity import "$ID" --from-pem "$ICP_HOME/deployer.pem" --storage plaintext >/dev/null
@@ -44,6 +44,48 @@ SUMS="$DIR/SHA256SUMS"
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 step() { echo "==> $*"; echo "- $*" >>"$summary"; }
 log_init
+cleanup() {
+  for c in "${BACKEND_CANISTERS[@]}"; do icpe canister start "$c" >/dev/null 2>&1 || true; done
+  freeze false >/dev/null 2>&1 || true
+  # The upgrade reinstalled the same Wasm, so the snapshots aren't needed to
+  # recover: delete this run's, so storage doesn't keep costing cycles.
+  local c id
+  for c in "${BACKEND_CANISTERS[@]}"; do
+    id="$(log_id "$TAG" "$c" 2>/dev/null)" || continue
+    [[ -n "$id" ]] || continue
+    if icpe canister snapshot delete "$c" "$id" >/dev/null 2>&1; then
+      echo "  $c: deleted drill snapshot $id" >&2
+    else
+      echo "  $c: could not delete drill snapshot $id; run the drill with delete_leftover_snapshots" >&2
+    fi
+  done
+}
+# On any failure (a failed command or die) between the freeze and the
+# rollback: restart, unfreeze and delete this run's snapshots. A failed
+# rollback keeps them, in case they're needed.
+phase=""
+on_exit() {
+  local status=$?
+  if [[ $status -ne 0 && "$phase" == drill ]]; then
+    echo "Drill failed; starting the backends, lifting the freeze and deleting its snapshots." >&2
+    cleanup
+  fi
+  [[ -z "$own_home" ]] || rm -rf "$ICP_HOME"
+}
+trap on_exit EXIT
+
+# DELETE_LEFTOVER_SNAPSHOTS=1: first delete every snapshot of the staging
+# backends. Only drills take snapshots on staging, so these are left over from
+# a drill that stopped before it could clean up.
+if [[ -n "${DELETE_LEFTOVER_SNAPSHOTS:-}" ]]; then
+  step "Delete leftover staging snapshots"
+  for c in "${BACKEND_CANISTERS[@]}"; do
+    for id in $(snapshot_list "$c" | cut -f1); do
+      icpe canister snapshot delete "$c" "$id"
+      echo "  $c: deleted $id"
+    done
+  done
+fi
 
 step "Staging runs the expected modules"
 for c in "${BACKEND_CANISTERS[@]}"; do
@@ -51,13 +93,9 @@ for c in "${BACKEND_CANISTERS[@]}"; do
 done
 
 step "Freeze, stop and snapshot the backends"
+phase=drill
 freeze true "staging drill"
 for c in "${BACKEND_CANISTERS[@]}"; do icpe canister stop "$c"; done
-cleanup() {
-  for c in "${BACKEND_CANISTERS[@]}"; do icpe canister start "$c" >/dev/null 2>&1 || true; done
-  freeze false >/dev/null 2>&1 || true
-}
-trap 'echo "Drill failed; starting the backends and lifting the freeze." >&2; cleanup' ERR
 for c in "${BACKEND_CANISTERS[@]}"; do
   (( $(snapshot_count "$c") < ICP_SNAPSHOT_LIMIT )) || die "$c has no free snapshot slot"
   id="$(icpe canister snapshot create "$c" --quiet | tail -n1 | tr -d '[:space:]')"
@@ -76,8 +114,9 @@ scripts/smoke-test.sh staging --identity "$ID"
 freeze false
 
 step "Roll back to the drill snapshots (scripts/rollback-production.sh)"
+phase=rollback
 BOS_ROLLBACK_CONFIRMED=1 scripts/rollback-production.sh "$TAG" "$ID"
-trap - ERR
+phase=finished
 
 step "Delete the drill snapshots"
 for c in "${BACKEND_CANISTERS[@]}"; do
