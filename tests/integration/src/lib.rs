@@ -18,7 +18,7 @@
 use std::path::{Path, PathBuf};
 
 use candid::{decode_one, encode_args, CandidType, Principal};
-use pocket_ic::{PocketIc, PocketIcBuilder};
+use pocket_ic::{CanisterSettings, EnvironmentVariable, PocketIc, PocketIcBuilder};
 use serde::Deserialize;
 
 /// Backend canisters, as in `scripts/config.sh` BACKEND_CANISTERS.
@@ -78,6 +78,20 @@ pub fn committed_did(name: &str) -> PathBuf {
 /// and a test thread starting at the same moment would find a half-written file.
 static START: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// The app's frontend canister in tests. icp-cli tells each canister this id
+/// (`PUBLIC_CANISTER_ID:frontend`); email links must start with its address (#193).
+pub const TEST_FRONTEND: &str = "7exqs-eyaaa-aaaay-aafrq-cai";
+/// The app address email links use in tests.
+pub const TEST_APP_ORIGIN: &str = "https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io";
+
+/// The environment variable that names the frontend canister, as icp-cli sets it.
+pub fn frontend_env() -> EnvironmentVariable {
+    EnvironmentVariable {
+        name: "PUBLIC_CANISTER_ID:frontend".into(),
+        value: TEST_FRONTEND.into(),
+    }
+}
+
 /// A fresh local replica with one application subnet.
 pub fn new_pic() -> PocketIc {
     let _one_at_a_time = START.lock().unwrap_or_else(|e| e.into_inner());
@@ -86,7 +100,11 @@ pub fn new_pic() -> PocketIc {
 
 /// Creates a canister controlled by `controller` and installs `wasm` into it.
 pub fn install(pic: &PocketIc, controller: Principal, wasm: Vec<u8>) -> Principal {
-    let id = pic.create_canister_with_settings(Some(controller), None);
+    let settings = CanisterSettings {
+        environment_variables: Some(vec![frontend_env()]),
+        ..CanisterSettings::default()
+    };
+    let id = pic.create_canister_with_settings(Some(controller), Some(settings));
     pic.add_cycles(id, TEST_CYCLES);
     pic.install_canister(id, wasm, encode_args(()).unwrap(), Some(controller));
     id

@@ -8,16 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import {
-  RoleKey,
-  TagRuleScope,
-  type ClockOutRequest,
-  type MyTimeView,
-  type NodeView,
-  type TagRuleView,
-  type TimeEntryView,
-  type TimeTag,
-} from "../bindings/organization/organization";
+import { RoleKey, TagRuleScope, type ClockOutRequest, type MyTimeView, type NodeView, type TagRuleView, type TimeEntryView, type TimeTag } from "../bindings/organization/organization";
 import { useMe, useNodes } from "../shell/data";
 import { dollars, parseDollars } from "./AdminPage";
 import { ApproveScreen, mondayOf, MyWeekScreen } from "./TimesheetScreens";
@@ -52,7 +43,13 @@ const placeOf = (nodes: readonly NodeView[], id: bigint) => nodes.find((n) => n.
 // ---------------------------------------------------------------- offline queue
 
 const QUEUE = "bos.time.queue";
-export type Queued = { kind: "in"; jobId: string; atMs: number } | { kind: "out"; req: Omit<ClockOutRequest, "device_time_ns" | "cash_tips_cents"> & { tips: string }; atMs: number };
+/** `who` is the principal that clocked, so on a shared device the next person never sends someone else's punches (#202). */
+export type Queued = ({ kind: "in"; jobId: string; atMs: number } | { kind: "out"; req: Omit<ClockOutRequest, "device_time_ns" | "cash_tips_cents"> & { tips: string }; atMs: number }) & {
+  who?: string;
+};
+
+/** The queued punches of `who`, oldest first. */
+export const queueOf = (q: readonly Queued[], who: string | undefined) => q.filter((i) => who !== undefined && i.who === who);
 
 export function loadQueue(): Queued[] {
   try {
@@ -100,16 +97,18 @@ export function TimePage() {
   });
   // An update call, so the hours on the approval cards come back certified.
   const toApprove = useQuery({ queryKey: ["timesheets_to_approve", principal], enabled: !!api && approves, queryFn: async () => ok(await api!.timesheets_to_approve()) });
-  const refresh = () =>
-    qc.invalidateQueries({ predicate: (q) => ["my_time", "clocked_in", "time_tag_rules", "my_timesheet_week", "timesheets_to_approve"].includes(q.queryKey[0] as string) });
+  const refresh = () => qc.invalidateQueries({ predicate: (q) => ["my_time", "clocked_in", "time_tag_rules", "my_timesheet_week", "timesheets_to_approve"].includes(q.queryKey[0] as string) });
   const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
-  const [queued, setQueued] = useState(loadQueue().length);
+  const [queued, setQueued] = useState(queueOf(loadQueue(), principal).length);
 
   // Send anything kept while offline, oldest first, with the phone's times.
   useEffect(() => {
     if (!api) return;
     const flush = async () => {
-      const q = loadQueue();
+      // Only this person's punches; someone else's stay for when they sign in again.
+      const all = loadQueue();
+      const q = queueOf(all, principal);
+      const others = all.filter((i) => !q.includes(i) && i.who !== undefined);
       while (q.length > 0) {
         const item = q[0];
         try {
@@ -120,8 +119,9 @@ export function TimePage() {
           // Refused (say, too old): drop it so the queue doesn't stick; the manager fixes it.
         }
         q.shift();
-        saveQueue(q);
+        saveQueue([...others, ...q]);
       }
+      saveQueue([...others, ...q]);
       setQueued(q.length);
       void refresh();
     };
@@ -129,12 +129,12 @@ export function TimePage() {
     window.addEventListener("online", flush);
     return () => window.removeEventListener("online", flush);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api]);
+  }, [api, principal]);
 
   const keep = (item: Queued) => {
-    const q = [...loadQueue(), item];
+    const q = [...loadQueue(), { ...item, who: principal }];
     saveQueue(q);
-    setQueued(q.length);
+    setQueued(queueOf(q, principal).length);
   };
   const actions: ClockActions = {
     clockIn: (jobId) =>
@@ -170,36 +170,15 @@ export function TimePage() {
       )}
       <MyClockScreen my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
       {week.data && (
-        <MyWeekScreen
-          week={week.data}
-          nodes={nodes.data ?? []}
-          weeksBack={weeksBack}
-          onWeek={setWeeksBack}
-          onSubmit={() => m.mutateAsync(async () => ok(await api!.submit_timesheet(weekStart)))}
-        />
+        <MyWeekScreen week={week.data} nodes={nodes.data ?? []} weeksBack={weeksBack} onWeek={setWeeksBack} onSubmit={() => m.mutateAsync(async () => ok(await api!.submit_timesheet(weekStart)))} />
       )}
       {approves && toApprove.data && (
-        <ApproveScreen
-          sheets={toApprove.data}
-          nodes={nodes.data ?? []}
-          onDecide={(id, approve, note) => m.mutateAsync(async () => ok(await api!.decide_timesheet(id, approve, note)))}
-        />
+        <ApproveScreen sheets={toApprove.data} nodes={nodes.data ?? []} onDecide={(id, approve, note) => m.mutateAsync(async () => ok(await api!.decide_timesheet(id, approve, note)))} />
       )}
       {sees && team.data && (
-        <TeamNowScreen
-          entries={team.data}
-          nodes={nodes.data ?? []}
-          nowMs={now}
-          onFix={(id, start, end, reason) => m.mutateAsync(async () => ok(await api!.fix_time_entry(id, start, end, reason)))}
-        />
+        <TeamNowScreen entries={team.data} nodes={nodes.data ?? []} nowMs={now} onFix={(id, start, end, reason) => m.mutateAsync(async () => ok(await api!.fix_time_entry(id, start, end, reason)))} />
       )}
-      {manages && rules.data && (
-        <TagRulesScreen
-          rules={rules.data}
-          nodes={nodes.data ?? []}
-          onSet={(rule, required) => m.mutateAsync(async () => ok(await api!.set_time_tag_rule(rule, required)))}
-        />
-      )}
+      {manages && rules.data && <TagRulesScreen rules={rules.data} nodes={nodes.data ?? []} onSet={(rule, required) => m.mutateAsync(async () => ok(await api!.set_time_tag_rule(rule, required)))} />}
     </section>
   );
 }
@@ -233,8 +212,7 @@ export function MyClockScreen({ my, nodes, actions, nowMs }: { my: MyTimeView; n
       {open ? (
         <div className="space-y-4 rounded-xl border border-teal-200 p-4 dark:border-teal-900">
           <p className="text-lg">
-            Clocked in at <strong>{nameOf(open.place_id)}</strong> since {clockText(open.started_at_ns, zoneOf(open.place_id))} ·{" "}
-            {hoursText(open.started_at_ns, undefined, nowMs)}
+            Clocked in at <strong>{nameOf(open.place_id)}</strong> since {clockText(open.started_at_ns, zoneOf(open.place_id))} · {hoursText(open.started_at_ns, undefined, nowMs)}
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-sm">

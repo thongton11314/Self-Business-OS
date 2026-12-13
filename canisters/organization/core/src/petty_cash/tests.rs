@@ -252,3 +252,59 @@ fn funds_lists_only_what_the_caller_may_see() {
     assert_eq!(funds(&s.conn, &at(STAFF), None).unwrap().len(), 0);
     assert!(funds(&s.conn, &at(STAFF), Some(s.location_1)).is_err());
 }
+
+#[test]
+fn a_count_far_off_waits_for_someone_elses_review() {
+    let s = sample();
+    let f = funded(&s);
+    // $200 expected, $0 counted: posts nothing until reviewed (#199).
+    let id = count(&s.conn, &at(ACCOUNTANT), f, 0).unwrap();
+    assert_eq!(balance(&s, "6950"), 0);
+    let d = fund(&s.conn, &at(ACCOUNTANT), f).unwrap();
+    assert_eq!(d.fund.balance_cents, 20_000);
+    assert_eq!(d.entries[0].pending_cents, Some(-20_000));
+    let owner_tasks: i64 = s
+        .conn
+        .query_row(
+            "SELECT count(*) FROM task WHERE assignee = ?1 AND record = ?2",
+            (OWNER, format!("petty_cash_entry:{id}")),
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(owner_tasks, 1);
+    // Not by whoever counted, nor by a manager; the owner accepts it.
+    assert!(review_count(&s.conn, &at(ACCOUNTANT), id).is_err());
+    assert!(review_count(&s.conn, &at(MANAGER), id).is_err());
+    review_count(&s.conn, &at(OWNER), id).unwrap();
+    assert_eq!(balance(&s, "6950"), 20_000);
+    assert_eq!(
+        fund(&s.conn, &at(ACCOUNTANT), f)
+            .unwrap()
+            .fund
+            .balance_cents,
+        0
+    );
+    assert!(review_count(&s.conn, &at(OWNER), id).is_err(), "once");
+}
+
+#[test]
+fn a_receipt_backs_one_expense_only() {
+    let s = sample();
+    let f = funded(&s);
+    let r = receipt(&s, MANAGER);
+    let with = |file| {
+        purchase(
+            &s.conn,
+            &at(MANAGER),
+            &PurchaseInput {
+                fund_id: f,
+                amount_cents: 1_000,
+                description: "Paper".into(),
+                account_id: account(&s, "6200"),
+                receipt_file_id: file,
+            },
+        )
+    };
+    with(r).unwrap();
+    assert!(matches!(with(r), Err(CoreError::Invalid(_))), "#199");
+}

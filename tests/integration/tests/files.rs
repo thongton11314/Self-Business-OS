@@ -45,6 +45,7 @@ fn setup() -> Org {
     let org = pic.create_canister_with_settings(Some(controller), None);
     let files = pic.create_canister_with_settings(Some(controller), None);
     let env = vec![
+        integration_tests::frontend_env(),
         EnvironmentVariable {
             name: "PUBLIC_CANISTER_ID:organization".into(),
             value: org.to_text(),
