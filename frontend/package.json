@@ -18,6 +18,7 @@
     "coverage": "npm run bindings && vitest run --coverage",
     "bundle-report": "node scripts/bundle-report.mjs --budget-kb 250",
     "e2e": "npm run bindings && playwright test",
+    "e2e:staging": "playwright test --config playwright.staging.config.ts",
     "check-no-e2e": "node scripts/check-no-e2e.mjs"
   },
   "dependencies": {
