@@ -2,17 +2,22 @@
 // approve"). A pay period's approved hours, overtime and cash tips per person
 // and place; what still waits; changes carried forward from earlier periods.
 // The owner approves the period, then exports it for the payroll provider
-// (#260). Pay rates, taxes and net pay stay with the provider. The canister
+// (#260) and imports the provider's register, which posts to the books (#261).
+// Pay rates and bank details stay with the provider. The canister
 // decides who may read or approve; this screen only hides what can't be used.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok } from "../api/organization";
+import { MAX_FILE_BYTES, readRows } from "../imports/bankfile";
+import type { Row } from "../imports/batch";
+import { applyRegisterMapping, guessRegisterMapping, MAX_REGISTER_ROWS, REGISTER_FIELDS, sha256Hex, type RegisterMapping } from "../imports/payrollregister";
 import { useAuth } from "../auth/auth";
 import {
   NodeKindKey,
   PayPeriodStatus,
   PayScheduleKind,
   PayWaitReason,
+  PayrollImportStatus,
   PayrollLayout,
   RoleKey,
   type NodeView,
@@ -20,8 +25,11 @@ import {
   type PaySchedule,
   type PayrollDashboardView,
   type PayrollExportPersonView,
+  type PayrollDifference,
   type PayrollFileView,
+  type PayrollImportView,
   type PayrollOverviewView,
+  type PayrollRegisterRow,
 } from "../bindings/organization/organization";
 import { useMe, useNodes } from "../shell/data";
 import { dollars } from "./AdminPage";
@@ -73,6 +81,10 @@ export type PayrollActions = {
   setProviderId: (person: bigint, id: string) => Promise<unknown>;
   exportFile: (start: string, layout: PayrollLayout) => Promise<PayrollFileView>;
   submitted: (start: string) => Promise<unknown>;
+  /** The period's latest register import (#261), if any. */
+  registerImport: (start: string) => Promise<PayrollImportView | null>;
+  importRegister: (start: string, fileName: string, sha256: string, rows: PayrollRegisterRow[]) => Promise<PayrollImportView>;
+  postRegister: (start: string, payDate: string) => Promise<bigint>;
   /** Saves the file in the browser (a test passes a spy). */
   save?: (f: PayrollFileView) => void;
 };
@@ -166,6 +178,194 @@ export function PeriodExport({ dash, actions }: { dash: PayrollDashboardView; ac
       </div>
       {people.data && missing && <p className="text-sm text-slate-500">Add each person&apos;s employee ID from your provider first.</p>}
       <p className="text-xs text-slate-500">The file has names, provider IDs, hours and tips only. No bank details, tax IDs or pay rates. Each download is logged.</p>
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function differenceText(d: PayrollDifference): string {
+  switch (d.__kind__) {
+    case "NotInRegister":
+      return `${d.NotInRegister.person_name} was approved for this period but isn't in the register.`;
+    case "NoApprovedTime":
+      return `${d.NoApprovedTime.person_name} is paid with no approved time this period (a salary or bonus), booked to their job's location.`;
+    case "Hours":
+      return `${d.Hours.person_name}: the register has ${hours(d.Hours.register_minutes)}, approved ${hours(d.Hours.approved_minutes)}.`;
+    case "CashTips":
+      return `${d.CashTips.person_name}: cash tips ${money(d.CashTips.register_cents)} in the register, ${money(d.CashTips.approved_cents)} entered at clock-out.`;
+  }
+}
+
+/** Step 3 of the payroll period: import the provider's register and post it (#261). */
+export function PeriodImport({ dash, canApprove, actions, today }: { dash: PayrollDashboardView; canApprove: boolean; actions: PayrollActions; today?: string }) {
+  const qc = useQueryClient();
+  const key = ["payroll-register", dash.company_id.toString(), dash.start];
+  const current = useQuery({ queryKey: key, queryFn: () => actions.registerImport(dash.start) });
+  const [file, setFile] = useState<{ name: string; sha: string; rows: Row[] }>();
+  const [m, setM] = useState<RegisterMapping>();
+  const [payDate, setPayDate] = useState(() => today ?? new Date().toISOString().slice(0, 10));
+  const [error, setError] = useState<string>();
+  const mapped = file && m ? applyRegisterMapping(file.rows, m) : undefined;
+  const missing = m ? REGISTER_FIELDS.filter(([k, , req]) => req && !m[k]).map(([, label]) => label) : [];
+  const pick = async (f: File | undefined) => {
+    setError(undefined);
+    if (!f) return;
+    if (f.size > MAX_FILE_BYTES) return setError("Files over 20 MB are refused.");
+    try {
+      const buf = await f.arrayBuffer();
+      const { rows } = await readRows(f.name, buf);
+      if (rows.length > MAX_REGISTER_ROWS + 50) return setError(`A register has at most ${MAX_REGISTER_ROWS} rows.`);
+      setFile({ name: f.name, sha: await sha256Hex(buf), rows });
+      setM(guessRegisterMapping(rows.length ? Object.keys(rows[0]) : []));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const send = useMutation({
+    mutationFn: () => actions.importRegister(dash.start, file!.name, file!.sha, mapped!.rows),
+    onSuccess: async () => {
+      setFile(undefined);
+      setError(undefined);
+      await qc.invalidateQueries({ queryKey: key });
+    },
+    onError: (e) => setError(e.message),
+  });
+  const post = useMutation({
+    mutationFn: () => actions.postRegister(dash.start, payDate),
+    onSuccess: async () => {
+      setError(undefined);
+      await qc.invalidateQueries({ queryKey: key });
+    },
+    onError: (e) => setError(e.message),
+  });
+  const v = current.data;
+  return (
+    <section aria-label="Import the payroll register" className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+      <h3 className="font-semibold">Import the payroll register</h3>
+      <p className="text-sm text-slate-500">
+        After your provider runs payroll, download its payroll register (Gusto: Reports, Payroll journal, grouped by employee, CSV) and import it here. It is checked against this period, then posted
+        to the books per location.
+      </p>
+      {canApprove && (
+        <label className="block text-sm">
+          Register file (CSV or Excel) <input type="file" accept=".csv,.xlsx" onChange={(e) => pick(e.target.files?.[0])} />
+        </label>
+      )}
+      {file && m && (
+        <div className="space-y-2 text-sm">
+          <p className="text-slate-500">{file.name}: match the columns. Required: employee ID, gross pay, employee taxes, employer taxes and net pay.</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {REGISTER_FIELDS.map(([k, label, req]) => (
+              <label key={k} className="flex flex-col">
+                <span>
+                  {label}
+                  {req ? "" : " (if any)"}
+                </span>
+                <select className={input} value={m[k] ?? ""} onChange={(e) => setM({ ...m, [k]: e.target.value || (req ? "" : undefined) })}>
+                  <option value="">{req ? "Pick a column" : "None"}</option>
+                  {Object.keys(file.rows[0] ?? {}).map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+          {mapped && (
+            <p>
+              {mapped.rows.length} people{mapped.skipped ? `, ${mapped.skipped} totals or blank rows skipped` : ""}
+              {mapped.bad.length > 0 && `, ${mapped.bad.length} rows can't be read`}.
+            </p>
+          )}
+          {mapped && mapped.bad.length > 0 && (
+            <ul className="list-disc pl-5 text-red-700">
+              {mapped.bad.slice(0, 5).map((b) => (
+                <li key={b.line}>
+                  Line {b.line}: {b.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+          <button type="button" className={primary} disabled={missing.length > 0 || !mapped || mapped.bad.length > 0 || mapped.rows.length === 0 || send.isPending} onClick={() => send.mutate()}>
+            Check register
+          </button>
+        </div>
+      )}
+      {v && (
+        <div className="space-y-2 text-sm">
+          <p>
+            {v.file_name}: {v.status === PayrollImportStatus.Posted ? `posted to the books on ${shortDate(v.pay_date ?? "")}` : "checked, not posted yet"}
+            {v.corrects_import_id !== undefined ? " (a corrected register)" : ""}.
+          </p>
+          {v.differences.length > 0 ? (
+            <div>
+              <p className="font-medium">Differences from the approved period</p>
+              <ul className="list-disc pl-5">
+                {v.differences.map((d, i) => (
+                  <li key={i}>{differenceText(d)}</li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-teal-700">Everyone matches the approved period.</p>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800">
+                  <th className="py-1 pr-2">Person</th>
+                  <th className="py-1 pr-2">Hours</th>
+                  <th className="py-1 pr-2">Gross</th>
+                  <th className="py-1 pr-2">Taxes and deductions</th>
+                  <th className="py-1 pr-2">Net</th>
+                  <th className="py-1 pr-2">In cash</th>
+                </tr>
+              </thead>
+              <tbody>
+                {v.people.map((p) => (
+                  <tr key={p.person_id.toString()} className="border-b border-slate-100 dark:border-slate-900">
+                    <td className="py-1 pr-2">{p.person_name}</td>
+                    <td className="py-1 pr-2">{hours(BigInt(p.approved_minutes))}</td>
+                    <td className="py-1 pr-2">{money(p.gross_cents)}</td>
+                    <td className="py-1 pr-2">{money(p.employee_taxes_cents + p.deductions_cents)}</td>
+                    <td className="py-1 pr-2">{money(p.net_cents)}</td>
+                    <td className="py-1 pr-2">{p.cash_pay_cents > 0n ? money(p.cash_pay_cents) : "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-medium">
+                  <td className="py-1 pr-2">Total</td>
+                  <td />
+                  <td className="py-1 pr-2">{money(v.totals.gross_cents)}</td>
+                  <td className="py-1 pr-2">{money(v.totals.employee_taxes_cents + v.totals.deductions_cents)}</td>
+                  <td className="py-1 pr-2">{money(v.totals.net_cents)}</td>
+                  <td className="py-1 pr-2">{v.totals.cash_pay_cents > 0n ? money(v.totals.cash_pay_cents) : "-"}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p className="text-slate-500">Employer taxes: {money(v.totals.employer_taxes_cents)}.</p>
+          {canApprove && v.status === PayrollImportStatus.Draft && (
+            <div className="flex flex-wrap items-end gap-2">
+              <label>
+                Pay date <input type="date" className={input} value={payDate} onChange={(e) => setPayDate(e.target.value)} />
+              </label>
+              <button type="button" className={primary} disabled={!payDate || post.isPending} onClick={() => post.mutate()}>
+                {v.replaces_posted_import_id !== undefined ? "Replace the posted payroll" : "Post to the books"}
+              </button>
+            </div>
+          )}
+          {v.replaces_posted_import_id !== undefined && v.status === PayrollImportStatus.Draft && (
+            <p className="text-slate-500">Posting reverses the journal of the register posted before and posts this one.</p>
+          )}
+        </div>
+      )}
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}
@@ -363,6 +563,8 @@ export function PayrollScreen(p: {
   dashError?: string;
   canApprove: boolean;
   actions: PayrollActions;
+  /** Today as YYYY-MM-DD, for the pay date (tests pass one). */
+  today?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const o = p.overview;
@@ -422,6 +624,7 @@ export function PayrollScreen(p: {
           </h3>
           <PeriodReview key={p.dash.start} dash={p.dash} canApprove={p.canApprove} onApprove={(l) => p.actions.approve(p.dash!.start, l)} />
           {p.dash.status !== undefined && p.canApprove && <PeriodExport key={`x-${p.dash.start}`} dash={p.dash} actions={p.actions} />}
+          {p.dash.status === PayPeriodStatus.Exported && <PeriodImport key={`i-${p.dash.start}`} dash={p.dash} canApprove={p.canApprove} actions={p.actions} today={p.today} />}
         </>
       )}
     </div>
@@ -468,6 +671,9 @@ export function PayrollPage() {
       ok(await api!.mark_pay_period_submitted(company!, s));
       await refresh();
     },
+    registerImport: async (s) => ok(await api!.payroll_register_import(company!, s)),
+    importRegister: async (s, file_name, file_sha256, rows) => ok(await api!.import_payroll_register({ company_id: company!, start: s, file_name, file_sha256, rows })),
+    postRegister: async (s, pay_date) => ok(await api!.post_payroll_register({ company_id: company!, start: s, pay_date })),
   };
   if (me.isPending || nodes.isPending) return <p>Loading…</p>;
   return (
@@ -492,7 +698,7 @@ export function PayrollPage() {
           </select>
         )}
       </div>
-      <p className="text-sm text-slate-500">Works with any payroll provider: approve the period here, then export it for your provider.</p>
+      <p className="text-sm text-slate-500">Works with any payroll provider: approve the period here, export it for your provider, then import the provider's register.</p>
       {overview.isError && (
         <p role="alert" className="text-sm text-red-700">
           {overview.error.message}

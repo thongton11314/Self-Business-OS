@@ -51,6 +51,7 @@ pub mod org;
 pub mod package;
 pub mod past_years;
 pub mod payroll;
+pub mod payroll_register;
 pub mod people;
 pub mod period;
 pub mod petty_cash;

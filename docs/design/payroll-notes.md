@@ -27,3 +27,20 @@ Left for follow-ups (#259's scope): time off, paid in cash or split pay, the est
 | Format | CSV with CRLF line ends. Hours with two decimals (rounded to the hundredth), dollars with two. Text cells are quoted when they hold a comma, quote or line break, and a leading `=`, `+`, `-`, `@` or tab gets a `'` so spreadsheets don't run it. |
 | Audit | Each download is `payroll.export` (the file's digest), each ID change `payroll.provider_id`, and "I've submitted payroll" `payroll.submitted`, which marks the period exported. |
 
+
+## Register import (#261)
+
+| Topic | How it works |
+|---|---|
+| Who | The owner imports and posts (`payroll.approve`). The owner and HR managers read the import and its differences (`payroll.read`). |
+| When | Only for a period marked "I've submitted payroll" (status exported). |
+| File | The provider's payroll register as a CSV or Excel file, read in the browser (20 MB at most, 2,000 rows). The columns are guessed from the headers and can all be changed: employee ID, gross pay, employee taxes, deductions, employer taxes and net pay, plus cash tips, paycheck (card) tips, reimbursements, the part paid in cash, hours and the pay period dates if the file has them. Rows with no employee ID and totals rows are skipped. For Gusto, the guide is the payroll journal report grouped by employee. Its exact headers weren't confirmed, so check the first import's mapping. |
+| Checks (refused) | Every employee ID must belong to someone at the company (#260). A row's pay period dates, when present, must match the period. Amounts must be from $0 to $10 million. Cash pay can't exceed net pay. Per person, gross pay less cash tips, taxes and deductions, plus reimbursements, must equal net pay within 2 cents (a wrong mapping fails here). Several rows for one person are summed. |
+| Differences (listed, not refused) | Someone approved but not in the register. Someone paid with no approved time (a salary or bonus). Hours that differ from the approved time by more than a minute. Cash tips that differ from those entered at clock-out. |
+| Draft | An import is kept as a draft until posted. Importing again replaces the draft. Each import is audited as `payroll.import`, with the file's SHA-256. |
+| Posting | One journal per company, dated the pay date the owner picks, source `payroll`, audited as `payroll.post`. Per location: debit 6000 Wages (gross less tips), 2310 Tips payable (paycheck tips), 2010 Employee reimbursements payable and 6010 Payroll taxes (employer); credit 1050 Cash drawers (the cash part) and 2300 Payroll liabilities (the rest: withholdings, deductions, employer taxes and the net pay the provider draws from the bank). The provider's bank withdrawal later clears 2300 through the bank inbox. |
+| Locations | Each person's amounts are split across the places they worked in the period, by approved time, with overtime counting one and a half and carried-forward lines included. Rounding is to the cent, with largest remainders first. Pay with no time behind it goes to the location of the person's job. Each location's lines balance on their own. |
+| Approval | The owner posting is the approval (like an owner-approved credit, #86), so the journal posts at once without a second approver. Closed months refuse it like any post. |
+| Corrections | Importing a corrected register for a posted period makes a new draft that says it corrects the posted one. Posting it reverses the old journal on the new pay date and posts the new one, in one step. Both journals stay linked in the books. |
+
+Not covered yet: cash or split pay with signed receipts (board 21, after #259's follow-ups). Until that ships, the cash part is taken from the location's cash drawers account. There's no "gross versus approved" money check either, because Business OS doesn't hold pay rates. Hours and tips are compared instead.

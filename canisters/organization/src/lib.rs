@@ -3381,6 +3381,48 @@ fn mark_pay_period_submitted(company_id: u64, start: String) -> ApiResult<()> {
     })
 }
 
+/// Imports the provider's payroll register for an exported period as a draft,
+/// checked against what was approved (#261). The owner.
+#[ic_cdk::update]
+fn import_payroll_register(req: ImportPayrollRegisterRequest) -> ApiResult<PayrollImportView> {
+    let cid = id(req.company_id)?;
+    let rows: Vec<bos_core::payroll_register::RegisterRow> =
+        req.rows.into_iter().map(Into::into).collect();
+    let out = guard::update("import_payroll_register", Some(cid), |c, ctx| {
+        bos_core::payroll_register::import(
+            c,
+            ctx,
+            cid,
+            &req.start,
+            &req.file_name,
+            &req.file_sha256,
+            &rows,
+        )
+    })?;
+    Ok(out.into())
+}
+
+/// The period's latest register import, with the differences from the
+/// approved period (#261). The owner and HR managers.
+#[ic_cdk::query]
+fn payroll_register_import(company_id: u64, start: String) -> ApiResult<Option<PayrollImportView>> {
+    let cid = id(company_id)?;
+    guard::query("payroll_register_import", |c, ctx| {
+        Ok(bos_core::payroll_register::latest(c, ctx, cid, &start)?.map(Into::into))
+    })
+}
+
+/// Posts the imported register to the books; a posted one is reversed first
+/// (#261). The owner. Returns the journal id.
+#[ic_cdk::update]
+fn post_payroll_register(req: PostPayrollRegisterRequest) -> ApiResult<u64> {
+    let cid = id(req.company_id)?;
+    let out = guard::update("post_payroll_register", Some(cid), |c, ctx| {
+        bos_core::payroll_register::post(c, ctx, cid, &req.start, &req.pay_date)
+    })?;
+    Ok(out as u64)
+}
+
 /// Deletes a customer on request: name and contact wiped, visits kept.
 #[ic_cdk::update]
 fn erase_customer(customer_id: u64) -> ApiResult<()> {
