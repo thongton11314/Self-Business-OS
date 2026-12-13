@@ -106,6 +106,18 @@ pub fn local_hour(utc_ns: u64, tz: &str) -> u32 {
     ((secs + offset_secs(tz, secs)).rem_euclid(SECS_PER_DAY) / 3600) as u32
 }
 
+/// 0 = Monday ... 6 = Sunday, for a day number.
+pub fn weekday(day: i64) -> i64 {
+    (day + 3).rem_euclid(7)
+}
+
+/// The Monday (YYYY-MM-DD) that starts the local week of a UTC instant (#82).
+pub fn week_start(utc_ns: u64, tz: &str) -> String {
+    let date = local_date(utc_ns, tz);
+    let day = day_number(&date).unwrap_or(0);
+    add_days(&date, -weekday(day)).unwrap_or(date)
+}
+
 /// Parses an RFC 3339 time such as `2026-05-02T18:30:00.123Z` or
 /// `2026-05-02T13:30:00-05:00` into nanoseconds since the epoch.
 pub fn parse_rfc3339(s: &str) -> Option<u64> {
@@ -162,6 +174,18 @@ pub fn to_rfc3339(utc_ns: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn weeks_start_on_monday_in_local_time() {
+        // 11 PM Sunday Dec 13 in Los Angeles is 7 AM Monday UTC.
+        let t = parse_rfc3339("2026-12-14T07:00:00Z").unwrap();
+        assert_eq!(week_start(t, "America/Los_Angeles"), "2026-12-07");
+        assert_eq!(week_start(t, "America/New_York"), "2026-12-14");
+        // The week with the March daylight change.
+        let m = parse_rfc3339("2026-03-08T20:00:00Z").unwrap();
+        assert_eq!(week_start(m, "America/Chicago"), "2026-03-02");
+        assert_eq!(weekday(day_number("2026-12-14").unwrap()), 0);
+    }
     use super::*;
 
     fn at(s: &str) -> u64 {
