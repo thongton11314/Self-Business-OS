@@ -15,6 +15,7 @@ pub mod customers_api;
 pub mod db;
 pub mod files_api;
 pub mod guard;
+pub mod home_api;
 pub mod invoices_api;
 pub mod mailer;
 pub mod money_in;
@@ -33,6 +34,7 @@ use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 use bos_core::period;
 use claims_api::*;
 use files_api::*;
+use home_api::*;
 use invoices_api::*;
 use people_api::*;
 use time_api::*;
@@ -99,6 +101,7 @@ fn init() {
     db::migrate(now_ns());
     probe::arm();
     pos_sync::arm();
+    home_api::arm();
     mailer::kick();
 }
 
@@ -109,6 +112,7 @@ fn post_upgrade() {
     db::migrate(now_ns());
     probe::arm();
     pos_sync::arm();
+    home_api::arm();
     mailer::kick();
 }
 
@@ -897,6 +901,36 @@ fn list_bills(legal_entity_id: u64, waiting_for_me: bool) -> ApiResult<Vec<BillV
     let entity = id(legal_entity_id)?;
     guard::update("list_bills", Some(entity), |c, ctx| {
         Ok(bos_core::bills::list(c, ctx, entity, waiting_for_me)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// The caller's Home: cash, what needs them, alerts, location health and what
+/// is coming up, shaped by their own grants. An update call so the amounts are
+/// consensus-backed (review S3).
+#[ic_cdk::update]
+fn home() -> ApiResult<HomeView> {
+    guard::update("home", None, |c, ctx| {
+        bos_core::home::home(c, ctx).map(Into::into)
+    })
+}
+
+/// Sets a company's or place's margin target and a company's cash floor (owner).
+#[ic_cdk::update]
+fn set_home_target(target: HomeTargetView) -> ApiResult<()> {
+    let t = target.to_core()?;
+    guard::update("set_home_target", Some(t.node_id), |c, ctx| {
+        bos_core::home::set_target(c, ctx, &t)
+    })
+}
+
+/// Margin targets and cash floors at places the caller reads.
+#[ic_cdk::query]
+fn home_targets() -> ApiResult<Vec<HomeTargetView>> {
+    guard::query("home_targets", |c, ctx| {
+        Ok(bos_core::home::targets(c, ctx)?
             .into_iter()
             .map(Into::into)
             .collect())
