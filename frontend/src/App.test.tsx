@@ -44,6 +44,7 @@ function fakeApi(roles: RoleKey[], mode: AccessMode = AccessMode.Operate): Api {
     my_time: async () => ({ __kind__: "Ok", Ok: { in_directory: false, places: [], recent: [] } }),
     clocked_in: async () => ({ __kind__: "Ok", Ok: [] }),
     time_tag_rules: async () => ({ __kind__: "Ok", Ok: [] }),
+    timesheets_to_approve: async () => ({ __kind__: "Ok", Ok: [] }),
     redeem_owner_invite: async () => ({ __kind__: "Ok", Ok: 1n }),
     list_grants: async () => ({ __kind__: "Ok", Ok: grants }),
     list_pending_grants: async () => ({ __kind__: "Ok", Ok: [...pending] }),

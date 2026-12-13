@@ -198,3 +198,139 @@ fn staff_clock_in_once_tag_and_managers_see_who_is_in() {
     assert_eq!(list[0].cash_tips_cents, 2_000);
     assert_eq!(list[0].project.as_deref(), Some("Wedding"));
 }
+
+#[test]
+fn staff_submit_a_week_and_the_manager_approves_it() {
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let company = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let north = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "North".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+    let (hr, manager, staff) = (user("hr"), user("manager"), user("staff"));
+    grant(&pic, id, owner, hr, RoleKey::HrManager, company);
+    grant(&pic, id, owner, manager, RoleKey::LocationManager, north);
+    grant(&pic, id, owner, staff, RoleKey::Staff, north);
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        hr,
+        "save_person",
+        (person("Ann", job(company, Some(north)), Some(staff)),),
+    )
+    .unwrap();
+
+    let now = pic.get_time().as_nanos_since_unix_epoch();
+    let day = 86_400_000_000_000u64;
+    let week = bos_core::localtime::week_start(now, "America/Chicago");
+    let mine =
+        query::<ApiResult<MyTimeView>>(&pic, id, staff, "my_time", (now - day, now + day)).unwrap();
+    let job_id = mine.places[0].job_id;
+    update::<ApiResult<u64>>(&pic, id, staff, "clock_in", (job_id, None::<u64>)).unwrap();
+    pic.advance_time(std::time::Duration::from_secs(1800));
+    pic.tick();
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        staff,
+        "clock_out",
+        (ClockOutRequest {
+            tag: TimeTag::default(),
+            cash_tips_cents: 0,
+            note: None,
+            device_time_ns: None,
+        },),
+    )
+    .unwrap();
+    let sheets =
+        update::<ApiResult<Vec<u64>>>(&pic, id, staff, "submit_timesheet", (week.clone(),))
+            .unwrap();
+    assert_eq!(sheets.len(), 1);
+    let queue = update::<ApiResult<Vec<TimesheetDetailView>>>(
+        &pic,
+        id,
+        manager,
+        "timesheets_to_approve",
+        (),
+    )
+    .unwrap();
+    assert_eq!(queue.len(), 1);
+    assert_eq!(queue[0].sheet.minutes, 30);
+    assert_eq!(queue[0].entries.len(), 1);
+    // Staff can't approve, even their own.
+    assert!(matches!(
+        update::<ApiResult<()>>(
+            &pic,
+            id,
+            staff,
+            "decide_timesheet",
+            (sheets[0], true, String::new())
+        ),
+        Err(ApiError::Denied(_))
+    ));
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        manager,
+        "decide_timesheet",
+        (sheets[0], true, String::new()),
+    )
+    .unwrap();
+    let w = query::<ApiResult<TimesheetWeekView>>(
+        &pic,
+        id,
+        staff,
+        "my_timesheet_week",
+        (week.clone(),),
+    )
+    .unwrap();
+    assert_eq!(w.sheets[0].status, TimesheetStatus::Approved);
+    let all = query::<ApiResult<Vec<TimesheetView>>>(
+        &pic,
+        id,
+        manager,
+        "place_timesheets",
+        (north, week),
+    )
+    .unwrap();
+    assert_eq!(all.len(), 1);
+}

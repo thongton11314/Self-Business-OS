@@ -214,6 +214,37 @@ fn entry(conn: &Connection, id: i64, now_ns: u64) -> CoreResult<Entry> {
     .ok_or_else(|| CoreError::NotFound(format!("time entry {id}")))
 }
 
+/// A person's entries that started between `from_ns` and `to_ns`, oldest first.
+pub(crate) fn entries_of(
+    conn: &Connection,
+    person: i64,
+    from_ns: u64,
+    to_ns: u64,
+    now_ns: u64,
+) -> CoreResult<Vec<Entry>> {
+    let mut stmt = conn.prepare_cached(&format!(
+        "{SELECT} WHERE e.person_id = ?1 AND e.started_at_ns >= ?2 AND e.started_at_ns < ?3
+         ORDER BY e.started_at_ns"
+    ))?;
+    let rows = stmt.query_map(
+        rusqlite::params![person, from_ns as i64, to_ns as i64],
+        |r| row(r, now_ns),
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The invoice an entry is billed on, if any.
+pub(crate) fn invoice_of(conn: &Connection, id: i64) -> CoreResult<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT invoice_id FROM time_entry WHERE id = ?1",
+            [id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .flatten())
+}
+
 fn open_of(conn: &Connection, person: i64, now_ns: u64) -> CoreResult<Option<Entry>> {
     Ok(conn
         .query_row(
@@ -378,6 +409,7 @@ pub fn clock_in(
         ],
     )?;
     let id = conn.last_insert_rowid();
+    crate::timesheet::new_time(conn, ctx, person, job.place(), at)?;
     event(
         conn,
         ctx,
@@ -597,6 +629,21 @@ pub fn fix_entry(
     }
     let reason = text(&Some(reason.to_string()), MAX_NOTE_LEN, "a reason")?
         .ok_or_else(|| CoreError::Invalid("say why the time changed".into()))?;
+    if crate::timesheet::locked(
+        conn,
+        before.person_id,
+        before.place_id,
+        before.started_at_ns,
+    )? || crate::timesheet::locked(conn, before.person_id, before.place_id, started_at_ns)?
+    {
+        return Err(CoreError::Invalid(
+            "that week's timesheet is submitted or approved; send it back or reopen it first"
+                .into(),
+        ));
+    }
+    if invoice_of(conn, id)?.is_some() {
+        return Err(CoreError::Invalid("that time is on an invoice".into()));
+    }
     if started_at_ns > ctx.now_ns || ended_at_ns.is_some_and(|e| e > ctx.now_ns) {
         return Err(CoreError::Invalid("times can't be in the future".into()));
     }

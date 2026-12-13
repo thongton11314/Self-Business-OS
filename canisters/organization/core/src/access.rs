@@ -171,6 +171,17 @@ pub mod cap {
         kind: Manage,
     };
 
+    /// Approve or send back weekly timesheets (#82): location managers.
+    pub const TIME_APPROVE: Cap = Cap {
+        key: "time.approve",
+        kind: Review,
+    };
+    /// Approve a timesheet with more than 10 hours of overtime: the owner only.
+    pub const TIME_APPROVE_OVERTIME: Cap = Cap {
+        key: "time.approve_overtime",
+        kind: Review,
+    };
+
     pub const ALL: &[Cap] = &[
         ORG_READ,
         ORG_TAX_ID_READ,
@@ -200,6 +211,8 @@ pub mod cap {
         SALES_CONNECT,
         TIME_READ,
         TIME_MANAGE,
+        TIME_APPROVE,
+        TIME_APPROVE_OVERTIME,
     ];
 }
 
@@ -321,6 +334,7 @@ impl Role {
                 SALES_READ,
                 TIME_READ,
                 TIME_MANAGE,
+                TIME_APPROVE,
             ],
             Role::Staff => &[ORG_READ, SELF_SERVICE],
             Role::Cpa => &[
