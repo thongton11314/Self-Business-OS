@@ -102,6 +102,8 @@ pub fn link(
     if provider == Provider::Plaid && !crate::plaid::account_exists(conn, pid)? {
         return Err(CoreError::Invalid("pick the feed's account".into()));
     }
+    // The feed account must belong to this company (#195).
+    crate::feed_accounts::check_link(conn, a.legal_entity_id, provider, pid)?;
     let name: String = provider_name.trim().chars().take(120).collect();
     conn.execute(
         "INSERT INTO bank_feed (bank_account_id, provider, provider_account_id, provider_name,
@@ -367,6 +369,19 @@ mod tests {
     use crate::simplefin::fixtures::ACCOUNTS;
 
     fn account(s: &Sample, name: &str) -> i64 {
+        // SimpleFIN's accounts are known and belong to company A (#195).
+        let (seen, _) = simplefin::parse_accounts(200, ACCOUNTS.as_bytes()).unwrap();
+        crate::feed_accounts::remember_simplefin(&s.conn, NOW, &seen).unwrap();
+        for a in &seen {
+            crate::feed_accounts::assign(
+                &s.conn,
+                &ctx(crate::fixture::OWNER),
+                Provider::SimpleFin,
+                &a.id,
+                Some(s.company_a),
+            )
+            .unwrap();
+        }
         let cash: i64 = s
             .conn
             .query_row(
