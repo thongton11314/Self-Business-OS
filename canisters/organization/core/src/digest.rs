@@ -112,11 +112,13 @@ pub struct Recipient {
     pub time_zone: String,
 }
 
-/// The owner and location managers with a signed-in login and a work email.
+/// The owner and location managers with a signed-in login and a work email
+/// they confirmed: one someone else changed waits until they save Me (#203).
 pub fn recipients(conn: &Connection, now_ns: u64) -> CoreResult<Vec<Recipient>> {
     let mut stmt = conn.prepare_cached(
         "SELECT principal, work_email FROM person
          WHERE principal IS NOT NULL AND work_email IS NOT NULL AND work_email != ''
+           AND work_email_confirmed = 1
          ORDER BY id LIMIT ?1",
     )?;
     let people = stmt
@@ -372,6 +374,24 @@ mod tests {
         assert_eq!(to, vec!["owner@example.com", "mai@example.com"]);
         assert!(mail[0].1.starts_with("Your week"));
         assert!(mail[0].2.contains("This month by location"));
+    }
+
+    #[test]
+    fn an_email_someone_else_changed_gets_no_digest_until_confirmed() {
+        let s = sample();
+        people(&s);
+        s.conn
+            .execute(
+                "UPDATE person SET work_email_confirmed = 0 WHERE principal = ?1",
+                [MANAGER],
+            )
+            .unwrap();
+        let who: Vec<_> = recipients(&s.conn, crate::fixture::NOW)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.email)
+            .collect();
+        assert_eq!(who, vec!["owner@example.com"], "#203");
     }
 
     #[test]
