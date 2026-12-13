@@ -20,6 +20,7 @@ import {
 } from "../bindings/organization/organization";
 import { useMe, useNodes } from "../shell/data";
 import { dollars, parseDollars } from "./AdminPage";
+import { ApproveScreen, mondayOf, MyWeekScreen } from "./TimesheetScreens";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -89,7 +90,18 @@ export function TimePage() {
   });
   const team = useQuery({ queryKey: ["clocked_in", principal], enabled: !!api && sees, queryFn: async () => ok(await api!.clocked_in()) });
   const rules = useQuery({ queryKey: ["time_tag_rules", principal], enabled: !!api && manages, queryFn: async () => ok(await api!.time_tag_rules()) });
-  const refresh = () => qc.invalidateQueries({ predicate: (q) => ["my_time", "clocked_in", "time_tag_rules"].includes(q.queryKey[0] as string) });
+  const approves = [RoleKey.Owner, RoleKey.LocationManager].some((r) => roles.has(r));
+  const [weeksBack, setWeeksBack] = useState(0);
+  const weekStart = mondayOf(now, weeksBack);
+  const week = useQuery({
+    queryKey: ["my_timesheet_week", principal, weekStart],
+    enabled: !!api && !!mine.data?.in_directory,
+    queryFn: async () => ok(await api!.my_timesheet_week(weekStart)),
+  });
+  // An update call, so the hours on the approval cards come back certified.
+  const toApprove = useQuery({ queryKey: ["timesheets_to_approve", principal], enabled: !!api && approves, queryFn: async () => ok(await api!.timesheets_to_approve()) });
+  const refresh = () =>
+    qc.invalidateQueries({ predicate: (q) => ["my_time", "clocked_in", "time_tag_rules", "my_timesheet_week", "timesheets_to_approve"].includes(q.queryKey[0] as string) });
   const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
   const [queued, setQueued] = useState(loadQueue().length);
 
@@ -157,6 +169,22 @@ export function TimePage() {
         </p>
       )}
       <MyClockScreen my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
+      {week.data && (
+        <MyWeekScreen
+          week={week.data}
+          nodes={nodes.data ?? []}
+          weeksBack={weeksBack}
+          onWeek={setWeeksBack}
+          onSubmit={() => m.mutateAsync(async () => ok(await api!.submit_timesheet(weekStart)))}
+        />
+      )}
+      {approves && toApprove.data && (
+        <ApproveScreen
+          sheets={toApprove.data}
+          nodes={nodes.data ?? []}
+          onDecide={(id, approve, note) => m.mutateAsync(async () => ok(await api!.decide_timesheet(id, approve, note)))}
+        />
+      )}
       {sees && team.data && (
         <TeamNowScreen
           entries={team.data}

@@ -157,3 +157,90 @@ impl TagRuleView {
         })
     }
 }
+
+// ---------------------------------------------------------------- timesheets (#82)
+
+use bos_core::timesheet as ts;
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum TimesheetStatus {
+    Submitted,
+    Approved,
+    SentBack,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimesheetView {
+    pub id: u64,
+    pub person_id: u64,
+    pub person_name: String,
+    pub place_id: u64,
+    /// The Monday that starts the week, YYYY-MM-DD.
+    pub week_start: String,
+    pub status: TimesheetStatus,
+    pub minutes: u64,
+    /// The person's overtime for the whole week (over 40 hours, all places).
+    pub overtime_minutes: u64,
+    /// More than 10 hours of overtime: the owner decides.
+    pub needs_owner: bool,
+    pub note: Option<String>,
+    pub decided_by: Option<String>,
+}
+
+impl From<ts::Sheet> for TimesheetView {
+    fn from(s: ts::Sheet) -> Self {
+        Self {
+            id: s.id as u64,
+            person_id: s.person_id as u64,
+            person_name: s.person_name,
+            place_id: s.place_id as u64,
+            week_start: s.week_start,
+            status: match s.status {
+                ts::Status::Submitted => TimesheetStatus::Submitted,
+                ts::Status::Approved => TimesheetStatus::Approved,
+                ts::Status::SentBack => TimesheetStatus::SentBack,
+            },
+            minutes: s.minutes.max(0) as u64,
+            overtime_minutes: s.overtime_minutes.max(0) as u64,
+            needs_owner: s.needs_owner,
+            note: s.note,
+            decided_by: s.decided_by,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimesheetDetailView {
+    pub sheet: TimesheetView,
+    pub entries: Vec<TimeEntryView>,
+}
+
+impl From<ts::SheetDetail> for TimesheetDetailView {
+    fn from(d: ts::SheetDetail) -> Self {
+        Self {
+            sheet: d.sheet.into(),
+            entries: d.entries.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimesheetWeekView {
+    pub week_start: String,
+    pub minutes: u64,
+    pub overtime_minutes: u64,
+    pub entries: Vec<TimeEntryView>,
+    pub sheets: Vec<TimesheetView>,
+}
+
+impl From<ts::Week> for TimesheetWeekView {
+    fn from(w: ts::Week) -> Self {
+        Self {
+            week_start: w.week_start,
+            minutes: w.minutes.max(0) as u64,
+            overtime_minutes: w.overtime_minutes.max(0) as u64,
+            entries: w.entries.into_iter().map(Into::into).collect(),
+            sheets: w.sheets.into_iter().map(Into::into).collect(),
+        }
+    }
+}
