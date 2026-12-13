@@ -69,7 +69,19 @@ fn base64_encode(bytes: &[u8]) -> String {
     s
 }
 
-/// The claim URL inside a setup token: https only.
+/// SimpleFIN Bridge's hosts: the claim and access addresses must be on one of
+/// these, so a crafted token can't send the stored credentials elsewhere (#195).
+/// The beta host serves the public demo token staging uses.
+pub const BRIDGE_HOSTS: [&str; 2] = ["bridge.simplefin.org", "beta-bridge.simplefin.org"];
+
+/// True when `host_path` (what follows `https://` and any credentials) starts
+/// with a Bridge host and then a path.
+fn on_bridge(host_path: &str) -> bool {
+    let host = host_path.split('/').next().unwrap_or("");
+    BRIDGE_HOSTS.contains(&host.to_ascii_lowercase().as_str())
+}
+
+/// The claim URL inside a setup token: https only, on a Bridge host.
 pub fn claim_url(setup_token: &str) -> Result<String, String> {
     let url = base64_decode(setup_token)
         .and_then(|b| String::from_utf8(b).ok())
@@ -79,6 +91,8 @@ pub fn claim_url(setup_token: &str) -> Result<String, String> {
     if !url.starts_with("https://")
         || url.chars().any(|c| c.is_whitespace() || c.is_control())
         || url.len() > 400
+        || url.contains('@')
+        || !on_bridge(&url["https://".len()..])
     {
         return Err(
             "that isn't a SimpleFIN setup token: copy it again from SimpleFIN Bridge".into(),
@@ -99,13 +113,20 @@ pub fn parse_claim(status: u16, body: &[u8]) -> Result<String, String> {
     }
 }
 
-/// Splits an access URL into the base URL (no credentials) and the
+/// Splits an access URL (on a Bridge host) into the base URL (no credentials) and the
 /// Authorization header value. Never log either.
 pub fn access_parts(access_url: &str) -> Result<(String, String), String> {
     let bad = || "SimpleFIN sent an access address Business OS can't use".to_string();
     let rest = access_url.strip_prefix("https://").ok_or_else(bad)?;
     let (userinfo, host_path) = rest.split_once('@').ok_or_else(bad)?;
-    if userinfo.is_empty() || host_path.is_empty() || host_path.contains('@') {
+    if userinfo.is_empty()
+        || host_path.is_empty()
+        || host_path.contains('@')
+        || !on_bridge(host_path)
+        || host_path
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
         return Err(bad());
     }
     Ok((
@@ -301,8 +322,9 @@ mod tests {
         );
         assert!(claim_url("not base64!").is_err());
         assert!(claim_url(&base64_encode(b"http://example.com/claim")).is_err());
-        let (base, auth) = access_parts("https://user:pa55@bridge.example.org/simplefin").unwrap();
-        assert_eq!(base, "https://bridge.example.org/simplefin");
+        let (base, auth) =
+            access_parts("https://user:pa55@bridge.simplefin.org/simplefin").unwrap();
+        assert_eq!(base, "https://bridge.simplefin.org/simplefin");
         assert_eq!(auth, format!("Basic {}", base64_encode(b"user:pa55")));
         assert_eq!(
             base64_decode(&base64_encode(b"user:pa55")).unwrap(),
@@ -310,10 +332,32 @@ mod tests {
         );
         assert!(parse_claim(403, b"").unwrap_err().contains("already used"));
         assert_eq!(
-            parse_claim(200, b"https://u:p@b.example.org/simplefin\n").unwrap(),
-            "https://u:p@b.example.org/simplefin"
+            parse_claim(200, b"https://u:p@bridge.simplefin.org/simplefin\n").unwrap(),
+            "https://u:p@bridge.simplefin.org/simplefin"
         );
         assert!(parse_claim(200, b"nonsense").is_err());
+    }
+
+    #[test]
+    fn only_bridge_hosts_are_called() {
+        for bad in [
+            "https://evil.example.com/simplefin/claim/X",
+            "https://bridge.simplefin.org.evil.example/claim/X",
+            "https://evil.example@bridge.simplefin.org/claim/X",
+            "https://bridge.simplefin.org:8443/claim/X",
+        ] {
+            assert!(claim_url(&base64_encode(bad.as_bytes())).is_err(), "{bad}");
+        }
+        assert!(claim_url(&base64_encode(b"https://BRIDGE.simplefin.org/claim/X")).is_ok());
+        for bad in [
+            "https://u:p@evil.example.com/simplefin",
+            "https://u:p@bridge.simplefin.org.evil.example/simplefin",
+            "https://u:p@bridge.simplefin.org:444/simplefin",
+        ] {
+            assert!(access_parts(bad).is_err(), "{bad}");
+            assert!(parse_claim(200, bad.as_bytes()).is_err(), "{bad}");
+        }
+        assert!(access_parts("https://u:p@beta-bridge.simplefin.org/simplefin").is_ok());
     }
 
     #[test]
@@ -336,8 +380,8 @@ mod tests {
         assert_eq!(cents("1.230"), Some(123));
         assert_eq!(cents("abc"), None);
         assert_eq!(
-            accounts_url("https://b.example.org/simplefin", 10, 20),
-            "https://b.example.org/simplefin/accounts?start-date=10&end-date=20&version=2"
+            accounts_url("https://bridge.simplefin.org/simplefin", 10, 20),
+            "https://bridge.simplefin.org/simplefin/accounts?start-date=10&end-date=20&version=2"
         );
     }
 }

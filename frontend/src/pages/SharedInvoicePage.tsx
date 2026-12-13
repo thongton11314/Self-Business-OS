@@ -20,7 +20,10 @@ export function SharedInvoicePage({ api }: { api?: PublicApi }) {
     queryKey: ["shared-invoice", code],
     enabled: !!code,
     retry: false,
-    queryFn: async () => ok(await (api ?? publicApi()).view_shared_invoice(code!)),
+    // Each open is recorded (#212): load once per visit.
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    queryFn: async () => ok(await (api ?? publicApi()).open_shared_invoice(code!)),
   });
   if (!code || invoice.isError) {
     return (

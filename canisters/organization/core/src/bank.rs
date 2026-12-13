@@ -81,6 +81,8 @@ pub struct BankAccount {
     pub last4: String,
     pub kind: AccountKind,
     pub ledger_account_id: i64,
+    /// A changed books account waiting its 24 hours, and when it takes effect (#211).
+    pub pending_ledger: Option<(i64, u64)>,
     pub archived: bool,
     /// Oldest first.
     pub units: Vec<UnitFrom>,
@@ -295,19 +297,21 @@ fn require_company(conn: &Connection, id: i64) -> CoreResult<()> {
 /// The ledger account a bank account posts to: an active asset (bank) or
 /// liability (credit card) account of the same company.
 fn check_ledger_account(conn: &Connection, entity: i64, id: i64) -> CoreResult<()> {
-    let row: Option<(i64, String, String)> = conn
+    let row: Option<(i64, String, String, bool)> = conn
         .query_row(
-            "SELECT legal_entity_id, account_type, status FROM account WHERE id = ?1",
+            "SELECT legal_entity_id, account_type, status, bank FROM account WHERE id = ?1",
             [id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? != 0)),
         )
         .optional()?;
     match row {
-        Some((e, t, s)) if e == entity && s == "active" && (t == "asset" || t == "liability") => {
+        Some((e, t, s, bank))
+            if e == entity && s == "active" && bank && (t == "asset" || t == "liability") =>
+        {
             Ok(())
         }
         _ => Err(CoreError::Invalid(
-            "pick an active bank or card account from this company's chart".into(),
+            "pick an active bank or card account from this company's chart (the owner marks which accounts are bank or card accounts)".into(),
         )),
     }
 }
@@ -402,7 +406,8 @@ fn accounts(conn: &Connection, entity: i64, id: Option<i64>) -> CoreResult<Vec<B
     let mut stmt = conn.prepare_cached(
         "SELECT a.id, a.legal_entity_id, a.name, a.institution, a.last4, a.kind,
                 a.ledger_account_id, a.archived,
-                (SELECT COUNT(*) FROM bank_line l WHERE l.bank_account_id = a.id AND l.status = 'new')
+                (SELECT COUNT(*) FROM bank_line l WHERE l.bank_account_id = a.id AND l.status = 'new'),
+                a.pending_ledger_account_id, a.pending_from_ns
          FROM bank_account a
          WHERE a.legal_entity_id = ?1 AND (?2 IS NULL OR a.id = ?2)
          ORDER BY a.archived, lower(a.name)",
@@ -421,6 +426,10 @@ fn accounts(conn: &Connection, entity: i64, id: Option<i64>) -> CoreResult<Vec<B
                 units: Vec::new(),
                 mapping: None,
                 new_lines: r.get::<_, i64>(8)? as u64,
+                pending_ledger: match (r.get::<_, Option<i64>>(9)?, r.get::<_, Option<i64>>(10)?) {
+                    (Some(l), Some(t)) => Some((l, t as u64)),
+                    _ => None,
+                },
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -509,7 +518,7 @@ pub fn save_account(conn: &Connection, ctx: &Ctx, a: &AccountInput) -> CoreResul
         Some(id) => {
             conn.execute(
                 "UPDATE bank_account SET name = ?2, institution = ?3, last4 = ?4, kind = ?5,
-                     ledger_account_id = ?6, updated_by = ?7, updated_at_ns = ?8
+                     updated_by = ?6, updated_at_ns = ?7
                  WHERE id = ?1",
                 rusqlite::params![
                     id,
@@ -517,11 +526,22 @@ pub fn save_account(conn: &Connection, ctx: &Ctx, a: &AccountInput) -> CoreResul
                     institution,
                     last4,
                     a.kind.key(),
-                    a.ledger_account_id,
                     &ctx.actor,
                     ctx.now_ns as i64
                 ],
             )?;
+            let current = before.as_ref().map(|b| b.ledger_account_id);
+            let pending = before.as_ref().and_then(|b| b.pending_ledger.map(|p| p.0));
+            if current == Some(a.ledger_account_id) {
+                // Back to the current account: any waiting change is dropped.
+                conn.execute(
+                    "UPDATE bank_account SET pending_ledger_account_id = NULL,
+                         pending_from_ns = NULL, pending_by = NULL WHERE id = ?1",
+                    [id],
+                )?;
+            } else if pending != Some(a.ledger_account_id) {
+                request_ledger_change(conn, ctx, entity, id, &name, a.ledger_account_id)?;
+            }
             id
         }
     };
@@ -536,6 +556,115 @@ pub fn save_account(conn: &Connection, ctx: &Ctx, a: &AccountInput) -> CoreResul
     }
     audit::record(conn, ctx, &e)?;
     Ok(id)
+}
+
+/// How long a changed books account waits before it takes effect (#211).
+pub const LEDGER_CHANGE_WAIT_NS: u64 = 24 * 3_600 * 1_000_000_000;
+
+/// Starts the 24-hour wait for a bank account's new books account and emails
+/// the owner, who can cancel it.
+fn request_ledger_change(
+    conn: &Connection,
+    ctx: &Ctx,
+    entity: i64,
+    id: i64,
+    name: &str,
+    ledger: i64,
+) -> CoreResult<()> {
+    let from = ctx.now_ns + LEDGER_CHANGE_WAIT_NS;
+    conn.execute(
+        "UPDATE bank_account SET pending_ledger_account_id = ?2, pending_from_ns = ?3,
+             pending_by = ?4 WHERE id = ?1",
+        rusqlite::params![id, ledger, from as i64, &ctx.actor],
+    )?;
+    let (code, account_name): (String, String) = conn.query_row(
+        "SELECT code, name FROM account WHERE id = ?1",
+        [ledger],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("bank.ledger_change.request")
+            .node(entity)
+            .record(&format!("bank_account:{id}"))
+            .after(format!("{ledger}|{from}").as_bytes()),
+    )?;
+    crate::email::notify_owner(
+        conn,
+        ctx,
+        "A bank account's books account is changing",
+        &format!(
+            "The bank account \"{name}\" will post to {code} {account_name} in 24 hours. \
+             If you didn't expect this, open Bank › Accounts in Business OS and cancel the change."
+        ),
+    )?;
+    Ok(())
+}
+
+/// Cancels a waiting books account change (`bank.operate`). Audited.
+pub fn cancel_ledger_change(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
+    let entity = operable(conn, ctx, id)?;
+    let n = conn.execute(
+        "UPDATE bank_account SET pending_ledger_account_id = NULL, pending_from_ns = NULL,
+             pending_by = NULL WHERE id = ?1 AND pending_ledger_account_id IS NOT NULL",
+        [id],
+    )?;
+    if n == 0 {
+        return Err(CoreError::Invalid("no change is waiting".into()));
+    }
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("bank.ledger_change.cancel")
+            .node(entity)
+            .record(&format!("bank_account:{id}")),
+    )?;
+    Ok(())
+}
+
+/// Puts waiting books account changes into effect once their 24 hours pass.
+/// System only (the hourly timer). Returns how many took effect.
+pub fn apply_due_ledger_changes(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
+    let due: Vec<(i64, i64, i64, String)> = {
+        let mut stmt = conn.prepare_cached(
+            "SELECT id, legal_entity_id, pending_ledger_account_id, pending_by FROM bank_account
+             WHERE pending_ledger_account_id IS NOT NULL AND pending_from_ns <= ?1",
+        )?;
+        let rows = stmt.query_map([now_ns as i64], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let ctx = Ctx {
+        actor: audit::SYSTEM_ACTOR.into(),
+        now_ns,
+    };
+    let mut n = 0;
+    for (id, entity, ledger, by) in due {
+        // Still a bank or card account of the company? Otherwise drop the change.
+        if check_ledger_account(conn, entity, ledger).is_ok() {
+            conn.execute(
+                "UPDATE bank_account SET ledger_account_id = ?2 WHERE id = ?1",
+                (id, ledger),
+            )?;
+            n += 1;
+        }
+        conn.execute(
+            "UPDATE bank_account SET pending_ledger_account_id = NULL, pending_from_ns = NULL,
+                 pending_by = NULL WHERE id = ?1",
+            [id],
+        )?;
+        audit::record(
+            conn,
+            &ctx,
+            &audit::Event::ok("bank.ledger_change.apply")
+                .node(entity)
+                .record(&format!("bank_account:{id}"))
+                .after(format!("{ledger}|{by}").as_bytes()),
+        )?;
+    }
+    Ok(n)
 }
 
 /// Moves an account to another location or office from a date on. The same date

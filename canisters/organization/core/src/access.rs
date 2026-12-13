@@ -578,9 +578,27 @@ pub fn allows(conn: &Connection, ctx: &Ctx, c: Cap, node_id: i64) -> bool {
     authorize(conn, ctx, c, node_id).is_ok()
 }
 
+/// One refused-call audit row per caller and method in this window.
+pub const DENIED_AUDIT_GAP_NS: u64 = 60 * 1_000_000_000;
+
 /// Records a denied action. Call it outside the failed transaction so the denial
 /// is kept even though the change was rolled back.
 pub fn audit_denied(conn: &Connection, ctx: &Ctx, action: &str, node_id: Option<i64>) {
+    // At most one refused-call row per caller and method a minute (#200), so a
+    // script retrying a refused call can't grow the log without bound.
+    let recent: rusqlite::Result<i64> = conn.query_row(
+        "SELECT count(*) FROM audit_event WHERE actor = ?1 AND at_ns > ?2
+             AND action = ?3 AND outcome = 'denied'",
+        rusqlite::params![
+            &ctx.actor,
+            ctx.now_ns.saturating_sub(DENIED_AUDIT_GAP_NS) as i64,
+            action
+        ],
+        |r| r.get(0),
+    );
+    if matches!(recent, Ok(n) if n > 0) {
+        return;
+    }
     let mut ev = audit::Event::denied(action);
     ev.node_id = node_id;
     // A failure to audit must not hide the denial from the caller.
@@ -1514,5 +1532,36 @@ mod tests {
         .unwrap();
         let listed = list_grants(&s.conn, &ctx(OWNER), s.location_1).unwrap();
         assert!(listed.iter().all(|g| g.principal != STRANGER));
+    }
+
+    #[test]
+    fn refused_calls_are_logged_once_a_minute_per_caller_and_method() {
+        let s = sample();
+        let denied = |s: &Sample| -> i64 {
+            s.conn
+                .query_row(
+                    "SELECT count(*) FROM audit_event WHERE outcome = 'denied'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        let at = |who: &str, ns: u64| Ctx {
+            actor: who.into(),
+            now_ns: ns,
+        };
+        audit_denied(&s.conn, &at(STRANGER, NOW), "save_bill", None);
+        audit_denied(&s.conn, &at(STRANGER, NOW + 1), "save_bill", None);
+        assert_eq!(denied(&s), 1);
+        audit_denied(&s.conn, &at(STRANGER, NOW + 2), "pay_bill", None);
+        audit_denied(&s.conn, &at(STAFF, NOW + 3), "save_bill", None);
+        assert_eq!(denied(&s), 3);
+        audit_denied(
+            &s.conn,
+            &at(STRANGER, NOW + DENIED_AUDIT_GAP_NS + 1),
+            "save_bill",
+            None,
+        );
+        assert_eq!(denied(&s), 4);
     }
 }

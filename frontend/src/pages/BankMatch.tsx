@@ -26,6 +26,8 @@ export type MatchActions = {
   exclude: (lineId: bigint) => Promise<unknown>;
   undo: (lineId: bigint) => Promise<unknown>;
   saveRule: (r: BankRuleView) => Promise<unknown>;
+  /** A second person approves a rule so it also files imported file lines (#211). */
+  approveRule?: (id: bigint) => Promise<unknown>;
 };
 
 const key = (c: BankCandidateView) => JSON.stringify(c.target, (_, v) => (typeof v === "bigint" ? v.toString() : v));
@@ -38,14 +40,7 @@ export function centsOf(text: string): bigint | undefined {
   return c > 0n ? c : undefined;
 }
 
-export function LinePanel(p: {
-  detail: BankLineDetailView;
-  canOperate: boolean;
-  categories: AccountView[];
-  units: NodeView[];
-  actions: MatchActions;
-  close: () => void;
-}) {
+export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; categories: AccountView[]; units: NodeView[]; actions: MatchActions; close: () => void }) {
   const { line } = p.detail;
   const amount = line.amount_cents < 0n ? -line.amount_cents : line.amount_cents;
   const [error, setError] = useState<string>();
@@ -131,7 +126,13 @@ export function LinePanel(p: {
                     <span>
                       {c.label} <span className="text-slate-500">· {dollars(c.open_cents)} open</span>
                     </span>
-                    <input aria-label={`Amount for ${c.label}`} className={`${input} w-28`} inputMode="decimal" value={split[key(c)] ?? ""} onChange={(e) => setSplit({ ...split, [key(c)]: e.target.value })} />
+                    <input
+                      aria-label={`Amount for ${c.label}`}
+                      className={`${input} w-28`}
+                      inputMode="decimal"
+                      value={split[key(c)] ?? ""}
+                      onChange={(e) => setSplit({ ...split, [key(c)]: e.target.value })}
+                    />
                   </li>
                 ))}
               </ul>
@@ -192,15 +193,7 @@ const DIRECTION_LABEL: Record<BankRuleDirection, string> = {
   [BankRuleDirection.Any]: "Either way",
 };
 
-export function Rules(p: {
-  company: bigint;
-  rules: BankRuleView[];
-  accounts: BankAccountView[];
-  categories: AccountView[];
-  units: NodeView[];
-  canOperate: boolean;
-  actions: MatchActions;
-}) {
+export function Rules(p: { company: bigint; rules: BankRuleView[]; accounts: BankAccountView[]; categories: AccountView[]; units: NodeView[]; canOperate: boolean; actions: MatchActions }) {
   const [contains, setContains] = useState("");
   const [direction, setDirection] = useState<BankRuleDirection>(BankRuleDirection.Out);
   const [account, setAccount] = useState("");
@@ -235,7 +228,24 @@ export function Rules(p: {
             <li key={r.id!.toString()} className={`flex flex-wrap items-center justify-between gap-2 py-2 text-sm ${r.archived ? "text-slate-500" : ""}`}>
               <span>
                 "{r.contains}" · {DIRECTION_LABEL[r.direction]} → {a ? `${a.code} ${a.name}` : "an account"} at {unitName(r.unit_id)} · {r.lines_matched.toString()} lines
+                {r.approved === false && !r.archived && <span className="ml-2 text-amber-700 dark:text-amber-400">Files imported lines once someone else approves it</span>}
               </span>
+              {p.canOperate && r.approved === false && !r.archived && p.actions.approveRule && (
+                <button
+                  type="button"
+                  className={button}
+                  onClick={async () => {
+                    setError(undefined);
+                    try {
+                      await p.actions.approveRule!(r.id!);
+                    } catch (e) {
+                      setError((e as Error).message);
+                    }
+                  }}
+                >
+                  Approve
+                </button>
+              )}
               {p.canOperate && (
                 <button type="button" className={button} onClick={() => save({ ...r, archived: !r.archived })}>
                   {r.archived ? "Turn on" : "Turn off"}
@@ -263,6 +273,7 @@ export function Rules(p: {
               unit_id: unit ? BigInt(unit) : undefined,
               archived: false,
               lines_matched: 0n,
+              approved: undefined,
             });
           }}
         >

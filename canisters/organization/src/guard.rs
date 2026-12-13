@@ -13,6 +13,7 @@
 use crate::api::{ApiError, ApiResult};
 use crate::db;
 use bos_core::{access, rusqlite::Connection, CoreResult, Ctx};
+use candid::Principal;
 
 /// How a method is protected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +32,9 @@ pub enum Access {
     /// no sign-in) or someone downloading through a share link (#80, signed in).
     /// The 256-bit code is the credential.
     LinkHolder,
+    /// Anyone, signed in or not, opening a client's invoice link: an update, so
+    /// each view is recorded (#212). The 256-bit code is the credential.
+    InvoiceLink,
     /// Only this organization's files canister (inter-canister calls; #79).
     FilesCanister,
     /// Like `Guarded`, but the cost filter also lets through someone whose access
@@ -123,6 +127,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("add_comment", Access::Guarded),
     ("set_freeze", Access::Guarded),
     ("freeze_by_controller", Access::Controller),
+    ("metrics", Access::Guarded),
+    ("invariants", Access::Controller),
     ("retention", Access::Guarded),
     ("set_retention", Access::Guarded),
     ("session_lengths", Access::Guarded),
@@ -170,6 +176,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("change_setup_step", Access::Guarded),
     ("list_accounts", Access::Guarded),
     ("create_account", Access::Guarded),
+    ("set_bank_ledger_account", Access::Guarded),
     ("archive_account", Access::Guarded),
     ("restore_account", Access::Guarded),
     ("create_journal", Access::Guarded),
@@ -201,6 +208,9 @@ pub const METHODS: &[(&str, Access)] = &[
     ("send_invoice_reminder", Access::Guarded),
     ("invoice_aging", Access::Guarded),
     ("view_shared_invoice", Access::LinkHolder),
+    ("open_shared_invoice", Access::InvoiceLink),
+    ("replace_invoice_link", Access::Guarded),
+    ("revoke_invoice_link", Access::Guarded),
     ("attach_file", Access::Guarded),
     ("detach_file", Access::Guarded),
     ("list_attachments", Access::Guarded),
@@ -253,6 +263,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("import_pos_file", Access::Guarded),
     ("list_bank_feeds", Access::Guarded),
     ("list_simplefin_accounts", Access::Guarded),
+    ("list_feed_accounts", Access::Guarded),
+    ("assign_feed_account", Access::Guarded),
     ("list_plaid_accounts", Access::Guarded),
     ("list_plaid_banks", Access::Guarded),
     ("plaid_link_token", Access::Guarded),
@@ -267,6 +279,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("undo_bank_line", Access::Guarded),
     ("list_bank_rules", Access::Guarded),
     ("save_bank_rule", Access::Guarded),
+    ("approve_bank_rule", Access::Guarded),
+    ("cancel_bank_ledger_change", Access::Guarded),
     ("bank_reconciliation", Access::Guarded),
     ("prepare_bank_reconciliation", Access::Guarded),
     ("sign_off_bank_reconciliation", Access::Guarded),
@@ -341,9 +355,45 @@ pub fn ctx() -> Ctx {
 }
 
 fn reject_anonymous(method: &str, ctx: &Ctx) -> ApiResult<()> {
-    if ctx.actor == access::ANONYMOUS {
+    if !is_person(&ctx.actor) {
         return Err(ApiError::Denied(format!("{method} needs a signed-in user")));
     }
+    Ok(())
+}
+
+/// True for a principal a person signs in with (self-authenticating: Internet
+/// Identity and other key-based sign-ins). The anonymous principal, canisters
+/// and other kinds are refused on user methods before any work or audit row
+/// (#200). Outside Wasm, unit tests run as the anonymous principal.
+pub fn is_person(principal: &str) -> bool {
+    match Principal::from_text(principal) {
+        Ok(p) => {
+            let b = p.as_slice();
+            b.len() == 29 && b[28] == 0x02
+        }
+        Err(_) => false,
+    }
+}
+
+/// Runs the cost filter's checks inside the call, so randomness and other
+/// paid calls come only after them (#200): `inspect_message` covers only calls
+/// from outside the IC.
+pub fn before_cost(method: &str) -> ApiResult<()> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let caller = ic_cdk::api::msg_caller();
+        let text = caller.to_text();
+        if !accept_message(
+            method,
+            &text,
+            ic_cdk::api::is_controller(&caller),
+            ic_cdk::api::time(),
+        ) {
+            return Err(ApiError::Denied(format!("{method} is not open to you")));
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = method;
     Ok(())
 }
 
@@ -410,14 +460,18 @@ pub fn update<R>(
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
     refuse_if_frozen(method)?;
-    db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
+    let r = db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
         Ok(r) => Ok(r),
         Err(e @ bos_core::CoreError::Denied(_)) => {
             access::audit_denied(c, &ctx, method, node);
             Err(e.into())
         }
         Err(e) => Err(e.into()),
-    })
+    });
+    if is_update_call() {
+        crate::stats::record(method, r.is_ok(), crate::stats::instructions());
+    }
+    r
 }
 
 /// A guarded read. Queries can't store anything, so denied reads are refused but
@@ -457,6 +511,18 @@ pub fn public<R>(method: &str, f: impl FnOnce() -> R) -> R {
 pub fn link_holder<R>(method: &str, f: impl FnOnce(&Connection) -> CoreResult<R>) -> ApiResult<R> {
     debug_assert_eq!(access_of(method), Some(Access::LinkHolder), "{method}");
     db::with_conn(|c| f(c).map_err(Into::into))
+}
+
+/// Opening a client's invoice link (#212): anyone, signed in or not, one
+/// transaction, so the view is recorded with the read.
+pub fn invoice_link<R>(
+    method: &str,
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::InvoiceLink), "{method}");
+    let ctx = ctx();
+    refuse_if_frozen(method)?;
+    db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
 /// A change for whoever holds a private link, signed in (any Internet Identity,
@@ -523,7 +589,10 @@ pub fn controller<R>(
             "{method} is for canister controllers"
         )));
     }
-    refuse_if_frozen(method)?;
+    // A controller read (a query) is never refused for the freeze.
+    if is_update_call() {
+        refuse_if_frozen(method)?;
+    }
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
@@ -584,14 +653,16 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         None => false,
         Some(Access::Public) => true,
         // Link holders sign in for downloads (#80); queries never get here.
-        Some(Access::LinkHolder) => caller != access::ANONYMOUS,
+        Some(Access::LinkHolder) => is_person(caller),
+        // The client has no account; the core reads a wrong code like a missing one.
+        Some(Access::InvoiceLink) => true,
         Some(Access::Controller) => caller_is_controller,
         // Only while there is an invite to redeem.
         // Owner invite: only while one can be redeemed. Staff invites: once any
         // exists, so a used or expired link still gets its clear message (the
         // core rate-limits wrong codes per caller).
         Some(Access::Invite) => {
-            caller != access::ANONYMOUS
+            is_person(caller)
                 && db::with_conn(|c| {
                     if method == "redeem_invite" {
                         bos_core::invitations::any(c).unwrap_or(false)
@@ -603,19 +674,51 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         // Called by the files canister, never by a person.
         Some(Access::FilesCanister) => false,
         Some(Access::NewHire) => {
-            caller != access::ANONYMOUS
+            is_person(caller)
                 && db::with_conn(|c| {
                     bos_core::hiring::has_current_or_future_grant(c, caller, now_ns)
                         .unwrap_or(false)
                 })
         }
         Some(Access::SignedIn | Access::Guarded) => {
-            caller != access::ANONYMOUS
+            is_person(caller)
                 && db::with_conn(|c| {
                     access::active_grants(c, caller, now_ns)
                         .map(|g| !g.is_empty())
                         .unwrap_or(false)
                 })
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_people_pass_the_user_checks() {
+        let person = Principal::self_authenticating(b"someone's public key").to_text();
+        assert!(is_person(&person));
+        assert!(!is_person(access::ANONYMOUS));
+        // A canister id, the management canister and junk are refused.
+        assert!(!is_person("ryjl3-tyaaa-aaaaa-aaaba-cai"));
+        assert!(!is_person("aaaaa-aa"));
+        assert!(!is_person("not a principal"));
+        assert!(!accept_message(
+            "save_bill",
+            "ryjl3-tyaaa-aaaaa-aaaba-cai",
+            false,
+            0
+        ));
+        assert!(matches!(
+            reject_anonymous(
+                "save_bill",
+                &Ctx {
+                    actor: "ryjl3-tyaaa-aaaaa-aaaba-cai".into(),
+                    now_ns: 0
+                }
+            ),
+            Err(ApiError::Denied(_))
+        ));
     }
 }
