@@ -11,6 +11,7 @@ pub mod bank_sync;
 mod bench;
 pub mod bills_api;
 pub mod books_api;
+pub mod cash_api;
 pub mod claims_api;
 pub mod customers_api;
 pub mod dashboards_api;
@@ -2599,6 +2600,90 @@ fn save_pos_file_mapping(unit_id: u64, mapping: String) -> ApiResult<()> {
     let unit = id(unit_id)?;
     guard::update("save_pos_file_mapping", None, |c, ctx| {
         bos_core::sales::save_file_mapping(c, ctx, unit, &mapping)
+    })
+}
+
+// ---- cash drawers (#92) ----
+
+/// Cash drawers at a location, or at every location the caller may see.
+#[ic_cdk::query]
+fn list_cash_drawers(unit_id: Option<u64>) -> ApiResult<Vec<CashDrawerView>> {
+    let unit = unit_id.map(id).transpose()?;
+    guard::query("list_cash_drawers", |c, ctx| {
+        Ok(bos_core::cash::drawers(c, ctx, unit)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds a location's drawer, or changes its name and float.
+#[ic_cdk::update]
+fn save_cash_drawer(input: CashDrawerInput) -> ApiResult<u64> {
+    let d = input.to_core()?;
+    guard::update("save_cash_drawer", Some(d.unit_id), |c, ctx| {
+        bos_core::cash::save_drawer(c, ctx, &d).map(|i| i as u64)
+    })
+}
+
+/// A drawer's business day (today at the location when no day is given).
+#[ic_cdk::query]
+fn cash_drawer_day(drawer_id: u64, day: Option<String>) -> ApiResult<CashDayView> {
+    let drawer = id(drawer_id)?;
+    guard::query("cash_drawer_day", |c, ctx| {
+        bos_core::cash::day(c, ctx, drawer, day.as_deref()).map(Into::into)
+    })
+}
+
+/// Takes cash out of today's drawer for an expense, with a receipt photo.
+#[ic_cdk::update]
+fn add_cash_paid_out(input: CashPaidOutInput) -> ApiResult<u64> {
+    let p = input.to_core()?;
+    guard::update("add_cash_paid_out", None, |c, ctx| {
+        bos_core::cash::add_paid_out(c, ctx, &p).map(|i| i as u64)
+    })
+}
+
+/// Closes a drawer's day with the blind count; returns what was expected.
+#[ic_cdk::update]
+fn close_cash_drawer(
+    drawer_id: u64,
+    day: String,
+    counted_cents: i64,
+    note: String,
+) -> ApiResult<CashCloseView> {
+    let drawer = id(drawer_id)?;
+    guard::update("close_cash_drawer", None, |c, ctx| {
+        bos_core::cash::close(c, ctx, drawer, &day, counted_cents, &note).map(Into::into)
+    })
+}
+
+/// Closes more than $10 off that wait for the caller's review.
+#[ic_cdk::query]
+fn cash_closes_to_review() -> ApiResult<Vec<CashCloseView>> {
+    guard::query("cash_closes_to_review", |c, ctx| {
+        Ok(bos_core::cash::to_review(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Accepts a close more than $10 off and posts it to cash over and short.
+#[ic_cdk::update]
+fn review_cash_close(close_id: u64, note: String) -> ApiResult<CashCloseView> {
+    let close = id(close_id)?;
+    guard::update("review_cash_close", None, |c, ctx| {
+        bos_core::cash::review(c, ctx, close, &note).map(Into::into)
+    })
+}
+
+/// Reopens a close so the day can be counted again.
+#[ic_cdk::update]
+fn reopen_cash_close(close_id: u64) -> ApiResult<()> {
+    let close = id(close_id)?;
+    guard::update("reopen_cash_close", None, |c, ctx| {
+        bos_core::cash::reopen(c, ctx, close)
     })
 }
 

@@ -431,8 +431,27 @@ fn journal_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>>
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Cash deposit bags (#92) closed in the week before the line, for exactly its amount.
+fn bag_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
+    if h.line.amount_cents < 0 {
+        return Ok(vec![]);
+    }
+    Ok(
+        crate::cash::bag_candidates(conn, h.entity, h.line.amount_cents, &h.line.posted_on)?
+            .into_iter()
+            .map(|b| Candidate {
+                target: Target::CashBag(b.id),
+                label: b.label,
+                date: b.day,
+                open_cents: b.amount_cents,
+            })
+            .collect(),
+    )
+}
+
 fn suggestions(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
     let mut all = deposit_candidates(conn, h)?;
+    all.extend(bag_candidates(conn, h)?);
     all.extend(journal_candidates(conn, h)?);
     all.extend(bill_candidates(conn, h, true)?);
     all.extend(invoice_candidates(conn, h, true)?);
@@ -460,7 +479,10 @@ fn matches_of(conn: &Connection, line_id: i64) -> CoreResult<Vec<Match>> {
                   WHEN 'sales_deposit' THEN (SELECT 'Card deposit, ' || n.name || ' sales of ' || m.ref_day
                                     FROM node n WHERE n.id = m.ref_id)
                   WHEN 'journal' THEN (SELECT 'Journal: ' || j.memo FROM journal j WHERE j.id = m.ref_id)
-                  WHEN 'cash_bag' THEN 'Cash deposit bag #' || m.ref_id
+                  WHEN 'cash_bag' THEN (SELECT 'Cash deposit bag, ' || n.name || ' ' || c.business_day
+                                    FROM cash_bag b JOIN cash_close c ON c.id = b.close_id
+                                    JOIN cash_drawer d ON d.id = c.drawer_id
+                                    JOIN node n ON n.id = d.unit_id WHERE b.id = m.ref_id)
                   ELSE (SELECT a.code || ' ' || a.name FROM account a WHERE a.id = m.ref_id)
                 END
          FROM bank_match m WHERE m.bank_line_id = ?1 ORDER BY m.id",
@@ -618,10 +640,18 @@ pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) ->
                 let id = ledger::post_subledger_journal(conn, ctx, &j, "bank_deposit")?;
                 (*unit_id, Some(day.as_str()), Some(id))
             }
-            Target::CashBag(_) => {
-                return Err(CoreError::Invalid(
-                    "cash deposit bags come with cash drawers (#92)".into(),
-                ))
+            Target::CashBag(id) => {
+                if !money_in || parts.len() != 1 {
+                    return Err(CoreError::Invalid(
+                        "a cash bag matches one whole line of money in".into(),
+                    ));
+                }
+                let bag = crate::cash::bag_for_deposit(conn, *id, h.entity, p.amount_cents)?;
+                let transit = account_code(conn, h.entity, DEPOSITS_IN_TRANSIT)?;
+                let mut j = line_journal(&h, transit, bag.unit_id, &bag.label);
+                j.lines[0].unit_id = bag.unit_id;
+                let journal = ledger::post_subledger_journal(conn, ctx, &j, "bank_deposit")?;
+                (*id, None, Some(journal))
             }
             Target::Journal(id) => {
                 if parts.len() != 1 {
@@ -1491,6 +1521,74 @@ mod tests {
                 .suggestions
                 .len(),
             1
+        );
+    }
+
+    #[test]
+    fn a_cash_bag_matches_its_deposit_and_can_be_undone() {
+        use crate::cash;
+        let s = sample();
+        let acct = bank_account(&s);
+        // 2026-05-11, 10 AM in Chicago.
+        let at = |who: &str| Ctx {
+            now_ns: 1_778_511_600 * 1_000_000_000,
+            ..ctx(who)
+        };
+        let drawer = cash::save_drawer(
+            &s.conn,
+            &at(MANAGER),
+            &cash::DrawerInput {
+                id: None,
+                unit_id: s.location_1,
+                name: "Front desk".into(),
+                float_cents: 20_000,
+            },
+        )
+        .unwrap();
+        let close = cash::close(
+            &s.conn,
+            &at(MANAGER),
+            drawer,
+            "2026-05-11",
+            32_500,
+            "Tips left in",
+        )
+        .unwrap();
+        let bag = close.bag.unwrap();
+        assert_eq!(bag.amount_cents, 12_500);
+        let l = line(&s, acct, "2026-05-12", 12_500, "BRANCH DEPOSIT");
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(d.suggestions[0].target, Target::CashBag(bag.id));
+        let part = Part {
+            target: Target::CashBag(bag.id),
+            amount_cents: 12_500,
+        };
+        match_line(&s.conn, &ctx(ACCOUNTANT), l, std::slice::from_ref(&part)).unwrap();
+        let transit = |s: &Sample| -> i64 {
+            s.conn
+                .query_row(
+                    "SELECT coalesce(sum(l.debit_cents - l.credit_cents), 0) FROM journal_line l
+                     JOIN journal j ON j.id = l.journal_id
+                     WHERE l.account_id = ?1 AND j.status = 'posted'",
+                    [code(s, "1090")],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        assert_eq!(transit(&s), 0, "the bag left deposits in transit");
+        assert!(cash::remind_bags(&s.conn, u64::MAX / 2).unwrap() == 0);
+        // A matched bag can't be reopened, or matched twice.
+        assert!(cash::reopen(&s.conn, &at(crate::fixture::OWNER), close.id).is_err());
+        let again = line(&s, acct, "2026-05-12", 12_500, "BRANCH DEPOSIT 2");
+        assert!(match_line(&s.conn, &ctx(ACCOUNTANT), again, &[part]).is_err());
+        undo(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(transit(&s), 12_500);
+        assert_eq!(
+            detail(&s.conn, &ctx(ACCOUNTANT), again)
+                .unwrap()
+                .suggestions[0]
+                .target,
+            Target::CashBag(bag.id)
         );
     }
 

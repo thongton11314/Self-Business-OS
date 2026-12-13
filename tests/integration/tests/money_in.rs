@@ -1,5 +1,5 @@
 //! Money coming in through the real canister: bank accounts and file import into
-//! the bank inbox (#87), across an upgrade; SimpleFIN bank feeds (#88) with the
+//! the bank inbox (#87), across an upgrade; cash drawers (#92); SimpleFIN bank feeds (#88) with the
 //! outcalls mocked.
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -554,4 +554,145 @@ fn rules_file_imported_lines_and_lines_are_matched_or_undone() {
         (rules[0].contains.as_str(), rules[0].lines_matched),
         ("comcast", 1)
     );
+}
+
+#[test]
+fn a_cash_drawer_closes_blind_and_its_bag_is_matched_in_the_bank() {
+    let o = setup();
+    // 2026-05-11, 10 AM in Chicago.
+    o.pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(
+        1_778_511_600_000_000_000,
+    ));
+    let drawer_input = CashDrawerInput {
+        id: None,
+        unit_id: o.location,
+        name: "Front desk".into(),
+        float_cents: 20_000,
+    };
+    // Accountants don't run drawers; the location manager does.
+    assert!(call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "save_cash_drawer",
+        (drawer_input.clone(),)
+    )
+    .is_err());
+    let drawer =
+        call_update::<ApiResult<u64>>(&o.pic, o.id, manager(), "save_cash_drawer", (drawer_input,))
+            .unwrap();
+    let day = call_query::<ApiResult<CashDayView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "cash_drawer_day",
+        (drawer, None::<String>),
+    )
+    .unwrap();
+    assert_eq!(day.day, "2026-05-11");
+    assert!(day.can_close && day.close.is_none());
+    // $15 short with no sales: a note is required and the owner gets a task.
+    assert!(call_update::<ApiResult<CashCloseView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "close_cash_drawer",
+        (drawer, "2026-05-11", 18_500i64, "")
+    )
+    .is_err());
+    let close = call_update::<ApiResult<CashCloseView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "close_cash_drawer",
+        (drawer, "2026-05-11", 18_500i64, "Change given twice"),
+    )
+    .unwrap();
+    assert_eq!(close.status, CashCloseStatus::Review);
+    assert_eq!(close.difference_cents, -1_500);
+    assert!(close.bag.is_none(), "nothing over the float to bag");
+    let tasks = call_update::<ApiResult<Vec<organization::tasks_api::TaskView>>>(
+        &o.pic,
+        o.id,
+        owner(),
+        "tasks",
+        (),
+    )
+    .unwrap();
+    assert!(tasks
+        .iter()
+        .any(|t| t.record.as_deref() == Some(&format!("cash_close:{}", close.id))));
+    call_update::<ApiResult<()>>(&o.pic, o.id, owner(), "reopen_cash_close", (close.id,)).unwrap();
+
+    // Recounted: $325, so $125 goes to the bank and is matched there.
+    let close = call_update::<ApiResult<CashCloseView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "close_cash_drawer",
+        (drawer, "2026-05-11", 32_500i64, "Found the bills"),
+    )
+    .unwrap();
+    let bag = close.bag.unwrap();
+    assert_eq!(bag.amount_cents, 12_500);
+    let account = add_bank_account(&o);
+    import(
+        &o,
+        account,
+        4,
+        &[BankImportRow {
+            posted_on: "2026-05-12".into(),
+            amount_cents: 12_500,
+            description: "BRANCH DEPOSIT".into(),
+            provider_id: None,
+            occurrence: 1,
+        }],
+    );
+    let line = inbox(&o)[0].id;
+    let detail = call_query::<ApiResult<BankLineDetailView>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "bank_line_detail",
+        (line,),
+    )
+    .unwrap();
+    assert_eq!(
+        detail.suggestions[0].target,
+        BankMatchTarget::CashBag(bag.id)
+    );
+    call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "match_bank_line",
+        (
+            line,
+            vec![BankMatchPart {
+                target: BankMatchTarget::CashBag(bag.id),
+                amount_cents: 12_500,
+            }],
+        ),
+    )
+    .unwrap();
+    let day = call_query::<ApiResult<CashDayView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "cash_drawer_day",
+        (drawer, Some("2026-05-11".to_string())),
+    )
+    .unwrap();
+    assert!(day.close.unwrap().bag.unwrap().deposited);
+    // The drawer, its close and its bag survive an upgrade.
+    upgrade(&o.pic, o.controller, o.id, built_wasm("organization"));
+    let day = call_query::<ApiResult<CashDayView>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "cash_drawer_day",
+        (drawer, Some("2026-05-11".to_string())),
+    )
+    .unwrap();
+    assert_eq!(day.close.unwrap().counted_cents, 32_500);
 }
