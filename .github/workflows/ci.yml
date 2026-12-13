@@ -223,7 +223,9 @@ jobs:
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=moderate
       - name: Shell scripts (shellcheck)
-        run: shellcheck -x scripts/*.sh
+        run: shellcheck -x scripts/*.sh scripts/testing/fake-icp
+      - name: Production deploy and rollback script tests (fake ICP, #35)
+        run: scripts/test-production-scripts.sh
       - name: Metadata script tests (migration numbers)
         run: scripts/test-check-pr-metadata.sh
 
