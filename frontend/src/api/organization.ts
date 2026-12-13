@@ -225,6 +225,8 @@ export type Api = Pick<
   | "save_customer"
   | "export_customer"
   | "erase_customer"
+  | "customer_consent_history"
+  | "set_customer_consent"
   | "report_scopes"
   | "statement"
   | "list_clients"

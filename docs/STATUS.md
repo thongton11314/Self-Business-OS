@@ -106,6 +106,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
+| Customer consent log for texts and email (TCPA, CAN-SPAM): dated log of each change and its source, history on the customer card, unsubscribe and STOP handling ready for messaging | #186 | [privacy-notes.md](design/privacy-notes.md#consent-texts-and-emails) |
 
 ## Blocked or open
 

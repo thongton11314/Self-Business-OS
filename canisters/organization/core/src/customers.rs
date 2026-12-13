@@ -483,6 +483,10 @@ pub fn save(conn: &Connection, ctx: &Ctx, c: &Input) -> CoreResult<i64> {
     let pi = phone.as_deref().map(|p| phone_index(&key, p));
     let ei = email.as_deref().map(|e| email_index(&key, e));
     let now = ctx.now_ns as i64;
+    let before = match c.id {
+        Some(id) => current_consent(conn, id)?,
+        None => (false, false),
+    };
     let id = match c.id {
         Some(id) => {
             conn.execute(
@@ -534,6 +538,14 @@ pub fn save(conn: &Connection, ctx: &Ctx, c: &Input) -> CoreResult<i64> {
                 .as_bytes(),
             ),
     )?;
+    log_changes(
+        conn,
+        ctx,
+        id,
+        before,
+        (c.consent_marketing, c.consent_reminders),
+        ConsentSource::Staff,
+    )?;
     Ok(id)
 }
 
@@ -580,6 +592,15 @@ pub fn export(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Export> {
 /// and the owner; audited.
 pub fn erase(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     require_for(conn, ctx, cap::CUSTOMERS_MANAGE, id)?;
+    let before = current_consent(conn, id)?;
+    log_changes(
+        conn,
+        ctx,
+        id,
+        before,
+        (false, false),
+        ConsentSource::DeletedOnRequest,
+    )?;
     conn.execute(
         "UPDATE customer SET first_name = 'Deleted', last_name = '', phone = NULL, email = NULL,
              phone_index = NULL, email_index = NULL, consent_marketing = 0,
@@ -757,6 +778,319 @@ pub fn link_pos_customers(
     Ok((matched, added))
 }
 
+// ---- consent log (#186) ----
+
+/// What a customer agreed to: marketing (texts and email) or appointment reminders.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConsentKind {
+    Marketing,
+    Reminders,
+}
+
+impl ConsentKind {
+    pub fn key(self) -> &'static str {
+        match self {
+            ConsentKind::Marketing => "marketing",
+            ConsentKind::Reminders => "reminders",
+        }
+    }
+    fn from_key(k: &str) -> Option<Self> {
+        match k {
+            "marketing" => Some(ConsentKind::Marketing),
+            "reminders" => Some(ConsentKind::Reminders),
+            _ => None,
+        }
+    }
+}
+
+/// How a consent was given or withdrawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConsentSource {
+    /// A manager or the owner, on the customer's card.
+    Staff,
+    /// The customer, on the booking page (Release 2).
+    Booking,
+    /// The customer replied STOP to a text.
+    StopReply,
+    /// The customer used the unsubscribe link in a marketing email.
+    Unsubscribe,
+    /// The customer asked to be deleted.
+    DeletedOnRequest,
+}
+
+impl ConsentSource {
+    pub fn key(self) -> &'static str {
+        match self {
+            ConsentSource::Staff => "staff",
+            ConsentSource::Booking => "booking",
+            ConsentSource::StopReply => "stop_reply",
+            ConsentSource::Unsubscribe => "unsubscribe",
+            ConsentSource::DeletedOnRequest => "deleted_on_request",
+        }
+    }
+    fn from_key(k: &str) -> Option<Self> {
+        [
+            ConsentSource::Staff,
+            ConsentSource::Booking,
+            ConsentSource::StopReply,
+            ConsentSource::Unsubscribe,
+            ConsentSource::DeletedOnRequest,
+        ]
+        .into_iter()
+        .find(|s| s.key() == k)
+    }
+}
+
+/// One row of a customer's consent history. No contact details.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConsentEvent {
+    pub kind: ConsentKind,
+    pub given: bool,
+    pub source: ConsentSource,
+    pub at_ns: u64,
+    pub recorded_by: String,
+}
+
+/// Who a link or a text reply is recorded as.
+const UNSUBSCRIBE_ACTOR: &str = "unsubscribe-link";
+const STOP_ACTOR: &str = "text-reply";
+
+fn current_consent(conn: &Connection, id: i64) -> CoreResult<(bool, bool)> {
+    Ok(conn.query_row(
+        "SELECT consent_marketing, consent_reminders FROM customer WHERE id = ?1",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?)
+}
+
+/// Logs each consent that changed. Saving the same value again adds nothing.
+fn log_changes(
+    conn: &Connection,
+    ctx: &Ctx,
+    id: i64,
+    before: (bool, bool),
+    after: (bool, bool),
+    source: ConsentSource,
+) -> CoreResult<()> {
+    for (kind, was, now) in [
+        (ConsentKind::Marketing, before.0, after.0),
+        (ConsentKind::Reminders, before.1, after.1),
+    ] {
+        if was == now {
+            continue;
+        }
+        conn.execute(
+            "INSERT INTO customer_consent (customer_id, kind, given, source, at_ns, recorded_by)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            (
+                id,
+                kind.key(),
+                i64::from(now),
+                source.key(),
+                ctx.now_ns as i64,
+                &ctx.actor,
+            ),
+        )?;
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok(if now {
+                "customers.consent.given"
+            } else {
+                "customers.consent.withdrawn"
+            })
+            .record(&format!("customer:{id}"))
+            .after(format!("{}|{}", kind.key(), source.key()).as_bytes()),
+        )?;
+    }
+    Ok(())
+}
+
+/// Gives or withdraws one consent for a customer. Managers and the owner, where
+/// the customer belongs. Recorded as given on the customer's card.
+pub fn set_consent(
+    conn: &Connection,
+    ctx: &Ctx,
+    id: i64,
+    kind: ConsentKind,
+    given: bool,
+) -> CoreResult<()> {
+    require_for(conn, ctx, cap::CUSTOMERS_MANAGE, id)?;
+    let erased: bool = conn.query_row(
+        "SELECT erased_at_ns IS NOT NULL FROM customer WHERE id = ?1",
+        [id],
+        |r| r.get(0),
+    )?;
+    if erased && given {
+        return Err(CoreError::Invalid(
+            "that customer was deleted on request".into(),
+        ));
+    }
+    let before = current_consent(conn, id)?;
+    let after = match kind {
+        ConsentKind::Marketing => (given, before.1),
+        ConsentKind::Reminders => (before.0, given),
+    };
+    apply_consent(conn, ctx, id, before, after, ConsentSource::Staff)
+}
+
+fn apply_consent(
+    conn: &Connection,
+    ctx: &Ctx,
+    id: i64,
+    before: (bool, bool),
+    after: (bool, bool),
+    source: ConsentSource,
+) -> CoreResult<()> {
+    conn.execute(
+        "UPDATE customer SET consent_marketing = ?2, consent_reminders = ?3, updated_at_ns = ?4
+         WHERE id = ?1",
+        rusqlite::params![id, after.0, after.1, ctx.now_ns as i64],
+    )?;
+    log_changes(conn, ctx, id, before, after, source)
+}
+
+/// A customer's consent history, newest first. Managers and the owner; audited
+/// like other views of a customer's details.
+pub fn consent_history(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Vec<ConsentEvent>> {
+    require_for(conn, ctx, cap::CUSTOMERS_MANAGE, id)?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT kind, given, source, at_ns, recorded_by FROM customer_consent
+         WHERE customer_id = ?1 ORDER BY at_ns DESC, id DESC",
+    )?;
+    let rows = stmt.query_map([id], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, i64>(1)? == 1,
+            r.get::<_, String>(2)?,
+            r.get::<_, i64>(3)? as u64,
+            r.get::<_, String>(4)?,
+        ))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (kind, given, source, at_ns, recorded_by) = row?;
+        if let (Some(kind), Some(source)) = (
+            ConsentKind::from_key(&kind),
+            ConsentSource::from_key(&source),
+        ) {
+            out.push(ConsentEvent {
+                kind,
+                given,
+                source,
+                at_ns,
+                recorded_by,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// True if the customer may be sent this kind of message now: consent given and
+/// not deleted on request. Customer messaging checks this before every send.
+pub fn may_message(conn: &Connection, id: i64, kind: ConsentKind) -> CoreResult<bool> {
+    let row: Option<(bool, bool, bool)> = conn
+        .query_row(
+            "SELECT consent_marketing, consent_reminders, erased_at_ns IS NOT NULL
+             FROM customer WHERE id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    Ok(match row {
+        Some((m, r, erased)) => {
+            !erased
+                && match kind {
+                    ConsentKind::Marketing => m,
+                    ConsentKind::Reminders => r,
+                }
+        }
+        None => false,
+    })
+}
+
+fn unsubscribe_mac(key: &[u8; 32], id: i64) -> String {
+    hmac(key, format!("unsubscribe:{id}").as_bytes())[..16]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// The token for a customer's unsubscribe link: the id and a keyed check, so a
+/// link can't be guessed or changed to another customer's.
+pub fn unsubscribe_token(conn: &Connection, id: i64) -> CoreResult<String> {
+    exists(conn, id)?;
+    Ok(format!("{id}.{}", unsubscribe_mac(&key_or_err(conn)?, id)))
+}
+
+/// Withdraws marketing consent from an unsubscribe link. Anyone holding the link
+/// may use it; a wrong or changed token is refused. Using it twice is fine.
+pub fn unsubscribe(conn: &Connection, now_ns: u64, token: &str) -> CoreResult<()> {
+    let bad = || CoreError::Invalid("that unsubscribe link isn't valid".into());
+    let (id, mac) = token.trim().split_once('.').ok_or_else(bad)?;
+    let id: i64 = id.parse().map_err(|_| bad())?;
+    let key = key_or_err(conn)?;
+    let want = unsubscribe_mac(&key, id);
+    // Same length and compared in full, so timing says nothing about the key.
+    if mac.len() != want.len()
+        || mac
+            .bytes()
+            .zip(want.bytes())
+            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
+            != 0
+    {
+        return Err(bad());
+    }
+    exists(conn, id).map_err(|_| bad())?;
+    let ctx = Ctx {
+        actor: UNSUBSCRIBE_ACTOR.into(),
+        now_ns,
+    };
+    let before = current_consent(conn, id)?;
+    apply_consent(
+        conn,
+        &ctx,
+        id,
+        before,
+        (false, before.1),
+        ConsentSource::Unsubscribe,
+    )
+}
+
+/// Withdraws text consent for every customer with this phone after a STOP reply.
+/// A shared family phone stops texts to everyone on it: the person replying owns
+/// the number. Returns how many customers changed.
+pub fn stop_reply(conn: &Connection, now_ns: u64, phone: &str) -> CoreResult<u32> {
+    let Some(phone) = normalize_phone(phone) else {
+        return Ok(0);
+    };
+    let key = key_or_err(conn)?;
+    let ids: Vec<i64> = conn
+        .prepare_cached("SELECT id FROM customer WHERE phone_index = ?1 AND erased_at_ns IS NULL")?
+        .query_map([phone_index(&key, &phone)], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let ctx = Ctx {
+        actor: STOP_ACTOR.into(),
+        now_ns,
+    };
+    let mut n = 0;
+    for id in ids {
+        let before = current_consent(conn, id)?;
+        if before != (false, false) {
+            apply_consent(
+                conn,
+                &ctx,
+                id,
+                before,
+                (false, false),
+                ConsentSource::StopReply,
+            )?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -808,6 +1142,144 @@ mod tests {
 
     fn sys() -> Ctx {
         Ctx::system(NOW)
+    }
+
+    fn hand_added(s: &Sample, phone: &str, first: &str, reminders: bool) -> i64 {
+        save(
+            &s.conn,
+            &ctx(MANAGER),
+            &Input {
+                first_name: first.into(),
+                phone: Some(phone.into()),
+                home_unit_id: Some(s.location_1),
+                consent_reminders: reminders,
+                consent_marketing: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn each_consent_change_is_logged_once_with_its_source() {
+        let s = setup();
+        let id = hand_added(&s, "312 555 0101", "Mai", true);
+        let h = consent_history(&s.conn, &ctx(MANAGER), id).unwrap();
+        assert_eq!(h.len(), 2);
+        assert!(h
+            .iter()
+            .all(|e| e.given && e.source == ConsentSource::Staff));
+        assert!(h.iter().all(|e| e.recorded_by == MANAGER && e.at_ns == NOW));
+        // Recording the same value again adds nothing.
+        set_consent(&s.conn, &ctx(MANAGER), id, ConsentKind::Reminders, true).unwrap();
+        assert_eq!(
+            consent_history(&s.conn, &ctx(MANAGER), id).unwrap().len(),
+            2
+        );
+        // Withdrawn, then given again: both kept.
+        set_consent(&s.conn, &ctx(MANAGER), id, ConsentKind::Reminders, false).unwrap();
+        set_consent(&s.conn, &ctx(MANAGER), id, ConsentKind::Reminders, true).unwrap();
+        let h = consent_history(&s.conn, &ctx(MANAGER), id).unwrap();
+        assert_eq!(h.len(), 4);
+        assert!(may_message(&s.conn, id, ConsentKind::Reminders).unwrap());
+        // Staff see the customer but not the consent log, and can't change it.
+        assert!(matches!(
+            consent_history(&s.conn, &ctx(STAFF), id),
+            Err(CoreError::Denied(_))
+        ));
+        assert!(matches!(
+            set_consent(&s.conn, &ctx(STAFF), id, ConsentKind::Marketing, false),
+            Err(CoreError::Denied(_))
+        ));
+    }
+
+    #[test]
+    fn the_unsubscribe_link_withdraws_marketing_and_cannot_be_forged() {
+        let s = setup();
+        let id = hand_added(&s, "312 555 0102", "Lan", true);
+        let other = hand_added(&s, "312 555 0103", "Tuan", true);
+        let token = unsubscribe_token(&s.conn, id).unwrap();
+        // Another customer's id with this check, or a changed check, is refused.
+        let (_, mac) = token.split_once('.').unwrap();
+        for bad in [
+            format!("{other}.{mac}"),
+            format!("{id}.{}", "0".repeat(32)),
+            format!("{id}.{}", &mac[..10]),
+            "nonsense".into(),
+            format!("{id}"),
+        ] {
+            assert!(matches!(
+                unsubscribe(&s.conn, NOW, &bad),
+                Err(CoreError::Invalid(_))
+            ));
+        }
+        assert!(may_message(&s.conn, other, ConsentKind::Marketing).unwrap());
+        unsubscribe(&s.conn, NOW + 1, &token).unwrap();
+        unsubscribe(&s.conn, NOW + 2, &token).unwrap();
+        assert!(!may_message(&s.conn, id, ConsentKind::Marketing).unwrap());
+        assert!(may_message(&s.conn, id, ConsentKind::Reminders).unwrap());
+        let h = consent_history(&s.conn, &ctx(MANAGER), id).unwrap();
+        assert_eq!(h[0].source, ConsentSource::Unsubscribe);
+        assert!(!h[0].given && h[0].kind == ConsentKind::Marketing);
+        assert_eq!(h.len(), 3, "the second click adds nothing");
+    }
+
+    #[test]
+    fn a_stop_reply_stops_texts_to_everyone_on_that_phone() {
+        let s = setup();
+        let mom = hand_added(&s, "312 555 0104", "Hoa", true);
+        let kid = hand_added(&s, "(312) 555-0104", "Minh", false);
+        let other = hand_added(&s, "312 555 0105", "Bao", true);
+        assert_eq!(stop_reply(&s.conn, NOW, "+1 312 555 0104").unwrap(), 2);
+        for id in [mom, kid] {
+            assert!(!may_message(&s.conn, id, ConsentKind::Marketing).unwrap());
+            assert!(!may_message(&s.conn, id, ConsentKind::Reminders).unwrap());
+        }
+        assert!(may_message(&s.conn, other, ConsentKind::Marketing).unwrap());
+        let h = consent_history(&s.conn, &ctx(MANAGER), mom).unwrap();
+        assert!(h[..2]
+            .iter()
+            .all(|e| !e.given && e.source == ConsentSource::StopReply));
+        assert_eq!(stop_reply(&s.conn, NOW, "312 555 0104").unwrap(), 0);
+        assert_eq!(stop_reply(&s.conn, NOW, "not a phone").unwrap(), 0);
+    }
+
+    #[test]
+    fn a_deleted_customer_keeps_a_consent_log_with_no_contact_details() {
+        let s = setup();
+        let id = hand_added(&s, "312 555 0106", "Thu", true);
+        erase(&s.conn, &ctx(MANAGER), id).unwrap();
+        assert!(!may_message(&s.conn, id, ConsentKind::Reminders).unwrap());
+        let h = consent_history(&s.conn, &ctx(MANAGER), id).unwrap();
+        assert_eq!(h.len(), 4);
+        assert!(h[..2]
+            .iter()
+            .all(|e| !e.given && e.source == ConsentSource::DeletedOnRequest));
+        // The table has no column that could hold a name or contact.
+        let cols: Vec<String> = s
+            .conn
+            .prepare("SELECT name FROM pragma_table_info('customer_consent')")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(
+            cols,
+            [
+                "id",
+                "customer_id",
+                "kind",
+                "given",
+                "source",
+                "at_ns",
+                "recorded_by"
+            ]
+        );
+        assert!(matches!(
+            set_consent(&s.conn, &ctx(MANAGER), id, ConsentKind::Marketing, true),
+            Err(CoreError::Invalid(_))
+        ));
     }
 
     #[test]

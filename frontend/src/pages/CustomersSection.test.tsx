@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { NodeKindKey, type CustomerSummaryView, type NodeView } from "../bindings/organization/organization";
+import { ConsentKindKey, ConsentSourceKey, NodeKindKey, type CustomerSummaryView, type NodeView } from "../bindings/organization/organization";
 import { CustomersScreen, type CustomerActions } from "./CustomersSection";
 
 const anna: CustomerSummaryView = {
@@ -27,6 +27,11 @@ function show(customers = [anna]) {
     save: vi.fn(async () => 2n),
     exportData: vi.fn(),
     erase: vi.fn(async () => {}),
+    consentHistory: vi.fn(async () => [
+      { kind: ConsentKindKey.Marketing, given: false, source: ConsentSourceKey.Unsubscribe, at_ns: 1_780_000_000_000_000_000n, recorded_by: "unsubscribe-link" },
+      { kind: ConsentKindKey.Reminders, given: true, source: ConsentSourceKey.Staff, at_ns: 1_770_000_000_000_000_000n, recorded_by: "manager" },
+    ]),
+    setConsent: vi.fn(async () => {}),
   };
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -73,7 +78,18 @@ test("managers look up by phone and add a customer", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Add a customer" }));
   fireEvent.change(screen.getByLabelText("First name", { selector: "form input" }), { target: { value: "Linh" } });
   fireEvent.click(screen.getByRole("button", { name: "Save customer" }));
-  await waitFor(() =>
-    expect(a.save).toHaveBeenCalledWith(expect.objectContaining({ first_name: "Linh", home_unit_id: 20n, phone: undefined })),
-  );
+  await waitFor(() => expect(a.save).toHaveBeenCalledWith(expect.objectContaining({ first_name: "Linh", home_unit_id: 20n, phone: undefined })));
+});
+
+test("consent can be changed on the card and its dated history shown", async () => {
+  const a = show();
+  fireEvent.click(screen.getByRole("button", { name: "Anna N." }));
+  fireEvent.click(await screen.findByRole("button", { name: "Stop reminders" }));
+  await waitFor(() => expect(a.setConsent).toHaveBeenCalledWith(1n, ConsentKindKey.Reminders, false));
+  fireEvent.click(screen.getByRole("button", { name: "Allow marketing" }));
+  await waitFor(() => expect(a.setConsent).toHaveBeenCalledWith(1n, ConsentKindKey.Marketing, true));
+  fireEvent.click(screen.getByRole("button", { name: "Consent history" }));
+  const list = await screen.findByRole("list", { name: "Consent history" });
+  expect(list).toHaveTextContent("Marketing withdrawn · unsubscribe link");
+  expect(list).toHaveTextContent("Reminders given · recorded by staff");
 });

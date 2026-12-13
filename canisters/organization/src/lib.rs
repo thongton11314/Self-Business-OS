@@ -3273,6 +3273,28 @@ fn export_at_risk_customers(scope: ReportScopeKey) -> ApiResult<Vec<AtRiskContac
     })
 }
 
+/// A customer's consent history, newest first (#186). Managers and the owner.
+#[ic_cdk::query]
+fn customer_consent_history(customer_id: u64) -> ApiResult<Vec<ConsentEventView>> {
+    let cid = id(customer_id)?;
+    guard::query("customer_consent_history", |c, ctx| {
+        Ok(bos_core::customers::consent_history(c, ctx, cid)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Gives or withdraws one consent on the customer's card; logged with its date
+/// and who recorded it (#186). Managers and the owner.
+#[ic_cdk::update]
+fn set_customer_consent(req: SetConsentRequest) -> ApiResult<()> {
+    let cid = id(req.customer_id)?;
+    guard::update("set_customer_consent", None, |c, ctx| {
+        bos_core::customers::set_consent(c, ctx, cid, req.kind.into(), req.given)
+    })
+}
+
 /// Deletes a customer on request: name and contact wiped, visits kept.
 #[ic_cdk::update]
 fn erase_customer(customer_id: u64) -> ApiResult<()> {
