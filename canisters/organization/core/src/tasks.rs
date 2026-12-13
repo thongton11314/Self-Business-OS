@@ -1,0 +1,798 @@
+//! Tasks inbox (#104; design doc module 13, mockup board 2).
+//!
+//! One list per person of what waits for them:
+//! - approvals, worked out live from the approval queues and the caller's
+//!   current grants, so an item leaves every inbox once anyone decides it, and
+//!   moves with the grants when they are reassigned;
+//! - reminders a person sets for themselves, with an optional due date;
+//! - mentions, added when someone names them on a record (comments call
+//!   [`mention`]).
+//!
+//! An approval waiting two business days or more is late. The hourly [`nudge`]
+//! emails each approver once per late item, to their work email.
+
+use crate::access::{self, cap};
+use crate::home::{allowed, business_days_between, companies, day_of_ns, org_time_zone, soft};
+use crate::{audit, bills, claims, localtime, timesheet, CoreError, CoreResult, Ctx};
+use rusqlite::{Connection, OptionalExtension};
+
+/// An approval is late after this many business days.
+pub const LATE_BUSINESS_DAYS: i64 = 2;
+/// Open reminders and mentions one person can hold.
+pub const MAX_OPEN: i64 = 200;
+const MAX_TITLE: usize = 200;
+/// Nudge records older than this are dropped.
+const NUDGE_KEEP_NS: u64 = 90 * 24 * 3_600 * 1_000_000_000;
+/// People checked per nudge run, so a run stays well under the instruction cap.
+const NUDGE_PEOPLE: i64 = 500;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    Claim,
+    Timesheet,
+    Bill,
+    InvoiceCredit,
+    Reminder,
+    Mention,
+}
+
+impl Kind {
+    pub fn is_approval(self) -> bool {
+        !matches!(self, Kind::Reminder | Kind::Mention)
+    }
+
+    fn prefix(self) -> &'static str {
+        match self {
+            Kind::Claim => "claim",
+            Kind::Timesheet => "timesheet",
+            Kind::Bill => "bill",
+            Kind::InvoiceCredit => "invoice_credit",
+            Kind::Reminder | Kind::Mention => "task",
+        }
+    }
+}
+
+/// One line in the inbox.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Task {
+    /// Stable key, such as `claim:12` or `task:3`.
+    pub key: String,
+    pub kind: Kind,
+    /// The claim, timesheet, bill or credit id; the task id for reminders and
+    /// mentions.
+    pub id: i64,
+    pub title: String,
+    /// The place it belongs to, if any.
+    pub node_id: Option<i64>,
+    /// The record a reminder or mention points at, such as `bill:12`.
+    pub record: Option<String>,
+    /// When it started waiting.
+    pub since_ns: u64,
+    /// Local date it is due: two business days after it arrived for approvals,
+    /// the chosen date for reminders.
+    pub due_date: Option<String>,
+    pub late: bool,
+}
+
+/// A reminder a person sets for themselves.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReminderInput {
+    pub title: String,
+    pub due_date: Option<String>,
+    pub record: Option<String>,
+}
+
+fn signed_in(ctx: &Ctx) -> CoreResult<()> {
+    if ctx.actor == access::ANONYMOUS || ctx.actor == audit::SYSTEM_ACTOR {
+        return Err(CoreError::Denied("needs a signed-in user".into()));
+    }
+    Ok(())
+}
+
+fn member(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<access::Grant>> {
+    signed_in(ctx)?;
+    let grants = access::active_grants(conn, &ctx.actor, ctx.now_ns)?;
+    if grants.is_empty() {
+        return Err(CoreError::Denied(
+            "needs access to this organization".into(),
+        ));
+    }
+    Ok(grants)
+}
+
+/// The local date `n` business days after `day`.
+pub fn add_business_days(day: i64, n: i64) -> i64 {
+    let mut d = day;
+    let mut left = n;
+    while left > 0 {
+        d += 1;
+        if localtime::weekday(d) < 5 {
+            left -= 1;
+        }
+    }
+    d
+}
+
+fn date_of(day: i64) -> String {
+    let (y, m, d) = localtime::civil_from_days(day);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn money(c: i64) -> String {
+    crate::invoices::money(c)
+}
+
+/// Approvals waiting for the caller, under their grants right now.
+pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
+    let grants = member(conn, ctx)?;
+    let tz = org_time_zone(conn)?;
+    let today = day_of_ns(ctx.now_ns, &tz);
+    let mut out = Vec::new();
+    let mut push = |kind: Kind, id: i64, title: String, node: Option<i64>, since: u64| {
+        let arrived = day_of_ns(since, &tz);
+        out.push(Task {
+            key: format!("{}:{id}", kind.prefix()),
+            kind,
+            id,
+            title,
+            node_id: node,
+            record: None,
+            since_ns: since,
+            due_date: Some(date_of(add_business_days(arrived, LATE_BUSINESS_DAYS))),
+            late: business_days_between(arrived, today) >= LATE_BUSINESS_DAYS,
+        });
+    };
+    for c in soft(claims::to_review(conn, ctx))? {
+        let at: Option<i64> = conn.query_row(
+            "SELECT submitted_at_ns FROM claim WHERE id = ?1",
+            [c.id],
+            |r| r.get(0),
+        )?;
+        push(
+            Kind::Claim,
+            c.id,
+            format!(
+                "Expense claim from {}: {} at {}",
+                c.person_name,
+                money(c.amount_cents),
+                c.vendor
+            ),
+            Some(c.location_id),
+            at.unwrap_or(0) as u64,
+        );
+    }
+    for s in soft(timesheet::to_approve(conn, ctx))? {
+        let at: i64 = conn.query_row(
+            "SELECT submitted_at_ns FROM timesheet WHERE id = ?1",
+            [s.sheet.id],
+            |r| r.get(0),
+        )?;
+        push(
+            Kind::Timesheet,
+            s.sheet.id,
+            format!(
+                "Timesheet from {}, week of {}",
+                s.sheet.person_name, s.sheet.week_start
+            ),
+            Some(s.sheet.place_id),
+            at as u64,
+        );
+    }
+    for (entity, _, _) in companies(conn)? {
+        for b in soft(bills::list(conn, ctx, entity, true))? {
+            let at: i64 = conn.query_row(
+                "SELECT updated_at_ns FROM bill WHERE id = ?1",
+                [b.id],
+                |r| r.get(0),
+            )?;
+            push(
+                Kind::Bill,
+                b.id,
+                format!(
+                    "Bill from {}: {}, due {}",
+                    b.vendor_name,
+                    money(b.total_cents),
+                    b.due_date
+                ),
+                Some(b.unit_id),
+                at as u64,
+            );
+        }
+        if allowed(conn, &grants, cap::INVOICE_CREDIT_APPROVE, entity)? {
+            let mut stmt = conn.prepare_cached(
+                "SELECT c.id, c.amount_cents, i.number, c.at_ns FROM invoice_credit c
+                 JOIN invoice i ON i.id = c.invoice_id
+                 WHERE i.legal_entity_id = ?1 AND c.status = 'waiting_owner'
+                   AND c.requested_by != ?2
+                 ORDER BY c.id",
+            )?;
+            let rows = stmt
+                .query_map(rusqlite::params![entity, &ctx.actor], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, Option<i64>>(2)?,
+                        r.get::<_, i64>(3)?,
+                    ))
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            for (id, cents, number, at) in rows {
+                let on =
+                    number.map_or_else(|| "a draft invoice".into(), |n| format!("invoice {n}"));
+                push(
+                    Kind::InvoiceCredit,
+                    id,
+                    format!("Credit of {} on {on}", money(cents)),
+                    Some(entity),
+                    at as u64,
+                );
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The caller's inbox: late first, then by due date, then oldest first.
+pub fn inbox(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
+    let mut out = approvals(conn, ctx)?;
+    let tz = org_time_zone(conn)?;
+    let today = localtime::local_date(ctx.now_ns, &tz);
+    let mut stmt = conn.prepare_cached(
+        "SELECT id, kind, title, node_id, record, created_at_ns, due_date FROM task
+         WHERE assignee = ?1 AND done_at_ns IS NULL ORDER BY id",
+    )?;
+    let rows = stmt.query_map([&ctx.actor], |r| {
+        let kind: String = r.get(1)?;
+        let id: i64 = r.get(0)?;
+        let due: Option<String> = r.get(6)?;
+        Ok(Task {
+            key: format!("task:{id}"),
+            kind: if kind == "mention" {
+                Kind::Mention
+            } else {
+                Kind::Reminder
+            },
+            id,
+            title: r.get(2)?,
+            node_id: r.get(3)?,
+            record: r.get(4)?,
+            since_ns: r.get::<_, i64>(5)? as u64,
+            late: due.as_deref().is_some_and(|d| d < today.as_str()),
+            due_date: due,
+        })
+    })?;
+    for t in rows {
+        out.push(t?);
+    }
+    out.sort_by(|a, b| {
+        b.late
+            .cmp(&a.late)
+            .then_with(|| match (&a.due_date, &b.due_date) {
+                (Some(x), Some(y)) => x.cmp(y),
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (None, None) => std::cmp::Ordering::Equal,
+            })
+            .then(a.since_ns.cmp(&b.since_ns))
+            .then(a.key.cmp(&b.key))
+    });
+    Ok(out)
+}
+
+fn clean_title(title: &str) -> CoreResult<String> {
+    let t = title.trim();
+    if t.is_empty() || t.chars().count() > MAX_TITLE || t.contains(['\r', '\n']) {
+        return Err(CoreError::Invalid(
+            "the title must be one line of up to 200 characters".into(),
+        ));
+    }
+    Ok(t.to_string())
+}
+
+fn clean_record(record: Option<&str>) -> CoreResult<Option<String>> {
+    let Some(r) = record.map(str::trim).filter(|r| !r.is_empty()) else {
+        return Ok(None);
+    };
+    let ok = r.len() <= 64
+        && r.split_once(':').is_some_and(|(k, id)| {
+            !k.is_empty()
+                && k.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+                && id.parse::<i64>().is_ok_and(|n| n > 0)
+        });
+    if !ok {
+        return Err(CoreError::Invalid("a record looks like bill:12".into()));
+    }
+    Ok(Some(r.to_string()))
+}
+
+fn open_count(conn: &Connection, who: &str) -> CoreResult<i64> {
+    Ok(conn.query_row(
+        "SELECT count(*) FROM task WHERE assignee = ?1 AND done_at_ns IS NULL",
+        [who],
+        |r| r.get(0),
+    )?)
+}
+
+/// Adds a reminder for the caller. Returns its id.
+pub fn add_reminder(conn: &Connection, ctx: &Ctx, input: &ReminderInput) -> CoreResult<i64> {
+    member(conn, ctx)?;
+    let title = clean_title(&input.title)?;
+    let record = clean_record(input.record.as_deref())?;
+    let due = match input
+        .due_date
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+    {
+        Some(d) => {
+            localtime::day_number(d)
+                .ok_or_else(|| CoreError::Invalid("the due date must be YYYY-MM-DD".into()))?;
+            Some(d.to_string())
+        }
+        None => None,
+    };
+    if open_count(conn, &ctx.actor)? >= MAX_OPEN {
+        return Err(CoreError::Invalid(format!(
+            "you already have {MAX_OPEN} open tasks; finish some first"
+        )));
+    }
+    conn.execute(
+        "INSERT INTO task (assignee, kind, title, due_date, record, node_id, created_by, created_at_ns)
+         VALUES (?1, 'reminder', ?2, ?3, ?4, NULL, ?1, ?5)",
+        rusqlite::params![&ctx.actor, &title, &due, &record, ctx.now_ns as i64],
+    )?;
+    let id = conn.last_insert_rowid();
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("task.add").record(&format!("task:{id}")),
+    )?;
+    Ok(id)
+}
+
+/// Tells `who` (a principal) that the caller named them on `record`. Mentioning
+/// yourself, or someone with no access, does nothing. Returns the task id.
+pub fn mention(
+    conn: &Connection,
+    ctx: &Ctx,
+    who: &str,
+    record: &str,
+    node_id: Option<i64>,
+    text: &str,
+) -> CoreResult<Option<i64>> {
+    signed_in(ctx)?;
+    let record = clean_record(Some(record))?
+        .ok_or_else(|| CoreError::Invalid("a mention needs a record".into()))?;
+    if who == ctx.actor || access::active_grants(conn, who, ctx.now_ns)?.is_empty() {
+        return Ok(None);
+    }
+    if open_count(conn, who)? >= MAX_OPEN {
+        return Ok(None);
+    }
+    let by: Option<String> = conn
+        .query_row(
+            "SELECT display_name FROM person WHERE principal = ?1",
+            [&ctx.actor],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let snippet: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let snippet: String = snippet.chars().take(120).collect();
+    let title = clean_title(&format!(
+        "{} mentioned you: {snippet}",
+        by.as_deref().unwrap_or("Someone")
+    ))?;
+    conn.execute(
+        "INSERT INTO task (assignee, kind, title, due_date, record, node_id, created_by, created_at_ns)
+         VALUES (?1, 'mention', ?2, NULL, ?3, ?4, ?5, ?6)",
+        rusqlite::params![who, &title, &record, node_id, &ctx.actor, ctx.now_ns as i64],
+    )?;
+    let id = conn.last_insert_rowid();
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("task.mention").record(&format!("task:{id}")),
+    )?;
+    Ok(Some(id))
+}
+
+/// Marks one of the caller's reminders or mentions done. Approvals leave the
+/// inbox when they are decided, not here.
+pub fn finish(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
+    signed_in(ctx)?;
+    let row: Option<(String, Option<i64>)> = conn
+        .query_row(
+            "SELECT assignee, done_at_ns FROM task WHERE id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    match row {
+        Some((who, _)) if who != ctx.actor => Err(CoreError::NotFound(format!("task {id}"))),
+        None => Err(CoreError::NotFound(format!("task {id}"))),
+        Some((_, Some(_))) => Ok(()),
+        Some((_, None)) => {
+            conn.execute(
+                "UPDATE task SET done_at_ns = ?2 WHERE id = ?1",
+                rusqlite::params![id, ctx.now_ns as i64],
+            )?;
+            audit::record(
+                conn,
+                ctx,
+                &audit::Event::ok("task.done").record(&format!("task:{id}")),
+            )?;
+            Ok(())
+        }
+    }
+}
+
+/// Emails each signed-in person with a work email once about every approval
+/// that has waited two business days or more. Returns how many emails were
+/// queued. Run hourly.
+pub fn nudge(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
+    conn.execute(
+        "DELETE FROM task_nudge WHERE sent_at_ns < ?1",
+        [now_ns.saturating_sub(NUDGE_KEEP_NS) as i64],
+    )?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT principal, work_email FROM person
+         WHERE principal IS NOT NULL AND work_email IS NOT NULL
+         ORDER BY id LIMIT ?1",
+    )?;
+    let people = stmt
+        .query_map([NUDGE_PEOPLE], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let system = Ctx::system(now_ns);
+    let mut sent = 0;
+    for (principal, to) in people {
+        let ctx = Ctx {
+            actor: principal.clone(),
+            now_ns,
+        };
+        let late = match approvals(conn, &ctx) {
+            Ok(list) => list.into_iter().filter(|t| t.late).collect::<Vec<_>>(),
+            Err(CoreError::Denied(_)) => continue,
+            Err(e) => return Err(e),
+        };
+        let mut fresh = Vec::new();
+        for t in late {
+            let seen: bool = conn.query_row(
+                "SELECT EXISTS (SELECT 1 FROM task_nudge WHERE assignee = ?1 AND item = ?2)",
+                rusqlite::params![&principal, &t.key],
+                |r| r.get(0),
+            )?;
+            if !seen {
+                fresh.push(t);
+            }
+        }
+        if fresh.is_empty() {
+            continue;
+        }
+        let subject = if fresh.len() == 1 {
+            "1 approval has waited 2 business days".to_string()
+        } else {
+            format!("{} approvals have waited 2 business days", fresh.len())
+        };
+        let mut text = String::from("These are waiting for you in Business OS:\n\n");
+        for t in fresh.iter().take(10) {
+            text.push_str(&format!("- {}\n", t.title));
+        }
+        if fresh.len() > 10 {
+            text.push_str(&format!("- and {} more\n", fresh.len() - 10));
+        }
+        text.push_str("\nOpen Tasks in Business OS to decide them.\n");
+        match crate::email::enqueue(
+            conn,
+            &system,
+            "approval_reminder",
+            &to,
+            &subject,
+            &text,
+            None,
+        ) {
+            Ok(_) => sent += 1,
+            // A bad stored address skips this person; the rest still get theirs.
+            Err(CoreError::Invalid(_)) => continue,
+            Err(e) => return Err(e),
+        }
+        for t in &fresh {
+            conn.execute(
+                "INSERT OR IGNORE INTO task_nudge (assignee, item, sent_at_ns) VALUES (?1, ?2, ?3)",
+                rusqlite::params![&principal, &t.key, now_ns as i64],
+            )?;
+        }
+    }
+    Ok(sent)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::access::{Mode, Role};
+    use crate::catalogs::PayType;
+    use crate::claims::ClaimInput;
+    use crate::fixture::{give, sample, Sample, ACCOUNTANT, ADMIN, HR, OWNER, STRANGER};
+    use crate::people::{self, JobInput, PersonInput};
+
+    /// 2026-12-11 (a Friday), America/Chicago.
+    const NOW: u64 = 1_797_000_000_000_000_000;
+    const DAY: u64 = 86_400_000_000_000;
+    const ANN: &str = "aaaaa-aaaaa";
+    const MAI: &str = "ccccc-ccccc";
+
+    fn at(actor: &str, now: u64) -> Ctx {
+        Ctx {
+            actor: actor.into(),
+            now_ns: now,
+        }
+    }
+
+    fn person(s: &Sample, name: &str, principal: &str, email: Option<&str>) {
+        people::save_person(
+            &s.conn,
+            &at(HR, NOW),
+            &PersonInput {
+                id: None,
+                display_name: name.into(),
+                work_email: email.map(Into::into),
+                work_phone: None,
+                principal: Some(principal.into()),
+                personal: None,
+            },
+            Some(&JobInput {
+                id: None,
+                person_id: 0,
+                company_id: s.company_a,
+                location_id: Some(s.location_1),
+                job_title_id: None,
+                manager_id: None,
+                start_date: "2026-01-05".into(),
+                end_date: None,
+                pay_type: PayType::Hourly,
+            }),
+        )
+        .unwrap();
+    }
+
+    /// Ann is staff at Location 1 and Mai manages it. Returns Mai's grant id
+    /// and a submitted $30 claim from Ann.
+    fn setup() -> (Sample, i64, i64) {
+        let s = sample();
+        give(
+            &s.conn,
+            OWNER,
+            ANN,
+            Role::Staff,
+            s.location_1,
+            Mode::Operate,
+        );
+        let mai = give(
+            &s.conn,
+            ADMIN,
+            MAI,
+            Role::LocationManager,
+            s.location_1,
+            Mode::Operate,
+        );
+        person(&s, "Ann", ANN, None);
+        person(&s, "Mai", MAI, Some("mai@example.com"));
+        let meals = claims::categories(&s.conn, &at(ANN, NOW), s.location_1).unwrap()[0].account_id;
+        let id = claims::save(
+            &s.conn,
+            &at(ANN, NOW),
+            &ClaimInput {
+                id: None,
+                location_id: s.location_1,
+                spent_on: "2026-12-10".into(),
+                vendor: "Corner Cafe".into(),
+                amount_cents: 3_000,
+                account_id: meals,
+                client_id: None,
+                note: None,
+                file_id: None,
+            },
+        )
+        .unwrap();
+        claims::submit(&s.conn, &at(ANN, NOW), id).unwrap();
+        (s, mai, id)
+    }
+
+    fn keys(s: &Sample, who: &str, now: u64) -> Vec<String> {
+        inbox(&s.conn, &at(who, now))
+            .unwrap()
+            .into_iter()
+            .map(|t| t.key)
+            .collect()
+    }
+
+    #[test]
+    fn an_approval_done_by_another_approver_leaves_my_inbox() {
+        let (s, _, id) = setup();
+        let key = format!("claim:{id}");
+        assert!(keys(&s, MAI, NOW).contains(&key));
+        assert!(keys(&s, ACCOUNTANT, NOW).contains(&key));
+        assert!(!keys(&s, ANN, NOW).contains(&key), "never your own");
+        claims::approve(&s.conn, &at(MAI, NOW), id).unwrap();
+        assert!(!keys(&s, ACCOUNTANT, NOW).contains(&key));
+        assert!(!keys(&s, MAI, NOW).contains(&key));
+    }
+
+    #[test]
+    fn approvals_follow_reassigned_grants() {
+        let (s, mai, id) = setup();
+        let key = format!("claim:{id}");
+        access::revoke(&s.conn, &at(ADMIN, NOW), mai).unwrap();
+        assert!(
+            inbox(&s.conn, &at(MAI, NOW)).is_err(),
+            "no grants, no inbox"
+        );
+        give(
+            &s.conn,
+            ADMIN,
+            "ddddd-ddddd",
+            Role::LocationManager,
+            s.location_1,
+            Mode::Operate,
+        );
+        assert!(keys(&s, "ddddd-ddddd", NOW).contains(&key));
+    }
+
+    #[test]
+    fn approvals_are_due_two_business_days_later_and_then_late() {
+        let (s, _, id) = setup();
+        let t = inbox(&s.conn, &at(MAI, NOW)).unwrap();
+        let c = t.iter().find(|t| t.key == format!("claim:{id}")).unwrap();
+        // Submitted Friday: due Tuesday.
+        assert_eq!(c.due_date.as_deref(), Some("2026-12-15"));
+        assert!(!c.late);
+        assert!(c.title.contains("Ann") && c.title.contains("$30.00"));
+        // Monday is one business day; Tuesday is two.
+        assert!(!inbox(&s.conn, &at(MAI, NOW + 3 * DAY)).unwrap()[0].late);
+        assert!(inbox(&s.conn, &at(MAI, NOW + 4 * DAY)).unwrap()[0].late);
+    }
+
+    #[test]
+    fn reminders_are_your_own_and_sorted_by_due_date() {
+        let (s, _, _) = setup();
+        let ann = at(ANN, NOW);
+        let later = add_reminder(
+            &s.conn,
+            &ann,
+            &ReminderInput {
+                title: "Order napkins".into(),
+                due_date: Some("2026-12-20".into()),
+                record: None,
+            },
+        )
+        .unwrap();
+        let overdue = add_reminder(
+            &s.conn,
+            &ann,
+            &ReminderInput {
+                title: "Send the W-9".into(),
+                due_date: Some("2026-12-01".into()),
+                record: Some("bill:4".into()),
+            },
+        )
+        .unwrap();
+        let list = inbox(&s.conn, &ann).unwrap();
+        assert_eq!(
+            list.iter().map(|t| t.id).collect::<Vec<_>>(),
+            vec![overdue, later]
+        );
+        assert!(list[0].late && !list[1].late);
+        assert!(keys(&s, MAI, NOW).iter().all(|k| !k.starts_with("task:")));
+        // Only the assignee can finish it; finishing twice is fine.
+        assert!(matches!(
+            finish(&s.conn, &at(MAI, NOW), later),
+            Err(CoreError::NotFound(_))
+        ));
+        finish(&s.conn, &ann, later).unwrap();
+        finish(&s.conn, &ann, later).unwrap();
+        assert_eq!(keys(&s, ANN, NOW), vec![format!("task:{overdue}")]);
+        // Bad input and strangers.
+        for bad in [
+            ReminderInput {
+                title: " ".into(),
+                due_date: None,
+                record: None,
+            },
+            ReminderInput {
+                title: "x".into(),
+                due_date: Some("12/20".into()),
+                record: None,
+            },
+            ReminderInput {
+                title: "x".into(),
+                due_date: None,
+                record: Some("Bill 4".into()),
+            },
+        ] {
+            assert!(matches!(
+                add_reminder(&s.conn, &ann, &bad),
+                Err(CoreError::Invalid(_))
+            ));
+        }
+        let ok = ReminderInput {
+            title: "x".into(),
+            due_date: None,
+            record: None,
+        };
+        assert!(matches!(
+            add_reminder(&s.conn, &at(STRANGER, NOW), &ok),
+            Err(CoreError::Denied(_))
+        ));
+    }
+
+    #[test]
+    fn mentions_reach_people_with_access_only() {
+        let (s, _, _) = setup();
+        let id = mention(
+            &s.conn,
+            &at(MAI, NOW),
+            ANN,
+            "bill:7",
+            Some(s.location_1),
+            "@Ann can you  check\nthis?",
+        )
+        .unwrap()
+        .unwrap();
+        let t = inbox(&s.conn, &at(ANN, NOW)).unwrap();
+        let m = t
+            .iter()
+            .find(|t| t.id == id && t.kind == Kind::Mention)
+            .unwrap();
+        assert_eq!(m.title, "Mai mentioned you: @Ann can you check this?");
+        assert_eq!(m.record.as_deref(), Some("bill:7"));
+        assert_eq!(
+            mention(&s.conn, &at(MAI, NOW), MAI, "bill:7", None, "me").unwrap(),
+            None
+        );
+        assert_eq!(
+            mention(&s.conn, &at(MAI, NOW), STRANGER, "bill:7", None, "hi").unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn a_late_approval_emails_the_approver_once() {
+        let (s, _, _) = setup();
+        let queued = |s: &Sample| -> i64 {
+            s.conn
+                .query_row(
+                    "SELECT count(*) FROM email_outbox WHERE kind = 'approval_reminder'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        assert_eq!(nudge(&s.conn, NOW).unwrap(), 0, "not late yet");
+        assert_eq!(nudge(&s.conn, NOW + 4 * DAY).unwrap(), 1);
+        let (to, subject, body): (String, String, String) = s
+            .conn
+            .query_row(
+                "SELECT to_addr, subject, body_text FROM email_outbox WHERE kind = 'approval_reminder'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(to, "mai@example.com");
+        assert_eq!(subject, "1 approval has waited 2 business days");
+        assert!(body.contains("Expense claim from Ann"));
+        // The next hour sends nothing new.
+        assert_eq!(
+            nudge(&s.conn, NOW + 4 * DAY + 3_600_000_000_000).unwrap(),
+            0
+        );
+        assert_eq!(queued(&s), 1);
+    }
+
+    #[test]
+    fn business_day_arithmetic() {
+        let fri = localtime::day_number("2026-12-11").unwrap();
+        assert_eq!(date_of(add_business_days(fri, 2)), "2026-12-15");
+        assert_eq!(date_of(add_business_days(fri + 1, 1)), "2026-12-14");
+    }
+}

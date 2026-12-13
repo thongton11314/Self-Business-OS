@@ -43,6 +43,7 @@ pub mod setup;
 pub mod shares;
 pub mod square;
 pub mod sync;
+pub mod tasks;
 pub mod time;
 pub mod timesheet;
 
