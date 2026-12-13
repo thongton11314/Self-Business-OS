@@ -52,6 +52,10 @@ export function isOverdue(inv: InvoiceView, on: string): boolean {
   return inv.status === InvoiceStatus.Sent && !!inv.due_date && daysBetween(inv.due_date, on) > 0;
 }
 
+/** Link views the canister returns (#212). */
+const MAX_VIEWS = 20;
+const dateOf = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleDateString();
+
 export function InvoicesTab({ api, files, principal, company, units, rights }: Props) {
   const qc = useQueryClient();
   const entity = company.id;
@@ -68,23 +72,18 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
   const clients = useQuery({ queryKey: key("clients"), queryFn: async () => ok(await api.list_clients(entity)) });
   const invoices = useQuery({
     queryKey: key("invoices", status),
-    queryFn: async () =>
-      ok(await api.list_invoices({ legal_entity_id: entity, status: status === "" ? undefined : status, before_id: undefined, limit: 100 })),
+    queryFn: async () => ok(await api.list_invoices({ legal_entity_id: entity, status: status === "" ? undefined : status, before_id: undefined, limit: 100 })),
   });
   const aging = useQuery({ queryKey: key("aging", on), queryFn: async () => ok(await api.invoice_aging(entity, on)) });
   const refresh = () => {
     for (const k of ["clients", "invoices", "aging", "invoice"]) qc.invalidateQueries({ queryKey: [k] });
   };
   const current = invoices.data?.find((i) => i.id === selected);
-  const waiting = (invoices.data ?? []).flatMap((i) =>
-    i.credits.filter((c) => c.status === CreditStatus.WaitingOwner).map((c) => ({ inv: i, credit: c })),
-  );
+  const waiting = (invoices.data ?? []).flatMap((i) => i.credits.filter((c) => c.status === CreditStatus.WaitingOwner).map((c) => ({ inv: i, credit: c })));
 
   return (
     <div className="space-y-6">
-      {rights.approveCredits && waiting.length > 0 && (
-        <CreditApprovals api={api} items={waiting} onDone={refresh} />
-      )}
+      {rights.approveCredits && waiting.length > 0 && <CreditApprovals api={api} items={waiting} onDone={refresh} />}
 
       <section aria-label="Clients" className="print:hidden">
         <div className="flex items-center justify-between">
@@ -144,11 +143,7 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
           </label>
           {rights.work && (
             <>
-              <button
-                className={button}
-                disabled={!hourlyClients(clients.data ?? []).length}
-                onClick={() => setFromTime(true)}
-              >
+              <button className={button} disabled={!hourlyClients(clients.data ?? []).length} onClick={() => setFromTime(true)}>
                 From approved time
               </button>
               <button className={primary} disabled={!clients.data?.some((c) => !c.archived)} onClick={() => setDrafting(true)}>
@@ -278,17 +273,7 @@ export function lastWeek(d = new Date()): [string, string] {
   return [today(monday), today(sunday)];
 }
 
-function FromTimeForm({
-  api,
-  clients,
-  onClose,
-  onSaved,
-}: {
-  api: Api;
-  clients: ClientView[];
-  onClose: () => void;
-  onSaved: (id: bigint) => void;
-}) {
+function FromTimeForm({ api, clients, onClose, onSaved }: { api: Api; clients: ClientView[]; onClose: () => void; onSaved: (id: bigint) => void }) {
   const [week] = useState(lastWeek);
   const [client, setClient] = useState(String(clients[0]?.id ?? ""));
   const [from, setFrom] = useState(week[0]);
@@ -356,19 +341,7 @@ function blankClient(entity: bigint, unit: bigint | undefined): ClientView {
   };
 }
 
-function ClientForm({
-  api,
-  client,
-  units,
-  onClose,
-  onSaved,
-}: {
-  api: Api;
-  client: ClientView;
-  units: NodeView[];
-  onClose: () => void;
-  onSaved: () => void;
-}) {
+function ClientForm({ api, client, units, onClose, onSaved }: { api: Api; client: ClientView; units: NodeView[]; onClose: () => void; onSaved: () => void }) {
   const [c, setC] = useState(client);
   const [rate, setRate] = useState(client.hourly_rate_cents ? money(client.hourly_rate_cents).replace("$", "") : "");
   const [error, setError] = useState<string>();
@@ -400,11 +373,7 @@ function ClientForm({
       </label>
       <label className="text-sm">
         Billing
-        <select
-          className={`${input} block w-full`}
-          value={c.billing_method}
-          onChange={(e) => setC({ ...c, billing_method: e.target.value as BillingMethod })}
-        >
+        <select className={`${input} block w-full`} value={c.billing_method} onChange={(e) => setC({ ...c, billing_method: e.target.value as BillingMethod })}>
           <option value={BillingMethod.Fixed}>Fixed fee</option>
           <option value={BillingMethod.Hourly}>Hourly</option>
           <option value={BillingMethod.Retainer}>Retainer</option>
@@ -417,22 +386,11 @@ function ClientForm({
       </label>
       <label className="text-sm">
         Terms (days)
-        <input
-          className={`${input} block w-full`}
-          type="number"
-          min={0}
-          max={365}
-          value={c.terms_days}
-          onChange={(e) => setC({ ...c, terms_days: Number(e.target.value) })}
-        />
+        <input className={`${input} block w-full`} type="number" min={0} max={365} value={c.terms_days} onChange={(e) => setC({ ...c, terms_days: Number(e.target.value) })} />
       </label>
       <label className="text-sm">
         Send invoices as
-        <select
-          className={`${input} block w-full`}
-          value={c.delivery}
-          onChange={(e) => setC({ ...c, delivery: e.target.value as InvoiceDelivery })}
-        >
+        <select className={`${input} block w-full`} value={c.delivery} onChange={(e) => setC({ ...c, delivery: e.target.value as InvoiceDelivery })}>
           <option value={InvoiceDelivery.Both}>Email with link</option>
           <option value={InvoiceDelivery.Pdf}>PDF</option>
           <option value={InvoiceDelivery.Link}>Private link only</option>
@@ -556,8 +514,7 @@ function DraftForm({
           </select>
         </label>
         <label className="flex-1 text-sm">
-          Memo{" "}
-          <input className={`${input} w-full`} value={memo} onChange={(e) => setMemo(e.target.value)} />
+          Memo <input className={`${input} w-full`} value={memo} onChange={(e) => setMemo(e.target.value)} />
         </label>
       </div>
       <table className={table}>
@@ -613,21 +570,7 @@ function DraftForm({
   );
 }
 
-function InvoiceDetail({
-  api,
-  files,
-  inv,
-  company,
-  rights,
-  onChanged,
-}: {
-  api: Api;
-  files?: (id: string) => FilesApi;
-  inv: InvoiceView;
-  company: NodeView;
-  rights: Rights;
-  onChanged: () => void;
-}) {
+function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: Api; files?: (id: string) => FilesApi; inv: InvoiceView; company: NodeView; rights: Rights; onChanged: () => void }) {
   const on = today();
   const [issue, setIssue] = useState(on);
   const [link, setLink] = useState<string>();
@@ -749,8 +692,7 @@ function InvoiceDetail({
           ))}
           {inv.credits.map((c) => (
             <li key={`c${c.id}`}>
-              Credit {money(c.amount_cents)}: {c.reason} (
-              {c.status === CreditStatus.WaitingOwner ? "waiting for the owner" : c.status === CreditStatus.Applied ? "applied" : "declined"})
+              Credit {money(c.amount_cents)}: {c.reason} ({c.status === CreditStatus.WaitingOwner ? "waiting for the owner" : c.status === CreditStatus.Applied ? "applied" : "declined"})
             </li>
           ))}
         </ul>
@@ -761,8 +703,7 @@ function InvoiceDetail({
           {inv.status === InvoiceStatus.Draft && !editing && (
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-sm">
-                Issue date{" "}
-                <input className={input} type="date" value={issue} onChange={(e) => setIssue(e.target.value)} />
+                Issue date <input className={input} type="date" value={issue} onChange={(e) => setIssue(e.target.value)} />
               </label>
               <button
                 className={primary}
@@ -771,9 +712,7 @@ function InvoiceDetail({
                   run.mutate(async () => {
                     const sent = ok(await api.send_invoice({ invoice_id: inv.id, issue_date: issue, app_origin: origin }));
                     setLink(sent.link);
-                    return sent.emailed
-                      ? `Sent invoice ${sent.number} and emailed the client.`
-                      : `Invoice ${sent.number} is ready. Send the client the private link below.`;
+                    return sent.emailed ? `Sent invoice ${sent.number} and emailed the client.` : `Invoice ${sent.number} is ready. Send the client the private link below.`;
                   })
                 }
               >
@@ -817,12 +756,10 @@ function InvoiceDetail({
                 }}
               >
                 <label className="text-sm">
-                  Payment ($){" "}
-                  <input className={`${input} w-28`} inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+                  Payment ($) <input className={`${input} w-28`} inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
                 </label>
                 <label className="text-sm">
-                  Received{" "}
-                  <input className={input} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
+                  Received <input className={input} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
                 </label>
                 <button className={button} disabled={run.isPending}>
                   Record payment
@@ -833,9 +770,7 @@ function InvoiceDetail({
                 onSubmit={(e) => {
                   e.preventDefault();
                   run.mutate(async () => {
-                    const out = ok(
-                      await api.credit_invoice({ invoice_id: inv.id, amount_cents: amount(creditAmount), reason: creditReason, date: on }),
-                    );
+                    const out = ok(await api.credit_invoice({ invoice_id: inv.id, amount_cents: amount(creditAmount), reason: creditReason, date: on }));
                     setCreditAmount("");
                     setCreditReason("");
                     return out === CreditOutcome.Applied ? "Credit applied." : "Over $500: the owner was asked to approve it.";
@@ -843,12 +778,10 @@ function InvoiceDetail({
                 }}
               >
                 <label className="text-sm">
-                  Credit or write-off ($){" "}
-                  <input className={`${input} w-28`} inputMode="decimal" value={creditAmount} onChange={(e) => setCreditAmount(e.target.value)} />
+                  Credit or write-off ($) <input className={`${input} w-28`} inputMode="decimal" value={creditAmount} onChange={(e) => setCreditAmount(e.target.value)} />
                 </label>
                 <label className="flex-1 text-sm">
-                  Reason{" "}
-                  <input className={`${input} w-full`} value={creditReason} onChange={(e) => setCreditReason(e.target.value)} />
+                  Reason <input className={`${input} w-full`} value={creditReason} onChange={(e) => setCreditReason(e.target.value)} />
                 </label>
                 <button className={button} disabled={run.isPending}>
                   Apply credit
@@ -869,6 +802,46 @@ function InvoiceDetail({
                 </button>
               )}
             </>
+          )}
+          {(inv.status === InvoiceStatus.Sent || inv.status === InvoiceStatus.Paid) && (
+            <div className="space-y-1 text-sm" aria-label="Private link">
+              <p>
+                {inv.has_link ? "The client's private link is on" : "The private link is turned off"}
+                {inv.has_link && inv.link_ends_at_ns !== undefined && `, until ${dateOf(inv.link_ends_at_ns)}`}.{" "}
+                {inv.link_views_ns.length === 0
+                  ? "Not opened yet."
+                  : `Opened ${inv.link_views_ns.length === MAX_VIEWS ? `${MAX_VIEWS}+` : inv.link_views_ns.length} times, last ${dateOf(inv.link_views_ns[0])}.`}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className={button}
+                  disabled={run.isPending}
+                  onClick={() =>
+                    run.mutate(async () => {
+                      setLink(ok(await api.replace_invoice_link(inv.id, origin)));
+                      return "New link made. The old one no longer works.";
+                    })
+                  }
+                >
+                  {inv.has_link ? "Replace link" : "Make a new link"}
+                </button>
+                {inv.has_link && (
+                  <button
+                    className={button}
+                    disabled={run.isPending}
+                    onClick={() =>
+                      run.mutate(async () => {
+                        ok(await api.revoke_invoice_link(inv.id));
+                        setLink(undefined);
+                        return "Link turned off.";
+                      })
+                    }
+                  >
+                    Turn off link
+                  </button>
+                )}
+              </div>
+            </div>
           )}
         </div>
       )}
@@ -894,19 +867,10 @@ function InvoiceDetail({
   );
 }
 
-function CreditApprovals({
-  api,
-  items,
-  onDone,
-}: {
-  api: Api;
-  items: { inv: InvoiceView; credit: InvoiceView["credits"][number] }[];
-  onDone: () => void;
-}) {
+function CreditApprovals({ api, items, onDone }: { api: Api; items: { inv: InvoiceView; credit: InvoiceView["credits"][number] }[]; onDone: () => void }) {
   const [error, setError] = useState<string>();
   const decide = useMutation({
-    mutationFn: async ({ id, approve }: { id: bigint; approve: boolean }) =>
-      ok(await api.decide_invoice_credit({ credit_id: id, approve, date: today() })),
+    mutationFn: async ({ id, approve }: { id: bigint; approve: boolean }) => ok(await api.decide_invoice_credit({ credit_id: id, approve, date: today() })),
     onSuccess: () => {
       setError(undefined);
       onDone();

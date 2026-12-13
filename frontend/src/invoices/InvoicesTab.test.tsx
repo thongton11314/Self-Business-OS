@@ -2,16 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { Api, PublicApi } from "../api/organization";
-import {
-  BillingMethod,
-  CreditStatus,
-  InvoiceDelivery,
-  InvoiceStatus,
-  NodeKindKey,
-  type ClientView,
-  type InvoiceView,
-  type PublicInvoiceView,
-} from "../bindings/organization/organization";
+import { BillingMethod, CreditStatus, InvoiceDelivery, InvoiceStatus, NodeKindKey, type ClientView, type InvoiceView, type PublicInvoiceView } from "../bindings/organization/organization";
 import { SharedInvoicePage, linkCode } from "../pages/SharedInvoicePage";
 import { InvoicesTab, hourlyClients, isOverdue, lastWeek, toInvoiceLines } from "./InvoicesTab";
 import { lineAmount, parseQty, qtyText } from "./math";
@@ -53,6 +44,8 @@ function invoice(over: Partial<InvoiceView> = {}): InvoiceView {
     credits: [],
     has_link: false,
     last_reminded_at_ns: undefined,
+    link_ends_at_ns: undefined,
+    link_views_ns: new BigUint64Array(),
     ...over,
   };
 }
@@ -76,9 +69,7 @@ test("quantities and amounts match the canister's rounding", () => {
 test("typed lines become input, with the first problem named", () => {
   expect(toInvoiceLines([{ description: "", qty: "", price: "" }])).toBe("Add at least one line.");
   expect(toInvoiceLines([{ description: "Work", qty: "x", price: "10" }])).toMatch(/Line 1: enter a quantity/);
-  expect(toInvoiceLines([{ description: "Work", qty: "2", price: "10.50" }])).toEqual([
-    { description: "Work", quantity_milli: 2000n, unit_price_cents: 1050n, account_id: undefined },
-  ]);
+  expect(toInvoiceLines([{ description: "Work", qty: "2", price: "10.50" }])).toEqual([{ description: "Work", quantity_milli: 2000n, unit_price_cents: 1050n, account_id: undefined }]);
 });
 
 test("overdue means sent, unpaid and past due", () => {
@@ -101,6 +92,36 @@ test("sending a draft shows the private link once", async () => {
   await screen.findByText(/Invoice 1 is ready/);
   expect(screen.getByText(/Private link/)).toHaveTextContent("#" + "a".repeat(64));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ invoice_id: 7n }));
+});
+
+test("a sent invoice's link can be replaced or turned off, and shows its views", async () => {
+  const sent = invoice({
+    status: InvoiceStatus.Sent,
+    number: 1n,
+    issue_date: "2026-11-01",
+    due_date: "2026-12-01",
+    has_link: true,
+    link_views_ns: new BigUint64Array([1_765_000_000_000_000_000n, 1_764_000_000_000_000_000n]),
+  });
+  const replace = vi.fn(async () => okr("https://x.icp0.io/invoice#" + "c".repeat(64)));
+  const revoke = vi.fn(async () => okr(null));
+  const api = {
+    list_clients: async () => okr([client]),
+    list_invoices: async () => okr([sent]),
+    invoice_aging: async () => okr([]),
+    replace_invoice_link: replace,
+    revoke_invoice_link: revoke,
+  } as unknown as Api;
+  render(wrap(<InvoicesTab api={api} principal="p" company={company} units={units} rights={{ work: true, approveCredits: false }} />));
+  fireEvent.click(await screen.findByRole("button", { name: "#1" }));
+  expect(await screen.findByText(/Opened 2 times/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Replace link" }));
+  await screen.findByText(/The old one no longer works/);
+  expect(replace).toHaveBeenCalledWith(7n, window.location.origin);
+  expect(screen.getByText(/Private link \(shown once\)/)).toHaveTextContent("#" + "c".repeat(64));
+  fireEvent.click(screen.getByRole("button", { name: "Turn off link" }));
+  await screen.findByText("Link turned off.");
+  expect(revoke).toHaveBeenCalledWith(7n);
 });
 
 test("the owner sees credits waiting and can approve them", async () => {
@@ -140,7 +161,7 @@ test("the client's link page shows the invoice, and a bad link says so", async (
     paid: false,
   };
   window.location.hash = "#" + "b".repeat(64);
-  const api = { view_shared_invoice: vi.fn(async () => okr(shared)) } as unknown as PublicApi;
+  const api = { open_shared_invoice: vi.fn(async () => okr(shared)) } as unknown as PublicApi;
   render(wrap(<SharedInvoicePage api={api} />));
   expect(await screen.findByText("Invoice 1")).toBeInTheDocument();
   expect(screen.getByText("Amount due").nextSibling).toHaveTextContent("$700.00");

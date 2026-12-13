@@ -1970,11 +1970,44 @@ fn invoice_aging(legal_entity_id: u64, today: String) -> ApiResult<Vec<AgingRowV
     })
 }
 
-/// An invoice for the client holding its private link; no sign-in needed.
+/// Replaced by `open_shared_invoice`, which records each view (#212). Kept so
+/// a page loaded before the change gets a clear answer instead of a missing method.
 #[ic_cdk::query]
-fn view_shared_invoice(code: String) -> ApiResult<PublicInvoiceView> {
-    guard::link_holder("view_shared_invoice", |c| {
-        bos_core::invoices::by_link(c, &code).map(Into::into)
+fn view_shared_invoice(_code: String) -> ApiResult<PublicInvoiceView> {
+    guard::link_holder("view_shared_invoice", |_| {
+        Err(bos_core::CoreError::NotFound(
+            "reload this page to open the invoice".into(),
+        ))
+    })
+}
+
+/// An invoice for the client holding its private link; no sign-in needed. An
+/// update, so each view is recorded (time only). A replaced, revoked or expired
+/// link reads like an unknown one (#212).
+#[ic_cdk::update]
+fn open_shared_invoice(code: String) -> ApiResult<PublicInvoiceView> {
+    guard::invoice_link("open_shared_invoice", |c, ctx| {
+        bos_core::invoices::open_by_link(c, ctx, &code).map(Into::into)
+    })
+}
+
+/// A new private link for a sent invoice; the old one stops working. Returns
+/// the new link once.
+#[ic_cdk::update]
+async fn replace_invoice_link(invoice_id: u64, app_origin: String) -> ApiResult<String> {
+    let invoice = id(invoice_id)?;
+    let code = random_code("replace_invoice_link").await?;
+    guard::update("replace_invoice_link", None, |c, ctx| {
+        bos_core::invoices::replace_link(c, ctx, invoice, &code, &app_origin)
+    })
+}
+
+/// Turns off a sent invoice's private link.
+#[ic_cdk::update]
+fn revoke_invoice_link(invoice_id: u64) -> ApiResult<()> {
+    let invoice = id(invoice_id)?;
+    guard::update("revoke_invoice_link", None, |c, ctx| {
+        bos_core::invoices::revoke_link(c, ctx, invoice)
     })
 }
 
@@ -3472,6 +3505,9 @@ mod tests {
                 }
                 Some(guard::Access::FilesCanister) => {
                     body.contains(&format!("guard::files(\"{name}\""))
+                }
+                Some(guard::Access::InvoiceLink) => {
+                    body.contains(&format!("guard::invoice_link(\"{name}\""))
                 }
                 None => false,
             };
