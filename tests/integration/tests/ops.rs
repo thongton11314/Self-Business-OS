@@ -255,3 +255,93 @@ fn an_encrypted_export_downloads_in_chunks() {
     assert_eq!(b.recipient.as_deref(), Some(key));
     assert!(!b.runs[0].open);
 }
+
+/// The owner's nightly script (decision 0029 #3, #227): a controller exports
+/// the same encrypted file without an app grant, even while the app is frozen;
+/// nobody else can use these methods.
+#[test]
+fn a_controller_exports_for_the_nightly_backup() {
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let e =
+        update::<ApiResult<ExportStarted>>(&pic, id, controller, "start_export_by_controller", ())
+            .unwrap_err();
+    assert!(
+        matches!(e, ApiError::Invalid(ref m) if m.contains("export key")),
+        "{e:?}"
+    );
+    let key = "age1ss5avwxdhe3rajl6xdx4kvut4fs26st8hs7v9vwhr8r0jwfs03uqgqgfh7";
+    update::<ApiResult<()>>(&pic, id, owner, "set_export_key", (key.to_string(),)).unwrap();
+    // The owner signs in to the app, but isn't a controller: dropped.
+    assert!(pic
+        .update_call(
+            id,
+            owner,
+            "start_export_by_controller",
+            candid::encode_args(()).unwrap()
+        )
+        .is_err());
+    update::<ApiResult<FreezeView>>(
+        &pic,
+        id,
+        controller,
+        "freeze_by_controller",
+        (true, Some("weekly backup".to_string())),
+    )
+    .unwrap();
+
+    let started =
+        update::<ApiResult<ExportStarted>>(&pic, id, controller, "start_export_by_controller", ())
+            .unwrap();
+    assert!(started
+        .header
+        .starts_with(b"age-encryption.org/v1\n-> X25519 "));
+    let mut file = started.header.clone();
+    for i in 0..started.run.chunks {
+        file.extend(
+            query::<ApiResult<Vec<u8>>>(
+                &pic,
+                id,
+                controller,
+                "export_chunk_by_controller",
+                (started.run.id, i),
+            )
+            .unwrap(),
+        );
+    }
+    assert_eq!(file.len() as u64, started.run.file_bytes);
+    let denied = query::<ApiResult<Vec<u8>>>(
+        &pic,
+        id,
+        owner,
+        "export_chunk_by_controller",
+        (started.run.id, 0u32),
+    )
+    .unwrap_err();
+    assert!(matches!(denied, ApiError::Denied(_)), "{denied:?}");
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        controller,
+        "finish_export_by_controller",
+        (started.run.id,),
+    )
+    .unwrap();
+    let b = query::<ApiResult<BackupsView>>(&pic, id, owner, "backups", ()).unwrap();
+    assert!(!b.runs[0].open);
+    assert_eq!(b.runs[0].id, started.run.id);
+}

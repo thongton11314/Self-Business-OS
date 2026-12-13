@@ -133,6 +133,10 @@ pub const METHODS: &[(&str, Access)] = &[
     ("start_export", Access::Guarded),
     ("export_chunk", Access::Guarded),
     ("finish_export", Access::Guarded),
+    // The owner's nightly export script (decision 0029 #3, #227).
+    ("start_export_by_controller", Access::Controller),
+    ("export_chunk_by_controller", Access::Controller),
+    ("finish_export_by_controller", Access::Controller),
     ("sensitive_public_key", Access::SignedIn),
     ("sensitive_key", Access::Guarded),
     ("person_sensitive", Access::Guarded),
@@ -369,6 +373,8 @@ pub const RUNS_WHILE_FROZEN: &[&str] = &[
     "export_customer",
     "start_export",
     "finish_export",
+    "start_export_by_controller",
+    "finish_export_by_controller",
     "sensitive_public_key",
     "sensitive_key",
     "person_sensitive",
@@ -505,6 +511,23 @@ pub fn require_controller(method: &str) -> ApiResult<()> {
         )));
     }
     Ok(())
+}
+
+/// A read only canister controllers may make. A query can't keep an audit
+/// entry, so a refusal is only returned.
+pub fn controller_query<R>(
+    method: &str,
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::Controller), "{method}");
+    #[cfg(target_arch = "wasm32")]
+    if !ic_cdk::api::is_controller(&ic_cdk::api::msg_caller()) {
+        return Err(ApiError::Denied(format!(
+            "{method} is for canister controllers"
+        )));
+    }
+    let ctx = ctx();
+    db::with_conn(|c| f(c, &ctx).map_err(Into::into))
 }
 
 /// A change only canister controllers may make.
