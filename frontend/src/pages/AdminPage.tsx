@@ -7,15 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import {
-  AccessMode,
-  LimitKindKey,
-  NodeKindKey,
-  RoleKey,
-  type ApprovalLimitView,
-  type GrantView,
-  type NodeView,
-} from "../bindings/organization/organization";
+import { AccessMode, LimitKindKey, NodeKindKey, RoleKey, type ApprovalLimitView, type GrantView, type NodeView } from "../bindings/organization/organization";
 import { ROLE_LABEL, assignableAt, assignableRoles, grantableAt, isDelayed, modesFor } from "../nav/roles";
 import { useMe, useNodes } from "../shell/data";
 import { rolesAt } from "../nav/scope";
@@ -73,7 +65,7 @@ export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigin
 
 /** The other admin screens this person can open: invitations for anyone who
  * manages access, integrations for owners and admins (the canister checks both). */
-type AdminPath = "/admin/business" | "/setup" | "/admin/people" | "/time" | "/admin/invitations" | "/admin/integrations" | "/admin/dashboards";
+type AdminPath = "/admin/business" | "/setup" | "/admin/people" | "/time" | "/admin/invitations" | "/admin/integrations" | "/admin/dashboards" | "/admin/audit" | "/admin/operations";
 
 export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: string }[] {
   const links: { to: AdminPath; label: string }[] = [];
@@ -84,7 +76,9 @@ export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: s
   // Who is clocked in, forgotten clock-outs and tag rules.
   if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/time", label: "Team time" });
   if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: "Invitations" });
-  if (roles.some(isDelayed)) links.push({ to: "/admin/integrations", label: "Integrations" }, { to: "/admin/dashboards", label: "Dashboards" });
+  if (roles.some(isDelayed)) links.push({ to: "/admin/integrations", label: "Integrations" }, { to: "/admin/dashboards", label: "Dashboards" }, { to: "/admin/operations", label: "Operations" });
+  // The audit trail: everyone who holds audit.read (the CPA also reaches it from Reports).
+  if (roles.some((r) => isDelayed(r) || r === RoleKey.FinanceController)) links.push({ to: "/admin/audit", label: "Audit trail" });
   return links;
 }
 
@@ -150,7 +144,11 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
         Access at {name(scope)} and everything under it. Admin and Owner access starts 24 hours after it's given, and the owner can cancel it until then.
       </p>
-      {revoke.isError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{revoke.error.message}</p>}
+      {revoke.isError && (
+        <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
+          {revoke.error.message}
+        </p>
+      )}
       {pending.isError && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           Couldn't load the grants waiting to start: {pending.error.message}
@@ -169,7 +167,11 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
         <GrantHeader />
         <tbody>{grants.data?.map((g) => row(g, "Remove"))}</tbody>
       </table>
-      {grants.isError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{grants.error.message}</p>}
+      {grants.isError && (
+        <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
+          {grants.error.message}
+        </p>
+      )}
       {places.length > 0 && <GrantForm key={scope.toString()} mine={mine} nodes={nodes} places={places} scope={scope} onDone={refresh} />}
     </div>
   );
@@ -178,31 +180,19 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
 function GrantHeader() {
   return (
     <thead className="text-slate-500">
-        <tr>
-          <th className="py-1 font-normal">Person</th>
-          <th className="font-normal">Role</th>
-          <th className="font-normal">Place</th>
-          <th className="font-normal">Mode</th>
-          <th className="font-normal">Dates</th>
-          <th />
-        </tr>
+      <tr>
+        <th className="py-1 font-normal">Person</th>
+        <th className="font-normal">Role</th>
+        <th className="font-normal">Place</th>
+        <th className="font-normal">Mode</th>
+        <th className="font-normal">Dates</th>
+        <th />
+      </tr>
     </thead>
   );
 }
 
-function GrantForm({
-  mine,
-  nodes,
-  places,
-  scope,
-  onDone,
-}: {
-  mine: readonly GrantView[];
-  nodes: NodeView[];
-  places: NodeView[];
-  scope: bigint;
-  onDone(): void;
-}) {
+function GrantForm({ mine, nodes, places, scope, onDone }: { mine: readonly GrantView[]; nodes: NodeView[]; places: NodeView[]; scope: bigint; onDone(): void }) {
   const { api } = useAuth();
   const [who, setWho] = useState("");
   const [place, setPlace] = useState((places.find((p) => p.id === scope) ?? places[0]).id.toString());
@@ -257,11 +247,7 @@ function GrantForm({
       </label>
       <label className="text-sm">
         Role
-        <select
-          value={role}
-          onChange={(e) => setPicked(e.target.value as RoleKey)}
-          className={`${input} mt-1 block w-full`}
-        >
+        <select value={role} onChange={(e) => setPicked(e.target.value as RoleKey)} className={`${input} mt-1 block w-full`}>
           {assignable.map((r) => (
             <option key={r} value={r}>
               {ROLE_LABEL[r]}
@@ -319,9 +305,7 @@ function LimitsSection({ roles, nodes, scope }: { roles: readonly RoleKey[]; nod
   return (
     <div>
       <h2 className="text-lg font-semibold">Approval limits</h2>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-        Above their limit, an item goes to the next level. The owner has no limit. Only the owner changes these.
-      </p>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Above their limit, an item goes to the next level. The owner has no limit. Only the owner changes these.</p>
       <label className="mt-3 block text-sm">
         Company{" "}
         <select aria-label="Company" value={company} onChange={(e) => setPicked(e.target.value)} className={input}>
@@ -344,7 +328,12 @@ function LimitsTable({ entity, canEdit }: { entity: bigint; canEdit: boolean }) 
     queryKey: ["limits", principal, entity.toString()],
     queryFn: async () => ok(await api!.list_approval_limits(entity)),
   });
-  if (limits.isError) return <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{limits.error.message}</p>;
+  if (limits.isError)
+    return (
+      <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
+        {limits.error.message}
+      </p>
+    );
   return (
     <table className="mt-3 w-full text-left text-sm">
       <thead className="text-slate-500">
@@ -404,7 +393,11 @@ function LimitRow({ limit, entity, canEdit, onSaved }: { limit: ApprovalLimitVie
               Save
             </button>
             {limit.is_default && <span className="text-xs text-slate-500">Suggested</span>}
-            {error && <span role="alert" className="text-xs text-red-700 dark:text-red-400">{error}</span>}
+            {error && (
+              <span role="alert" className="text-xs text-red-700 dark:text-red-400">
+                {error}
+              </span>
+            )}
           </form>
         ) : (
           <span>

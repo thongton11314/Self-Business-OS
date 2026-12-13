@@ -254,7 +254,7 @@ pub struct LineInput {
     pub program_id: Option<i64>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JournalInput {
     pub legal_entity_id: i64,
     /// YYYY-MM-DD.

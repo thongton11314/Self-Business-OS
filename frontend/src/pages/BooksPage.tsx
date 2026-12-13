@@ -8,6 +8,7 @@ import { useAuth } from "../auth/auth";
 import { NodeKindKey, RecordKind, RoleKey, type CloseCheckState, type CloseItem, type NodeView } from "../bindings/organization/organization";
 import { AccountsTab, JournalsTab, LedgerTab, OpeningTab, PeriodDetail, PeriodsList, TrialBalanceTab } from "../books/BooksTabs";
 import { JournalForm } from "../books/JournalForm";
+import { takeDraft } from "../assistant/drafts";
 import { Attachments } from "../shares/Attachments";
 import { ShareFilesTab } from "../shares/ShareFilesTab";
 import { fiscalYearStart, periodLabel, periodOfDate } from "../books/money";
@@ -39,12 +40,13 @@ export function BooksPage() {
   const roles = useRoles();
   const scope = useScope();
   const nodes = useNodes(true).data ?? [];
-  const [picked, setPicked] = useState<bigint | undefined>();
+  const [aiDraft] = useState(() => takeDraft("Journal")?.Journal);
+  const [picked, setPicked] = useState<bigint | undefined>(aiDraft?.legal_entity_id);
   const company = picked !== undefined ? nodes.find((n) => n.id === picked) : companyFor(nodes, scope);
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
   const entity = company?.id;
   const units = unitsOf(nodes, entity);
-  const [tab, setTab] = useState<Tab>("Journals");
+  const [tab, setTab] = useState<Tab>(aiDraft ? "New entry" : "Journals");
   const thisMonth = periodOfDate(new Date());
   const fyStart = fiscalYearStart(thisMonth, company?.entity?.fiscal_year_start_month ?? 1);
   const [from, setFrom] = useState(fyStart);
@@ -191,6 +193,7 @@ export function BooksPage() {
           <JournalForm
             accounts={accountList}
             units={units}
+            initial={aiDraft?.legal_entity_id === entity ? aiDraft : undefined}
             saving={m.isPending}
             onSave={(d) =>
               run(async () =>

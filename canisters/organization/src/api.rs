@@ -139,6 +139,11 @@ impl From<Grant> for GrantView {
 pub struct Me {
     pub principal: Principal,
     pub grants: Vec<GrantView>,
+    /// How long the browser keeps this person signed in (shortest of their roles).
+    pub session_hours: u32,
+    /// The owner froze changes; everything is read-only.
+    pub frozen: bool,
+    pub frozen_reason: Option<String>,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug)]
@@ -583,7 +588,7 @@ pub struct JournalLine {
     pub program_id: Option<u64>,
 }
 
-#[derive(CandidType, Deserialize, Clone, Debug)]
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct NewJournal {
     pub legal_entity_id: u64,
     /// YYYY-MM-DD.

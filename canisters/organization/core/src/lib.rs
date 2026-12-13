@@ -9,7 +9,10 @@
 //! writes another module's tables.
 
 pub mod access;
+pub mod age;
+pub mod assistant;
 pub mod audit;
+pub mod backup;
 pub mod bank;
 #[cfg(any(test, feature = "bench"))]
 pub mod bench;
@@ -18,6 +21,7 @@ pub mod cash;
 pub mod catalogs;
 pub mod chart;
 pub mod claims;
+pub mod comments;
 pub mod customers;
 pub mod dashboards;
 pub mod digest;
@@ -39,6 +43,7 @@ pub mod locations_map;
 pub mod loyalty;
 pub mod matching;
 pub mod migrate;
+pub mod ops;
 pub mod org;
 pub mod package;
 pub mod past_years;
@@ -49,6 +54,7 @@ pub mod reconcile;
 pub mod report_versions;
 pub mod reports;
 pub mod sales;
+pub mod search;
 pub mod setup;
 pub mod shares;
 pub mod simplefin;

@@ -3,7 +3,7 @@
 // else approves within their limit, which posts the bill; payments, partial
 // ones too; aging. A repeated vendor invoice number warns.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { uploadFile, type FilesApi } from "../api/files";
 import { ApiFailure, ok, type Api } from "../api/organization";
 import {
@@ -20,6 +20,7 @@ import {
 } from "../bindings/organization/organization";
 import { money, parseMoney, today } from "../books/money";
 import { button, input, primary, table, th } from "../books/style";
+import { Comments } from "../search/Comments";
 
 export type BillRights = { enter: boolean; approve: boolean; pay: boolean };
 
@@ -141,6 +142,7 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
           onSubmit={(id) => run(async () => ok(await api.submit_bill(id)))}
           onVoid={(id) => run(async () => ok(await api.void_bill(id)))}
           onPay={(id, date, cents, account) => run(async () => ok(await api.record_bill_payment(id, date, cents, account)))}
+          comments={(id) => <Comments api={api} record={`bill:${id}`} />}
         />
       )}
       {(aging.data?.length ?? 0) > 0 && <Aging rows={aging.data!} />}
@@ -370,6 +372,7 @@ export function BillList({
   onSubmit,
   onVoid,
   onPay,
+  comments,
 }: {
   bills: BillView[];
   accounts: AccountView[];
@@ -377,7 +380,10 @@ export function BillList({
   onSubmit: (id: bigint) => Promise<unknown>;
   onVoid: (id: bigint) => Promise<unknown>;
   onPay: (id: bigint, date: string, cents: bigint, account: bigint) => Promise<unknown>;
+  /** The comments thread for a bill, when the screen offers one. */
+  comments?: (id: bigint) => ReactNode;
 }) {
+  const [open, setOpen] = useState<bigint>();
   const payFrom = accounts.filter(
     (a) =>
       !a.archived &&
@@ -411,44 +417,58 @@ export function BillList({
           </thead>
           <tbody>
             {bills.map((b) => (
-              <tr key={String(b.id)} className="border-t border-slate-100 dark:border-slate-800">
-                <td>
-                  {b.vendor_name}
-                  {b.vendor_ref && ` #${b.vendor_ref}`}
-                  {b.kind === BillKind.Credit && " (credit)"}
-                  {b.duplicate_of !== undefined && <span className="ml-1 text-amber-700">duplicate number?</span>}
-                </td>
-                <td>{b.due_date}</td>
-                <td>{money(b.total_cents)}</td>
-                <td>{money(b.total_cents - b.paid_cents)}</td>
-                <td>{STATUS[b.status]}</td>
-                <td className="space-x-1 text-right">
-                  {rights.enter && b.status === BillStatus.Draft && (
-                    <button className={button} onClick={() => onSubmit(b.id)}>
-                      Send for approval
-                    </button>
-                  )}
-                  {rights.enter && (b.status === BillStatus.Draft || b.status === BillStatus.Submitted) && (
-                    <button className={button} onClick={() => onVoid(b.id)}>
-                      Void
-                    </button>
-                  )}
-                  {rights.pay && b.status === BillStatus.Posted && (
-                    <button
-                      className={button}
-                      onClick={() =>
-                        setPaying({
-                          id: b.id,
-                          amount: (Number(b.total_cents - b.paid_cents) / 100).toFixed(2),
-                          account: payFrom[0] ? String(payFrom[0].id) : "",
-                        })
-                      }
-                    >
-                      {b.kind === BillKind.Credit ? "Record refund" : "Record payment"}
-                    </button>
-                  )}
-                </td>
-              </tr>
+              <Fragment key={String(b.id)}>
+                <tr className="border-t border-slate-100 dark:border-slate-800">
+                  <td>
+                    {b.vendor_name}
+                    {b.vendor_ref && ` #${b.vendor_ref}`}
+                    {b.kind === BillKind.Credit && " (credit)"}
+                    {b.duplicate_of !== undefined && <span className="ml-1 text-amber-700">duplicate number?</span>}
+                  </td>
+                  <td>{b.due_date}</td>
+                  <td>{money(b.total_cents)}</td>
+                  <td>{money(b.total_cents - b.paid_cents)}</td>
+                  <td>{STATUS[b.status]}</td>
+                  <td className="space-x-1 text-right">
+                    {rights.enter && b.status === BillStatus.Draft && (
+                      <button className={button} onClick={() => onSubmit(b.id)}>
+                        Send for approval
+                      </button>
+                    )}
+                    {rights.enter && (b.status === BillStatus.Draft || b.status === BillStatus.Submitted) && (
+                      <button className={button} onClick={() => onVoid(b.id)}>
+                        Void
+                      </button>
+                    )}
+                    {rights.pay && b.status === BillStatus.Posted && (
+                      <button
+                        className={button}
+                        onClick={() =>
+                          setPaying({
+                            id: b.id,
+                            amount: (Number(b.total_cents - b.paid_cents) / 100).toFixed(2),
+                            account: payFrom[0] ? String(payFrom[0].id) : "",
+                          })
+                        }
+                      >
+                        {b.kind === BillKind.Credit ? "Record refund" : "Record payment"}
+                      </button>
+                    )}
+                    {comments && (
+                      <button className={button} aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? undefined : b.id)}>
+                        Comments
+                      </button>
+                    )}
+                  </td>
+                </tr>
+                {comments && open === b.id && (
+                  <tr>
+                    <td colSpan={6} className="pb-3">
+                      {comments(b.id)}
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>

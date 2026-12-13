@@ -12,6 +12,7 @@ import {
   type IntegrationsView,
 } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
+import { AskSettingsCard } from "../assistant/AskSettings";
 import { PlaidBanks } from "./PlaidBanks";
 
 /** Plain status line for a card. */
@@ -73,6 +74,12 @@ const STEPS: Record<string, string[]> = {
     "For trying things with Plaid's test banks. In the Plaid dashboard, Developers, Keys, copy the client id and the Sandbox secret.",
     "Paste them here as client_id:secret, save, then press Test connection.",
     "Connect a test bank below (user_good, pass_good). It is used only while the live Plaid card isn't connected.",
+  ],
+  anthropic: [
+    "For Ask Business OS. Sign in at console.anthropic.com with the business's account and add a payment method there.",
+    "Under API Keys, create a key just for Business OS.",
+    "Paste it here, save, then press Test connection. Questions go to Anthropic with names and contact details replaced.",
+    "Then set a monthly spend limit in the Ask Business OS card below: Ask stays paused until you do.",
   ],
 };
 
@@ -136,6 +143,9 @@ export function IntegrationsPage() {
           <PlaidBanks />
         </div>
       )}
+      <div className="max-w-2xl">
+        <AskSettingsCard api={api!} principal={String(principal ?? "")} />
+      </div>
     </>
   );
 }

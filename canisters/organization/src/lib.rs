@@ -7,6 +7,8 @@ use serde::Deserialize;
 
 pub mod api;
 pub mod bank_sync;
+
+pub mod assistant_api;
 #[cfg(feature = "bench")]
 mod bench;
 pub mod bills_api;
@@ -26,17 +28,22 @@ pub mod loyalty_api;
 pub mod mailer;
 pub mod map_api;
 pub mod money_in;
+pub mod ops_api;
 pub mod outcall;
 pub mod people_api;
 pub mod plaid_sync;
 pub mod pos_sync;
 pub mod probe;
 pub mod report_versions_api;
+pub mod search_api;
 pub mod shares_api;
 pub mod tasks_api;
 pub mod time_api;
 
 use api::*;
+use assistant_api::{
+    AskReply, AskRequest, AssistantOverview, AssistantSettings, ReceiptDraft, ReceiptRequest,
+};
 use bills_api::*;
 use books_api::*;
 use bos_core::access::{self, GrantInput};
@@ -52,8 +59,10 @@ use insights_api::*;
 use invoices_api::*;
 use loyalty_api::*;
 use map_api::*;
+use ops_api::*;
 use people_api::*;
 use report_versions_api::*;
+use search_api::*;
 use shares_api::*;
 use tasks_api::*;
 use time_api::*;
@@ -102,6 +111,12 @@ pub fn health_report() -> Health {
 }
 
 /// Current time in nanoseconds (0 in native unit tests).
+/// The owner froze changes (#73): timer jobs pause until it is lifted.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub(crate) fn frozen() -> bool {
+    db::with_conn(|c| bos_core::ops::is_frozen(c))
+}
+
 pub(crate) fn now_ns() -> u64 {
     #[cfg(target_arch = "wasm32")]
     {
@@ -228,12 +243,16 @@ async fn random_code() -> ApiResult<[u8; bos_core::invite::CODE_BYTES]> {
 #[ic_cdk::query]
 fn whoami() -> ApiResult<Me> {
     guard::signed_in("whoami", |c, ctx| {
+        let freeze = bos_core::ops::freeze_state(c)?;
         Ok(Me {
             principal: Principal::from_text(&ctx.actor).unwrap_or(Principal::anonymous()),
             grants: access::active_grants(c, &ctx.actor, ctx.now_ns)?
                 .into_iter()
                 .map(Into::into)
                 .collect(),
+            session_hours: bos_core::ops::my_session_hours(c, &ctx.actor, ctx.now_ns)?,
+            frozen: freeze.frozen,
+            frozen_reason: freeze.reason,
         })
     })
 }
@@ -1094,6 +1113,192 @@ fn set_map_provider(provider: MapProviderKey) -> ApiResult<()> {
     guard::update("set_map_provider", None, |c, ctx| {
         bos_core::locations_map::set_provider(c, ctx, provider.into())
     })
+}
+
+/// Audit events the caller may read (`audit.read` at their places), newest
+/// first, a page at a time.
+#[ic_cdk::query]
+fn audit_search(q: AuditSearch) -> ApiResult<AuditPageView> {
+    let q = q.into_core()?;
+    guard::query("audit_search", |c, ctx| {
+        bos_core::search::audit(c, ctx, &q).map(Into::into)
+    })
+}
+
+/// One search across people, customers, vendors, clients, bills, invoices,
+/// claims and files, limited to what the caller may read.
+#[ic_cdk::query]
+fn search_everything(text: String) -> ApiResult<Vec<SearchHit>> {
+    guard::query("search_everything", |c, ctx| {
+        Ok(bos_core::search::everything(c, ctx, &text)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Comments on a record, like `bill:12`, oldest first.
+#[ic_cdk::query]
+fn comments(record: String) -> ApiResult<Vec<CommentView>> {
+    guard::query("comments", |c, ctx| {
+        Ok(bos_core::comments::list(c, ctx, &record)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds a comment; each person named (People ids) who can read the record
+/// gets a task.
+#[ic_cdk::update]
+fn add_comment(record: String, body: String, mentions: Vec<u64>) -> ApiResult<CommentAdded> {
+    let mentions = mentions
+        .into_iter()
+        .map(id)
+        .collect::<Result<Vec<_>, _>>()?;
+    guard::update("add_comment", None, |c, ctx| {
+        let (comment, told) = bos_core::comments::add(c, ctx, &record, &body, &mentions)?;
+        Ok(CommentAdded {
+            comment: comment.into(),
+            told,
+        })
+    })
+}
+
+/// Turns the read-only freeze on or off (the owner only). While frozen every
+/// change is refused and reads keep working.
+#[ic_cdk::update]
+fn set_freeze(on: bool, reason: Option<String>) -> ApiResult<FreezeView> {
+    let r = guard::update("set_freeze", None, |c, ctx| {
+        bos_core::ops::set_freeze(c, ctx, on, reason.as_deref()).map(Into::into)
+    });
+    if matches!(r, Ok(FreezeView { frozen: false, .. })) {
+        mailer::kick();
+        pos_sync::kick();
+    }
+    r
+}
+
+/// The same switch with the controller key (incident response, step 1).
+#[ic_cdk::update]
+fn freeze_by_controller(on: bool, reason: Option<String>) -> ApiResult<FreezeView> {
+    let r = guard::controller("freeze_by_controller", |c, ctx| {
+        bos_core::ops::set_freeze_by_controller(c, ctx, on, reason.as_deref()).map(Into::into)
+    });
+    if matches!(r, Ok(FreezeView { frozen: false, .. })) {
+        mailer::kick();
+        pos_sync::kick();
+    }
+    r
+}
+
+/// How long each kind of record is kept (admins and the owner).
+#[ic_cdk::query]
+fn retention() -> ApiResult<Vec<RetentionView>> {
+    guard::query("retention", |c, ctx| {
+        Ok(bos_core::ops::retention(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Sets how many years a kind of record is kept, at or above its floor.
+#[ic_cdk::update]
+fn set_retention(record_type: RecordTypeKey, years: u32) -> ApiResult<()> {
+    guard::update("set_retention", None, |c, ctx| {
+        bos_core::ops::set_retention(c, ctx, record_type.into(), years)
+    })
+}
+
+/// Session length for every role (admins and the owner).
+#[ic_cdk::query]
+fn session_lengths() -> ApiResult<Vec<SessionLengthView>> {
+    guard::query("session_lengths", |c, ctx| {
+        Ok(bos_core::ops::sessions(c, ctx)?
+            .into_iter()
+            .map(|(r, hours)| SessionLengthView {
+                role: r.into(),
+                hours,
+            })
+            .collect())
+    })
+}
+
+/// Sets a role's session length, 1 to 24 hours.
+#[ic_cdk::update]
+fn set_session_length(role: RoleKey, hours: u32) -> ApiResult<()> {
+    guard::update("set_session_length", None, |c, ctx| {
+        bos_core::ops::set_session(c, ctx, role.into(), hours)
+    })
+}
+
+/// Cycles, burn, days left and storage (admins and the owner).
+#[ic_cdk::query]
+fn hosting_health() -> ApiResult<HostingView> {
+    guard::query("hosting_health", |c, ctx| {
+        bos_core::ops::hosting(c, ctx, ops_api::measure(c)).map(Into::into)
+    })
+}
+
+/// Export status: the owner's export key and the latest encrypted exports.
+#[ic_cdk::query]
+fn backups() -> ApiResult<BackupsView> {
+    guard::query("backups", |c, ctx| {
+        bos_core::backup::status(c, ctx).map(Into::into)
+    })
+}
+
+/// Sets the age public key exports are encrypted to (the owner only).
+#[ic_cdk::update]
+fn set_export_key(recipient: String) -> ApiResult<()> {
+    guard::update("set_export_key", None, |c, ctx| {
+        bos_core::backup::set_recipient(c, ctx, &recipient)
+    })
+}
+
+/// Starts an encrypted export: copies the database to a snapshot and returns
+/// the file's first bytes. Download the rest with `export_chunk`.
+#[ic_cdk::update]
+async fn start_export() -> ApiResult<ExportStarted> {
+    // Check first, so a refused caller costs no randomness or copy.
+    guard::update("start_export", None, |c, ctx| {
+        bos_core::backup::check_start(c, ctx).map(|_| ())
+    })?;
+    let random = random_code().await?;
+    let size = db::take_snapshot().map_err(|_| ApiError::Internal)?;
+    guard::update("start_export", None, |c, ctx| {
+        let run = bos_core::backup::start(c, ctx, &random, size)?;
+        let header = bos_core::backup::header(c, ctx, run.id)?;
+        Ok(ExportStarted {
+            run: run.into(),
+            header,
+        })
+    })
+}
+
+/// Encrypted chunk `index` (1 MiB of the database) of an open export.
+#[ic_cdk::query]
+fn export_chunk(export_id: u64, index: u32) -> ApiResult<Vec<u8>> {
+    let export = id(export_id)?;
+    guard::query("export_chunk", |c, ctx| {
+        bos_core::backup::chunk(c, ctx, export, index, |o, l| {
+            db::read_snapshot(o, l).map_err(bos_core::CoreError::Db)
+        })
+    })
+}
+
+/// Ends an export: its key and snapshot are deleted.
+#[ic_cdk::update]
+fn finish_export(export_id: u64) -> ApiResult<()> {
+    let export = id(export_id)?;
+    let r = guard::update("finish_export", None, |c, ctx| {
+        bos_core::backup::finish(c, ctx, export)
+    });
+    if r.is_ok() {
+        db::drop_snapshot();
+    }
+    r
 }
 
 /// What is still owed to each vendor, by days past due.
@@ -1980,6 +2185,7 @@ async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
                 | bos_core::email::resend::Outcome::Retry(m) => Err(m),
             }
         }
+        "anthropic" => assistant_api::test_key(&key).await,
         "square" | "square-sandbox" => {
             match pos_sync::locations(&key, service == "square-sandbox").await {
                 Ok(l) => Ok(format!(
@@ -2806,6 +3012,51 @@ fn reopen_cash_close(close_id: u64) -> ApiResult<()> {
     })
 }
 
+/// Ask Business OS: answers a question in plain English with the caller's own
+/// access, with "Open this" links. Personal details are replaced before the
+/// question leaves Business OS and put back in the browser. Audited (no words).
+#[ic_cdk::update]
+async fn ask(req: AskRequest) -> ApiResult<AskReply> {
+    let question = assistant_api::check_question(&req.question)?;
+    let begin = guard::update("ask", None, bos_core::assistant::begin)?;
+    assistant_api::answer(question, begin).await
+}
+
+/// Reads a receipt photo or PDF (at most 1 MB) into the fields of an expense
+/// claim at `location_id` (#106). Nothing is saved: the form shows the fields and
+/// the person saves the claim. Counts as one Ask question; audited as a draft.
+#[ic_cdk::update]
+async fn draft_claim_from_receipt(req: ReceiptRequest) -> ApiResult<ReceiptDraft> {
+    assistant_api::check_receipt(&req)?;
+    let location = api::id(req.location_id)?;
+    let (begin, categories) = guard::update("draft_claim_from_receipt", None, |c, ctx| {
+        let categories = bos_core::claims::categories(c, ctx, location)?;
+        let begin = bos_core::assistant::begin(c, ctx)?;
+        if matches!(begin, bos_core::assistant::Begin::Ready { .. }) {
+            bos_core::assistant::record_receipt_draft(c, ctx, location)?;
+        }
+        Ok((begin, categories))
+    })?;
+    assistant_api::read_receipt(req, begin, categories).await
+}
+
+/// Ask's settings and this month's use, for Admin. Owner and admins.
+#[ic_cdk::query]
+fn assistant_overview() -> ApiResult<AssistantOverview> {
+    guard::query("assistant_overview", |c, ctx| {
+        bos_core::assistant::overview(c, ctx).map(Into::into)
+    })
+}
+
+/// Changes Ask's settings. Owner and admins; only owners change the monthly
+/// spend limit or the model. Audited.
+#[ic_cdk::update]
+fn set_assistant_settings(settings: AssistantSettings) -> ApiResult<()> {
+    guard::update("set_assistant_settings", None, |c, ctx| {
+        bos_core::assistant::set_settings(c, ctx, &settings.to_core())
+    })
+}
+
 ic_cdk::export_candid!();
 
 #[cfg(test)]
@@ -2910,6 +3161,34 @@ mod tests {
             guard::METHODS.len(),
             "every listed method was checked"
         );
+    }
+
+    /// While frozen every update is refused with the read-only message, the
+    /// listed reads and the switch keep working, and queries are untouched (#73).
+    #[test]
+    fn freeze_refuses_changes_but_not_reads() {
+        init();
+        db::with_conn(|c| {
+            c.execute(
+                "INSERT INTO ops_freeze (id, frozen, by_principal, at_ns) VALUES (1, 1, 'test', 0)
+                 ON CONFLICT (id) DO UPDATE SET frozen = 1",
+                [],
+            )
+            .unwrap()
+        });
+        let e = guard::refuse_if_frozen("create_bill").unwrap_err();
+        assert!(
+            matches!(e, ApiError::Invalid(ref m) if m.contains("read-only")),
+            "{e:?}"
+        );
+        assert!(guard::refuse_if_frozen("home").is_ok());
+        assert!(guard::refuse_if_frozen("set_freeze").is_ok());
+        // Every listed method exists and is an update or a controller switch.
+        for m in guard::RUNS_WHILE_FROZEN {
+            assert!(guard::access_of(m).is_some(), "{m} is not a method");
+        }
+        db::with_conn(|c| c.execute("UPDATE ops_freeze SET frozen = 0", []).unwrap());
+        assert!(guard::refuse_if_frozen("create_bill").is_ok());
     }
 
     #[test]

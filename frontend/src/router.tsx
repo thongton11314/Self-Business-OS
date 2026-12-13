@@ -1,13 +1,6 @@
 // Routes: the welcome link, then every menu screen inside the signed-in shell.
 import { QueryClient } from "@tanstack/react-query";
-import {
-  Navigate,
-  Outlet,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  type RouterHistory,
-} from "@tanstack/react-router";
+import { Navigate, Outlet, createRootRoute, createRoute, createRouter, type RouterHistory } from "@tanstack/react-router";
 import { useAuth } from "./auth/auth";
 import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
 import { AdminPage } from "./pages/AdminPage";
@@ -29,10 +22,14 @@ import { MePage, MorePage, PlaceholderPage } from "./pages/ScreenPages";
 import { TasksPage } from "./pages/TasksPage";
 import { DashboardsPage } from "./dashboards/DashboardsPage";
 import { LocationsPage } from "./map/LocationsPage";
+import { AuditPage } from "./search/AuditPage";
+import { SearchPage } from "./search/SearchPage";
+import { OperationsPage } from "./ops/OperationsPage";
 import { DashboardBuilderPage } from "./dashboards/DashboardBuilder";
 import { PeoplePage } from "./pages/PeoplePage";
 import { TimePage } from "./pages/TimePage";
 import { ExpensesPage } from "./pages/ExpensesPage";
+import { AskPage } from "./assistant/Ask";
 import { Centered, SignInPage } from "./pages/SignInPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { Shell, useRoles, useScope } from "./shell/Shell";
@@ -86,6 +83,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "sales") return <SalesPage />;
       if (item.id === "tasks") return <TasksPage />;
       if (item.id === "locations") return <LocationsPage />;
+      if (item.id === "ask") return <AskPage />;
       return <PlaceholderPage item={item} />;
     },
   }),
@@ -98,6 +96,9 @@ const businessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admi
 const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/people", component: PeoplePage });
 const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: DashboardsPage });
 const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: DashboardBuilderPage });
+const auditRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/audit", component: AuditPage });
+const operationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/operations", component: OperationsPage });
+const searchRoute = createRoute({ getParentRoute: () => appRoute, path: "/search", component: SearchPage });
 const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup", component: SetupPage });
 
 const routeTree = rootRoute.addChildren([
@@ -105,7 +106,20 @@ const routeTree = rootRoute.addChildren([
   joinRoute,
   invoiceLinkRoute,
   shareLinkRoute,
-  appRoute.addChildren([indexRoute, ...screenRoutes, integrationsRoute, invitationsRoute, businessRoute, peopleRoute, dashboardsRoute, dashboardBuilderRoute, setupRoute]),
+  appRoute.addChildren([
+    indexRoute,
+    ...screenRoutes,
+    integrationsRoute,
+    invitationsRoute,
+    businessRoute,
+    peopleRoute,
+    dashboardsRoute,
+    dashboardBuilderRoute,
+    auditRoute,
+    operationsRoute,
+    searchRoute,
+    setupRoute,
+  ]),
 ]);
 
 export function makeRouter(history?: RouterHistory) {

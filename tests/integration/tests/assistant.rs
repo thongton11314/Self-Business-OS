@@ -1,0 +1,370 @@
+//! Ask Business OS with Anthropic's API mocked (#105): nothing is sent before a
+//! spend limit, personal details stay in the canister, tools run with the
+//! caller's access, and use is counted.
+#![cfg(not(target_arch = "wasm32"))]
+
+use candid::{decode_one, encode_one, Principal};
+use integration_tests::{call_query as query, call_update as update, *};
+use organization::api::*;
+use organization::assistant_api::*;
+use organization::people_api::{JobInputView, PersonInputView};
+use pocket_ic::common::rest::{
+    CanisterHttpReply, CanisterHttpRequest, CanisterHttpResponse, MockCanisterHttpResponse,
+};
+use pocket_ic::PocketIc;
+
+const KEY: &str = "sk-ant-IntegrationTestKey_7Y2X";
+
+fn setup() -> (PocketIc, Principal, Principal) {
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .expect("bootstrap");
+    (pic, id, owner)
+}
+
+fn pending(pic: &PocketIc) -> Vec<CanisterHttpRequest> {
+    for _ in 0..10 {
+        pic.tick();
+        let reqs = pic.get_canister_http();
+        if !reqs.is_empty() {
+            return reqs;
+        }
+    }
+    vec![]
+}
+
+fn reply(pic: &PocketIc, req: &CanisterHttpRequest, status: u16, body: &str) {
+    pic.mock_canister_http_response(MockCanisterHttpResponse {
+        subnet_id: req.subnet_id,
+        request_id: req.request_id,
+        response: CanisterHttpResponse::CanisterHttpReply(CanisterHttpReply {
+            status,
+            headers: vec![],
+            body: body.as_bytes().to_vec(),
+        }),
+        additional_responses: vec![],
+    });
+}
+
+fn header<'a>(req: &'a CanisterHttpRequest, name: &str) -> Option<&'a str> {
+    req.headers
+        .iter()
+        .find(|h| h.name.eq_ignore_ascii_case(name))
+        .map(|h| h.value.as_str())
+}
+
+#[test]
+fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
+    let (pic, id, owner) = setup();
+    update::<ApiResult<IntegrationCard>>(
+        &pic,
+        id,
+        owner,
+        "connect_integration",
+        (ConnectIntegration {
+            service: "anthropic".into(),
+            key: KEY.into(),
+            sender: None,
+        },),
+    )
+    .unwrap();
+
+    // No spend limit yet: a plain message and no request.
+    let paused: AskReply = update::<ApiResult<AskReply>>(
+        &pic,
+        id,
+        owner,
+        "ask",
+        (AskRequest {
+            question: "How is cash?".into(),
+        },),
+    )
+    .unwrap();
+    assert_eq!(paused.outcome, AskOutcome::Paused);
+    assert!(paused.answer.contains("spend limit"));
+    assert!(pending(&pic).is_empty());
+
+    let mut overview: AssistantOverview =
+        query::<ApiResult<AssistantOverview>>(&pic, id, owner, "assistant_overview", ()).unwrap();
+    assert!(overview.connected && overview.can_set_cap);
+    overview.settings.monthly_cap_cents = 2_000;
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "set_assistant_settings",
+        (overview.settings,),
+    )
+    .unwrap();
+
+    // The question leaves without the email; the key is only in a header.
+    let msg = pic
+        .submit_call(
+            id,
+            owner,
+            "ask",
+            encode_one(AskRequest {
+                question: "How is cash? Send it to boss@example.com".into(),
+            })
+            .unwrap(),
+        )
+        .unwrap();
+    let first = pending(&pic);
+    assert_eq!(first.len(), 1);
+    let r = &first[0];
+    assert_eq!(r.url, "https://api.anthropic.com/v1/messages");
+    assert_eq!(header(r, "x-api-key"), Some(KEY));
+    let body = String::from_utf8(r.body.clone()).unwrap();
+    assert!(
+        !body.contains("boss@example.com") && !body.contains(KEY),
+        "{body}"
+    );
+    assert!(body.contains("[P1]"));
+    reply(
+        &pic,
+        r,
+        200,
+        r#"{"stop_reason":"tool_use","content":[
+            {"type":"thinking","thinking":"","signature":"sig-1"},
+            {"type":"tool_use","id":"toolu_1","name":"home_summary","input":{}}],
+            "usage":{"input_tokens":2000,"output_tokens":100}}"#,
+    );
+
+    // The tool ran as the owner; its result goes back after the thinking block.
+    let second = pending(&pic);
+    assert_eq!(second.len(), 1);
+    let body = String::from_utf8(second[0].body.clone()).unwrap();
+    assert!(body.contains("sig-1") && body.contains("\"tool_use_id\":\"toolu_1\""));
+    assert!(body.contains("today"), "home summary was read: {body}");
+    reply(
+        &pic,
+        &second[0],
+        200,
+        r#"{"stop_reason":"end_turn","content":[
+            {"type":"text","text":"Cash is $0.00 across your companies. I can't send email; [P1] can be added on the Integrations page."}],
+            "usage":{"input_tokens":3000,"output_tokens":60}}"#,
+    );
+    let answer: ApiResult<AskReply> = decode_one(&pic.await_call(msg).unwrap()).unwrap();
+    let answer = answer.unwrap();
+    assert_eq!(answer.outcome, AskOutcome::Answered);
+    assert!(answer.answer.starts_with("Cash is $0.00"));
+    assert_eq!(
+        answer.placeholders,
+        vec![Placeholder {
+            token: "[P1]".into(),
+            value: "boss@example.com".into()
+        }]
+    );
+    assert_eq!(
+        answer.links,
+        vec![AskLink {
+            label: "Open Home".into(),
+            path: "/".into()
+        }]
+    );
+
+    // Use is counted: one question, two calls at list price.
+    let o: AssistantOverview =
+        query::<ApiResult<AssistantOverview>>(&pic, id, owner, "assistant_overview", ()).unwrap();
+    assert_eq!(o.questions, 1);
+    assert_eq!(o.spent_micros, 5_000 * 4 + 160 * 20);
+
+    // Anthropic refusing the key reads plainly.
+    let msg = pic
+        .submit_call(
+            id,
+            owner,
+            "ask",
+            encode_one(AskRequest {
+                question: "Revenue this month?".into(),
+            })
+            .unwrap(),
+        )
+        .unwrap();
+    let r = pending(&pic);
+    reply(
+        &pic,
+        &r[0],
+        401,
+        r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#,
+    );
+    let failed: ApiResult<AskReply> = decode_one(&pic.await_call(msg).unwrap()).unwrap();
+    let failed = failed.unwrap();
+    assert_eq!(failed.outcome, AskOutcome::Failed);
+    assert!(failed.answer.contains("refused the key"));
+
+    // Strangers are refused at the door, before anything is sent.
+    assert!(pic
+        .submit_call(
+            id,
+            user("stranger"),
+            "ask",
+            encode_one(AskRequest {
+                question: "Revenue?".into()
+            })
+            .unwrap(),
+        )
+        .is_err());
+    assert!(pending(&pic).is_empty());
+}
+
+/// #106: a receipt photo is read in one call into claim fields; nothing is saved.
+#[test]
+fn a_receipt_fills_claim_fields_without_saving() {
+    let (pic, id, owner) = setup();
+    update::<ApiResult<IntegrationCard>>(
+        &pic,
+        id,
+        owner,
+        "connect_integration",
+        (ConnectIntegration {
+            service: "anthropic".into(),
+            key: KEY.into(),
+            sender: None,
+        },),
+    )
+    .unwrap();
+    let mut overview: AssistantOverview =
+        query::<ApiResult<AssistantOverview>>(&pic, id, owner, "assistant_overview", ()).unwrap();
+    overview.settings.monthly_cap_cents = 2_000;
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "set_assistant_settings",
+        (overview.settings,),
+    )
+    .unwrap();
+    let company = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let location = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "Location 1".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+
+    // Claims are for people in the team directory.
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "save_person",
+        (PersonInputView {
+            id: None,
+            display_name: "Owner".into(),
+            work_email: None,
+            work_phone: None,
+            principal: Some(owner.to_text()),
+            personal: None,
+            first_job: Some(JobInputView {
+                id: None,
+                person_id: 0,
+                company_id: company,
+                location_id: Some(location),
+                job_title_id: None,
+                manager_id: None,
+                start_date: "2020-01-06".into(),
+                end_date: None,
+                pay_type: PayTypeKey::Salary,
+            }),
+        },),
+    )
+    .unwrap();
+
+    // Not an image or PDF: refused before anything is sent.
+    let gif = update::<ApiResult<ReceiptDraft>>(
+        &pic,
+        id,
+        owner,
+        "draft_claim_from_receipt",
+        (ReceiptRequest {
+            location_id: location,
+            mime: "image/gif".into(),
+            bytes: vec![1, 2, 3],
+        },),
+    );
+    assert!(gif.is_err());
+
+    let msg = pic
+        .submit_call(
+            id,
+            owner,
+            "draft_claim_from_receipt",
+            encode_one(ReceiptRequest {
+                location_id: location,
+                mime: "image/png".into(),
+                bytes: b"png-bytes".to_vec(),
+            })
+            .unwrap(),
+        )
+        .unwrap();
+    let reqs = pending(&pic);
+    assert_eq!(reqs.len(), 1);
+    let body = String::from_utf8(reqs[0].body.clone()).unwrap();
+    assert!(
+        body.contains(r#""media_type":"image/png""#) && body.contains("cG5nLWJ5dGVz"),
+        "{body}"
+    );
+    assert!(body.contains("6100 Rent") && body.contains("json_schema") && !body.contains(KEY));
+    reply(
+        &pic,
+        &reqs[0],
+        200,
+        r#"{"stop_reason":"end_turn","content":[
+            {"type":"text","text":"{\"vendor\":\"Corner Supply\",\"amount_cents\":4210,\"spent_on\":\"2026-12-10\",\"category\":\"6200\",\"note\":\"Paper towels\",\"unreadable\":false}"}
+        ],"usage":{"input_tokens":1500,"output_tokens":60}}"#,
+    );
+    let got: ApiResult<ReceiptDraft> = decode_one(&pic.await_call(msg).unwrap()).unwrap();
+    let got = got.unwrap();
+    assert_eq!(got.outcome, AskOutcome::Answered);
+    assert_eq!(
+        (
+            got.vendor.as_str(),
+            got.amount_cents,
+            got.spent_on.as_deref()
+        ),
+        ("Corner Supply", Some(4210), Some("2026-12-10"))
+    );
+    assert!(got.account_id.is_some());
+
+    // One question counted, at list price; no claim was stored.
+    let after: AssistantOverview =
+        query::<ApiResult<AssistantOverview>>(&pic, id, owner, "assistant_overview", ()).unwrap();
+    assert_eq!(after.questions, 1);
+    assert_eq!(after.spent_micros, 1500 * 4 + 60 * 20);
+}

@@ -1,10 +1,6 @@
 // The organization canister, with the signed-in person's identity.
 import type { Identity } from "@icp-sdk/core/agent";
-import {
-  createActor,
-  type ApiError,
-  type Organization,
-} from "../bindings/organization/organization";
+import { createActor, type ApiError, type Organization } from "../bindings/organization/organization";
 import { organizationCanisterId } from "../config";
 
 export type Api = Pick<
@@ -20,6 +16,10 @@ export type Api = Pick<
   | "change_setup_step"
   | "list_catalogs"
   | "save_job_title"
+  | "ask"
+  | "draft_claim_from_receipt"
+  | "assistant_overview"
+  | "set_assistant_settings"
   | "save_business_line"
   | "save_program"
   | "archive_catalog_item"
@@ -91,6 +91,21 @@ export type Api = Pick<
   | "locations_map"
   | "set_map_pin"
   | "set_map_provider"
+  | "audit_search"
+  | "search_everything"
+  | "comments"
+  | "add_comment"
+  | "set_freeze"
+  | "retention"
+  | "set_retention"
+  | "session_lengths"
+  | "set_session_length"
+  | "hosting_health"
+  | "backups"
+  | "set_export_key"
+  | "start_export"
+  | "export_chunk"
+  | "finish_export"
   | "my_timesheet_week"
   | "submit_timesheet"
   | "timesheets_to_approve"

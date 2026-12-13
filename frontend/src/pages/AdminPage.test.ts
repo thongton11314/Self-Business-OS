@@ -63,9 +63,20 @@ test("the owner role fits only the organization and a location manager only a lo
 });
 
 test("admin links follow the roles held", () => {
-  expect(adminLinks([RoleKey.Owner]).map((l) => l.label)).toEqual(["Business setup", "Guided setup", "Team", "Team time", "Invitations", "Integrations", "Dashboards"]);
-  expect(adminLinks([RoleKey.Admin]).map((l) => l.to)).toEqual(["/admin/business", "/setup", "/admin/people", "/time", "/admin/invitations", "/admin/integrations", "/admin/dashboards"]);
+  expect(adminLinks([RoleKey.Owner]).map((l) => l.label)).toEqual(["Business setup", "Guided setup", "Team", "Team time", "Invitations", "Integrations", "Dashboards", "Operations", "Audit trail"]);
+  expect(adminLinks([RoleKey.Admin]).map((l) => l.to)).toEqual([
+    "/admin/business",
+    "/setup",
+    "/admin/people",
+    "/time",
+    "/admin/invitations",
+    "/admin/integrations",
+    "/admin/dashboards",
+    "/admin/operations",
+    "/admin/audit",
+  ]);
   expect(adminLinks([RoleKey.LocationManager]).map((l) => l.label)).toEqual(["Team", "Team time", "Invitations"]);
   expect(adminLinks([RoleKey.HrManager]).map((l) => l.label)).toEqual(["Team", "Team time"]);
   expect(adminLinks([RoleKey.Accountant])).toEqual([]);
+  expect(adminLinks([RoleKey.FinanceController]).map((l) => l.label)).toContain("Audit trail");
 });

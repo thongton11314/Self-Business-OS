@@ -12,6 +12,9 @@ pub const NUDGE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(6
 pub fn arm() {
     #[cfg(target_arch = "wasm32")]
     ic_cdk_timers::set_timer_interval(NUDGE_INTERVAL, || async {
+        if crate::frozen() {
+            return;
+        }
         let sent =
             crate::db::with_conn(|c| bos_core::with_tx(c, |tx| t::nudge(tx, crate::now_ns())));
         // Deposit bags not in the bank 2 days after close (#92).
