@@ -1,6 +1,6 @@
 # Outcalls and chunked imports: spike notes
 
-Issue #41 (pre-production review S6 and S7). Written 2026-12-12. Code: `canisters/organization/src/outcall.rs` (calls), `canisters/organization/src/probe.rs` (staging measurement), `canisters/organization/core/src/sync.rs` (sync skeleton), `frontend/src/imports/batch.ts` (file import).
+Issue #41 (pre-production review S6 and S7). Written 2026-12-12. Code: `canisters/organization/src/outcall.rs` (calls), the staging measurement `probe.rs` (removed in #258 once measured), `canisters/organization/core/src/sync.rs` (sync skeleton), `frontend/src/imports/batch.ts` (file import).
 
 ## How outcalls are made
 
@@ -28,7 +28,7 @@ These estimates turned out low for replicated calls (see the measured table). **
 
 ### Measured on staging
 
-The staging organization canister runs `probe.rs` a few seconds after each deploy: three rounds of the two 401 calls above, keyless. Results stay in `health` until the next upgrade. Read them with `icp canister call 7kv52-7iaaa-aaaay-aafqq-cai health '()' --query -n ic` (field `probe`). Cycles charged is the balance drop around the call (includes a little noise from other charges); round trip is block time, so it moves in steps of about one round.
+The staging organization canister ran `probe.rs` a few seconds after each deploy, until #258 removed it: three rounds of the two 401 calls above, keyless. Results were shown in `health` (field `probe`) until the next upgrade. Cycles charged is the balance drop around the call (includes a little noise from other charges); round trip is block time, so it moves in steps of about one round.
 
 | Call | Mode | Cycles attached | Cycles charged | Round trip |
 |---|---|---|---|---|

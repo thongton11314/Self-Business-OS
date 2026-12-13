@@ -21,6 +21,6 @@ The owner may later sell Business OS to other businesses, or sell the product it
 ## Consequences
 
 - Rule for all work: no business names, canister IDs or origins hard-coded in app code. Install-specific values live in `.icp/data/mappings/<env>.ids.json`, the environment config and canister settings. Tests may use fixed IDs.
-- Known exception: `canisters/organization/src/probe.rs` checks the staging organization ID; it is temporary and goes with #70.
+- Known exception: `canisters/organization/src/probe.rs` checks the staging organization ID; it is temporary and goes with #70. (Removed by #258.)
 - Each install has its own owner, invites, deploy key (one GitHub environment per install) and cycles. Creating an install spends cycles, so each needs the owner's approval; production rules (0001 to 0021) apply per install.
 - #126 (after Release 1): provisioning workflow and a hand-over checklist (add the buyer as controller, remove the owner's keys on request).
