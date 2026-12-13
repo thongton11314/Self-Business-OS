@@ -188,3 +188,70 @@ fn retention_floor_and_session_lengths() {
     assert!(h.cycles > 0u32);
     assert!(h.database_bytes > 0);
 }
+
+#[test]
+fn an_encrypted_export_downloads_in_chunks() {
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    let stranger = user("stranger");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    // No key yet: refused.
+    assert!(update::<ApiResult<ExportStarted>>(&pic, id, owner, "start_export", ()).is_err());
+    // A throwaway test key: nothing real is ever encrypted to it.
+    let key = "age1ss5avwxdhe3rajl6xdx4kvut4fs26st8hs7v9vwhr8r0jwfs03uqgqgfh7";
+    update::<ApiResult<()>>(&pic, id, owner, "set_export_key", (key.to_string(),)).unwrap();
+    // Someone with no grant is dropped before the call runs.
+    assert!(pic
+        .update_call(
+            id,
+            stranger,
+            "start_export",
+            candid::encode_args(()).unwrap()
+        )
+        .is_err());
+
+    let started = update::<ApiResult<ExportStarted>>(&pic, id, owner, "start_export", ()).unwrap();
+    assert!(started
+        .header
+        .starts_with(b"age-encryption.org/v1\n-> X25519 "));
+    let mut file = started.header.clone();
+    for i in 0..started.run.chunks {
+        file.extend(
+            query::<ApiResult<Vec<u8>>>(&pic, id, owner, "export_chunk", (started.run.id, i))
+                .unwrap(),
+        );
+    }
+    assert_eq!(file.len() as u64, started.run.file_bytes);
+    assert!(query::<ApiResult<Vec<u8>>>(
+        &pic,
+        id,
+        stranger,
+        "export_chunk",
+        (started.run.id, 0u32)
+    )
+    .is_err());
+    if let Some(out) = std::env::var_os("BOS_EXPORT_OUT") {
+        std::fs::write(out, &file).unwrap();
+    }
+    update::<ApiResult<()>>(&pic, id, owner, "finish_export", (started.run.id,)).unwrap();
+    assert!(
+        query::<ApiResult<Vec<u8>>>(&pic, id, owner, "export_chunk", (started.run.id, 0u32))
+            .is_err()
+    );
+    let b = query::<ApiResult<BackupsView>>(&pic, id, owner, "backups", ()).unwrap();
+    assert_eq!(b.recipient.as_deref(), Some(key));
+    assert!(!b.runs[0].open);
+}

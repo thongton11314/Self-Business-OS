@@ -146,3 +146,55 @@ pub fn measure(conn: &bos_core::rusqlite::Connection) -> o::Measured {
         database_bytes: database_bytes.max(0) as u64,
     }
 }
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ExportRunView {
+    pub id: u64,
+    pub by_name: Option<String>,
+    pub started_at_ns: u64,
+    pub plain_bytes: u64,
+    pub file_bytes: u64,
+    pub chunks: u32,
+    pub finished_at_ns: Option<u64>,
+    pub open: bool,
+}
+
+impl From<bos_core::backup::Run> for ExportRunView {
+    fn from(r: bos_core::backup::Run) -> Self {
+        Self {
+            id: r.id as u64,
+            by_name: r.by_name,
+            started_at_ns: r.started_at_ns,
+            plain_bytes: r.plain_bytes,
+            file_bytes: r.file_bytes,
+            chunks: r.chunks,
+            finished_at_ns: r.finished_at_ns,
+            open: r.open,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BackupsView {
+    /// The owner's age public key exports are encrypted to.
+    pub recipient: Option<String>,
+    pub recipient_set_at_ns: Option<u64>,
+    pub runs: Vec<ExportRunView>,
+}
+
+impl From<bos_core::backup::Status> for BackupsView {
+    fn from(s: bos_core::backup::Status) -> Self {
+        Self {
+            recipient_set_at_ns: s.recipient.as_ref().map(|r| r.at_ns),
+            recipient: s.recipient.map(|r| r.recipient),
+            runs: s.runs.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ExportStarted {
+    pub run: ExportRunView,
+    /// The first bytes of the file (age header and payload nonce).
+    pub header: Vec<u8>,
+}

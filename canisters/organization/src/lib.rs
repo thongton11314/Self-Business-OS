@@ -1240,6 +1240,66 @@ fn hosting_health() -> ApiResult<HostingView> {
     })
 }
 
+/// Export status: the owner's export key and the latest encrypted exports.
+#[ic_cdk::query]
+fn backups() -> ApiResult<BackupsView> {
+    guard::query("backups", |c, ctx| {
+        bos_core::backup::status(c, ctx).map(Into::into)
+    })
+}
+
+/// Sets the age public key exports are encrypted to (the owner only).
+#[ic_cdk::update]
+fn set_export_key(recipient: String) -> ApiResult<()> {
+    guard::update("set_export_key", None, |c, ctx| {
+        bos_core::backup::set_recipient(c, ctx, &recipient)
+    })
+}
+
+/// Starts an encrypted export: copies the database to a snapshot and returns
+/// the file's first bytes. Download the rest with `export_chunk`.
+#[ic_cdk::update]
+async fn start_export() -> ApiResult<ExportStarted> {
+    // Check first, so a refused caller costs no randomness or copy.
+    guard::update("start_export", None, |c, ctx| {
+        bos_core::backup::check_start(c, ctx).map(|_| ())
+    })?;
+    let random = random_code().await?;
+    let size = db::take_snapshot().map_err(|_| ApiError::Internal)?;
+    guard::update("start_export", None, |c, ctx| {
+        let run = bos_core::backup::start(c, ctx, &random, size)?;
+        let header = bos_core::backup::header(c, ctx, run.id)?;
+        Ok(ExportStarted {
+            run: run.into(),
+            header,
+        })
+    })
+}
+
+/// Encrypted chunk `index` (1 MiB of the database) of an open export.
+#[ic_cdk::query]
+fn export_chunk(export_id: u64, index: u32) -> ApiResult<Vec<u8>> {
+    let export = id(export_id)?;
+    guard::query("export_chunk", |c, ctx| {
+        bos_core::backup::chunk(c, ctx, export, index, |o, l| {
+            db::read_snapshot(o, l).map_err(bos_core::CoreError::Db)
+        })
+    })
+}
+
+/// Ends an export: its key and snapshot are deleted.
+#[ic_cdk::update]
+fn finish_export(export_id: u64) -> ApiResult<()> {
+    let export = id(export_id)?;
+    let r = guard::update("finish_export", None, |c, ctx| {
+        bos_core::backup::finish(c, ctx, export)
+    });
+    if r.is_ok() {
+        db::drop_snapshot();
+    }
+    r
+}
+
 /// What is still owed to each vendor, by days past due.
 #[ic_cdk::query]
 fn bill_aging(legal_entity_id: u64, today: String) -> ApiResult<Vec<BillAgingRow>> {

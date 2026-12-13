@@ -33,3 +33,24 @@ CREATE TABLE cycles_sample (
     at_ns  INTEGER NOT NULL,
     cycles INTEGER NOT NULL
 ) STRICT;
+
+-- The owner's age public key that database exports are encrypted to.
+CREATE TABLE export_key (
+    id           INTEGER PRIMARY KEY CHECK (id = 1),
+    recipient    TEXT    NOT NULL,
+    by_principal TEXT    NOT NULL,
+    at_ns        INTEGER NOT NULL
+) STRICT;
+
+-- Each encrypted export. The payload key is dropped when the download ends or
+-- the run expires; the header is safe to keep (it only opens with the owner's
+-- private key).
+CREATE TABLE export_run (
+    id             INTEGER PRIMARY KEY,
+    by_principal   TEXT    NOT NULL,
+    started_at_ns  INTEGER NOT NULL,
+    plain_bytes    INTEGER NOT NULL,
+    header         BLOB    NOT NULL,
+    payload_key    BLOB,
+    finished_at_ns INTEGER
+) STRICT;

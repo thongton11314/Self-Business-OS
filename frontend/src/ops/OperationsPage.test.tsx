@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { HostingLevel, RecordTypeKey, RoleKey, type HostingView } from "../bindings/organization/organization";
 import { FrozenBanner } from "../shell/Shell";
+import { Backups, downloadExport } from "./Backups";
 import { bytes, Operations, trillions } from "./OperationsPage";
 
 function wrap(ui: ReactNode) {
@@ -43,6 +44,11 @@ function api(over: Record<string, unknown> = {}) {
     set_freeze: vi.fn().mockResolvedValue(Ok({ frozen: true })),
     set_retention: vi.fn().mockResolvedValue(Ok(null)),
     set_session_length: vi.fn().mockResolvedValue(Ok(null)),
+    backups: vi.fn().mockResolvedValue(Ok({ runs: [] })),
+    set_export_key: vi.fn().mockResolvedValue(Ok(null)),
+    start_export: vi.fn(),
+    export_chunk: vi.fn(),
+    finish_export: vi.fn(),
     ...over,
   };
 }
@@ -99,4 +105,29 @@ test("the freeze banner gives the reason", () => {
   render(<FrozenBanner reason="lost laptop" />);
   expect(screen.getByRole("status")).toHaveTextContent("read-only for now");
   expect(screen.getByRole("status")).toHaveTextContent("Reason: lost laptop");
+});
+
+test("an export downloads every chunk in order, retrying a failed one", async () => {
+  const started = { run: { id: 5n, chunks: 3, started_at_ns: 0n, plain_bytes: 10n, file_bytes: 20n, open: true }, header: new Uint8Array([1]) };
+  const export_chunk = vi
+    .fn()
+    .mockResolvedValueOnce(Ok(new Uint8Array([2])))
+    .mockRejectedValueOnce(new Error("network"))
+    .mockResolvedValueOnce(Ok(new Uint8Array([3])))
+    .mockResolvedValueOnce(Ok(new Uint8Array([4])));
+  const seen: number[] = [];
+  const parts = await downloadExport({ export_chunk }, started, (n) => seen.push(n));
+  expect(parts.map((p) => p[0])).toEqual([1, 2, 3, 4]);
+  expect(seen).toEqual([1, 2, 3]);
+  expect(export_chunk).toHaveBeenNthCalledWith(3, 5n, 1);
+});
+
+test("the owner adds their export key; others are told to wait for it", async () => {
+  const a = api();
+  wrap(<Backups api={a} isOwner />);
+  fireEvent.change(await screen.findByRole("textbox", { name: "Age public key" }), { target: { value: "age1abc" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+  await waitFor(() => expect(a.set_export_key).toHaveBeenCalledWith("age1abc"));
+  wrap(<Backups api={api()} isOwner={false} />);
+  expect(await screen.findByText("The owner hasn't added their export key yet.")).toBeInTheDocument();
 });

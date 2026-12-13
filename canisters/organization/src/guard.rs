@@ -115,6 +115,11 @@ pub const METHODS: &[(&str, Access)] = &[
     ("session_lengths", Access::Guarded),
     ("set_session_length", Access::Guarded),
     ("hosting_health", Access::Guarded),
+    ("backups", Access::Guarded),
+    ("set_export_key", Access::Guarded),
+    ("start_export", Access::Guarded),
+    ("export_chunk", Access::Guarded),
+    ("finish_export", Access::Guarded),
     ("list_vendors", Access::Guarded),
     ("save_vendor", Access::Guarded),
     ("create_bill", Access::Guarded),
@@ -328,6 +333,8 @@ pub const RUNS_WHILE_FROZEN: &[&str] = &[
     "open_customer_contact",
     "find_customers_by_contact",
     "export_customer",
+    "start_export",
+    "finish_export",
 ];
 
 /// Refuses a change while the app is frozen. Queries never get here.

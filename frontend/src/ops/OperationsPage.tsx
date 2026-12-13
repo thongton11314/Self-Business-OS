@@ -8,6 +8,7 @@ import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { HostingLevel, RecordTypeKey, RoleKey, type HostingView, type RetentionView, type SessionLengthView } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
+import { Backups } from "./Backups";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 const input = "rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900";
@@ -64,7 +65,10 @@ export function OperationsPage() {
   );
 }
 
-type OpsApi = Pick<Api, "hosting_health" | "set_freeze" | "retention" | "set_retention" | "session_lengths" | "set_session_length">;
+type OpsApi = Pick<
+  Api,
+  "hosting_health" | "set_freeze" | "retention" | "set_retention" | "session_lengths" | "set_session_length" | "backups" | "set_export_key" | "start_export" | "export_chunk" | "finish_export"
+>;
 
 export function Operations({ api, isOwner }: { api: OpsApi; isOwner: boolean }) {
   const hosting = useQuery({ queryKey: ["hosting_health"], queryFn: async () => ok(await api.hosting_health()), retry: false });
@@ -75,6 +79,7 @@ export function Operations({ api, isOwner }: { api: OpsApi; isOwner: boolean }) 
     <>
       {hosting.data && <Hosting h={hosting.data} />}
       {hosting.data && <FreezeCard api={api} frozen={hosting.data.freeze.frozen} reason={hosting.data.freeze.reason} isOwner={isOwner} />}
+      <Backups api={api} isOwner={isOwner} />
       {retention.data && <RetentionCard api={api} rows={retention.data} />}
       {sessions.data && <SessionsCard api={api} rows={sessions.data} />}
     </>
