@@ -56,6 +56,7 @@ pub mod report_versions;
 pub mod reports;
 pub mod sales;
 pub mod search;
+pub mod sensitive;
 pub mod setup;
 pub mod shares;
 pub mod simplefin;
