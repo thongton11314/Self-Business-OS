@@ -115,6 +115,7 @@ fn checklist_follows_the_data_and_skips_and_staff_cant_see_it() {
         owner,
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: staff,
             role: RoleKey::Staff,
             node_id: location,

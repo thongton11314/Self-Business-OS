@@ -45,6 +45,7 @@ pub use crate::metrics_api::{
 };
 pub use crate::money_in::*;
 pub use crate::petty_cash_api::*;
+pub use crate::roles_api::*;
 
 #[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoleKey {
@@ -123,6 +124,8 @@ pub struct GrantView {
     pub mode: AccessMode,
     pub valid_from_ns: u64,
     pub valid_to_ns: Option<u64>,
+    /// The custom role this grant gives, copied from `role` (#242).
+    pub custom_role_id: Option<u64>,
 }
 
 impl From<Grant> for GrantView {
@@ -135,6 +138,7 @@ impl From<Grant> for GrantView {
             mode: g.mode.into(),
             valid_from_ns: g.valid_from_ns,
             valid_to_ns: g.valid_to_ns,
+            custom_role_id: g.custom_role_id.map(|c| c as u64),
         }
     }
 }
@@ -161,6 +165,8 @@ pub struct GrantRequest {
     pub valid_from_ns: Option<u64>,
     /// End time; required for the CPA role.
     pub valid_to_ns: Option<u64>,
+    /// A custom role copied from `role` (#242).
+    pub custom_role_id: Option<u64>,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug)]

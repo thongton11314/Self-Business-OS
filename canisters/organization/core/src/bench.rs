@@ -273,6 +273,7 @@ fn structure(conn: &Connection, plan: &Plan) -> CoreResult<()> {
             conn,
             &o,
             &GrantInput {
+                custom_role_id: None,
                 principal: who,
                 role,
                 node_id: node,
@@ -744,6 +745,7 @@ pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
                 conn,
                 &as_actor(OWNER),
                 &GrantInput {
+                    custom_role_id: None,
                     principal: "bench-new-staff".into(),
                     role: Role::Staff,
                     node_id: c.locations[0],

@@ -95,6 +95,7 @@ fn setup() -> Org {
             owner,
             "grant_access",
             (GrantRequest {
+                custom_role_id: None,
                 principal: user(who),
                 role,
                 node_id: node,
@@ -111,6 +112,7 @@ fn setup() -> Org {
         user("manager"),
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: user("staff"),
             role: RoleKey::Staff,
             node_id: l1,

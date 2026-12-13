@@ -691,7 +691,7 @@ pub(crate) fn limit_through(
     let at_company = access::ancestors(conn, entity)?;
     let mut best: Option<Option<i64>> = None;
     for g in &grants {
-        let covers = g.role.has(capability)
+        let covers = g.has(capability)
             && (access::mode_covers(g.mode, capability, g.node_id, &at_unit)
                 || access::mode_covers(g.mode, capability, g.node_id, &at_company));
         if !covers {

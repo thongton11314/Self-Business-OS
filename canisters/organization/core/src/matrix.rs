@@ -209,6 +209,7 @@ fn every_guarded_operation_denies_an_outsider() {
                     &s.conn,
                     &c,
                     &GrantInput {
+                        custom_role_id: None,
                         principal: "someone-new".into(),
                         role: Role::Staff,
                         node_id: target,

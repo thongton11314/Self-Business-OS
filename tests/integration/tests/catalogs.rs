@@ -95,6 +95,7 @@ fn owner_keeps_catalogs_and_staff_cant_change_them() {
         owner,
         "grant_access",
         (GrantRequest {
+            custom_role_id: None,
             principal: staff,
             role: RoleKey::Staff,
             node_id: root,

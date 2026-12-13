@@ -91,6 +91,7 @@ fn hostile_candid_arguments_never_panic() {
     hammer::<(NewJournal,)>(&mut r, &good, 5_000);
 
     let grant = GrantRequest {
+        custom_role_id: None,
         principal: Principal::self_authenticating(b"someone"),
         role: RoleKey::Staff,
         node_id: 3,

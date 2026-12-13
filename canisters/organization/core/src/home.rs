@@ -45,6 +45,12 @@ const SECURITY_ACTIONS: &[&str] = &[
     "integration.disconnect",
     "invite.create_owner",
     "invite.redeem_owner",
+    "role.change",
+    "role.change.delayed",
+    "role.change.cancel",
+    "role.reset",
+    "role.create",
+    "role.delete",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -794,7 +800,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
     coming_up.truncate(MAX_COMING_UP);
 
     // Clocked in and the bank inbox.
-    let clocked_in = if grants.iter().any(|g| g.role.has(cap::TIME_READ)) {
+    let clocked_in = if grants.iter().any(|g| g.has(cap::TIME_READ)) {
         Some(soft(crate::time::clocked_in(conn, ctx))?.len() as u32)
     } else {
         None

@@ -505,6 +505,18 @@ pub struct Grant {
     pub mode: Mode,
     pub valid_from_ns: u64,
     pub valid_to_ns: Option<u64>,
+    /// The custom role this grant gives, copied from `role` (#242).
+    pub custom_role_id: Option<i64>,
+    /// What the grant allows now: the role's defaults with any changes an admin or
+    /// the owner made (#242). Set when grants are loaded.
+    pub caps: Vec<Cap>,
+}
+
+impl Grant {
+    /// Does this grant's role carry `c` (defaults plus changes)?
+    pub fn has(&self, c: Cap) -> bool {
+        self.caps.iter().any(|x| x.key == c.key)
+    }
 }
 
 fn row_to_grant(r: &rusqlite::Row<'_>) -> rusqlite::Result<Option<Grant>> {
@@ -521,28 +533,46 @@ fn row_to_grant(r: &rusqlite::Row<'_>) -> rusqlite::Result<Option<Grant>> {
         mode,
         valid_from_ns: r.get::<_, i64>(5)? as u64,
         valid_to_ns: r.get::<_, Option<i64>>(6)?.map(|v| v as u64),
+        custom_role_id: r.get(7)?,
+        caps: role.caps().to_vec(),
     }))
 }
 
 const GRANT_COLUMNS: &str =
-    "id, principal, role, node_id, mode, valid_from_ns, valid_to_ns FROM access_grant";
+    "id, principal, role, node_id, mode, valid_from_ns, valid_to_ns, custom_role_id FROM access_grant";
 
-/// Grants in force for `principal` at `now_ns`: started, not ended, not revoked.
-pub fn active_grants(conn: &Connection, principal: &str, now_ns: u64) -> CoreResult<Vec<Grant>> {
-    let mut stmt = conn.prepare_cached(&format!(
-        "SELECT {GRANT_COLUMNS}
-         WHERE principal = ?1 AND revoked_at_ns IS NULL
-           AND valid_from_ns <= ?2 AND (valid_to_ns IS NULL OR valid_to_ns > ?2)
-         ORDER BY id"
-    ))?;
-    let rows = stmt.query_map((principal, now_ns as i64), row_to_grant)?;
+/// Loads grant rows and applies role changes in force at `now_ns` (#242).
+fn load_grants<P: rusqlite::Params>(
+    conn: &Connection,
+    sql: &str,
+    params: P,
+    now_ns: u64,
+) -> CoreResult<Vec<Grant>> {
+    let mut stmt = conn.prepare_cached(sql)?;
+    let rows = stmt.query_map(params, row_to_grant)?;
     let mut out = Vec::new();
     for g in rows {
-        if let Some(g) = g? {
+        if let Some(mut g) = g? {
+            g.caps = crate::roles::effective_caps(conn, g.role, g.custom_role_id, now_ns)?;
             out.push(g);
         }
     }
     Ok(out)
+}
+
+/// Grants in force for `principal` at `now_ns`: started, not ended, not revoked.
+pub fn active_grants(conn: &Connection, principal: &str, now_ns: u64) -> CoreResult<Vec<Grant>> {
+    load_grants(
+        conn,
+        &format!(
+            "SELECT {GRANT_COLUMNS}
+             WHERE principal = ?1 AND revoked_at_ns IS NULL
+               AND valid_from_ns <= ?2 AND (valid_to_ns IS NULL OR valid_to_ns > ?2)
+             ORDER BY id"
+        ),
+        (principal, now_ns as i64),
+        now_ns,
+    )
 }
 
 /// The central guard. Returns the grant that allows `cap` at `node_id` for the
@@ -560,7 +590,7 @@ pub fn authorize(conn: &Connection, ctx: &Ctx, c: Cap, node_id: i64) -> CoreResu
     }
     active_grants(conn, &ctx.actor, ctx.now_ns)?
         .into_iter()
-        .find(|g| g.role.has(c) && mode_covers(g.mode, c, g.node_id, &anc))
+        .find(|g| g.has(c) && mode_covers(g.mode, c, g.node_id, &anc))
         .ok_or_else(|| CoreError::Denied(format!("{} at node {node_id}", c.key)))
 }
 
@@ -570,7 +600,7 @@ pub fn grants_allow(grants: &[Grant], c: Cap, ancestors_of_target: &[i64]) -> bo
     !ancestors_of_target.is_empty()
         && grants
             .iter()
-            .any(|g| g.role.has(c) && mode_covers(g.mode, c, g.node_id, ancestors_of_target))
+            .any(|g| g.has(c) && mode_covers(g.mode, c, g.node_id, ancestors_of_target))
 }
 
 /// True if the caller holds `cap` at `node_id` (no audit; for filtering lists).
@@ -614,10 +644,24 @@ pub struct GrantInput {
     pub mode: Mode,
     pub valid_from_ns: Option<u64>,
     pub valid_to_ns: Option<u64>,
+    /// A custom role copied from `role` (#242); `role` must be its built-in role.
+    pub custom_role_id: Option<i64>,
 }
 
-fn grant_digest(principal: &str, role: Role, node: i64, mode: Mode, to: Option<u64>) -> Vec<u8> {
-    format!("{principal}|{}|{node}|{}|{to:?}", role.key(), mode.key()).into_bytes()
+fn grant_digest(input: &GrantInput) -> Vec<u8> {
+    let custom = input
+        .custom_role_id
+        .map(|c| format!("|custom:{c}"))
+        .unwrap_or_default();
+    format!(
+        "{}|{}|{}|{}|{:?}{custom}",
+        input.principal,
+        input.role.key(),
+        input.node_id,
+        input.mode.key(),
+        input.valid_to_ns
+    )
+    .into_bytes()
 }
 
 fn node_is_active(conn: &Connection, node_id: i64) -> CoreResult<bool> {
@@ -636,7 +680,7 @@ pub fn check_delegation(conn: &Connection, ctx: &Ctx, role: Role, node_id: i64) 
     let ok = active_grants(conn, &ctx.actor, ctx.now_ns)?
         .into_iter()
         .any(|g| {
-            g.role.has(cap::ACCESS_GRANT)
+            g.has(cap::ACCESS_GRANT)
                 && g.role.may_assign(role)
                 && mode_covers(g.mode, cap::ACCESS_GRANT, g.node_id, &anc)
                 // A location manager hands out access at their own location only.
@@ -664,8 +708,30 @@ pub fn is_delayed(role: Role) -> bool {
 
 /// Roles that open private HR details or post to the books. Given by anyone but
 /// the owner, they wait 24 hours like Admin grants (decision 0028 #2, #198).
-pub fn is_sensitive(role: Role) -> bool {
-    role.has(cap::PEOPLE_PERSONAL_READ) || role.has(cap::LEDGER_POST)
+/// Judged on the role as changed (#242), and on what it will carry once changes
+/// still waiting their 24 hours take effect.
+pub fn is_sensitive(
+    conn: &Connection,
+    role: Role,
+    custom_role_id: Option<i64>,
+    now_ns: u64,
+) -> CoreResult<bool> {
+    let sensitive = |caps: &[Cap]| {
+        caps.iter()
+            .any(|c| c.key == cap::PEOPLE_PERSONAL_READ.key || c.key == cap::LEDGER_POST.key)
+    };
+    let later = now_ns.saturating_add(HIGH_RISK_DELAY_NS);
+    Ok(sensitive(&crate::roles::effective_caps(
+        conn,
+        role,
+        custom_role_id,
+        now_ns,
+    )?) || sensitive(&crate::roles::effective_caps(
+        conn,
+        role,
+        custom_role_id,
+        later,
+    )?))
 }
 
 /// Gives someone a role at a place. Nobody can grant themselves anything.
@@ -681,7 +747,8 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
     }
     check_delegation(conn, ctx, input.role, input.node_id)?;
     let by_owner = crate::ops::is_owner(conn, ctx).unwrap_or(false);
-    let delayed = is_delayed(input.role) || (is_sensitive(input.role) && !by_owner);
+    let delayed = is_delayed(input.role)
+        || (!by_owner && is_sensitive(conn, input.role, input.custom_role_id, ctx.now_ns)?);
     let input = &GrantInput {
         valid_from_ns: if delayed {
             let earliest = ctx.now_ns.saturating_add(HIGH_RISK_DELAY_NS);
@@ -695,8 +762,9 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
     let from = input.valid_from_ns.unwrap_or(ctx.now_ns);
     conn.execute(
         "INSERT INTO access_grant
-             (principal, role, node_id, mode, valid_from_ns, valid_to_ns, created_by, created_at_ns)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+             (principal, role, node_id, mode, valid_from_ns, valid_to_ns, created_by, created_at_ns,
+              custom_role_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         (
             &input.principal,
             input.role.key(),
@@ -706,6 +774,7 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
             input.valid_to_ns.map(|v| v as i64),
             &ctx.actor,
             ctx.now_ns as i64,
+            input.custom_role_id,
         ),
     )?;
     let id = conn.last_insert_rowid();
@@ -719,13 +788,7 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
         })
         .node(input.node_id)
         .record(&format!("grant:{id}"))
-        .after(&grant_digest(
-            &input.principal,
-            input.role,
-            input.node_id,
-            input.mode,
-            input.valid_to_ns,
-        )),
+        .after(&grant_digest(input)),
     )?;
     if delayed || !by_owner {
         // The owner hears about every grant someone else makes, and about every
@@ -740,7 +803,10 @@ pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64
             )
             .optional()?
             .unwrap_or_default();
-        let role = crate::invitations::role_label(input.role);
+        let role = match input.custom_role_id {
+            Some(id) => crate::roles::custom_name(conn, id)?,
+            None => crate::invitations::role_label(input.role).to_string(),
+        };
         crate::email::notify_owner(
             conn,
             ctx,
@@ -773,6 +839,9 @@ pub fn validate_grant(conn: &Connection, input: &GrantInput, now_ns: u64) -> Cor
             input.role.key(),
             input.mode.key()
         )));
+    }
+    if let Some(id) = input.custom_role_id {
+        crate::roles::check_custom_grant(conn, id, input.role)?;
     }
     if input.role == Role::Cpa && input.valid_to_ns.is_none() {
         return Err(CoreError::Invalid("CPA access needs an end date".into()));
@@ -871,7 +940,7 @@ pub fn revoke(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
 /// waiting out their 24 hours, or dated grants), for people with `access.read` there.
 pub fn list_pending_grants(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreResult<Vec<Grant>> {
     authorize(conn, ctx, cap::ACCESS_READ, node_id)?;
-    let mut stmt = conn.prepare_cached(&format!(
+    let sql = format!(
         "WITH RECURSIVE sub(id) AS (
              SELECT ?2
              UNION ALL
@@ -881,21 +950,14 @@ pub fn list_pending_grants(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreRe
          WHERE node_id IN (SELECT id FROM sub)
            AND revoked_at_ns IS NULL AND valid_from_ns > ?1
          ORDER BY valid_from_ns, id"
-    ))?;
-    let rows = stmt.query_map((ctx.now_ns as i64, node_id), row_to_grant)?;
-    let mut out = Vec::new();
-    for g in rows {
-        if let Some(g) = g? {
-            out.push(g);
-        }
-    }
-    Ok(out)
+    );
+    load_grants(conn, &sql, (ctx.now_ns as i64, node_id), ctx.now_ns)
 }
 
 /// Grants in force at or under `node_id`, for people with `access.read` there.
 pub fn list_grants(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreResult<Vec<Grant>> {
     authorize(conn, ctx, cap::ACCESS_READ, node_id)?;
-    let mut stmt = conn.prepare_cached(&format!(
+    let sql = format!(
         "WITH RECURSIVE sub(id) AS (
              SELECT ?2
              UNION ALL
@@ -906,15 +968,8 @@ pub fn list_grants(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreResult<Vec
            AND revoked_at_ns IS NULL AND valid_from_ns <= ?1
            AND (valid_to_ns IS NULL OR valid_to_ns > ?1)
          ORDER BY id"
-    ))?;
-    let rows = stmt.query_map((ctx.now_ns as i64, node_id), row_to_grant)?;
-    let mut out = Vec::new();
-    for g in rows {
-        if let Some(g) = g? {
-            out.push(g);
-        }
-    }
-    Ok(out)
+    );
+    load_grants(conn, &sql, (ctx.now_ns as i64, node_id), ctx.now_ns)
 }
 
 /// Makes `principal` the owner of a new organization: creates the root node and
@@ -958,7 +1013,15 @@ pub fn bootstrap_owner(
             &audit::Event::ok("access.bootstrap_owner")
                 .node(root)
                 .record(&format!("grant:{id}"))
-                .after(&grant_digest(principal, Role::Owner, root, mode, None)),
+                .after(&grant_digest(&GrantInput {
+                    principal: principal.to_string(),
+                    role: Role::Owner,
+                    node_id: root,
+                    mode,
+                    valid_from_ns: None,
+                    valid_to_ns: None,
+                    custom_role_id: None,
+                })),
         )?;
     }
     Ok(root)
@@ -1116,6 +1179,7 @@ mod tests {
             &s.conn,
             &ctx(MANAGER),
             &GrantInput {
+                custom_role_id: None,
                 principal: STRANGER.into(),
                 role: Role::Staff,
                 node_id: s.location_1,
@@ -1143,6 +1207,7 @@ mod tests {
             &s.conn,
             &ctx(by),
             &GrantInput {
+                custom_role_id: None,
                 principal: STRANGER.into(),
                 role,
                 node_id: node,
@@ -1203,6 +1268,7 @@ mod tests {
             &s.conn,
             &ctx(ADMIN),
             &GrantInput {
+                custom_role_id: None,
                 principal: ADMIN.into(),
                 role: Role::Accountant,
                 node_id: s.company_a,
@@ -1227,6 +1293,7 @@ mod tests {
             &s.conn,
             &ctx(ADMIN),
             &GrantInput {
+                custom_role_id: None,
                 principal: STRANGER.into(),
                 role: Role::Cpa,
                 node_id: s.company_a,
@@ -1288,6 +1355,7 @@ mod tests {
 
     fn grant_input(role: Role, node: i64, from: Option<u64>, to: Option<u64>) -> GrantInput {
         GrantInput {
+            custom_role_id: None,
             principal: STRANGER.into(),
             role,
             node_id: node,

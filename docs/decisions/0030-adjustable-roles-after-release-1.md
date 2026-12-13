@@ -29,4 +29,5 @@ The owner wants flexibility without losing safe defaults. Changing who can touch
 ## Consequences
 
 - `matrix.rs` stays the source of the defaults; the new work adds stored overrides and a test for every locked rule.
+- The Roles screen is mockup board 24, approved by the owner on 2026-12-13 (decision card in the project thread).
 - #48's walkthrough confirmed today's defaults for go-live (2026-12-13), and #48 is closed.
