@@ -2,6 +2,7 @@
 // payments, credits (over $500 waits for the owner), reminders, aging, and a
 // print view that saves as a PDF.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { peekDraft, PREPARED, takeDraft } from "../assistant/drafts";
 import { useState } from "react";
 import type { FilesApi } from "../api/files";
 import { ApiFailure, ok, type Api } from "../api/organization";
@@ -14,6 +15,7 @@ import {
   InvoiceStatus,
   RecordKind,
   type ClientView,
+  type InvoiceDraft,
   type InvoiceLineInput,
   type InvoiceView,
   type NodeView,
@@ -56,7 +58,9 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
   const key = (k: string, ...rest: unknown[]) => [k, principal, String(entity), ...rest.map(String)];
   const [status, setStatus] = useState<InvoiceStatus | "">("");
   const [selected, setSelected] = useState<bigint | undefined>();
-  const [drafting, setDrafting] = useState(false);
+  // A draft from Ask (#106) for this company opens the draft form once.
+  const [aiDraft] = useState(() => (peekDraft("Invoice")?.Invoice.company_id === entity ? takeDraft("Invoice")?.Invoice.draft : undefined));
+  const [drafting, setDrafting] = useState(!!aiDraft);
   const [fromTime, setFromTime] = useState(false);
   const [editingClient, setEditingClient] = useState<ClientView | undefined>();
   const on = today();
@@ -169,6 +173,7 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
           <DraftForm
             api={api}
             clients={(clients.data ?? []).filter((c) => !c.archived)}
+            initial={aiDraft}
             onClose={() => setDrafting(false)}
             onSaved={(id) => {
               setDrafting(false);
@@ -487,19 +492,22 @@ function DraftForm({
   api,
   clients,
   existing,
+  initial,
   onClose,
   onSaved,
 }: {
   api: Api;
   clients: ClientView[];
   existing?: InvoiceView;
+  /** A draft from Ask (#106); nothing is stored until Save. */
+  initial?: InvoiceDraft;
   onClose: () => void;
   onSaved: (id: bigint) => void;
 }) {
-  const [client, setClient] = useState(String(existing?.client_id ?? clients[0]?.id ?? ""));
-  const [memo, setMemo] = useState(existing?.memo ?? "");
+  const [client, setClient] = useState(String(existing?.client_id ?? initial?.client_id ?? clients[0]?.id ?? ""));
+  const [memo, setMemo] = useState(existing?.memo ?? initial?.memo ?? "");
   const [lines, setLines] = useState<LineText[]>(
-    existing?.lines.map((l) => ({
+    (existing ?? initial)?.lines.map((l) => ({
       description: l.description,
       qty: qtyText(l.quantity_milli),
       price: money(l.unit_price_cents).replace(/[$,]/g, ""),
@@ -531,6 +539,11 @@ function DraftForm({
         save.mutate();
       }}
     >
+      {initial && !existing && (
+        <p role="note" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {PREPARED}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <label className="text-sm">
           Client{" "}

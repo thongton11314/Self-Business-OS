@@ -10,6 +10,7 @@ import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { AskOutcome, type AskLink, type AskReply, type Placeholder } from "../bindings/organization/organization";
 import { button, input } from "../books/style";
+import { draftForLink, putDraft } from "./drafts";
 
 /** Puts personal details back where the canister left placeholders. */
 export function restore(text: string, placeholders: readonly Placeholder[]): string {
@@ -46,7 +47,9 @@ export function AskScreen({ api }: { api: Pick<Api, "ask"> }) {
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, error: err instanceof Error ? err.message : String(err) } : x)));
     }
   };
-  const open = (l: AskLink) => {
+  const open = (l: AskLink, reply: AskReply) => {
+    const draft = draftForLink(l.path, reply.drafts);
+    if (draft) putDraft(draft);
     const r = route(l.path);
     void navigate({ to: r.to, search: r.search as never });
   };
@@ -82,7 +85,7 @@ export function AskScreen({ api }: { api: Pick<Api, "ask"> }) {
                 {t.reply.links.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {t.reply.links.map((l) => (
-                      <button key={l.path} type="button" className={button} onClick={() => open(l)}>
+                      <button key={l.path} type="button" className={button} onClick={() => open(l, t.reply!)}>
                         {l.label}
                       </button>
                     ))}

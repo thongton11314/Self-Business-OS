@@ -17,6 +17,7 @@ export type Api = Pick<
   | "list_catalogs"
   | "save_job_title"
   | "ask"
+  | "draft_claim_from_receipt"
   | "assistant_overview"
   | "set_assistant_settings"
   | "save_business_line"

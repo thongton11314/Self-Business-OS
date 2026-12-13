@@ -1,6 +1,7 @@
 // Bills and invoices: vendor bills (#84) and invoices to business clients (#86),
 // as two tabs.
 import { NodeKindKey, RoleKey } from "../bindings/organization/organization";
+import { peekDraft } from "../assistant/drafts";
 import { useAuth } from "../auth/auth";
 import { InvoicesTab } from "../invoices/InvoicesTab";
 import { BillsTab } from "../bills/BillsTab";
@@ -28,7 +29,7 @@ export function BillsPage() {
     approve: has(RoleKey.Accountant, RoleKey.FinanceController, RoleKey.LocationManager, RoleKey.Owner),
     pay: has(RoleKey.Accountant, RoleKey.FinanceController, RoleKey.Owner),
   };
-  const [tab, setTab] = useState<"bills" | "invoices">("bills");
+  const [tab, setTab] = useState<"bills" | "invoices">(() => (peekDraft("Invoice") ? "invoices" : "bills"));
 
   return (
     <div className="space-y-4">

@@ -7,6 +7,7 @@ use candid::{decode_one, encode_one, Principal};
 use integration_tests::{call_query as query, call_update as update, *};
 use organization::api::*;
 use organization::assistant_api::*;
+use organization::people_api::{JobInputView, PersonInputView};
 use pocket_ic::common::rest::{
     CanisterHttpReply, CanisterHttpRequest, CanisterHttpResponse, MockCanisterHttpResponse,
 };
@@ -218,4 +219,152 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
         )
         .is_err());
     assert!(pending(&pic).is_empty());
+}
+
+/// #106: a receipt photo is read in one call into claim fields; nothing is saved.
+#[test]
+fn a_receipt_fills_claim_fields_without_saving() {
+    let (pic, id, owner) = setup();
+    update::<ApiResult<IntegrationCard>>(
+        &pic,
+        id,
+        owner,
+        "connect_integration",
+        (ConnectIntegration {
+            service: "anthropic".into(),
+            key: KEY.into(),
+            sender: None,
+        },),
+    )
+    .unwrap();
+    let mut overview: AssistantOverview =
+        query::<ApiResult<AssistantOverview>>(&pic, id, owner, "assistant_overview", ()).unwrap();
+    overview.settings.monthly_cap_cents = 2_000;
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "set_assistant_settings",
+        (overview.settings,),
+    )
+    .unwrap();
+    let company = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let location = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "Location 1".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+
+    // Claims are for people in the team directory.
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "save_person",
+        (PersonInputView {
+            id: None,
+            display_name: "Owner".into(),
+            work_email: None,
+            work_phone: None,
+            principal: Some(owner.to_text()),
+            personal: None,
+            first_job: Some(JobInputView {
+                id: None,
+                person_id: 0,
+                company_id: company,
+                location_id: Some(location),
+                job_title_id: None,
+                manager_id: None,
+                start_date: "2020-01-06".into(),
+                end_date: None,
+                pay_type: PayTypeKey::Salary,
+            }),
+        },),
+    )
+    .unwrap();
+
+    // Not an image or PDF: refused before anything is sent.
+    let gif = update::<ApiResult<ReceiptDraft>>(
+        &pic,
+        id,
+        owner,
+        "draft_claim_from_receipt",
+        (ReceiptRequest {
+            location_id: location,
+            mime: "image/gif".into(),
+            bytes: vec![1, 2, 3],
+        },),
+    );
+    assert!(gif.is_err());
+
+    let msg = pic
+        .submit_call(
+            id,
+            owner,
+            "draft_claim_from_receipt",
+            encode_one(ReceiptRequest {
+                location_id: location,
+                mime: "image/png".into(),
+                bytes: b"png-bytes".to_vec(),
+            })
+            .unwrap(),
+        )
+        .unwrap();
+    let reqs = pending(&pic);
+    assert_eq!(reqs.len(), 1);
+    let body = String::from_utf8(reqs[0].body.clone()).unwrap();
+    assert!(
+        body.contains(r#""media_type":"image/png""#) && body.contains("cG5nLWJ5dGVz"),
+        "{body}"
+    );
+    assert!(body.contains("6100 Rent") && body.contains("json_schema") && !body.contains(KEY));
+    reply(
+        &pic,
+        &reqs[0],
+        200,
+        r#"{"stop_reason":"end_turn","content":[
+            {"type":"text","text":"{\"vendor\":\"Corner Supply\",\"amount_cents\":4210,\"spent_on\":\"2026-12-10\",\"category\":\"6200\",\"note\":\"Paper towels\",\"unreadable\":false}"}
+        ],"usage":{"input_tokens":1500,"output_tokens":60}}"#,
+    );
+    let got: ApiResult<ReceiptDraft> = decode_one(&pic.await_call(msg).unwrap()).unwrap();
+    let got = got.unwrap();
+    assert_eq!(got.outcome, AskOutcome::Answered);
+    assert_eq!(
+        (
+            got.vendor.as_str(),
+            got.amount_cents,
+            got.spent_on.as_deref()
+        ),
+        ("Corner Supply", Some(4210), Some("2026-12-10"))
+    );
+    assert!(got.account_id.is_some());
+
+    // One question counted, at list price; no claim was stored.
+    let after: AssistantOverview =
+        query::<ApiResult<AssistantOverview>>(&pic, id, owner, "assistant_overview", ()).unwrap();
+    assert_eq!(after.questions, 1);
+    assert_eq!(after.spent_micros, 1500 * 4 + 60 * 20);
 }

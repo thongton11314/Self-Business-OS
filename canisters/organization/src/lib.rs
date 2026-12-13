@@ -39,7 +39,9 @@ pub mod tasks_api;
 pub mod time_api;
 
 use api::*;
-use assistant_api::{AskReply, AskRequest, AssistantOverview, AssistantSettings};
+use assistant_api::{
+    AskReply, AskRequest, AssistantOverview, AssistantSettings, ReceiptDraft, ReceiptRequest,
+};
 use bills_api::*;
 use books_api::*;
 use bos_core::access::{self, GrantInput};
@@ -2777,6 +2779,24 @@ async fn ask(req: AskRequest) -> ApiResult<AskReply> {
     let question = assistant_api::check_question(&req.question)?;
     let begin = guard::update("ask", None, bos_core::assistant::begin)?;
     assistant_api::answer(question, begin).await
+}
+
+/// Reads a receipt photo or PDF (at most 1 MB) into the fields of an expense
+/// claim at `location_id` (#106). Nothing is saved: the form shows the fields and
+/// the person saves the claim. Counts as one Ask question; audited as a draft.
+#[ic_cdk::update]
+async fn draft_claim_from_receipt(req: ReceiptRequest) -> ApiResult<ReceiptDraft> {
+    assistant_api::check_receipt(&req)?;
+    let location = api::id(req.location_id)?;
+    let (begin, categories) = guard::update("draft_claim_from_receipt", None, |c, ctx| {
+        let categories = bos_core::claims::categories(c, ctx, location)?;
+        let begin = bos_core::assistant::begin(c, ctx)?;
+        if matches!(begin, bos_core::assistant::Begin::Ready { .. }) {
+            bos_core::assistant::record_receipt_draft(c, ctx, location)?;
+        }
+        Ok((begin, categories))
+    })?;
+    assistant_api::read_receipt(req, begin, categories).await
 }
 
 /// Ask's settings and this month's use, for Admin. Owner and admins.

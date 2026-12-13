@@ -55,6 +55,7 @@ test("asking shows the answer with names put back, and Open this goes to the scr
     answer: "Sales were $12,400 last month. [P1] approved the most.",
     placeholders: [{ token: "[P1]", value: "Alex Example" }],
     links: [{ label: "Open the profit and loss", path: "/reports?kind=pnl&scope=org&from=202611&to=202611" }],
+    drafts: [],
   };
   const ask = vi.fn().mockResolvedValue({ __kind__: "Ok", Ok: reply });
   const router = withRouter(<AskScreen api={{ ask }} />);
@@ -67,7 +68,7 @@ test("asking shows the answer with names put back, and Open this goes to the scr
 });
 
 test("a paused reply is shown as a plain sentence", async () => {
-  const reply: AskReply = { outcome: AskOutcome.Paused, answer: "Ask is paused until the owner sets a monthly spend limit in Admin.", placeholders: [], links: [] };
+  const reply: AskReply = { outcome: AskOutcome.Paused, answer: "Ask is paused until the owner sets a monthly spend limit in Admin.", placeholders: [], links: [], drafts: [] };
   const ask = vi.fn().mockResolvedValue({ __kind__: "Ok", Ok: reply });
   withRouter(<AskScreen api={{ ask }} />);
   fireEvent.change(await screen.findByLabelText("Your question"), { target: { value: "Any news?" } });
