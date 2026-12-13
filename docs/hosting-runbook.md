@@ -363,11 +363,10 @@ Add the new owner's principal as a controller on every canister with `--add-cont
 
 Start on the free `icp0.io` address. Before staff join, a custom domain can be pointed at the frontend canister (see the ICP custom domains guide).
 
-Sign-in keeps working on a new address because Internet Identity derives everyone's principal for the frontend canister's own `icp0.io` address, whatever address they open (`derivationOrigin`, #37). When someone signs in from another address, Internet Identity checks that address is listed in `frontend/public/.well-known/ii-alternative-origins`, which the frontend serves as JSON (see `_headers`). To add a custom domain:
+Sign-in keeps working on a new address because Internet Identity derives everyone's principal for the frontend canister's own `icp0.io` address, whatever address they open (`derivationOrigin`, #37). When someone signs in from another address, Internet Identity checks that address is listed in `/.well-known/ii-alternative-origins`, which the frontend serves as JSON (see `_headers`). The build writes that file for the environment it builds (`frontend/scripts/ii-origins.mjs`, #252): the install's own `ic0.app` address plus its custom domains, never another install's. Otherwise whoever controls one install (staging's CI key, say) could sign people in under another install's principals. To add a custom domain to an install:
 
-1. Add the domain, one per line, to `frontend/public/.well-known/ic-domains` and point its DNS at the canister as the ICP custom domains guide says.
-2. Add `https://<domain>` to `alternativeOrigins` in `frontend/public/.well-known/ii-alternative-origins` (10 at most; a test checks the file).
-3. Merge, let staging deploy, sign in on both addresses and check the **Me** screen shows the same Sign-in ID on both, then release.
+1. Add the host, one per line, to `frontend/domains/<environment>.txt` (for example `frontend/domains/production.txt`), and point its DNS at that install's frontend canister as the ICP custom domains guide says. The build writes it into that install's `ic-domains` and alternative origins (9 custom domains at most; a bad line stops the build).
+2. Merge, let staging deploy if it's staging's domain (otherwise release), sign in on both addresses and check the **Me** screen shows the same Sign-in ID on both.
 
 Never remove the `icp0.io` address's canister or change `derivationOrigin`: every grant is keyed by the principal it gives.
 
