@@ -3,6 +3,7 @@
 // number to its ledger lines. Read-only; the canister decides which places a
 // person sees (a location manager: their own location only).
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
@@ -113,6 +114,11 @@ export function ReportsPage() {
             </option>
           ))}
         </select>
+        {[RoleKey.Owner, RoleKey.Admin, RoleKey.FinanceController, RoleKey.Cpa].some((r) => roles.includes(r)) && (
+          <Link to="/admin/audit" className={`${button} ml-auto`}>
+            Audit trail
+          </Link>
+        )}
       </header>
       <nav aria-label="Reports" className="flex flex-wrap gap-1">
         {views.map((v) => (
@@ -122,18 +128,22 @@ export function ReportsPage() {
         ))}
       </nav>
       {view !== "MonthEnd" && (
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {view !== StatementKind.BalanceSheet && view !== "SalesTax" && <MonthPicker label="From" value={from} onChange={setFrom} />}
-        <MonthPicker label={view === StatementKind.BalanceSheet ? "As of" : view === "SalesTax" ? "Month" : "To"} value={to} onChange={setTo} />
-        {view === StatementKind.ProfitAndLoss && (
-          <select aria-label="Basis" className={input} value={basis} onChange={(e) => setBasis(e.target.value as BasisKey)}>
-            <option value={BasisKey.Accrual}>Accrual</option>
-            <option value={BasisKey.Cash}>Cash basis</option>
-          </select>
-        )}
-      </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {view !== StatementKind.BalanceSheet && view !== "SalesTax" && <MonthPicker label="From" value={from} onChange={setFrom} />}
+          <MonthPicker label={view === StatementKind.BalanceSheet ? "As of" : view === "SalesTax" ? "Month" : "To"} value={to} onChange={setTo} />
+          {view === StatementKind.ProfitAndLoss && (
+            <select aria-label="Basis" className={input} value={basis} onChange={(e) => setBasis(e.target.value as BasisKey)}>
+              <option value={BasisKey.Accrual}>Accrual</option>
+              <option value={BasisKey.Cash}>Cash basis</option>
+            </select>
+          )}
+        </div>
       )}
-      {isStatement(view) && st.error && <p role="alert" className="text-sm text-red-700">{String(st.error.message)}</p>}
+      {isStatement(view) && st.error && (
+        <p role="alert" className="text-sm text-red-700">
+          {String(st.error.message)}
+        </p>
+      )}
       {view === "SalesTax" && company !== undefined && <SalesTaxReport api={api!} entity={company} period={to} />}
       {view === "MonthEnd" && company !== undefined && <MonthEndVersions api={api!} entity={company} canShare={canShare} files={files} />}
       {isStatement(view) && st.data && <Statement st={st.data} onDrill={(refs, label) => setDrill({ refs, label })} />}
@@ -146,13 +156,7 @@ export function ReportsPage() {
               Close
             </button>
           </div>
-          <LedgerTab
-            lines={drillLines.flatMap((q) => q.data ?? []).sort((a, b) => (a.line_id < b.line_id ? 1 : -1))}
-            accounts={drillAccounts}
-            units={nodes}
-            hasMore={false}
-            onMore={() => {}}
-          />
+          <LedgerTab lines={drillLines.flatMap((q) => q.data ?? []).sort((a, b) => (a.line_id < b.line_id ? 1 : -1))} accounts={drillAccounts} units={nodes} hasMore={false} onMore={() => {}} />
           {drillLines.some((q) => (q.data?.length ?? 0) >= 200) && <p className="mt-2 text-xs text-slate-500">Showing the latest 200 lines per account. Open Books, General ledger for the rest.</p>}
         </aside>
       )}
