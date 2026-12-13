@@ -25,6 +25,8 @@ pub mod files_api;
 pub mod guard;
 pub mod hiring_api;
 pub mod home_api;
+#[cfg(test)]
+mod hostile_candid;
 pub mod insights_api;
 pub mod invoices_api;
 pub mod loyalty_api;

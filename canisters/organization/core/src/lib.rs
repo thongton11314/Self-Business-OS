@@ -73,6 +73,8 @@ pub mod timesheet;
 #[cfg(any(test, feature = "test-util"))]
 pub mod fixture;
 #[cfg(test)]
+mod hostile;
+#[cfg(test)]
 mod matrix;
 
 pub use error::{CoreError, CoreResult};

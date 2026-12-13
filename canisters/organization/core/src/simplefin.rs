@@ -220,11 +220,12 @@ pub fn cents(text: &str) -> Option<i64> {
         None => (false, t.strip_prefix('+').unwrap_or(t)),
     };
     let (whole, frac) = t.split_once('.').unwrap_or((t, ""));
-    if whole.is_empty() && frac.is_empty() || frac.len() > 2 && frac[2..].bytes().any(|b| b != b'0')
-    {
+    // Digits only first, so the slicing below never lands inside a character.
+    if !whole.bytes().all(|b| b.is_ascii_digit()) || !frac.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    if !whole.bytes().all(|b| b.is_ascii_digit()) || !frac.bytes().all(|b| b.is_ascii_digit()) {
+    if whole.is_empty() && frac.is_empty() || frac.len() > 2 && frac[2..].bytes().any(|b| b != b'0')
+    {
         return None;
     }
     let w: i64 = if whole.is_empty() {
