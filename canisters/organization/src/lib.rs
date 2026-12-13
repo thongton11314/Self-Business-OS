@@ -40,7 +40,6 @@ pub mod people_api;
 pub mod petty_cash_api;
 pub mod plaid_sync;
 pub mod pos_sync;
-pub mod probe;
 pub mod report_versions_api;
 pub mod roles_api;
 pub mod search_api;
@@ -98,8 +97,6 @@ pub struct Health {
     pub canister: String,
     pub version: String,
     pub storage: Option<Storage>,
-    /// Outcall measurements (staging only, #41 spike); absent elsewhere.
-    pub probe: Option<Vec<probe::OutcallSample>>,
     /// Wasm heap in use, in bytes (#40); absent outside a canister.
     pub heap_bytes: Option<u64>,
 }
@@ -119,7 +116,6 @@ pub fn health_report() -> Health {
         canister: CANISTER_NAME.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         storage,
-        probe: Some(probe::samples()).filter(|s| !s.is_empty()),
         heap_bytes: heap_bytes(),
     }
 }
@@ -162,7 +158,6 @@ fn init() {
     db::migrate(now_ns());
     stats::mark_started(now_ns());
     bos_core::invitations::set_app_origins(guard::app_origins());
-    probe::arm();
     pos_sync::arm();
     home_api::arm();
     tasks_api::arm();
@@ -178,7 +173,6 @@ fn post_upgrade() {
     db::migrate(now_ns());
     stats::mark_started(now_ns());
     bos_core::invitations::set_app_origins(guard::app_origins());
-    probe::arm();
     pos_sync::arm();
     home_api::arm();
     tasks_api::arm();
@@ -3873,7 +3867,6 @@ mod tests {
             ("digest_api.rs", include_str!("digest_api.rs")),
             ("home_api.rs", include_str!("home_api.rs")),
             ("tasks_api.rs", include_str!("tasks_api.rs")),
-            ("probe.rs", include_str!("probe.rs")),
         ] {
             assert!(
                 src.contains("crate::frozen()"),

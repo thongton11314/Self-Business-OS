@@ -883,8 +883,6 @@ type Health = record {
   storage : opt Storage;
   version : text;
   canister : text;
-  // Outcall measurements (staging only, #41 spike); absent elsewhere.
-  probe : opt vec OutcallSample;
   // Wasm heap in use, in bytes (#40); absent outside a canister.
   heap_bytes : opt nat64;
 };
@@ -1565,17 +1563,6 @@ type NodeView = record {
   // Street address of an office or location.
   address : opt text;
   archived : bool;
-};
-type OutcallSample = record {
-  // HTTP status, or 0 when the call failed (see `error`).
-  status : nat16;
-  error : opt text;
-  target : text;
-  replicated : bool;
-  cycles_charged : nat;
-  cycles_attached : nat;
-  round_trip_ms : nat64;
-  response_bytes : nat64;
 };
 // A one-time owner invite: put `code` in the welcome link. Works once, until
 // `expires_at_ns`.
