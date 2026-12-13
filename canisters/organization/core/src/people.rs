@@ -797,6 +797,9 @@ pub fn save_person(
                 ],
             )
             .map_err(unique_principal)?;
+            if work_email != before.work_email {
+                email_changed(conn, ctx, &before, work_email.as_deref())?;
+            }
             event(
                 conn,
                 ctx,
@@ -809,6 +812,37 @@ pub fn save_person(
             Ok(id)
         }
     }
+}
+
+/// Someone changed a person's work email (#203). Unless it was the person,
+/// the weekly digest stops going to it until they save their profile on Me, and
+/// the old address is told, so nobody can quietly redirect another person's
+/// numbers to themselves.
+fn email_changed(conn: &Connection, ctx: &Ctx, before: &Row, new: Option<&str>) -> CoreResult<()> {
+    if before.principal.as_deref() == Some(ctx.actor.as_str()) {
+        return Ok(());
+    }
+    conn.execute(
+        "UPDATE person SET work_email_confirmed = 0 WHERE id = ?1",
+        [before.id],
+    )?;
+    if let Some(old) = before.work_email.as_deref().filter(|e| !e.is_empty()) {
+        crate::email::enqueue(
+            conn,
+            ctx,
+            "work_email_changed",
+            old,
+            "Your work email in Business OS was changed",
+            &format!(
+                "Someone changed the work email on your Business OS record to {}. Business OS \
+                 emails won't go there until you open Me and press Save. If you didn't expect \
+                 this, tell the owner.",
+                new.unwrap_or("nothing")
+            ),
+            None,
+        )?;
+    }
+    Ok(())
 }
 
 /// Who a person record signs in as decides who gets that person's own key for
@@ -1025,7 +1059,8 @@ pub fn update_my_profile(conn: &Connection, ctx: &Ctx, u: &SelfUpdate) -> CoreRe
     };
     conn.execute(
         "UPDATE person SET display_name = ?1, work_phone = ?2, legal_name = ?3,
-             emergency_name = ?4, emergency_phone = ?5, updated_by = ?6, updated_at_ns = ?7
+             emergency_name = ?4, emergency_phone = ?5, updated_by = ?6, updated_at_ns = ?7,
+             work_email_confirmed = 1
          WHERE id = ?8",
         rusqlite::params![
             name,
@@ -1414,6 +1449,41 @@ mod tests {
         assert!(my_profile(&s.conn, &ctx(OWNER)).unwrap().person.is_none());
         // Strangers have no profile here.
         assert!(my_profile(&s.conn, &ctx(STRANGER)).is_err());
+    }
+
+    #[test]
+    fn an_email_changed_by_someone_else_waits_for_the_person() {
+        let s = sample();
+        let a = add(&s, HR, "Ann", job_at(s.company_a, Some(s.location_1))).unwrap();
+        let save = |email: &str| {
+            save_person(
+                &s.conn,
+                &ctx(HR),
+                &PersonInput {
+                    id: Some(a),
+                    display_name: "Ann".into(),
+                    work_email: Some(email.into()),
+                    work_phone: None,
+                    principal: None,
+                    personal: None,
+                },
+                None,
+            )
+            .unwrap()
+        };
+        save("ann@example.com");
+        save("someone-else@example.com");
+        let (confirmed, told): (i64, i64) = s
+            .conn
+            .query_row(
+                "SELECT (SELECT work_email_confirmed FROM person WHERE id = ?1),
+                        (SELECT count(*) FROM email_outbox WHERE kind = 'work_email_changed'
+                             AND to_addr = 'ann@example.com')",
+                [a],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((confirmed, told), (0, 1), "#203");
     }
 
     #[test]
