@@ -293,15 +293,19 @@ pub fn request_upload(
     issue(conn, ctx, &f, Purpose::Upload, random)
 }
 
-/// May the caller read this file? Its uploader, or someone who reads the books
-/// at its place or above it (an accountant at its company, say).
+/// May the caller read this file? Its uploader, someone who reads the books at
+/// its place or above it (an accountant at its company, say), or a reviewer of
+/// a claim it is the receipt for.
 pub fn may_read(conn: &Connection, ctx: &Ctx, f: &FileRecord) -> CoreResult<bool> {
     if f.owner == ctx.actor {
         return Ok(true);
     }
     let grants = access::active_grants(conn, &ctx.actor, ctx.now_ns)?;
     let anc = access::ancestors(conn, f.node_id)?;
-    Ok((0..anc.len()).any(|i| access::grants_allow(&grants, cap::LEDGER_READ, &anc[i..])))
+    if (0..anc.len()).any(|i| access::grants_allow(&grants, cap::LEDGER_READ, &anc[i..])) {
+        return Ok(true);
+    }
+    crate::claims::may_read_receipt(conn, ctx, f.id)
 }
 
 /// Asks to download a stored file.

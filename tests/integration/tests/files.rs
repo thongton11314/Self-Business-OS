@@ -302,3 +302,130 @@ fn a_big_photo_must_be_shrunk_first() {
     let s: Result<UploadStart, ApiError> = files_update(&o, ann, "begin_upload", (t.ticket,));
     assert_eq!(s.unwrap().chunks, 1);
 }
+
+#[test]
+fn staff_claim_with_a_receipt_and_only_reviewers_see_it() {
+    use organization::claims_api::*;
+    use organization::people_api::*;
+    let o = setup();
+    let hr = user("hr");
+    let company: u64 = query::<ApiResult<Vec<NodeView>>>(&o.pic, o.org, o.owner, "list_nodes", ())
+        .unwrap()
+        .into_iter()
+        .find(|n| n.kind == NodeKindKey::LegalEntity)
+        .unwrap()
+        .id;
+    update::<ApiResult<u64>>(
+        &o.pic,
+        o.org,
+        o.owner,
+        "grant_access",
+        (GrantRequest {
+            principal: hr,
+            role: RoleKey::HrManager,
+            node_id: company,
+            mode: AccessMode::Operate,
+            valid_from_ns: None,
+            valid_to_ns: None,
+        },),
+    )
+    .unwrap();
+    let ann = staff(&o, "ann");
+    let bao = staff(&o, "bao");
+    for (name, who) in [("Ann", ann), ("Bao", bao)] {
+        update::<ApiResult<u64>>(
+            &o.pic,
+            o.org,
+            hr,
+            "save_person",
+            (PersonInputView {
+                id: None,
+                display_name: name.into(),
+                work_email: None,
+                work_phone: None,
+                principal: Some(who.to_text()),
+                personal: None,
+                first_job: Some(JobInputView {
+                    id: None,
+                    person_id: 0,
+                    company_id: company,
+                    location_id: Some(o.location),
+                    job_title_id: None,
+                    manager_id: None,
+                    start_date: "2020-01-06".into(),
+                    end_date: None,
+                    pay_type: PayTypeKey::Hourly,
+                }),
+            },),
+        )
+        .unwrap();
+    }
+    let cats = query::<ApiResult<Vec<ClaimCategoryView>>>(
+        &o.pic,
+        o.org,
+        ann,
+        "claim_categories",
+        (o.location,),
+    )
+    .unwrap();
+    let claim = |file_id: Option<u64>| ClaimInputView {
+        id: None,
+        location_id: o.location,
+        spent_on: "2020-02-03".into(),
+        vendor: "Corner Cafe".into(),
+        amount_cents: 9_000,
+        account_id: cats[0].account_id,
+        client_id: None,
+        note: None,
+        file_id,
+    };
+    let id = update::<ApiResult<u64>>(&o.pic, o.org, ann, "save_claim", (claim(None),)).unwrap();
+    assert!(matches!(
+        update::<ApiResult<ClaimView>>(&o.pic, o.org, ann, "submit_claim", (id,)),
+        Err(ApiError::Invalid(_))
+    ));
+    // Upload the receipt through the files canister, then submit.
+    let photo = vec![9u8; 150_000];
+    let t = ask(&o, ann, "lunch.jpg", "image/jpeg", &photo);
+    let s: Result<UploadStart, ApiError> = files_update(&o, ann, "begin_upload", (t.ticket,));
+    let s = s.unwrap();
+    let r: Result<(), ApiError> = files_update(&o, ann, "put_chunk", (s.file_id, 0u32, photo));
+    r.unwrap();
+    let r: Result<(), ApiError> = files_update(&o, ann, "finish_upload", (s.file_id,));
+    r.unwrap();
+    update::<ApiResult<u64>>(
+        &o.pic,
+        o.org,
+        ann,
+        "save_claim",
+        (ClaimInputView {
+            id: Some(id),
+            ..claim(Some(s.file_id))
+        },),
+    )
+    .unwrap();
+    let c = update::<ApiResult<ClaimView>>(&o.pic, o.org, ann, "submit_claim", (id,)).unwrap();
+    assert_eq!(c.status, ClaimStatus::Submitted);
+    // Bao (staff) sees neither the claim nor its receipt; the owner sees both.
+    assert!(matches!(
+        query::<ApiResult<ClaimView>>(&o.pic, o.org, bao, "get_claim", (id,)),
+        Err(ApiError::Denied(_))
+    ));
+    assert!(matches!(
+        update::<ApiResult<FileTicket>>(&o.pic, o.org, bao, "request_file_download", (s.file_id,)),
+        Err(ApiError::Denied(_))
+    ));
+    let queue = update::<ApiResult<Vec<ClaimView>>>(&o.pic, o.org, o.owner, "claims_to_review", ())
+        .unwrap();
+    assert_eq!(queue.len(), 1);
+    update::<ApiResult<()>>(
+        &o.pic,
+        o.org,
+        o.owner,
+        "send_back_claim",
+        (id, "Which client?".to_string()),
+    )
+    .unwrap();
+    let mine = query::<ApiResult<Vec<ClaimView>>>(&o.pic, o.org, ann, "my_claims", ()).unwrap();
+    assert_eq!(mine[0].status, ClaimStatus::SentBack);
+}
