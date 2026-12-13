@@ -31,8 +31,10 @@ UNREADABLE_DAYS="${MONITOR_UNREADABLE_DAYS:-2}"
 # Wasm memory limit when a canister has none set: wasm32's 4 GiB.
 HEAP_LIMIT_DEFAULT=4294967296
 case "$ENV" in
-  production) MIN_DAYS="${MONITOR_MIN_DAYS:-60}"; FREEZE_DAYS=180 ;;
-  *)          MIN_DAYS="${MONITOR_MIN_DAYS:-14}"; FREEZE_DAYS=30 ;;
+  # Staging is the test copy; production and customer installs (#126) share
+  # production's settings in icp.yaml.
+  staging) MIN_DAYS="${MONITOR_MIN_DAYS:-14}"; FREEZE_DAYS=30 ;;
+  *)       MIN_DAYS="${MONITOR_MIN_DAYS:-60}"; FREEZE_DAYS=180 ;;
 esac
 mkdir -p "$STATE_DIR"
 now="$(date -u +%s)"

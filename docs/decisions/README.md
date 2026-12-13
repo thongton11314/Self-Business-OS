@@ -34,6 +34,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0028](0028-security-review-follow-ups.md) | Security review follow-ups: imported bank lines filed by someone else, Admin-given HR or posting grants wait 24 hours, invoice links expire and log views, only the owner tags releases | 2026-12-13 | Accepted |
 | [0029](0029-release-gate-and-nightly-export.md) | Releases gated on CI and the same hashes on staging (no required PR build check); no staging timer flag; nightly export by a controller-only method (#209) | 2026-12-13 | Accepted |
 | [0030](0030-adjustable-roles-after-release-1.md) | Admin-adjustable roles with protected defaults, right after Release 1; money and private permissions stay the owner's (#241) | 2026-12-13 | Accepted |
+| [0031](0031-customer-installs-deploy-like-production.md) | Customer installs are set up and deployed like production: owner-run script, explicit cycles, no CI key (#126) | 2026-12-13 | Accepted |
 
 ## Adding or changing a decision
 
