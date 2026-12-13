@@ -181,6 +181,12 @@ pub mod cap {
         key: "time.approve_overtime",
         kind: Review,
     };
+    /// Approve a client invoice credit or write-off over the accountant's $500
+    /// (owner only, design doc "Suggested approval limits"; #86).
+    pub const INVOICE_CREDIT_APPROVE: Cap = Cap {
+        key: "invoice.credit_approve",
+        kind: Review,
+    };
 
     pub const ALL: &[Cap] = &[
         ORG_READ,
@@ -213,6 +219,7 @@ pub mod cap {
         TIME_MANAGE,
         TIME_APPROVE,
         TIME_APPROVE_OVERTIME,
+        INVOICE_CREDIT_APPROVE,
     ];
 }
 

@@ -564,6 +564,59 @@ pub fn create_journal_with_source(
     insert_journal(conn, ctx, j, total, None, source)
 }
 
+/// Posts a journal from a subledger at once (`source`: "invoice",
+/// "invoice_payment", "invoice_credit"), without a second approver: the
+/// document behind it carries its own controls (credits over the limit go to the
+/// owner; decision 0016: no approval to send an invoice). Needs `ledger.post`.
+/// Closed months refuse it like any post. Returns the journal id.
+pub fn post_subledger_journal(
+    conn: &Connection,
+    ctx: &Ctx,
+    j: &JournalInput,
+    source: &str,
+) -> CoreResult<i64> {
+    access::authorize(conn, ctx, cap::LEDGER_POST, j.legal_entity_id)?;
+    let id = create_journal_with_source(
+        conn,
+        ctx,
+        &JournalInput {
+            submit: true,
+            ..j.clone()
+        },
+        source,
+    )?;
+    post(conn, ctx, id)?;
+    Ok(id)
+}
+
+/// Posts a journal that an approval already covers: the owner approving a
+/// client credit over the accountant's limit (#86). The owner oversees and has
+/// no `ledger.post` in a company's books, so this skips the posting capability;
+/// the caller must have authorized the approval capability first. Lines are
+/// checked and closed months refuse it like any post.
+pub(crate) fn post_approved_journal(
+    conn: &Connection,
+    ctx: &Ctx,
+    j: &JournalInput,
+    source: &str,
+) -> CoreResult<i64> {
+    require_legal_entity(conn, j.legal_entity_id)?;
+    let total = validate_lines(conn, j.legal_entity_id, &j.lines)?;
+    let id = insert_journal(
+        conn,
+        ctx,
+        &JournalInput {
+            submit: true,
+            ..j.clone()
+        },
+        total,
+        None,
+        source,
+    )?;
+    post(conn, ctx, id)?;
+    Ok(id)
+}
+
 /// The journal's company, month and source, for the close check.
 fn period_and_source(conn: &Connection, id: i64) -> CoreResult<(i64, u32, String)> {
     Ok(conn.query_row(

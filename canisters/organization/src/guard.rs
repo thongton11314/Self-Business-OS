@@ -27,6 +27,9 @@ pub enum Access {
     Invite,
     /// The core checks a capability at a place (central guard).
     Guarded,
+    /// Anyone holding a private link code, signed in or not: a client viewing
+    /// their invoice (#86). The 256-bit code is the credential; queries only.
+    LinkHolder,
 }
 
 /// Every public method and its protection. Must match the Candid file.
@@ -100,6 +103,20 @@ pub const METHODS: &[(&str, Access)] = &[
     ("rename_account", Access::Guarded),
     ("report_scopes", Access::Guarded),
     ("statement", Access::Guarded),
+    ("list_clients", Access::Guarded),
+    ("save_client", Access::Guarded),
+    ("list_invoices", Access::Guarded),
+    ("get_invoice", Access::Guarded),
+    ("create_invoice", Access::Guarded),
+    ("update_invoice_draft", Access::Guarded),
+    ("void_invoice_draft", Access::Guarded),
+    ("send_invoice", Access::Guarded),
+    ("record_invoice_payment", Access::Guarded),
+    ("credit_invoice", Access::Guarded),
+    ("decide_invoice_credit", Access::Guarded),
+    ("send_invoice_reminder", Access::Guarded),
+    ("invoice_aging", Access::Guarded),
+    ("view_shared_invoice", Access::LinkHolder),
     ("list_periods", Access::Guarded),
     ("close_checklist", Access::Guarded),
     ("set_close_check", Access::Guarded),
@@ -225,6 +242,13 @@ pub fn public<R>(method: &str, f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// A read for whoever holds a private link (anonymous callers included). The core
+/// finds the record by the code's hash; a wrong code reads like a missing one.
+pub fn link_holder<R>(method: &str, f: impl FnOnce(&Connection) -> CoreResult<R>) -> ApiResult<R> {
+    debug_assert_eq!(access_of(method), Some(Access::LinkHolder), "{method}");
+    db::with_conn(|c| f(c).map_err(Into::into))
+}
+
 /// Redeems an invite: any signed-in caller, one transaction. The code is the
 /// credential, so a wrong code is refused by the core like any invalid request.
 pub fn invite<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {
@@ -284,6 +308,8 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
     match access_of(method) {
         None => false,
         Some(Access::Public) => true,
+        // Query methods only; an update call to one has no reason to exist.
+        Some(Access::LinkHolder) => false,
         Some(Access::Controller) => caller_is_controller,
         // Only while there is an invite to redeem.
         // Owner invite: only while one can be redeemed. Staff invites: once any
