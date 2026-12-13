@@ -9,7 +9,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0003](0003-security-by-design.md) | Security by design: the 24 controls | 2026-12-11 | Accepted (#19 amended by 0009; AI assistant controls added by 0015; #21 and #23 drills amended by 0017; #24 superseded by 0018) |
 | [0004](0004-functionality-and-releases.md) | Functionality and release scope | 2026-12-11 | Accepted (amended by 0013, 0015 and 0016; module 7 B2B customer scope superseded by 0014) |
 | [0005](0005-brand-and-mockups-gate.md) | Brand, and no feature work before mockups are approved | 2026-12-11 | Accepted (gate opened by 0019) |
-| [0006](0006-ci-cd-and-releases.md) | CI/CD and release pipeline | 2026-12-11 | Accepted (staging cadence amended by 0024) |
+| [0006](0006-ci-cd-and-releases.md) | CI/CD and release pipeline | 2026-12-11 | Accepted (staging cadence amended by 0024; CI cadence by 0025) |
 | [0007](0007-hosting-setup.md) | Hosting setup: confidential subnet, controllers, keys | 2026-12-11 | Accepted |
 | [0008](0008-project-management-and-repo-memory.md) | Project management, and the repo as the source of truth | 2026-12-12 | Accepted |
 | [0009](0009-claude-merges-to-main.md) | Claude merges to main; the owner approves production | 2026-12-12 | Accepted (test-only CI merges by 0020) |
@@ -28,6 +28,8 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0022](0022-one-business-per-install.md) | One business per install, with a path to new customer installs (#126) | 2026-12-12 | Accepted |
 | [0023](0023-no-automatic-copilot-review.md) | No automatic Copilot code review and no Codespaces prebuild, to save Actions minutes (#139) | 2026-12-13 | Accepted |
 | [0024](0024-staging-deploys-at-most-hourly.md) | Staging deploys at most once an hour, to cut upgrade cycles (#156) | 2026-12-13 | Accepted |
+| [0025](0025-full-ci-once-per-pr.md) | Full CI runs once per PR, when labeled `ready`; quick job on each push (#164) | 2026-12-13 | Accepted |
+| [0026](0026-public-repo.md) | The repo is public (free Actions minutes); fork PRs never reach secrets | 2026-12-13 | Accepted |
 
 ## Adding or changing a decision
 
