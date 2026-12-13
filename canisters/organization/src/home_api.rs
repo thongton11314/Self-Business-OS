@@ -8,12 +8,26 @@ use serde::Deserialize;
 /// How often today's daily metrics are refreshed.
 pub const METRICS_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
+/// The loyalty refresh starts another scope only below this many instructions
+/// in the timer's message (the whole organization costs about 10B at
+/// year-three size, so a step ends under the 40B message limit).
+pub const LOYALTY_STEP_UNTIL: u64 = 15_000_000_000;
+
 /// Starts the hourly metrics timer (on install and upgrade).
 pub fn arm() {
     #[cfg(target_arch = "wasm32")]
     ic_cdk_timers::set_timer_interval(METRICS_INTERVAL, || async {
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::home::refresh_metrics(tx, crate::now_ns()))
+        });
+        // Loyalty figures once a day, one scope at a time while this message has
+        // room (a step stays well under the 40B limit; the rest waits an hour).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| {
+                bos_core::loyalty::refresh(tx, crate::now_ns(), &mut || {
+                    ic_cdk::api::performance_counter(0) < LOYALTY_STEP_UNTIL
+                })
+            })
         });
     });
 }

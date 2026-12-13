@@ -77,6 +77,7 @@ fn budget_name(b: Budget) -> &'static str {
     match b {
         Budget::Query => "query, under 1B",
         Budget::Write => "write, under 4B",
+        Budget::Timer => "timer step, under 20B",
         Budget::Canary => "canary, must exceed 1B",
     }
 }
@@ -130,7 +131,7 @@ fn benchmarks_stay_within_budget() {
             Budget::Canary if used <= limit => failures.push(format!(
                 "{name}: {used} is under {limit}; the dataset is too small to catch a report that scans journal lines"
             )),
-            Budget::Query | Budget::Write if used > limit => {
+            Budget::Query | Budget::Write | Budget::Timer if used > limit => {
                 failures.push(format!("{name}: {used} is over its budget of {limit}"))
             }
             _ => {}
