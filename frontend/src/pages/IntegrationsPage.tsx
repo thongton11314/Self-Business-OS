@@ -12,6 +12,7 @@ import {
   type IntegrationsView,
 } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
+import { PlaidBanks } from "./PlaidBanks";
 
 /** Plain status line for a card. */
 export function statusText(card: IntegrationCard, nowMs = Date.now()): string {
@@ -62,7 +63,23 @@ const STEPS: Record<string, string[]> = {
     "Paste it here and save. Business OS trades it for a private access address at once and keeps only that.",
     "Bank connections wait 24 hours before the first read. Then, on the Bank screen, Bank feeds tab, link each account.",
   ],
+  plaid: [
+    "Sign up at dashboard.plaid.com. Its free Trial covers up to 10 banks; asking Plaid for full Production starts billing, so leave that to the owner.",
+    "Under Developers, Keys, copy the client id and the Production secret.",
+    "Paste them here as client_id:secret and save. The key starts after a 24-hour wait.",
+    "Then connect each bank below, and on the Bank screen, Bank feeds tab, link each account.",
+  ],
+  "plaid-sandbox": [
+    "For trying things with Plaid's test banks. In the Plaid dashboard, Developers, Keys, copy the client id and the Sandbox secret.",
+    "Paste them here as client_id:secret, save, then press Test connection.",
+    "Connect a test bank below (user_good, pass_good). It is used only while the live Plaid card isn't connected.",
+  ],
 };
+
+/** True when a Plaid card is connected and started, so banks can be connected. */
+export function plaidReady(view: IntegrationsView): boolean {
+  return view.cards.some((c) => c.service.startsWith("plaid") && c.connected && c.starts_at_ns === undefined);
+}
 
 type Actions = {
   connect: (req: ConnectIntegration) => Promise<unknown>;
@@ -111,7 +128,16 @@ export function IntegrationsPage() {
       </section>
     );
   }
-  return <IntegrationsScreen view={page.data} isOwner={roles.includes(RoleKey.Owner)} actions={actions} />;
+  return (
+    <>
+      <IntegrationsScreen view={page.data} isOwner={roles.includes(RoleKey.Owner)} actions={actions} />
+      {plaidReady(page.data) && (
+        <div className="mt-4 max-w-2xl">
+          <PlaidBanks />
+        </div>
+      )}
+    </>
+  );
 }
 
 export function IntegrationsScreen({

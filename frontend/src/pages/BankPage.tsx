@@ -129,8 +129,17 @@ export function BankPage() {
     },
   };
   const feedActions: FeedActions = {
-    choices: async () => ok(await api!.list_simplefin_accounts(company!)),
-    link: (id, a) => m.mutateAsync(async () => ok(await api!.link_bank_feed({ bank_account_id: id, provider_account_id: a.id, provider_name: [a.institution, a.name].filter(Boolean).join(" ") }))),
+    choices: async () => {
+      // Plaid's accounts are stored; SimpleFIN is asked (and may not be connected).
+      const plaid = ok(await api!.list_plaid_accounts(company!)).map((a) => ({ ...a, provider: "plaid" }));
+      const simplefin = await api!.list_simplefin_accounts(company!);
+      if (simplefin.__kind__ === "Err" && plaid.length > 0) return plaid;
+      return [...ok(simplefin).map((a) => ({ ...a, provider: "simplefin" })), ...plaid];
+    },
+    link: (id, a) =>
+      m.mutateAsync(async () =>
+        ok(await api!.link_bank_feed({ bank_account_id: id, provider_account_id: a.id, provider_name: [a.institution, a.name].filter(Boolean).join(" "), provider: a.provider })),
+      ),
     unlink: (id) => m.mutateAsync(async () => ok(await api!.unlink_bank_feed(id))),
   };
   const matchActions: MatchActions = {
