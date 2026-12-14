@@ -1,0 +1,113 @@
+//! Candid types for handing over ownership (#326).
+
+use bos_core::handover as h;
+use candid::{CandidType, Principal};
+use serde::Deserialize;
+
+fn principal(text: &str) -> Principal {
+    Principal::from_text(text).unwrap_or(Principal::anonymous())
+}
+
+/// What the old owner keeps after the handover.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HandoverKeepAs {
+    /// Stays on as Admin.
+    Admin,
+    /// Leaves the organization.
+    Leave,
+}
+
+impl From<HandoverKeepAs> for h::KeepAs {
+    fn from(k: HandoverKeepAs) -> Self {
+        match k {
+            HandoverKeepAs::Admin => h::KeepAs::Admin,
+            HandoverKeepAs::Leave => h::KeepAs::Leave,
+        }
+    }
+}
+
+impl From<h::KeepAs> for HandoverKeepAs {
+    fn from(k: h::KeepAs) -> Self {
+        match k {
+            h::KeepAs::Admin => HandoverKeepAs::Admin,
+            h::KeepAs::Leave => HandoverKeepAs::Leave,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HandoverStatus {
+    Offered,
+    Accepted,
+    Done,
+    Cancelled,
+    Declined,
+    Expired,
+}
+
+impl From<h::Status> for HandoverStatus {
+    fn from(s: h::Status) -> Self {
+        match s {
+            h::Status::Offered => Self::Offered,
+            h::Status::Accepted => Self::Accepted,
+            h::Status::Done => Self::Done,
+            h::Status::Cancelled => Self::Cancelled,
+            h::Status::Declined => Self::Declined,
+            h::Status::Expired => Self::Expired,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct HandoverView {
+    pub id: u64,
+    pub from: Principal,
+    pub from_name: String,
+    pub to: Principal,
+    pub to_name: String,
+    pub keep_as: HandoverKeepAs,
+    pub status: HandoverStatus,
+    pub started_at_ns: u64,
+    /// The new owner must accept before this.
+    pub offer_ends_ns: u64,
+    pub accepted_at_ns: Option<u64>,
+    /// When the Owner role moves (72 hours after acceptance).
+    pub effective_at_ns: Option<u64>,
+    pub closed_at_ns: Option<u64>,
+}
+
+impl From<h::Handover> for HandoverView {
+    fn from(v: h::Handover) -> Self {
+        Self {
+            id: v.id as u64,
+            from: principal(&v.from),
+            from_name: v.from_name,
+            to: principal(&v.to),
+            to_name: v.to_name,
+            keep_as: v.keep_as.into(),
+            status: v.status.into(),
+            started_at_ns: v.started_at_ns,
+            offer_ends_ns: v.offer_ends_ns,
+            accepted_at_ns: v.accepted_at_ns,
+            effective_at_ns: v.effective_at_ns,
+            closed_at_ns: v.closed_at_ns,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct HandoverCandidate {
+    pub principal: Principal,
+    pub name: String,
+    pub email: Option<String>,
+}
+
+impl From<h::Candidate> for HandoverCandidate {
+    fn from(c: h::Candidate) -> Self {
+        Self {
+            principal: principal(&c.principal),
+            name: c.name,
+            email: c.email,
+        }
+    }
+}

@@ -17,6 +17,7 @@ export const SetupPage = lazy(() => import("./SetupPage").then((m) => ({ default
 export const IntegrationsPage = lazy(() => import("./IntegrationsPage").then((m) => ({ default: m.IntegrationsPage })));
 export const RolesPage = lazy(() => import("./RolesPage").then((m) => ({ default: m.RolesPage })));
 export const AccessReviewPage = lazy(() => import("./AccessReviewPage").then((m) => ({ default: m.AccessReviewPage })));
+export const OwnerHandoverPage = lazy(() => import("./OwnerHandoverPage").then((m) => ({ default: m.OwnerHandoverPage })));
 export const InvitationsPage = lazy(() => import("./InvitationsPage").then((m) => ({ default: m.InvitationsPage })));
 export const JoinPage = lazy(() => import("./JoinPage").then((m) => ({ default: m.JoinPage })));
 export const InsightsPage = lazy(() => import("./InsightsPage").then((m) => ({ default: m.InsightsPage })));

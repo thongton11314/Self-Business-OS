@@ -72,6 +72,7 @@ test("admin links follow the roles held", () => {
     "Invitations",
     "Roles",
     "Access review",
+    "Owner",
     "Integrations",
     "Dashboards",
     "Operations",

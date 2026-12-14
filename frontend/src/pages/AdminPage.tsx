@@ -75,6 +75,7 @@ type AdminPath =
   | "/admin/invitations"
   | "/admin/roles"
   | "/admin/access-review"
+  | "/admin/owner"
   | "/admin/integrations"
   | "/admin/dashboards"
   | "/admin/audit"
@@ -96,6 +97,8 @@ export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: s
   if (roles.some(isDelayed)) links.push({ to: "/admin/roles", label: translate(getLang(), "admin.link.roles") });
   // The quarterly access review (#289): the owner only.
   if (roles.includes(RoleKey.Owner)) links.push({ to: "/admin/access-review", label: translate(getLang(), "admin.link.accessReview") });
+  // Hand over ownership (#326): the owner only; the new owner arrives from their task.
+  if (roles.includes(RoleKey.Owner)) links.push({ to: "/admin/owner", label: translate(getLang(), "admin.link.owner") });
   if (roles.some(isDelayed))
     links.push(
       { to: "/admin/integrations", label: translate(getLang(), "admin.link.integrations") },

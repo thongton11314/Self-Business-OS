@@ -31,6 +31,10 @@ pub fn arm() {
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::budget_actual::check(tx, crate::now_ns()))
         });
+        // Ownership handovers whose 72-hour wait ended, and offers that expired (#326).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::handover::run_due(tx, crate::now_ns()))
+        });
         // The quarterly access review reminder (#289), once per due date.
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::access_review::remind(tx, crate::now_ns()))

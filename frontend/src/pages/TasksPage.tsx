@@ -72,6 +72,10 @@ export function TaskList({ api, tasks }: { api: Pick<Api, "finish_task">; tasks:
                   <Link to={k.to} className="font-medium underline-offset-2 hover:underline">
                     {task.title}
                   </Link>
+                ) : task.record?.startsWith("handover:") ? (
+                  <Link to="/admin/owner" className="font-medium underline-offset-2 hover:underline">
+                    {task.title}
+                  </Link>
                 ) : (
                   <p className="font-medium">{task.title}</p>
                 )}

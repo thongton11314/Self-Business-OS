@@ -122,6 +122,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-14 | Repeating bills (Bills; board 29): rent and other bills set to repeat every week, month, quarter or year are entered by the hourly timer and sent for approval, never posted on their own; the setter gets a task; pause, resume (no backfill) and stop; short months use the last day and closed months the first open day. Migration 67 | #299; [bills-notes.md](design/bills-notes.md#repeating-bills-299) |
 
 | 2026-12-14 | Release 2 access and sharing mockups approved (boards 37 to 39, [0038](decisions/0038-release-2-access-and-sharing.md)): bulk invitations, ownership handover (old owner chooses Admin or leave, authenticator code on both sides), saved views; standing rule that every feature is AI-ready and easy to reach ([0037](decisions/0037-ai-ready-and-easy-navigation.md)) | #328, #334 |
+| 2026-12-14 | Hand over ownership (Admin, Owner; board 38): the owner offers the organization to someone with access and chooses to stay as Admin or leave; the new owner accepts within 7 days; both need an authenticator code; the Owner role moves 72 hours after acceptance and either can cancel until then; both are emailed at every step. Hosting control and the backup identity are separate. Migration 68 | #326 |
 ## In progress
 
 | What | Issue | Notes |
