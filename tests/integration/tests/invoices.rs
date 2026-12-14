@@ -443,3 +443,87 @@ fn vendor_bill_approval_payment_and_aging() {
     assert_eq!(aging.len(), 1);
     assert_eq!(aging[0].days_1_30_cents, 200_000);
 }
+
+#[test]
+fn a_repeating_bill_is_entered_by_the_timer_and_waits_for_approval() {
+    use organization::bills_api::*;
+    let b = setup();
+    let vendor = call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "save_vendor",
+        (VendorView {
+            id: None,
+            legal_entity_id: b.company,
+            name: "Lakeview Properties".into(),
+            email: None,
+            terms_days: 10,
+            archived: false,
+        },),
+    )
+    .unwrap();
+    // Started long ago: the timer enters only the latest missed date.
+    let repeat = call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "save_bill_repeat",
+        (NewBillRepeat {
+            legal_entity_id: b.company,
+            vendor_id: vendor,
+            unit_id: b.location,
+            memo: Some("Rent".into()),
+            lines: vec![BillLineView {
+                account_id: b.supplies,
+                amount_cents: 640_000,
+                memo: None,
+            }],
+            every: RepeatEvery::Month,
+            start_on: "2020-01-01".into(),
+            ends: RepeatEnds::Never,
+        },),
+    )
+    .unwrap();
+    for _ in 0..3 {
+        b.pic.advance_time(std::time::Duration::from_secs(3_601));
+        b.pic.tick();
+    }
+    let bills = call_update::<ApiResult<Vec<BillView>>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "list_bills",
+        (b.company, false),
+    )
+    .unwrap();
+    assert_eq!(bills.len(), 1, "one bill, no backfill");
+    assert_eq!(bills[0].status, BillStatus::Submitted);
+    assert!(bills[0].bill_date.ends_with("-01"));
+    let list = call_query::<ApiResult<Vec<BillRepeatView>>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "list_bill_repeats",
+        (b.company,),
+    )
+    .unwrap();
+    assert_eq!((list[0].made, list[0].last_bill_id), (1, Some(bills[0].id)));
+    // A stopped schedule can't be resumed.
+    call_update::<ApiResult<()>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "set_bill_repeat_state",
+        (repeat, RepeatAction::Stop),
+    )
+    .unwrap();
+    assert!(call_update::<ApiResult<()>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "set_bill_repeat_state",
+        (repeat, RepeatAction::Resume),
+    )
+    .is_err());
+}

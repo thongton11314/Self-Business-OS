@@ -322,6 +322,9 @@ export type Api = Pick<
   | "record_bill_payment"
   | "get_bill"
   | "list_bills"
+  | "save_bill_repeat"
+  | "list_bill_repeats"
+  | "set_bill_repeat_state"
   | "bill_aging"
 >;
 
