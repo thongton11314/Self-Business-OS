@@ -26,7 +26,7 @@ Rough monthly cost, after #151:
 
 | Environment | Estimate | Driven by |
 |---|---|---|
-| Staging | $2 to $4 on busy months (at most hourly deploys, [0024](decisions/0024-staging-deploys-at-most-hourly.md)); every merge was $6 to $8 | Each organization upgrade is ~$0.02; idle is ~$0.30 |
+| Staging | Well under $1 a month (deploys once per phase, [0041](decisions/0041-staging-deploys-once-per-phase.md)); hourly was $2 to $4 on busy months, every merge $6 to $8 | Each organization upgrade is ~$0.02; idle is ~$0.30 |
 | Production, one business | $0.50 to $1 | Idle storage, Square reads every 15 minutes, email; releases a few times a month |
 
 The freezing threshold is a reserve, not spend: ICP refuses to run or upgrade a canister unless it keeps that many days of idle cost (staging 30 days, production 180). An upgrade also needs enough on hand to prepay its instruction limit, so keep a few hundred billion cycles above the reserve in the organization canister.
