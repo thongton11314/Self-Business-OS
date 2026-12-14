@@ -2127,10 +2127,6 @@
     "text": "Đang tải…",
     "source": "2e7e4ae3"
   },
-  "biz.crumb": {
-    "text": "Quản trị › Thiết lập doanh nghiệp",
-    "source": "89ed99b9"
-  },
   "biz.title": {
     "text": "Thiết lập doanh nghiệp",
     "source": "be038a82"
@@ -2514,10 +2510,6 @@
   "roles.startsAt": {
     "text": "\"{perm}\" cho {role} bắt đầu {when}.",
     "source": "5340e5c3"
-  },
-  "roles.crumb": {
-    "text": "Quản trị › Tổ chức và quyền truy cập › Vai trò",
-    "source": "29d64c19"
   },
   "roles.title": {
     "text": "Vai trò và quyền hạn",
@@ -11014,5 +11006,9 @@
   "invite.smsBody": {
     "text": "Bạn được mời tham gia nhóm trên Business OS. Hãy mở liên kết này trên điện thoại và đăng nhập bằng Google, Apple, Microsoft hoặc Face ID: {link}",
     "source": "b3cd3855"
+  },
+  "crumbs.label": {
+    "text": "Đường dẫn",
+    "source": "30635f6c"
   }
 }

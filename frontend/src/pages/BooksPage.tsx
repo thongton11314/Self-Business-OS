@@ -1,6 +1,7 @@
 // Books (#95, #96): chart of accounts, journal entry, journals, trial balance,
 // general ledger, periods with the close checklist, and opening balances.
 // Keyboard: Alt+1 to Alt+7 switch tabs; on the journal form ⌘/Ctrl+Enter saves.
+import { Tabs } from "../nav/Tabs";
 import { useSluggedTabParam } from "../nav/tabs";
 import { EmptyPage } from "../shell/EmptyPage";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +16,7 @@ import { takeDraft } from "../assistant/drafts";
 import { Attachments } from "../shares/Attachments";
 import { ShareFilesTab } from "../shares/ShareFilesTab";
 import { fiscalYearStart, periodLabel, periodOfDate } from "../books/money";
-import { button, input } from "../books/style";
+import { input } from "../books/style";
 import { useNodes } from "../shell/data";
 import { useRoles, useScope } from "../shell/Shell";
 import { useT, type MessageKey } from "../i18n";
@@ -163,13 +164,7 @@ export function BooksPage() {
           </select>
         )}
       </header>
-      <nav aria-label={t("books.sections")} className="flex flex-wrap gap-1">
-        {TABS.map((x, i) => (
-          <button key={x} type="button" aria-pressed={tab === x} title={`Alt+${i + 1}`} className={`${button} ${tab === x ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`} onClick={() => setTab(x)}>
-            {t(TAB_LABEL[x])}
-          </button>
-        ))}
-      </nav>
+      <Tabs tabs={TABS.map((x) => [x, t(TAB_LABEL[x])] as const)} value={tab} onChange={setTab} label={t("books.sections")} />
 
       {(tab === "Trial balance" || tab === "General ledger") && (
         <div className="flex flex-wrap items-center gap-2 text-sm">

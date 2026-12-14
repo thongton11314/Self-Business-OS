@@ -193,7 +193,6 @@ export function RolesScreen({ data, isOwner, actions, onChanged }: Props) {
     <section className="max-w-6xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <p className="text-sm text-slate-600 dark:text-slate-400">{t("roles.crumb")}</p>
           <h1 className="text-2xl font-semibold">{t("roles.title")}</h1>
           <p className="text-sm">{t("roles.help")}</p>
         </div>

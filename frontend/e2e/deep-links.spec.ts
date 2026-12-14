@@ -13,10 +13,10 @@ test("alerts open where they are acted on and tabs live in the address", async (
   await expect(page.getByRole("heading", { level: 1, name: "Access review" })).toBeVisible();
 
   await page.goto("/plans?tab=forecast");
-  await expect(page.getByRole("button", { name: "Cash forecast", pressed: true })).toBeVisible();
-  await page.getByRole("button", { name: "What-if" }).click();
+  await expect(page.getByRole("tab", { name: "Cash forecast", selected: true })).toBeVisible();
+  await page.getByRole("tab", { name: "What-if" }).click();
   await expect(page).toHaveURL(/\/plans\?tab=whatif$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/plans\?tab=forecast$/);
-  await expect(page.getByRole("button", { name: "Cash forecast", pressed: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Cash forecast", selected: true })).toBeVisible();
 });

@@ -94,7 +94,6 @@ export function BusinessSetupScreen({ nodes, zones, actions }: { nodes: readonly
   return (
     <section className="max-w-4xl space-y-10">
       <div>
-        <p className="text-sm text-slate-500">{t("biz.crumb")}</p>
         <h1 className="text-2xl font-semibold">{t("biz.title")}</h1>
       </div>
       <div>

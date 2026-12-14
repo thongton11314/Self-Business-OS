@@ -531,7 +531,6 @@
   "biz.add.headOffice": "Add head office",
   "biz.add.holdingOffice": "Add holding office",
   "biz.loading": "Loading…",
-  "biz.crumb": "Admin › Business setup",
   "biz.title": "Business setup",
   "biz.companies": "Companies",
   "biz.companiesHelp": "Each legal entity, with its fiscal year and time zone. Archived ones stay on old records.",
@@ -628,7 +627,6 @@
   "roles.people.one": "{count} person",
   "roles.people.other": "{count} people",
   "roles.startsAt": "\"{perm}\" for {role} starts {when}.",
-  "roles.crumb": "Admin › Organization and access › Roles",
   "roles.title": "Roles and permissions",
   "roles.help": "Change what each role can do. The built-in roles keep their defaults, and you can reset any of them.",
   "roles.changesButton": "Changes from default ({count})",
@@ -2752,5 +2750,6 @@
   "share.phone": "Their phone number (optional)",
   "share.text": "Send by text",
   "share.share": "Share",
-  "invite.smsBody": "You're invited to join our team on Business OS. Open this link on your phone and sign in with Google, Apple, Microsoft or Face ID: {link}"
+  "invite.smsBody": "You're invited to join our team on Business OS. Open this link on your phone and sign in with Google, Apple, Microsoft or Face ID: {link}",
+  "crumbs.label": "Breadcrumb"
 }

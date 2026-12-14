@@ -1,5 +1,6 @@
 // Bills and invoices: vendor bills (#84) and invoices to business clients (#86),
 // as two tabs.
+import { Tabs } from "../nav/Tabs";
 import { useTabParam } from "../nav/tabs";
 import { NodeKindKey, RoleKey } from "../bindings/organization/organization";
 import { peekDraft } from "../assistant/drafts";
@@ -55,13 +56,16 @@ export function BillsPage() {
         <p className="text-slate-500">{t("bill.noCompanyToShow")}</p>
       ) : (
         <>
-          <div role="tablist" className="flex gap-2 border-b border-slate-200 print:hidden dark:border-slate-800">
-            {(["bills", "invoices"] as const).map((x) => (
-              <button key={x} role="tab" aria-selected={tab === x} className={`px-3 py-2 text-sm ${tab === x ? "border-b-2 border-teal-600 font-medium" : "text-slate-500"}`} onClick={() => setTab(x)}>
-                {x === "bills" ? t("bill.tab.bills") : t("bill.invoices")}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            className="print:hidden"
+            tabs={[
+              ["bills", t("bill.tab.bills")],
+              ["invoices", t("bill.invoices")],
+            ]}
+            value={tab}
+            onChange={setTab}
+            label={t("bill.billsAndInvoices")}
+          />
           {tab === "bills" ? (
             <BillsTab key={String(company.id)} api={api} files={files} company={company} units={unitsOf(nodes, company.id)} rights={billRights} />
           ) : (

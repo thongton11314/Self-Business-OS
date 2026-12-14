@@ -3,6 +3,7 @@
 // finance drafts and sends it to the owner, who approves it or sends it back
 // with a note. An approved version is locked; a change starts the next version.
 // The canister decides who may read, draft and approve.
+import { Tabs } from "../nav/Tabs";
 import { useTabParam } from "../nav/tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -458,16 +459,12 @@ export function PlansPage() {
   return (
     <div>
       <h1>{t("plans.title")}</h1>
-      <nav aria-label={t("plans.title")} className="mb-3 flex flex-wrap gap-1 text-sm">
-        {tabs.map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={tab === k} className={`${button} ${tab === k ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`} onClick={() => setTab(k)}>
-            {t(label)}
-          </button>
-        ))}
-        <Link to="/reports" className="ml-auto self-center underline">
+      <div className="mb-3 flex flex-wrap items-end gap-2">
+        <Tabs className="flex-1" tabs={tabs.map(([k, label]) => [k, t(label)] as const)} value={tab} onChange={setTab} label={t("plans.title")} />
+        <Link to="/reports" className="pb-2 text-sm underline">
           {t("plans.toReports")}
         </Link>
-      </nav>
+      </div>
       {tab === "budgets" ? <BudgetsTab /> : tab === "actual" ? <ActualTab /> : tab === "forecast" ? <ForecastTab /> : <WhatIf />}
     </div>
   );
