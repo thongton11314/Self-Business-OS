@@ -118,3 +118,10 @@ test("a company sender doesn't show the test-sender note", () => {
   show(view({ connected: true, key_last4: "WXYZ", status: IntegrationStatus.Ok, sender: "Biz <hi@biz.com>" }));
   expect(screen.queryByText(/emails reach only the address/)).not.toBeInTheDocument();
 });
+
+test("saving the alert address says it saved, so it isn't pressed again", async () => {
+  const actions = show({ ...view(), owner_alert_address: "owner@example.com" });
+  fireEvent.click(screen.getByRole("button", { name: "Save address" }));
+  expect(await screen.findByTestId("alert-saved")).toHaveTextContent("✓ Saved. Owner alerts go to owner@example.com.");
+  expect(actions.setAlertAddress).toHaveBeenCalledWith("owner@example.com");
+});

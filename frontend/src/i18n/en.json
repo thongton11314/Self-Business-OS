@@ -2830,5 +2830,7 @@
   "integ.domain.5": "Paste it and change the sender to your address, such as Business OS <hello@yourbusiness.com>, then press Test connection.",
   "integ.testing": "Testing…",
   "integ.testOk": "✓ Connection OK. {detail}",
-  "integ.testFailed": "✗ Connection failed: {detail}"
+  "integ.testFailed": "✗ Connection failed: {detail}",
+  "integ.saving": "Saving…",
+  "integ.alertSaved": "✓ Saved. Owner alerts go to {address}."
 }

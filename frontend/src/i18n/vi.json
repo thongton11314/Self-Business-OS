@@ -11326,5 +11326,13 @@
   "integ.testFailed": {
     "text": "✗ Kết nối thất bại: {detail}",
     "source": "06b73236"
+  },
+  "integ.saving": {
+    "text": "Đang lưu…",
+    "source": "74119e7f"
+  },
+  "integ.alertSaved": {
+    "text": "✓ Đã lưu. Cảnh báo cho chủ sẽ gửi đến {address}.",
+    "source": "6869b8ee"
   }
 }

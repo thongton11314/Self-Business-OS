@@ -153,9 +153,14 @@ function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOw
   const [address, setAddress] = useState(view.owner_alert_address ?? "");
   const { t } = useT();
   const { run, busy, error } = useAction();
+  const [saved, setSaved] = useState<string>();
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    run(() => actions.setAlertAddress(address));
+    setSaved(undefined);
+    run(async () => {
+      await actions.setAlertAddress(address);
+      setSaved(address.trim());
+    });
   };
   return (
     <div className="mt-6 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
@@ -174,14 +179,19 @@ function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOw
             placeholder="you@example.com"
             className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900"
           />
-          <button type="submit" disabled={busy} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white dark:bg-slate-100 dark:text-slate-900">
-            {t("integ.saveAddress")}
+          <button type="submit" disabled={busy} aria-busy={busy} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900">
+            {busy ? t("integ.saving") : t("integ.saveAddress")}
           </button>
         </form>
       ) : (
         <p className="mt-1 text-sm">{view.owner_alert_address ? t("integ.sentTo", { address: view.owner_alert_address }) : t("integ.noAddress")}</p>
       )}
       <p className="mt-2 text-xs text-slate-500">{t("integ.alertHelp")}</p>
+      {saved && !error && (
+        <p role="status" data-testid="alert-saved" className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">
+          {t("integ.alertSaved", { address: saved })}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           {error}
