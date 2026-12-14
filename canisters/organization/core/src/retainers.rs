@@ -18,7 +18,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 use crate::access::{self, cap};
 use crate::invoices::{self, BillingMethod};
-use crate::localtime::{civil_from_days, day_number, days_from_civil};
+use crate::localtime::{civil_from_days, days_from_civil};
 use crate::{audit, localtime, tasks, CoreError, CoreResult, Ctx};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
