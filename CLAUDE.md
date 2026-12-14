@@ -53,6 +53,7 @@ Goal: take a task from Ready to merged without stopping to ask.
 - Security notes from the issue addressed; no secrets or personal data in code, logs or fixtures.
 - `docs/STATUS.md` and decision records updated if anything changed; choices made are listed in the PR.
 - Merged to `main`, deployed to staging, and checked there if user-facing.
+- AI-ready and easy to reach ([0037](docs/decisions/0037-ai-ready-and-easy-navigation.md)): logic sits in one guarded core function used by the screen, the endpoint and any Ask tool; the screen has a menu place or link and a real route, and tasks link to where they are acted on.
 
 ## Filing an issue (every task is an issue first)
 
