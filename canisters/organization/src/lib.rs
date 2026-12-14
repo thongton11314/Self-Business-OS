@@ -1257,6 +1257,48 @@ fn dashboard(which: WhichView, filter: DashboardFilterView) -> ApiResult<Dashboa
     })
 }
 
+/// Your saved views of a dashboard, and views others shared on it.
+#[ic_cdk::query]
+fn saved_views(which: WhichView) -> ApiResult<Vec<SavedViewView>> {
+    let w = which.to_core()?;
+    guard::query("saved_views", |c, ctx| {
+        Ok(bos_core::saved_views::list(c, ctx, &w)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Opens a saved view from its link. It shows only what your own access allows;
+/// a place you can't read is left out of the filter.
+#[ic_cdk::query]
+fn open_saved_view(view_id: u64) -> ApiResult<OpenedViewView> {
+    let view = id(view_id)?;
+    guard::query("open_saved_view", |c, ctx| {
+        bos_core::saved_views::open(c, ctx, view).map(Into::into)
+    })
+}
+
+/// Saves the dashboard and its filters under a name, private or shared by link.
+/// At most 50 per person. Returns its id.
+#[ic_cdk::update]
+fn save_view(req: NewSavedView) -> ApiResult<u64> {
+    let w = req.which.to_core()?;
+    let f = req.filter.to_core()?;
+    guard::update("save_view", None, |c, ctx| {
+        bos_core::saved_views::save(c, ctx, &w, &req.name, &f, req.shared).map(|v| v as u64)
+    })
+}
+
+/// Deletes a saved view (the person who saved it, or the owner).
+#[ic_cdk::update]
+fn delete_saved_view(view_id: u64) -> ApiResult<()> {
+    let view = id(view_id)?;
+    guard::update("delete_saved_view", None, |c, ctx| {
+        bos_core::saved_views::delete(c, ctx, view)
+    })
+}
+
 /// Saves a dashboard (admins). Returns its id.
 #[ic_cdk::update]
 fn save_dashboard(dashboard: DashboardView) -> ApiResult<u64> {

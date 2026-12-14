@@ -136,14 +136,13 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-14 | Vietnamese books and money screens (#272): every screen in scope moved to the catalog with Vietnamese by hand, including Ask, its what-if draft card, Dashboards, Search and the Release 2 books screens; glossary gained What-if, retainer, job site, between companies, check and automatic top-up. Account names, CSV headers and the books' English names stay as data | #272 |
 | 2026-12-14 | Staging deploys once per phase: no automatic deploy on merge or timer; Claude dispatches Deploy staging when a feature group or milestone is on `main`, for urgent fixes and before a release (owner's choice, replaces hourly) | #351, [0041](decisions/0041-staging-deploys-once-per-phase.md); [hosting-runbook.md](hosting-runbook.md#staging-deploys-once-per-phase) |
 | 2026-12-14 | Hand over ownership (Admin, Owner; board 38): the owner offers the organization to someone with access and chooses to stay as Admin or leave; the new owner accepts within 7 days; both need an authenticator code; the Owner role moves 72 hours after acceptance and either can cancel until then; both are emailed at every step. Hosting control and the backup identity are separate. Migration 76 | #326 |
+| 2026-12-14 | Saved views and shared links on dashboards (board 39): save the dashboard and its filters under a name, private or shared by link (`/dashboards?view=<id>`); a view keeps filters, never numbers; whoever opens a link sees only what their own access allows, and a place they can't see is left out with a note; the saver or the owner deletes, and old links say the view is gone. At most 50 per person. Migration 77 | #327 |
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
-| Release 2 Plans and oversight: budgets (#311), budget vs actual (#312), cash forecast (#313), what-if (#314), regions and districts (#315), directives (#316), periodic reviews (#317) | #311 to #317 | Mockups (boards 31 to 36) approved 2026-12-14 ([0035](decisions/0035-release-2-plans-oversight-mockups.md)); budgets (#311), budget vs actual (#312), the cash forecast (#313), what-if (#314), regions and districts (#315), directives (#316) and periodic reviews (#317) done |
-| Release 2 access and sharing: invite from a spreadsheet (#325), ownership handover (#326), saved views and shared links (#327) | #325 to #327 | Mockups approved 2026-12-14 ([0038](decisions/0038-release-2-access-and-sharing.md)); spreadsheet invites (#325) done; ownership handover (#326) built; saved views (#327) in progress |
 
 ## Blocked or open
 
@@ -163,4 +162,4 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 1. Owner creates the offline backup key (#33).
 2. Step 1 of the plan: guided setup (#74), grants and limits (#75). Owner: verify a sending domain in Resend and paste the key on the staging Integrations page, so invitation and alert emails go out.
-3. Build the rest of Release 1 in the order of [release-1-plan.md](release-1-plan.md); each merge lands on staging.
+3. Build the rest of Release 1 in the order of [release-1-plan.md](release-1-plan.md); staging deploys once per phase ([0041](decisions/0041-staging-deploys-once-per-phase.md)).

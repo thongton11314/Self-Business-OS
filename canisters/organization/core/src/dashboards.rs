@@ -1606,14 +1606,14 @@ pub enum Which {
     Template(String),
 }
 
-fn key_of(which: &Which) -> String {
+pub(crate) fn key_of(which: &Which) -> String {
     match which {
         Which::Saved(id) => format!("saved:{id}"),
         Which::Template(t) => format!("template:{t}"),
     }
 }
 
-fn open(conn: &Connection, ctx: &Ctx, which: &Which) -> CoreResult<Dashboard> {
+pub(crate) fn open(conn: &Connection, ctx: &Ctx, which: &Which) -> CoreResult<Dashboard> {
     let d = match which {
         Which::Saved(id) => load(conn, *id)?,
         Which::Template(t) => template(t),

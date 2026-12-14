@@ -80,6 +80,7 @@ pub mod reviews;
 pub mod roles;
 pub mod rule_suggestions;
 pub mod sales;
+pub mod saved_views;
 pub mod scenarios;
 pub mod search;
 pub mod sensitive;

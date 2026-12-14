@@ -5,7 +5,7 @@
 // canister for the viewer's grants, so a manager sees only their places.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import {
@@ -22,6 +22,7 @@ import {
 import { useNodes } from "../shell/data";
 import { Chart, DataTable, ListOrTiles } from "./Chart";
 import { downloadCsv, downloadPng } from "./format";
+import { SavedViews, setViewParam, viewParam } from "./SavedViews";
 import { useT } from "../i18n";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
@@ -32,6 +33,11 @@ export function whichOf(d: DashboardView): WhichView {
 
 function keyOf(d: DashboardView): string {
   return d.id > 0n ? `saved:${d.id}` : `template:${d.template}`;
+}
+
+/** The same key for a dashboard reference. */
+export function keyOfWhich(w: WhichView): string {
+  return w.__kind__ === "Saved" ? `saved:${w.Saved}` : `template:${w.Template}`;
 }
 
 /** YYYYMM from an <input type="month"> value, and back. */
@@ -50,8 +56,33 @@ export function DashboardsPage() {
   const list = useQuery({ queryKey: ["dashboards", principal], enabled: !!api, queryFn: async () => ok(await api!.dashboards()), retry: false });
   const [chosen, setChosen] = useState<string>();
   const [filter, setFilter] = useState<DashboardFilterView>({});
+  const [openId, setOpenId] = useState<bigint>();
+  const [notice, setNotice] = useState<string>();
   const all = list.data ?? [];
   const current = all.find((d) => keyOf(d) === chosen) ?? all[0];
+  // A saved view's link (#327): open its dashboard and filters, with the viewer's own access.
+  useEffect(() => {
+    const id = viewParam();
+    if (!api || id === undefined) return;
+    void api.open_saved_view(id).then((r) => {
+      if (r.__kind__ === "Err") {
+        setViewParam(undefined);
+        setNotice(t("views.gone"));
+        return;
+      }
+      setChosen(keyOfWhich(r.Ok.view.which));
+      setFilter(r.Ok.view.filter);
+      setOpenId(r.Ok.view.id);
+      setNotice(r.Ok.dropped ? t("views.dropped", { name: r.Ok.view.name }) : undefined);
+    });
+  }, [api]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changeFilter = (f: DashboardFilterView) => {
+    setFilter(f);
+    if (openId !== undefined) {
+      setOpenId(undefined);
+      setViewParam(undefined);
+    }
+  };
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -60,12 +91,24 @@ export function DashboardsPage() {
           {t("ask.buildDashboards")}
         </Link>
       </div>
+      {notice && (
+        <p role="status" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {notice}
+        </p>
+      )}
       {list.isLoading && <p className="text-slate-500">{t("ask.loading")}</p>}
       {list.isError && <p className="text-slate-500">{t("ask.dashboardsCouldnTLoad2")}</p>}
       {all.length > 1 && (
         <label className="block text-sm">
           {t("ask.dashboard")}
-          <select className="ml-2 rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900" value={current ? keyOf(current) : ""} onChange={(e) => setChosen(e.target.value)}>
+          <select
+            className="ml-2 rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+            value={current ? keyOf(current) : ""}
+            onChange={(e) => {
+              setChosen(e.target.value);
+              changeFilter({});
+            }}
+          >
             {all.map((d) => (
               <option key={keyOf(d)} value={keyOf(d)}>
                 {d.name}
@@ -74,8 +117,23 @@ export function DashboardsPage() {
           </select>
         </label>
       )}
-      {current && api && <FilterBar nodes={nodes} filter={filter} onChange={setFilter} />}
-      {current && api && <Board api={api} which={whichOf(current)} filter={filter} onFilter={setFilter} />}
+      {current && api && <FilterBar nodes={nodes} filter={filter} onChange={changeFilter} />}
+      {current && api && (
+        <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+          <Board api={api} which={whichOf(current)} filter={filter} onFilter={changeFilter} />
+          <SavedViews
+            api={api}
+            which={whichOf(current)}
+            filter={filter}
+            openId={openId}
+            onOpen={(v) => {
+              setFilter(v.filter);
+              setOpenId(v.id);
+              setNotice(undefined);
+            }}
+          />
+        </div>
+      )}
     </section>
   );
 }

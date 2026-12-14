@@ -10714,5 +10714,77 @@
   "admin.link.owner": {
     "text": "Chủ sở hữu",
     "source": "9b22be74"
+  },
+  "views.title": {
+    "text": "Chế độ xem đã lưu",
+    "source": "9ba96912"
+  },
+  "views.copy": {
+    "text": "Sao chép liên kết",
+    "source": "23f990dc"
+  },
+  "views.copied": {
+    "text": "Đã sao chép liên kết",
+    "source": "3887d7d3"
+  },
+  "views.copyHint": {
+    "text": "Mở một chế độ xem được chia sẻ để sao chép liên kết",
+    "source": "9b0336d8"
+  },
+  "views.shared": {
+    "text": "Đã chia sẻ",
+    "source": "eb0bbef4"
+  },
+  "views.onlyMe": {
+    "text": "Chỉ mình tôi",
+    "source": "d9d30f77"
+  },
+  "views.sharedBy": {
+    "text": "Do {name} chia sẻ",
+    "source": "ba1c863a"
+  },
+  "views.delete": {
+    "text": "Xóa {name}",
+    "source": "2617e173"
+  },
+  "views.deleteShort": {
+    "text": "Xóa",
+    "source": "5797ea6a"
+  },
+  "views.none": {
+    "text": "Chưa có chế độ xem nào được lưu.",
+    "source": "23229b2d"
+  },
+  "views.save": {
+    "text": "Lưu chế độ xem này",
+    "source": "267fe67d"
+  },
+  "views.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "views.who": {
+    "text": "Ai có thể mở",
+    "source": "407182f4"
+  },
+  "views.everyone": {
+    "text": "Mọi người có liên kết (mỗi người chỉ thấy phần mình có quyền)",
+    "source": "2b5ed0fb"
+  },
+  "views.saveButton": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "views.help": {
+    "text": "Chế độ xem lưu bảng điều khiển và bộ lọc, không bao giờ lưu số liệu. Bạn có thể xóa bất cứ lúc nào; khi đó liên kết cũ sẽ báo là không còn.",
+    "source": "99ae6c8b"
+  },
+  "views.gone": {
+    "text": "Chế độ xem đó đã bị xóa hoặc không được chia sẻ với bạn.",
+    "source": "27cc6e0f"
+  },
+  "views.dropped": {
+    "text": "{name}: một địa điểm trong chế độ xem này bạn không xem được, nên đã bị bỏ ra.",
+    "source": "0dfee62e"
   }
 }
