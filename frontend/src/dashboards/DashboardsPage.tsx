@@ -20,6 +20,7 @@ import {
   type WidgetRowView,
 } from "../bindings/organization/organization";
 import { useNodes } from "../shell/data";
+import { NoCompanyNote } from "../shell/EmptyPage";
 import { Chart, DataTable, ListOrTiles } from "./Chart";
 import { downloadCsv, downloadPng } from "./format";
 import { SavedViews, setViewParam, viewParam } from "./SavedViews";
@@ -91,6 +92,7 @@ export function DashboardsPage() {
           {t("ask.buildDashboards")}
         </Link>
       </div>
+      {nodes.length > 0 && !nodes.some((n) => n.kind === NodeKindKey.LegalEntity && !n.archived) && <NoCompanyNote />}
       {notice && (
         <p role="status" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           {notice}

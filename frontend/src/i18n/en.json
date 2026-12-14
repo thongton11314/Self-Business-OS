@@ -2735,5 +2735,18 @@
   "owner.confirmEmailFirst": "Confirm your email before a handover: both people need one.",
   "owner.confirmEmailLink": "Confirm it on Me",
   "owner.notConfirmed": "email not confirmed",
-  "owner.needsConfirmed": "The new owner must have confirmed their email on Me. Nobody can be invited or granted Owner directly."
+  "owner.needsConfirmed": "The new owner must have confirmed their email on Me. Nobody can be invited or granted Owner directly.",
+  "scope.kind.Organization": "Organization",
+  "scope.kind.LegalEntity": "Company",
+  "scope.kind.HoldingOffice": "Holding office",
+  "scope.kind.HeadOffice": "Head office",
+  "scope.kind.Region": "Region",
+  "scope.kind.District": "District",
+  "scope.kind.Location": "Location",
+  "scope.option": "{kind}: {name}",
+  "people.you": "you",
+  "empty.addCompany": "Add a company",
+  "empty.noNumbersYet": "No numbers yet: they fill in once a company and its locations are set up.",
+  "empty.insights": "Insights show trends, growth and returns once a company has a few months of numbers.",
+  "search.hint": "Find people, customers, vendors, clients, bills, invoices, claims and files by name, number or amount. You only see what your access allows."
 }

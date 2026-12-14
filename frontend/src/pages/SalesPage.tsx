@@ -190,9 +190,11 @@ export function SalesScreen(p: {
   if (p.customers) tabs.push(["customers", t("sales.tab.customers")]);
   if (p.fileImport) tabs.push(["import", t("bank.tab.import")]);
   if (canManage) tabs.push(["setup", t("sales.pointOfSale")]);
+  // With no point of sale connected yet, whoever can connect one starts there (#366).
+  const nothingConnected = p.connections !== undefined && p.connections.connections.length === 0;
   const [tab, setTab] = useTabParam<SalesTab>(
     tabs.map(([id]) => id),
-    "day",
+    canManage && nothingConnected ? "setup" : "day",
   );
   return (
     <div className="mt-4">

@@ -1,7 +1,8 @@
 import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/organization";
 import { Principal } from "@icp-sdk/core/principal";
 import { assignableAt, assignableRoles, modesFor } from "../nav/roles";
-import { adminLinks, dollars, endOfDayNs, parseDollars } from "./AdminPage";
+import { adminLinks, dollars, endOfDayNs, groupGrants, parseDollars } from "./AdminPage";
+import { namesByPrincipal, shortId } from "../people/names";
 
 test("dollar amounts parse to cents", () => {
   expect(parseDollars("1,250.5")).toBe(125_050n);
@@ -99,4 +100,18 @@ test("admin links follow the roles held", () => {
   expect(adminLinks([RoleKey.HrManager]).map((l) => l.label)).toEqual(["Team", "Team time", "Payroll"]);
   expect(adminLinks([RoleKey.Accountant])).toEqual([]);
   expect(adminLinks([RoleKey.FinanceController]).map((l) => l.label)).toContain("Audit trail");
+});
+
+test("one row per person, role, place and dates, Operate first (#366)", () => {
+  const p = Principal.anonymous();
+  const g = (id: number, mode: AccessMode, role = RoleKey.Owner) => ({ id: BigInt(id), principal: p, role, node_id: 1n, mode, valid_from_ns: 0n });
+  const rows = groupGrants([g(1, AccessMode.Oversee), g(2, AccessMode.Operate), g(3, AccessMode.Operate, RoleKey.Staff)]);
+  expect(rows.map((r) => r.map((x) => x.id))).toEqual([[2n, 1n], [3n]]);
+});
+
+test("directory names and emails stand in for sign-in IDs", () => {
+  const names = namesByPrincipal([{ principal: "aaaaa-bbbbb-ccc", display_name: "Lan Tran", work_email: "lan@example.com" }, { display_name: "No sign-in yet" }] as never);
+  expect(names.get("aaaaa-bbbbb-ccc")).toEqual({ name: "Lan Tran", email: "lan@example.com" });
+  expect(names.size).toBe(1);
+  expect(shortId("tek7g-2zmny-nzjwg-ansf7-rkxv6-jae")).toBe("tek7g…jae");
 });

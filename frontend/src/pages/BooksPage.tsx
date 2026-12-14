@@ -2,6 +2,7 @@
 // general ledger, periods with the close checklist, and opening balances.
 // Keyboard: Alt+1 to Alt+7 switch tabs; on the journal form ⌘/Ctrl+Enter saves.
 import { useSluggedTabParam } from "../nav/tabs";
+import { EmptyPage } from "../shell/EmptyPage";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ok } from "../api/organization";
@@ -145,7 +146,7 @@ export function BooksPage() {
   const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: refresh });
   const run = (f: () => Promise<unknown>) => m.mutateAsync(f);
 
-  if (!company) return <p>{t("books.noCompany")}</p>;
+  if (!company) return <EmptyPage title={t("menu.books")} message={t("books.noCompany")} setup />;
   const accountList = accounts.data ?? [];
 
   return (

@@ -1,5 +1,6 @@
 // Admin: people's access at the current scope, and approval limits per company
 // (#75). The canister decides every rule; this screen only reflects them.
+import { PersonLabel, usePeopleNames } from "../people/names";
 import { DigestSection } from "./DigestSection";
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -125,9 +126,18 @@ function AdminLinks({ roles }: { roles: readonly RoleKey[] }) {
   );
 }
 
-function short(p: Principal): string {
-  const t = p.toText();
-  return t.length > 20 ? `${t.slice(0, 11)}…${t.slice(-5)}` : t;
+/**
+ * One row per person, role, place and dates (#366): the owner's Operate and
+ * Oversee grants read as one line instead of two identical-looking ones.
+ */
+export function groupGrants(grants: readonly GrantView[]): GrantView[][] {
+  const groups = new Map<string, GrantView[]>();
+  for (const g of grants) {
+    const key = [g.principal.toText(), g.role, g.node_id, g.valid_from_ns, g.valid_to_ns ?? ""].join("|");
+    groups.set(key, [...(groups.get(key) ?? []), g]);
+  }
+  // Operate first, then Oversee, so the row reads the same every time.
+  return [...groups.values()].map((list) => [...list].sort((a, b) => (a.mode === b.mode ? 0 : a.mode === AccessMode.Operate ? -1 : 1)));
 }
 
 function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; scope: bigint; nodes: NodeView[] }) {
@@ -141,32 +151,39 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
     queryFn: async () => ok(await api!.list_pending_grants(scope)),
   });
   const refresh = () => qc.invalidateQueries({ predicate: (q) => ["grants", "pending", "whoami"].includes(q.queryKey[0] as string) });
+  // A grouped row removes each of its grants (Operate and Oversee together).
   const revoke = useMutation({
-    mutationFn: async (id: bigint) => ok(await api!.revoke_access(id)),
+    mutationFn: async (ids: readonly bigint[]) => {
+      for (const id of ids) ok(await api!.revoke_access(id));
+    },
     onSuccess: refresh,
   });
+  const names = usePeopleNames();
   const mayChange = (g: GrantView) => assignableAt(mine, nodes, g.node_id).includes(g.role);
   // Places where this person can give at least one role.
   const places = nodes.filter((n) => !n.archived && grantableAt(mine, nodes, n.id).length > 0);
 
-  const row = (g: GrantView, pendingRow: boolean) => (
-    <tr key={g.id.toString()} className="border-t border-slate-200 dark:border-slate-800">
-      <td className="py-2 font-mono text-xs" title={g.principal.toText()}>
-        {short(g.principal)}
-      </td>
-      <td>{ROLE_LABEL[g.role]}</td>
-      <td>{name(g.node_id)}</td>
-      <td>{g.mode === AccessMode.Oversee ? t("admin.oversee") : t("admin.operate")}</td>
-      <td>{pendingRow ? t("admin.starts", { when: formatNs(g.valid_from_ns) }) : g.valid_to_ns ? t("admin.ends", { when: formatNs(g.valid_to_ns) }) : t("admin.noEnd")}</td>
-      <td className="text-right">
-        {g.principal.toText() !== principal && mayChange(g) && (
-          <button type="button" className={button} disabled={revoke.isPending} onClick={() => revoke.mutate(g.id)}>
-            {pendingRow ? t("admin.cancel") : t("admin.remove")}
-          </button>
-        )}
-      </td>
-    </tr>
-  );
+  const row = (group: readonly GrantView[], pendingRow: boolean) => {
+    const g = group[0];
+    return (
+      <tr key={g.id.toString()} className="border-t border-slate-200 dark:border-slate-800">
+        <td className="py-2">
+          <PersonLabel principal={g.principal.toText()} names={names} me={principal} />
+        </td>
+        <td>{ROLE_LABEL[g.role]}</td>
+        <td>{name(g.node_id)}</td>
+        <td>{group.map((x) => (x.mode === AccessMode.Oversee ? t("admin.oversee") : t("admin.operate"))).join(", ")}</td>
+        <td>{pendingRow ? t("admin.starts", { when: formatNs(g.valid_from_ns) }) : g.valid_to_ns ? t("admin.ends", { when: formatNs(g.valid_to_ns) }) : t("admin.noEnd")}</td>
+        <td className="text-right">
+          {g.principal.toText() !== principal && mayChange(g) && (
+            <button type="button" className={button} disabled={revoke.isPending} onClick={() => revoke.mutate(group.map((x) => x.id))}>
+              {pendingRow ? t("admin.cancel") : t("admin.remove")}
+            </button>
+          )}
+        </td>
+      </tr>
+    );
+  };
 
   return (
     <div>
@@ -187,13 +204,13 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
           <h3 className="mt-4 text-sm font-semibold">{t("admin.waiting")}</h3>
           <table className="mt-1 w-full text-left text-sm">
             <GrantHeader />
-            <tbody>{pending.data!.map((g) => row(g, true))}</tbody>
+            <tbody>{groupGrants(pending.data!).map((g) => row(g, true))}</tbody>
           </table>
         </>
       )}
       <table className="mt-4 w-full text-left text-sm">
         <GrantHeader />
-        <tbody>{grants.data?.map((g) => row(g, false))}</tbody>
+        <tbody>{groupGrants(grants.data ?? []).map((g) => row(g, false))}</tbody>
       </table>
       {grants.isError && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">

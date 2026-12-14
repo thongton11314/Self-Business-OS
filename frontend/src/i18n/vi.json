@@ -10946,5 +10946,57 @@
   "owner.needsConfirmed": {
     "text": "Chủ sở hữu mới phải xác nhận email ở trang Tôi. Không ai được mời hoặc cấp quyền Chủ sở hữu trực tiếp.",
     "source": "c09c6134"
+  },
+  "scope.kind.Organization": {
+    "text": "Tổ chức",
+    "source": "1971e30a"
+  },
+  "scope.kind.LegalEntity": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "scope.kind.HoldingOffice": {
+    "text": "Văn phòng công ty mẹ",
+    "source": "d0eff290"
+  },
+  "scope.kind.HeadOffice": {
+    "text": "Trụ sở chính",
+    "source": "3056b2e5"
+  },
+  "scope.kind.Region": {
+    "text": "Vùng",
+    "source": "492e789d"
+  },
+  "scope.kind.District": {
+    "text": "Khu vực",
+    "source": "66e75fcf"
+  },
+  "scope.kind.Location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "scope.option": {
+    "text": "{kind}: {name}",
+    "source": "9afdf1e0"
+  },
+  "people.you": {
+    "text": "bạn",
+    "source": "50b8d09c"
+  },
+  "empty.addCompany": {
+    "text": "Thêm công ty",
+    "source": "dcba285c"
+  },
+  "empty.noNumbersYet": {
+    "text": "Chưa có số liệu: số liệu sẽ hiện khi đã thiết lập công ty và các địa điểm.",
+    "source": "17ba9ac7"
+  },
+  "empty.insights": {
+    "text": "Phân tích hiển thị xu hướng, tăng trưởng và lợi nhuận khi công ty có số liệu vài tháng.",
+    "source": "5ce0aa76"
+  },
+  "search.hint": {
+    "text": "Tìm nhân viên, khách hàng, nhà cung cấp, khách hàng doanh nghiệp, hóa đơn, phiếu chi và tệp theo tên, số hoặc số tiền. Bạn chỉ thấy những gì quyền truy cập cho phép.",
+    "source": "762cf8f9"
   }
 }
