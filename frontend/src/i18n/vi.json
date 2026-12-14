@@ -3002,5 +3002,101 @@
   "backup.failed": {
     "text": "Xuất dữ liệu thất bại: {error}",
     "source": "ef4c5793"
+  },
+  "audit.title": {
+    "text": "Nhật ký kiểm tra",
+    "source": "34742914"
+  },
+  "audit.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "audit.exporting": {
+    "text": "Đang xuất…",
+    "source": "43967499"
+  },
+  "audit.exportedCapped": {
+    "text": "Đã xuất {count} sự kiện mới nhất. Hãy thu hẹp khoảng ngày để xuất phần còn lại.",
+    "source": "7455bd90"
+  },
+  "audit.exported": {
+    "text": "Đã xuất {count} sự kiện.",
+    "source": "7110e870"
+  },
+  "audit.exportFailed": {
+    "text": "Xuất thất bại: {error}",
+    "source": "4fc8387a"
+  },
+  "audit.actionStarts": {
+    "text": "Thao tác bắt đầu bằng",
+    "source": "c70d027c"
+  },
+  "audit.person": {
+    "text": "Người (principal)",
+    "source": "9d7ada79"
+  },
+  "audit.record": {
+    "text": "Bản ghi",
+    "source": "9f4565ec"
+  },
+  "audit.from": {
+    "text": "Từ ngày",
+    "source": "18743595"
+  },
+  "audit.to": {
+    "text": "Đến ngày",
+    "source": "41f59644"
+  },
+  "audit.refusedOnly": {
+    "text": "Chỉ thao tác bị từ chối",
+    "source": "3cf9a31a"
+  },
+  "audit.search": {
+    "text": "Tìm kiếm",
+    "source": "c646a2c9"
+  },
+  "audit.export": {
+    "text": "Xuất CSV",
+    "source": "1f58f993"
+  },
+  "audit.notAllowed": {
+    "text": "Nhật ký kiểm tra dành cho chủ sở hữu, quản trị viên, kiểm soát viên tài chính và kế toán viên công chứng.",
+    "source": "59bfcc7d"
+  },
+  "audit.failed": {
+    "text": "Tìm kiếm thất bại: {error}",
+    "source": "7b014615"
+  },
+  "audit.none": {
+    "text": "Không có sự kiện nào phù hợp.",
+    "source": "057a690c"
+  },
+  "audit.col.when": {
+    "text": "Thời điểm",
+    "source": "021e3a39"
+  },
+  "audit.col.who": {
+    "text": "Người thực hiện",
+    "source": "8d80552f"
+  },
+  "audit.col.action": {
+    "text": "Thao tác",
+    "source": "0a77a91f"
+  },
+  "audit.col.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "audit.refused": {
+    "text": "bị từ chối",
+    "source": "60acd1e3"
+  },
+  "audit.organization": {
+    "text": "Tổ chức",
+    "source": "1971e30a"
+  },
+  "audit.more": {
+    "text": "Tải thêm",
+    "source": "2b7b053e"
   }
 }
