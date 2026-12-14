@@ -8,6 +8,7 @@ import { derivationOrigin } from "../config";
 import { forgetKeys } from "../people/keys";
 import { E2E, e2eClient, type SignInClient } from "./e2e";
 import { HOUR_MS, PRIVILEGED_HOURS, hoursToRequest, longerThanVerified, readSession, writeSession } from "./session";
+import { rememberWay, type SignInWay } from "./ways";
 
 export interface Auth {
   state: "loading" | "signed-out" | "signed-in";
@@ -18,7 +19,8 @@ export interface Auth {
   files?: (canisterId: string) => FilesApi;
   /** Shown on the sign-in screen, such as why the last session ended. */
   notice?: string;
-  signIn(): Promise<void>;
+  /** Signs in one way: a provider's one-tap button, or Internet Identity's own screen ("passkey", the default). */
+  signIn(way?: SignInWay): Promise<void>;
   signOut(notice?: string): Promise<void>;
 }
 
@@ -35,7 +37,25 @@ export const AuthValueProvider = AuthContext.Provider;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   // Browser tests against a local replica sign in with a test key (#51); every other build uses Internet Identity.
-  const client = useMemo<SignInClient>(() => (E2E ? e2eClient() : new AuthClient({ derivationOrigin: derivationOrigin() })), []);
+  // One client per way (#393): a provider's client skips Internet Identity's method screen.
+  // They share one session store, so whichever signs in, the others see it.
+  const clients = useMemo<Record<SignInWay, SignInClient>>(() => {
+    if (E2E) {
+      const c = e2eClient();
+      return { passkey: c, google: c, apple: c, microsoft: c };
+    }
+    const base = { derivationOrigin: derivationOrigin() };
+    return {
+      passkey: new AuthClient(base),
+      google: new AuthClient({ ...base, openIdProvider: "google" }),
+      apple: new AuthClient({ ...base, openIdProvider: "apple" }),
+      microsoft: new AuthClient({ ...base, openIdProvider: "microsoft" }),
+    };
+  }, []);
+  const client = clients.passkey;
+  // The client the person last signed in with holds the session's identity first;
+  // the others pick it up from the shared store a moment later.
+  const active = useRef<SignInClient>(client);
   const [auth, setAuth] = useState<Omit<Auth, "signIn" | "signOut">>({ state: "loading" });
   const qc = useQueryClient();
   // However a session ends (sign out, expiry, another tab) or the person changes,
@@ -52,24 +72,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [auth.state, auth.principal, qc]);
 
-  const load = useCallback(
-    async (notice?: string) => {
-      await client.ready();
-      if (!client.isAuthenticated()) {
-        setAuth({ state: "signed-out", notice });
-        return;
-      }
-      const identity = await client.getIdentity();
-      const api = await organizationApi(identity);
-      setAuth({
-        state: "signed-in",
-        principal: identity.getPrincipal().toText(),
-        api,
-        files: (id: string) => filesApi(id, identity),
-      });
-    },
-    [client],
-  );
+  const load = useCallback(async (notice?: string, from: SignInClient = active.current) => {
+    await from.ready();
+    if (!from.isAuthenticated()) {
+      setAuth({ state: "signed-out", notice });
+      return;
+    }
+    const identity = await from.getIdentity();
+    const api = await organizationApi(identity);
+    setAuth({
+      state: "signed-in",
+      principal: identity.getPrincipal().toText(),
+      api,
+      files: (id: string) => filesApi(id, identity),
+    });
+  }, []);
 
   useEffect(() => {
     load().catch(() => setAuth({ state: "signed-out", notice: "Sign-in could not start. Reload to try again." }));
@@ -78,26 +95,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [client, load]);
 
-  const signIn = useCallback(async () => {
-    const hours = hoursToRequest();
-    const identity = await client.signIn({ maxTimeToLive: BigInt(hours * HOUR_MS) * 1_000_000n });
-    const principal = identity.getPrincipal().toText();
-    const before = readSession();
-    if (longerThanVerified(before, hours, principal)) {
-      // Another account on this device: its roles aren't known yet, so start over at 1 hour.
-      writeSession({ startedAtMs: Date.now(), hours: PRIVILEGED_HOURS, privileged: true });
-      await client.signOut();
-      await load("This device was last used by someone else. Please sign in once more.");
-      return;
-    }
-    writeSession({ startedAtMs: Date.now(), hours, privileged: before?.privileged ?? true, principal });
-    await load();
-  }, [client, load]);
+  const signIn = useCallback(
+    async (way: SignInWay = "passkey") => {
+      const via = clients[way];
+      const hours = hoursToRequest();
+      // No await before this call: the browser only opens the sign-in window from the tap itself.
+      const identity = await via.signIn({ maxTimeToLive: BigInt(hours * HOUR_MS) * 1_000_000n });
+      active.current = via;
+      rememberWay(way);
+      const principal = identity.getPrincipal().toText();
+      const before = readSession();
+      if (longerThanVerified(before, hours, principal)) {
+        // Another account on this device: its roles aren't known yet, so start over at 1 hour.
+        writeSession({ startedAtMs: Date.now(), hours: PRIVILEGED_HOURS, privileged: true });
+        await via.signOut();
+        active.current = client;
+        await load("This device was last used by someone else. Please sign in once more.");
+        return;
+      }
+      writeSession({ startedAtMs: Date.now(), hours, privileged: before?.privileged ?? true, principal });
+      await load();
+    },
+    [clients, client, load],
+  );
 
   const signOut = useCallback(
     async (notice?: string) => {
       forgetKeys();
-      await client.signOut();
+      await active.current.signOut();
+      active.current = client;
       await load(notice);
     },
     [client, load],

@@ -32,7 +32,7 @@ export function WelcomePage() {
     );
   }
   if (auth.state !== "signed-in") {
-    return <SignInPage title="Welcome to Business OS" lead="Sign in with a passkey to set up your business. You'll be its owner." />;
+    return <SignInPage title="Welcome to Business OS" lead="Sign in to set up your business. You'll be its owner." />;
   }
   return <SetupForm code={code} />;
 }

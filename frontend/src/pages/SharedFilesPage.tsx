@@ -36,7 +36,7 @@ export function SharedFilesPage() {
   }
   if (auth.state === "loading") return <Centered>Loading…</Centered>;
   if (auth.state !== "signed-in") {
-    return <SignInPage title="Shared files" lead="Sign in with a passkey to download. You don't need an account." />;
+    return <SignInPage title="Shared files" lead="Sign in to download. You don't need an account." />;
   }
   return <Shared code={code} />;
 }

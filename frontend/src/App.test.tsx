@@ -70,7 +70,7 @@ const items = (nav: HTMLElement) =>
 
 test("signed out: the sign-in screen", async () => {
   renderApp({ state: "signed-out" });
-  expect(await screen.findByRole("button", { name: "Sign in with Internet Identity" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /Use my phone's face or fingerprint/ })).toBeInTheDocument();
 });
 
 test("a principal with no grant is denied", async () => {
