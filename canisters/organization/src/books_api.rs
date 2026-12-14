@@ -368,6 +368,15 @@ pub struct StatementLineView {
     /// Accounts behind the number, to drill down into the general ledger.
     pub drill: Vec<DrillRef>,
     pub amount_cents: i64,
+    /// Each company's part when several are combined (#298); empty otherwise.
+    pub by_company: Vec<CompanyAmount>,
+}
+
+/// One company's part of a combined statement line.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CompanyAmount {
+    pub legal_entity_id: u64,
+    pub amount_cents: i64,
 }
 
 /// A company's account behind a statement number.
@@ -390,6 +399,12 @@ pub struct StatementView {
     pub from_period: u32,
     pub to_period: u32,
     pub lines: Vec<StatementLineView>,
+    /// Combined statements: what is taken out per line, matched to `lines` by
+    /// section and code (#298). Totals are after these.
+    pub eliminations: Vec<StatementLineView>,
+    /// Combined balance sheet: Due from minus Due to related companies. Not
+    /// zero means the companies' books disagree.
+    pub intercompany_mismatch_cents: i64,
     pub totals: Vec<StatementTotal>,
 }
 
@@ -407,40 +422,50 @@ impl From<rp::Statement> for StatementView {
             },
             from_period: s.from_period,
             to_period: s.to_period,
-            lines: s
-                .lines
-                .into_iter()
-                .map(|l| StatementLineView {
-                    section: match l.section {
-                        rp::Section::Revenue => StatementSection::Revenue,
-                        rp::Section::Expense => StatementSection::Expense,
-                        rp::Section::CashAdjustment => StatementSection::CashAdjustment,
-                        rp::Section::Asset => StatementSection::Asset,
-                        rp::Section::Liability => StatementSection::Liability,
-                        rp::Section::Equity => StatementSection::Equity,
-                        rp::Section::Operating => StatementSection::Operating,
-                        rp::Section::Investing => StatementSection::Investing,
-                        rp::Section::Financing => StatementSection::Financing,
-                    },
-                    code: l.code,
-                    name: l.name,
-                    drill: l
-                        .accounts
-                        .into_iter()
-                        .map(|(e, a)| DrillRef {
-                            legal_entity_id: e as u64,
-                            account_id: a as u64,
-                        })
-                        .collect(),
-                    amount_cents: l.amount_cents,
-                })
-                .collect(),
+            lines: s.lines.into_iter().map(line_view).collect(),
+            eliminations: s.eliminations.into_iter().map(line_view).collect(),
+            intercompany_mismatch_cents: s.intercompany_mismatch_cents,
             totals: s
                 .totals
                 .into_iter()
                 .map(|(name, amount_cents)| StatementTotal { name, amount_cents })
                 .collect(),
         }
+    }
+}
+
+fn line_view(l: rp::Line) -> StatementLineView {
+    StatementLineView {
+        section: match l.section {
+            rp::Section::Revenue => StatementSection::Revenue,
+            rp::Section::Expense => StatementSection::Expense,
+            rp::Section::CashAdjustment => StatementSection::CashAdjustment,
+            rp::Section::Asset => StatementSection::Asset,
+            rp::Section::Liability => StatementSection::Liability,
+            rp::Section::Equity => StatementSection::Equity,
+            rp::Section::Operating => StatementSection::Operating,
+            rp::Section::Investing => StatementSection::Investing,
+            rp::Section::Financing => StatementSection::Financing,
+        },
+        code: l.code,
+        name: l.name,
+        drill: l
+            .accounts
+            .into_iter()
+            .map(|(e, a)| DrillRef {
+                legal_entity_id: e as u64,
+                account_id: a as u64,
+            })
+            .collect(),
+        amount_cents: l.amount_cents,
+        by_company: l
+            .by_entity
+            .into_iter()
+            .map(|(e, a)| CompanyAmount {
+                legal_entity_id: e as u64,
+                amount_cents: a,
+            })
+            .collect(),
     }
 }
 

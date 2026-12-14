@@ -796,6 +796,8 @@ type CommentView = record {
   mine : bool;
   "record" : text;
 };
+// One company's part of a combined statement line.
+type CompanyAmount = record { legal_entity_id : nat64; amount_cents : int64 };
 // What you paste into an Integrations card. The key is stored and never shown again.
 type ConnectIntegration = record {
   key : text;
@@ -2841,6 +2843,8 @@ type StatementKind = variant {
   BalanceSheet;
 };
 type StatementLineView = record {
+  // Each company's part when several are combined (#298); empty otherwise.
+  by_company : vec CompanyAmount;
   amount_cents : int64;
   // Account code, empty for computed lines.
   code : text;
@@ -2871,7 +2875,13 @@ type StatementSection = variant {
 type StatementTotal = record { amount_cents : int64; name : text };
 type StatementView = record {
   to_period : nat32;
+  // Combined statements: what is taken out per line, matched to `lines` by
+  // section and code (#298). Totals are after these.
+  eliminations : vec StatementLineView;
   kind : StatementKind;
+  // Combined balance sheet: Due from minus Due to related companies. Not
+  // zero means the companies' books disagree.
+  intercompany_mismatch_cents : int64;
   from_period : nat32;
   lines : vec StatementLineView;
   totals : vec StatementTotal;
