@@ -20,9 +20,9 @@ function withRouter(ui: ReactNode) {
 const empty: HomeView = { today: "2026-12-11", needs_you: [], alerts: [], places: [], coming_up: [] };
 
 test("comparisons are sentences", () => {
-  expect(change(41_280_000n, 39_650_000n, "last week")).toBe("up 4.1% on last week");
-  expect(change(90n, 100n, "last month")).toBe("down 10.0% on last month");
-  expect(change(90n, undefined, "last month")).toBe("");
+  expect(change(41_280_000n, 39_650_000n, "week")).toBe("up 4.1% on last week");
+  expect(change(90n, 100n, "month")).toBe("down 10.0% on last month");
+  expect(change(90n, undefined, "month")).toBe("");
 });
 
 test("a location 10 points under target shows a red dot with the reason", async () => {

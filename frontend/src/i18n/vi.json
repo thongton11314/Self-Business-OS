@@ -1178,5 +1178,309 @@
   "petty.overShort": {
     "text": "Chênh lệch so với số dư được ghi vào tài khoản thừa thiếu tiền mặt.",
     "source": "826e9b0c"
+  },
+  "home.title": {
+    "text": "Trang chủ",
+    "source": "52f50eae"
+  },
+  "home.dashboards": {
+    "text": "Bảng tổng quan",
+    "source": "4f961498"
+  },
+  "home.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "home.error": {
+    "text": "Không tải được Trang chủ. Hãy thử lại sau giây lát.",
+    "source": "201384e7"
+  },
+  "home.waiting.claims.one": {
+    "text": "{count} khoản chi cần duyệt",
+    "source": "3fb2df34"
+  },
+  "home.waiting.claims.other": {
+    "text": "{count} khoản chi cần duyệt",
+    "source": "8d957cc5"
+  },
+  "home.waiting.timesheets.one": {
+    "text": "{count} bảng chấm công",
+    "source": "17553f10"
+  },
+  "home.waiting.timesheets.other": {
+    "text": "{count} bảng chấm công",
+    "source": "1e32c8d9"
+  },
+  "home.waiting.bills.one": {
+    "text": "{count} hóa đơn phải trả",
+    "source": "15aa79d9"
+  },
+  "home.waiting.bills.other": {
+    "text": "{count} hóa đơn phải trả",
+    "source": "c55d869e"
+  },
+  "home.waiting.credits.one": {
+    "text": "{count} giảm trừ hóa đơn",
+    "source": "a23cc6c4"
+  },
+  "home.waiting.credits.other": {
+    "text": "{count} giảm trừ hóa đơn",
+    "source": "1cacd215"
+  },
+  "home.needsYou": {
+    "text": "Cần bạn xử lý",
+    "source": "eb883ee1"
+  },
+  "home.nothingWaiting": {
+    "text": "Không có việc gì đang chờ bạn.",
+    "source": "d6251155"
+  },
+  "home.approvals.one": {
+    "text": "{count} việc cần duyệt",
+    "source": "1be79de7"
+  },
+  "home.approvals.other": {
+    "text": "{count} việc cần duyệt",
+    "source": "819d0ffc"
+  },
+  "home.alerts.one": {
+    "text": "{count} cảnh báo",
+    "source": "9e9fa26a"
+  },
+  "home.alerts.other": {
+    "text": "{count} cảnh báo",
+    "source": "ce4c2d5b"
+  },
+  "home.sameAs.week": {
+    "text": "bằng tuần trước",
+    "source": "81c877b1"
+  },
+  "home.sameAs.month": {
+    "text": "bằng tháng trước",
+    "source": "31a2ed69"
+  },
+  "home.up.week": {
+    "text": "tăng {pct}% so với tuần trước",
+    "source": "17f43be3"
+  },
+  "home.up.month": {
+    "text": "tăng {pct}% so với tháng trước",
+    "source": "3f71f8c7"
+  },
+  "home.down.week": {
+    "text": "giảm {pct}% so với tuần trước",
+    "source": "e65d4852"
+  },
+  "home.down.month": {
+    "text": "giảm {pct}% so với tháng trước",
+    "source": "3cdd04e8"
+  },
+  "home.cash": {
+    "text": "Tiền mặt hiện có",
+    "source": "38f40eb8"
+  },
+  "home.companies.one": {
+    "text": "{count} công ty",
+    "source": "7587d993"
+  },
+  "home.companies.other": {
+    "text": "{count} công ty",
+    "source": "e6b154f3"
+  },
+  "home.weekChangeLater": {
+    "text": "Mức thay đổi theo tuần sẽ hiện sau khi có một tuần dữ liệu.",
+    "source": "2288d714"
+  },
+  "home.floor": {
+    "text": "Mức sàn {amount}",
+    "source": "ddacd93f"
+  },
+  "home.projected": {
+    "text": " · với tốc độ này, sau 4 tuần còn khoảng {amount}",
+    "source": "d7d2eadb"
+  },
+  "home.revenue": {
+    "text": "Doanh thu, {period}",
+    "source": "1ec35ed8"
+  },
+  "home.margin": {
+    "text": "Biên lợi nhuận ròng",
+    "source": "54e19ad0"
+  },
+  "home.noRevenue": {
+    "text": "Chưa có doanh thu",
+    "source": "de7d26f0"
+  },
+  "home.target": {
+    "text": "Mục tiêu {pct}",
+    "source": "5e69635b"
+  },
+  "home.moneyInOut": {
+    "text": "Tiền vào {in} · tiền ra {out}",
+    "source": "3b16e454"
+  },
+  "home.health.green": {
+    "text": "ổn định",
+    "source": "8aeaddd7"
+  },
+  "home.health.amber": {
+    "text": "cần xem lại",
+    "source": "90ff1bac"
+  },
+  "home.health.red": {
+    "text": "đang gặp vấn đề",
+    "source": "b4ce2eb1"
+  },
+  "home.alertsTitle": {
+    "text": "Cảnh báo",
+    "source": "18996e5e"
+  },
+  "home.showFewer": {
+    "text": "Thu gọn",
+    "source": "40e1838d"
+  },
+  "home.showAll": {
+    "text": "Xem tất cả {count}",
+    "source": "ec8fe3ec"
+  },
+  "home.locations": {
+    "text": "Địa điểm",
+    "source": "251f13ef"
+  },
+  "home.allOnTrack": {
+    "text": "Cả {count} đều ổn định",
+    "source": "6a5920fb"
+  },
+  "home.someTroubled.one": {
+    "text": "{ok} ổn định · {count} cần chú ý",
+    "source": "d95c7d9a"
+  },
+  "home.someTroubled.other": {
+    "text": "{ok} ổn định · {count} cần chú ý",
+    "source": "871e6759"
+  },
+  "home.placeLabel": {
+    "text": "{name}, {health}",
+    "source": "6b715512"
+  },
+  "home.placeLine": {
+    "text": "Nhân công {labor} · biên lợi nhuận {margin}",
+    "source": "59864054"
+  },
+  "home.noRevenueLower": {
+    "text": "chưa có doanh thu",
+    "source": "8b8b73d0"
+  },
+  "home.placeTarget": {
+    "text": " (mục tiêu {pct})",
+    "source": "8f2e4606"
+  },
+  "home.comingUp": {
+    "text": "Sắp đến hạn",
+    "source": "19a1e6eb"
+  },
+  "home.payBill": {
+    "text": "Trả {name}",
+    "source": "d70c0d0a"
+  },
+  "home.owesUs": {
+    "text": "{name} nợ chúng ta",
+    "source": "f2759236"
+  },
+  "home.overdueSince": {
+    "text": "quá hạn từ {date}",
+    "source": "a94a4783"
+  },
+  "home.due": {
+    "text": "hạn {date}",
+    "source": "6d4d7c9f"
+  },
+  "home.clockedIn": {
+    "text": "{count} người đang chấm công vào",
+    "source": "b4b31226"
+  },
+  "home.bankLines.one": {
+    "text": "{count} giao dịch ngân hàng cần xem",
+    "source": "68f391ff"
+  },
+  "home.bankLines.other": {
+    "text": "{count} giao dịch ngân hàng cần xem",
+    "source": "ccaa6cbe"
+  },
+  "home.clockInOut": {
+    "text": "Chấm công vào hoặc ra",
+    "source": "b5d6910d"
+  },
+  "home.claimExpense": {
+    "text": "Đề nghị hoàn chi",
+    "source": "87b1eec2"
+  },
+  "home.shortcuts": {
+    "text": "Lối tắt",
+    "source": "f09038a0"
+  },
+  "home.badMargin": {
+    "text": "Nhập biên lợi nhuận theo phần trăm, ví dụ 20.",
+    "source": "1d4090c5"
+  },
+  "home.badFloor": {
+    "text": "Nhập mức sàn bằng đô la.",
+    "source": "aff3fd2e"
+  },
+  "home.saved": {
+    "text": "Đã lưu. Trang chủ đang dùng mức này.",
+    "source": "0dedc08a"
+  },
+  "home.targets": {
+    "text": "Mục tiêu cho tình trạng địa điểm",
+    "source": "5fa6d525"
+  },
+  "home.targetsHelp": {
+    "text": "Chấm chuyển màu vàng khi thấp hơn mục tiêu biên lợi nhuận 5 điểm và màu đỏ khi thấp hơn 10 điểm, hoặc khi hóa đơn khách hàng quá hạn 30 và 60 ngày. Địa điểm không có mục tiêu riêng sẽ dùng mục tiêu của công ty.",
+    "source": "e790c39c"
+  },
+  "home.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "home.marginTarget": {
+    "text": "Mục tiêu biên lợi nhuận (%)",
+    "source": "393c12f6"
+  },
+  "home.cashFloor": {
+    "text": "Mức sàn tiền mặt ($)",
+    "source": "aa28738f"
+  },
+  "home.none": {
+    "text": "chưa có",
+    "source": "ada7afdb"
+  },
+  "home.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "home.setupTitle": {
+    "text": "Thiết lập Business OS",
+    "source": "d750452c"
+  },
+  "home.setupProgress": {
+    "text": "Xong {done}/{total} · còn khoảng {minutes} phút",
+    "source": "ed729af3"
+  },
+  "home.setupBar": {
+    "text": "Tiến độ thiết lập",
+    "source": "7425bf9d"
+  },
+  "home.skipped": {
+    "text": " (đã bỏ qua)",
+    "source": "5e952cca"
+  },
+  "home.startSetup": {
+    "text": "Bắt đầu thiết lập",
+    "source": "2ae7992e"
+  },
+  "home.continueSetup": {
+    "text": "Tiếp tục thiết lập",
+    "source": "bbbbd469"
   }
 }
