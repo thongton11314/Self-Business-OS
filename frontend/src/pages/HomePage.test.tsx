@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { AlertKindKey, HealthKey, NodeKindKey, RoleKey, WaitingKindKey, type HomeView, type NodeView } from "../bindings/organization/organization";
 import { change, HomeBody, Targets } from "./HomePage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 function withRouter(ui: ReactNode) {
   const root = createRootRoute({ component: Outlet });
@@ -20,9 +21,9 @@ function withRouter(ui: ReactNode) {
 const empty: HomeView = { today: "2026-12-11", needs_you: [], alerts: [], places: [], coming_up: [] };
 
 test("comparisons are sentences", () => {
-  expect(change(41_280_000n, 39_650_000n, "last week")).toBe("up 4.1% on last week");
-  expect(change(90n, 100n, "last month")).toBe("down 10.0% on last month");
-  expect(change(90n, undefined, "last month")).toBe("");
+  expect(change(41_280_000n, 39_650_000n, "week")).toBe("up 4.1% on last week");
+  expect(change(90n, 100n, "month")).toBe("down 10.0% on last month");
+  expect(change(90n, undefined, "month")).toBe("");
 });
 
 test("a location 10 points under target shows a red dot with the reason", async () => {
@@ -99,4 +100,17 @@ test("the owner sets a company's margin target and cash floor", async () => {
   fireEvent.change(screen.getByLabelText("Cash floor ($)"), { target: { value: "50,000" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(set).toHaveBeenCalledWith({ node_id: 2n, target_margin_bp: 2000n, cash_floor_cents: 5_000_000n }));
+});
+
+test("in Vietnamese, Home reads in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    expect(change(110n, 100n, "week")).toBe("tăng 10.0% so với tuần trước");
+    withRouter(<HomeBody home={empty} roles={[RoleKey.Staff]} />);
+    expect(await screen.findByText("Không có việc gì đang chờ bạn.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Chấm công vào hoặc ra" })).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });

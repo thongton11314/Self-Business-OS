@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { BankAccountKind, NodeKindKey, PettyCashEntryKind, type BankAccountView, type PettyCashDetailView, type PettyCashFundView } from "../bindings/organization/organization";
 import { PettyCash, type PettyCashActions } from "./PettyCash";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 const fund: PettyCashFundView = { id: 1n, unit_id: 5n, unit_name: "Seattle", name: "Front desk tin", balance_cents: 16_000n };
 
@@ -111,4 +112,15 @@ test("the counter sees the wait but no accept button", async () => {
   show(view);
   expect(await screen.findByText(/waiting for review/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Accept count" })).toBeNull();
+});
+
+test("in Vietnamese, petty cash reads in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    show(detail());
+    expect(await screen.findByText("Quỹ tiền mặt nhỏ")).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });

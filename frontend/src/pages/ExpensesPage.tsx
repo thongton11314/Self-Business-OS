@@ -14,6 +14,7 @@ import { useMe, useNodes } from "../shell/data";
 import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/organization";
 import { PettyCash, type PettyCashActions } from "./PettyCash";
 import { dollars, parseDollars } from "./AdminPage";
+import { useT, type MessageKey } from "../i18n";
 
 const input = "w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -21,16 +22,16 @@ const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-semibold text-w
 
 export const RECEIPT_REQUIRED_OVER_CENTS = 7_500n;
 
-const statusText: Record<ClaimStatus, string> = {
-  [ClaimStatus.Draft]: "Draft",
-  [ClaimStatus.Submitted]: "Submitted",
-  [ClaimStatus.SentBack]: "Sent back",
-  [ClaimStatus.Approved]: "Approved",
-  [ClaimStatus.Rejected]: "Rejected",
-  [ClaimStatus.Reimbursed]: "Paid back",
+const statusText: Record<ClaimStatus, MessageKey> = {
+  [ClaimStatus.Draft]: "claim.status.draft",
+  [ClaimStatus.Submitted]: "claim.status.submitted",
+  [ClaimStatus.SentBack]: "claim.status.sentBack",
+  [ClaimStatus.Approved]: "claim.status.approved",
+  [ClaimStatus.Rejected]: "claim.status.rejected",
+  [ClaimStatus.Reimbursed]: "claim.status.reimbursed",
 };
 
-const placeName = (nodes: readonly NodeView[], id: bigint) => nodes.find((n) => n.id === id)?.name ?? `Place ${id}`;
+const placeName = (nodes: readonly NodeView[], id: bigint) => nodes.find((n) => n.id === id)?.name ?? `#${id}`;
 const today = () => new Date().toLocaleDateString("en-CA");
 
 export function ExpensesPage() {
@@ -38,6 +39,7 @@ export function ExpensesPage() {
   const qc = useQueryClient();
   const nodes = useNodes(true);
   const [now] = useState(() => Date.now());
+  const { t } = useT();
   const places = useQuery({
     queryKey: ["my_time", principal, "places"],
     enabled: !!api,
@@ -95,23 +97,23 @@ export function ExpensesPage() {
     review: async (id) => ok(await api!.review_petty_cash_count(id)),
   };
 
-  if (places.isLoading || mine.isLoading) return <p>Loading your expenses…</p>;
+  if (places.isLoading || mine.isLoading) return <p>{t("claim.loading")}</p>;
   const locations = [...new Set((places.data?.places ?? []).map((p) => p.place_id))];
   if (!places.data?.in_directory) {
     return (
       <section className="max-w-3xl space-y-2">
-        <h1 className="text-2xl font-semibold">Expenses</h1>
-        <p>You are not in the team directory yet. Ask HR to add you, then you can claim expenses.</p>
+        <h1 className="text-2xl font-semibold">{t("claim.title")}</h1>
+        <p>{t("claim.notInDirectory")}</p>
       </section>
     );
   }
   return (
     <section className="max-w-3xl space-y-8">
       <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold">Expenses</h1>
+        <h1 className="text-2xl font-semibold">{t("claim.title")}</h1>
         {!editing && (
           <button className={primary} onClick={() => setEditing("new")}>
-            New claim
+            {t("claim.new")}
           </button>
         )}
       </div>
@@ -191,6 +193,7 @@ export function ClaimForm({
   const [error, setError] = useState<string>();
   const [picked, setPicked] = useState<File>();
   const [prepared, setPrepared] = useState<string>();
+  const { t } = useT();
   const cats = useQuery({
     queryKey: ["claim_categories", String(location)],
     enabled: location !== undefined,
@@ -203,7 +206,7 @@ export function ClaimForm({
   const pick = async (f: File | undefined) => {
     if (!f || location === undefined) return;
     setError(undefined);
-    setBusy("Uploading the receipt…");
+    setBusy(t("claim.uploading"));
     setPicked(f);
     try {
       setFileId(await upload(f, location));
@@ -216,7 +219,7 @@ export function ClaimForm({
   const fill = async () => {
     if (!picked || location === undefined || !readReceipt) return;
     setError(undefined);
-    setBusy("Reading the receipt…");
+    setBusy(t("claim.reading"));
     try {
       const r = await readReceipt(picked, location);
       if (r.outcome !== AskOutcome.Answered) {
@@ -228,7 +231,7 @@ export function ClaimForm({
       if (r.spent_on) setSpentOn(r.spent_on);
       if (r.account_id !== undefined) setAccount(String(r.account_id));
       if (r.note) setNote(r.note);
-      setPrepared("Filled in by Ask from the receipt. Check every field: nothing is saved until you save or submit.");
+      setPrepared(t("claim.filled"));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -237,12 +240,12 @@ export function ClaimForm({
   };
   const save = async (submit: boolean) => {
     setError(undefined);
-    if (location === undefined) return setError("Pick a location.");
-    if (typeof cents !== "bigint" || cents <= 0n) return setError("Enter the amount in dollars, like 12.50.");
-    if (!account) return setError("Pick a category.");
-    if (!vendor.trim()) return setError("Say where you spent it.");
-    if (submit && needsReceipt) return setError("A receipt is required for claims over $75.");
-    setBusy(submit ? "Submitting…" : "Saving…");
+    if (location === undefined) return setError(t("claim.pickLocation"));
+    if (typeof cents !== "bigint" || cents <= 0n) return setError(t("claim.badAmount"));
+    if (!account) return setError(t("claim.pickCategory"));
+    if (!vendor.trim()) return setError(t("claim.sayWhere"));
+    if (submit && needsReceipt) return setError(t("claim.receiptRequired"));
+    setBusy(submit ? t("claim.submitting") : t("claim.saving"));
     try {
       await onSave(
         {
@@ -265,16 +268,16 @@ export function ClaimForm({
     }
   };
   return (
-    <form aria-label="Expense claim" className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800" onSubmit={(e) => e.preventDefault()}>
-      <h2 className="text-lg font-semibold">{claim ? "Change claim" : "New claim"}</h2>
+    <form aria-label={t("claim.formLabel")} className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800" onSubmit={(e) => e.preventDefault()}>
+      <h2 className="text-lg font-semibold">{claim ? t("claim.change") : t("claim.new")}</h2>
       <label className="block text-sm">
-        Receipt photo
-        <input className="mt-1 block text-sm" type="file" accept="image/*,application/pdf" capture="environment" aria-label="Receipt photo" onChange={(e) => pick(e.target.files?.[0])} />
+        {t("claim.receiptPhoto")}
+        <input className="mt-1 block text-sm" type="file" accept="image/*,application/pdf" capture="environment" aria-label={t("claim.receiptPhoto")} onChange={(e) => pick(e.target.files?.[0])} />
       </label>
-      {fileId !== undefined && <p className="text-sm text-teal-700 dark:text-teal-300">Receipt attached.</p>}
+      {fileId !== undefined && <p className="text-sm text-teal-700 dark:text-teal-300">{t("claim.receiptAttached")}</p>}
       {picked && readReceipt && (
         <button type="button" className={button} disabled={!!busy} onClick={fill}>
-          Fill in from the receipt
+          {t("claim.fillFromReceipt")}
         </button>
       )}
       {prepared && (
@@ -284,19 +287,19 @@ export function ClaimForm({
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
-          Amount (USD)
+          {t("claim.amount")}
           <input className={input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <label className="text-sm">
-          Date
+          {t("claim.date")}
           <input className={input} type="date" value={spentOn} max={today()} onChange={(e) => setSpentOn(e.target.value)} />
         </label>
         <label className="text-sm">
-          Vendor
+          {t("claim.vendor")}
           <input className={input} value={vendor} maxLength={120} onChange={(e) => setVendor(e.target.value)} />
         </label>
         <label className="text-sm">
-          Location
+          {t("claim.location")}
           <select className={input} value={location === undefined ? "" : String(location)} onChange={(e) => setLocation(BigInt(e.target.value))}>
             {locations.map((l) => (
               <option key={String(l)} value={String(l)}>
@@ -306,9 +309,9 @@ export function ClaimForm({
           </select>
         </label>
         <label className="text-sm">
-          Category
+          {t("claim.category")}
           <select className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
-            <option value="">Pick one</option>
+            <option value="">{t("claim.pickOne")}</option>
             {(cats.data ?? []).map((c) => (
               <option key={String(c.account_id)} value={String(c.account_id)}>
                 {c.name}
@@ -317,25 +320,25 @@ export function ClaimForm({
           </select>
         </label>
         <label className="text-sm">
-          Client number (optional)
+          {t("claim.client")}
           <input className={input} inputMode="numeric" value={client} onChange={(e) => setClient(e.target.value.replace(/\D/g, ""))} />
         </label>
       </div>
       <label className="block text-sm">
-        Note (optional)
+        {t("claim.note")}
         <input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
       </label>
-      {claim?.decision_note && <p className="text-sm text-amber-800 dark:text-amber-300">Sent back: {claim.decision_note}</p>}
-      {needsReceipt && <p className="text-sm text-slate-600 dark:text-slate-400">Claims over $75 need a receipt before you submit.</p>}
+      {claim?.decision_note && <p className="text-sm text-amber-800 dark:text-amber-300">{t("claim.sentBackNote", { note: claim.decision_note })}</p>}
+      {needsReceipt && <p className="text-sm text-slate-600 dark:text-slate-400">{t("claim.needsReceipt")}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={primary} disabled={!!busy} onClick={() => save(true)}>
-          Submit
+          {t("claim.submit")}
         </button>
         <button type="button" className={button} disabled={!!busy} onClick={() => save(false)}>
-          Save draft
+          {t("claim.saveDraft")}
         </button>
         <button type="button" className={button} disabled={!!busy} onClick={onCancel}>
-          Cancel
+          {t("claim.cancel")}
         </button>
       </div>
       {busy && (
@@ -363,13 +366,14 @@ export function MyClaims({
   onEdit: (c: ClaimView) => void;
   onDelete: (id: bigint) => Promise<unknown>;
 }) {
+  const { t } = useT();
   return (
     <section aria-labelledby="my-claims" className="space-y-2">
       <h2 id="my-claims" className="text-lg font-semibold">
-        My claims
+        {t("claim.mine")}
       </h2>
       {claims.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-slate-400">No claims yet.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t("claim.none")}</p>
       ) : (
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
           {claims.map((c) => (
@@ -378,17 +382,17 @@ export function MyClaims({
               <span>
                 {c.vendor} · {c.spent_on} · {c.account_name} · {placeName(nodes, c.location_id)}
               </span>
-              <span className="rounded bg-slate-100 px-1 dark:bg-slate-800">{statusText[c.status]}</span>
-              {c.duplicate_receipt_of !== undefined && <span className="text-amber-700 dark:text-amber-300">Same receipt as claim {String(c.duplicate_receipt_of)}</span>}
-              {c.decision_note && <span className="w-full text-amber-800 dark:text-amber-300">Note: {c.decision_note}</span>}
+              <span className="rounded bg-slate-100 px-1 dark:bg-slate-800">{t(statusText[c.status])}</span>
+              {c.duplicate_receipt_of !== undefined && <span className="text-amber-700 dark:text-amber-300">{t("claim.sameReceipt", { id: String(c.duplicate_receipt_of) })}</span>}
+              {c.decision_note && <span className="w-full text-amber-800 dark:text-amber-300">{t("claim.noteShort", { note: c.decision_note })}</span>}
               {(c.status === ClaimStatus.Draft || c.status === ClaimStatus.SentBack) && (
                 <button className={button} onClick={() => onEdit(c)}>
-                  {c.status === ClaimStatus.Draft ? "Finish" : "Fix and resubmit"}
+                  {c.status === ClaimStatus.Draft ? t("claim.finish") : t("claim.fix")}
                 </button>
               )}
               {c.status === ClaimStatus.Draft && (
                 <button className={button} onClick={() => onDelete(c.id)}>
-                  Delete
+                  {t("claim.delete")}
                 </button>
               )}
             </li>
@@ -407,10 +411,11 @@ type ReviewProps = {
 };
 
 export function ReviewClaims({ claims, ...props }: ReviewProps & { claims: readonly ClaimView[] }) {
+  const { t } = useT();
   return (
     <section aria-labelledby="review-claims" className="space-y-3">
       <h2 id="review-claims" className="text-lg font-semibold">
-        Claims waiting for review
+        {t("claim.toReview")}
       </h2>
       {claims.map((c) => (
         <ReviewCard key={String(c.id)} c={c} {...props} />
@@ -424,18 +429,19 @@ function ReviewCard({ c, nodes, onSendBack, onApprove, openReceipt }: ReviewProp
   const [error, setError] = useState<string>();
   const [done, setDone] = useState<string>();
   const [receipt, setReceipt] = useState<{ url: string; pdf: boolean }>();
+  const { t, tn } = useT();
   const approve = async () => {
     setError(undefined);
     try {
       const after = await onApprove(c.id);
-      setDone(after.status === ClaimStatus.Approved ? "Approved. The reimbursement is in bills to pay." : "Approved up to your limit. It goes to someone with a higher limit.");
+      setDone(after.status === ClaimStatus.Approved ? t("claim.approvedDone") : t("claim.approvedPartly"));
     } catch (e) {
       setError((e as Error).message);
     }
   };
   const send = async () => {
     setError(undefined);
-    if (!note.trim()) return setError("Say what to fix when you send it back.");
+    if (!note.trim()) return setError(t("claim.sayWhy"));
     try {
       await onSendBack(c.id, note);
     } catch (e) {
@@ -443,22 +449,18 @@ function ReviewCard({ c, nodes, onSendBack, onApprove, openReceipt }: ReviewProp
     }
   };
   return (
-    <article aria-label={`Claim from ${c.person_name}`} className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
+    <article aria-label={t("claim.from", { name: c.person_name })} className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
       <p className="font-medium">
         {c.person_name} · {dollars(c.amount_cents)} · {c.vendor}
       </p>
       <p>
         {c.spent_on} · {c.account_name} · {placeName(nodes, c.location_id)}
-        {c.file_id === undefined ? " · no receipt" : " · receipt attached"}
-        {c.client_id !== undefined && ` · client ${String(c.client_id)}`}
+        {` · ${c.file_id === undefined ? t("claim.noReceipt") : t("claim.withReceipt")}`}
+        {c.client_id !== undefined && ` · ${t("claim.clientShort", { id: String(c.client_id) })}`}
       </p>
-      {c.duplicate_receipt_of !== undefined && <p className="text-amber-700 dark:text-amber-300">This receipt is also on claim {String(c.duplicate_receipt_of)}.</p>}
+      {c.duplicate_receipt_of !== undefined && <p className="text-amber-700 dark:text-amber-300">{t("claim.alsoOn", { id: String(c.duplicate_receipt_of) })}</p>}
       {c.note && <p className="text-slate-600 dark:text-slate-400">{c.note}</p>}
-      {c.approvals.length > 0 && (
-        <p className="text-slate-600 dark:text-slate-400">
-          Approved so far by {c.approvals.length === 1 ? "one reviewer" : `${c.approvals.length} reviewers`} within their limit; it needs a higher limit.
-        </p>
-      )}
+      {c.approvals.length > 0 && <p className="text-slate-600 dark:text-slate-400">{tn("claim.approvedSoFar", c.approvals.length)}</p>}
       {c.file_id !== undefined && openReceipt && !receipt && (
         <button
           className={button}
@@ -470,16 +472,16 @@ function ReviewCard({ c, nodes, onSendBack, onApprove, openReceipt }: ReviewProp
             }
           }}
         >
-          Show receipt
+          {t("claim.showReceipt")}
         </button>
       )}
       {receipt &&
         (receipt.pdf ? (
           <a className="text-teal-700 underline" href={receipt.url} target="_blank" rel="noreferrer">
-            Open the receipt (PDF)
+            {t("claim.openPdf")}
           </a>
         ) : (
-          <img src={receipt.url} alt={`Receipt for ${c.vendor}`} className="max-h-80 rounded border border-slate-200 dark:border-slate-800" />
+          <img src={receipt.url} alt={t("claim.receiptFor", { vendor: c.vendor })} className="max-h-80 rounded border border-slate-200 dark:border-slate-800" />
         ))}
       {done ? (
         <p role="status" className="text-teal-700 dark:text-teal-300">
@@ -488,18 +490,18 @@ function ReviewCard({ c, nodes, onSendBack, onApprove, openReceipt }: ReviewProp
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <button className={primary} onClick={approve}>
-            Approve
+            {t("claim.approve")}
           </button>
           <input
             className="rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
-            aria-label={`Note for ${c.person_name}`}
-            placeholder="What to fix"
+            aria-label={t("claim.noteFor", { name: c.person_name })}
+            placeholder={t("claim.whatToFix")}
             value={note}
             maxLength={300}
             onChange={(e) => setNote(e.target.value)}
           />
           <button className={button} onClick={send}>
-            Send back
+            {t("claim.sendBack")}
           </button>
         </div>
       )}

@@ -310,5 +310,1793 @@
   "profile.formLabel": {
     "text": "Hồ sơ của tôi",
     "source": "93ea071a"
+  },
+  "time.title": {
+    "text": "Chấm công",
+    "source": "dfe4e404"
+  },
+  "time.loading": {
+    "text": "Đang tải giờ làm của bạn…",
+    "source": "25624873"
+  },
+  "time.queued.one": {
+    "text": "Một lần chấm công đang lưu trên điện thoại này và sẽ được gửi khi có mạng trở lại.",
+    "source": "e7f78236"
+  },
+  "time.queued.other": {
+    "text": "{count} lần chấm công đang lưu trên điện thoại này và sẽ được gửi khi có mạng trở lại.",
+    "source": "4114511e"
+  },
+  "time.notInDirectory": {
+    "text": "Bạn có thể chấm công sau khi bộ phận nhân sự thêm bạn vào danh sách nhân viên và liên kết tài khoản đăng nhập.",
+    "source": "b507b45c"
+  },
+  "time.clockedInAt": {
+    "text": "Đã vào ca tại {place} từ {time}",
+    "source": "82d15edc"
+  },
+  "time.clientOrProject": {
+    "text": "Khách hàng hoặc dự án",
+    "source": "8f4c3e5e"
+  },
+  "time.projectPlaceholder": {
+    "text": "vd. Tiệc cưới",
+    "source": "b018c643"
+  },
+  "time.tag": {
+    "text": "Gắn nhãn",
+    "source": "f8835433"
+  },
+  "time.tagRequired": {
+    "text": "Công việc này cần khách hàng hoặc dự án trước khi ra ca.",
+    "source": "217913e9"
+  },
+  "time.cashTips": {
+    "text": "Tiền tip tiền mặt",
+    "source": "8500ac4c"
+  },
+  "time.note": {
+    "text": "Ghi chú",
+    "source": "1440c15d"
+  },
+  "time.tipsInvalid": {
+    "text": "Tiền tip là số tiền đô la, ví dụ 25 hoặc 25.50.",
+    "source": "f4670898"
+  },
+  "time.clockOut": {
+    "text": "Ra ca",
+    "source": "bb408559"
+  },
+  "time.noJob": {
+    "text": "Bạn chưa có công việc nào để chấm công. Hãy hỏi bộ phận nhân sự.",
+    "source": "256cbe81"
+  },
+  "time.clockIn": {
+    "text": "Vào ca",
+    "source": "1bc746ec"
+  },
+  "time.clockInAt": {
+    "text": "Vào ca tại {place}",
+    "source": "eaadf812"
+  },
+  "time.thisWeek": {
+    "text": "Tuần này",
+    "source": "d7d31673"
+  },
+  "time.noTime": {
+    "text": "Chưa có giờ làm.",
+    "source": "b1050c41"
+  },
+  "time.now": {
+    "text": "hiện tại",
+    "source": "28b19af7"
+  },
+  "time.sentLater": {
+    "text": "gửi sau từ điện thoại",
+    "source": "70c81728"
+  },
+  "time.tips": {
+    "text": "tip {amount}",
+    "source": "b96f2c9d"
+  },
+  "time.clockedInNow": {
+    "text": "Đang trong ca",
+    "source": "dbd7b55b"
+  },
+  "time.forgotten.one": {
+    "text": "Một người đã ở trong ca hơn 16 giờ. Hãy sửa giờ ra ca.",
+    "source": "0b44df58"
+  },
+  "time.forgotten.other": {
+    "text": "{count} người đã ở trong ca hơn 16 giờ. Hãy sửa giờ ra ca.",
+    "source": "ebbd9b35"
+  },
+  "time.nobodyIn": {
+    "text": "Không ai đang trong ca.",
+    "source": "71564c4e"
+  },
+  "time.since": {
+    "text": "từ {time}",
+    "source": "ae7d1ff8"
+  },
+  "time.forgotBadge": {
+    "text": "Quên ra ca?",
+    "source": "bcd9a69a"
+  },
+  "time.forgotReason": {
+    "text": "Quên ra ca",
+    "source": "8fe0c701"
+  },
+  "time.fix": {
+    "text": "Sửa",
+    "source": "156f1a18"
+  },
+  "time.fixForm": {
+    "text": "Sửa giờ ra ca",
+    "source": "24c76b03"
+  },
+  "time.clockOutFor": {
+    "text": "Giờ ra ca của {name}",
+    "source": "9074c078"
+  },
+  "time.reason": {
+    "text": "Lý do",
+    "source": "41314139"
+  },
+  "time.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "time.tagRulesTitle": {
+    "text": "Yêu cầu gắn khách hàng hoặc dự án",
+    "source": "18e83552"
+  },
+  "time.tagRulesBody": {
+    "text": "Nhân viên tại các địa điểm này phải gắn nhãn giờ làm trước khi ra ca.",
+    "source": "894a7bb5"
+  },
+  "timesheet.status.submitted": {
+    "text": "Chờ duyệt",
+    "source": "92a54e06"
+  },
+  "timesheet.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "timesheet.status.sentBack": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "timesheet.myWeek": {
+    "text": "Tuần của tôi từ {date}",
+    "source": "7088598e"
+  },
+  "timesheet.earlier": {
+    "text": "Tuần trước",
+    "source": "c5e341f1"
+  },
+  "timesheet.later": {
+    "text": "Tuần sau",
+    "source": "c0f522bb"
+  },
+  "timesheet.total": {
+    "text": "Tổng {time}",
+    "source": "65a24bf8"
+  },
+  "timesheet.overtime": {
+    "text": "Tăng ca {time}",
+    "source": "6ceb18b5"
+  },
+  "timesheet.ownerApproves": {
+    "text": " (chủ doanh nghiệp duyệt các tuần tăng ca hơn 10 giờ)",
+    "source": "70b8ce97"
+  },
+  "timesheet.note": {
+    "text": "Ghi chú: {note}",
+    "source": "edb4a61f"
+  },
+  "timesheet.noTime": {
+    "text": "Tuần này chưa có giờ làm.",
+    "source": "2546d7a7"
+  },
+  "timesheet.submit": {
+    "text": "Gửi bảng chấm công tuần này",
+    "source": "9b272d35"
+  },
+  "timesheet.clockOutFirst": {
+    "text": "Hãy ra ca trước khi gửi bảng chấm công tuần.",
+    "source": "35058f1c"
+  },
+  "timesheet.toApprove": {
+    "text": "Bảng chấm công cần duyệt",
+    "source": "7a0e765c"
+  },
+  "timesheet.nothing": {
+    "text": "Không có gì đang chờ.",
+    "source": "557e1271"
+  },
+  "timesheet.sayWhy": {
+    "text": "Hãy ghi rõ cần sửa gì khi trả lại.",
+    "source": "f1dafcb7"
+  },
+  "timesheet.cardLabel": {
+    "text": "{name}, tuần từ {date}",
+    "source": "20cdf897"
+  },
+  "timesheet.weekOf": {
+    "text": "tuần từ {date}",
+    "source": "a58ee882"
+  },
+  "timesheet.here": {
+    "text": "{time} tại đây",
+    "source": "34cddd18"
+  },
+  "timesheet.overtimeWeek": {
+    "text": "Tăng ca tuần này {time}",
+    "source": "274681d1"
+  },
+  "timesheet.ownerBadge": {
+    "text": "Tăng ca trên 10 giờ: chủ doanh nghiệp duyệt",
+    "source": "4f775fff"
+  },
+  "timesheet.offline": {
+    "text": "giờ ghi khi mất mạng",
+    "source": "1518ed71"
+  },
+  "timesheet.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "timesheet.noteFor": {
+    "text": "Ghi chú cho {name}",
+    "source": "c90160ab"
+  },
+  "timesheet.notePlaceholder": {
+    "text": "Ghi chú (bắt buộc khi trả lại)",
+    "source": "0944239f"
+  },
+  "timesheet.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "tasks.kind.claim": {
+    "text": "Đề nghị thanh toán",
+    "source": "16c8a40f"
+  },
+  "tasks.kind.timesheet": {
+    "text": "Bảng chấm công",
+    "source": "93dda197"
+  },
+  "tasks.kind.bill": {
+    "text": "Hóa đơn phải trả",
+    "source": "24a8cf3c"
+  },
+  "tasks.kind.invoiceCredit": {
+    "text": "Ghi có hóa đơn",
+    "source": "78b5b875"
+  },
+  "tasks.kind.reminder": {
+    "text": "Nhắc việc",
+    "source": "b367b4af"
+  },
+  "tasks.kind.mention": {
+    "text": "Được nhắc đến",
+    "source": "e32bc3d5"
+  },
+  "tasks.due": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "tasks.late": {
+    "text": "Trễ hạn · {due}",
+    "source": "de361310"
+  },
+  "tasks.title": {
+    "text": "Công việc",
+    "source": "399e986d"
+  },
+  "tasks.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "tasks.loadError": {
+    "text": "Không tải được công việc. Hãy thử lại sau giây lát.",
+    "source": "e6fbb5e4"
+  },
+  "tasks.empty": {
+    "text": "Không có gì đang chờ bạn. Các yêu cầu duyệt, nhắc việc và lượt nhắc đến mới sẽ hiện ở đây.",
+    "source": "d4bcccdb"
+  },
+  "tasks.open": {
+    "text": "{count} đang mở",
+    "source": "05e7700c"
+  },
+  "tasks.lateCount": {
+    "text": "{count} trễ hạn",
+    "source": "41fe4500"
+  },
+  "tasks.done": {
+    "text": "Xong",
+    "source": "8dd31791"
+  },
+  "tasks.doneFailed": {
+    "text": "Không đánh dấu xong được nên công việc đã quay lại danh sách. {error}",
+    "source": "dd9e4fc9"
+  },
+  "tasks.addReminder": {
+    "text": "Thêm nhắc việc",
+    "source": "2cb00faf"
+  },
+  "tasks.what": {
+    "text": "Nội dung",
+    "source": "0815494f"
+  },
+  "tasks.dueOptional": {
+    "text": "Hạn (không bắt buộc)",
+    "source": "1c4d2ab0"
+  },
+  "tasks.add": {
+    "text": "Thêm nhắc việc",
+    "source": "b866674a"
+  },
+  "stub.gross": {
+    "text": "Lương gộp",
+    "source": "e14d4509"
+  },
+  "stub.cashTips": {
+    "text": "Tiền tip tiền mặt (đã nhận)",
+    "source": "dba14906"
+  },
+  "stub.cardTips": {
+    "text": "Tiền tip qua thẻ trả trong kỳ lương này",
+    "source": "1e0f1907"
+  },
+  "stub.taxes": {
+    "text": "Thuế đã khấu trừ",
+    "source": "8447b451"
+  },
+  "stub.deductions": {
+    "text": "Các khoản khấu trừ",
+    "source": "005b606d"
+  },
+  "stub.reimbursements": {
+    "text": "Hoàn tiền chi phí",
+    "source": "4429e004"
+  },
+  "stub.net": {
+    "text": "Lương thực nhận",
+    "source": "06971f96"
+  },
+  "stub.deposit": {
+    "text": "Chuyển khoản",
+    "source": "bed4d49b"
+  },
+  "stub.cash": {
+    "text": "Tiền mặt",
+    "source": "8411bbfd"
+  },
+  "stub.printTitle": {
+    "text": "Phiếu lương {date}",
+    "source": "e5d35d5d"
+  },
+  "stub.printHeading": {
+    "text": "{company}: phiếu lương",
+    "source": "c8e574c4"
+  },
+  "stub.period": {
+    "text": "Kỳ lương từ {from} đến {to}",
+    "source": "bb4c4d1a"
+  },
+  "stub.payDate": {
+    "text": "Ngày trả lương {date}",
+    "source": "4f4272e1"
+  },
+  "stub.correctedNote": {
+    "text": "Đã chỉnh sửa: thay cho phiếu lương trước đó của kỳ này.",
+    "source": "1171af4e"
+  },
+  "stub.printFooter": {
+    "text": "Lấy từ bảng lương mà chủ doanh nghiệp đã nhập. Giấy tờ thuế do nhà cung cấp dịch vụ lương gửi.",
+    "source": "5e3b4307"
+  },
+  "stub.net.short": {
+    "text": "thực nhận {amount}",
+    "source": "f911d808"
+  },
+  "stub.corrected": {
+    "text": "Đã chỉnh sửa",
+    "source": "097d65e8"
+  },
+  "stub.replaces": {
+    "text": ". Các số liệu này thay cho phiếu lương trước đó của kỳ này.",
+    "source": "714def12"
+  },
+  "stub.print": {
+    "text": "In hoặc lưu thành PDF",
+    "source": "80a077b4"
+  },
+  "stub.myPay": {
+    "text": "Lương của tôi",
+    "source": "d9bd1295"
+  },
+  "stub.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "stub.none": {
+    "text": "Chưa có phiếu lương. Phiếu lương sẽ hiện ở đây sau khi chủ doanh nghiệp ghi sổ kỳ lương.",
+    "source": "2c86b8c1"
+  },
+  "stub.taxForms": {
+    "text": "Mẫu W-2 và các giấy tờ thuế khác do nhà cung cấp dịch vụ lương của chủ doanh nghiệp gửi.",
+    "source": "e2a404b5"
+  },
+  "stub.stubs": {
+    "text": "Phiếu lương",
+    "source": "1b27d770"
+  },
+  "stub.show": {
+    "text": "Xem phiếu lương",
+    "source": "f981cb13"
+  },
+  "stub.showAt": {
+    "text": "Xem phiếu lương tại {company}",
+    "source": "2fc96e43"
+  },
+  "stub.logged": {
+    "text": "Việc mở thông tin lương của người khác được ghi lại.",
+    "source": "b1bc6525"
+  },
+  "stub.noneHere": {
+    "text": "Không có phiếu lương tại công ty này.",
+    "source": "ddc7ebe5"
+  },
+  "claim.status.draft": {
+    "text": "Bản nháp",
+    "source": "89eb712c"
+  },
+  "claim.status.submitted": {
+    "text": "Đã gửi",
+    "source": "8a095d62"
+  },
+  "claim.status.sentBack": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "claim.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "claim.status.rejected": {
+    "text": "Bị từ chối",
+    "source": "f050c067"
+  },
+  "claim.status.reimbursed": {
+    "text": "Đã hoàn tiền",
+    "source": "e5c0f8e2"
+  },
+  "claim.loading": {
+    "text": "Đang tải chi phí của bạn…",
+    "source": "33424263"
+  },
+  "claim.title": {
+    "text": "Chi phí",
+    "source": "e169cd1c"
+  },
+  "claim.notInDirectory": {
+    "text": "Bạn chưa có trong danh bạ nhân viên. Hãy nhờ bộ phận nhân sự thêm bạn, sau đó bạn có thể đề nghị thanh toán chi phí.",
+    "source": "a81f5976"
+  },
+  "claim.new": {
+    "text": "Đề nghị mới",
+    "source": "22e73fbd"
+  },
+  "claim.uploading": {
+    "text": "Đang tải biên lai lên…",
+    "source": "7ea8d21f"
+  },
+  "claim.reading": {
+    "text": "Đang đọc biên lai…",
+    "source": "cd521326"
+  },
+  "claim.filled": {
+    "text": "Đã điền từ biên lai bằng tính năng Hỏi. Hãy kiểm tra từng ô: chưa có gì được lưu cho đến khi bạn lưu hoặc gửi.",
+    "source": "9ed6b955"
+  },
+  "claim.pickLocation": {
+    "text": "Hãy chọn địa điểm.",
+    "source": "4f7a532c"
+  },
+  "claim.badAmount": {
+    "text": "Nhập số tiền bằng đô la, ví dụ 12.50.",
+    "source": "047d850b"
+  },
+  "claim.pickCategory": {
+    "text": "Hãy chọn loại chi phí.",
+    "source": "be44b4d9"
+  },
+  "claim.sayWhere": {
+    "text": "Hãy ghi nơi bạn đã chi.",
+    "source": "301e1ae1"
+  },
+  "claim.receiptRequired": {
+    "text": "Đề nghị trên $75 cần có biên lai.",
+    "source": "9ecec7bf"
+  },
+  "claim.submitting": {
+    "text": "Đang gửi…",
+    "source": "6468cd29"
+  },
+  "claim.saving": {
+    "text": "Đang lưu…",
+    "source": "74119e7f"
+  },
+  "claim.formLabel": {
+    "text": "Đề nghị thanh toán",
+    "source": "16c8a40f"
+  },
+  "claim.change": {
+    "text": "Sửa đề nghị",
+    "source": "2733f8b9"
+  },
+  "claim.receiptPhoto": {
+    "text": "Ảnh biên lai",
+    "source": "56c38877"
+  },
+  "claim.receiptAttached": {
+    "text": "Đã đính kèm biên lai.",
+    "source": "43a30725"
+  },
+  "claim.fillFromReceipt": {
+    "text": "Điền từ biên lai",
+    "source": "812eb3c6"
+  },
+  "claim.amount": {
+    "text": "Số tiền (USD)",
+    "source": "8d68877e"
+  },
+  "claim.date": {
+    "text": "Ngày",
+    "source": "3b527379"
+  },
+  "claim.vendor": {
+    "text": "Nơi mua",
+    "source": "ddc43e73"
+  },
+  "claim.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "claim.category": {
+    "text": "Loại chi phí",
+    "source": "afb3e591"
+  },
+  "claim.pickOne": {
+    "text": "Chọn một",
+    "source": "534a183c"
+  },
+  "claim.client": {
+    "text": "Mã khách hàng (không bắt buộc)",
+    "source": "c1bd9b52"
+  },
+  "claim.note": {
+    "text": "Ghi chú (không bắt buộc)",
+    "source": "5b254838"
+  },
+  "claim.sentBackNote": {
+    "text": "Bị trả lại: {note}",
+    "source": "2b1c86ac"
+  },
+  "claim.needsReceipt": {
+    "text": "Đề nghị trên $75 cần có biên lai trước khi gửi.",
+    "source": "d52f6451"
+  },
+  "claim.submit": {
+    "text": "Gửi",
+    "source": "4078e545"
+  },
+  "claim.saveDraft": {
+    "text": "Lưu nháp",
+    "source": "193e264b"
+  },
+  "claim.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "claim.mine": {
+    "text": "Đề nghị của tôi",
+    "source": "582d2e78"
+  },
+  "claim.none": {
+    "text": "Chưa có đề nghị nào.",
+    "source": "eae63c1d"
+  },
+  "claim.sameReceipt": {
+    "text": "Trùng biên lai với đề nghị {id}",
+    "source": "0e0e3918"
+  },
+  "claim.noteShort": {
+    "text": "Ghi chú: {note}",
+    "source": "edb4a61f"
+  },
+  "claim.finish": {
+    "text": "Hoàn tất",
+    "source": "9f29eeb2"
+  },
+  "claim.fix": {
+    "text": "Sửa và gửi lại",
+    "source": "876da74a"
+  },
+  "claim.delete": {
+    "text": "Xóa",
+    "source": "5797ea6a"
+  },
+  "claim.toReview": {
+    "text": "Đề nghị đang chờ duyệt",
+    "source": "fcbdab08"
+  },
+  "claim.approvedDone": {
+    "text": "Đã duyệt. Khoản hoàn tiền đã vào danh sách hóa đơn phải trả.",
+    "source": "79f8c9c5"
+  },
+  "claim.approvedPartly": {
+    "text": "Đã duyệt trong hạn mức của bạn. Đề nghị sẽ chuyển đến người có hạn mức cao hơn.",
+    "source": "cf287761"
+  },
+  "claim.sayWhy": {
+    "text": "Hãy ghi rõ cần sửa gì khi trả lại.",
+    "source": "f1dafcb7"
+  },
+  "claim.from": {
+    "text": "Đề nghị của {name}",
+    "source": "e97e7a06"
+  },
+  "claim.noReceipt": {
+    "text": "không có biên lai",
+    "source": "75f22286"
+  },
+  "claim.withReceipt": {
+    "text": "có biên lai",
+    "source": "e0ab2b29"
+  },
+  "claim.clientShort": {
+    "text": "khách hàng {id}",
+    "source": "6523a539"
+  },
+  "claim.alsoOn": {
+    "text": "Biên lai này cũng có trong đề nghị {id}.",
+    "source": "84de5bf4"
+  },
+  "claim.approvedSoFar.one": {
+    "text": "Đã được một người duyệt trong hạn mức của họ; cần người có hạn mức cao hơn.",
+    "source": "58b379e5"
+  },
+  "claim.approvedSoFar.other": {
+    "text": "Đã được {count} người duyệt trong hạn mức của họ; cần người có hạn mức cao hơn.",
+    "source": "fc69b3c1"
+  },
+  "claim.showReceipt": {
+    "text": "Xem biên lai",
+    "source": "ea4563f8"
+  },
+  "claim.openPdf": {
+    "text": "Mở biên lai (PDF)",
+    "source": "be422263"
+  },
+  "claim.receiptFor": {
+    "text": "Biên lai của {vendor}",
+    "source": "4faad602"
+  },
+  "claim.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "claim.noteFor": {
+    "text": "Ghi chú cho {name}",
+    "source": "c90160ab"
+  },
+  "claim.whatToFix": {
+    "text": "Cần sửa gì",
+    "source": "23db9f5f"
+  },
+  "claim.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "petty.kind.purchase": {
+    "text": "Mua hàng",
+    "source": "3afbdb82"
+  },
+  "petty.kind.topUp": {
+    "text": "Nạp thêm",
+    "source": "cc63f496"
+  },
+  "petty.kind.count": {
+    "text": "Kiểm đếm",
+    "source": "e1e7b894"
+  },
+  "petty.title": {
+    "text": "Quỹ tiền mặt nhỏ",
+    "source": "1383ef94"
+  },
+  "petty.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "petty.defaultName": {
+    "text": "Hộp tiền mặt nhỏ",
+    "source": "0ed468d7"
+  },
+  "petty.setUpForm": {
+    "text": "Thiết lập quỹ tiền mặt nhỏ",
+    "source": "ad3e95c5"
+  },
+  "petty.setUpHeading": {
+    "text": "Thiết lập quỹ tiền mặt nhỏ tại một địa điểm",
+    "source": "96c2d3c0"
+  },
+  "petty.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "petty.setUp": {
+    "text": "Thiết lập",
+    "source": "43c06abc"
+  },
+  "petty.balance": {
+    "text": "Số dư",
+    "source": "4b7a788b"
+  },
+  "petty.empty": {
+    "text": "Chưa có ghi nhận nào. Hãy nạp thêm để bỏ tiền mặt đầu tiên vào.",
+    "source": "197e64bc"
+  },
+  "petty.date": {
+    "text": "Ngày",
+    "source": "3b527379"
+  },
+  "petty.what": {
+    "text": "Loại",
+    "source": "0815494f"
+  },
+  "petty.details": {
+    "text": "Chi tiết",
+    "source": "0ec24245"
+  },
+  "petty.change": {
+    "text": "Thay đổi",
+    "source": "a1de2fdd"
+  },
+  "petty.receiptPhotoNote": {
+    "text": " (có ảnh biên lai)",
+    "source": "e46ee6ea"
+  },
+  "petty.waitingReview": {
+    "text": "{amount} đang chờ duyệt",
+    "source": "8181ee4b"
+  },
+  "petty.acceptCount": {
+    "text": "Chấp nhận số đếm",
+    "source": "ff73fa3a"
+  },
+  "petty.recordPurchase": {
+    "text": "Ghi nhận khoản mua",
+    "source": "d2c4c83a"
+  },
+  "petty.enterAmount": {
+    "text": "Nhập số tiền bằng đô la.",
+    "source": "6d59485c"
+  },
+  "petty.overLimit": {
+    "text": "Vượt hạn mức chi của bạn ({limit}).",
+    "source": "f66aafad"
+  },
+  "petty.takePhoto": {
+    "text": "Hãy chụp ảnh biên lai.",
+    "source": "dc154a55"
+  },
+  "petty.pickFor": {
+    "text": "Hãy chọn mục đích chi.",
+    "source": "1a85674d"
+  },
+  "petty.upTo": {
+    "text": "(tối đa {limit})",
+    "source": "e332c8eb"
+  },
+  "petty.amount": {
+    "text": "Số tiền ($)",
+    "source": "4c8f304a"
+  },
+  "petty.whatFor": {
+    "text": "Dùng cho việc gì",
+    "source": "50699d48"
+  },
+  "petty.account": {
+    "text": "Tài khoản",
+    "source": "59f8a2fc"
+  },
+  "petty.receiptPhoto": {
+    "text": "Ảnh biên lai",
+    "source": "56c38877"
+  },
+  "petty.saving": {
+    "text": "Đang lưu…",
+    "source": "74119e7f"
+  },
+  "petty.savePurchase": {
+    "text": "Lưu khoản mua",
+    "source": "34d22aa3"
+  },
+  "petty.topUp": {
+    "text": "Nạp thêm",
+    "source": "7d2c1a99"
+  },
+  "petty.topUpForm": {
+    "text": "Nạp thêm quỹ tiền mặt nhỏ",
+    "source": "92ca8452"
+  },
+  "petty.pickBank": {
+    "text": "Hãy chọn tài khoản ngân hàng đã rút tiền mặt.",
+    "source": "aee04c36"
+  },
+  "petty.topUpHeading": {
+    "text": "Nạp thêm từ ngân hàng",
+    "source": "bd3c37ca"
+  },
+  "petty.noBank": {
+    "text": "Công ty này chưa có tài khoản thanh toán hoặc tiết kiệm nào trong Business OS.",
+    "source": "06249651"
+  },
+  "petty.from": {
+    "text": "Từ",
+    "source": "18743595"
+  },
+  "petty.saveTopUp": {
+    "text": "Lưu khoản nạp",
+    "source": "0de48377"
+  },
+  "petty.countForm": {
+    "text": "Kiểm đếm quỹ tiền mặt nhỏ",
+    "source": "20f4f6ad"
+  },
+  "petty.enterCounted": {
+    "text": "Nhập số tiền bạn đã đếm, bằng đô la.",
+    "source": "7dcb7992"
+  },
+  "petty.countHeading": {
+    "text": "Kiểm đếm tiền mặt",
+    "source": "e02b1fba"
+  },
+  "petty.counted": {
+    "text": "Đã đếm ($)",
+    "source": "8ddd845e"
+  },
+  "petty.saveCount": {
+    "text": "Lưu số đếm",
+    "source": "c62600b7"
+  },
+  "petty.overShort": {
+    "text": "Chênh lệch so với số dư được ghi vào tài khoản thừa thiếu tiền mặt.",
+    "source": "826e9b0c"
+  },
+  "home.title": {
+    "text": "Trang chủ",
+    "source": "52f50eae"
+  },
+  "home.dashboards": {
+    "text": "Bảng tổng quan",
+    "source": "4f961498"
+  },
+  "home.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "home.error": {
+    "text": "Không tải được Trang chủ. Hãy thử lại sau giây lát.",
+    "source": "201384e7"
+  },
+  "home.waiting.claims.one": {
+    "text": "{count} khoản chi cần duyệt",
+    "source": "3fb2df34"
+  },
+  "home.waiting.claims.other": {
+    "text": "{count} khoản chi cần duyệt",
+    "source": "8d957cc5"
+  },
+  "home.waiting.timesheets.one": {
+    "text": "{count} bảng chấm công",
+    "source": "17553f10"
+  },
+  "home.waiting.timesheets.other": {
+    "text": "{count} bảng chấm công",
+    "source": "1e32c8d9"
+  },
+  "home.waiting.bills.one": {
+    "text": "{count} hóa đơn phải trả",
+    "source": "15aa79d9"
+  },
+  "home.waiting.bills.other": {
+    "text": "{count} hóa đơn phải trả",
+    "source": "c55d869e"
+  },
+  "home.waiting.credits.one": {
+    "text": "{count} giảm trừ hóa đơn",
+    "source": "a23cc6c4"
+  },
+  "home.waiting.credits.other": {
+    "text": "{count} giảm trừ hóa đơn",
+    "source": "1cacd215"
+  },
+  "home.needsYou": {
+    "text": "Cần bạn xử lý",
+    "source": "eb883ee1"
+  },
+  "home.nothingWaiting": {
+    "text": "Không có việc gì đang chờ bạn.",
+    "source": "d6251155"
+  },
+  "home.approvals.one": {
+    "text": "{count} việc cần duyệt",
+    "source": "1be79de7"
+  },
+  "home.approvals.other": {
+    "text": "{count} việc cần duyệt",
+    "source": "819d0ffc"
+  },
+  "home.alerts.one": {
+    "text": "{count} cảnh báo",
+    "source": "9e9fa26a"
+  },
+  "home.alerts.other": {
+    "text": "{count} cảnh báo",
+    "source": "ce4c2d5b"
+  },
+  "home.sameAs.week": {
+    "text": "bằng tuần trước",
+    "source": "81c877b1"
+  },
+  "home.sameAs.month": {
+    "text": "bằng tháng trước",
+    "source": "31a2ed69"
+  },
+  "home.up.week": {
+    "text": "tăng {pct}% so với tuần trước",
+    "source": "17f43be3"
+  },
+  "home.up.month": {
+    "text": "tăng {pct}% so với tháng trước",
+    "source": "3f71f8c7"
+  },
+  "home.down.week": {
+    "text": "giảm {pct}% so với tuần trước",
+    "source": "e65d4852"
+  },
+  "home.down.month": {
+    "text": "giảm {pct}% so với tháng trước",
+    "source": "3cdd04e8"
+  },
+  "home.cash": {
+    "text": "Tiền mặt hiện có",
+    "source": "38f40eb8"
+  },
+  "home.companies.one": {
+    "text": "{count} công ty",
+    "source": "7587d993"
+  },
+  "home.companies.other": {
+    "text": "{count} công ty",
+    "source": "e6b154f3"
+  },
+  "home.weekChangeLater": {
+    "text": "Mức thay đổi theo tuần sẽ hiện sau khi có một tuần dữ liệu.",
+    "source": "2288d714"
+  },
+  "home.floor": {
+    "text": "Mức sàn {amount}",
+    "source": "ddacd93f"
+  },
+  "home.projected": {
+    "text": " · với tốc độ này, sau 4 tuần còn khoảng {amount}",
+    "source": "d7d2eadb"
+  },
+  "home.revenue": {
+    "text": "Doanh thu, {period}",
+    "source": "1ec35ed8"
+  },
+  "home.margin": {
+    "text": "Biên lợi nhuận ròng",
+    "source": "54e19ad0"
+  },
+  "home.noRevenue": {
+    "text": "Chưa có doanh thu",
+    "source": "de7d26f0"
+  },
+  "home.target": {
+    "text": "Mục tiêu {pct}",
+    "source": "5e69635b"
+  },
+  "home.moneyInOut": {
+    "text": "Tiền vào {in} · tiền ra {out}",
+    "source": "3b16e454"
+  },
+  "home.health.green": {
+    "text": "ổn định",
+    "source": "8aeaddd7"
+  },
+  "home.health.amber": {
+    "text": "cần xem lại",
+    "source": "90ff1bac"
+  },
+  "home.health.red": {
+    "text": "đang gặp vấn đề",
+    "source": "b4ce2eb1"
+  },
+  "home.alertsTitle": {
+    "text": "Cảnh báo",
+    "source": "18996e5e"
+  },
+  "home.showFewer": {
+    "text": "Thu gọn",
+    "source": "40e1838d"
+  },
+  "home.showAll": {
+    "text": "Xem tất cả {count}",
+    "source": "ec8fe3ec"
+  },
+  "home.locations": {
+    "text": "Địa điểm",
+    "source": "251f13ef"
+  },
+  "home.allOnTrack": {
+    "text": "Cả {count} đều ổn định",
+    "source": "6a5920fb"
+  },
+  "home.someTroubled.one": {
+    "text": "{ok} ổn định · {count} cần chú ý",
+    "source": "d95c7d9a"
+  },
+  "home.someTroubled.other": {
+    "text": "{ok} ổn định · {count} cần chú ý",
+    "source": "871e6759"
+  },
+  "home.placeLabel": {
+    "text": "{name}, {health}",
+    "source": "6b715512"
+  },
+  "home.placeLine": {
+    "text": "Nhân công {labor} · biên lợi nhuận {margin}",
+    "source": "59864054"
+  },
+  "home.noRevenueLower": {
+    "text": "chưa có doanh thu",
+    "source": "8b8b73d0"
+  },
+  "home.placeTarget": {
+    "text": " (mục tiêu {pct})",
+    "source": "8f2e4606"
+  },
+  "home.comingUp": {
+    "text": "Sắp đến hạn",
+    "source": "19a1e6eb"
+  },
+  "home.payBill": {
+    "text": "Trả {name}",
+    "source": "d70c0d0a"
+  },
+  "home.owesUs": {
+    "text": "{name} nợ chúng ta",
+    "source": "f2759236"
+  },
+  "home.overdueSince": {
+    "text": "quá hạn từ {date}",
+    "source": "a94a4783"
+  },
+  "home.due": {
+    "text": "hạn {date}",
+    "source": "6d4d7c9f"
+  },
+  "home.clockedIn": {
+    "text": "{count} người đang chấm công vào",
+    "source": "b4b31226"
+  },
+  "home.bankLines.one": {
+    "text": "{count} giao dịch ngân hàng cần xem",
+    "source": "68f391ff"
+  },
+  "home.bankLines.other": {
+    "text": "{count} giao dịch ngân hàng cần xem",
+    "source": "ccaa6cbe"
+  },
+  "home.clockInOut": {
+    "text": "Chấm công vào hoặc ra",
+    "source": "b5d6910d"
+  },
+  "home.claimExpense": {
+    "text": "Đề nghị hoàn chi",
+    "source": "87b1eec2"
+  },
+  "home.shortcuts": {
+    "text": "Lối tắt",
+    "source": "f09038a0"
+  },
+  "home.badMargin": {
+    "text": "Nhập biên lợi nhuận theo phần trăm, ví dụ 20.",
+    "source": "1d4090c5"
+  },
+  "home.badFloor": {
+    "text": "Nhập mức sàn bằng đô la.",
+    "source": "aff3fd2e"
+  },
+  "home.saved": {
+    "text": "Đã lưu. Trang chủ đang dùng mức này.",
+    "source": "0dedc08a"
+  },
+  "home.targets": {
+    "text": "Mục tiêu cho tình trạng địa điểm",
+    "source": "5fa6d525"
+  },
+  "home.targetsHelp": {
+    "text": "Chấm chuyển màu vàng khi thấp hơn mục tiêu biên lợi nhuận 5 điểm và màu đỏ khi thấp hơn 10 điểm, hoặc khi hóa đơn khách hàng quá hạn 30 và 60 ngày. Địa điểm không có mục tiêu riêng sẽ dùng mục tiêu của công ty.",
+    "source": "e790c39c"
+  },
+  "home.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "home.marginTarget": {
+    "text": "Mục tiêu biên lợi nhuận (%)",
+    "source": "393c12f6"
+  },
+  "home.cashFloor": {
+    "text": "Mức sàn tiền mặt ($)",
+    "source": "aa28738f"
+  },
+  "home.none": {
+    "text": "chưa có",
+    "source": "ada7afdb"
+  },
+  "home.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "home.setupTitle": {
+    "text": "Thiết lập Business OS",
+    "source": "d750452c"
+  },
+  "home.setupProgress": {
+    "text": "Xong {done}/{total} · còn khoảng {minutes} phút",
+    "source": "ed729af3"
+  },
+  "home.setupBar": {
+    "text": "Tiến độ thiết lập",
+    "source": "7425bf9d"
+  },
+  "home.skipped": {
+    "text": " (đã bỏ qua)",
+    "source": "5e952cca"
+  },
+  "home.startSetup": {
+    "text": "Bắt đầu thiết lập",
+    "source": "2ae7992e"
+  },
+  "home.continueSetup": {
+    "text": "Tiếp tục thiết lập",
+    "source": "bbbbd469"
+  },
+  "admin.title": {
+    "text": "Quản trị",
+    "source": "dcffa3b4"
+  },
+  "admin.noLimit": {
+    "text": "Không giới hạn",
+    "source": "6de7f47d"
+  },
+  "admin.link.business": {
+    "text": "Thiết lập doanh nghiệp",
+    "source": "be038a82"
+  },
+  "admin.link.setup": {
+    "text": "Thiết lập có hướng dẫn",
+    "source": "909ea9d8"
+  },
+  "admin.link.team": {
+    "text": "Nhân viên",
+    "source": "2329c92c"
+  },
+  "admin.link.time": {
+    "text": "Giờ làm của nhân viên",
+    "source": "fab9d665"
+  },
+  "admin.link.payroll": {
+    "text": "Bảng lương",
+    "source": "3b673e3a"
+  },
+  "admin.link.invitations": {
+    "text": "Lời mời",
+    "source": "6c0a8e37"
+  },
+  "admin.link.roles": {
+    "text": "Vai trò",
+    "source": "3e77ce7e"
+  },
+  "admin.link.integrations": {
+    "text": "Kết nối",
+    "source": "e7fbaffa"
+  },
+  "admin.link.dashboards": {
+    "text": "Bảng tổng quan",
+    "source": "4f961498"
+  },
+  "admin.link.operations": {
+    "text": "Vận hành",
+    "source": "a78e754f"
+  },
+  "admin.link.audit": {
+    "text": "Nhật ký kiểm tra",
+    "source": "34742914"
+  },
+  "admin.screens": {
+    "text": "Các màn hình quản trị",
+    "source": "21fc6a71"
+  },
+  "admin.oversee": {
+    "text": "Giám sát",
+    "source": "106f44b2"
+  },
+  "admin.operate": {
+    "text": "Thao tác",
+    "source": "19effe3f"
+  },
+  "admin.starts": {
+    "text": "Bắt đầu {when}",
+    "source": "7ea9aadc"
+  },
+  "admin.ends": {
+    "text": "Kết thúc {when}",
+    "source": "79b435f9"
+  },
+  "admin.noEnd": {
+    "text": "Không có ngày kết thúc",
+    "source": "b202f44b"
+  },
+  "admin.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "admin.remove": {
+    "text": "Gỡ bỏ",
+    "source": "21a5901d"
+  },
+  "admin.access": {
+    "text": "Người dùng và quyền truy cập",
+    "source": "e2043eff"
+  },
+  "admin.accessHelp": {
+    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền Quản trị viên và Chủ sở hữu bắt đầu 24 giờ sau khi cấp, và chủ sở hữu có thể hủy trước thời điểm đó.",
+    "source": "d7a3e634"
+  },
+  "admin.pendingError": {
+    "text": "Không tải được các quyền đang chờ bắt đầu: {error}",
+    "source": "86dc4a3f"
+  },
+  "admin.waiting": {
+    "text": "Đang chờ bắt đầu",
+    "source": "b647bb11"
+  },
+  "admin.col.person": {
+    "text": "Người",
+    "source": "c36eeba0"
+  },
+  "admin.col.role": {
+    "text": "Vai trò",
+    "source": "902b7e39"
+  },
+  "admin.col.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "admin.col.mode": {
+    "text": "Chế độ",
+    "source": "534e7732"
+  },
+  "admin.col.dates": {
+    "text": "Thời gian",
+    "source": "6ccb18be"
+  },
+  "admin.badId": {
+    "text": "Mã đăng nhập này không hợp lệ. Hãy nhờ người đó sao chép mã từ màn hình Không có quyền truy cập của họ.",
+    "source": "153413ae"
+  },
+  "admin.doneDelayed": {
+    "text": "Xong. Quyền sẽ bắt đầu sau 24 giờ trừ khi chủ sở hữu hủy.",
+    "source": "3c83c865"
+  },
+  "admin.doneNow": {
+    "text": "Xong. Quyền có hiệu lực từ lần thao tác tiếp theo của họ.",
+    "source": "c59ddf30"
+  },
+  "admin.give": {
+    "text": "Cấp quyền truy cập",
+    "source": "e96c4c6e"
+  },
+  "admin.signInId": {
+    "text": "Mã đăng nhập",
+    "source": "6127a675"
+  },
+  "admin.lastDay": {
+    "text": "Ngày cuối",
+    "source": "96301ce7"
+  },
+  "admin.cpaRequired": {
+    "text": "(bắt buộc với kế toán viên công chứng)",
+    "source": "2041fb47"
+  },
+  "admin.optional": {
+    "text": "(không bắt buộc)",
+    "source": "182d8232"
+  },
+  "admin.kind.journal": {
+    "text": "Bút toán thủ công",
+    "source": "2bc553f5"
+  },
+  "admin.kind.expense": {
+    "text": "Đề nghị hoàn chi và hóa đơn phải trả",
+    "source": "a5bb2f73"
+  },
+  "admin.limits": {
+    "text": "Hạn mức phê duyệt",
+    "source": "7df594a6"
+  },
+  "admin.limitsHelp": {
+    "text": "Vượt hạn mức, khoản đó sẽ chuyển lên cấp tiếp theo. Chủ sở hữu không có hạn mức. Chỉ chủ sở hữu được thay đổi các hạn mức này.",
+    "source": "fe01cde2"
+  },
+  "admin.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "admin.col.item": {
+    "text": "Loại",
+    "source": "1f648006"
+  },
+  "admin.col.upTo": {
+    "text": "Duyệt tối đa",
+    "source": "cf96b9d5"
+  },
+  "admin.badAmount": {
+    "text": "Nhập số tiền bằng đô la, hoặc để trống nếu không giới hạn.",
+    "source": "2b8ef6c3"
+  },
+  "admin.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "admin.suggested": {
+    "text": "Đề xuất",
+    "source": "3d18fdec"
+  },
+  "admin.suggestedLower": {
+    "text": "(đề xuất)",
+    "source": "1b31a661"
+  },
+  "digest.savedOn": {
+    "text": "Đã lưu. Bản tóm tắt tiếp theo sẽ gửi vào {day} lúc {time}, theo giờ địa phương của từng người.",
+    "source": "3611e12a"
+  },
+  "digest.savedOff": {
+    "text": "Đã lưu. Bản tóm tắt hằng tuần đã tắt.",
+    "source": "f93f20ed"
+  },
+  "digest.title": {
+    "text": "Bản tóm tắt hằng tuần",
+    "source": "59544a8a"
+  },
+  "digest.help": {
+    "text": "Chủ sở hữu và mỗi quản lý địa điểm có email công việc sẽ nhận một email mỗi tuần: tiền mặt, doanh thu theo địa điểm, cảnh báo chính, việc chờ duyệt và các khoản đến hạn. Quản lý chỉ thấy địa điểm của mình.",
+    "source": "3860c937"
+  },
+  "digest.send": {
+    "text": "Gửi bản tóm tắt hằng tuần",
+    "source": "be010d0d"
+  },
+  "digest.day": {
+    "text": "Ngày",
+    "source": "4954229d"
+  },
+  "digest.time": {
+    "text": "Giờ",
+    "source": "dfe4e404"
+  },
+  "digest.save": {
+    "text": "Lưu lịch gửi",
+    "source": "d728c705"
+  },
+  "invite.status.awaiting": {
+    "text": "Đang chờ duyệt",
+    "source": "92a54e06"
+  },
+  "invite.status.open": {
+    "text": "Chưa dùng",
+    "source": "aa08cc75"
+  },
+  "invite.status.redeemed": {
+    "text": "Đã tham gia",
+    "source": "f8f2b670"
+  },
+  "invite.status.revoked": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "invite.status.expired": {
+    "text": "Đã hết hạn",
+    "source": "bca9f3d2"
+  },
+  "invite.qr": {
+    "text": "Mã QR",
+    "source": "ba6c61c3"
+  },
+  "invite.somePlace": {
+    "text": "một địa điểm",
+    "source": "251d479f"
+  },
+  "invite.line": {
+    "text": "{who} · {role} tại {place} · {status}",
+    "source": "ae95c957"
+  },
+  "invite.emailFailed": {
+    "text": " · không gửi được email",
+    "source": "60a51911"
+  },
+  "invite.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "invite.title": {
+    "text": "Lời mời",
+    "source": "6c0a8e37"
+  },
+  "invite.cannot": {
+    "text": "Vai trò của bạn không thể mời người khác.",
+    "source": "008f2b8b"
+  },
+  "invite.help": {
+    "text": "Mời một người với vai trò và địa điểm. Họ mở liên kết hoặc quét mã QR, đăng nhập là vào được. Mỗi liên kết dùng một lần, trong 7 ngày.",
+    "source": "4b48a165"
+  },
+  "invite.list": {
+    "text": "Các lời mời",
+    "source": "4f9d0a79"
+  },
+  "invite.at": {
+    "text": "Tại",
+    "source": "56d563a8"
+  },
+  "invite.none": {
+    "text": "Chưa có lời mời nào ở đây.",
+    "source": "9313e456"
+  },
+  "invite.role": {
+    "text": "Vai trò",
+    "source": "902b7e39"
+  },
+  "invite.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "invite.email": {
+    "text": "Email (không bắt buộc; để trống để hiện mã QR)",
+    "source": "8f2ee32a"
+  },
+  "invite.ends": {
+    "text": "Quyền truy cập kết thúc",
+    "source": "66beeb5f"
+  },
+  "invite.cpaRequired": {
+    "text": " (bắt buộc với kế toán viên công chứng)",
+    "source": "7c8c8f11"
+  },
+  "invite.optional": {
+    "text": " (không bắt buộc)",
+    "source": "3f7db380"
+  },
+  "invite.askApproval": {
+    "text": "Nhờ người khác duyệt trước khi gửi",
+    "source": "3a139427"
+  },
+  "invite.delayed": {
+    "text": "Chủ sở hữu sẽ nhận email, và quyền này bắt đầu 24 giờ sau khi được chấp nhận.",
+    "source": "baf3e467"
+  },
+  "invite.creating": {
+    "text": "Đang tạo…",
+    "source": "1aa1a030"
+  },
+  "invite.create": {
+    "text": "Tạo lời mời",
+    "source": "918a1372"
+  },
+  "invite.ready": {
+    "text": "Lời mời đã sẵn sàng",
+    "source": "bee41047"
+  },
+  "invite.qrAlt": {
+    "text": "Mã QR lời mời",
+    "source": "58101240"
+  },
+  "invite.emailed": {
+    "text": "Liên kết cũng đã được gửi qua email.",
+    "source": "8b283515"
+  },
+  "invite.scan": {
+    "text": "Hãy nhờ họ quét mã này bằng camera điện thoại.",
+    "source": "2834abe1"
+  },
+  "invite.once": {
+    "text": "Mã này chỉ hiện lúc này. Mã dùng được một lần và hết hạn sau 7 ngày.",
+    "source": "e2c7eba3"
+  },
+  "invite.copied": {
+    "text": "Đã sao chép",
+    "source": "8dc21305"
+  },
+  "invite.copy": {
+    "text": "Sao chép liên kết",
+    "source": "23f990dc"
+  },
+  "invite.waiting": {
+    "text": "Đang chờ duyệt",
+    "source": "92a54e06"
+  },
+  "invite.waitingHelp": {
+    "text": "Chủ sở hữu đã nhận email. Khi có người khác duyệt, liên kết sẽ được gửi hoặc hiển thị cho người được mời.",
+    "source": "df45afd4"
+  },
+  "invite.another": {
+    "text": "Mời người khác",
+    "source": "fc2c28dd"
+  },
+  "invite.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "invite.revoke": {
+    "text": "Thu hồi",
+    "source": "2219c453"
+  },
+  "integ.steps.resend.1": {
+    "text": "Tạo tài khoản miễn phí tại resend.com.",
+    "source": "e48b73b2"
+  },
+  "integ.steps.resend.2": {
+    "text": "Thêm tên miền của bạn ở mục Domains và thêm các bản ghi DNS được hiển thị. Chờ đến khi hiện Verified.",
+    "source": "c943a597"
+  },
+  "integ.steps.resend.3": {
+    "text": "Ở mục API Keys, tạo một khóa chỉ có quyền Sending.",
+    "source": "46a1d27b"
+  },
+  "integ.steps.resend.4": {
+    "text": "Dán khóa và địa chỉ người gửi vào đây, lưu lại, rồi bấm Kiểm tra kết nối.",
+    "source": "6f4d3132"
+  },
+  "integ.steps.square.1": {
+    "text": "Trong Square Developer Dashboard, tạo một ứng dụng trên tài khoản Square của doanh nghiệp.",
+    "source": "72892ef4"
+  },
+  "integ.steps.square.2": {
+    "text": "Mở Credentials, Production, và sao chép mã truy cập cá nhân (mã này đọc được đơn hàng và các địa điểm của bạn).",
+    "source": "56c8b42b"
+  },
+  "integ.steps.square.3": {
+    "text": "Dán vào đây, lưu lại, rồi bấm Kiểm tra kết nối: danh sách địa điểm Square của bạn sẽ hiện ra.",
+    "source": "3425124a"
+  },
+  "integ.steps.square.4": {
+    "text": "Ở màn hình Bán hàng, thẻ Điểm bán hàng, chọn địa điểm Square cho từng địa điểm.",
+    "source": "e1e1a793"
+  },
+  "integ.steps.googleMaps.1": {
+    "text": "Trong Google Cloud console, mở dự án Business OS và mục APIs and services của dự án.",
+    "source": "732fcd89"
+  },
+  "integ.steps.googleMaps.2": {
+    "text": "Tạo một khóa API. Ở Application restrictions chọn Websites và thêm địa chỉ của ứng dụng này; ở API restrictions chọn Maps JavaScript API, Places API (New) và Geocoding API.",
+    "source": "5ba7cb16"
+  },
+  "integ.steps.googleMaps.3": {
+    "text": "Ở mục Quotas, giới hạn mỗi API khoảng 300 yêu cầu một ngày để bản đồ luôn miễn phí.",
+    "source": "6e3dbccb"
+  },
+  "integ.steps.googleMaps.4": {
+    "text": "Dán khóa vào đây và lưu, rồi mở Địa điểm để xem bản đồ.",
+    "source": "1ff2d1c6"
+  },
+  "integ.steps.squareSandbox.1": {
+    "text": "Dùng để thử với dữ liệu thử nghiệm. Trong Square Developer Dashboard, mở Credentials, Sandbox của ứng dụng.",
+    "source": "6e98aa46"
+  },
+  "integ.steps.squareSandbox.2": {
+    "text": "Sao chép mã truy cập sandbox, dán vào đây, lưu lại, rồi bấm Kiểm tra kết nối.",
+    "source": "9400e628"
+  },
+  "integ.steps.squareSandbox.3": {
+    "text": "Mã này chỉ được dùng khi thẻ Square chính thức chưa kết nối.",
+    "source": "3e425db8"
+  },
+  "integ.steps.simplefin.1": {
+    "text": "Đăng ký tại beta-bridge.simplefin.org (khoảng $15 một năm) và kết nối ngân hàng của bạn ở đó.",
+    "source": "00a2cbf2"
+  },
+  "integ.steps.simplefin.2": {
+    "text": "Ở mục Apps, tạo một mã thiết lập mới và sao chép. Mã chỉ dùng được một lần.",
+    "source": "d5b90889"
+  },
+  "integ.steps.simplefin.3": {
+    "text": "Dán vào đây và lưu. Business OS đổi ngay mã này lấy một địa chỉ truy cập riêng và chỉ giữ địa chỉ đó.",
+    "source": "6dcaf730"
+  },
+  "integ.steps.simplefin.4": {
+    "text": "Kết nối ngân hàng chờ 24 giờ trước lần đọc đầu tiên. Sau đó, ở màn hình Ngân hàng, thẻ Nguồn dữ liệu ngân hàng, liên kết từng tài khoản.",
+    "source": "9fe296c3"
+  },
+  "integ.steps.plaid.1": {
+    "text": "Đăng ký tại dashboard.plaid.com. Gói Trial miễn phí dùng được tối đa 10 ngân hàng; yêu cầu Plaid mở Production đầy đủ sẽ bắt đầu tính phí, nên để việc đó cho chủ sở hữu.",
+    "source": "b7a2051f"
+  },
+  "integ.steps.plaid.2": {
+    "text": "Ở Developers, Keys, sao chép client id và Production secret.",
+    "source": "8e210445"
+  },
+  "integ.steps.plaid.3": {
+    "text": "Dán vào đây theo dạng client_id:secret và lưu. Khóa bắt đầu có hiệu lực sau 24 giờ.",
+    "source": "c5bd7aad"
+  },
+  "integ.steps.plaid.4": {
+    "text": "Sau đó kết nối từng ngân hàng bên dưới, và ở màn hình Ngân hàng, thẻ Nguồn dữ liệu ngân hàng, liên kết từng tài khoản.",
+    "source": "472a3843"
+  },
+  "integ.steps.plaidSandbox.1": {
+    "text": "Dùng để thử với ngân hàng thử nghiệm của Plaid. Trong Plaid dashboard, Developers, Keys, sao chép client id và Sandbox secret.",
+    "source": "a92f7959"
+  },
+  "integ.steps.plaidSandbox.2": {
+    "text": "Dán vào đây theo dạng client_id:secret, lưu lại, rồi bấm Kiểm tra kết nối.",
+    "source": "d23f7ea6"
+  },
+  "integ.steps.plaidSandbox.3": {
+    "text": "Kết nối một ngân hàng thử nghiệm bên dưới (user_good, pass_good). Chỉ được dùng khi thẻ Plaid chính thức chưa kết nối.",
+    "source": "eca1b410"
+  },
+  "integ.steps.anthropic.1": {
+    "text": "Dành cho Hỏi Business OS. Đăng nhập console.anthropic.com bằng tài khoản của doanh nghiệp và thêm phương thức thanh toán ở đó.",
+    "source": "29f6a120"
+  },
+  "integ.steps.anthropic.2": {
+    "text": "Ở mục API Keys, tạo một khóa riêng cho Business OS.",
+    "source": "0545c092"
+  },
+  "integ.steps.anthropic.3": {
+    "text": "Dán vào đây, lưu lại, rồi bấm Kiểm tra kết nối. Câu hỏi được gửi tới Anthropic sau khi đã thay thế tên và thông tin liên hệ.",
+    "source": "4ea6b149"
+  },
+  "integ.steps.anthropic.4": {
+    "text": "Sau đó đặt hạn mức chi tiêu hằng tháng trong thẻ Hỏi Business OS bên dưới: tính năng Hỏi sẽ tạm dừng cho đến khi bạn đặt.",
+    "source": "19f17b50"
+  },
+  "integ.notConnected": {
+    "text": "Chưa kết nối",
+    "source": "28a1effd"
+  },
+  "integ.keyEnding": {
+    "text": " · khóa kết thúc bằng {last4}",
+    "source": "db8f8620"
+  },
+  "integ.startsIn": {
+    "text": "Đã kết nối{key} · bắt đầu sau khoảng {hours} giờ (bạn có thể hủy bằng cách ngắt kết nối)",
+    "source": "b9558c68"
+  },
+  "integ.working": {
+    "text": "Đã kết nối{key} · đang hoạt động",
+    "source": "7d6bacc9"
+  },
+  "integ.problem": {
+    "text": "Đã kết nối{key} · có vấn đề: {detail}",
+    "source": "a0399d04"
+  },
+  "integ.lastTestFailed": {
+    "text": "lần kiểm tra gần nhất bị lỗi",
+    "source": "897c8b9d"
+  },
+  "integ.notTested": {
+    "text": "Đã kết nối{key} · chưa kiểm tra",
+    "source": "90ec20c6"
+  },
+  "integ.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "integ.title": {
+    "text": "Kết nối",
+    "source": "e7fbaffa"
+  },
+  "integ.help": {
+    "text": "Khóa chỉ nhập một lần và không bao giờ hiện lại. Mọi thay đổi đều được email cho chủ sở hữu.",
+    "source": "1511e2b9"
+  },
+  "integ.ownerAlerts": {
+    "text": "Cảnh báo cho chủ sở hữu",
+    "source": "601e5d6b"
+  },
+  "integ.alertEmail": {
+    "text": "Email nhận cảnh báo của chủ sở hữu",
+    "source": "9af81cda"
+  },
+  "integ.saveAddress": {
+    "text": "Lưu địa chỉ",
+    "source": "2ef37788"
+  },
+  "integ.sentTo": {
+    "text": "Gửi tới {address}",
+    "source": "e8f3cbb2"
+  },
+  "integ.noAddress": {
+    "text": "Chủ sở hữu chưa đặt địa chỉ nhận cảnh báo.",
+    "source": "b3bdabf3"
+  },
+  "integ.alertHelp": {
+    "text": "Thay đổi cài đặt, quản trị viên mới và kết nối mới đều được email tới đây ngay.",
+    "source": "2c5f6c9e"
+  },
+  "integ.off": {
+    "text": "Tắt",
+    "source": "0dc6b4aa"
+  },
+  "integ.badge.problem": {
+    "text": "Có vấn đề",
+    "source": "448c5c7c"
+  },
+  "integ.on": {
+    "text": "Bật",
+    "source": "60e47df0"
+  },
+  "integ.sendsAs": {
+    "text": "Gửi với tên {sender}",
+    "source": "4f7dd143"
+  },
+  "integ.emailQueue": {
+    "text": "{queued} đang chờ gửi · {failed} không gửi được",
+    "source": "ee23d1fd"
+  },
+  "integ.key": {
+    "text": "Khóa",
+    "source": "cd1ac90c"
+  },
+  "integ.sender": {
+    "text": "Người gửi",
+    "source": "e573f884"
+  },
+  "integ.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "integ.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "integ.working2": {
+    "text": "Đang xử lý…",
+    "source": "c08b976a"
+  },
+  "integ.test": {
+    "text": "Kiểm tra kết nối",
+    "source": "e0f3b6b7"
+  },
+  "integ.replace": {
+    "text": "Thay khóa",
+    "source": "a606b990"
+  },
+  "integ.disconnect": {
+    "text": "Ngắt kết nối",
+    "source": "da84790b"
   }
 }

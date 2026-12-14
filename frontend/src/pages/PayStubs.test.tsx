@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { PayStubView } from "../bindings/organization/organization";
 import { PayStubList, printStub, stubLines } from "./PayStubs";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 const stub = (over: Partial<PayStubView> = {}): PayStubView => ({
   import_id: 1n,
@@ -54,4 +55,15 @@ test("printing does nothing when the browser blocks the window", () => {
   const open = vi.spyOn(window, "open").mockReturnValue(null);
   expect(() => printStub(stub(), "Ann")).not.toThrow();
   open.mockRestore();
+});
+
+test("in Vietnamese, a stub's lines read in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    render(<PayStubList stubs={[stub()]} name="Ann" empty="none" />);
+    expect(screen.getAllByText("Lương gộp").length).toBeGreaterThan(0);
+  } finally {
+    setLanguage("en");
+  }
 });
