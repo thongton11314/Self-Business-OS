@@ -299,7 +299,7 @@ fn the_request_carries_no_key_and_no_personal_details() {
     let v: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(v["model"], DEFAULT_MODEL);
     assert_eq!(v["tool_choice"]["type"], "auto");
-    assert_eq!(v["tools"].as_array().unwrap().len(), 7);
+    assert_eq!(v["tools"].as_array().unwrap().len(), 12);
     assert!(v["messages"][0]["content"]
         .as_str()
         .unwrap()
@@ -494,6 +494,54 @@ fn an_invoice_draft_finds_the_client_by_name() {
 }
 
 #[test]
+fn everyday_reads_answer_with_the_callers_access_and_a_link() {
+    let s = sample();
+    let mut r = Redactor::default();
+    let company = json!({"company_id": s.company_a});
+    for (tool, input, path) in [
+        ("my_tasks", json!({}), "/tasks"),
+        (
+            "bills_and_invoices_due",
+            company.clone(),
+            "/bills?tab=bills",
+        ),
+        ("bank_inbox", company.clone(), "/bank?tab=inbox"),
+        (
+            "budget_vs_actual",
+            json!({"company_id": s.company_a, "place_id": null, "from_period": 202601, "to_period": 202612}),
+            "/plans?tab=actual",
+        ),
+        (
+            "cash_forecast",
+            json!({"company_id": s.company_a}),
+            "/plans?tab=forecast",
+        ),
+    ] {
+        let o = run_tool(&s.conn, &at(OWNER), &mut r, tool, &input);
+        assert!(!o.is_error, "{tool}: {}", o.content);
+        assert_eq!(o.link.unwrap().path, path, "{tool}");
+        let _: Value = serde_json::from_str(&o.content).unwrap();
+    }
+    // Staff read neither the books nor the bank: the same refusals as the screens.
+    for (tool, input) in [
+        ("bills_and_invoices_due", company.clone()),
+        ("bank_inbox", company.clone()),
+    ] {
+        let o = run_tool(&s.conn, &at(STAFF), &mut r, tool, &input);
+        assert!(
+            o.is_error && o.content.contains("not allowed"),
+            "{tool}: {}",
+            o.content
+        );
+    }
+    // Everyone has a task inbox.
+    assert!(!run_tool(&s.conn, &at(STAFF), &mut r, "my_tasks", &json!({})).is_error);
+    // Without a company id the model is told where to find one.
+    let o = run_tool(&s.conn, &at(OWNER), &mut r, "bank_inbox", &json!({}));
+    assert!(o.is_error && o.content.contains("list_places"));
+}
+
+#[test]
 fn no_tool_approves_posts_pays_or_sends() {
     let names: Vec<String> = tools()
         .as_array()
@@ -508,6 +556,11 @@ fn no_tool_approves_posts_pays_or_sends() {
             "financial_statement",
             "home_summary",
             "job_sites",
+            "my_tasks",
+            "bills_and_invoices_due",
+            "bank_inbox",
+            "budget_vs_actual",
+            "cash_forecast",
             "draft_scenario",
             "draft_journal",
             "draft_invoice"
