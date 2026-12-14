@@ -48,6 +48,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0042](0042-owners-only-by-handover-with-confirmed-email.md) | Owners only by handover; emails confirmed by a one-time link, required on both sides of a handover and for owner alerts (#369) | 2026-12-14 | Accepted |
 | [0043](0043-staff-sign-in-stays-internet-identity.md) | Staff sign in with Internet Identity; invites by text and moving a lost sign-in | 2026-12-14 | Accepted |
 | [0044](0044-streamlined-menus-approvals-ask-profile-timeline.md) | Grouped menus, approving from Tasks, Ask side panel, My profile with picture, month in review, recent and pinned, team time timeline (#364); mockups 43 to 49 | 2026-12-14 | Accepted |
+| [0045](0045-identity-link-beside-internet-identity.md) | Keep a provider-neutral identity link beside each Internet Identity sign-in | 2026-12-14 | Accepted |
 
 ## Adding or changing a decision
 
