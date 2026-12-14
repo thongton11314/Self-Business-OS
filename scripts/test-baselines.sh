@@ -21,10 +21,18 @@ copy_dids() { # <git-ref> <dest>
 # Any run that isn't on main compares with main: the pull_request quick run and
 # the full run the `ready` label starts (workflow_dispatch on the PR's branch).
 # Staging deploys refuse a break too, so it must fail here first (#346).
+# The baseline is where the branch left main (the merge base), so a PR that is
+# only behind main doesn't fail when main adds a field to a returned record
+# (#354); main's tip is used if no merge base is found.
 if [[ "${GITHUB_EVENT_NAME:-}" == pull_request || "${GITHUB_REF_NAME:-main}" != main ]]; then
-  git fetch --quiet --depth=1 origin main
-  copy_dids FETCH_HEAD "$OUT/candid/main"
-  echo "Candid baseline: main"
+  git fetch --quiet --depth=200 origin main
+  main_tip="$(git rev-parse FETCH_HEAD)"
+  if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+    git fetch --quiet --deepen=200 origin "$(git rev-parse HEAD)" 2>/dev/null || true
+  fi
+  base="$(git merge-base HEAD "$main_tip" 2>/dev/null || true)"
+  copy_dids "${base:-$main_tip}" "$OUT/candid/main"
+  echo "Candid baseline: main at ${base:-$main_tip (tip; no merge base found)}"
 fi
 
 # Latest published release with a version tag (vX.Y.Z) and Wasm assets; other releases are ignored.
