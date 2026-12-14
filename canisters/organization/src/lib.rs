@@ -16,6 +16,7 @@ mod bench;
 pub mod bills_api;
 pub mod books_api;
 pub mod budgets_api;
+pub mod bulk_invites_api;
 pub mod cash_api;
 pub mod claims_api;
 pub mod customers_api;
@@ -60,6 +61,7 @@ use bos_core::ledger::{self, AccountInput, JournalInput};
 use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 use bos_core::period;
 use budgets_api::*;
+use bulk_invites_api::*;
 use claims_api::*;
 use dashboards_api::*;
 use digest_api::*;
@@ -2743,6 +2745,35 @@ async fn approve_invite(invite_id: u64, app_origin: String) -> ApiResult<InviteI
     let random = random_code("approve_invite").await?;
     let out = guard::update("approve_invite", None, |c, ctx| {
         bos_core::invitations::approve(c, ctx, invite, random, &app_origin).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Checks every row of a spreadsheet of invites without sending or keeping
+/// anything: each row says it is ready or what is wrong. At most 200 rows.
+#[ic_cdk::update]
+fn check_bulk_invites(
+    rows: Vec<BulkInviteRow>,
+    app_origin: String,
+) -> ApiResult<Vec<BulkInviteResult>> {
+    guard::update("check_bulk_invites", None, |c, ctx| {
+        let rows: Vec<_> = rows.into_iter().map(Into::into).collect();
+        bos_core::bulk_invites::check(c, ctx, &rows, &app_origin)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Sends an ordinary invite for every row that passes, with the same rules as
+/// one sent by hand; the other rows say why not. Admin and Owner can't be bulk
+/// invited. The owner is emailed a summary.
+#[ic_cdk::update]
+async fn send_bulk_invites(req: BulkInviteRequest) -> ApiResult<Vec<BulkInviteResult>> {
+    let seed = random_code("send_bulk_invites").await?;
+    let out = guard::update("send_bulk_invites", None, |c, ctx| {
+        let rows: Vec<_> = req.rows.into_iter().map(Into::into).collect();
+        bos_core::bulk_invites::send(c, ctx, &rows, req.needs_approval, &req.app_origin, seed)
+            .map(|v| v.into_iter().map(Into::into).collect())
     });
     mailer::kick();
     out

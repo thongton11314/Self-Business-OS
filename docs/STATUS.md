@@ -121,6 +121,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-14 | Check register (Bank, Checks; board 30): record a paper check against a bill or an account and place, which posts the payment at once; the bank line that clears it matches without posting again; voiding reverses it and reopens the bill; checks outstanding over 180 days show as stale. Migration 66 | #302; [money-in-notes.md](design/money-in-notes.md#check-register-302) |
 | 2026-12-14 | Repeating bills (Bills; board 29): rent and other bills set to repeat every week, month, quarter or year are entered by the hourly timer and sent for approval, never posted on their own; the setter gets a task; pause, resume (no backfill) and stop; short months use the last day and closed months the first open day. Migration 67 | #299; [bills-notes.md](design/bills-notes.md#repeating-bills-299) |
 
+| 2026-12-14 | Invite people from a spreadsheet (Admin, Invitations, From a spreadsheet; board 37): upload a CSV or Excel file of up to 200 rows, every row is checked first (nothing kept), then Send makes an ordinary invite per ready row with the usual rules and optional approval; Admin and Owner can't be bulk invited; the owner gets a summary | #325 |
 ## In progress
 
 | What | Issue | Notes |
