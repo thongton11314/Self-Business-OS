@@ -465,10 +465,10 @@
   "invite.another": "Invite someone else",
   "invite.approve": "Approve",
   "invite.revoke": "Revoke",
-  "integ.steps.resend.1": "Create a free account at resend.com.",
-  "integ.steps.resend.2": "Add your domain under Domains and add the DNS records it shows. Wait until it says Verified.",
-  "integ.steps.resend.3": "Under API Keys, create a key with Sending access only.",
-  "integ.steps.resend.4": "Paste the key and your sender address here, save, then press Test connection.",
+  "integ.steps.resend.1": "Create a free account at resend.com with the email you want owner alerts and your confirmation link at.",
+  "integ.steps.resend.2": "Under API Keys, create a key with Sending access only.",
+  "integ.steps.resend.3": "Paste the key here. Keep the sender below: Resend's free test sender needs no domain.",
+  "integ.steps.resend.4": "Save, then press Test connection.",
   "integ.steps.square.1": "In the Square Developer Dashboard, create an app on your business's Square account.",
   "integ.steps.square.2": "Open Credentials, Production, and copy the personal access token (it can read orders and your locations).",
   "integ.steps.square.3": "Paste it here, save, then press Test connection: it lists your Square locations.",
@@ -2772,5 +2772,12 @@
   "move.done": "Your access and your record now belong to this sign-in. The old one no longer works.",
   "move.waiting": "Admin access starts 24 hours from now, as for any new Admin.",
   "move.setUpAgain": "If you used an authenticator app or a confirmed email, set them up again on Me.",
-  "move.continue": "Continue"
+  "move.continue": "Continue",
+  "integ.testSender": "Sending from Resend's test sender: emails reach only the address your Resend account was made with. To email staff and clients, use your company domain.",
+  "integ.domain.title": "Use your company domain",
+  "integ.domain.1": "In Resend, open Domains and add your domain (for example yourbusiness.com).",
+  "integ.domain.2": "Copy the DNS records Resend shows into your domain's settings where you bought it.",
+  "integ.domain.3": "Wait until Resend says Verified (usually minutes, up to a day).",
+  "integ.domain.4": "Create a new key with Sending access, then press Replace key here.",
+  "integ.domain.5": "Paste it and change the sender to your address, such as Business OS <hello@yourbusiness.com>, then press Test connection."
 }

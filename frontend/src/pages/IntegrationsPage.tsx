@@ -190,9 +190,33 @@ function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOw
   );
 }
 
+/** Resend's free test sender: no domain needed, reaches only the account's own address. */
+export const TEST_SENDER = "Business OS <onboarding@resend.dev>";
+
+/** True while email goes out from Resend's test sender. */
+export function usesTestSender(sender?: string): boolean {
+  return !!sender && /@resend\.dev>?\s*$/i.test(sender.trim());
+}
+
+/** The steps to send from the business's own domain (0047). */
+function CompanyDomain() {
+  const { t } = useT();
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="cursor-pointer font-medium text-teal-700 dark:text-teal-400">{t("integ.domain.title")}</summary>
+      <ol className="mt-2 list-decimal space-y-1 pl-5 text-slate-600 dark:text-slate-400">
+        {(["integ.domain.1", "integ.domain.2", "integ.domain.3", "integ.domain.4", "integ.domain.5"] as const).map((k) => (
+          <li key={k}>{t(k)}</li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: IntegrationsView; actions: Actions }) {
   const [secret, setSecret] = useState("");
-  const [sender, setSender] = useState(card.sender ?? "");
+  // Email starts with Resend's free test sender; a company domain comes later (0047).
+  const [sender, setSender] = useState(card.sender ?? (card.service === "resend" ? TEST_SENDER : ""));
   const [editing, setEditing] = useState(!card.connected);
   const { t } = useT();
   const { run, busy, error } = useAction();
@@ -225,6 +249,8 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
         {statusText(card)}
       </p>
       {card.connected && card.sender && <p className="text-sm text-slate-500">{t("integ.sendsAs", { sender: card.sender })}</p>}
+      {card.service === "resend" && card.connected && usesTestSender(card.sender) && <p className="text-sm text-amber-800 dark:text-amber-300">{t("integ.testSender")}</p>}
+      {card.service === "resend" && card.connected && !editing && <CompanyDomain />}
       {card.service === "resend" && card.connected && (view.emails_queued > 0n || view.emails_failed > 0n) && (
         <p className="text-sm text-slate-500">{t("integ.emailQueue", { queued: view.emails_queued.toString(), failed: view.emails_failed.toString() })}</p>
       )}
@@ -249,6 +275,7 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-1.5 font-mono dark:border-slate-700 dark:bg-slate-900"
             />
           </label>
+          {card.service === "resend" && <CompanyDomain />}
           {card.needs_sender && (
             <label className="block text-sm">
               {t("integ.sender")}
