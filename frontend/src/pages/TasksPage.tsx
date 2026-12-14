@@ -18,6 +18,7 @@ const KIND: Record<TaskKindKey, { label: MessageKey; to?: string }> = {
   [TaskKindKey.Timesheet]: { label: "tasks.kind.timesheet", to: "/time" },
   [TaskKindKey.Bill]: { label: "tasks.kind.bill", to: "/bills" },
   [TaskKindKey.InvoiceCredit]: { label: "tasks.kind.invoiceCredit", to: "/bills" },
+  [TaskKindKey.Budget]: { label: "tasks.kind.budget", to: "/plans" },
   [TaskKindKey.Reminder]: { label: "tasks.kind.reminder" },
   [TaskKindKey.Mention]: { label: "tasks.kind.mention" },
 };

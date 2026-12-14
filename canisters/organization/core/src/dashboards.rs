@@ -1147,6 +1147,7 @@ fn approvals_waiting(conn: &Connection, ctx: &Ctx, s: &Scope) -> CoreResult<(Str
                 tasks::Kind::Timesheet => "Timesheets",
                 tasks::Kind::Bill => "Bills",
                 tasks::Kind::InvoiceCredit => "Invoice credits",
+                tasks::Kind::Budget => "Budgets",
                 tasks::Kind::Reminder | tasks::Kind::Mention => "Other",
             };
             Row {

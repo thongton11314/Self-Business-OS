@@ -15,6 +15,7 @@ pub mod assistant_api;
 mod bench;
 pub mod bills_api;
 pub mod books_api;
+pub mod budgets_api;
 pub mod cash_api;
 pub mod claims_api;
 pub mod customers_api;
@@ -58,6 +59,7 @@ use bos_core::access::{self, GrantInput};
 use bos_core::ledger::{self, AccountInput, JournalInput};
 use bos_core::org::{self, EntityInput, NodeUpdate, UnitInput};
 use bos_core::period;
+use budgets_api::*;
 use claims_api::*;
 use dashboards_api::*;
 use digest_api::*;
@@ -4000,6 +4002,104 @@ fn set_hr_task(task_id: u64, done: bool) -> ApiResult<()> {
 fn my_onboarding() -> ApiResult<Option<hiring_api::MyOnboardingView>> {
     guard::query("my_onboarding", |c, ctx| {
         Ok(bos_core::hiring::my_onboarding(c, ctx)?.map(Into::into))
+    })
+}
+
+// ---- budgets by month (#311) ----
+
+/// Every version of an office or location's budget for a fiscal year.
+#[ic_cdk::query]
+fn budget_versions(unit_id: u64, year: u32) -> ApiResult<BudgetVersionsView> {
+    let unit = id(unit_id)?;
+    guard::query("budget_versions", |c, ctx| {
+        bos_core::budgets::versions(c, ctx, unit, year).map(Into::into)
+    })
+}
+
+/// One version with its lines and last year's actuals.
+#[ic_cdk::query]
+fn budget(budget_id: u64) -> ApiResult<BudgetView> {
+    let b = id(budget_id)?;
+    guard::query("budget", |c, ctx| {
+        bos_core::budgets::get(c, ctx, b).map(Into::into)
+    })
+}
+
+/// Opens the draft for a unit and year (the next version, copied from the newest).
+#[ic_cdk::update]
+fn start_budget(unit_id: u64, year: u32) -> ApiResult<u64> {
+    let unit = id(unit_id)?;
+    guard::update("start_budget", Some(unit), |c, ctx| {
+        bos_core::budgets::start(c, ctx, unit, year).map(|i| i as u64)
+    })
+}
+
+/// Saves amounts in a draft; a zero clears the cell.
+#[ic_cdk::update]
+fn save_budget_lines(budget_id: u64, cells: Vec<BudgetCellInput>) -> ApiResult<()> {
+    let b = id(budget_id)?;
+    let cells = cells
+        .into_iter()
+        .map(|c| {
+            Ok(bos_core::budgets::Cell {
+                account_id: id(c.account_id)?,
+                period: c.period,
+                amount_cents: c.amount_cents,
+            })
+        })
+        .collect::<Result<Vec<_>, ApiError>>()?;
+    guard::update("save_budget_lines", None, |c, ctx| {
+        bos_core::budgets::save(c, ctx, b, &cells)
+    })
+}
+
+/// Fills a draft from last year's actuals, changed by a percentage.
+#[ic_cdk::update]
+fn fill_budget_from_last_year(budget_id: u64, percent: i32) -> ApiResult<()> {
+    let b = id(budget_id)?;
+    guard::update("fill_budget_from_last_year", None, |c, ctx| {
+        bos_core::budgets::fill_from_last_year(c, ctx, b, percent)
+    })
+}
+
+/// Sends a draft to the owner for approval.
+#[ic_cdk::update]
+fn submit_budget(budget_id: u64) -> ApiResult<()> {
+    let b = id(budget_id)?;
+    guard::update("submit_budget", None, |c, ctx| {
+        bos_core::budgets::submit(c, ctx, b)
+    })
+}
+
+/// Approves a waiting version, or sends it back with a note.
+#[ic_cdk::update]
+fn decide_budget(budget_id: u64, approve: bool, note: String) -> ApiResult<()> {
+    let b = id(budget_id)?;
+    guard::update("decide_budget", None, |c, ctx| {
+        bos_core::budgets::decide(c, ctx, b, approve, &note)
+    })
+}
+
+/// Budgets waiting for the caller's approval.
+#[ic_cdk::query]
+fn waiting_budgets() -> ApiResult<Vec<WaitingBudgetView>> {
+    guard::query("waiting_budgets", |c, ctx| {
+        Ok(bos_core::budgets::waiting(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// A company's budget: each office and location's approved version by month.
+#[ic_cdk::query]
+fn company_budget(company_id: u64, year: u32) -> ApiResult<Vec<BudgetUnitTotalsView>> {
+    let co = id(company_id)?;
+    guard::query("company_budget", |c, ctx| {
+        Ok(bos_core::budgets::company(c, ctx, co, year)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     })
 }
 
