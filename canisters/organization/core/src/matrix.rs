@@ -424,6 +424,7 @@ fn every_guarded_operation_denies_an_outsider() {
                         grant_valid_to_ns: None,
                         needs_approval: false,
                         app_origin: "https://a.icp0.io".into(),
+                        language: Default::default(),
                     },
                     [0; 32],
                 )

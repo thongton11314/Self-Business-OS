@@ -5,6 +5,7 @@ import { organizationCanisterId } from "../config";
 import { watchMaintenance } from "../shell/maintenance";
 import { E2E } from "../auth/e2e";
 import { announceCodeNeed, codeNeed } from "../security/codeEvents";
+import { getLang, translate, type MessageKey } from "../i18n";
 
 export type Api = Pick<
   Organization,
@@ -398,17 +399,43 @@ export async function publicApi(): Promise<PublicApi> {
 
 type Res<T> = { __kind__: "Ok"; Ok: T } | { __kind__: "Err"; Err: ApiError };
 
-/** Readable text for an API error. */
+/**
+ * Canister messages with a catalog key (#274). The canister's English text is
+ * the key's source; a message not listed here shows as the canister wrote it.
+ */
+const ERROR_KEYS: Record<string, MessageKey> = {
+  "needs a signed-in user": "error.msg.signedIn",
+  "you are not in the team directory yet; ask HR to add you": "error.msg.notInDirectory",
+  "pick a company": "error.msg.pickCompany",
+  "attach a receipt you uploaded": "error.msg.attachReceipt",
+  "you are not clocked in": "error.msg.notClockedIn",
+  "the note is too long": "error.msg.noteTooLong",
+  "the memo is too long": "error.msg.memoTooLong",
+  "that email doesn't look right": "error.msg.badEmail",
+  "pick an office or location": "error.msg.pickPlace",
+  "sign in to accept the invite": "error.msg.signInInvite",
+  "you can't accept an invite you sent yourself": "error.msg.ownInvite",
+  "no change is waiting": "error.msg.noChangeWaiting",
+};
+
+/** A canister message in the person's language, when it has a key. */
+export function errorMessage(m: string): string {
+  const key = ERROR_KEYS[m];
+  return key ? translate(getLang(), key) : m;
+}
+
+/** Readable text for an API error, in the person's language where known. */
 export function errorText(e: ApiError): string {
+  const lang = getLang();
   switch (e.__kind__) {
     case "Denied":
-      return `Not allowed: ${e.Denied}`;
+      return translate(lang, "error.denied", { detail: errorMessage(e.Denied) });
     case "NotFound":
-      return `Not found: ${e.NotFound}`;
+      return translate(lang, "error.notFound", { detail: errorMessage(e.NotFound) });
     case "Invalid":
-      return e.Invalid;
+      return errorMessage(e.Invalid);
     default:
-      return "Something went wrong. Please try again.";
+      return translate(lang, "error.generic");
   }
 }
 

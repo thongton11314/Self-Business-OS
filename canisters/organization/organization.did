@@ -2017,6 +2017,8 @@ type NewInvite = record {
   role : RoleKey;
   // Email the link here; leave empty to show a QR code only.
   email : opt text;
+  // The invitation email's language (#274); English when left out.
+  language : opt LanguageKey;
   // End of the access (required for the CPA role).
   grant_valid_to_ns : opt nat64;
   // Wait for someone else with the right to grant this to approve it first.

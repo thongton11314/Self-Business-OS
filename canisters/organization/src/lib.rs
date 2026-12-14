@@ -2887,6 +2887,10 @@ async fn create_invite(req: NewInvite) -> ApiResult<InviteIssued> {
                 grant_valid_to_ns: req.grant_valid_to_ns,
                 needs_approval: req.needs_approval,
                 app_origin: req.app_origin,
+                language: match req.language {
+                    Some(LanguageKey::Vietnamese) => bos_core::mail_text::Lang::Vi,
+                    _ => bos_core::mail_text::Lang::En,
+                },
             },
             random,
         )

@@ -192,6 +192,8 @@ fn run(
                 grant_valid_to_ns: ends,
                 needs_approval,
                 app_origin: app_origin.to_string(),
+                // Spreadsheet rows have no language column yet (#274): English.
+                language: crate::mail_text::Lang::En,
             })
         })();
         match resolved {

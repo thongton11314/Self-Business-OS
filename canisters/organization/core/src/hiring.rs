@@ -430,6 +430,7 @@ pub fn approve(
         grant_valid_to_ns: None,
         needs_approval: false,
         app_origin: app_origin.into(),
+        language: Default::default(),
     };
     let requester = Ctx {
         actor: h.requested_by.clone(),

@@ -8,7 +8,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { derivationOrigin } from "../config";
-import { InviteEmail, InviteStatus, NodeKindKey, RoleKey, type InviteIssued, type InviteView, type NewInvite, type NodeView } from "../bindings/organization/organization";
+import { InviteEmail, InviteStatus, LanguageKey, NodeKindKey, RoleKey, type InviteIssued, type InviteView, type NewInvite, type NodeView } from "../bindings/organization/organization";
 import { assignableRoles, modeFor, roleLabel } from "../nav/roles-label";
 import { useMe, useNodes } from "../shell/data";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
@@ -218,6 +218,7 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
   const [email, setEmail] = useState("");
   const [endDate, setEndDate] = useState("");
   const [approval, setApproval] = useState(false);
+  const [language, setLanguage] = useState<LanguageKey>(LanguageKey.English);
   const { run, busy, error } = useAction();
   const needsEnd = role === RoleKey.Cpa;
   const { t } = useT();
@@ -233,6 +234,7 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
         grant_valid_to_ns: endDate ? BigInt(new Date(`${endDate}T23:59:59`).getTime()) * 1_000_000n : undefined,
         needs_approval: approval,
         app_origin: appOrigin(),
+        language,
       });
       onIssued(issued);
     });
@@ -269,6 +271,19 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
           className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900"
         />
       </label>
+      {email.trim() && (
+        <label className="block text-sm">
+          {t("invite.emailLanguage")}
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as LanguageKey)}
+            className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+          >
+            <option value={LanguageKey.English}>{t("invite.lang.en")}</option>
+            <option value={LanguageKey.Vietnamese}>{t("invite.lang.vi")}</option>
+          </select>
+        </label>
+      )}
       <label className="block text-sm">
         {t("invite.ends")}
         {needsEnd ? t("invite.cpaRequired") : t("invite.optional")}

@@ -9795,6 +9795,78 @@
     "text": "Một lần duyệt ghi sổ cả hai bút toán. Người duyệt cần quyền duyệt bút toán ở cả hai công ty, và hạn mức của mỗi công ty phải đủ cho phần của mình. Đảo một bút toán sẽ đảo cả hai. Tháng đã khóa sổ ở bất kỳ công ty nào sẽ chặn ngày đó.",
     "source": "6a84d798"
   },
+  "invite.emailLanguage": {
+    "text": "Ngôn ngữ email",
+    "source": "45699d7b"
+  },
+  "invite.lang.en": {
+    "text": "Tiếng Anh",
+    "source": "1b9ae0bb"
+  },
+  "invite.lang.vi": {
+    "text": "Tiếng Việt",
+    "source": "1a8c6dba"
+  },
+  "error.denied": {
+    "text": "Không được phép: {detail}",
+    "source": "ce3c2c6f"
+  },
+  "error.notFound": {
+    "text": "Không tìm thấy: {detail}",
+    "source": "900a8117"
+  },
+  "error.generic": {
+    "text": "Đã có lỗi. Vui lòng thử lại.",
+    "source": "c951164f"
+  },
+  "error.msg.signedIn": {
+    "text": "cần đăng nhập",
+    "source": "abc6b50c"
+  },
+  "error.msg.notInDirectory": {
+    "text": "bạn chưa có trong danh bạ nhân viên; hãy nhờ bộ phận nhân sự thêm bạn",
+    "source": "33151692"
+  },
+  "error.msg.pickCompany": {
+    "text": "hãy chọn một công ty",
+    "source": "f3e74308"
+  },
+  "error.msg.attachReceipt": {
+    "text": "hãy đính kèm biên lai bạn đã tải lên",
+    "source": "2e0224a0"
+  },
+  "error.msg.notClockedIn": {
+    "text": "bạn chưa vào ca",
+    "source": "1291046b"
+  },
+  "error.msg.noteTooLong": {
+    "text": "ghi chú quá dài",
+    "source": "efb60f48"
+  },
+  "error.msg.memoTooLong": {
+    "text": "diễn giải quá dài",
+    "source": "0981bc4e"
+  },
+  "error.msg.badEmail": {
+    "text": "email này có vẻ không đúng",
+    "source": "67fcf38f"
+  },
+  "error.msg.pickPlace": {
+    "text": "hãy chọn văn phòng hoặc địa điểm",
+    "source": "86f695b5"
+  },
+  "error.msg.signInInvite": {
+    "text": "hãy đăng nhập để chấp nhận lời mời",
+    "source": "b2794edc"
+  },
+  "error.msg.ownInvite": {
+    "text": "bạn không thể chấp nhận lời mời do chính bạn gửi",
+    "source": "5d279063"
+  },
+  "error.msg.noChangeWaiting": {
+    "text": "không có thay đổi nào đang chờ",
+    "source": "13c2a6cd"
+  },
   "topup.title": {
     "text": "Tự động nạp cycles",
     "source": "e21cc0bb"

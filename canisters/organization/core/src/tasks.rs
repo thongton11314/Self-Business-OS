@@ -528,19 +528,25 @@ pub fn nudge(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
         if fresh.is_empty() {
             continue;
         }
-        let subject = if fresh.len() == 1 {
-            "1 approval has waited 2 business days".to_string()
-        } else {
-            format!("{} approvals have waited 2 business days", fresh.len())
-        };
-        let mut text = String::from("These are waiting for you in Business OS:\n\n");
+        // In the person's language (#274); task titles stay as written.
+        let lang = crate::mail_text::lang_of(conn, &principal);
+        let subject = crate::mail_text::tn(lang, "reminder.subject", fresh.len());
+        let mut text = crate::mail_text::t(lang, "reminder.intro", &[]);
+        text.push_str("\n\n");
         for t in fresh.iter().take(10) {
             text.push_str(&format!("- {}\n", t.title));
         }
         if fresh.len() > 10 {
-            text.push_str(&format!("- and {} more\n", fresh.len() - 10));
+            text.push_str(&crate::mail_text::t(
+                lang,
+                "reminder.more",
+                &[("n", &(fresh.len() - 10).to_string())],
+            ));
+            text.push('\n');
         }
-        text.push_str("\nOpen Tasks in Business OS to decide them.\n");
+        text.push('\n');
+        text.push_str(&crate::mail_text::t(lang, "reminder.outro", &[]));
+        text.push('\n');
         match crate::email::enqueue(
             conn,
             &system,
