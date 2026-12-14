@@ -296,6 +296,29 @@ impl From<bank::BankLine> for BankLineView {
     }
 }
 
+/// The possible other side of a transfer (#296).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TransferCandidateView {
+    pub line: BankLineView,
+    pub bank_account_name: String,
+    pub legal_entity_id: u64,
+    pub company_name: String,
+    /// Already filed to 1095 Transfers in transit: matching clears it.
+    pub in_transit: bool,
+}
+
+impl From<bos_core::matching::TransferCandidate> for TransferCandidateView {
+    fn from(c: bos_core::matching::TransferCandidate) -> Self {
+        Self {
+            line: c.line.into(),
+            bank_account_name: c.bank_account_name,
+            legal_entity_id: c.legal_entity_id as u64,
+            company_name: c.company_name,
+            in_transit: c.in_transit,
+        }
+    }
+}
+
 /// Which inbox lines to list: newest first, `before_id` for the next page.
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct BankLineFilter {
@@ -927,5 +950,164 @@ impl From<bos_core::reconcile::Month> for BankReconciliationView {
             prepared_by: m.prepared_by,
             signed_off_by: m.signed_off_by,
         }
+    }
+}
+
+/// What a check pays (#302): a bill, or an expense account for a unit.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum CheckPays {
+    Bill(u64),
+    Account { account_id: u64, unit_id: u64 },
+}
+
+impl From<bos_core::checks::Pays> for CheckPays {
+    fn from(p: bos_core::checks::Pays) -> Self {
+        match p {
+            bos_core::checks::Pays::Bill(b) => Self::Bill(b as u64),
+            bos_core::checks::Pays::Account {
+                account_id,
+                unit_id,
+            } => Self::Account {
+                account_id: account_id as u64,
+                unit_id: unit_id as u64,
+            },
+        }
+    }
+}
+
+/// A paper check to record. `payee` may be empty when it pays a bill.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NewBankCheck {
+    pub bank_account_id: u64,
+    pub number: u64,
+    pub issued_on: String,
+    pub payee: String,
+    pub amount_cents: u64,
+    pub memo: String,
+    pub pays: CheckPays,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BankCheckStatus {
+    Outstanding,
+    Cleared,
+    Voided,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankCheckView {
+    pub id: u64,
+    pub bank_account_id: u64,
+    pub number: u64,
+    pub issued_on: String,
+    pub payee: String,
+    pub amount_cents: u64,
+    pub memo: String,
+    pub pays: CheckPays,
+    pub journal_id: u64,
+    pub status: BankCheckStatus,
+    pub cleared_by_line: Option<u64>,
+    pub voided_on: Option<String>,
+    pub stale: bool,
+}
+
+impl From<bos_core::checks::Check> for BankCheckView {
+    fn from(c: bos_core::checks::Check) -> Self {
+        use bos_core::checks::CheckStatus as S;
+        Self {
+            id: c.id as u64,
+            bank_account_id: c.bank_account_id as u64,
+            number: c.number as u64,
+            issued_on: c.issued_on,
+            payee: c.payee,
+            amount_cents: c.amount_cents as u64,
+            memo: c.memo,
+            pays: c.pays.into(),
+            journal_id: c.journal_id as u64,
+            status: match c.status {
+                S::Outstanding => BankCheckStatus::Outstanding,
+                S::Cleared => BankCheckStatus::Cleared,
+                S::Voided => BankCheckStatus::Voided,
+            },
+            cleared_by_line: c.cleared_by_line.map(|l| l as u64),
+            voided_on: c.voided_on,
+            stale: c.stale,
+        }
+    }
+}
+
+impl NewBankCheck {
+    pub fn into_core(self) -> Result<bos_core::checks::CheckInput, ApiError> {
+        let big =
+            |v: u64| i64::try_from(v).map_err(|_| ApiError::Invalid("number too large".into()));
+        Ok(bos_core::checks::CheckInput {
+            bank_account_id: id(self.bank_account_id)?,
+            number: big(self.number)?,
+            issued_on: self.issued_on,
+            payee: self.payee,
+            amount_cents: big(self.amount_cents)?,
+            memo: self.memo,
+            pays: match self.pays {
+                CheckPays::Bill(b) => bos_core::checks::Pays::Bill(id(b)?),
+                CheckPays::Account {
+                    account_id,
+                    unit_id,
+                } => bos_core::checks::Pays::Account {
+                    account_id: id(account_id)?,
+                    unit_id: id(unit_id)?,
+                },
+            },
+        })
+    }
+}
+
+/// A rule Business OS offers because lines were filed the same way (#303).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankRuleSuggestionView {
+    pub legal_entity_id: u64,
+    pub contains: String,
+    pub direction: BankRuleDirection,
+    pub account_id: u64,
+    pub unit_id: u64,
+    /// Lines filed this way in the last 90 days.
+    pub lines: u32,
+    pub last_on: String,
+}
+
+impl From<bos_core::rule_suggestions::Suggestion> for BankRuleSuggestionView {
+    fn from(s: bos_core::rule_suggestions::Suggestion) -> Self {
+        use bos_core::matching::Direction as D;
+        Self {
+            legal_entity_id: s.legal_entity_id as u64,
+            contains: s.contains,
+            direction: match s.direction {
+                D::In => BankRuleDirection::In,
+                D::Out => BankRuleDirection::Out,
+                D::Any => BankRuleDirection::Any,
+            },
+            account_id: s.account_id as u64,
+            unit_id: s.unit_id as u64,
+            lines: s.lines,
+            last_on: s.last_on,
+        }
+    }
+}
+
+impl BankRuleSuggestionView {
+    pub fn to_core(&self) -> Result<bos_core::rule_suggestions::Suggestion, ApiError> {
+        use bos_core::matching::Direction as D;
+        Ok(bos_core::rule_suggestions::Suggestion {
+            legal_entity_id: id(self.legal_entity_id)?,
+            contains: self.contains.clone(),
+            direction: match self.direction {
+                BankRuleDirection::In => D::In,
+                BankRuleDirection::Out => D::Out,
+                BankRuleDirection::Any => D::Any,
+            },
+            account_id: id(self.account_id)?,
+            unit_id: id(self.unit_id)?,
+            lines: self.lines,
+            last_on: self.last_on.clone(),
+        })
     }
 }

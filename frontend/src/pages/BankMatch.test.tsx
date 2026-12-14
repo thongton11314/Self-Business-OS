@@ -11,7 +11,7 @@ import {
   type BankLineDetailView,
   type NodeView,
 } from "../bindings/organization/organization";
-import { centsOf, LinePanel, Rules, type MatchActions } from "./BankMatch";
+import { centsOf, LinePanel, Rules, SuggestedRules, type MatchActions } from "./BankMatch";
 
 const line = { id: 7n, bank_account_id: 1n, posted_on: "2026-12-05", amount_cents: -30_000n, description: "Check 1001", source: BankLineSource.File, status: BankLineStatus.New };
 const bill = (id: bigint, label: string, open: bigint) => ({ target: { __kind__: "Bill" as const, Bill: id }, label, date: "2026-12-31", open_cents: open });
@@ -118,4 +118,45 @@ test("a rule waiting for a second person can be approved", async () => {
   expect(screen.getByText(/once someone else approves it/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Approve" }));
   await waitFor(() => expect(a.approveRule).toHaveBeenCalledWith(4n));
+});
+
+test("a transfer to another company's account matches in one click (#296)", async () => {
+  const a = actions();
+  const other = { ...line, id: 9n, bank_account_id: 4n, posted_on: "2026-12-06", amount_cents: 30_000n, description: "TRANSFER FROM CHK" };
+  a.transferCandidates = vi.fn(async () => [{ line: other, bank_account_name: "BECU operating", legal_entity_id: 2n, company_name: "Bloom Spa Bellevue LLC", in_transit: false }]);
+  a.matchTransfer = vi.fn(async () => {});
+  a.fileInTransit = vi.fn(async () => {});
+  const close = vi.fn();
+  render(<LinePanel detail={{ line, matches: [], suggestions: [], open: [] }} canOperate categories={categories} units={units} actions={a} close={close} />);
+  expect(await screen.findByText(/Bloom Spa Bellevue LLC/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Match as transfer" }));
+  await waitFor(() => expect(a.matchTransfer).toHaveBeenCalledWith(7n, 9n));
+  await waitFor(() => expect(close).toHaveBeenCalled());
+});
+
+test("with no other side, the line can wait in transit", async () => {
+  const a = actions();
+  a.transferCandidates = vi.fn(async () => []);
+  a.fileInTransit = vi.fn(async () => {});
+  render(<LinePanel detail={{ line, matches: [], suggestions: [], open: [] }} canOperate categories={categories} units={units} actions={a} close={vi.fn()} />);
+  expect(await screen.findByText(/opposite amount within 5 days/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "File as transfer in transit" }));
+  await waitFor(() => expect(a.fileInTransit).toHaveBeenCalledWith(7n));
+});
+
+test("suggested rules can be created or dismissed", async () => {
+  const s = { legal_entity_id: 1n, contains: "comcast cable", direction: BankRuleDirection.Out, account_id: 30n, unit_id: 5n, lines: 3, last_on: "2026-12-03" };
+  const accept = vi.fn(async () => 9n);
+  const dismiss = vi.fn(async () => {});
+  render(<SuggestedRules suggestions={[s]} accountName={() => "6300 Internet"} unitName={() => "Location B"} accept={accept} dismiss={dismiss} />);
+  expect(screen.getByText(/Description contains "comcast cable"/)).toHaveTextContent("6300 Internet at Location B");
+  fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
+  await waitFor(() => expect(accept).toHaveBeenCalledWith(s));
+  fireEvent.click(screen.getByRole("button", { name: "Don't suggest again" }));
+  await waitFor(() => expect(dismiss).toHaveBeenCalledWith(s));
+});
+
+test("no suggestions shows a quiet line", () => {
+  render(<SuggestedRules suggestions={[]} accountName={() => ""} unitName={() => ""} accept={vi.fn()} dismiss={vi.fn()} />);
+  expect(screen.getByText("No suggestions right now.")).toBeInTheDocument();
 });
