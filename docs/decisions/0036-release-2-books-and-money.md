@@ -1,4 +1,4 @@
-# 0035. Release 2 books and money: mockups and rules
+# 0036. Release 2 books and money: mockups and rules
 
 - Status: Accepted
 - Approved: 2026-12-14 by the owner, on the "Approve the Release 2 books and money mockups" card in the project thread (option "Approve as drawn"), recorded in [#306](https://github.com/thongton11314/Self-Business-OS/issues/306)

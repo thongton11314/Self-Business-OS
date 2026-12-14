@@ -111,7 +111,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-14 | Cash or split pay: the owner or HR sets how each person is paid (deposit, cash, or split with a fixed cash amount); a change waits 24 hours and the person is told. Posting a register turns each cash part into a receipt the person signs in My pay, or the owner records a paper signature; a corrected register voids and reissues them. How Gusto records the cash part waits on the owner (#269 Q5). Migration 59 | #278; [payroll-notes.md](design/payroll-notes.md#cash-or-split-pay-278) |
 | 2026-12-14 | Quarterly access review (Admin, Access review; decision 0003 #10): every 90 days the owner gets an email and a Home alert, sees every grant in force with who gave it and the last activity, and keeps or removes each one; reviews are saved and audited. Migration 60 | #289; [access-model-notes.md](design/access-model-notes.md) |
 | 2026-12-14 | Authenticator codes (decision 0003 #4): anyone sets up an authenticator app on Me (QR code; the secret stays in the canister). The owner or an admin requires codes per role in Admin, Operations (on at once, off after 24 hours with an email). Then access, payroll approval and export, integrations, backups and security settings need a code from the last 15 minutes; codes can't be reused, five wrong ones lock for 15 minutes and email the owner, and the owner resets a lost phone from Access review. Migration 61 | #288; [access-model-notes.md](design/access-model-notes.md) |
-| 2026-12-14 | Release 2 books and money mockups approved (boards 26 to 30, [0035](decisions/0035-release-2-books-and-money.md)); issues #296 to #299 and #301 to #303 | #306 |
+| 2026-12-14 | Release 2 books and money mockups approved (boards 26 to 30, [0036](decisions/0036-release-2-books-and-money.md)); issues #296 to #299 and #301 to #303 | #306 |
 | 2026-12-14 | Entries between companies (Books, Between companies; board 27): one journal in each company, submitted, approved, sent back and reversed together; the approver needs rights in both. New accounts 1095 Transfers in transit, 1400 Due from and 2450 Due to related companies for every company. Migration 62 | #297; [ledger-notes.md](design/ledger-notes.md#intercompany-entries-297) |
 
 ## In progress
@@ -120,6 +120,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
+| Release 2 Plans and oversight: budgets (#311), budget vs actual (#312), cash forecast (#313), what-if (#314), regions and districts (#315), directives (#316), periodic reviews (#317) | #311 to #317 | Mockups (boards 31 to 36) approved 2026-12-14 ([0035](decisions/0035-release-2-plans-oversight-mockups.md)); budgets first |
 
 ## Blocked or open
 
