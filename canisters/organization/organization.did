@@ -120,6 +120,8 @@ type AskOutcome = variant {
   Answered;
 };
 type AskReply = record {
+  // What-if drafts (#332), newest last. Nothing here is saved.
+  scenarios : vec AskScenarioDraft;
   // With placeholders such as [P1]; the browser puts `placeholders` back.
   answer : text;
   links : vec AskLink;
@@ -128,7 +130,16 @@ type AskReply = record {
   // Drafts to open on the normal forms (#106). Nothing here is saved.
   drafts : vec AskDraft;
 };
-type AskRequest = record { question : text };
+type AskRequest = record {
+  question : text;
+  // A what-if draft from an earlier answer that this question follows up
+  // (#332). Ask keeps no conversation, so the browser sends it back.
+  follow_up : opt ScenarioDraftView;
+};
+type AskScenarioDraft = record {
+  outcome : ScenarioOutcomeView;
+  draft : ScenarioDraftView;
+};
 // Gives a feed account to a company, or takes it back (`legal_entity_id` none).
 type AssignFeedAccount = record {
   legal_entity_id : opt nat64;
@@ -3111,6 +3122,13 @@ type SavedViewView = record {
   filter : DashboardFilterView;
   which : WhichView;
   owner_name : text;
+};
+// A what-if scenario Ask drafted (#332): not saved. The person saves it with
+// `save_scenario` or opens it in What-if.
+type ScenarioDraftView = record {
+  name : text;
+  levers : vec LeverView;
+  scope_id : nat64;
 };
 type ScenarioOutcomeView = record {
   interest_cents : int64;

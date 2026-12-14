@@ -33,23 +33,24 @@ import { LinePanel, Rules, type MatchActions } from "./BankMatch";
 import { Reconcile, type ReconcileActions } from "./BankReconcile";
 import { Checks, type CheckActions } from "./BankChecks";
 import { uploadFile } from "../api/files";
+import { dateLocale, useT, type MessageKey } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
 
-export const KIND_LABEL: Record<BankAccountKind, string> = {
-  [BankAccountKind.Checking]: "Checking",
-  [BankAccountKind.Savings]: "Savings",
-  [BankAccountKind.CreditCard]: "Credit card",
+export const KIND_LABEL: Record<BankAccountKind, MessageKey> = {
+  [BankAccountKind.Checking]: "bank.kind.checking",
+  [BankAccountKind.Savings]: "bank.kind.savings",
+  [BankAccountKind.CreditCard]: "bank.kind.card",
 };
 
 /** Signed amount as money: "+$250.00" in, "−$12.50" out. */
-const STATUS_LABEL: Record<BankLineStatus, string> = {
-  [BankLineStatus.New]: "To review",
-  [BankLineStatus.Matched]: "Matched",
-  [BankLineStatus.Categorized]: "Filed",
-  [BankLineStatus.Excluded]: "Excluded",
+const STATUS_LABEL: Record<BankLineStatus, MessageKey> = {
+  [BankLineStatus.New]: "bank.line.new",
+  [BankLineStatus.Matched]: "bank.line.matched",
+  [BankLineStatus.Categorized]: "bank.line.filed",
+  [BankLineStatus.Excluded]: "bank.line.excluded",
 };
 
 export function signed(cents: bigint): string {
@@ -68,6 +69,7 @@ export type BankActions = {
 };
 
 export function BankPage() {
+  const { t } = useT();
   const { api, principal, files } = useAuth();
   const qc = useQueryClient();
   const nodes = useNodes(true).data ?? [];
@@ -185,11 +187,11 @@ export function BankPage() {
     },
     openBills: async () => ok(await api!.list_bills(company!, false)),
   };
-  if (companies.length === 0) return <p>No company yet. Add one in Admin, Business setup.</p>;
+  if (companies.length === 0) return <p>{t("bank.noCompanyYetAdd")}</p>;
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Bank</h1>
+        <h1 className="text-2xl font-semibold">{t("bank.bank")}</h1>
         {companies.length > 1 && (
           <label className="text-sm">
             Company{" "}
@@ -208,7 +210,7 @@ export function BankPage() {
           {accounts.error.message}
         </p>
       ) : accounts.isLoading ? (
-        <p className="mt-3">Loading…</p>
+        <p className="mt-3">{t("bank.loading")}</p>
       ) : (
         <BankScreen
           company={company!}
@@ -258,16 +260,17 @@ export function BankScreen(p: {
   /** The check register (#302). */
   checks?: ReactNode;
 }) {
+  const { t } = useT();
   const [tab, setTab] = useState<"inbox" | "import" | "feeds" | "rules" | "reconcile" | "checks" | "accounts">(p.accounts.length === 0 ? "accounts" : "inbox");
   const waiting = p.accounts.reduce((n, a) => n + Number(a.new_lines), 0);
   const tabs: [typeof tab, string][] = [
-    ["inbox", `Inbox${waiting ? ` (${waiting})` : ""}`],
-    ["import", "Import a file"],
-    ...(p.feeds ? ([["feeds", "Bank feeds"]] as [typeof tab, string][]) : []),
-    ...(p.rules && p.matchActions ? ([["rules", "Rules"]] as [typeof tab, string][]) : []),
-    ...(p.reconcile && p.accounts.length > 0 ? ([["reconcile", "Reconcile"]] as [typeof tab, string][]) : []),
-    ...(p.checks && p.accounts.length > 0 ? ([["checks", "Checks"]] as [typeof tab, string][]) : []),
-    ["accounts", "Accounts"],
+    ["inbox", waiting ? t("bank.tab.inboxCount", { n: waiting }) : t("bank.tab.inbox")],
+    ["import", t("bank.tab.import")],
+    ...(p.feeds ? ([["feeds", t("bank.bankFeeds")]] as [typeof tab, string][]) : []),
+    ...(p.rules && p.matchActions ? ([["rules", t("bank.tab.rules")]] as [typeof tab, string][]) : []),
+    ...(p.reconcile && p.accounts.length > 0 ? ([["reconcile", t("bank.reconcile")]] as [typeof tab, string][]) : []),
+    ...(p.checks && p.accounts.length > 0 ? ([["checks", t("bank.tab.checks")]] as [typeof tab, string][]) : []),
+    ["accounts", t("bank.tab.accounts")],
   ];
   return (
     <div className="mt-4">
@@ -305,7 +308,7 @@ export function BankScreen(p: {
           (p.accounts.some((a) => !a.archived) ? (
             <ImportFlow accounts={p.accounts.filter((a) => !a.archived)} actions={p.actions} />
           ) : (
-            <p className="text-sm text-slate-500">Add a bank account first.</p>
+            <p className="text-sm text-slate-500">{t("bank.addABankAccount")}</p>
           ))}
         {tab === "feeds" && p.feeds}
         {tab === "accounts" && <Accounts {...p} />}
@@ -337,6 +340,7 @@ function Inbox({
   openLine?: (id: bigint) => Promise<BankLineDetailView>;
   actions?: MatchActions;
 }) {
+  const { t } = useT();
   const [account, setAccount] = useState<string>("");
   const [detail, setDetail] = useState<BankLineDetailView>();
   const [error, setError] = useState<string>();
@@ -352,11 +356,11 @@ function Inbox({
   const name = (id: bigint) => accounts.find((a) => a.id === id)?.name ?? "";
   const shown = lines.filter((l) => account === "" || l.bank_account_id.toString() === account);
   return (
-    <section aria-label="Bank inbox">
+    <section aria-label={t("bank.bankInbox")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-500">Every line from files and feeds lands here once, duplicates removed. Pick a line to match it, file it or exclude it.</p>
-        <select aria-label="Account" className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
-          <option value="">All accounts</option>
+        <p className="text-sm text-slate-500">{t("bank.everyLineFromFiles")}</p>
+        <select aria-label={t("bank.account")} className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
+          <option value="">{t("bank.allAccounts")}</option>
           {accounts.map((a) => (
             <option key={a.id.toString()} value={a.id.toString()}>
               {a.name}
@@ -376,9 +380,9 @@ function Inbox({
         <table className="w-full text-left text-sm">
           <thead className="text-slate-500">
             <tr>
-              {["Date", "Description", "Account", "Amount", "Status"].map((h) => (
-                <th key={h} className={`py-1 pr-3 font-normal ${h === "Amount" ? "text-right" : ""}`}>
-                  {h}
+              {(["bank.col.date", "bank.col.description", "bank.account", "bank.col.amount", "bank.status"] as const).map((h) => (
+                <th key={h} className={`py-1 pr-3 font-normal ${h === "bank.col.amount" ? "text-right" : ""}`}>
+                  {t(h)}
                 </th>
               ))}
             </tr>
@@ -398,13 +402,13 @@ function Inbox({
                 </td>
                 <td className="py-2 pr-3">{name(l.bank_account_id)}</td>
                 <td className={`whitespace-nowrap py-2 pr-3 text-right tabular-nums ${l.amount_cents > 0n ? "text-teal-700 dark:text-teal-400" : ""}`}>{signed(l.amount_cents)}</td>
-                <td className="py-2 pr-3">{STATUS_LABEL[l.status]}</td>
+                <td className="py-2 pr-3">{t(STATUS_LABEL[l.status])}</td>
               </tr>
             ))}
             {shown.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-3 text-slate-500">
-                  No lines yet. Import a file from your bank or link a bank feed.
+                  {t("bank.noLinesYetImport")}
                 </td>
               </tr>
             )}
@@ -418,16 +422,17 @@ function Inbox({
 const today = () => new Date().toISOString().slice(0, 10);
 
 function Accounts(p: { company: bigint; accounts: BankAccountView[]; ledgerAccounts: AccountView[]; units: NodeView[]; canOperate: boolean; actions: BankActions }) {
+  const { t } = useT();
   const [adding, setAdding] = useState(false);
-  const unitName = (id: bigint) => p.units.find((u) => u.id === id)?.name ?? "Archived place";
+  const unitName = (id: bigint) => p.units.find((u) => u.id === id)?.name ?? t("bank.archivedPlace");
   const ledgerName = (id: bigint) => {
     const l = p.ledgerAccounts.find((x) => x.id === id);
-    return l ? `${l.code} ${l.name}` : "another account";
+    return l ? `${l.code} ${l.name}` : t("bank.anotherAccount");
   };
   return (
-    <section aria-label="Bank accounts">
+    <section aria-label={t("bank.bankAccounts")}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm text-slate-500">Each bank or card account belongs to a location or office. Only the last 4 digits of the number are kept.</p>
+        <p className="text-sm text-slate-500">{t("bank.eachBankOrCard")}</p>
         {p.canOperate && !adding && (
           <button type="button" className={button} onClick={() => setAdding(true)}>
             + Add a bank account
@@ -443,14 +448,14 @@ function Accounts(p: { company: bigint; accounts: BankAccountView[]; ledgerAccou
               <span>
                 <span className="font-medium">{a.name}</span>
                 {a.last4 && <span className="ml-1">··{a.last4}</span>}
-                <span className="ml-2 text-slate-500">{[a.institution, KIND_LABEL[a.kind], unit ? unitName(unit.unit_id) : ""].filter(Boolean).join(" · ")}</span>
-                {a.archived && <span className="ml-2 text-xs">Archived</span>}
+                <span className="ml-2 text-slate-500">{[a.institution, t(KIND_LABEL[a.kind]), unit ? unitName(unit.unit_id) : ""].filter(Boolean).join(" · ")}</span>
+                {a.archived && <span className="ml-2 text-xs">{t("bank.archived")}</span>}
                 {a.pending_ledger_account_id !== undefined && a.pending_from_ns !== undefined && (
                   <span className="ml-2 text-amber-700 dark:text-amber-400">
-                    Posts to {ledgerName(a.pending_ledger_account_id)} from {new Date(Number(a.pending_from_ns / 1_000_000n)).toLocaleString()} (the owner was emailed)
+                    {t("bank.pendingLedger", { account: ledgerName(a.pending_ledger_account_id), when: new Date(Number(a.pending_from_ns / 1_000_000n)).toLocaleString(dateLocale()) })}
                     {p.canOperate && p.actions.cancelLedgerChange && (
                       <button type="button" className={`${button} ml-2`} onClick={() => p.actions.cancelLedgerChange!(a.id)}>
-                        Cancel change
+                        {t("bank.cancelChange")}
                       </button>
                     )}
                   </span>
@@ -464,13 +469,14 @@ function Accounts(p: { company: bigint; accounts: BankAccountView[]; ledgerAccou
             </li>
           );
         })}
-        {p.accounts.length === 0 && <li className="py-3 text-sm text-slate-500">No bank accounts yet.</li>}
+        {p.accounts.length === 0 && <li className="py-3 text-sm text-slate-500">{t("bank.noBankAccountsYet")}</li>}
       </ul>
     </section>
   );
 }
 
 function AccountForm(p: { company: bigint; ledgerAccounts: AccountView[]; units: NodeView[]; onSave: BankActions["saveAccount"]; done: () => void }) {
+  const { t } = useT();
   // Only accounts marked as bank or card accounts (#211): the owner marks them in Books.
   const choices = p.ledgerAccounts.filter((a) => !a.archived && a.bank && (a.account_type === AccountTypeKey.Asset || a.account_type === AccountTypeKey.Liability));
   const [name, setName] = useState("");
@@ -485,8 +491,8 @@ function AccountForm(p: { company: bigint; ledgerAccounts: AccountView[]; units:
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(undefined);
-    if (!/^(\d{4})?$/.test(last4)) return setError("Enter only the last 4 digits.");
-    if (!ledger || !unit) return setError("Pick the books account and the location.");
+    if (!/^(\d{4})?$/.test(last4)) return setError(t("bank.err.last4"));
+    if (!ledger || !unit) return setError(t("bank.err.pick"));
     setBusy(true);
     try {
       await p.onSave({
@@ -506,31 +512,31 @@ function AccountForm(p: { company: bigint; ledgerAccounts: AccountView[]; units:
     }
   }
   return (
-    <form onSubmit={submit} className="mt-3 grid gap-2 rounded-md border border-slate-200 p-3 sm:grid-cols-2 dark:border-slate-800" aria-label="New bank account">
+    <form onSubmit={submit} className="mt-3 grid gap-2 rounded-md border border-slate-200 p-3 sm:grid-cols-2 dark:border-slate-800" aria-label={t("bank.newBankAccount")}>
       <label className="text-sm">
-        Name
-        <input className={`${input} mt-1 block w-full`} value={name} onChange={(e) => setName(e.target.value)} required placeholder="Operating checking" />
+        {t("bank.name")}
+        <input className={`${input} mt-1 block w-full`} value={name} onChange={(e) => setName(e.target.value)} required placeholder={t("bank.operatingChecking")} />
       </label>
       <label className="text-sm">
-        Bank
+        {t("bank.bank")}
         <input className={`${input} mt-1 block w-full`} value={institution} onChange={(e) => setInstitution(e.target.value)} />
       </label>
       <label className="text-sm">
-        Last 4 digits
+        {t("bank.last4Digits")}
         <input className={`${input} mt-1 block w-full`} value={last4} onChange={(e) => setLast4(e.target.value.trim())} inputMode="numeric" maxLength={4} />
       </label>
       <label className="text-sm">
-        Type
+        {t("bank.type")}
         <select className={`${input} mt-1 block w-full`} value={kind} onChange={(e) => setKind(e.target.value as BankAccountKind)}>
           {Object.values(BankAccountKind).map((k) => (
             <option key={k} value={k}>
-              {KIND_LABEL[k]}
+              {t(KIND_LABEL[k])}
             </option>
           ))}
         </select>
       </label>
       <label className="text-sm">
-        Books account
+        {t("bank.booksAccount")}
         <select className={`${input} mt-1 block w-full`} value={ledger} onChange={(e) => setLedger(e.target.value)}>
           {choices.map((a) => (
             <option key={a.id.toString()} value={a.id.toString()}>
@@ -540,7 +546,7 @@ function AccountForm(p: { company: bigint; ledgerAccounts: AccountView[]; units:
         </select>
       </label>
       <label className="text-sm">
-        Location or office
+        {t("bank.locationOrOffice")}
         <select className={`${input} mt-1 block w-full`} value={unit} onChange={(e) => setUnit(e.target.value)}>
           {p.units.map((u) => (
             <option key={u.id.toString()} value={u.id.toString()}>
@@ -550,15 +556,15 @@ function AccountForm(p: { company: bigint; ledgerAccounts: AccountView[]; units:
         </select>
       </label>
       <label className="text-sm">
-        Belongs there from
+        {t("bank.belongsThereFrom")}
         <input type="date" className={`${input} mt-1 block w-full`} value={from} onChange={(e) => setFrom(e.target.value)} required />
       </label>
       <div className="flex items-end gap-2">
         <button type="submit" className={primary} disabled={busy}>
-          Save
+          {t("bank.save")}
         </button>
         <button type="button" className={button} onClick={p.done}>
-          Cancel
+          {t("bank.cancel")}
         </button>
       </div>
       {error && (
@@ -573,6 +579,7 @@ function AccountForm(p: { company: bigint; ledgerAccounts: AccountView[]; units:
 type Loaded = { name: string; buf: ArrayBuffer; rows: Row[]; ofx: boolean };
 
 export function ImportFlow({ accounts, actions }: { accounts: BankAccountView[]; actions: BankActions }) {
+  const { t } = useT();
   const [accountId, setAccountId] = useState(accounts[0].id.toString());
   const account = accounts.find((a) => a.id.toString() === accountId) ?? accounts[0];
   const [file, setFile] = useState<Loaded>();
@@ -591,7 +598,7 @@ export function ImportFlow({ accounts, actions }: { accounts: BankAccountView[];
     try {
       const buf = await f.arrayBuffer();
       const { rows, kind } = await readRows(f.name, buf);
-      if (rows.length === 0) throw new Error("The file has no lines.");
+      if (rows.length === 0) throw new Error(t("bank.err.noLines"));
       setFile({ name: f.name, buf, rows, ofx: kind === "ofx" });
       setMapping(kind === "ofx" ? OFX_MAPPING : (account.mapping ?? guessMapping(Object.keys(rows[0]))));
     } catch (e) {
@@ -619,7 +626,7 @@ export function ImportFlow({ accounts, actions }: { accounts: BankAccountView[];
     <label className="text-sm">
       {label}
       <select className={`${input} mt-1 block w-full`} value={(mapping?.[k] as string | undefined) ?? ""} onChange={(e) => set(k, e.target.value)}>
-        {optional && <option value="">None</option>}
+        {optional && <option value="">{t("bank.none")}</option>}
         {headers.map((h) => (
           <option key={h} value={h}>
             {h}
@@ -630,10 +637,10 @@ export function ImportFlow({ accounts, actions }: { accounts: BankAccountView[];
   );
   const done = progress?.finished;
   return (
-    <section aria-label="Import a bank file" className="space-y-4">
+    <section aria-label={t("bank.importABankFile")} className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
-          Into account
+          {t("bank.intoAccount")}
           <select className={`${input} mt-1 block`} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
             {accounts.map((a) => (
               <option key={a.id.toString()} value={a.id.toString()}>
@@ -643,50 +650,46 @@ export function ImportFlow({ accounts, actions }: { accounts: BankAccountView[];
           </select>
         </label>
         <label className="text-sm">
-          Bank file (CSV, OFX or Excel)
-          <input aria-label="Bank file" type="file" accept=".csv,.txt,.ofx,.qfx,.xlsx" className="mt-1 block text-sm" onChange={(e) => pick(e.target.files?.[0])} />
+          {t("bank.bankFileCsvOfx")}
+          <input aria-label={t("bank.bankFile")} type="file" accept=".csv,.txt,.ofx,.qfx,.xlsx" className="mt-1 block text-sm" onChange={(e) => pick(e.target.files?.[0])} />
         </label>
       </div>
       {file && mapping && !file.ofx && (
         <fieldset className="grid gap-2 rounded-md border border-slate-200 p-3 sm:grid-cols-3 dark:border-slate-800">
-          <legend className="px-1 text-sm font-medium">Columns{account.mapping ? " (saved for this bank)" : ""}</legend>
-          {columnSelect("Date", "date_column", false)}
-          {columnSelect("Description", "description_column", false)}
+          <legend className="px-1 text-sm font-medium">{account.mapping ? t("bank.columnsSaved") : t("bank.columns")}</legend>
+          {columnSelect(t("bank.col.date"), "date_column", false)}
+          {columnSelect(t("bank.col.description"), "description_column", false)}
           <label className="text-sm">
-            Date format
+            {t("bank.dateFormat")}
             <select className={`${input} mt-1 block w-full`} value={mapping.date_format} onChange={(e) => set("date_format", e.target.value)}>
               {DATE_FORMATS.map((f) => (
                 <option key={f}>{f}</option>
               ))}
             </select>
           </label>
-          {columnSelect("Amount (one column)", "amount_column")}
-          {columnSelect("Money out", "debit_column")}
-          {columnSelect("Money in", "credit_column")}
-          {columnSelect("Transaction id", "id_column")}
+          {columnSelect(t("bank.col.amountOne"), "amount_column")}
+          {columnSelect(t("bank.moneyOut"), "debit_column")}
+          {columnSelect(t("bank.moneyIn"), "credit_column")}
+          {columnSelect(t("bank.col.txId"), "id_column")}
           {mapping.amount_column && (
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <input type="checkbox" checked={!mapping.money_out_negative} onChange={(e) => set("money_out_negative", !e.target.checked)} />
-              This bank shows money out as a positive number
+              {t("bank.thisBankShowsMoney")}
             </label>
           )}
         </fieldset>
       )}
       {mapped && (
         <div>
-          <p className="text-sm">
-            {mapped.rows.length} lines ready{mapped.bad.length > 0 && `, ${mapped.bad.length} skipped`}. Lines already in the inbox are skipped when imported.
-          </p>
+          <p className="text-sm">{mapped.bad.length > 0 ? t("bank.readySkipped", { n: mapped.rows.length, bad: mapped.bad.length }) : t("bank.ready", { n: mapped.rows.length })}</p>
           {mapped.bad.length > 0 && (
-            <ul className="mt-1 text-sm text-amber-700 dark:text-amber-400" aria-label="Skipped lines">
+            <ul className="mt-1 text-sm text-amber-700 dark:text-amber-400" aria-label={t("bank.skippedLines")}>
               {mapped.bad.slice(0, 5).map((b) => (
-                <li key={b.line}>
-                  Line {b.line}: {b.reason}
-                </li>
+                <li key={b.line}>{t("bank.lineReason", { n: b.line, reason: b.reason })}</li>
               ))}
             </ul>
           )}
-          <table className="mt-2 w-full text-left text-sm" aria-label="Preview">
+          <table className="mt-2 w-full text-left text-sm" aria-label={t("bank.preview")}>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {mapped.rows.slice(0, 8).map((r, i) => (
                 <tr key={i}>
@@ -698,13 +701,13 @@ export function ImportFlow({ accounts, actions }: { accounts: BankAccountView[];
             </tbody>
           </table>
           <button type="button" className={`${primary} mt-3`} disabled={busy || mapped.rows.length === 0 || done} onClick={send}>
-            {busy ? "Importing…" : `Import ${mapped.rows.length} lines`}
+            {busy ? t("bank.importing") : t("bank.importN", { n: mapped.rows.length })}
           </button>
         </div>
       )}
       {progress && (
         <p role="status" className="text-sm">
-          {done ? `Done: ${progress.lines_new} new lines, ${progress.lines_duplicate} already in the inbox.` : `Sent ${progress.done_batches.length} of ${progress.total_batches} parts…`}
+          {done ? t("bank.importDone", { n: progress.lines_new, dup: progress.lines_duplicate }) : t("bank.importSent", { n: progress.done_batches.length, of: progress.total_batches })}
         </p>
       )}
       {error && (

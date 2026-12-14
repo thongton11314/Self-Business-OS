@@ -27,7 +27,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0021](0021-owner-nns-principal-controls-staging.md) | The owner's NNS app principal also controls staging (added by a GitHub button) | 2026-12-12 | Accepted |
 | [0022](0022-one-business-per-install.md) | One business per install, with a path to new customer installs (#126) | 2026-12-12 | Accepted |
 | [0023](0023-no-automatic-copilot-review.md) | No automatic Copilot code review and no Codespaces prebuild, to save Actions minutes (#139) | 2026-12-13 | Accepted |
-| [0024](0024-staging-deploys-at-most-hourly.md) | Staging deploys at most once an hour, to cut upgrade cycles (#156) | 2026-12-13 | Accepted |
+| [0024](0024-staging-deploys-at-most-hourly.md) | Staging deploys at most once an hour, to cut upgrade cycles (#156) | 2026-12-13 | Superseded by 0041 |
 | [0025](0025-full-ci-once-per-pr.md) | Full CI runs once per PR, when labeled `ready`; quick job on each push (#164) | 2026-12-13 | Accepted |
 | [0026](0026-public-repo.md) | The repo is public (free Actions minutes); fork PRs never reach secrets | 2026-12-13 | Accepted |
 | [0027](0027-open-map-tiles-and-tab-data-copy.md) | Open map tiles allowed in the security policy; screen data kept in the browser for the open tab only | 2026-12-13 | Accepted |
@@ -43,6 +43,8 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0037](0037-ai-ready-and-easy-navigation.md) | Every feature is AI-ready (one guarded core function behind screen, endpoint and Ask) and easy to reach in the app (menu or link, real route, tasks link to where they are acted on) (#334) | 2026-12-14 | Accepted |
 | [0038](0038-release-2-access-and-sharing.md) | Release 2 access and sharing mockups (boards 37 to 39) approved; ownership handover: old owner chooses Admin or leave, authenticator code on both sides, app role only (#328) | 2026-12-14 | Accepted |
 | [0039](0039-release-2-job-sites-top-up-ask-what-if.md) | Release 2 job sites, automatic cycle top-up and Ask what-if: mockups 40 to 42 | 2026-12-14 | Accepted |
+| [0040](0040-staging-candid-break-allowance.md) | Staging may take an owner-approved Candid break until a set time (`build/staging-candid-break-until`); first use for budgets, regions and over-budget alerts (#346) | 2026-12-14 | Accepted |
+| [0041](0041-staging-deploys-once-per-phase.md) | Staging deploys once per phase, from the Deploy staging button, not on every merge (#351) | 2026-12-14 | Accepted |
 
 ## Adding or changing a decision
 

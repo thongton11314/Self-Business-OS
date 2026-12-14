@@ -42,7 +42,7 @@ test("formats bands, percentages and dates plainly", () => {
   expect(parsePercent("")).toBeUndefined();
   expect(parsePercent("lots")).toBeNull();
   expect(percent(2500)).toBe("25%");
-  expect(programDates({ starts_on: "2026-10-01" } as never)).toBe("2026-10-01 – open");
+  expect(programDates({ starts_on: "2026-10-01" } as never)).toBe("10/01/2026 – open");
   expect(programDates({} as never)).toBe("Ongoing");
   expect(TITLE_ROLES).not.toContain(RoleKey.Owner);
   expect(TITLE_ROLES).not.toContain(RoleKey.Admin);
