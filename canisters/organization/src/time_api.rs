@@ -244,3 +244,119 @@ impl From<ts::Week> for TimesheetWeekView {
         }
     }
 }
+
+// ---------------------------------------------------------------- time-off requests (#396)
+
+use bos_core::time_off as to;
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimeOffRequestKind {
+    Vacation,
+    Sick,
+    Unpaid,
+}
+
+impl From<TimeOffRequestKind> for to::Kind {
+    fn from(k: TimeOffRequestKind) -> Self {
+        match k {
+            TimeOffRequestKind::Vacation => to::Kind::Vacation,
+            TimeOffRequestKind::Sick => to::Kind::Sick,
+            TimeOffRequestKind::Unpaid => to::Kind::Unpaid,
+        }
+    }
+}
+
+impl From<to::Kind> for TimeOffRequestKind {
+    fn from(k: to::Kind) -> Self {
+        match k {
+            to::Kind::Vacation => TimeOffRequestKind::Vacation,
+            to::Kind::Sick => TimeOffRequestKind::Sick,
+            to::Kind::Unpaid => TimeOffRequestKind::Unpaid,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimeOffRequestStatus {
+    Waiting,
+    Approved,
+    SentBack,
+    Cancelled,
+}
+
+impl From<to::Status> for TimeOffRequestStatus {
+    fn from(s: to::Status) -> Self {
+        match s {
+            to::Status::Waiting => TimeOffRequestStatus::Waiting,
+            to::Status::Approved => TimeOffRequestStatus::Approved,
+            to::Status::SentBack => TimeOffRequestStatus::SentBack,
+            to::Status::Cancelled => TimeOffRequestStatus::Cancelled,
+        }
+    }
+}
+
+/// A request for days off, from the person (#396).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimeOffRequestInput {
+    /// YYYY-MM-DD.
+    pub first_day: String,
+    pub last_day: String,
+    pub kind: TimeOffRequestKind,
+    /// Hours per day in minutes, a quarter hour to 12 hours.
+    pub minutes_per_day: u32,
+    pub note: String,
+}
+
+impl From<TimeOffRequestInput> for to::Input {
+    fn from(i: TimeOffRequestInput) -> Self {
+        to::Input {
+            first_day: i.first_day,
+            last_day: i.last_day,
+            kind: i.kind.into(),
+            minutes_per_day: i64::from(i.minutes_per_day),
+            note: i.note,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimeOffRequestView {
+    pub id: u64,
+    pub person_id: u64,
+    pub person_name: String,
+    pub place_id: u64,
+    pub first_day: String,
+    pub last_day: String,
+    pub kind: TimeOffRequestKind,
+    pub minutes_per_day: u32,
+    /// Weekdays in the range: what payroll counts.
+    pub weekdays: u32,
+    pub note: String,
+    pub status: TimeOffRequestStatus,
+    pub requested_at_ns: u64,
+    pub decided_by_name: Option<String>,
+    pub decided_at_ns: Option<u64>,
+    pub reason: Option<String>,
+}
+
+impl From<to::Request> for TimeOffRequestView {
+    fn from(r: to::Request) -> Self {
+        TimeOffRequestView {
+            id: r.id as u64,
+            person_id: r.person_id as u64,
+            person_name: r.person_name,
+            place_id: r.place_id as u64,
+            first_day: r.first_day,
+            last_day: r.last_day,
+            kind: r.kind.into(),
+            minutes_per_day: r.minutes_per_day as u32,
+            weekdays: r.weekdays as u32,
+            note: r.note,
+            status: r.status.into(),
+            requested_at_ns: r.requested_at_ns,
+            decided_by_name: r.decided_by_name,
+            decided_at_ns: r.decided_at_ns,
+            reason: r.reason,
+        }
+    }
+}

@@ -1437,6 +1437,76 @@ pub fn remove_time_off(conn: &Connection, ctx: &Ctx, company: i64, id: i64) -> C
     Ok(())
 }
 
+/// Weekdays (Monday to Friday) from `first` to `last`, per pay period start.
+/// Refuses if a period they fall in is approved, or there is no pay schedule.
+pub(crate) fn weekdays_by_period(
+    conn: &Connection,
+    company: i64,
+    first: &str,
+    last: &str,
+) -> CoreResult<Vec<(String, i64)>> {
+    let s = schedule_or_err(conn, company)?;
+    let approved: Vec<i64> = stored(conn, company)?
+        .into_iter()
+        .map(|p| p.start)
+        .collect();
+    let (a, b) = (day(first)?, day(last)?);
+    let mut out: Vec<(String, i64)> = Vec::new();
+    for d in a..=b {
+        let (start_day, _) = period_containing(&s, d)?;
+        let start = date_of(start_day);
+        if approved.contains(&start_day) {
+            return Err(CoreError::Invalid(format!(
+                "the pay period starting {start} is approved; time off can't change now"
+            )));
+        }
+        if localtime::weekday(d) >= 5 {
+            continue;
+        }
+        match out.last_mut() {
+            Some((p, n)) if *p == start => *n += 1,
+            _ => out.push((start, 1)),
+        }
+    }
+    Ok(out)
+}
+
+/// Adds approved paid time off from a staff request (#396): one entry per pay
+/// period, weekdays times the hours per day. The caller already checked who may
+/// approve; the entries name the request and the approver.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn add_requested_time_off(
+    conn: &Connection,
+    ctx: &Ctx,
+    company: i64,
+    person: i64,
+    first: &str,
+    last: &str,
+    kind: TimeOffKind,
+    minutes_per_day: i64,
+    note: &str,
+    request: i64,
+) -> CoreResult<usize> {
+    let periods = weekdays_by_period(conn, company, first, last)?;
+    for (period, days) in &periods {
+        let minutes = days * minutes_per_day;
+        conn.execute(
+            "INSERT INTO payroll_time_off (company_id, period_start, person_id, kind, minutes, note, created_by, created_at_ns, request_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![company, period, person, kind.key(), minutes, note, ctx.actor, ctx.now_ns as i64, request],
+        )?;
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok("payroll.time_off")
+                .node(company)
+                .record(&format!("person:{person}"))
+                .after(format!("{period}|{}|{minutes}|request:{request}", kind.key()).as_bytes()),
+        )?;
+    }
+    Ok(periods.len())
+}
+
 // ---------------------------------------------------------------- pay details (#276, #277)
 
 /// A sealed copy of a person's private details (pay among them), as HR saved it.

@@ -55,6 +55,10 @@
     "text": "Trang chủ",
     "source": "52f50eae"
   },
+  "menu.today": {
+    "text": "Hôm nay",
+    "source": "e7c0775e"
+  },
   "menu.time": {
     "text": "Chấm công",
     "source": "dfe4e404"
@@ -144,12 +148,92 @@
     "source": "feab4202"
   },
   "signIn.lead": {
-    "text": "Đăng nhập bằng passkey để tiếp tục.",
-    "source": "e5114e00"
+    "text": "Đăng nhập để tiếp tục.",
+    "source": "9cc2ad85"
   },
-  "signIn.button": {
-    "text": "Đăng nhập bằng Internet Identity",
-    "source": "a0819944"
+  "signIn.way.google": {
+    "text": "Tiếp tục với Google",
+    "source": "1ef2c91b"
+  },
+  "signIn.way.apple": {
+    "text": "Tiếp tục với Apple",
+    "source": "fcfa8cf4"
+  },
+  "signIn.way.microsoft": {
+    "text": "Tiếp tục với Microsoft",
+    "source": "6d1664c8"
+  },
+  "signIn.way.passkey": {
+    "text": "Dùng khuôn mặt hoặc vân tay trên điện thoại",
+    "source": "9337db6a"
+  },
+  "signIn.wayNote.google": {
+    "text": "Gmail hoặc tài khoản Google công ty",
+    "source": "40dfad5e"
+  },
+  "signIn.wayNote.apple": {
+    "text": "Tài khoản iPhone hoặc Mac của bạn",
+    "source": "d14571cc"
+  },
+  "signIn.wayNote.microsoft": {
+    "text": "Outlook, Hotmail hoặc tài khoản công ty",
+    "source": "6be56a2c"
+  },
+  "signIn.wayNote.passkey": {
+    "text": "Nếu bạn tham gia không qua các cách trên",
+    "source": "2b8b2ad6"
+  },
+  "signIn.lastUsed": {
+    "text": "Lần trước bạn đã dùng cách này trên thiết bị này.",
+    "source": "f3f8a869"
+  },
+  "signIn.inviteHint": {
+    "text": "Lời mời của bạn được gửi đến một tài khoản {provider}.",
+    "source": "208c441d"
+  },
+  "signIn.otherWays": {
+    "text": "Dùng cách khác",
+    "source": "0ff85494"
+  },
+  "signIn.pickJoined": {
+    "text": "Chọn cách bạn đã dùng khi tham gia.",
+    "source": "44f5e25d"
+  },
+  "signIn.back": {
+    "text": "Quay lại",
+    "source": "c2954bc2"
+  },
+  "signIn.help": {
+    "text": "Không đăng nhập được?",
+    "source": "49481dcb"
+  },
+  "signIn.help.newPhoneQ": {
+    "text": "Điện thoại mới, hoặc bị mất điện thoại?",
+    "source": "cdae5672"
+  },
+  "signIn.help.newPhoneA": {
+    "text": "Hãy nhờ quản lý gửi liên kết thiết bị mới. Liên kết này chuyển quyền truy cập và lịch sử của bạn sang điện thoại mới, và điện thoại cũ sẽ không dùng được nữa.",
+    "source": "520571f4"
+  },
+  "signIn.help.whichQ": {
+    "text": "Không nhớ đã dùng tài khoản nào?",
+    "source": "4be81b64"
+  },
+  "signIn.help.whichA": {
+    "text": "Hãy thử tài khoản mà email mời được gửi đến.",
+    "source": "04397add"
+  },
+  "signIn.help.stuckQ": {
+    "text": "Vẫn không được?",
+    "source": "32677272"
+  },
+  "signIn.help.stuckA": {
+    "text": "Hãy nói chuyện trực tiếp hoặc gọi điện cho quản lý. Không ai từ Business OS liên hệ với bạn về việc đăng nhập.",
+    "source": "41b27353"
+  },
+  "signIn.noPasswords": {
+    "text": "Business OS không bao giờ hỏi mật khẩu, hay mã qua tin nhắn hoặc cuộc gọi. Nếu có ai hỏi, đó không phải chúng tôi: hãy báo cho quản lý.",
+    "source": "655963fa"
   },
   "signIn.failed": {
     "text": "Đăng nhập chưa hoàn tất. Vui lòng thử lại.",
@@ -514,6 +598,226 @@
   "timesheet.nothing": {
     "text": "Không có gì đang chờ.",
     "source": "557e1271"
+  },
+  "timeOff.title": {
+    "text": "Nghỉ phép",
+    "source": "d062dfb1"
+  },
+  "timeOff.none": {
+    "text": "Bạn chưa xin nghỉ ngày nào.",
+    "source": "f349476f"
+  },
+  "timeOff.ask": {
+    "text": "Xin nghỉ phép",
+    "source": "35a30e4f"
+  },
+  "timeOff.range": {
+    "text": "{first} đến {last}",
+    "source": "65d83c5c"
+  },
+  "timeOff.daysHours": {
+    "text": "{days} ngày trong tuần × {hours}",
+    "source": "3651d031"
+  },
+  "timeOff.reason": {
+    "text": "{name}: {reason}",
+    "source": "21f3dee2"
+  },
+  "timeOff.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "timeOff.kind.vacation": {
+    "text": "Nghỉ phép năm",
+    "source": "49ba8c2a"
+  },
+  "timeOff.kind.sick": {
+    "text": "Nghỉ ốm",
+    "source": "b458eda7"
+  },
+  "timeOff.kind.unpaid": {
+    "text": "Nghỉ không lương",
+    "source": "82f29798"
+  },
+  "timeOff.status.waiting": {
+    "text": "Đang chờ",
+    "source": "c9450e48"
+  },
+  "timeOff.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "timeOff.status.sentBack": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "timeOff.status.cancelled": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "today.morning": {
+    "text": "Chào buổi sáng, {name}",
+    "source": "05910ca1"
+  },
+  "today.afternoon": {
+    "text": "Chào buổi chiều, {name}",
+    "source": "17c4e645"
+  },
+  "today.evening": {
+    "text": "Chào buổi tối, {name}",
+    "source": "0169b77d"
+  },
+  "today.queued": {
+    "text": "Một lần chấm công đang lưu trên điện thoại này. Sẽ gửi khi bạn có mạng lại.",
+    "source": "901d8eca"
+  },
+  "today.clock": {
+    "text": "Chấm công",
+    "source": "bb5f80fd"
+  },
+  "today.notClockedIn": {
+    "text": "Bạn chưa vào ca.",
+    "source": "0012deb5"
+  },
+  "today.onClock": {
+    "text": "Đang trong ca",
+    "source": "f08380e1"
+  },
+  "today.tipsOnTime": {
+    "text": "Thêm tiền tip hoặc ghi chú ở mục Giờ làm",
+    "source": "d3f05aa3"
+  },
+  "today.offline": {
+    "text": "Mất sóng? Vẫn dùng được. Sẽ gửi khi bạn có mạng lại.",
+    "source": "e3f44e18"
+  },
+  "today.weekTotal": {
+    "text": "{hours} trên {limit} giờ",
+    "source": "5c224426"
+  },
+  "today.weekChart": {
+    "text": "Giờ làm tuần này: {days}",
+    "source": "c0aaa68f"
+  },
+  "today.overtime": {
+    "text": "Tăng ca tính sau {limit} giờ.",
+    "source": "a5845cfd"
+  },
+  "today.payday": {
+    "text": "Ngày lĩnh lương tới",
+    "source": "604714b4"
+  },
+  "today.paydayNone": {
+    "text": "Ngày lĩnh lương sẽ hiện ở đây sau phiếu lương đầu tiên.",
+    "source": "bb013322"
+  },
+  "today.showEstimate": {
+    "text": "Xem số tiền ước tính",
+    "source": "69d64ebc"
+  },
+  "today.estimate": {
+    "text": "Khoảng {amount}",
+    "source": "836e41fe"
+  },
+  "today.noEstimate": {
+    "text": "Chưa ước tính được: mức lương của bạn chưa được nhập. Hãy hỏi bộ phận nhân sự.",
+    "source": "d4173b18"
+  },
+  "today.hide": {
+    "text": "Ẩn",
+    "source": "e10c7bcd"
+  },
+  "today.estimateNote": {
+    "text": "Khoảng chừng này trước thuế, tính theo giờ làm của bạn trong kỳ này đến nay. Phiếu lương có số tiền chính xác.",
+    "source": "05def66c"
+  },
+  "today.payStubs": {
+    "text": "Xem phiếu lương của tôi",
+    "source": "69d6e135"
+  },
+  "today.timeOff": {
+    "text": "Ngày nghỉ",
+    "source": "d062dfb1"
+  },
+  "today.timeOffNone": {
+    "text": "Không có ngày nghỉ sắp tới.",
+    "source": "f925a810"
+  },
+  "today.askTimeOff": {
+    "text": "Xin nghỉ",
+    "source": "35a30e4f"
+  },
+  "today.forYou": {
+    "text": "Việc của bạn",
+    "source": "7d50e03b"
+  },
+  "today.nothingForYou": {
+    "text": "Không có việc nào đang chờ bạn.",
+    "source": "9e011dcd"
+  },
+  "today.late": {
+    "text": "Trễ hạn",
+    "source": "03079941"
+  },
+  "today.allTasks": {
+    "text": "Xem tất cả công việc",
+    "source": "9a35cf81"
+  },
+  "timeOff.firstDay": {
+    "text": "Ngày đầu",
+    "source": "6714a87f"
+  },
+  "timeOff.lastDay": {
+    "text": "Ngày cuối",
+    "source": "96301ce7"
+  },
+  "timeOff.hoursPerDay": {
+    "text": "Số giờ mỗi ngày",
+    "source": "81be0a61"
+  },
+  "timeOff.type": {
+    "text": "Loại",
+    "source": "d155d06d"
+  },
+  "timeOff.note": {
+    "text": "Ghi chú cho quản lý (không bắt buộc)",
+    "source": "62ddbf01"
+  },
+  "timeOff.howItWorks": {
+    "text": "Quản lý của bạn sẽ duyệt. Sau đó yêu cầu hiện ở đây và được đưa vào bảng lương cho bạn. Chỉ tính ngày trong tuần; ngày nghỉ không lương thì không được trả lương.",
+    "source": "8c799732"
+  },
+  "timeOff.fillIn": {
+    "text": "Hãy chọn ngày đầu và số giờ mỗi ngày.",
+    "source": "a4dd6553"
+  },
+  "timeOff.send": {
+    "text": "Gửi cho quản lý",
+    "source": "892f5939"
+  },
+  "timeOff.toDecide": {
+    "text": "Nghỉ phép chờ duyệt",
+    "source": "b69f1773"
+  },
+  "timeOff.cardLabel": {
+    "text": "Nghỉ phép của {name} từ {first}",
+    "source": "500845ad"
+  },
+  "timeOff.reasonLabel": {
+    "text": "Lý do (cần khi trả lại)",
+    "source": "d54ccf34"
+  },
+  "timeOff.sayWhy": {
+    "text": "Hãy cho biết lý do trả lại.",
+    "source": "dba8ad65"
+  },
+  "timeOff.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "timeOff.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
   },
   "timesheet.sayWhy": {
     "text": "Hãy ghi rõ cần sửa gì khi trả lại.",

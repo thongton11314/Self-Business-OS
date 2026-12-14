@@ -70,7 +70,7 @@ const items = (nav: HTMLElement) =>
 
 test("signed out: the sign-in screen", async () => {
   renderApp({ state: "signed-out" });
-  expect(await screen.findByRole("button", { name: "Sign in with Internet Identity" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /Use my phone's face or fingerprint/ })).toBeInTheDocument();
 });
 
 test("a principal with no grant is denied", async () => {
@@ -80,11 +80,11 @@ test("a principal with no grant is denied", async () => {
   expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
 });
 
-test("staff get Time, Expenses, Ask, Tasks, Me on the bottom bar and land on Time", async () => {
+test("staff get Today, Time, Expenses, Ask, Me on the bottom bar and land on Today", async () => {
   renderApp({ api: fakeApi([RoleKey.Staff]) });
   const bar = await screen.findByRole("navigation", { name: "Bottom bar" });
-  expect(items(bar)).toEqual(["Time", "Expenses", "Ask", "Tasks", "Me"]);
-  expect(await screen.findByRole("heading", { name: "Time" })).toBeInTheDocument();
+  expect(items(bar)).toEqual(["Today", "Time", "Expenses", "Ask", "Me"]);
+  expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
 });
 
 test("the owner's desktop menu", async () => {

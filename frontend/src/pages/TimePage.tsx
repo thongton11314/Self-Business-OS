@@ -11,6 +11,7 @@ import { useAuth } from "../auth/auth";
 import { RoleKey, TagRuleScope, type ClockOutRequest, type MyTimeView, type NodeView, type TagRuleView, type TimeEntryView, type TimeTag } from "../bindings/organization/organization";
 import { useMe, useNodes } from "../shell/data";
 import { dollars, parseDollars } from "./AdminPage";
+import { TimeOffSection } from "./TimeOffScreens";
 import { ApproveScreen, mondayOf, MyWeekScreen } from "./TimesheetScreens";
 import { dateLocale, useT } from "../i18n";
 
@@ -74,7 +75,6 @@ export type ClockActions = {
 
 export function TimePage() {
   const { api, principal } = useAuth();
-  const qc = useQueryClient();
   const me = useMe();
   const roles = new Set((me.data?.grants ?? []).map((g) => g.role));
   const sees = [RoleKey.Owner, RoleKey.LocationManager, RoleKey.HrManager].some((r) => roles.has(r));
@@ -98,10 +98,41 @@ export function TimePage() {
   });
   // An update call, so the hours on the approval cards come back certified.
   const toApprove = useQuery({ queryKey: ["timesheets_to_approve", principal], enabled: !!api && approves, queryFn: async () => ok(await api!.timesheets_to_approve()) });
+  const { actions, queued, run } = useClock();
+  const { t, tn } = useT();
+
+  if (mine.isLoading || nodes.isLoading) return <p>{t("time.loading")}</p>;
+  if (mine.error) return <p role="alert">{mine.error.message}</p>;
+  return (
+    <section className="max-w-3xl space-y-8">
+      <h1 className="text-2xl font-semibold">{t("time.title")}</h1>
+      {queued > 0 && (
+        <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {tn("time.queued", queued)}
+        </p>
+      )}
+      <MyClockScreen my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
+      {week.data && <MyWeekScreen week={week.data} nodes={nodes.data ?? []} weeksBack={weeksBack} onWeek={setWeeksBack} onSubmit={() => run(async () => ok(await api!.submit_timesheet(weekStart)))} />}
+      <TimeOffSection inDirectory={!!mine.data?.in_directory} />
+      {approves && toApprove.data && (
+        <ApproveScreen sheets={toApprove.data} nodes={nodes.data ?? []} onDecide={(id, approve, note) => run(async () => ok(await api!.decide_timesheet(id, approve, note)))} />
+      )}
+      {sees && team.data && (
+        <TeamNowScreen entries={team.data} nodes={nodes.data ?? []} nowMs={now} onFix={(id, start, end, reason) => run(async () => ok(await api!.fix_time_entry(id, start, end, reason)))} />
+      )}
+      {manages && rules.data && <TagRulesScreen rules={rules.data} nodes={nodes.data ?? []} onSet={(rule, required) => run(async () => ok(await api!.set_time_tag_rule(rule, required)))} />}
+    </section>
+  );
+}
+
+/** Clocking in and out, shared by Time and Today: punches made offline are kept
+ * on the phone and sent, with the phone's times, once it is back online. */
+export function useClock() {
+  const { api, principal } = useAuth();
+  const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ predicate: (q) => ["my_time", "clocked_in", "time_tag_rules", "my_timesheet_week", "timesheets_to_approve"].includes(q.queryKey[0] as string) });
   const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
   const [queued, setQueued] = useState(queueOf(loadQueue(), principal).length);
-  const { t, tn } = useT();
 
   // Send anything kept while offline, oldest first, with the phone's times.
   useEffect(() => {
@@ -160,29 +191,7 @@ export function TimePage() {
       }),
   };
 
-  if (mine.isLoading || nodes.isLoading) return <p>{t("time.loading")}</p>;
-  if (mine.error) return <p role="alert">{mine.error.message}</p>;
-  return (
-    <section className="max-w-3xl space-y-8">
-      <h1 className="text-2xl font-semibold">{t("time.title")}</h1>
-      {queued > 0 && (
-        <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          {tn("time.queued", queued)}
-        </p>
-      )}
-      <MyClockScreen my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
-      {week.data && (
-        <MyWeekScreen week={week.data} nodes={nodes.data ?? []} weeksBack={weeksBack} onWeek={setWeeksBack} onSubmit={() => m.mutateAsync(async () => ok(await api!.submit_timesheet(weekStart)))} />
-      )}
-      {approves && toApprove.data && (
-        <ApproveScreen sheets={toApprove.data} nodes={nodes.data ?? []} onDecide={(id, approve, note) => m.mutateAsync(async () => ok(await api!.decide_timesheet(id, approve, note)))} />
-      )}
-      {sees && team.data && (
-        <TeamNowScreen entries={team.data} nodes={nodes.data ?? []} nowMs={now} onFix={(id, start, end, reason) => m.mutateAsync(async () => ok(await api!.fix_time_entry(id, start, end, reason)))} />
-      )}
-      {manages && rules.data && <TagRulesScreen rules={rules.data} nodes={nodes.data ?? []} onSet={(rule, required) => m.mutateAsync(async () => ok(await api!.set_time_tag_rule(rule, required)))} />}
-    </section>
-  );
+  return { actions, queued, run: (f: () => Promise<unknown>) => m.mutateAsync(f) };
 }
 
 export function MyClockScreen({ my, nodes, actions, nowMs }: { my: MyTimeView; nodes: readonly NodeView[]; actions: ClockActions; nowMs: number }) {

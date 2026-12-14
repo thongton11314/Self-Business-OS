@@ -35,6 +35,7 @@ import {
   MorePage,
   PlaceholderPage,
   TasksPage,
+  TodayPage,
   DashboardsPage,
   LocationsPage,
   AuditPage,
@@ -101,6 +102,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "bills") return <BillsPage />;
       if (item.id === "sales") return <SalesPage />;
       if (item.id === "tasks") return <TasksPage />;
+      if (item.id === "today") return <TodayPage />;
       if (item.id === "locations") return <LocationsPage />;
       if (item.id === "ask") return <AskPage />;
       return <PlaceholderPage item={item} />;

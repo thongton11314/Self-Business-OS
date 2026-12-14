@@ -32,7 +32,7 @@ export function WelcomePage() {
     );
   }
   if (auth.state !== "signed-in") {
-    return <SignInPage title="Welcome to Business OS" lead="Sign in with a passkey to set up your business. You'll be its owner." />;
+    return <SignInPage title="Welcome to Business OS" lead="Sign in to set up your business. You'll be its owner." />;
   }
   return <SetupForm code={code} />;
 }
@@ -57,11 +57,7 @@ function SetupForm({ code }: { code: string }) {
         <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-400">
           Couldn't load the time zones. Check your connection and try again.
         </p>
-        <button
-          type="button"
-          className="mt-4 rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700"
-          onClick={() => zones.refetch()}
-        >
+        <button type="button" className="mt-4 rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700" onClick={() => zones.refetch()}>
           Try again
         </button>
       </Centered>
@@ -102,24 +98,20 @@ function SetupForm({ code }: { code: string }) {
         </label>
         <label className="block text-sm">
           Time zone
-          <select
-            value={selected ?? ""}
-            onChange={(e) => setZone(e.target.value)}
-            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
-          >
+          <select value={selected ?? ""} onChange={(e) => setZone(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
             {list.map((z) => (
               <option key={z}>{z}</option>
             ))}
           </select>
         </label>
-        <button
-          type="submit"
-          disabled={busy || !name.trim() || !selected}
-          className="w-full rounded-md bg-teal-600 px-4 py-2 font-medium text-white hover:bg-teal-700 disabled:opacity-60"
-        >
+        <button type="submit" disabled={busy || !name.trim() || !selected} className="w-full rounded-md bg-teal-600 px-4 py-2 font-medium text-white hover:bg-teal-700 disabled:opacity-60">
           Become the owner
         </button>
-        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+            {error}
+          </p>
+        )}
       </form>
     </Centered>
   );

@@ -871,6 +871,56 @@ fn decide_timesheet(timesheet_id: u64, approve: bool, note: String) -> ApiResult
     })
 }
 
+/// Asks for time off (#396): the caller's own request, to their manager.
+#[ic_cdk::update]
+fn request_time_off(input: TimeOffRequestInput) -> ApiResult<u64> {
+    let out = guard::update("request_time_off", None, |c, ctx| {
+        bos_core::time_off::request(c, ctx, &input.into())
+    })?;
+    Ok(out as u64)
+}
+
+/// The caller's own time-off requests from the last year on (#396).
+#[ic_cdk::query]
+fn my_time_off_requests() -> ApiResult<Vec<TimeOffRequestView>> {
+    guard::query("my_time_off_requests", |c, ctx| {
+        Ok(bos_core::time_off::mine(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Cancels one of the caller's waiting time-off requests (#396).
+#[ic_cdk::update]
+fn cancel_time_off_request(request_id: u64) -> ApiResult<()> {
+    let rid = id(request_id)?;
+    guard::update("cancel_time_off_request", None, |c, ctx| {
+        bos_core::time_off::cancel(c, ctx, rid)
+    })
+}
+
+/// Waiting time-off requests the caller may decide (#396). Never their own.
+#[ic_cdk::query]
+fn time_off_requests_to_decide() -> ApiResult<Vec<TimeOffRequestView>> {
+    guard::query("time_off_requests_to_decide", |c, ctx| {
+        Ok(bos_core::time_off::to_decide(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Approves a time-off request (paid kinds go into payroll time off), or sends
+/// it back with a reason (#396).
+#[ic_cdk::update]
+fn decide_time_off_request(request_id: u64, approve: bool, reason: String) -> ApiResult<()> {
+    let rid = id(request_id)?;
+    guard::update("decide_time_off_request", None, |c, ctx| {
+        bos_core::time_off::decide(c, ctx, rid, approve, &reason)
+    })
+}
+
 /// Reopens an approved sheet so its times can be fixed; the reason is audited.
 #[ic_cdk::update]
 fn reopen_timesheet(timesheet_id: u64, reason: String) -> ApiResult<()> {

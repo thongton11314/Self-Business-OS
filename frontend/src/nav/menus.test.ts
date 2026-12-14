@@ -5,9 +5,9 @@ const labels = (items: { label: string }[]) => items.map((i) => i.label);
 
 describe("role-shaped menus (decision 0016)", () => {
   test("staff get the self-service bottom bar", () => {
-    expect(labels(phoneBar([RoleKey.Staff]))).toEqual(["Time", "Expenses", "Ask", "Tasks", "Me"]);
-    expect(labels(desktopMenu([RoleKey.Staff]))).toEqual(["Time", "Expenses", "Ask", "Tasks", "Me"]);
-    expect(homePath([RoleKey.Staff])).toBe("/time");
+    expect(labels(phoneBar([RoleKey.Staff]))).toEqual(["Today", "Time", "Expenses", "Ask", "Me"]);
+    expect(labels(desktopMenu([RoleKey.Staff]))).toEqual(["Today", "Time", "Expenses", "Ask", "Me"]);
+    expect(homePath([RoleKey.Staff])).toBe("/today");
   });
 
   test("the owner's desktop menu, with Booking hidden until Release 2", () => {
@@ -91,7 +91,7 @@ describe("grouped menus (#386, decision 0044, board 43)", () => {
   });
 
   test("staff keep their five screens", () => {
-    expect(shape(menuGroups([RoleKey.Staff]))).toEqual(["time", "expenses", "ask", "tasks", "me"]);
+    expect(shape(menuGroups([RoleKey.Staff]))).toEqual(["today", "time", "expenses", "ask", "me"]);
   });
 
   test("a manager who clocks in finds Time under People, not twice", () => {
