@@ -18,6 +18,10 @@ pub enum Class {
     Principal,
     /// Free text people type, which can contain anything.
     FreeText,
+    /// What a person was paid: gross, taxes, deductions, net, tips and hours
+    /// of paid time off. Readable in the canister (decision 0034); pay rates
+    /// stay sealed with vetKeys.
+    Pay,
 }
 
 /// How long a column is kept.
@@ -257,6 +261,134 @@ pub const DATA_MAP: &[Field] = &[
         "no screen; removed once sent or given up",
         Short,
     ),
+    // What each person was paid (payroll, decision 0034): readable in the
+    // canister so the books can be posted and stubs shown; pay rates stay sealed.
+    f(
+        "payroll_register_row",
+        "gross_cents",
+        Pay,
+        "the person, the owner and HR (payroll.read); other people's stub views logged",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_register_row",
+        "cash_tips_cents",
+        Pay,
+        "the person, the owner and HR (payroll.read); other people's stub views logged",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_register_row",
+        "paycheck_tips_cents",
+        Pay,
+        "the person, the owner and HR (payroll.read); other people's stub views logged",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_register_row",
+        "reimbursement_cents",
+        Pay,
+        "the person, the owner and HR (payroll.read); other people's stub views logged",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_register_row",
+        "employee_taxes_cents",
+        Pay,
+        "the person, the owner and HR (payroll.read); other people's stub views logged",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_register_row",
+        "deductions_cents",
+        Pay,
+        "the person, the owner and HR (payroll.read); other people's stub views logged",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_register_row",
+        "employer_taxes_cents",
+        Pay,
+        "the person, the owner and HR (payroll.read); other people's stub views logged",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_register_row",
+        "net_cents",
+        Pay,
+        "the person, the owner and HR (payroll.read); other people's stub views logged",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_register_row",
+        "cash_pay_cents",
+        Pay,
+        "the person, the owner and HR (payroll.read); other people's stub views logged",
+        WithTheRecords,
+    ),
+    f(
+        "pay_method",
+        "method",
+        Pay,
+        "the person, the owner and HR",
+        WithTheRecords,
+    ),
+    f(
+        "pay_method",
+        "cash_cents",
+        Pay,
+        "the person, the owner and HR",
+        WithTheRecords,
+    ),
+    f(
+        "pay_method",
+        "pending_cash_cents",
+        Pay,
+        "the person, the owner and HR",
+        WithTheRecords,
+    ),
+    f(
+        "cash_pay_receipt",
+        "amount_cents",
+        Pay,
+        "the person, the owner and HR (payroll.read)",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_line",
+        "tips_cents",
+        Pay,
+        "the owner and HR (payroll.read)",
+        WithTheRecords,
+    ),
+    f(
+        "time_entry",
+        "cash_tips_cents",
+        Pay,
+        "the person and their approvers",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_time_off",
+        "kind",
+        Pay,
+        "the owner and HR (payroll.read); sick time is health-adjacent",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_provider_id",
+        "provider_id",
+        Identity,
+        "the owner and HR; in export files",
+        WithTheRecords,
+    ),
+    f(
+        "payroll_register_row",
+        "provider_id",
+        Identity,
+        "the owner and HR (payroll.read)",
+        WithTheRecords,
+    ),
     // Free text that can name people.
     f(
         "claim",
@@ -372,6 +504,15 @@ pub fn looks_personal(column: &str) -> bool {
         "birth",
         "salary",
         "ssn",
+        // Pay figures (#290).
+        "gross",
+        "net_cents",
+        "net_pay",
+        "tips_cents",
+        "taxes_cents",
+        "deductions_cents",
+        "cash_pay",
+        "reimbursement_cents",
     ];
     HINTS.iter().any(|h| column.contains(h))
 }
@@ -433,6 +574,21 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn pay_figures_look_personal() {
+        for c in [
+            "gross_cents",
+            "net_cents",
+            "net_pay",
+            "cash_tips_cents",
+            "employer_taxes_cents",
+            "cash_pay_cents",
+        ] {
+            assert!(looks_personal(c), "{c}");
+        }
+        assert!(!looks_personal("amount_cents"));
     }
 
     #[test]
