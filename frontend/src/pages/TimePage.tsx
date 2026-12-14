@@ -11,6 +11,7 @@ import { useAuth } from "../auth/auth";
 import { RoleKey, TagRuleScope, type ClockOutRequest, type MyTimeView, type NodeView, type TagRuleView, type TimeEntryView, type TimeTag } from "../bindings/organization/organization";
 import { useMe, useNodes } from "../shell/data";
 import { dollars, parseDollars } from "./AdminPage";
+import { TimeOffSection } from "./TimeOffScreens";
 import { ApproveScreen, mondayOf, MyWeekScreen } from "./TimesheetScreens";
 import { dateLocale, useT } from "../i18n";
 
@@ -174,6 +175,7 @@ export function TimePage() {
       {week.data && (
         <MyWeekScreen week={week.data} nodes={nodes.data ?? []} weeksBack={weeksBack} onWeek={setWeeksBack} onSubmit={() => m.mutateAsync(async () => ok(await api!.submit_timesheet(weekStart)))} />
       )}
+      <TimeOffSection inDirectory={!!mine.data?.in_directory} />
       {approves && toApprove.data && (
         <ApproveScreen sheets={toApprove.data} nodes={nodes.data ?? []} onDecide={(id, approve, note) => m.mutateAsync(async () => ok(await api!.decide_timesheet(id, approve, note)))} />
       )}
