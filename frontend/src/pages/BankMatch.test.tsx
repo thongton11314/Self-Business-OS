@@ -123,7 +123,7 @@ test("a rule waiting for a second person can be approved", async () => {
 test("a transfer to another company's account matches in one click (#296)", async () => {
   const a = actions();
   const other = { ...line, id: 9n, bank_account_id: 4n, posted_on: "2026-12-06", amount_cents: 30_000n, description: "TRANSFER FROM CHK" };
-  a.transferCandidates = vi.fn(async () => [{ line: other, bank_account_name: "BECU operating", legal_entity_id: 2n, company_name: "Bloom Spa Bellevue LLC" }]);
+  a.transferCandidates = vi.fn(async () => [{ line: other, bank_account_name: "BECU operating", legal_entity_id: 2n, company_name: "Bloom Spa Bellevue LLC", in_transit: false }]);
   a.matchTransfer = vi.fn(async () => {});
   a.fileInTransit = vi.fn(async () => {});
   const close = vi.fn();

@@ -148,6 +148,7 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
                       {t.line.description}{" "}
                       <span className="text-slate-500">
                         · {t.bank_account_name} · {t.company_name} · {t.line.posted_on} · {signed(t.line.amount_cents)}
+                        {t.in_transit && " · filed in transit, matching clears it"}
                       </span>
                     </span>
                     {p.actions.matchTransfer && (

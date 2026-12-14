@@ -2865,6 +2865,8 @@ type TimesheetWeekView = record {
 type TransferCandidateView = record {
   legal_entity_id : nat64;
   line : BankLineView;
+  // Already filed to 1095 Transfers in transit: matching clears it.
+  in_transit : bool;
   company_name : text;
   bank_account_name : text;
 };

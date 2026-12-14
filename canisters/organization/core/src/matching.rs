@@ -903,6 +903,8 @@ fn post_opposite(
 
 /// Days apart the two sides of a transfer may be.
 const TRANSFER_DAYS: i64 = 5;
+/// How long a side filed in transit waits for the other one.
+const IN_TRANSIT_DAYS: i64 = 30;
 const TRANSFERS_IN_TRANSIT: &str = "1095";
 
 /// A new line on another of your bank accounts that looks like the other side
@@ -913,6 +915,8 @@ pub struct TransferCandidate {
     pub bank_account_name: String,
     pub legal_entity_id: i64,
     pub company_name: String,
+    /// Already filed to 1095 Transfers in transit: matching clears it.
+    pub in_transit: bool,
 }
 
 /// Other sides for a new line, closest date first. Only accounts the caller can
@@ -955,6 +959,23 @@ pub fn transfer_candidates(
         )?
         .collect::<Result<Vec<_>, _>>()?;
     let mut out = Vec::new();
+    // Sides already filed in transit in this company come first: matching
+    // clears 1095.
+    if let Ok(transit) = account_code(conn, h.entity, TRANSFERS_IN_TRANSIT) {
+        for (id, name) in in_transit_sides(conn, &h, transit)? {
+            out.push(TransferCandidate {
+                line: head(conn, id)?.line,
+                bank_account_name: name,
+                legal_entity_id: h.entity,
+                company_name: conn.query_row(
+                    "SELECT name FROM node WHERE id = ?1",
+                    [h.entity],
+                    |r| r.get(0),
+                )?,
+                in_transit: true,
+            });
+        }
+    }
     for (id, name, entity, company) in rows {
         if !access::allows(conn, ctx, cap::BANK_OPERATE, entity) {
             continue;
@@ -964,9 +985,88 @@ pub fn transfer_candidates(
             bank_account_name: name,
             legal_entity_id: entity,
             company_name: company,
+            in_transit: false,
         });
     }
     Ok(out)
+}
+
+/// Lines on the company's other accounts filed to Transfers in transit, with
+/// the opposite amount within 30 days, not yet cleared.
+fn in_transit_sides(conn: &Connection, h: &Head, transit: i64) -> CoreResult<Vec<(i64, String)>> {
+    let rows = conn
+        .prepare_cached(
+            "SELECT l.id, a.name FROM bank_line l
+             JOIN bank_account a ON a.id = l.bank_account_id
+             JOIN bank_match m ON m.bank_line_id = l.id AND m.kind = 'category' AND m.ref_id = ?1
+             WHERE l.status = 'categorized' AND a.legal_entity_id = ?2 AND l.amount_cents = ?3
+               AND l.bank_account_id != ?4
+               AND abs(julianday(l.posted_on) - julianday(?5)) <= ?6
+               AND l.id NOT IN (SELECT out_line_id FROM bank_transfer
+                                UNION SELECT in_line_id FROM bank_transfer)
+             ORDER BY abs(julianday(l.posted_on) - julianday(?5)), l.id
+             LIMIT 5",
+        )?
+        .query_map(
+            rusqlite::params![
+                transit,
+                h.entity,
+                -h.line.amount_cents,
+                h.line.bank_account_id,
+                &h.line.posted_on,
+                IN_TRANSIT_DAYS
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?
+        .collect::<Result<_, _>>()?;
+    Ok(rows)
+}
+
+/// Clears a side filed in transit with the new line that is its other side:
+/// the new line is filed to 1095 too, so the account nets to zero, and the two
+/// are tied so undoing either undoes both.
+fn clear_in_transit(
+    conn: &Connection,
+    ctx: &Ctx,
+    new: &Head,
+    filed: &Head,
+) -> CoreResult<Vec<i64>> {
+    let transit = account_code(conn, new.entity, TRANSFERS_IN_TRANSIT)?;
+    if filed.entity != new.entity
+        || !in_transit_sides(conn, new, transit)?
+            .iter()
+            .any(|(id, _)| *id == filed.line.id)
+    {
+        return Err(CoreError::Invalid(
+            "that line isn't a transfer in transit waiting for this one".into(),
+        ));
+    }
+    let j = categorize(
+        conn,
+        ctx,
+        new.line.id,
+        transit,
+        None,
+        "Transfer in transit cleared",
+    )?;
+    let (out, inn) = if new.line.amount_cents < 0 {
+        (new.line.id, filed.line.id)
+    } else {
+        (filed.line.id, new.line.id)
+    };
+    conn.execute(
+        "INSERT INTO bank_transfer (out_line_id, in_line_id, created_by, created_at_ns)
+         VALUES (?1, ?2, ?3, ?4)",
+        (out, inn, &ctx.actor, ctx.now_ns as i64),
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("bank.transfer_matched")
+            .node(new.entity)
+            .record(&format!("bank_line:{}", new.line.id)),
+    )?;
+    Ok(vec![j])
 }
 
 fn bank_line_input(acct: i64, unit: i64, debit: i64, credit: i64, memo: &str) -> LineInput {
@@ -993,6 +1093,12 @@ pub fn match_transfer(
     line_b: i64,
 ) -> CoreResult<Vec<i64>> {
     let (a, b) = (head(conn, line_a)?, head(conn, line_b)?);
+    // One side already filed in transit: clear it.
+    match (a.line.status, b.line.status) {
+        (LineStatus::New, LineStatus::Categorized) => return clear_in_transit(conn, ctx, &a, &b),
+        (LineStatus::Categorized, LineStatus::New) => return clear_in_transit(conn, ctx, &b, &a),
+        _ => {}
+    }
     for h in [&a, &b] {
         operate(conn, ctx, h.entity)?;
         require_new(conn, h)?;
@@ -2313,5 +2419,24 @@ mod tests {
         let l = line(&s, a, "2026-12-13", -120_000, "TRANSFER TO CHK 5512");
         file_in_transit(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
         assert_eq!(net(&s, s.company_a, "1095"), 120_000);
+        // The other side arrives 10 days later: it is suggested and clears 1095.
+        let other = account_in(&s, s.company_a, "1010", "Payroll checking", s.location_1);
+        let inn = line(&s, other, "2026-12-23", 120_000, "TRANSFER FROM OP");
+        let c = transfer_candidates(&s.conn, &ctx(ACCOUNTANT), inn).unwrap();
+        assert_eq!((c.len(), c[0].line.id, c[0].in_transit), (1, l, true));
+        match_transfer(&s.conn, &ctx(ACCOUNTANT), inn, l).unwrap();
+        assert_eq!(net(&s, s.company_a, "1095"), 0);
+        assert_eq!(status_of(&s, inn), LineStatus::Categorized);
+        // It isn't offered again, and undoing puts both lines back.
+        let again = line(&s, other, "2026-12-24", 120_000, "TRANSFER FROM OP 2");
+        assert!(transfer_candidates(&s.conn, &ctx(ACCOUNTANT), again)
+            .unwrap()
+            .is_empty());
+        undo(&s.conn, &ctx(ACCOUNTANT), inn).unwrap();
+        assert_eq!(
+            (status_of(&s, l), status_of(&s, inn)),
+            (LineStatus::New, LineStatus::New)
+        );
+        assert_eq!(net(&s, s.company_a, "1095"), 0);
     }
 }

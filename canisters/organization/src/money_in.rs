@@ -303,6 +303,8 @@ pub struct TransferCandidateView {
     pub bank_account_name: String,
     pub legal_entity_id: u64,
     pub company_name: String,
+    /// Already filed to 1095 Transfers in transit: matching clears it.
+    pub in_transit: bool,
 }
 
 impl From<bos_core::matching::TransferCandidate> for TransferCandidateView {
@@ -312,6 +314,7 @@ impl From<bos_core::matching::TransferCandidate> for TransferCandidateView {
             bank_account_name: c.bank_account_name,
             legal_entity_id: c.legal_entity_id as u64,
             company_name: c.company_name,
+            in_transit: c.in_transit,
         }
     }
 }
