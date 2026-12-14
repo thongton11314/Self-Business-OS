@@ -24,6 +24,7 @@ import {
   AccessReviewPage,
   OwnerHandoverPage,
   PlansPage,
+  OversightPage,
   JoinPage,
   InsightsPage,
   MePage,
@@ -105,6 +106,7 @@ const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/a
 const rolesRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/roles", component: RolesPage });
 const plansRoute = createRoute({ getParentRoute: () => appRoute, path: "/plans", component: PlansPage });
 const ownerRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/owner", component: OwnerHandoverPage });
+const oversightRoute = createRoute({ getParentRoute: () => appRoute, path: "/oversight", component: OversightPage });
 const accessReviewRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/access-review", component: AccessReviewPage });
 const businessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/business", component: BusinessSetupPage });
 const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/people", component: PeoplePage });
@@ -130,6 +132,7 @@ const routeTree = rootRoute.addChildren([
     accessReviewRoute,
     ownerRoute,
     plansRoute,
+    oversightRoute,
     businessRoute,
     peopleRoute,
     payrollRoute,

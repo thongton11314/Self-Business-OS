@@ -238,6 +238,52 @@ fn unit_figures(
     Ok((has_budget, out))
 }
 
+/// One unit's month against its approved budget, for Compare (#315): the
+/// budgeted sales and the health the owner's margin-gap rules give. None
+/// without an approved budget for that month.
+pub(crate) fn unit_plan(
+    conn: &Connection,
+    company: i64,
+    unit: i64,
+    period: u32,
+) -> CoreResult<Option<(i64, Option<Health>)>> {
+    let (has_budget, figures) = unit_figures(conn, company, unit, period, period)?;
+    if !has_budget {
+        return Ok(None);
+    }
+    let s = settings(conn)?;
+    let revenue: std::collections::BTreeSet<i64> = conn
+        .prepare_cached(
+            "SELECT id FROM account WHERE legal_entity_id = ?1 AND account_type = 'revenue'",
+        )?
+        .query_map([company], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let (mut b_in, mut b_out, mut a_in, mut a_out) = (0i64, 0i64, 0i64, 0i64);
+    for (acct, (b, a)) in &figures {
+        if revenue.contains(acct) {
+            b_in += b;
+            a_in += a;
+        } else {
+            b_out += b;
+            a_out += a;
+        }
+    }
+    let health = match (margin_bp(b_in - b_out, b_in), margin_bp(a_in - a_out, a_in)) {
+        (Some(plan), Some(actual)) => {
+            let g = actual - plan;
+            Some(if g <= -(i64::from(s.red_pts) * 100) {
+                Health::Red
+            } else if g <= -(i64::from(s.amber_pts) * 100) {
+                Health::Amber
+            } else {
+                Health::Green
+            })
+        }
+        _ => None,
+    };
+    Ok(Some((b_in, health)))
+}
+
 fn margin_bp(profit: i64, revenue: i64) -> Option<i64> {
     (revenue > 0).then(|| (i128::from(profit) * 10_000 / i128::from(revenue)) as i64)
 }

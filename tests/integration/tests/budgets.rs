@@ -6,6 +6,7 @@
 use integration_tests::*;
 use organization::api::*;
 use organization::budgets_api::*;
+use organization::scenarios_api::*;
 use organization::tasks_api::*;
 
 use integration_tests::{call_query as query, call_update as update};
@@ -165,6 +166,40 @@ fn a_manager_drafts_and_the_owner_approves() {
         user("nobody"),
         "cash_forecast",
         (None::<u64>,)
+    )
+    .is_err());
+
+    // What-if: run and save a scenario for the company; the manager can't plan.
+    let levers = vec![LeverView::ChangePrices {
+        change_bp: 500,
+        start_month: 1,
+    }];
+    let o: ScenarioOutcomeView =
+        query::<ApiResult<_>>(&pic, id, owner, "run_scenario", (company, levers.clone())).unwrap();
+    assert_eq!(o.cash.len(), 36);
+    let sid = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "save_scenario",
+        (
+            None::<u64>,
+            company,
+            "Prices up".to_string(),
+            levers.clone(),
+        ),
+    )
+    .unwrap();
+    let saved: Vec<SavedScenarioView> =
+        query::<ApiResult<_>>(&pic, id, owner, "scenarios", (company,)).unwrap();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].id, sid);
+    assert!(query::<ApiResult<ScenarioOutcomeView>>(
+        &pic,
+        id,
+        manager,
+        "run_scenario",
+        (company, levers)
     )
     .is_err());
 }

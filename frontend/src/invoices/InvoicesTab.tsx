@@ -23,6 +23,7 @@ import {
 import { money, parseMoney, today } from "../books/money";
 import { button, input, primary, table, th } from "../books/style";
 import { daysBetween, lineAmount, parseQty, qtyText } from "./math";
+import { RetainerPanel, type RetainerActions } from "./Retainer";
 
 export type Rights = { work: boolean; approveCredits: boolean };
 
@@ -67,6 +68,12 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
   const [drafting, setDrafting] = useState(!!aiDraft);
   const [fromTime, setFromTime] = useState(false);
   const [editingClient, setEditingClient] = useState<ClientView | undefined>();
+  const [retainerFor, setRetainerFor] = useState<ClientView | undefined>();
+  const [retainerActions] = useState<RetainerActions>(() => ({
+    load: async (id) => ok(await api.client_retainer(id)) ?? undefined,
+    save: async (id, r) => ok(await api.set_client_retainer(id, r)),
+    setState: async (id, a) => ok(await api.set_client_retainer_state(id, a)),
+  }));
   const on = today();
 
   const clients = useQuery({ queryKey: key("clients"), queryFn: async () => ok(await api.list_clients(entity)) });
@@ -116,15 +123,23 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
                   {c.email || "link only"} · net {c.terms_days}
                 </span>
               </span>
-              {rights.work && (
-                <button className={button} onClick={() => setEditingClient(c)} aria-label={`Edit ${c.name}`}>
-                  Edit
-                </button>
-              )}
+              <span className="space-x-1">
+                {!c.archived && (c.billing_method === BillingMethod.Retainer || c.billing_method === BillingMethod.Mix) && (
+                  <button className={button} onClick={() => setRetainerFor(c)} aria-label={`Retainer for ${c.name}`}>
+                    Retainer
+                  </button>
+                )}
+                {rights.work && (
+                  <button className={button} onClick={() => setEditingClient(c)} aria-label={`Edit ${c.name}`}>
+                    Edit
+                  </button>
+                )}
+              </span>
             </li>
           ))}
           {clients.data?.length === 0 && <li className="py-1 text-slate-500">No clients yet.</li>}
         </ul>
+        {retainerFor && <RetainerPanel key={String(retainerFor.id)} client={retainerFor} canEdit={rights.work} actions={retainerActions} onClose={() => setRetainerFor(undefined)} />}
       </section>
 
       <section aria-label="Invoices" className="print:hidden">
