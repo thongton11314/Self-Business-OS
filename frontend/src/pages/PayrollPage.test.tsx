@@ -12,6 +12,7 @@ import {
   type PayrollOverviewView,
 } from "../bindings/organization/organization";
 import { hours, PayrollScreen, timeOffMinutes, type PayrollActions } from "./PayrollPage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 const posted: PayrollImportView = {
   id: 3n,
@@ -170,7 +171,7 @@ test("the owner imports the register, sees the differences and posts it", async 
   show({ ...open, waiting: [], status: PayPeriodStatus.Exported }, true, overview, a);
   const input = await screen.findByLabelText(/Register file/);
   fireEvent.change(input, { target: { files: [new File([register], "register.csv", { type: "text/csv" })] } });
-  expect(await screen.findByText(/1 people, 1 totals or blank rows skipped/)).toBeInTheDocument();
+  expect(await screen.findByText(/1 person, 1 totals or blank rows skipped/)).toBeInTheDocument();
   expect((screen.getByRole("combobox", { name: "Gross pay" }) as HTMLSelectElement).value).toBe("Gross Earnings");
   (a.registerImport as ReturnType<typeof vi.fn>).mockResolvedValue(posted);
   fireEvent.click(screen.getByRole("button", { name: "Check register" }));
@@ -243,4 +244,17 @@ test("time off in an approved period is read-only", () => {
   expect(screen.getByText("Holiday")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Add time off" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument();
+});
+
+test("the payroll period reads in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    show(open);
+    expect(screen.getByText("Thay đổi chuyển sang")).toBeInTheDocument();
+    expect(screen.getByText(/Bảng chấm công đang chờ duyệt/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Duyệt kỳ lương" })).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });
