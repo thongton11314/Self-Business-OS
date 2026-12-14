@@ -1,21 +1,15 @@
-# Deploys main to the staging copy on ICP, if CI passed for that commit, at most
-# once an hour (decision 0024, #156): each organization canister upgrade costs
-# about 14B cycles, so deploying every merge cost $6-8 a month on busy months.
-#   - CI passes on a push to main: deploy now if the last deploy was over an hour
-#     ago, otherwise leave it for the catch-up run.
-#   - Catch-up, every 2 hours: deploy the newest main that passed CI, if it isn't
-#     on staging yet and the last deploy was over an hour ago.
-#   - "Run workflow" button: deploy main now.
+# Deploys main to the staging copy on ICP once per finished phase (decision 0041,
+# #351), replacing the hourly automatic deploys of 0024: each organization
+# canister upgrade costs about 14B cycles (about 1.6 cents), and busy development
+# ran it up to hourly.
+#   - "Run workflow" button (or an API dispatch): deploy main now. Claude presses
+#     it when a phase (a finished feature group or milestone) is on main, and for
+#     urgent fixes; the owner can press it any time.
+#   - No automatic trigger: a merge to main does not deploy staging.
 # Spend is capped by scripts/staging-budget-guard.sh (STAGING_MONTHLY_CYCLES_CAP).
 name: Deploy staging
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
-  schedule:
-    - cron: "41 */2 * * *"
   workflow_dispatch:
 
 permissions:

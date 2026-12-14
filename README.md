@@ -31,7 +31,7 @@ scripts/update-candid.sh                # after changing a canister's public met
 
 ## Ship
 
-Each PR runs CI. `main` deploys to staging automatically, at most once an hour. Production goes out only when the owner deploys a published release from their own computer. See [docs/hosting-runbook.md](docs/hosting-runbook.md).
+Each PR runs CI. Staging deploys `main` once per finished phase, from the Deploy staging button. Production goes out only when the owner deploys a published release from their own computer. See [docs/hosting-runbook.md](docs/hosting-runbook.md).
 
 ## Plan and track
 

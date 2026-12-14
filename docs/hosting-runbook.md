@@ -153,7 +153,7 @@ gh pr create --fill
 
 You can also paste the IDs into chat. **Canister IDs are public**, and Claude can open the PR.
 
-Once those files are on `main`, staging deploys automatically, at most once an hour ([0024](decisions/0024-staging-deploys-at-most-hourly.md)). The staging app is at `https://<frontend-canister-id>.icp0.io`.
+Once those files are on `main`, deploy staging from Actions, **Deploy staging**, **Run workflow** (once per phase, [0041](decisions/0041-staging-deploys-once-per-phase.md)). The staging app is at `https://<frontend-canister-id>.icp0.io`.
 
 ---
 
@@ -163,7 +163,7 @@ Once those files are on `main`, staging deploys automatically, at most once an h
 
 1. Make sure staging looks right.
 2. Start a release: Actions → **Release** → Run workflow → version `v0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). Claude may start releases when a feature is done.
-   The Release workflow first checks the commit (#43, `scripts/release-gate.sh`): CI must have passed on `main` with the **Reproducible build** job, and **Deploy staging** must have deployed that exact commit successfully in the last 30 days (a deploy the budget guard refused doesn't count). It then rebuilds and stops unless its Wasm hashes equal the ones staging runs. If staging hasn't run the commit yet (deploys are at most hourly), press **Deploy staging** → Run workflow, check it, then release. Docs-only commits skip Reproducible build, so release the newest commit where it ran. From the button, no tag is created when the check fails; for a pushed tag, delete it (`git push --delete origin v0.2.0`) and tag a commit that passed.
+   The Release workflow first checks the commit (#43, `scripts/release-gate.sh`): CI must have passed on `main` with the **Reproducible build** job, and **Deploy staging** must have deployed that exact commit successfully in the last 30 days (a deploy the budget guard refused doesn't count). It then rebuilds and stops unless its Wasm hashes equal the ones staging runs. If staging hasn't run the commit yet (it deploys once per phase), press **Deploy staging** → Run workflow, check it, then release. Docs-only commits skip Reproducible build, so release the newest commit where it ran. From the button, no tag is created when the check fails; for a pushed tag, delete it (`git push --delete origin v0.2.0`) and tag a commit that passed.
 3. When the Release workflow finishes, open the release on GitHub and read the notes and hashes. Nothing reaches production until you run the next step.
 4. On your computer:
    ```bash
@@ -310,9 +310,9 @@ It checks the manifest, creates the drill canister on the confidential subnet wi
 
 `scripts/staging-budget-guard.sh` runs before every staging deploy. It compares this month's cycle use across the staging canisters with `STAGING_MONTHLY_CYCLES_CAP` and skips the deploy once the cap is reached. Each run's summary shows what's been spent. A rise since the last deploy counts as a top-up and moves the month's baseline up, so topping up never hides earlier spend (#155). The CI key can't top up canisters or create new ones, so staging can never spend more than you loaded into it.
 
-### Staging deploys: at most once an hour
+### Staging deploys: once per phase
 
-Decision [0024](decisions/0024-staging-deploys-at-most-hourly.md). When CI passes on `main` and the last deploy was over an hour ago, staging deploys at once; otherwise a catch-up run every 2 hours deploys the newest passing `main`. To deploy right now: Actions, **Deploy staging**, **Run workflow**. Each deploy reuses the build image CI cached. After it, the **Smoke test staging** job opens the live app in a phone and a desktop browser (sign-in screen and accessibility scan, nobody signs in) and fails the run if it breaks (#188). Run it yourself with `STAGING_URL=https://<frontend-id>.icp0.io npm run e2e:staging` in `frontend/`.
+Decision [0041](decisions/0041-staging-deploys-once-per-phase.md) (it replaced hourly deploys, 0024). A merge to `main` doesn't deploy staging. When a phase is on `main` (a finished feature group or milestone), for an urgent fix, or before a release: Actions, **Deploy staging**, **Run workflow**, or `gh api -X POST repos/thongton11314/Self-Business-OS/actions/workflows/deploy-staging.yml/dispatches -f ref=main`. Each deploy reuses the build image CI cached. After it, the **Smoke test staging** job opens the live app in a phone and a desktop browser (sign-in screen and accessibility scan, nobody signs in) and fails the run if it breaks (#188). Run it yourself with `STAGING_URL=https://<frontend-id>.icp0.io npm run e2e:staging` in `frontend/`.
 
 ### Cycles monitoring
 

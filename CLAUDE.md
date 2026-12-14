@@ -52,7 +52,7 @@ Goal: take a task from Ready to merged without stopping to ask.
 - Candid changes backward compatible, or the break is explained and approved.
 - Security notes from the issue addressed; no secrets or personal data in code, logs or fixtures.
 - `docs/STATUS.md` and decision records updated if anything changed; choices made are listed in the PR.
-- Merged to `main`, deployed to staging, and checked there if user-facing.
+- Merged to `main`, deployed to staging with its phase ([0041](docs/decisions/0041-staging-deploys-once-per-phase.md)), and checked there if user-facing.
 - AI-ready and easy to reach ([0037](docs/decisions/0037-ai-ready-and-easy-navigation.md)): logic sits in one guarded core function used by the screen, the endpoint and any Ask tool; the screen has a menu place or link and a real route, and tasks link to where they are acted on.
 
 ## Filing an issue (every task is an issue first)
@@ -84,7 +84,7 @@ The "Issue triage" check labels incomplete issues `needs-triage` and comments wi
 - The `Metadata` check fails without the linked issue, a type label or the risk section. Its rules live in `scripts/check-pr-metadata.sh`; CI runs the base branch's copy, so a PR that changes the rules is checked by the old ones.
 - Changes under `.github/`, `build/`, `scripts/`, `icp.yaml`, `deny.toml` request the owner's review (CODEOWNERS); wait for it. Exception ([0020](docs/decisions/0020-integrations-and-test-merges.md)): a PR that changes CI only to add tests or checks may merge once checks pass, unless it adds secret access, a deployment environment or broader token permissions. Deploy, release, hosting and security config always wait.
 - Outside-service keys the app uses (Square, banks, email, Claude, maps) never go in chat, issues or GitHub secrets; the owner pastes them into the app ([docs/integrations.md](docs/integrations.md)).
-- Squash merge only. Claude reviews and merges to `main` once CI and `Metadata` pass; staging deploys the newest `main` at most once an hour ([0024](docs/decisions/0024-staging-deploys-at-most-hourly.md)), or at once from the Deploy staging button.
+- Squash merge only. Claude reviews and merges to `main` once CI and `Metadata` pass; staging deploys once per phase ([0041](docs/decisions/0041-staging-deploys-once-per-phase.md)): when a feature group or milestone is on `main`, or for an urgent fix, dispatch **Deploy staging** (`gh api -X POST repos/thongton11314/Self-Business-OS/actions/workflows/deploy-staging.yml/dispatches -f ref=main`) and check the run.
 
 ## Working with GitHub Copilot
 
