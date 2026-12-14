@@ -1,7 +1,7 @@
 // Routes: the welcome link, then every menu screen inside the signed-in shell.
 import { QueryClient } from "@tanstack/react-query";
 import type { ComponentType } from "react";
-import { Crumbs } from "./nav/Crumbs";
+import { Crumbs, type CrumbParent } from "./nav/Crumbs";
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, type RouterHistory } from "@tanstack/react-router";
 import { useAuth } from "./auth/auth";
 import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
@@ -119,25 +119,28 @@ const ownerRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/o
 const oversightRoute = createRoute({ getParentRoute: () => appRoute, path: "/oversight", component: OversightPage });
 const accessReviewRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/access-review", component: underAdmin(AccessReviewPage) });
 const businessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/business", component: underAdmin(BusinessSetupPage) });
-const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/people", component: underAdmin(PeoplePage) });
-const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: underAdmin(PayrollPage) });
-const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: DashboardsPage });
+const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/people", component: PeoplePage });
+const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: under("people", PayrollPage) });
+const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: under("insights", DashboardsPage) });
 const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: underAdmin(DashboardBuilderPage) });
 const auditRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/audit", component: underAdmin(AuditPage) });
 const operationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/operations", component: underAdmin(OperationsPage) });
 const searchRoute = createRoute({ getParentRoute: () => appRoute, path: "/search", component: SearchPage });
 const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup", component: SetupPage });
 
-/** An Admin sub-page with the "Admin ›" breadcrumb above it (#371). */
-function underAdmin(Page: ComponentType) {
-  return function AdminSubPage() {
+/** A sub-page with the breadcrumb of its place in the menu above it (#371, #386). */
+function under(parent: CrumbParent, Page: ComponentType) {
+  return function SubPage() {
     return (
       <>
-        <Crumbs parent="admin" />
+        <Crumbs parent={parent} />
         <Page />
       </>
     );
   };
+}
+function underAdmin(Page: ComponentType) {
+  return under("admin", Page);
 }
 
 const routeTree = rootRoute.addChildren([

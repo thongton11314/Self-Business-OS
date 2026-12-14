@@ -2860,5 +2860,22 @@
   "integ.testOk": "✓ Connection OK. {detail}",
   "integ.testFailed": "✗ Connection failed: {detail}",
   "integ.saving": "Saving…",
-  "integ.alertSaved": "✓ Saved. Owner alerts go to {address}."
+  "integ.alertSaved": "✓ Saved. Owner alerts go to {address}.",
+  "menu.plans": "Plans",
+  "menu.people": "People",
+  "menu.money": "Money",
+  "menu.sub.overview": "Overview",
+  "menu.sub.dashboards": "Dashboards",
+  "menu.sub.oversight": "Compare locations",
+  "menu.sub.map": "Map",
+  "menu.sub.team": "Team",
+  "menu.sub.time": "Time",
+  "menu.sub.payroll": "Payroll",
+  "menu.sub.bank": "Bank",
+  "menu.sub.bills": "Bills and invoices",
+  "menu.sub.books": "Books",
+  "menu.sub.setup": "Business setup",
+  "menu.sub.integrations": "Integrations",
+  "menu.sub.operations": "Operations",
+  "menu.sub.audit": "Audit trail"
 }

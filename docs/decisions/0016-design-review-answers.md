@@ -1,6 +1,6 @@
 # 0016. Design review answers: role menus, win-back offers, shifts, sales tax, approvals
 
-- Status: Accepted
+- Status: Accepted. The desktop menus are regrouped by [0044](0044-streamlined-menus-approvals-ask-profile-timeline.md); the phone bars stand
 - Approved: 2026-12-12 by the owner, on decision cards in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSd8m64k7PeJaeZZpQ1dd1LYX) (owner access only), for issue #29. Each answer matched the recommendation. Amends [0004](0004-functionality-and-releases.md) (sales tax report in Release 1; shift schedules in Release 2) and [0015](0015-ai-assistant.md) (schedule-change drafts move to Release 2 with shifts).
 
 ## Decision

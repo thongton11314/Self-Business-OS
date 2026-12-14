@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { RoleKey } from "../bindings/organization/organization";
 import { useAuth } from "../auth/auth";
-import { moreMenu, type MenuItem } from "../nav/menus";
+import { moreGroups, type MenuItem } from "../nav/menus";
 import { ThemeToggle } from "../shell/ThemeToggle";
 import { MeProfile } from "./MeProfile";
 import { useT, type MessageKey } from "../i18n";
@@ -19,18 +19,29 @@ export function PlaceholderPage({ item }: { item: MenuItem }) {
   );
 }
 
-/** Phone "More": the rest of the desktop menu. */
+/** Phone "More": the rest of the grouped menu (#386). */
 export function MorePage({ roles }: { roles: readonly RoleKey[] }) {
   const { t } = useT();
   return (
     <section>
       <h1 className="text-2xl font-semibold">{t("more.title")}</h1>
       <ul className="mt-4 divide-y divide-slate-200 dark:divide-slate-800">
-        {moreMenu(roles).map((i) => (
-          <li key={i.id}>
-            <Link to={i.path} className="block py-3">
-              {t(`menu.${i.id}` as MessageKey)}
+        {moreGroups(roles).map((g) => (
+          <li key={g.id}>
+            <Link to={g.path} className="block py-3">
+              {t(`menu.${g.id}` as MessageKey)}
             </Link>
+            {g.children.length > 0 && (
+              <ul className="-mt-1 mb-2 flex flex-wrap gap-x-4 pl-3 text-sm">
+                {g.children.map((c) => (
+                  <li key={c.id}>
+                    <Link to={c.path} className="block py-2 text-slate-600 dark:text-slate-300">
+                      {t(`menu.sub.${c.id}` as MessageKey)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
         <li>

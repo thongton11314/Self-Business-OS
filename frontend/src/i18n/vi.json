@@ -11446,5 +11446,73 @@
   "integ.alertSaved": {
     "text": "✓ Đã lưu. Cảnh báo cho chủ sẽ gửi đến {address}.",
     "source": "6869b8ee"
+  },
+  "menu.plans": {
+    "text": "Kế hoạch",
+    "source": "88c56053"
+  },
+  "menu.people": {
+    "text": "Nhân sự",
+    "source": "8390060e"
+  },
+  "menu.money": {
+    "text": "Tài chính",
+    "source": "b34b4bef"
+  },
+  "menu.sub.overview": {
+    "text": "Tổng quan",
+    "source": "6a494fba"
+  },
+  "menu.sub.dashboards": {
+    "text": "Bảng tổng quan",
+    "source": "4f961498"
+  },
+  "menu.sub.oversight": {
+    "text": "So sánh địa điểm",
+    "source": "5221b4d8"
+  },
+  "menu.sub.map": {
+    "text": "Bản đồ",
+    "source": "44a7f051"
+  },
+  "menu.sub.team": {
+    "text": "Nhân viên",
+    "source": "2329c92c"
+  },
+  "menu.sub.time": {
+    "text": "Chấm công",
+    "source": "dfe4e404"
+  },
+  "menu.sub.payroll": {
+    "text": "Bảng lương",
+    "source": "3b673e3a"
+  },
+  "menu.sub.bank": {
+    "text": "Ngân hàng",
+    "source": "a274c5b7"
+  },
+  "menu.sub.bills": {
+    "text": "Hóa đơn",
+    "source": "d0e77660"
+  },
+  "menu.sub.books": {
+    "text": "Sổ sách",
+    "source": "d9d036b1"
+  },
+  "menu.sub.setup": {
+    "text": "Thiết lập doanh nghiệp",
+    "source": "be038a82"
+  },
+  "menu.sub.integrations": {
+    "text": "Kết nối",
+    "source": "e7fbaffa"
+  },
+  "menu.sub.operations": {
+    "text": "Vận hành",
+    "source": "a78e754f"
+  },
+  "menu.sub.audit": {
+    "text": "Nhật ký kiểm tra",
+    "source": "34742914"
   }
 }
