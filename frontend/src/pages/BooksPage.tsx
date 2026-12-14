@@ -1,6 +1,7 @@
 // Books (#95, #96): chart of accounts, journal entry, journals, trial balance,
 // general ledger, periods with the close checklist, and opening balances.
 // Keyboard: Alt+1 to Alt+7 switch tabs; on the journal form ⌘/Ctrl+Enter saves.
+import { useSluggedTabParam } from "../nav/tabs";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ok } from "../api/organization";
@@ -60,7 +61,7 @@ export function BooksPage() {
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
   const entity = company?.id;
   const units = unitsOf(nodes, entity);
-  const [tab, setTab] = useState<Tab>(aiDraft ? "New entry" : "Journals");
+  const [tab, setTab] = useSluggedTabParam<Tab>(TABS, aiDraft ? "New entry" : "Journals");
   const thisMonth = periodOfDate(new Date());
   const fyStart = fiscalYearStart(thisMonth, company?.entity?.fiscal_year_start_month ?? 1);
   const [from, setFrom] = useState(fyStart);
@@ -85,7 +86,7 @@ export function BooksPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [setTab]);
 
   const on = !!api && entity !== undefined;
   // Between companies (#297): the other company's accounts and locations.

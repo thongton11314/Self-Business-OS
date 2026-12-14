@@ -4,6 +4,7 @@
 // grants reach, so each role sees its own jobs: the owner cash, what needs them,
 // alerts and location health; a manager their location and approvals; staff
 // their shortcuts; the accountant the bank inbox.
+import { AppLink } from "../nav/AppLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -101,7 +102,17 @@ export function NeedsYou({ waiting, alerts }: { waiting: readonly WaitingView[];
         {t("home.needsYou")} <span className="ml-1 rounded-full bg-white px-2 text-sm text-teal-800">{total + alerts}</span>
       </h2>
       <p className="text-sm opacity-90">
-        {tn("home.approvals", total)} · {tn("home.alerts", alerts)}
+        <Link to="/tasks" className="underline-offset-2 hover:underline">
+          {tn("home.approvals", total)}
+        </Link>
+        {" · "}
+        {alerts > 0 ? (
+          <a href="#alerts" className="underline-offset-2 hover:underline">
+            {tn("home.alerts", alerts)}
+          </a>
+        ) : (
+          tn("home.alerts", alerts)
+        )}
       </p>
       {waiting.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2 text-sm">
@@ -192,13 +203,15 @@ export function Alerts({ alerts }: { alerts: readonly AlertView[] }) {
   const shown = all ? alerts : alerts.slice(0, 3);
   const { t } = useT();
   return (
-    <div className={card}>
+    <div id="alerts" className={card}>
       <h2 className="font-semibold">{t("home.alertsTitle")}</h2>
       <ul className="mt-2 space-y-1 text-sm">
         {shown.map((a, i) => (
           <li key={i} className="flex items-start gap-2">
             <span role="img" className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[a.level]}`} aria-label={t(HEALTH_WORD[a.level])} />
-            {a.text}
+            <AppLink path={a.path} className="underline-offset-2 hover:underline">
+              {a.text}
+            </AppLink>
           </li>
         ))}
       </ul>

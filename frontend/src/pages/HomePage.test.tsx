@@ -59,7 +59,7 @@ test("a location 10 points under target shows a red dot with the reason", async 
 });
 
 test("needs you links each kind and shows three alerts until asked for more", async () => {
-  const alert = (text: string) => ({ kind: AlertKindKey.OverdueClient, level: HealthKey.Amber, text });
+  const alert = (text: string) => ({ kind: AlertKindKey.OverdueClient, level: HealthKey.Amber, text, path: "/bills?tab=invoices" });
   withRouter(
     <HomeBody
       roles={[RoleKey.LocationManager]}
@@ -76,7 +76,10 @@ test("needs you links each kind and shows three alerts until asked for more", as
   );
   expect(await screen.findByRole("link", { name: "2 expense claims" })).toHaveAttribute("href", "/expenses");
   expect(screen.getByRole("link", { name: "1 timesheet" })).toHaveAttribute("href", "/time");
-  expect(screen.getByText("3 approvals · 4 alerts")).toBeInTheDocument();
+  // The summary opens Tasks and the alerts; each alert opens where it is acted on (#365).
+  expect(screen.getByRole("link", { name: "3 approvals" })).toHaveAttribute("href", "/tasks");
+  expect(screen.getByRole("link", { name: "4 alerts" })).toHaveAttribute("href", "#alerts");
+  expect(screen.getByRole("link", { name: "one" })).toHaveAttribute("href", "/bills?tab=invoices");
   expect(screen.queryByText("four")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Show all 4" }));
   expect(screen.getByText("four")).toBeInTheDocument();

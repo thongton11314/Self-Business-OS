@@ -106,6 +106,9 @@ pub struct Alert {
     pub node_id: Option<i64>,
     /// A plain sentence.
     pub text: String,
+    /// Where the alert is acted on: an app path with the tab, such as
+    /// `/bills?tab=invoices` (#365, decision 0037).
+    pub path: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -535,6 +538,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
         if waited >= WAITING_BUSINESS_DAYS {
             alerts.push(Alert {
                 kind: AlertKind::ApprovalWaiting,
+                path: "/tasks".into(),
                 level: Health::Amber,
                 node_id: None,
                 text: format!(
@@ -563,6 +567,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
             if now < floor {
                 alerts.push(Alert {
                     kind: AlertKind::LowCash,
+                    path: "/plans?tab=forecast".into(),
                     level: Health::Red,
                     node_id: Some(*id),
                     text: format!(
@@ -579,6 +584,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                 let w = &f.weeks[wk];
                 alerts.push(Alert {
                     kind: AlertKind::LowCash,
+                    path: "/plans?tab=forecast".into(),
                     level: Health::Amber,
                     node_id: Some(*id),
                     text: format!(
@@ -592,6 +598,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
             } else if let Some(p) = then.map(|t| now + (now - t)).filter(|p| *p < floor) {
                 alerts.push(Alert {
                     kind: AlertKind::LowCash,
+                    path: "/plans?tab=forecast".into(),
                     level: Health::Amber,
                     node_id: Some(*id),
                     text: format!(
@@ -618,6 +625,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                 .unwrap_or(AMBER_OVERDUE_DAYS);
             alerts.push(Alert {
                 kind: AlertKind::OverdueClient,
+                path: "/bills?tab=invoices".into(),
                 level: if days >= RED_OVERDUE_DAYS { Health::Red } else { Health::Amber },
                 node_id: Some(*id),
                 text: format!(
@@ -660,6 +668,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                 if usual > 0 && total > usual * UNUSUAL_FACTOR {
                     alerts.push(Alert {
                         kind: AlertKind::UnusualSpend,
+                        path: "/bills?tab=bills".into(),
                         level: Health::Amber,
                         node_id: Some(unit),
                         text: format!(
@@ -701,6 +710,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                     level: Health::Amber,
                     node_id: None,
                     text: "Access review due: check who can do what in Admin, Access review".into(),
+                    path: "/admin/access-review".into(),
                 });
             }
             // Authenticator codes are off until turned on (#288); remind the
@@ -713,6 +723,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                     level: Health::Amber,
                     node_id: None,
                     text: "Authenticator codes are off: require them for Owner, Admin and HR in Admin, Operations".into(),
+                    path: "/admin/operations".into(),
                 });
             }
             if n > 0 {
@@ -720,6 +731,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                     kind: AlertKind::Security,
                     level: Health::Amber,
                     node_id: None,
+                    path: "/admin/audit".into(),
                     text: format!(
                         "{n} access or connection change{} in the last 7 days; check them in the audit trail",
                         if n == 1 { "" } else { "s" }
@@ -732,6 +744,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
     for o in soft(crate::budget_actual::current_overs(conn, ctx))? {
         alerts.push(Alert {
             kind: AlertKind::OverBudget,
+            path: "/plans?tab=actual".into(),
             level: Health::Amber,
             node_id: Some(o.unit_id),
             text: o.sentence(),
@@ -1223,6 +1236,8 @@ mod tests {
             .find(|a| a.kind == AlertKind::LowCash)
             .unwrap();
         assert_eq!(low.level, Health::Amber);
+        // It opens the cash forecast, where the outlook is worked on (#365).
+        assert_eq!(low.path, "/plans?tab=forecast");
         assert_eq!(
             targets(&s.conn, &at(OWNER)).unwrap(),
             vec![Target {

@@ -74,6 +74,8 @@ type AlertKindKey = variant {
 type AlertView = record {
   node_id : opt nat64;
   kind : AlertKindKey;
+  // Where it is acted on: an app path with the tab, such as `/bills?tab=invoices`.
+  path : text;
   // A plain sentence.
   "text" : text;
   // Amber or Red.
@@ -3405,6 +3407,8 @@ type TaskView = record {
   node_id : opt nat64;
   kind : TaskKindKey;
   late : bool;
+  // Where it is acted on: an app path with the tab, such as `/bills?tab=bills&bill=4`.
+  path : opt text;
   due_date : opt text;
   "record" : opt text;
   since_ns : nat64;

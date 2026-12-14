@@ -3,7 +3,8 @@
 // else approves within their limit, which posts the bill; payments, partial
 // ones too; aging. A repeated vendor invoice number warns.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { recordFromAddress } from "../nav/tabs";
 import { uploadFile, type FilesApi } from "../api/files";
 import { ApiFailure, ok, type Api } from "../api/organization";
 import {
@@ -413,7 +414,12 @@ export function BillList({
   comments?: (id: bigint) => ReactNode;
 }) {
   const { t } = useT();
-  const [open, setOpen] = useState<bigint>();
+  // A task or link can name a bill (`?bill=7`, #365): it opens with its comments, highlighted.
+  const [asked] = useState(() => recordFromAddress("bill"));
+  const [open, setOpen] = useState<bigint | undefined>(asked);
+  useEffect(() => {
+    if (asked !== undefined) document.getElementById(`bill-${asked}`)?.scrollIntoView?.({ block: "center" });
+  }, [asked, bills.length]);
   const payFrom = accounts.filter(
     (a) =>
       !a.archived &&
@@ -448,7 +454,11 @@ export function BillList({
           <tbody>
             {bills.map((b) => (
               <Fragment key={String(b.id)}>
-                <tr className="border-t border-slate-100 dark:border-slate-800">
+                <tr
+                  id={`bill-${b.id}`}
+                  aria-current={asked === b.id ? "true" : undefined}
+                  className={`border-t border-slate-100 dark:border-slate-800 ${asked === b.id ? "bg-teal-50 dark:bg-teal-950" : ""}`}
+                >
                   <td>
                     {b.vendor_name}
                     {b.vendor_ref && ` #${b.vendor_ref}`}

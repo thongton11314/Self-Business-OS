@@ -297,7 +297,7 @@ pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult
         text.push_str(&tr("digest.alerts", &[("link", &link(origin, "/home"))]));
         text.push('\n');
         for a in h.alerts.iter().take(3) {
-            text.push_str(&format!("- {}\n", a.text));
+            text.push_str(&format!("- {}{}\n", a.text, link(origin, &a.path)));
         }
     }
     if !h.needs_you.is_empty() {

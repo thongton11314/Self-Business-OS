@@ -4,6 +4,7 @@
 // location's point of sale (Square, or a file import for any other) and tag menu
 // items with a business line. Square is read every 15 minutes and each closed
 // day posts to the books on its own. The canister decides who may do what.
+import { useTabParam } from "../nav/tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { ok } from "../api/organization";
@@ -182,13 +183,17 @@ export function SalesScreen(p: {
   cash?: ReactNode;
 }) {
   const { t } = useT();
-  const [tab, setTab] = useState<"day" | "cash" | "customers" | "import" | "setup">("day");
+  type SalesTab = "day" | "cash" | "customers" | "import" | "setup";
   const canManage = p.items !== undefined;
-  const tabs: [typeof tab, string][] = [["day", t("sales.tab.day")]];
+  const tabs: [SalesTab, string][] = [["day", t("sales.tab.day")]];
   if (p.cash) tabs.push(["cash", t("sales.tab.cash")]);
   if (p.customers) tabs.push(["customers", t("sales.tab.customers")]);
   if (p.fileImport) tabs.push(["import", t("bank.tab.import")]);
   if (canManage) tabs.push(["setup", t("sales.pointOfSale")]);
+  const [tab, setTab] = useTabParam<SalesTab>(
+    tabs.map(([id]) => id),
+    "day",
+  );
   return (
     <div className="mt-4">
       {tabs.length > 1 && (

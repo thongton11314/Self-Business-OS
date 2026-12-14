@@ -76,6 +76,37 @@ pub struct Task {
     pub late: bool,
 }
 
+impl Task {
+    /// Where the task is acted on: an app path with the tab and, where the
+    /// screen opens one, the record (#365, decision 0037). `None` for a
+    /// reminder that points at nothing.
+    pub fn path(&self) -> Option<String> {
+        match self.kind {
+            Kind::Claim => Some("/expenses".into()),
+            Kind::Timesheet => Some("/time".into()),
+            Kind::Bill => Some(format!("/bills?tab=bills&bill={}", self.id)),
+            Kind::InvoiceCredit => Some("/bills?tab=invoices".into()),
+            Kind::Budget => Some("/plans?tab=budgets".into()),
+            Kind::Reminder | Kind::Mention => self.record.as_deref().and_then(record_path),
+        }
+    }
+}
+
+/// The screen for a record key such as `bill:12`.
+pub fn record_path(record: &str) -> Option<String> {
+    let (kind, id) = record.split_once(':')?;
+    let id: i64 = id.parse().ok()?;
+    Some(match kind {
+        "bill" => format!("/bills?tab=bills&bill={id}"),
+        "invoice" => "/bills?tab=invoices".into(),
+        "journal" => "/books?tab=journals".into(),
+        "claim" => "/expenses".into(),
+        "directive" => "/oversight?tab=directives".into(),
+        "handover" => "/admin/owner".into(),
+        _ => return None,
+    })
+}
+
 /// A reminder a person sets for themselves.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReminderInput {
@@ -890,5 +921,65 @@ mod tests {
         let fri = localtime::day_number("2026-12-11").unwrap();
         assert_eq!(date_of(add_business_days(fri, 2)), "2026-12-15");
         assert_eq!(date_of(add_business_days(fri + 1, 1)), "2026-12-14");
+    }
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::*;
+
+    fn task(kind: Kind, id: i64, record: Option<&str>) -> Task {
+        Task {
+            key: String::new(),
+            kind,
+            id,
+            title: String::new(),
+            node_id: None,
+            record: record.map(Into::into),
+            since_ns: 0,
+            due_date: None,
+            late: false,
+        }
+    }
+
+    #[test]
+    fn each_task_opens_where_it_is_acted_on() {
+        assert_eq!(
+            task(Kind::Bill, 4, None).path().as_deref(),
+            Some("/bills?tab=bills&bill=4")
+        );
+        assert_eq!(
+            task(Kind::InvoiceCredit, 2, None).path().as_deref(),
+            Some("/bills?tab=invoices")
+        );
+        assert_eq!(
+            task(Kind::Budget, 1, None).path().as_deref(),
+            Some("/plans?tab=budgets")
+        );
+        assert_eq!(
+            task(Kind::Claim, 9, None).path().as_deref(),
+            Some("/expenses")
+        );
+        assert_eq!(
+            task(Kind::Mention, 3, Some("bill:12")).path().as_deref(),
+            Some("/bills?tab=bills&bill=12")
+        );
+        assert_eq!(
+            task(Kind::Mention, 3, Some("directive:5"))
+                .path()
+                .as_deref(),
+            Some("/oversight?tab=directives")
+        );
+        assert_eq!(
+            task(Kind::Mention, 3, Some("handover:1")).path().as_deref(),
+            Some("/admin/owner")
+        );
+    }
+
+    #[test]
+    fn reminders_without_a_known_record_open_nothing() {
+        assert_eq!(task(Kind::Reminder, 3, None).path(), None);
+        assert_eq!(task(Kind::Reminder, 3, Some("planet:1")).path(), None);
+        assert_eq!(task(Kind::Reminder, 3, Some("bill:x")).path(), None);
     }
 }
