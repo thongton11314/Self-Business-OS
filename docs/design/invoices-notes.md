@@ -46,3 +46,20 @@ Board 29 of the [Release 2 books and money canvas](https://claude.ai/artifact/NE
 | Mixed clients | The retainer covers the fixed part; hourly time stays on "from approved time" |
 | Data | Tables `client_retainer` and `retainer_invoice` (migration 68). No personal data |
 | Audit | `invoice.retainer_set`, `invoice.retainer_pause`, `invoice.retainer_resume`, `invoice.retainer_stop`, `invoice.retainer_created` |
+
+## Client job sites (#330)
+
+Board 40 of the [Release 2 job sites, cycle top-up and Ask what-if canvas](https://claude.ai/artifact/Fy5oXcefvAhA2FKr1V59cU); decision [0039](../decisions/0039-release-2-job-sites-top-up-ask-what-if.md). Code: `core/src/client_sites.rs`, table `client_site` (migration 72).
+
+| Topic | Rule |
+|---|---|
+| Where | Invoices, Clients: a "Job sites" button on each active client; the Locations map shows them in orange beside our offices and locations, with chips for our locations, client job sites and scheduled this week |
+| What | Site name (1 to 80), address (1 to 200), optional next visit date and note (up to 80). At most 50 open sites per client; the same address twice on one client is refused (spacing and case ignored) |
+| Who sees | `ledger.read` on the client's company, or `time.read` at the client's office or location (managers already see clients on time entries). Nobody else gets sites from any call, search or Ask |
+| Who changes | `ledger.draft` on the client's company, as for the client itself. Audit `client_site.add`, `.edit`, `.pin`, `.archive` |
+| Pins | Placed on the map page like a location: the address search (Google maps on), a click on the map, or a typed point. Changing the address clears the pin so it is placed again. No live location is ever stored |
+| This week | Next visit within the next 7 days in the organization's time zone, today included |
+| Nearest | The closest placed office or location the viewer sees, in metres (shown in miles) |
+| Archive | Archived sites, and all sites of archived clients, leave the map, the list and search; the address can be used again |
+| Search and Ask | ⌘K search finds a client by a site's name or address. Ask's `job_sites` tool lists sites with the caller's access (no street address to the model) and links to the Locations map (decision 0037) |
+

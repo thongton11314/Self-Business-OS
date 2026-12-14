@@ -232,6 +232,14 @@ pub const DATA_MAP: &[Field] = &[
         "owner and people with org.tax_id.read",
         WithTheRecords,
     ),
+    // Client job sites (#330): can be a sole client's home.
+    f(
+        "client_site",
+        "address",
+        Contact,
+        "people who read the client's company books or time at the place",
+        WithTheRecords,
+    ),
     f(
         "node",
         "address",

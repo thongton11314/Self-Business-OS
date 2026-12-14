@@ -3,7 +3,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
-import { HealthKey, MapProviderKey, type MapPinView, type MapView } from "../bindings/organization/organization";
+import { HealthKey, MapProviderKey, type JobSiteView, type MapPinView, type MapView } from "../bindings/organization/organization";
 import { cluster, fitZoom, project, unproject } from "./geo";
 import { LocationsBody, ManualPin } from "./LocationsPage";
 import { loadVietnamese, setLanguage } from "../i18n";
@@ -34,7 +34,23 @@ const pin = (id: number, name: string, health: HealthKey, lat?: number, lng?: nu
   can_edit: true,
 });
 const pins = [pin(5, "Portland", HealthKey.Red, 45.5152, -122.6784), pin(6, "Salem", HealthKey.Green, 44.9429, -123.0351), pin(7, "Bend", HealthKey.Green)];
-const view = (provider: MapProviderKey, google_key?: string): MapView => ({ provider, google_key, pins, can_configure: true });
+const view = (provider: MapProviderKey, google_key?: string, sites: JobSiteView[] = []): MapView => ({ provider, google_key, pins, sites, can_configure: true });
+const site = (id: number, client: string, name: string, week: boolean, lat?: number): JobSiteView => ({
+  id: BigInt(id),
+  client_id: 1n,
+  client_name: client,
+  name,
+  address: `${id} Sample St`,
+  lat_e6: lat === undefined ? undefined : BigInt(Math.round(lat * 1e6)),
+  lng_e6: lat === undefined ? undefined : -122_670_000n,
+  next_visit_on: week ? "2026-12-17" : undefined,
+  next_visit_note: week ? "Cleaning 9:00" : "",
+  this_week: week,
+  nearest_name: lat === undefined ? undefined : "Portland",
+  nearest_m: lat === undefined ? undefined : 3_380n,
+  can_edit: true,
+});
+const sites = [site(1, "Harbor Dental", "Main office", true, 45.52), site(2, "Lakeview HOA", "Clubhouse", false)];
 
 test("with the map off, no Google script loads and the list still shows every place", async () => {
   const load = vi.fn(async () => ({}));
@@ -104,4 +120,29 @@ test("in Vietnamese, the manual pin form reads in Vietnamese", async () => {
   } finally {
     setLanguage("en");
   }
+});
+
+test("job sites show beside our locations, filter by chip, and place a pin by click", async () => {
+  const set_client_site_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  wrap(<LocationsBody api={{ set_client_site_pin } as never} view={view(MapProviderKey.Open, undefined, sites)} load={vi.fn()} />);
+  const map = await screen.findByTestId("open-map");
+  expect(screen.getByRole("button", { name: "Harbor Dental, job site Main office" })).toBeInTheDocument();
+  const list = screen.getByRole("region", { name: "Job sites (2)" });
+  expect(list).toHaveTextContent("Next visit 2026-12-17 Cleaning 9:00 · nearest: Portland 2.1 mi");
+  expect(list).toHaveTextContent("No visit scheduled");
+  fireEvent.click(screen.getByRole("button", { name: "Scheduled this week" }));
+  expect(screen.getByRole("region", { name: "Job sites (1)" })).not.toHaveTextContent("Lakeview");
+  fireEvent.click(screen.getByRole("button", { name: "Scheduled this week" }));
+  fireEvent.click(screen.getByRole("button", { name: "Our locations" }));
+  expect(screen.queryByRole("listitem", { name: "Portland, in trouble" })).toBeNull();
+  fireEvent.click(screen.getAllByRole("button", { name: "Place on map" })[0]);
+  expect(screen.getByText(/Click the map where Lakeview HOA · Clubhouse/)).toBeInTheDocument();
+  fireEvent.click(map.firstElementChild!, { clientX: 10, clientY: 10 });
+  await waitFor(() => expect(set_client_site_pin).toHaveBeenCalledWith(2n, expect.any(BigInt), expect.any(BigInt), false));
+});
+
+test("with no job sites, the chips stay hidden", async () => {
+  wrap(<LocationsBody api={{} as never} view={view(MapProviderKey.Off)} load={vi.fn()} />);
+  await screen.findByRole("listitem", { name: "Portland, in trouble" });
+  expect(screen.queryByRole("group", { name: "Show on map" })).toBeNull();
 });
