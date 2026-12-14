@@ -144,12 +144,92 @@
     "source": "feab4202"
   },
   "signIn.lead": {
-    "text": "Đăng nhập bằng passkey để tiếp tục.",
-    "source": "e5114e00"
+    "text": "Đăng nhập để tiếp tục.",
+    "source": "9cc2ad85"
   },
-  "signIn.button": {
-    "text": "Đăng nhập bằng Internet Identity",
-    "source": "a0819944"
+  "signIn.way.google": {
+    "text": "Tiếp tục với Google",
+    "source": "1ef2c91b"
+  },
+  "signIn.way.apple": {
+    "text": "Tiếp tục với Apple",
+    "source": "fcfa8cf4"
+  },
+  "signIn.way.microsoft": {
+    "text": "Tiếp tục với Microsoft",
+    "source": "6d1664c8"
+  },
+  "signIn.way.passkey": {
+    "text": "Dùng khuôn mặt hoặc vân tay trên điện thoại",
+    "source": "9337db6a"
+  },
+  "signIn.wayNote.google": {
+    "text": "Gmail hoặc tài khoản Google công ty",
+    "source": "40dfad5e"
+  },
+  "signIn.wayNote.apple": {
+    "text": "Tài khoản iPhone hoặc Mac của bạn",
+    "source": "d14571cc"
+  },
+  "signIn.wayNote.microsoft": {
+    "text": "Outlook, Hotmail hoặc tài khoản công ty",
+    "source": "6be56a2c"
+  },
+  "signIn.wayNote.passkey": {
+    "text": "Nếu bạn tham gia không qua các cách trên",
+    "source": "2b8b2ad6"
+  },
+  "signIn.lastUsed": {
+    "text": "Lần trước bạn đã dùng cách này trên thiết bị này.",
+    "source": "f3f8a869"
+  },
+  "signIn.inviteHint": {
+    "text": "Lời mời của bạn được gửi đến một tài khoản {provider}.",
+    "source": "208c441d"
+  },
+  "signIn.otherWays": {
+    "text": "Dùng cách khác",
+    "source": "0ff85494"
+  },
+  "signIn.pickJoined": {
+    "text": "Chọn cách bạn đã dùng khi tham gia.",
+    "source": "44f5e25d"
+  },
+  "signIn.back": {
+    "text": "Quay lại",
+    "source": "c2954bc2"
+  },
+  "signIn.help": {
+    "text": "Không đăng nhập được?",
+    "source": "49481dcb"
+  },
+  "signIn.help.newPhoneQ": {
+    "text": "Điện thoại mới, hoặc bị mất điện thoại?",
+    "source": "cdae5672"
+  },
+  "signIn.help.newPhoneA": {
+    "text": "Hãy nhờ quản lý gửi liên kết thiết bị mới. Liên kết này chuyển quyền truy cập và lịch sử của bạn sang điện thoại mới, và điện thoại cũ sẽ không dùng được nữa.",
+    "source": "520571f4"
+  },
+  "signIn.help.whichQ": {
+    "text": "Không nhớ đã dùng tài khoản nào?",
+    "source": "4be81b64"
+  },
+  "signIn.help.whichA": {
+    "text": "Hãy thử tài khoản mà email mời được gửi đến.",
+    "source": "04397add"
+  },
+  "signIn.help.stuckQ": {
+    "text": "Vẫn không được?",
+    "source": "32677272"
+  },
+  "signIn.help.stuckA": {
+    "text": "Hãy nói chuyện trực tiếp hoặc gọi điện cho quản lý. Không ai từ Business OS liên hệ với bạn về việc đăng nhập.",
+    "source": "41b27353"
+  },
+  "signIn.noPasswords": {
+    "text": "Business OS không bao giờ hỏi mật khẩu, hay mã qua tin nhắn hoặc cuộc gọi. Nếu có ai hỏi, đó không phải chúng tôi: hãy báo cho quản lý.",
+    "source": "655963fa"
   },
   "signIn.failed": {
     "text": "Đăng nhập chưa hoàn tất. Vui lòng thử lại.",

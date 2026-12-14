@@ -9,7 +9,7 @@ test("the deployed app opens to the sign-in screen", async ({ page }) => {
   await expect(async () => {
     const res = await page.goto("/", { waitUntil: "domcontentloaded" });
     expect(res?.status()).toBe(200);
-    await expect(page.getByRole("button", { name: "Sign in with Internet Identity" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: /Continue with Google/ })).toBeVisible({ timeout: 20_000 });
   }).toPass({ timeout: 120_000, intervals: [5_000, 10_000, 20_000] });
 
   const { violations } = await new AxeBuilder({ page }).analyze();

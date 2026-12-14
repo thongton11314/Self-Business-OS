@@ -5,7 +5,10 @@
 //! becomes. You can only invite into what you could grant yourself (the
 //! delegation rule in `access`). The code is 32 random bytes from the platform;
 //! only its SHA-256 is stored, and the link carries it in the fragment
-//! (`/join#<code>`) so it never reaches a server log. The first sign-in that
+//! (`/join#<code>`) so it never reaches a server log. When the address is a
+//! well-known Google, Apple or Microsoft mailbox, the fragment also names that
+//! provider (`/join#<code>.google`) so the join page can offer the matching
+//! one-tap button first (#393); it's a hint for the screen, never checked. The first sign-in that
 //! presents it redeems it, once, within 7 days: the grant is made by the inviter
 //! (so the inviter must still hold that right), the invite is used up and both
 //! steps are audited. Admin and Owner invites email the owner when created, and
@@ -232,6 +235,19 @@ fn check_rights(conn: &Connection, ctx: &Ctx, role: Role, node_id: i64) -> CoreR
     access::check_delegation(conn, ctx, role, node_id)
 }
 
+/// The sign-in button an address most likely belongs to, from its domain:
+/// only personal mailboxes whose provider is certain. Work domains get none,
+/// since they could be on any provider.
+pub fn sign_in_hint(email: &str) -> Option<&'static str> {
+    let domain = email.trim().rsplit_once('@')?.1.to_ascii_lowercase();
+    match domain.as_str() {
+        "gmail.com" | "googlemail.com" => Some("google"),
+        "icloud.com" | "me.com" | "mac.com" => Some("apple"),
+        "outlook.com" | "hotmail.com" | "live.com" | "msn.com" => Some("microsoft"),
+        _ => None,
+    }
+}
+
 /// Makes the code live, and queues the email if there is an address.
 fn issue(
     conn: &Connection,
@@ -249,7 +265,10 @@ fn issue(
     let lang = crate::mail_text::Lang::from_key(&language);
     let role = Role::from_key(&role).ok_or_else(|| CoreError::Db("bad role".into()))?;
     let code = hex(&random);
-    let link = format!("{origin}/join#{code}");
+    let link = match email_to.as_deref().and_then(sign_in_hint) {
+        Some(way) => format!("{origin}/join#{code}.{way}"),
+        None => format!("{origin}/join#{code}"),
+    };
     let expires_at_ns = ctx.now_ns.saturating_add(INVITE_TTL_NS);
     conn.execute(
         "UPDATE staff_invite SET code_sha256 = ?2, status = 'open', expires_at_ns = ?3 WHERE id = ?1",
@@ -829,8 +848,19 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     use crate::fixture::{ctx, sample, Sample, ADMIN, MANAGER, NOW, OWNER, STAFF};
+
+    #[test]
+    fn sign_in_hint_names_only_certain_providers() {
+        assert_eq!(sign_in_hint("Alex.Nguyen@Gmail.com"), Some("google"));
+        assert_eq!(sign_in_hint("a@icloud.com"), Some("apple"));
+        assert_eq!(sign_in_hint("a@hotmail.com"), Some("microsoft"));
+        assert_eq!(sign_in_hint("a@lonestar.example"), None);
+        assert_eq!(sign_in_hint("not an email"), None);
+        assert_eq!(sign_in_hint("a@gmail.com.evil.example"), None);
+    }
 
     const ORIGIN: &str = "https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io";
     const NEWBIE: &str = "newbie-principal";

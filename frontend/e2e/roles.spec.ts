@@ -13,7 +13,7 @@ async function expectAccessible(page: Page) {
 
 test("change a role's everyday permission, then reset it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Sign in with Internet Identity" }).click();
+  await page.getByRole("button", { name: /Use my phone's face or fingerprint/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Home|Good (morning|afternoon|evening)/ })).toBeVisible();
 
   await page.goto("/admin/roles");
