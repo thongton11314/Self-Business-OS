@@ -4,6 +4,7 @@
 // location's point of sale (Square, or a file import for any other) and tag menu
 // items with a business line. Square is read every 15 minutes and each closed
 // day posts to the books on its own. The canister decides who may do what.
+import { Tabs } from "../nav/Tabs";
 import { useTabParam } from "../nav/tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
@@ -198,22 +199,7 @@ export function SalesScreen(p: {
   );
   return (
     <div className="mt-4">
-      {tabs.length > 1 && (
-        <div role="tablist" className="flex gap-2 border-b border-slate-200 dark:border-slate-800">
-          {tabs.map(([id, label]) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={tab === id}
-              type="button"
-              className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === id ? "border-teal-600 font-medium" : "border-transparent text-slate-500"}`}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      {tabs.length > 1 && <Tabs tabs={tabs} value={tab} onChange={setTab} label={t("menu.sales")} />}
       <div className="mt-4">
         {tab === "day" && <Day days={p.days} lines={p.lines} connections={p.connections} />}
         {tab === "cash" && p.cash}

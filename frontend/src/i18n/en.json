@@ -531,7 +531,6 @@
   "biz.add.headOffice": "Add head office",
   "biz.add.holdingOffice": "Add holding office",
   "biz.loading": "Loading…",
-  "biz.crumb": "Admin › Business setup",
   "biz.title": "Business setup",
   "biz.companies": "Companies",
   "biz.companiesHelp": "Each legal entity, with its fiscal year and time zone. Archived ones stay on old records.",
@@ -628,7 +627,6 @@
   "roles.people.one": "{count} person",
   "roles.people.other": "{count} people",
   "roles.startsAt": "\"{perm}\" for {role} starts {when}.",
-  "roles.crumb": "Admin › Organization and access › Roles",
   "roles.title": "Roles and permissions",
   "roles.help": "Change what each role can do. The built-in roles keep their defaults, and you can reset any of them.",
   "roles.changesButton": "Changes from default ({count})",
@@ -2748,5 +2746,6 @@
   "empty.addCompany": "Add a company",
   "empty.noNumbersYet": "No numbers yet: they fill in once a company and its locations are set up.",
   "empty.insights": "Insights show trends, growth and returns once a company has a few months of numbers.",
-  "search.hint": "Find people, customers, vendors, clients, bills, invoices, claims and files by name, number or amount. You only see what your access allows."
+  "search.hint": "Find people, customers, vendors, clients, bills, invoices, claims and files by name, number or amount. You only see what your access allows.",
+  "crumbs.label": "Breadcrumb"
 }
