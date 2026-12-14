@@ -16,6 +16,10 @@ export interface ShellViewProps {
   scope?: bigint;
   onScope(id: bigint): void;
   onSignOut(): void;
+  /** The Ask side panel (#388): open state, the toggle, and the panel itself. */
+  askOpen?: boolean;
+  onAsk?(): void;
+  askPanel?: ReactNode;
   children: ReactNode;
 }
 
@@ -43,7 +47,7 @@ const KIND_LABEL: Record<NodeKindKey, MessageKey> = {
   [NodeKindKey.Location]: "scope.kind.Location",
 };
 
-export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }: ShellViewProps) {
+export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, children }: ShellViewProps) {
   const groups = menuGroups(roles);
   const bar = phoneBar(roles);
   const { t } = useT();
@@ -74,9 +78,21 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }
           <Link to="/search" className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
             {t("shell.search")}
           </Link>
-          <Link to="/ask" className="hidden rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800">
-            {t("shell.ask")} <kbd className="ml-1 text-xs text-slate-600 dark:text-slate-400">⌘K</kbd>
-          </Link>
+          {onAsk ? (
+            <button
+              id="ask-button"
+              type="button"
+              aria-expanded={!!askOpen}
+              onClick={onAsk}
+              className="hidden rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              {t("shell.ask")} <kbd className="ml-1 text-xs text-slate-600 dark:text-slate-400">⌘K</kbd>
+            </button>
+          ) : (
+            <Link to="/ask" className="hidden rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800">
+              {t("shell.ask")} <kbd className="ml-1 text-xs text-slate-600 dark:text-slate-400">⌘K</kbd>
+            </Link>
+          )}
           <ThemeToggle />
           <button type="button" onClick={onSignOut} className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
             {t("shell.signOut")}
@@ -107,6 +123,7 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }
           </ul>
         </nav>
         <main className="min-w-0 flex-1 p-4 pb-24 md:p-8">{children}</main>
+        {askPanel}
       </div>
       <nav aria-label={t("shell.bottomBar")} className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden dark:border-slate-800 dark:bg-slate-950">
         <ul className="grid grid-cols-5">

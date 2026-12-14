@@ -2891,5 +2891,9 @@
   "tasks.sentBack": "Sent back: {title}",
   "tasks.undo": "Undo",
   "tasks.decideFailed": "Couldn't save that, so it's back on the list. {error}",
-  "tasks.receipt": "Receipt"
+  "tasks.receipt": "Receipt",
+  "ask.panel": "Ask",
+  "ask.close": "Close Ask",
+  "ask.lookingAt": "Looking at: {screen}",
+  "ask.panelNote": "Ask reads only what you can already see and never saves, pays or sends."
 }

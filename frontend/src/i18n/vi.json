@@ -11570,5 +11570,21 @@
   "tasks.receipt": {
     "text": "Biên lai",
     "source": "1b9120e3"
+  },
+  "ask.panel": {
+    "text": "Hỏi",
+    "source": "7cfd61b2"
+  },
+  "ask.close": {
+    "text": "Đóng Hỏi",
+    "source": "33cd11be"
+  },
+  "ask.lookingAt": {
+    "text": "Đang xem: {screen}",
+    "source": "52f10895"
+  },
+  "ask.panelNote": {
+    "text": "Hỏi chỉ đọc những gì bạn đã được xem và không bao giờ lưu, trả tiền hay gửi đi.",
+    "source": "2c44154b"
   }
 }

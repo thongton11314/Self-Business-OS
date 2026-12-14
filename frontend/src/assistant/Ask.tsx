@@ -38,13 +38,17 @@ export function lastScenario(turns: readonly { reply?: AskReply }[]): ScenarioDr
   return undefined;
 }
 
-export function AskScreen({ api }: { api: Pick<Api, "ask" | "save_scenario"> }) {
+/**
+ * The Ask conversation. On the Ask page it is the whole screen; in the side
+ * panel (#388) it is `compact` and sends the `screen` it was opened beside.
+ */
+export function AskScreen({ api, screen, compact }: { api: Pick<Api, "ask" | "save_scenario">; screen?: string; compact?: boolean }) {
   const { t } = useT();
   const navigate = useNavigate();
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const m = useMutation({
-    mutationFn: async ({ q, follow_up }: { q: string; follow_up?: ScenarioDraftView }) => ok(await api.ask({ question: q, follow_up })),
+    mutationFn: async ({ q, follow_up }: { q: string; follow_up?: ScenarioDraftView }) => ok(await api.ask({ question: q, follow_up, screen })),
   });
   const submit = async (e?: FormEvent, text = question) => {
     e?.preventDefault();
@@ -69,9 +73,9 @@ export function AskScreen({ api }: { api: Pick<Api, "ask" | "save_scenario"> }) 
     void navigate({ to: r.to, search: r.search as never });
   };
   return (
-    <section className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-semibold">{t("ask.askBusinessOs")}</h1>
-      <p className="text-sm text-slate-600 dark:text-slate-400">{t("ask.help")}</p>
+    <section className={compact ? "flex flex-1 flex-col space-y-4" : "mx-auto max-w-3xl space-y-4"}>
+      {!compact && <h1 className="text-2xl font-semibold">{t("ask.askBusinessOs")}</h1>}
+      {!compact && <p className="text-sm text-slate-600 dark:text-slate-400">{t("ask.help")}</p>}
       {turns.length === 0 && (
         <div className="flex flex-wrap gap-2">
           {EXAMPLES.map((x) => (
@@ -113,11 +117,19 @@ export function AskScreen({ api }: { api: Pick<Api, "ask" | "save_scenario"> }) 
           </li>
         ))}
       </ol>
-      <form onSubmit={submit} className="flex gap-2">
-        <label className="sr-only" htmlFor="ask-question">
+      <form onSubmit={submit} className={compact ? "mt-auto flex gap-2" : "flex gap-2"}>
+        <label className="sr-only" htmlFor={compact ? "ask-panel-question" : "ask-question"}>
           {t("ask.yourQuestion")}
         </label>
-        <input id="ask-question" className={`${input} flex-1`} autoFocus maxLength={2000} value={question} placeholder={t("ask.askAboutMoneyPeople")} onChange={(e) => setQuestion(e.target.value)} />
+        <input
+          id={compact ? "ask-panel-question" : "ask-question"}
+          className={`${input} min-w-0 flex-1`}
+          autoFocus
+          maxLength={2000}
+          value={question}
+          placeholder={t("ask.askAboutMoneyPeople")}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
         <button type="submit" className={button} disabled={m.isPending || !question.trim()}>
           {m.isPending ? t("ask.asking") : t("ask.ask")}
         </button>
