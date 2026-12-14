@@ -53,7 +53,7 @@ Left for follow-ups (#259's scope), now filed: time off (#275), per-person pay c
 | Approval | The owner posting is the approval (like an owner-approved credit, #86), so the journal posts at once without a second approver. Closed months refuse it like any post. |
 | Corrections | Importing a corrected register for a posted period makes a new draft that says it corrects the posted one. Posting it reverses the old journal on the new pay date and posts the new one, in one step. Both journals stay linked in the books. |
 
-Not covered yet: cash or split pay with signed receipts (board 21, after #259's follow-ups). Until that ships, the cash part is taken from the location's cash drawers account. There's no "gross versus approved" money check either, because Business OS doesn't hold pay rates. Hours and tips are compared instead.
+The cash part is taken from the location's cash account; receipts for it are #278 below. There's no "gross versus approved" money check either, because Business OS doesn't hold pay rates. Hours and tips are compared instead.
 
 ## Pay stubs (#262)
 
