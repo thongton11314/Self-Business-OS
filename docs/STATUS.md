@@ -141,12 +141,13 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-14 | Deep links (#365): tabs on Bank, Sales, Bills and invoices, Books, Insights, Plans and Oversight live in the address (`?tab=`), so back and forward work and links open the tab; Home alerts and tasks carry a `path` from the canister (also in Ask's Home tool and the digest email) and open where they are acted on; bill tasks and mentions open the bill (`?bill=`) | #365 |
 | 2026-12-14 | Owner safeguards: nobody is invited or granted Owner directly, a new owner comes in only by the handover; people confirm an email on Me by a one-time link (24 hours, only for the same signed-in person, 5 a day), and the confirmed email belongs to their sign-in so HR edits can't change it; a handover needs both people's emails confirmed; owner alerts go only to the owner's confirmed email. Migration 79 | #369, [0042](decisions/0042-owners-only-by-handover-with-confirmed-email.md) |
 | 2026-12-14 | Plain first-run screens and names (#366): Insights, Bank and Books keep their heading and link to Business setup before the first company, Payroll's heading is a page heading, Dashboards explain why widgets are empty, Search says what it finds, Sales opens on Point of sale until one is connected; the Admin access table and Access review show the directory's name and work email instead of the sign-in ID ("you" marks the viewer), with Operate and Oversee on one row; the scope switcher labels each entry Organization, Company, Location and so on | #366 |
+| 2026-12-14 | Ask everyday reads (#367): `my_tasks` (the Tasks inbox with where each item is acted on), `bills_and_invoices_due` (payables and receivables aging for a company), `bank_inbox` (lines waiting per account), `budget_vs_actual` and `cash_forecast`, each through the screen's own core read and access, lists capped at 20 with the count; [assistant-notes.md](design/assistant-notes.md#everyday-read-tools-367) | #367 |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Experience fixes from the 2026-12-14 review: Ask tools for approvals, bills, bank inbox, budgets and forecast (#367), one tab and breadcrumb style (#371) | #367, #371 | Follow 0037; no new mockups needed |
+| Experience fixes from the 2026-12-14 review: one tab and breadcrumb style (#371) | #371 | Follows 0037; no new mockups needed |
 | Menus, approving from Tasks, Ask side panel, owner profile and additions | #364 | Owner decision; P1 and P2 change approved boards, so mockups first |
 
 ## Blocked or open

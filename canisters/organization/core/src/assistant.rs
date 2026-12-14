@@ -753,6 +753,61 @@ fn read_tools() -> Value {
                 "required": ["this_week_only"],
                 "additionalProperties": false
             }
+        },
+        {
+            "name": "my_tasks",
+            "description": "What waits for the person in Tasks: approvals (claims, timesheets, bills, invoice credits, budgets), their reminders and mentions, each with its due date, whether it is late, and where in the app it is acted on. Late items first.",
+            "strict": true,
+            "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+        },
+        {
+            "name": "bills_and_invoices_due",
+            "description": "For one company: what it owes vendors (unpaid bills by vendor, by how late) and what clients owe it (unpaid invoices by client, by how late), in US dollars. Use list_places for the company id.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {"company_id": {"type": "integer", "description": "The company id from list_places."}},
+                "required": ["company_id"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "bank_inbox",
+            "description": "For one company: each bank account (name, last 4 digits) and how many imported bank lines still wait to be matched or filed in the bank inbox.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {"company_id": {"type": "integer", "description": "The company id from list_places."}},
+                "required": ["company_id"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "budget_vs_actual",
+            "description": "Approved budget against actual for one company, or one of its offices or locations, over a range of months (YYYYMM): by account, by location (profit and margin gap), and the months that went over budget with any notes. US dollars.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "company_id": {"type": "integer", "description": "The company id from list_places."},
+                    "place_id": {"type": ["integer", "null"], "description": "An office or location of that company; null for the whole company."},
+                    "from_period": {"type": "integer", "description": "First month, YYYYMM."},
+                    "to_period": {"type": "integer", "description": "Last month, YYYYMM."}
+                },
+                "required": ["company_id", "place_id", "from_period", "to_period"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "cash_forecast",
+            "description": "Cash for the next 13 weeks, week by week: known money in and out (invoices, bills, repeating items) plus the approved budget, the expected cash at each week's end with a low and high case when there is enough history, the cash floor, and the first week under it.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {"company_id": {"type": ["integer", "null"], "description": "A company id from list_places; null for every company the person can see."}},
+                "required": ["company_id"],
+                "additionalProperties": false
+            }
         }
     ])
 }
@@ -811,6 +866,11 @@ pub fn run_tool(
         "financial_statement" => statement(conn, ctx, input),
         "home_summary" => home_summary(conn, ctx, red),
         "job_sites" => job_sites(conn, ctx, input),
+        "my_tasks" => my_tasks(conn, ctx, red),
+        "bills_and_invoices_due" => bills_and_invoices_due(conn, ctx, red, input),
+        "bank_inbox" => bank_inbox(conn, ctx, input),
+        "budget_vs_actual" => budget_vs_actual(conn, ctx, input),
+        "cash_forecast" => cash_forecast(conn, ctx, input),
         "draft_journal" => draft_journal(conn, ctx, input),
         "draft_invoice" => draft_invoice(conn, ctx, input),
         "draft_scenario" => draft_scenario(conn, ctx, input),
@@ -822,6 +882,218 @@ pub fn run_tool(
         Err(CoreError::NotFound(m)) | Err(CoreError::Invalid(m)) => error(&m),
         Err(_) => error("this couldn't be read just now"),
     }
+}
+
+/// The most rows a list tool returns; the count says how many there are (#367).
+const LIST_CAP: usize = 20;
+
+fn output(content: Value, label: &str, path: &str) -> ToolOutput {
+    ToolOutput {
+        content: content.to_string(),
+        is_error: false,
+        link: Some(Link {
+            label: label.into(),
+            path: path.into(),
+        }),
+        draft: None,
+    }
+}
+
+fn company_id(input: &Value) -> CoreResult<i64> {
+    input["company_id"]
+        .as_i64()
+        .ok_or_else(|| CoreError::Invalid("company_id is needed; find it with list_places".into()))
+}
+
+/// The Tasks inbox through its own read (#367): each item says where it is acted on.
+fn my_tasks(conn: &Connection, ctx: &Ctx, red: &mut Redactor) -> CoreResult<ToolOutput> {
+    let all = crate::tasks::inbox(conn, ctx)?;
+    let rows: Vec<Value> = all
+        .iter()
+        .take(LIST_CAP)
+        .map(|t| {
+            json!({
+                "kind": format!("{:?}", t.kind),
+                "approval": t.kind.is_approval(),
+                "title": red.text(&t.title),
+                "due": t.due_date,
+                "late": t.late,
+                "open": t.path(),
+            })
+        })
+        .collect();
+    let late = all.iter().filter(|t| t.late).count();
+    Ok(output(
+        json!({"count": all.len(), "late": late, "items": rows}),
+        "Open Tasks",
+        "/tasks",
+    ))
+}
+
+/// Payables and receivables aging through the Bills and Invoices screens' reads (#367).
+fn bills_and_invoices_due(
+    conn: &Connection,
+    ctx: &Ctx,
+    red: &mut Redactor,
+    input: &Value,
+) -> CoreResult<ToolOutput> {
+    let company = company_id(input)?;
+    let today = crate::checks::today(conn, ctx)?;
+    let bills = crate::bills::aging(conn, ctx, company, &today)?;
+    let invoices = crate::invoices::aging(conn, ctx, company, &today)?;
+    let owed: i64 = bills
+        .iter()
+        .map(|b| {
+            b.current_cents
+                + b.days_1_30_cents
+                + b.days_31_60_cents
+                + b.days_61_90_cents
+                + b.over_90_cents
+        })
+        .sum();
+    let owed_late: i64 = bills
+        .iter()
+        .map(|b| b.days_1_30_cents + b.days_31_60_cents + b.days_61_90_cents + b.over_90_cents)
+        .sum();
+    let due_to_us: i64 = invoices
+        .iter()
+        .map(|i| i.current_cents + i.days_1_30_cents + i.days_31_60_cents + i.over_60_cents)
+        .sum();
+    let overdue_to_us: i64 = invoices
+        .iter()
+        .map(|i| i.days_1_30_cents + i.days_31_60_cents + i.over_60_cents)
+        .sum();
+    let vendors: Vec<Value> = bills
+        .iter()
+        .take(LIST_CAP)
+        .map(|b| {
+            json!({
+                "vendor": red.text(&b.vendor_name),
+                "not_yet_due": dollars(b.current_cents),
+                "late_1_30_days": dollars(b.days_1_30_cents),
+                "late_31_60_days": dollars(b.days_31_60_cents),
+                "late_61_90_days": dollars(b.days_61_90_cents),
+                "late_over_90_days": dollars(b.over_90_cents),
+            })
+        })
+        .collect();
+    let clients: Vec<Value> = invoices
+        .iter()
+        .take(LIST_CAP)
+        .map(|i| {
+            json!({
+                "client": red.text(&i.client_name),
+                "not_yet_due": dollars(i.current_cents),
+                "late_1_30_days": dollars(i.days_1_30_cents),
+                "late_31_60_days": dollars(i.days_31_60_cents),
+                "late_over_60_days": dollars(i.over_60_cents),
+            })
+        })
+        .collect();
+    Ok(output(
+        json!({
+            "today": today,
+            "we_owe": {"total": dollars(owed), "late": dollars(owed_late), "vendors": bills.len(), "by_vendor": vendors},
+            "owed_to_us": {"total": dollars(due_to_us), "overdue": dollars(overdue_to_us), "clients": invoices.len(), "by_client": clients},
+        }),
+        "Open Bills and invoices",
+        "/bills?tab=bills",
+    ))
+}
+
+/// Lines waiting in the bank inbox, per account, through the Bank screen's read (#367).
+fn bank_inbox(conn: &Connection, ctx: &Ctx, input: &Value) -> CoreResult<ToolOutput> {
+    let company = company_id(input)?;
+    let accounts = crate::bank::list_accounts(conn, ctx, company)?;
+    let rows: Vec<Value> = accounts
+        .iter()
+        .filter(|a| !a.archived)
+        .map(|a| json!({"account": a.name, "institution": a.institution, "last4": a.last4, "lines_to_review": a.new_lines}))
+        .collect();
+    let waiting: u64 = accounts
+        .iter()
+        .filter(|a| !a.archived)
+        .map(|a| a.new_lines)
+        .sum();
+    Ok(output(
+        json!({"lines_to_review": waiting, "accounts": rows}),
+        "Open the bank inbox",
+        "/bank?tab=inbox",
+    ))
+}
+
+/// Budget against actual through the Plans screen's own comparison (#367).
+fn budget_vs_actual(conn: &Connection, ctx: &Ctx, input: &Value) -> CoreResult<ToolOutput> {
+    let company = company_id(input)?;
+    let place = input["place_id"].as_i64();
+    let from = input["from_period"].as_u64().unwrap_or(0) as u32;
+    let to = input["to_period"].as_u64().unwrap_or(0) as u32;
+    let c = crate::budget_actual::compare(conn, ctx, company, place, from, to)?;
+    let accounts: Vec<Value> = c
+        .categories
+        .iter()
+        .filter(|r| r.budget_cents != 0 || r.actual_cents != 0)
+        .map(|r| {
+            json!({
+                "account": r.name, "revenue": r.revenue,
+                "budget": dollars(r.budget_cents), "actual": dollars(r.actual_cents), "over_budget": r.over,
+            })
+        })
+        .collect();
+    let places: Vec<Value> = c
+        .units
+        .iter()
+        .map(|u| {
+            json!({
+                "id": u.unit_id, "name": u.name, "has_budget": u.has_budget,
+                "budget_profit": dollars(u.budget_profit_cents), "actual_profit": dollars(u.actual_profit_cents),
+                "margin_gap_points": u.margin_gap_bp.map(|b| b as f64 / 100.0),
+                "health": u.health.map(|h| format!("{h:?}")),
+            })
+        })
+        .collect();
+    let over: Vec<Value> = c
+        .alerts
+        .iter()
+        .take(LIST_CAP)
+        .map(|o| json!({"text": o.sentence(), "period": o.period, "note": (!o.note.is_empty()).then(|| o.note.clone())}))
+        .collect();
+    Ok(output(
+        json!({"from_period": from, "to_period": to, "by_account": accounts, "by_place": places, "over_budget": over}),
+        "Open Budget vs actual",
+        "/plans?tab=actual",
+    ))
+}
+
+/// The 13-week cash forecast through the Plans screen's own read (#367).
+fn cash_forecast(conn: &Connection, ctx: &Ctx, input: &Value) -> CoreResult<ToolOutput> {
+    let f = crate::cash_forecast::forecast(conn, ctx, input["company_id"].as_i64())?;
+    let weeks: Vec<Value> = f
+        .weeks
+        .iter()
+        .map(|w| {
+            json!({
+                "week_of": w.start,
+                "money_in": dollars(w.known_in_cents + w.budget_in_cents),
+                "money_out": dollars(w.known_out_cents + w.budget_out_cents),
+                "cash_at_end": dollars(w.cash_end_cents),
+                "low_case": w.low_end_cents.map(dollars),
+                "high_case": w.high_end_cents.map(dollars),
+            })
+        })
+        .collect();
+    Ok(output(
+        json!({
+            "cash_today": dollars(f.cash_today_cents),
+            "includes_budget": f.with_budget,
+            "floor": f.floor_cents.map(dollars),
+            "first_week_under_floor": f.under_floor_week.and_then(|i| f.weeks.get(i)).map(|w| w.start.clone()),
+            "lowest": {"cash": dollars(f.lowest_cents), "week_of": f.weeks.get(f.lowest_week).map(|w| w.start.clone())},
+            "weeks": weeks,
+        }),
+        "Open the cash forecast",
+        "/plans?tab=forecast",
+    ))
 }
 
 fn list_places(conn: &Connection, ctx: &Ctx) -> CoreResult<ToolOutput> {
