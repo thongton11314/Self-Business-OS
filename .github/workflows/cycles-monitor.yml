@@ -68,8 +68,11 @@ jobs:
           ( umask 077; printf '%s\n' "$ICP_STAGING_DEPLOYER_PEM" > "$ICP_HOME/key.pem" )
           icp identity import monitor --from-pem "$ICP_HOME/key.pem" --storage plaintext >/dev/null
           rm -f "$ICP_HOME/key.pem"
+          # The shell runs with -e; exit code 2 (alert) must reach the next lines (#347).
+          set +e
           scripts/cycles-monitor.sh staging --identity monitor
           code=$?
+          set -e
           echo "code=$code" >> "$GITHUB_OUTPUT"
           # 2 = alert (handled below); anything else non-zero = could not read.
           if (( code != 0 && code != 2 )); then exit "$code"; fi
@@ -80,7 +83,8 @@ jobs:
           path: .monitor
           key: cycles-monitor-staging-${{ github.run_id }}
       - name: Open, update or close the alert issue
-        if: steps.read.outputs.code == '0' || steps.read.outputs.code == '2'
+        # A skipped step's empty output compares equal to '0', so check it ran (#347).
+        if: steps.read.outcome == 'success' && (steps.read.outputs.code == '0' || steps.read.outputs.code == '2')
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -143,8 +147,11 @@ jobs:
           ( umask 077; printf '%s\n' "$ICP_MONITOR_PEM" > "$ICP_HOME/key.pem" )
           icp identity import monitor --from-pem "$ICP_HOME/key.pem" --storage plaintext >/dev/null
           rm -f "$ICP_HOME/key.pem"
+          # The shell runs with -e; exit code 2 (alert) must reach the next lines (#347).
+          set +e
           scripts/cycles-monitor.sh production --identity monitor
           code=$?
+          set -e
           echo "code=$code" >> "$GITHUB_OUTPUT"
           if (( code != 0 && code != 2 )); then exit "$code"; fi
       - name: Save the reading
@@ -154,7 +161,7 @@ jobs:
           path: .monitor
           key: cycles-monitor-production-${{ github.run_id }}
       - name: Open, update or close the alert issue
-        if: steps.read.outputs.code == '0' || steps.read.outputs.code == '2'
+        if: steps.ready.outputs.go == 'true' && steps.read.outcome == 'success' && (steps.read.outputs.code == '0' || steps.read.outputs.code == '2')
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
