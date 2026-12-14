@@ -88,6 +88,7 @@ pub mod search;
 pub mod sensitive;
 pub mod setup;
 pub mod shares;
+pub mod signin_move;
 pub mod simplefin;
 pub mod square;
 pub mod sync;
