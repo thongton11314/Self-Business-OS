@@ -20,6 +20,7 @@ import {
   PayrollImportStatus,
   PayrollLayout,
   RoleKey,
+  TimeOffKind,
   type NodeView,
   type PayLineView,
   type PaySchedule,
@@ -85,6 +86,9 @@ export type PayrollActions = {
   registerImport: (start: string) => Promise<PayrollImportView | null>;
   importRegister: (start: string, fileName: string, sha256: string, rows: PayrollRegisterRow[]) => Promise<PayrollImportView>;
   postRegister: (start: string, payDate: string) => Promise<bigint>;
+  /** Time off (#275): add or remove in an open period. */
+  addTimeOff?: (start: string, person: bigint, kind: TimeOffKind, minutes: number, note: string) => Promise<unknown>;
+  removeTimeOff?: (id: bigint) => Promise<unknown>;
   /** Saves the file in the browser (a test passes a spy). */
   save?: (f: PayrollFileView) => void;
 };
@@ -554,6 +558,142 @@ export function PeriodReview({ dash, canApprove, onApprove }: { dash: PayrollDas
   );
 }
 
+export const TIME_OFF_TEXT: Record<TimeOffKind, string> = {
+  [TimeOffKind.Vacation]: "Vacation",
+  [TimeOffKind.Sick]: "Sick",
+  [TimeOffKind.Holiday]: "Holiday",
+};
+
+/** Hours typed as "8" or "7.5" → minutes, a quarter hour to 200 hours. */
+export function timeOffMinutes(text: string): number | undefined {
+  const t = text.trim();
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return undefined;
+  const m = Math.round(Number(t) * 60);
+  return m >= 15 && m <= 200 * 60 ? m : undefined;
+}
+
+/** Paid time off in the period (#275): listed for payroll readers, changed by the owner or HR while the period is open. */
+export function PeriodTimeOff({ dash, people, actions }: { dash: PayrollDashboardView; people: { id: bigint; name: string }[]; actions: PayrollActions }) {
+  const open = dash.status === undefined;
+  const canEdit = open && !!actions.addTimeOff;
+  const [person, setPerson] = useState<string>("");
+  const [kind, setKind] = useState<TimeOffKind>(TimeOffKind.Vacation);
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string>();
+  const minutes = timeOffMinutes(amount);
+  const add = useMutation({
+    mutationFn: () => actions.addTimeOff!(dash.start, BigInt(person), kind, minutes!, note),
+    onSuccess: () => {
+      setAmount("");
+      setNote("");
+      setError(undefined);
+    },
+    onError: (e) => setError(e.message),
+  });
+  const remove = useMutation({ mutationFn: (id: bigint) => actions.removeTimeOff!(id), onError: (e) => setError(e.message) });
+  if (!canEdit && dash.time_off.length === 0) return null;
+  const total = dash.time_off.reduce((a, t) => a + t.minutes, 0);
+  return (
+    <section aria-label="Time off" className="space-y-2">
+      <h3 className="font-semibold">Time off</h3>
+      {dash.time_off.length === 0 ? (
+        <p className="text-sm text-slate-500">No paid time off in this period.</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-slate-500">
+              <th className="py-1">Person</th>
+              <th>Kind</th>
+              <th className="text-right">Hours</th>
+              <th>Note</th>
+              {canEdit && <th />}
+            </tr>
+          </thead>
+          <tbody>
+            {dash.time_off.map((t) => (
+              <tr key={t.id.toString()}>
+                <td className="py-1">{t.person_name}</td>
+                <td>{TIME_OFF_TEXT[t.kind]}</td>
+                <td className="text-right">{hours(BigInt(t.minutes))}</td>
+                <td>{t.note}</td>
+                {canEdit && (
+                  <td className="text-right">
+                    <button
+                      type="button"
+                      className={button}
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(t.id)}
+                      aria-label={`Remove ${TIME_OFF_TEXT[t.kind].toLowerCase()} for ${t.person_name}`}
+                    >
+                      Remove
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+            <tr className="font-medium">
+              <td className="py-1">Total</td>
+              <td />
+              <td className="text-right">{hours(BigInt(total))}</td>
+              <td />
+              {canEdit && <td />}
+            </tr>
+          </tbody>
+        </table>
+      )}
+      {canEdit && (
+        <form
+          className="flex flex-wrap items-end gap-2 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add.mutate();
+          }}
+        >
+          <label className="flex flex-col">
+            Person
+            <select className={input} value={person} onChange={(e) => setPerson(e.target.value)}>
+              <option value="">Pick someone</option>
+              {people.map((p) => (
+                <option key={p.id.toString()} value={p.id.toString()}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col">
+            Kind
+            <select className={input} value={kind} onChange={(e) => setKind(e.target.value as TimeOffKind)}>
+              {Object.values(TimeOffKind).map((k) => (
+                <option key={k} value={k}>
+                  {TIME_OFF_TEXT[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col">
+            Hours
+            <input className={`${input} w-20`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </label>
+          <label className="flex flex-col">
+            Note (optional, no medical details)
+            <input className={input} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <button type="submit" className={button} disabled={!person || minutes === undefined || add.isPending}>
+            Add time off
+          </button>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <p className="text-xs text-slate-500">Your payroll provider keeps time off balances. The export sends these hours with the period.</p>
+    </section>
+  );
+}
+
 /** The payroll screen for one company, given its data (tested without the canister). */
 export function PayrollScreen(p: {
   overview: PayrollOverviewView;
@@ -565,6 +705,8 @@ export function PayrollScreen(p: {
   actions: PayrollActions;
   /** Today as YYYY-MM-DD, for the pay date (tests pass one). */
   today?: string;
+  /** People at the company, for adding time off. */
+  people?: { id: bigint; name: string }[];
 }) {
   const [editing, setEditing] = useState(false);
   const o = p.overview;
@@ -622,6 +764,7 @@ export function PayrollScreen(p: {
           <h3 className="text-base font-semibold">
             Payroll, {shortDate(p.dash.start)} to {shortDate(p.dash.end)}
           </h3>
+          <PeriodTimeOff key={`t-${p.dash.start}`} dash={p.dash} people={p.people ?? []} actions={p.actions} />
           <PeriodReview key={p.dash.start} dash={p.dash} canApprove={p.canApprove} onApprove={(l) => p.actions.approve(p.dash!.start, l)} />
           {p.dash.status !== undefined && p.canApprove && <PeriodExport key={`x-${p.dash.start}`} dash={p.dash} actions={p.actions} />}
           {p.dash.status === PayPeriodStatus.Exported && <PeriodImport key={`i-${p.dash.start}`} dash={p.dash} canApprove={p.canApprove} actions={p.actions} today={p.today} />}
@@ -654,6 +797,16 @@ export function PayrollPage() {
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["payroll-overview"] }).then(() => qc.invalidateQueries({ queryKey: ["payroll-dashboard"] }));
   const canApprove = grants.some((g) => g.role === RoleKey.Owner);
+  const canTimeOff = canApprove || grants.some((g) => g.role === RoleKey.HrManager);
+  const directory = useQuery({
+    queryKey: ["people", principal],
+    enabled: !!api && canTimeOff,
+    queryFn: async () => ok(await api!.list_people(null)),
+  });
+  const people = (directory.data ?? [])
+    .filter((x) => x.jobs.some((j) => j.company_id === company && j.current))
+    .map((x) => ({ id: x.id, name: x.display_name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const actions: PayrollActions = {
     setSchedule: async (schedule) => {
       ok(await api!.set_pay_schedule({ company_id: company!, schedule }));
@@ -674,6 +827,16 @@ export function PayrollPage() {
     registerImport: async (s) => ok(await api!.payroll_register_import(company!, s)),
     importRegister: async (s, file_name, file_sha256, rows) => ok(await api!.import_payroll_register({ company_id: company!, start: s, file_name, file_sha256, rows })),
     postRegister: async (s, pay_date) => ok(await api!.post_payroll_register({ company_id: company!, start: s, pay_date })),
+    ...(canTimeOff && {
+      addTimeOff: async (s: string, person_id: bigint, kind: TimeOffKind, minutes: number, note: string) => {
+        ok(await api!.add_time_off({ company_id: company!, start: s, person_id, kind, minutes, note }));
+        await refresh();
+      },
+      removeTimeOff: async (id: bigint) => {
+        ok(await api!.remove_time_off(company!, id));
+        await refresh();
+      },
+    }),
   };
   if (me.isPending || nodes.isPending) return <p>Loading…</p>;
   return (
@@ -705,7 +868,16 @@ export function PayrollPage() {
         </p>
       )}
       {overview.data && (
-        <PayrollScreen overview={overview.data} start={shown} onStart={setStart} dash={dash.data} dashError={dash.isError ? dash.error.message : undefined} canApprove={canApprove} actions={actions} />
+        <PayrollScreen
+          overview={overview.data}
+          start={shown}
+          onStart={setStart}
+          dash={dash.data}
+          dashError={dash.isError ? dash.error.message : undefined}
+          canApprove={canApprove}
+          actions={actions}
+          people={people}
+        />
       )}
     </section>
   );

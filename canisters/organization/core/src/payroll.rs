@@ -146,6 +146,8 @@ pub struct Dashboard {
     pub waiting: Vec<Waiting>,
     /// True once the period's last day has passed in the company's time zone.
     pub ended: bool,
+    /// Paid time off entered for the period (#275).
+    pub time_off: Vec<TimeOff>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -665,6 +667,7 @@ pub fn dashboard(conn: &Connection, ctx: &Ctx, company: i64, start: &str) -> Cor
             carried,
             waiting: Vec::new(),
             ended: true,
+            time_off: time_off_in(conn, &names, company, &date_of(p.start))?,
         });
     }
     let s = schedule_or_err(conn, company)?;
@@ -709,6 +712,7 @@ pub fn dashboard(conn: &Connection, ctx: &Ctx, company: i64, start: &str) -> Cor
         carried: carry,
         waiting,
         ended: today(&tz, ctx.now_ns) > to,
+        time_off: time_off_in(conn, &names, company, &date_of(from))?,
     })
 }
 
@@ -962,15 +966,18 @@ pub fn export_people(
     let names = Names::load(conn)?;
     let ids = provider_id_map(conn, company)?;
     let (own, carried) = stored_lines(conn, &names, &p)?;
+    let off = time_off_in(conn, &names, company, &date_of(p.start))?;
     let mut seen = HashSet::new();
     let mut out: Vec<ExportPerson> = own
         .iter()
         .chain(carried.iter())
-        .filter(|l| seen.insert(l.person_id))
-        .map(|l| ExportPerson {
-            person_id: l.person_id,
-            person_name: l.person_name.clone(),
-            provider_id: ids.get(&l.person_id).cloned(),
+        .map(|l| (l.person_id, &l.person_name))
+        .chain(off.iter().map(|t| (t.person_id, &t.person_name)))
+        .filter(|(id, _)| seen.insert(*id))
+        .map(|(id, name)| ExportPerson {
+            person_id: id,
+            person_name: name.clone(),
+            provider_id: ids.get(&id).cloned(),
         })
         .collect();
     out.sort_by(|a, b| (&a.person_name, a.person_id).cmp(&(&b.person_name, b.person_id)));
@@ -1053,10 +1060,13 @@ pub fn export(
     let ids = provider_id_map(conn, company)?;
     let (own, carried) = stored_lines(conn, &names, &p)?;
     let all: Vec<&Line> = own.iter().chain(carried.iter()).collect();
+    let off = time_off_in(conn, &names, company, &date_of(p.start))?;
     let missing: std::collections::BTreeSet<String> = all
         .iter()
-        .filter(|l| !ids.contains_key(&l.person_id))
-        .map(|l| l.person_name.clone())
+        .map(|l| (l.person_id, &l.person_name))
+        .chain(off.iter().map(|t| (t.person_id, &t.person_name)))
+        .filter(|(id, _)| !ids.contains_key(id))
+        .map(|(_, name)| name.clone())
         .collect();
     if !missing.is_empty() {
         return Err(CoreError::Invalid(format!(
@@ -1069,24 +1079,31 @@ pub fn export(
     let mut rows = 0i64;
     match layout {
         Layout::Gusto => {
-            out.push_str("Last_name,First_name,Gusto_employee_id,Regular_hours,Overtime_hours,Double_overtime_hours,cash_tips\r\n");
-            let mut per: BTreeMap<(String, i64), Totals> = BTreeMap::new();
+            out.push_str("Last_name,First_name,Gusto_employee_id,Regular_hours,Overtime_hours,Double_overtime_hours,cash_tips,Vacation_hours,Sick_hours,Holiday_hours\r\n");
+            let mut per: BTreeMap<(String, i64), (Totals, [i64; 3])> = BTreeMap::new();
             for l in &all {
-                let t = per.entry((l.person_name.clone(), l.person_id)).or_default();
+                let (t, _) = per.entry((l.person_name.clone(), l.person_id)).or_default();
                 t.regular += l.regular_minutes;
                 t.overtime += l.overtime_minutes;
                 t.tips += l.tips_cents;
             }
-            for ((name, person), t) in per {
+            for o in &off {
+                let (_, k) = per.entry((o.person_name.clone(), o.person_id)).or_default();
+                k[o.kind as usize] += o.minutes;
+            }
+            for ((name, person), (t, k)) in per {
                 let (first, last) = split_name(&name);
                 out.push_str(&format!(
-                    "{},{},{},{},{},0.00,{}\r\n",
+                    "{},{},{},{},{},0.00,{},{},{},{}\r\n",
                     text_cell(&last),
                     text_cell(&first),
                     text_cell(&ids[&person]),
                     hours_cell(t.regular),
                     hours_cell(t.overtime),
-                    cents_cell(t.tips)
+                    cents_cell(t.tips),
+                    hours_cell(k[0]),
+                    hours_cell(k[1]),
+                    hours_cell(k[2])
                 ));
                 rows += 1;
             }
@@ -1113,6 +1130,22 @@ pub fn export(
                 if l.tips_cents != 0 {
                     row("cash_tips", String::new(), cents_cell(l.tips_cents));
                 }
+            }
+            // Time off has no place; the provider pays it at the person's job.
+            let mut per: BTreeMap<(String, i64, TimeOffKind), i64> = BTreeMap::new();
+            for o in &off {
+                *per.entry((o.person_name.clone(), o.person_id, o.kind))
+                    .or_default() += o.minutes;
+            }
+            for ((name, person, kind), minutes) in per {
+                out.push_str(&format!(
+                    "{},{},,{},{},,{from},{to},{from}\r\n",
+                    text_cell(&ids[&person]),
+                    text_cell(&name),
+                    kind.key(),
+                    hours_cell(minutes)
+                ));
+                rows += 1;
             }
         }
     }
@@ -1155,6 +1188,198 @@ pub fn mark_submitted(conn: &Connection, ctx: &Ctx, company: i64, start: &str) -
         &audit::Event::ok("payroll.submitted")
             .node(company)
             .record(&format!("payroll_period:{}", p.id)),
+    )?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------- time off (#275)
+
+/// Most hours in one time off entry.
+pub const MAX_TIME_OFF_MINUTES: i64 = 200 * 60;
+/// Shortest entry: a quarter hour.
+pub const MIN_TIME_OFF_MINUTES: i64 = 15;
+/// Longest note.
+pub const MAX_TIME_OFF_NOTE: usize = 200;
+/// Most entries in one period.
+pub const MAX_TIME_OFF_ENTRIES: i64 = 2_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TimeOffKind {
+    Vacation = 0,
+    Sick = 1,
+    Holiday = 2,
+}
+
+impl TimeOffKind {
+    pub fn key(self) -> &'static str {
+        match self {
+            TimeOffKind::Vacation => "vacation",
+            TimeOffKind::Sick => "sick",
+            TimeOffKind::Holiday => "holiday",
+        }
+    }
+    fn from_key(k: &str) -> Self {
+        match k {
+            "sick" => TimeOffKind::Sick,
+            "holiday" => TimeOffKind::Holiday,
+            _ => TimeOffKind::Vacation,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TimeOff {
+    pub id: i64,
+    pub person_id: i64,
+    pub person_name: String,
+    pub kind: TimeOffKind,
+    pub minutes: i64,
+    pub note: String,
+    pub created_by: String,
+    pub created_at_ns: u64,
+}
+
+fn time_off_in(
+    conn: &Connection,
+    names: &Names,
+    company: i64,
+    period_start: &str,
+) -> CoreResult<Vec<TimeOff>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT id, person_id, kind, minutes, note, created_by, created_at_ns
+         FROM payroll_time_off WHERE company_id = ?1 AND period_start = ?2 ORDER BY id",
+    )?;
+    let mut out = stmt
+        .query_map(params![company, period_start], |r| {
+            Ok(TimeOff {
+                id: r.get(0)?,
+                person_id: r.get(1)?,
+                person_name: String::new(),
+                kind: TimeOffKind::from_key(&r.get::<_, String>(2)?),
+                minutes: r.get(3)?,
+                note: r.get(4)?,
+                created_by: r.get(5)?,
+                created_at_ns: r.get::<_, i64>(6)? as u64,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    for t in &mut out {
+        t.person_name = names.person(t.person_id);
+    }
+    out.sort_by(|a, b| {
+        (&a.person_name, a.person_id, a.id).cmp(&(&b.person_name, b.person_id, b.id))
+    });
+    Ok(out)
+}
+
+/// Owner (`payroll.approve`) or HR (`people.manage`) at the company.
+fn authorize_time_off(conn: &Connection, ctx: &Ctx, company: i64) -> CoreResult<()> {
+    if access::allows(conn, ctx, cap::PAYROLL_APPROVE, company) {
+        return Ok(());
+    }
+    access::authorize(conn, ctx, cap::PEOPLE_MANAGE, company).map(|_| ())
+}
+
+/// The period must be a real, not yet approved one.
+fn open_period(conn: &Connection, company: i64, start: &str) -> CoreResult<String> {
+    let s = schedule_or_err(conn, company)?;
+    let (from, _) = period_at(&s, start)?;
+    if stored(conn, company)?.iter().any(|p| p.start == from) {
+        return Err(CoreError::Invalid(
+            "this period is approved; time off can't change now".into(),
+        ));
+    }
+    Ok(date_of(from))
+}
+
+/// Adds paid time off for a person in an open period (`payroll.approve` or
+/// `people.manage`). Hours are in minutes, a quarter hour to 200 hours.
+#[allow(clippy::too_many_arguments)]
+pub fn add_time_off(
+    conn: &Connection,
+    ctx: &Ctx,
+    company: i64,
+    start: &str,
+    person: i64,
+    kind: TimeOffKind,
+    minutes: i64,
+    note: &str,
+) -> CoreResult<i64> {
+    require_company(conn, company)?;
+    authorize_time_off(conn, ctx, company)?;
+    let period = open_period(conn, company, start)?;
+    if !(MIN_TIME_OFF_MINUTES..=MAX_TIME_OFF_MINUTES).contains(&minutes) {
+        return Err(CoreError::Invalid(
+            "time off is from a quarter hour to 200 hours".into(),
+        ));
+    }
+    let note = note.trim();
+    if note.chars().count() > MAX_TIME_OFF_NOTE || note.chars().any(char::is_control) {
+        return Err(CoreError::Invalid(format!(
+            "a note is up to {MAX_TIME_OFF_NOTE} characters on one line"
+        )));
+    }
+    let works: Option<i64> = conn
+        .query_row(
+            "SELECT 1 FROM job WHERE person_id = ?1 AND company_id = ?2 LIMIT 1",
+            params![person, company],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if works.is_none() {
+        return Err(CoreError::NotFound(format!(
+            "person {person} at this company"
+        )));
+    }
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM payroll_time_off WHERE company_id = ?1 AND period_start = ?2",
+        params![company, period],
+        |r| r.get(0),
+    )?;
+    if count >= MAX_TIME_OFF_ENTRIES {
+        return Err(CoreError::Invalid(
+            "too many time off entries in this period".into(),
+        ));
+    }
+    conn.execute(
+        "INSERT INTO payroll_time_off (company_id, period_start, person_id, kind, minutes, note, created_by, created_at_ns)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![company, period, person, kind.key(), minutes, note, ctx.actor, ctx.now_ns as i64],
+    )?;
+    let id = conn.last_insert_rowid();
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("payroll.time_off")
+            .node(company)
+            .record(&format!("person:{person}"))
+            .after(format!("{period}|{}|{minutes}", kind.key()).as_bytes()),
+    )?;
+    Ok(id)
+}
+
+/// Removes a time off entry from an open period (same access as adding).
+pub fn remove_time_off(conn: &Connection, ctx: &Ctx, company: i64, id: i64) -> CoreResult<()> {
+    require_company(conn, company)?;
+    authorize_time_off(conn, ctx, company)?;
+    let row: Option<(String, i64, String, i64)> = conn
+        .query_row(
+            "SELECT period_start, person_id, kind, minutes FROM payroll_time_off WHERE id = ?1 AND company_id = ?2",
+            params![id, company],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()?;
+    let (period, person, kind, minutes) =
+        row.ok_or_else(|| CoreError::NotFound(format!("time off {id}")))?;
+    open_period(conn, company, &period)?;
+    conn.execute("DELETE FROM payroll_time_off WHERE id = ?1", [id])?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("payroll.time_off_remove")
+            .node(company)
+            .record(&format!("person:{person}"))
+            .before(format!("{period}|{kind}|{minutes}").as_bytes()),
     )?;
     Ok(())
 }
@@ -1508,8 +1733,8 @@ mod tests {
         let g = export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto).unwrap();
         assert_eq!(
             g.content,
-            "Last_name,First_name,Gusto_employee_id,Regular_hours,Overtime_hours,Double_overtime_hours,cash_tips\r\n\
-             ,Ann,\"'=E-17,\"\"x\"\"\",40.00,5.00,0.00,50.00\r\n"
+            "Last_name,First_name,Gusto_employee_id,Regular_hours,Overtime_hours,Double_overtime_hours,cash_tips,Vacation_hours,Sick_hours,Holiday_hours\r\n\
+             ,Ann,\"'=E-17,\"\"x\"\"\",40.00,5.00,0.00,50.00,0.00,0.00,0.00\r\n"
         );
         assert_eq!(g.file_name, "gusto-2026-12-07-to-2026-12-13.csv");
         set_provider_id(&s.conn, &at(HR, TUE), s.company_a, ann, Some("E17")).unwrap();
@@ -1538,6 +1763,170 @@ mod tests {
             )
             .unwrap();
         assert_eq!(audits, 2);
+    }
+
+    #[test]
+    fn time_off_is_added_before_approval_and_exported() {
+        let s = setup();
+        long_week(&s);
+        approve_sheet(&s);
+        let start = "2026-12-07";
+        let people = people::directory(&s.conn, &at(HR, TUE), None).unwrap();
+        let id_of = |n: &str| people.iter().find(|p| p.display_name == n).unwrap().id;
+        let (ann, mai) = (id_of("Ann"), id_of("Mai"));
+        // Staff and a location manager can't; HR and the owner can.
+        for who in [STAFF, MAI] {
+            assert!(matches!(
+                add_time_off(
+                    &s.conn,
+                    &at(who, TUE),
+                    s.company_a,
+                    start,
+                    ann,
+                    TimeOffKind::Sick,
+                    60,
+                    ""
+                ),
+                Err(CoreError::Denied(_))
+            ));
+        }
+        for bad in [0, 10, 200 * 60 + 1] {
+            assert!(matches!(
+                add_time_off(
+                    &s.conn,
+                    &at(HR, TUE),
+                    s.company_a,
+                    start,
+                    ann,
+                    TimeOffKind::Sick,
+                    bad,
+                    ""
+                ),
+                Err(CoreError::Invalid(_))
+            ));
+        }
+        assert!(matches!(
+            add_time_off(
+                &s.conn,
+                &at(HR, TUE),
+                s.company_a,
+                "2026-12-08",
+                ann,
+                TimeOffKind::Sick,
+                60,
+                ""
+            ),
+            Err(CoreError::Invalid(_))
+        ));
+        let vac = add_time_off(
+            &s.conn,
+            &at(HR, TUE),
+            s.company_a,
+            start,
+            mai,
+            TimeOffKind::Vacation,
+            8 * 60,
+            "Trip",
+        )
+        .unwrap();
+        let gone = add_time_off(
+            &s.conn,
+            &at(OWNER, TUE),
+            s.company_a,
+            start,
+            ann,
+            TimeOffKind::Holiday,
+            60,
+            "",
+        )
+        .unwrap();
+        add_time_off(
+            &s.conn,
+            &at(OWNER, TUE),
+            s.company_a,
+            start,
+            ann,
+            TimeOffKind::Sick,
+            4 * 60,
+            "",
+        )
+        .unwrap();
+        remove_time_off(&s.conn, &at(OWNER, TUE), s.company_a, gone).unwrap();
+        let d = dashboard(&s.conn, &at(HR, TUE), s.company_a, start).unwrap();
+        assert_eq!(
+            d.time_off
+                .iter()
+                .map(|t| (t.person_name.as_str(), t.kind, t.minutes))
+                .collect::<Vec<_>>(),
+            vec![
+                ("Ann", TimeOffKind::Sick, 240),
+                ("Mai", TimeOffKind::Vacation, 480)
+            ]
+        );
+
+        approve(&s.conn, &at(OWNER, TUE), s.company_a, start, &[]).unwrap();
+        // Locked once approved.
+        assert!(matches!(
+            add_time_off(
+                &s.conn,
+                &at(HR, TUE),
+                s.company_a,
+                start,
+                ann,
+                TimeOffKind::Sick,
+                60,
+                ""
+            ),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            remove_time_off(&s.conn, &at(OWNER, TUE), s.company_a, vac),
+            Err(CoreError::Invalid(_))
+        ));
+        assert_eq!(
+            dashboard(&s.conn, &at(HR, TUE), s.company_a, start)
+                .unwrap()
+                .time_off
+                .len(),
+            2
+        );
+        // Mai has only time off, and still needs an ID and is exported.
+        let listed = export_people(&s.conn, &at(OWNER, TUE), s.company_a, start).unwrap();
+        assert_eq!(listed.len(), 2);
+        set_provider_id(&s.conn, &at(HR, TUE), s.company_a, ann, Some("E17")).unwrap();
+        assert!(matches!(
+            export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto),
+            Err(CoreError::Invalid(m)) if m.contains("Mai")
+        ));
+        set_provider_id(&s.conn, &at(HR, TUE), s.company_a, mai, Some("E18")).unwrap();
+        let g = export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto).unwrap();
+        assert!(g
+            .content
+            .contains(",Ann,E17,40.00,5.00,0.00,50.00,0.00,4.00,0.00\r\n"));
+        assert!(g
+            .content
+            .contains(",Mai,E18,0.00,0.00,0.00,0.00,8.00,0.00,0.00\r\n"));
+        let n = export(
+            &s.conn,
+            &at(OWNER, TUE),
+            s.company_a,
+            start,
+            Layout::Neutral,
+        )
+        .unwrap();
+        assert!(n
+            .content
+            .contains("E18,Mai,,vacation,8.00,,2026-12-07,2026-12-13,2026-12-07\r\n"));
+        assert!(n.content.contains("E17,Ann,,sick,4.00,,"));
+        let audits: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_event WHERE action LIKE 'payroll.time_off%'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(audits, 4);
     }
 
     #[test]

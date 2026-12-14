@@ -239,6 +239,8 @@ export type Api = Pick<
   | "payroll_register_import"
   | "post_payroll_register"
   | "my_pay_stubs"
+  | "add_time_off"
+  | "remove_time_off"
   | "person_pay_stubs"
   | "report_scopes"
   | "statement"
