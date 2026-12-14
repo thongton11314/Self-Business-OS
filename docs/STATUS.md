@@ -118,6 +118,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
+| Release 2 Plans and oversight: budgets (#311), budget vs actual (#312), cash forecast (#313), what-if (#314), regions and districts (#315), directives (#316), periodic reviews (#317) | #311 to #317 | Mockups (boards 31 to 36) approved 2026-12-14 ([0035](decisions/0035-release-2-plans-oversight-mockups.md)); budgets first |
 
 ## Blocked or open
 
