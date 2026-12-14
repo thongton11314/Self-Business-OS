@@ -8,13 +8,15 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { HealthKey, NodeKindKey, type ComparisonView, type GroupView, type NodeView } from "../bindings/organization/organization";
+import { HealthKey, NodeKindKey, RoleKey, type ComparisonView, type GroupView, type NodeView } from "../bindings/organization/organization";
 import { money } from "../books/money";
 import { input, primary } from "../books/style";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { managesOrganization } from "../setup/steps";
 import { useMe, useNodes } from "../shell/data";
 import { Directives } from "./Directives";
+import { Reviews } from "./Reviews";
+import { useRoles } from "../shell/Shell";
 
 /** "December" for 202712, in the reader's language. */
 export const monthName = (period: number) => new Date(Math.floor(period / 100), (period % 100) - 1, 15).toLocaleDateString(dateLocale(), { month: "long" });
@@ -284,11 +286,15 @@ export function GroupTree({ groups, nodes, manages, actions, picked }: { groups:
   );
 }
 
-type Tab = "compare" | "directives";
+type Tab = "compare" | "directives" | "reviews";
 
 export function OversightPage() {
   const { t } = useT();
-  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "directives" ? "directives" : "compare"));
+  const roles = useRoles();
+  const [tab, setTab] = useState<Tab>(() => {
+    const v = new URLSearchParams(window.location.search).get("tab");
+    return v === "directives" || v === "reviews" ? v : "compare";
+  });
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -296,13 +302,14 @@ export function OversightPage() {
           <Link to="/" className="text-sm text-slate-600 underline dark:text-slate-400">
             {t("home.title")}
           </Link>
-          <h1>{tab === "compare" ? t("ov.title") : t("dir.title")}</h1>
+          <h1>{tab === "compare" ? t("ov.title") : tab === "directives" ? t("dir.title") : t("rev.title")}</h1>
         </div>
         <nav aria-label={t("ov.tabs")} className="flex flex-wrap gap-1 text-sm">
           {(
             [
               ["compare", "ov.tabCompare"],
               ["directives", "ov.tabDirectives"],
+              ["reviews", "ov.tabReviews"],
             ] as const
           ).map(([k, label]) => (
             <button key={k} type="button" aria-pressed={tab === k} className={`rounded-md px-3 py-2 ${tab === k ? "bg-teal-50 font-semibold dark:bg-teal-950" : ""}`} onClick={() => setTab(k)}>
@@ -311,7 +318,7 @@ export function OversightPage() {
           ))}
         </nav>
       </div>
-      {tab === "compare" ? <Compare /> : <Directives />}
+      {tab === "compare" ? <Compare /> : tab === "directives" ? <Directives /> : <Reviews isOwner={roles.includes(RoleKey.Owner)} onCorrection={() => setTab("directives")} />}
     </div>
   );
 }

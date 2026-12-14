@@ -69,6 +69,7 @@ pub mod privacy;
 pub mod reconcile;
 pub mod report_versions;
 pub mod reports;
+pub mod reviews;
 pub mod roles;
 pub mod sales;
 pub mod scenarios;

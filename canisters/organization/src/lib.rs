@@ -44,6 +44,7 @@ pub mod petty_cash_api;
 pub mod plaid_sync;
 pub mod pos_sync;
 pub mod report_versions_api;
+pub mod reviews_api;
 pub mod roles_api;
 pub mod scenarios_api;
 pub mod search_api;
@@ -78,6 +79,7 @@ use ops_api::*;
 use payroll_api::*;
 use people_api::*;
 use report_versions_api::*;
+use reviews_api::*;
 use scenarios_api::*;
 use search_api::*;
 use sensitive_api::*;
@@ -4309,6 +4311,71 @@ fn close_directive(directive_id: u64) -> ApiResult<()> {
     let did = id(directive_id)?;
     guard::update("close_directive", None, |c, ctx| {
         bos_core::directives::close(c, ctx, did)
+    })
+}
+
+// ---- periodic location reviews (#317) ----
+
+/// The review checklist and how often.
+#[ic_cdk::query]
+fn review_template() -> ApiResult<ReviewTemplateView> {
+    guard::query("review_template", |c, _ctx| {
+        bos_core::reviews::template(c).map(Into::into)
+    })
+}
+
+/// The owner sets the checklist and how often; open reviews keep theirs.
+#[ic_cdk::update]
+fn set_review_template(t: ReviewTemplateView) -> ApiResult<()> {
+    let t: bos_core::reviews::Template = t.into();
+    guard::update("set_review_template", None, |c, ctx| {
+        bos_core::reviews::set_template(c, ctx, &t)
+    })
+}
+
+/// Reviews for a period (the current one when None) at locations the caller reads.
+#[ic_cdk::query]
+fn reviews(period: Option<String>) -> ApiResult<Vec<ReviewSummaryView>> {
+    guard::query("reviews", |c, ctx| {
+        Ok(bos_core::reviews::list(c, ctx, period.as_deref())?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// One review with its items.
+#[ic_cdk::query]
+fn review(review_id: u64) -> ApiResult<ReviewView> {
+    let rid = id(review_id)?;
+    guard::query("review", |c, ctx| {
+        bos_core::reviews::get(c, ctx, rid).map(Into::into)
+    })
+}
+
+/// The reviewer ticks or unticks one of their items.
+#[ic_cdk::update]
+fn set_review_item(review_id: u64, position: u32, done: bool, note: String) -> ApiResult<()> {
+    let rid = id(review_id)?;
+    guard::update("set_review_item", None, |c, ctx| {
+        bos_core::reviews::set_item(c, ctx, rid, position, done, &note)
+    })
+}
+
+#[ic_cdk::update]
+fn set_review_notes(review_id: u64, notes: String) -> ApiResult<()> {
+    let rid = id(review_id)?;
+    guard::update("set_review_notes", None, |c, ctx| {
+        bos_core::reviews::set_notes(c, ctx, rid, &notes)
+    })
+}
+
+/// Signs off a review; it locks.
+#[ic_cdk::update]
+fn sign_off_review(review_id: u64) -> ApiResult<()> {
+    let rid = id(review_id)?;
+    guard::update("sign_off_review", None, |c, ctx| {
+        bos_core::reviews::sign_off(c, ctx, rid)
     })
 }
 

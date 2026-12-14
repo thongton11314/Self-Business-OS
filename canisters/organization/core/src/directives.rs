@@ -473,6 +473,19 @@ pub fn manager_of(
     now_ns: u64,
 ) -> CoreResult<Option<String>> {
     let skip = |p: &str| p == recipient || p == sender;
+    if let Some(p) = location_manager(conn, node, recipient, &skip, now_ns)? {
+        return Ok(Some(p));
+    }
+    overseer_of(conn, node, &skip, now_ns)
+}
+
+fn location_manager(
+    conn: &Connection,
+    node: i64,
+    recipient: &str,
+    skip: &dyn Fn(&str) -> bool,
+    now_ns: u64,
+) -> CoreResult<Option<String>> {
     let here = people_at(conn, node, now_ns)?;
     let recipient_manages = here.iter().any(|(p, role, _)| {
         p == recipient && role == crate::invitations::role_label(Role::LocationManager)
@@ -490,6 +503,17 @@ pub fn manager_of(
             return Ok(Some(p));
         }
     }
+    Ok(None)
+}
+
+/// The nearest overseer above a place, below the organization: whoever
+/// oversees its region or district and the groups above, then its company.
+pub fn overseer_of(
+    conn: &Connection,
+    node: i64,
+    skip: &dyn Fn(&str) -> bool,
+    now_ns: u64,
+) -> CoreResult<Option<String>> {
     let top = root(conn)?;
     let chain = access::ancestors(conn, node)?;
     let at = chain.iter().position(|n| *n == top).unwrap_or(chain.len());
@@ -511,7 +535,7 @@ pub fn manager_of(
     Ok(None)
 }
 
-fn owner_of(conn: &Connection, now_ns: u64) -> CoreResult<Option<String>> {
+pub(crate) fn owner_of(conn: &Connection, now_ns: u64) -> CoreResult<Option<String>> {
     let top = root(conn)?;
     Ok(conn
         .query_row(
