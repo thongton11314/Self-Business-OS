@@ -5,7 +5,9 @@
 
 use integration_tests::*;
 use organization::api::*;
+use organization::directives_api::*;
 use organization::groups_api::*;
+use organization::reviews_api::*;
 
 use integration_tests::{call_query as query, call_update as update};
 
@@ -112,4 +114,62 @@ fn a_region_groups_locations_and_its_overseer_compares_them() {
     let region = nodes.iter().find(|n| n.id == north).unwrap();
     assert_eq!(region.kind, NodeKindKey::Region);
     assert_eq!(region.legal_entity_id, None);
+
+    // Lan sends Redmond's manager a directive; it reaches only people under her.
+    let huy = user("huy");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "grant_access",
+        (GrantRequest {
+            custom_role_id: None,
+            principal: huy,
+            role: RoleKey::LocationManager,
+            node_id: redmond,
+            mode: AccessMode::Operate,
+            valid_from_ns: None,
+            valid_to_ns: None,
+        },),
+    )
+    .unwrap();
+    let to: Vec<DirectiveRecipientView> =
+        query::<ApiResult<_>>(&pic, id, lan, "directive_recipients", ()).unwrap();
+    assert!(
+        to.iter()
+            .any(|r| r.principal == huy.to_text() && r.node_id == redmond),
+        "{to:?}"
+    );
+    let d = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        lan,
+        "send_directive",
+        (NewDirectiveRequest {
+            kind: DirectiveKind::Directive,
+            recipient: huy.to_text(),
+            node_id: redmond,
+            record: None,
+            text: "Share next month's schedule".into(),
+            due_date: "2099-12-18".into(),
+        },),
+    )
+    .unwrap();
+    let mine: Vec<DirectiveView> = query::<ApiResult<_>>(&pic, id, huy, "directives", ()).unwrap();
+    assert_eq!(mine.len(), 1);
+    assert!(mine[0].can_answer);
+    update::<ApiResult<()>>(&pic, id, huy, "answer_directive", (d, "Done".to_string())).unwrap();
+    update::<ApiResult<()>>(&pic, id, lan, "close_directive", (d,)).unwrap();
+
+    // Reviews open on the hourly timer; the owner's checklist is readable.
+    pic.advance_time(std::time::Duration::from_secs(3_700));
+    for _ in 0..5 {
+        pic.tick();
+    }
+    let t: ReviewTemplateView =
+        query::<ApiResult<_>>(&pic, id, owner, "review_template", ()).unwrap();
+    assert_eq!(t.frequency, ReviewFrequency::Monthly);
+    let list: Vec<ReviewSummaryView> =
+        query::<ApiResult<_>>(&pic, id, lan, "reviews", (None::<String>,)).unwrap();
+    assert_eq!(list.len(), 3, "one per location in her region");
 }

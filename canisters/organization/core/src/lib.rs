@@ -75,6 +75,7 @@ pub mod reconcile;
 pub mod report_versions;
 pub mod reports;
 pub mod retainers;
+pub mod reviews;
 pub mod roles;
 pub mod rule_suggestions;
 pub mod sales;
