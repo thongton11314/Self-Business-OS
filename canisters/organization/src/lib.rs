@@ -423,6 +423,31 @@ fn grant_access(req: GrantRequest) -> ApiResult<u64> {
     Ok(grant_id)
 }
 
+/// Changes someone's role (0048): the new role ends the old grant when it
+/// starts. Admin and HR changes wait 24 hours; cancel with revoke_access.
+#[ic_cdk::update]
+fn change_role(req: ChangeRoleRequest) -> ApiResult<u64> {
+    let grant = id(req.grant_id)?;
+    let node = req.node_id.map(id).transpose()?;
+    let custom_role_id = req.custom_role_id.map(id).transpose()?;
+    let new_id = guard::update("change_role", node, |c, ctx| {
+        access::change_role(
+            c,
+            ctx,
+            &access::RoleChange {
+                grant_id: grant,
+                role: req.role.into(),
+                node_id: node,
+                mode: req.mode.into(),
+                custom_role_id,
+            },
+        )
+    })?;
+    // The owner hears about every role change by email.
+    mailer::kick();
+    Ok(new_id as u64)
+}
+
 /// Ends a grant now; the person's next call is denied.
 #[ic_cdk::update]
 fn revoke_access(grant_id: u64) -> ApiResult<()> {
@@ -3159,7 +3184,10 @@ fn redeem_invite(code: String) -> ApiResult<JoinedTeam> {
     match &out {
         Err(ApiError::Invalid(_)) => guard::invite_failed(),
         // The wrong account for an emailed invite: audited, not counted as a guess (#394).
-        Err(ApiError::Denied(m)) if m.starts_with(bos_core::invitations::WRONG_ACCOUNT) => {
+        Err(ApiError::Denied(m))
+            if m.starts_with(bos_core::invitations::WRONG_ACCOUNT)
+                || m.starts_with(bos_core::invitations::ON_TEAM) =>
+        {
             guard::invite_refused(&code)
         }
         _ => {}

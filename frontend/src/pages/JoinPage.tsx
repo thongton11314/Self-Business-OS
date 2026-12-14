@@ -54,6 +54,8 @@ export function JoinPage() {
 
 /** The canister's refusal when the sign-in isn't the invited email's account (#394). */
 const WRONG_ACCOUNT = /^this invite is for /i;
+// Someone who already has a role (0048): one role per person.
+const ON_TEAM = /^you already /i;
 
 const PROVIDERS: readonly Provider[] = ["google", "apple", "microsoft"];
 const PROVIDER_NAME: Record<Provider, string> = { google: "Google", apple: "Apple", microsoft: "Microsoft" };
@@ -82,7 +84,8 @@ function Redeem({ code }: { code: string }) {
       } catch (e) {
         const denied = e instanceof ApiFailure && e.error.__kind__ === "Denied" ? e.error.Denied : undefined;
         const wrong = denied !== undefined && WRONG_ACCOUNT.test(denied);
-        const msg = wrong ? denied : e instanceof ApiFailure ? e.message : "Couldn't reach Business OS. Check your connection and open the link again.";
+        const onTeam = denied !== undefined && ON_TEAM.test(denied);
+        const msg = wrong || onTeam ? denied : e instanceof ApiFailure ? e.message : "Couldn't reach Business OS. Check your connection and open the link again.";
         // The right account can still use it, so keep the code for another try.
         if (e instanceof ApiFailure && !wrong) sessionStorage.removeItem(CODE_KEY);
         setWrongAccount(wrong);
@@ -126,6 +129,28 @@ function Redeem({ code }: { code: string }) {
           </button>
         </div>
         <p className="mt-4 text-sm text-slate-500">Nothing was changed. An Apple "Hide My Email" address won't match; use the account the invite was sent to.</p>
+      </Centered>
+    );
+  }
+  if (error && ON_TEAM.test(error)) {
+    const owner = /own this business/i.test(error);
+    return (
+      <Centered>
+        <h1 className="text-2xl font-semibold">{owner ? "You already own this business" : "You're already on the team"}</h1>
+        <p role="alert" className="mt-3 text-slate-700 dark:text-slate-300">
+          {error}
+        </p>
+        {!owner && (
+          <p className="mt-3 text-slate-700 dark:text-slate-300">We've told the person who invited you. A role change is made on the Access screen, so your old role ends when the new one starts.</p>
+        )}
+        <div className="mt-6 flex w-full flex-col gap-3">
+          <button type="button" className="min-h-12 w-full rounded-xl bg-teal-600 px-4 font-semibold text-white hover:bg-teal-700" onClick={() => navigate({ to: "/" })}>
+            Back to my home
+          </button>
+          <button type="button" className="min-h-11 px-2 font-semibold text-teal-700 hover:underline dark:text-teal-300" onClick={() => void signOut()}>
+            Sign out and use another account
+          </button>
+        </div>
       </Centered>
     );
   }

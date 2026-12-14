@@ -127,6 +127,7 @@ export type Api = Pick<
   | "list_invites"
   | "redeem_invite"
   | "let_in_invite"
+  | "change_role"
   | "person_identity_link"
   | "_internet_identity_sign_in_finish"
   | "list_people"

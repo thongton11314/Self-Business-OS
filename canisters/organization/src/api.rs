@@ -169,6 +169,20 @@ pub struct GrantRequest {
     pub custom_role_id: Option<u64>,
 }
 
+/// A role change for someone already on the team (0048): the new role ends
+/// the old grant when it starts.
+#[derive(CandidType, Deserialize, Clone, Debug)]
+pub struct ChangeRoleRequest {
+    /// The grant being replaced.
+    pub grant_id: u64,
+    pub role: RoleKey,
+    /// The same place when empty.
+    pub node_id: Option<u64>,
+    pub mode: AccessMode,
+    /// A custom role copied from `role` (#242).
+    pub custom_role_id: Option<u64>,
+}
+
 #[derive(CandidType, Deserialize, Clone, Debug)]
 pub struct BootstrapRequest {
     pub owner: Principal,
