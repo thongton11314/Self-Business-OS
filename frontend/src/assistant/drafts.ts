@@ -5,7 +5,7 @@
 import type { Api } from "../api/organization";
 import { ok } from "../api/organization";
 import { IMAGE_TYPES, shrinkImage } from "../api/files";
-import type { AskDraft, ReceiptDraft } from "../bindings/organization/organization";
+import type { AskDraft, ReceiptDraft, ScenarioDraftView } from "../bindings/organization/organization";
 
 type Kind = AskDraft["__kind__"];
 let pending: AskDraft | undefined;
@@ -24,6 +24,20 @@ export function peekDraft<K extends Kind>(kind: K): Extract<AskDraft, { __kind__
 export function takeDraft<K extends Kind>(kind: K): Extract<AskDraft, { __kind__: K }> | undefined {
   const d = peekDraft(kind);
   if (d) pending = undefined;
+  return d;
+}
+
+let pendingScenario: ScenarioDraftView | undefined;
+
+/** Keeps a what-if draft (#332) for the What-if tab that is about to open. */
+export function putScenario(d: ScenarioDraftView): void {
+  pendingScenario = d;
+}
+
+/** Takes the waiting what-if draft; it opens once. */
+export function takeScenario(): ScenarioDraftView | undefined {
+  const d = pendingScenario;
+  pendingScenario = undefined;
   return d;
 }
 
