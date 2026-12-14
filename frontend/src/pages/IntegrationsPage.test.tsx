@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { IntegrationStatus, type IntegrationCard, type IntegrationsView } from "../bindings/organization/organization";
 import { IntegrationsScreen, statusText } from "./IntegrationsPage";
 import { loadVietnamese, setLanguage } from "../i18n";
@@ -18,10 +18,14 @@ const view = (c: Partial<IntegrationCard> = {}): IntegrationsView => ({
   emails_failed: 0n,
 });
 
-function show(v: IntegrationsView, isOwner = true) {
+function show(
+  v: IntegrationsView,
+  isOwner = true,
+  test: (s: string) => Promise<IntegrationCard> = async () => card({ connected: true, status: IntegrationStatus.Ok, status_detail: "Test email accepted by Resend." }),
+) {
   const actions = {
     connect: vi.fn(async () => {}),
-    test: vi.fn(async () => {}),
+    test: vi.fn(test),
     disconnect: vi.fn(async () => {}),
     setAlertAddress: vi.fn(async () => {}),
   };
@@ -64,6 +68,26 @@ test("a connected card offers test, replace and disconnect, and shows errors pla
   await waitFor(() => expect(actions.test).toHaveBeenCalledWith("resend"));
   fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
   await waitFor(() => expect(actions.disconnect).toHaveBeenCalledWith("resend"));
+});
+
+test("a test press always answers by the button: OK with the detail", async () => {
+  show(view({ connected: true, key_last4: "WXYZ", status: IntegrationStatus.Ok }));
+  fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+  expect(await screen.findByTestId("test-result-resend")).toHaveTextContent("✓ Connection OK. Test email accepted by Resend.");
+});
+
+test("a failed test says why, whether the service refused or the call failed", async () => {
+  show(view({ connected: true, key_last4: "WXYZ", status: IntegrationStatus.Ok }), true, async () =>
+    card({ connected: true, status: IntegrationStatus.Error, status_detail: "Resend did not accept the key." }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+  expect(await screen.findByTestId("test-result-resend")).toHaveTextContent("✗ Connection failed: Resend did not accept the key.");
+  cleanup();
+  show(view({ connected: true, key_last4: "WXYZ", status: IntegrationStatus.Ok }), true, async () => {
+    throw new Error("add a sender address first");
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("✗ Connection failed: add a sender address first");
 });
 
 test("only the owner can change where alerts go", () => {
