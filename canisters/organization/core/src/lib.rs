@@ -28,6 +28,7 @@ pub mod catalogs;
 pub mod chart;
 pub mod checks;
 pub mod claims;
+pub mod client_sites;
 pub mod comments;
 pub mod customers;
 pub mod dashboards;

@@ -325,6 +325,34 @@ pub fn everything(conn: &Connection, ctx: &Ctx, text: &str) -> CoreResult<Vec<Hi
                 });
             }
         }
+        // Client job sites by name or address (#330), as the client they belong to.
+        let mut stmt = conn.prepare_cached(
+            "SELECT c.id, c.name, c.legal_entity_id, s.name, s.address FROM client_site s JOIN client c ON c.id = s.client_id
+             WHERE s.archived = 0 AND c.archived = 0
+               AND (lower(s.name) LIKE ?1 ESCAPE '\\' OR lower(s.address) LIKE ?1 ESCAPE '\\')
+             ORDER BY lower(c.name), s.id LIMIT 50",
+        )?;
+        let rows: Vec<(i64, String, i64, String, String)> = stmt
+            .query_map([&pat], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })?
+            .collect::<Result<_, _>>()?;
+        for (id, name, entity, site, address) in rows
+            .into_iter()
+            .filter(|r| books.contains(&r.2))
+            .take(PER_KIND)
+        {
+            if out.iter().any(|h| h.kind == HitKind::Client && h.id == id) {
+                continue;
+            }
+            out.push(Hit {
+                kind: HitKind::Client,
+                id,
+                title: name,
+                detail: format!("Job site: {site} · {address}"),
+                node_id: Some(entity),
+            });
+        }
     }
 
     // Bills by vendor, reference or amount; each checked like the bill screen.

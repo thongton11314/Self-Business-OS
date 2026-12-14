@@ -24,6 +24,7 @@ import { money, parseMoney, today } from "../books/money";
 import { button, input, primary, table, th } from "../books/style";
 import { daysBetween, lineAmount, parseQty, qtyText } from "./math";
 import { RetainerPanel, type RetainerActions } from "./Retainer";
+import { JobSitesPanel, type JobSiteActions } from "./JobSites";
 
 export type Rights = { work: boolean; approveCredits: boolean };
 
@@ -69,6 +70,12 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
   const [fromTime, setFromTime] = useState(false);
   const [editingClient, setEditingClient] = useState<ClientView | undefined>();
   const [retainerFor, setRetainerFor] = useState<ClientView | undefined>();
+  const [sitesFor, setSitesFor] = useState<ClientView | undefined>();
+  const [siteActions] = useState<JobSiteActions>(() => ({
+    list: async (id) => ok(await api.client_sites(id)),
+    save: async (s) => ok(await api.save_client_site(s)),
+    archive: async (id) => ok(await api.archive_client_site(id)),
+  }));
   const [retainerActions] = useState<RetainerActions>(() => ({
     load: async (id) => ok(await api.client_retainer(id)) ?? undefined,
     save: async (id, r) => ok(await api.set_client_retainer(id, r)),
@@ -129,6 +136,11 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
                     Retainer
                   </button>
                 )}
+                {!c.archived && (
+                  <button className={button} onClick={() => setSitesFor(c)} aria-label={`Job sites for ${c.name}`}>
+                    Job sites
+                  </button>
+                )}
                 {rights.work && (
                   <button className={button} onClick={() => setEditingClient(c)} aria-label={`Edit ${c.name}`}>
                     Edit
@@ -140,6 +152,7 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
           {clients.data?.length === 0 && <li className="py-1 text-slate-500">No clients yet.</li>}
         </ul>
         {retainerFor && <RetainerPanel key={String(retainerFor.id)} client={retainerFor} canEdit={rights.work} actions={retainerActions} onClose={() => setRetainerFor(undefined)} />}
+        {sitesFor && <JobSitesPanel key={String(sitesFor.id)} client={sitesFor} canEdit={rights.work} actions={siteActions} onClose={() => setSitesFor(undefined)} />}
       </section>
 
       <section aria-label="Invoices" className="print:hidden">

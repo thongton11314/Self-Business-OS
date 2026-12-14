@@ -3762,5 +3762,2045 @@
   "loc.off": {
     "text": "Tắt: chỉ danh sách",
     "source": "737536da"
+  },
+  "pay.wait.notSubmitted": {
+    "text": "Chưa nộp bảng chấm công",
+    "source": "a5e6809f"
+  },
+  "pay.wait.submitted": {
+    "text": "Bảng chấm công đang chờ duyệt",
+    "source": "a9e8f756"
+  },
+  "pay.wait.sentBack": {
+    "text": "Bảng chấm công bị trả lại",
+    "source": "98052f0a"
+  },
+  "pay.wait.clockedIn": {
+    "text": "Vẫn đang chấm công vào",
+    "source": "533dd03d"
+  },
+  "pay.kind.weekly": {
+    "text": "Hằng tuần",
+    "source": "bcb1a2a0"
+  },
+  "pay.kind.biweekly": {
+    "text": "Hai tuần một lần",
+    "source": "30c82d87"
+  },
+  "pay.kind.semimonthly": {
+    "text": "Hai lần mỗi tháng (ngày 1 đến 15, ngày 16 đến cuối tháng)",
+    "source": "84dbf9f1"
+  },
+  "pay.kind.monthly": {
+    "text": "Hằng tháng",
+    "source": "cb5eaf92"
+  },
+  "pay.providerIdFor": {
+    "text": "Mã nhân viên bên nhà cung cấp cho {name}",
+    "source": "2ea2fa07"
+  },
+  "pay.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "pay.needsId": {
+    "text": "Cần có mã",
+    "source": "44a99f26"
+  },
+  "pay.export.title": {
+    "text": "Xuất cho nhà cung cấp dịch vụ lương",
+    "source": "aa918333"
+  },
+  "pay.export.help": {
+    "text": "Tải tệp xuống, tải lên hệ thống của nhà cung cấp và nộp bảng lương ở đó. Business OS không bao giờ tự chi trả lương.",
+    "source": "35fd5f73"
+  },
+  "pay.export.layout": {
+    "text": "Định dạng tệp",
+    "source": "3c676023"
+  },
+  "pay.export.gusto": {
+    "text": "Định dạng nhập của Gusto (giờ làm, giờ tăng ca và tiền boa tiền mặt theo từng người)",
+    "source": "68e82f4f"
+  },
+  "pay.export.neutral": {
+    "text": "Mọi nhà cung cấp, CSV chuẩn (mỗi dòng một người, một địa điểm và một loại lương, kèm mã nhân viên bên nhà cung cấp)",
+    "source": "a2b61602"
+  },
+  "pay.export.ids": {
+    "text": "Mã nhân viên bên nhà cung cấp",
+    "source": "c98809d6"
+  },
+  "pay.export.download": {
+    "text": "Tải tệp xuống",
+    "source": "c5671355"
+  },
+  "pay.export.submitted": {
+    "text": "Tôi đã nộp bảng lương",
+    "source": "067e8040"
+  },
+  "pay.export.addIds": {
+    "text": "Hãy thêm mã nhân viên bên nhà cung cấp cho từng người trước.",
+    "source": "eaea3bd9"
+  },
+  "pay.export.privacy": {
+    "text": "Tệp chỉ có tên, mã bên nhà cung cấp, giờ làm và tiền boa. Không có thông tin ngân hàng, mã số thuế hay mức lương. Mỗi lần tải xuống đều được ghi lại.",
+    "source": "6a7e9e5e"
+  },
+  "pay.diff.notInRegister": {
+    "text": "{name} đã được duyệt trong kỳ này nhưng không có trong sổ lương.",
+    "source": "f87ec589"
+  },
+  "pay.diff.noApprovedTime": {
+    "text": "{name} được trả lương dù không có giờ làm được duyệt trong kỳ này (lương cố định hoặc thưởng), ghi vào địa điểm công việc của họ.",
+    "source": "293f052d"
+  },
+  "pay.diff.hours": {
+    "text": "{name}: sổ lương ghi {register}, đã duyệt {approved}.",
+    "source": "f25e3ca3"
+  },
+  "pay.diff.cashTips": {
+    "text": "{name}: tiền boa tiền mặt {register} trong sổ lương, {approved} nhập khi chấm công ra.",
+    "source": "7b11dd43"
+  },
+  "pay.import.tooBig": {
+    "text": "Tệp lớn hơn 20 MB sẽ bị từ chối.",
+    "source": "d239b36d"
+  },
+  "pay.import.tooMany": {
+    "text": "Một sổ lương có tối đa {max} dòng.",
+    "source": "0fcf033c"
+  },
+  "pay.import.title": {
+    "text": "Nhập sổ lương",
+    "source": "f1184baf"
+  },
+  "pay.import.help": {
+    "text": "Sau khi nhà cung cấp chạy bảng lương, hãy tải sổ lương của họ (Gusto: Reports, Payroll journal, nhóm theo nhân viên, CSV) và nhập vào đây. Sổ được đối chiếu với kỳ này, rồi ghi vào sổ sách theo từng địa điểm.",
+    "source": "f5caf9d4"
+  },
+  "pay.import.file": {
+    "text": "Tệp sổ lương (CSV hoặc Excel)",
+    "source": "a04f19db"
+  },
+  "pay.import.match": {
+    "text": "{name}: hãy khớp các cột. Bắt buộc: mã nhân viên, lương gộp, thuế người lao động, thuế người sử dụng lao động và lương thực nhận.",
+    "source": "93a9bfec"
+  },
+  "pay.import.ifAny": {
+    "text": "{field} (nếu có)",
+    "source": "76cbb9a3"
+  },
+  "pay.import.pickColumn": {
+    "text": "Chọn một cột",
+    "source": "1fea091b"
+  },
+  "pay.import.none": {
+    "text": "Không có",
+    "source": "304ff7fb"
+  },
+  "pay.import.people.other": {
+    "text": "{count} người",
+    "source": "a47a2f6f"
+  },
+  "pay.import.skipped": {
+    "text": ", bỏ qua {n} dòng tổng hoặc dòng trống",
+    "source": "3125daf6"
+  },
+  "pay.import.unreadable": {
+    "text": ", {n} dòng không đọc được",
+    "source": "6e569a26"
+  },
+  "pay.import.line": {
+    "text": "Dòng {line}: {reason}",
+    "source": "60162691"
+  },
+  "pay.import.check": {
+    "text": "Kiểm tra sổ lương",
+    "source": "281ed440"
+  },
+  "pay.import.posted": {
+    "text": "{name}: đã ghi vào sổ sách ngày {date}",
+    "source": "542c4788"
+  },
+  "pay.import.checked": {
+    "text": "{name}: đã kiểm tra, chưa ghi sổ",
+    "source": "21446ddd"
+  },
+  "pay.import.corrected": {
+    "text": " (sổ lương đã sửa)",
+    "source": "e763de77"
+  },
+  "pay.import.differences": {
+    "text": "Khác biệt so với kỳ đã duyệt",
+    "source": "4bcc1b06"
+  },
+  "pay.import.matches": {
+    "text": "Mọi người đều khớp với kỳ đã duyệt.",
+    "source": "b4a728a4"
+  },
+  "pay.col.person": {
+    "text": "Người",
+    "source": "c36eeba0"
+  },
+  "pay.col.hours": {
+    "text": "Giờ",
+    "source": "ab34e1d4"
+  },
+  "pay.col.gross": {
+    "text": "Lương gộp",
+    "source": "187030e7"
+  },
+  "pay.col.taxes": {
+    "text": "Thuế và khấu trừ",
+    "source": "533171fd"
+  },
+  "pay.col.net": {
+    "text": "Thực nhận",
+    "source": "882428f8"
+  },
+  "pay.col.cash": {
+    "text": "Tiền mặt",
+    "source": "8411bbfd"
+  },
+  "pay.total": {
+    "text": "Tổng",
+    "source": "ad066d9d"
+  },
+  "pay.import.employerTaxes": {
+    "text": "Thuế người sử dụng lao động: {amount}.",
+    "source": "df80aba3"
+  },
+  "pay.import.payDate": {
+    "text": "Ngày trả lương",
+    "source": "7085c3ff"
+  },
+  "pay.import.replace": {
+    "text": "Thay bảng lương đã ghi sổ",
+    "source": "38c4236e"
+  },
+  "pay.import.post": {
+    "text": "Ghi vào sổ sách",
+    "source": "22fddc39"
+  },
+  "pay.import.replaceHelp": {
+    "text": "Khi ghi sổ, bút toán của sổ lương đã ghi trước đó sẽ được đảo ngược và sổ này được ghi vào.",
+    "source": "a64b42bd"
+  },
+  "pay.schedule.how": {
+    "text": "Bạn trả lương bao lâu một lần",
+    "source": "020b65a8"
+  },
+  "pay.schedule.anchor": {
+    "text": "Ngày đầu tiên của một kỳ lương",
+    "source": "c126cbfe"
+  },
+  "pay.schedule.save": {
+    "text": "Lưu lịch trả lương",
+    "source": "d728c705"
+  },
+  "pay.col.workedIn": {
+    "text": "Làm trong",
+    "source": "becb9680"
+  },
+  "pay.col.regular": {
+    "text": "Giờ thường",
+    "source": "e750f2b7"
+  },
+  "pay.col.overtime": {
+    "text": "Tăng ca",
+    "source": "2bb4625e"
+  },
+  "pay.col.tips": {
+    "text": "Tiền boa tiền mặt",
+    "source": "8500ac4c"
+  },
+  "pay.periodFrom": {
+    "text": "Kỳ từ {date}",
+    "source": "db6c954c"
+  },
+  "pay.tile.hours": {
+    "text": "Giờ đã duyệt",
+    "source": "13c3852b"
+  },
+  "pay.tile.waiting.other": {
+    "text": "{count} người vẫn đang chờ",
+    "source": "cb550b0e"
+  },
+  "pay.tile.overtimeSub": {
+    "text": "Trên 40 giờ một tuần",
+    "source": "aab059ae"
+  },
+  "pay.tile.tips": {
+    "text": "Tiền boa tiền mặt đã báo",
+    "source": "428bdc47"
+  },
+  "pay.tile.tipsSub": {
+    "text": "Nhân viên nhập khi chấm công ra",
+    "source": "e17fa773"
+  },
+  "pay.tile.people": {
+    "text": "Số người",
+    "source": "8390060e"
+  },
+  "pay.review.check": {
+    "text": "Kiểm tra từng người trước khi duyệt",
+    "source": "dacd62f2"
+  },
+  "pay.review.none": {
+    "text": "Chưa có giờ làm được duyệt trong kỳ này.",
+    "source": "c56256fc"
+  },
+  "pay.review.carried": {
+    "text": "Thay đổi chuyển sang",
+    "source": "5e574321"
+  },
+  "pay.review.carriedHelp": {
+    "text": "Giờ làm được sửa hoặc duyệt sau khi một kỳ trước đã được duyệt. Khoản này được trả trong kỳ này.",
+    "source": "cd68e109"
+  },
+  "pay.review.waiting": {
+    "text": "Vẫn đang chờ",
+    "source": "31e9b306"
+  },
+  "pay.review.waitLine": {
+    "text": "{name} · {place} · tuần bắt đầu {week}: {reason}",
+    "source": "d4b74ce0"
+  },
+  "pay.review.leaveOut": {
+    "text": "Để ra khỏi kỳ này (giờ làm của họ được trả ở kỳ sau):",
+    "source": "da4e7da5"
+  },
+  "pay.review.ratesNote": {
+    "text": "Mức lương, thuế và lương thực nhận do nhà cung cấp dịch vụ lương tính sau khi chạy bảng lương.",
+    "source": "c6613d38"
+  },
+  "pay.review.approve": {
+    "text": "Duyệt kỳ lương",
+    "source": "c108b567"
+  },
+  "pay.review.after": {
+    "text": "Bạn có thể duyệt kỳ này sau ngày {date}.",
+    "source": "d9561c9a"
+  },
+  "pay.review.blocked": {
+    "text": "Hãy duyệt các bảng chấm công đang chờ, hoặc để những người đó ra khỏi kỳ này.",
+    "source": "624e809b"
+  },
+  "pay.review.exported": {
+    "text": "Đã duyệt và đã xuất. Tiếp theo: xuất tệp cho nhà cung cấp dịch vụ lương.",
+    "source": "6f9cc4ca"
+  },
+  "pay.review.approved": {
+    "text": "Đã duyệt. Tiếp theo: xuất tệp cho nhà cung cấp dịch vụ lương.",
+    "source": "07d94492"
+  },
+  "pay.off.vacation": {
+    "text": "Nghỉ phép",
+    "source": "49ba8c2a"
+  },
+  "pay.off.sick": {
+    "text": "Nghỉ ốm",
+    "source": "b458eda7"
+  },
+  "pay.off.holiday": {
+    "text": "Nghỉ lễ",
+    "source": "429867bb"
+  },
+  "pay.off.title": {
+    "text": "Thời gian nghỉ",
+    "source": "d062dfb1"
+  },
+  "pay.off.none": {
+    "text": "Không có ngày nghỉ có lương trong kỳ này.",
+    "source": "97838f68"
+  },
+  "pay.off.kind": {
+    "text": "Loại",
+    "source": "3ff50c63"
+  },
+  "pay.off.note": {
+    "text": "Ghi chú",
+    "source": "1440c15d"
+  },
+  "pay.off.removeFor": {
+    "text": "Xóa {kind} của {name}",
+    "source": "6bb28327"
+  },
+  "pay.off.remove": {
+    "text": "Xóa",
+    "source": "21a5901d"
+  },
+  "pay.off.pick": {
+    "text": "Chọn một người",
+    "source": "6254ee44"
+  },
+  "pay.off.noteHelp": {
+    "text": "Ghi chú (không bắt buộc, không ghi chi tiết y tế)",
+    "source": "82a8c02a"
+  },
+  "pay.off.add": {
+    "text": "Thêm thời gian nghỉ",
+    "source": "5dad6314"
+  },
+  "pay.off.balances": {
+    "text": "Nhà cung cấp dịch vụ lương giữ số ngày nghỉ còn lại. Tệp xuất gửi kèm số giờ này với kỳ lương.",
+    "source": "90f2bd35"
+  },
+  "pay.schedule.set": {
+    "text": "Hãy đặt tần suất trả lương. Các kỳ lương theo lịch này.",
+    "source": "3f3e0aa8"
+  },
+  "pay.schedule.ownerSets": {
+    "text": "Chủ sở hữu đặt lịch trả lương.",
+    "source": "db41884c"
+  },
+  "pay.schedule.from": {
+    "text": ", từ {date}",
+    "source": "02bad87b"
+  },
+  "pay.schedule.change": {
+    "text": "Đổi lịch trả lương",
+    "source": "bb0ad426"
+  },
+  "pay.period": {
+    "text": "Kỳ",
+    "source": "87248424"
+  },
+  "pay.periodApproved": {
+    "text": "{from} đến {to} · đã duyệt",
+    "source": "2f54d593"
+  },
+  "pay.periodOpen": {
+    "text": "Từ {from} · đang mở",
+    "source": "23973de6"
+  },
+  "pay.heading": {
+    "text": "Bảng lương, {from} đến {to}",
+    "source": "e0086c9a"
+  },
+  "pay.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "pay.title": {
+    "text": "Bảng lương",
+    "source": "3b673e3a"
+  },
+  "pay.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "pay.lead": {
+    "text": "Dùng được với mọi nhà cung cấp dịch vụ lương: duyệt kỳ lương ở đây, xuất cho nhà cung cấp, rồi nhập sổ lương của họ.",
+    "source": "b04c720d"
+  },
+  "pay.field.provider_id": {
+    "text": "Mã nhân viên",
+    "source": "cf1560fe"
+  },
+  "pay.field.gross": {
+    "text": "Lương gộp",
+    "source": "e14d4509"
+  },
+  "pay.field.employee_taxes": {
+    "text": "Thuế người lao động đã khấu trừ",
+    "source": "f8aacbef"
+  },
+  "pay.field.deductions": {
+    "text": "Khấu trừ (phúc lợi, lệnh khấu trừ)",
+    "source": "775b74f3"
+  },
+  "pay.field.employer_taxes": {
+    "text": "Thuế người sử dụng lao động",
+    "source": "d274d735"
+  },
+  "pay.field.net": {
+    "text": "Lương thực nhận",
+    "source": "06971f96"
+  },
+  "pay.field.cash_tips": {
+    "text": "Tiền boa tiền mặt",
+    "source": "8500ac4c"
+  },
+  "pay.field.paycheck_tips": {
+    "text": "Tiền boa qua lương (thẻ)",
+    "source": "2533d576"
+  },
+  "pay.field.reimbursements": {
+    "text": "Hoàn trả chi phí",
+    "source": "4429e004"
+  },
+  "pay.field.cash_pay": {
+    "text": "Trả bằng tiền mặt",
+    "source": "2eb31a1d"
+  },
+  "pay.field.hours": {
+    "text": "Giờ",
+    "source": "ab34e1d4"
+  },
+  "pay.field.period_start": {
+    "text": "Ngày bắt đầu kỳ lương",
+    "source": "55daa226"
+  },
+  "pay.field.period_end": {
+    "text": "Ngày kết thúc kỳ lương",
+    "source": "ceca4383"
+  },
+  "payc.gross.label": {
+    "text": "Lương gộp ước tính",
+    "source": "3e76f94d"
+  },
+  "payc.gross.title": {
+    "text": "Lương gộp ước tính",
+    "source": "0769e2af"
+  },
+  "payc.gross.newRate": {
+    "text": "(dùng mức lương mới)",
+    "source": "07d20a4b"
+  },
+  "payc.gross.noRate": {
+    "text": "Chưa có mức lương",
+    "source": "b6addf8c"
+  },
+  "payc.gross.total": {
+    "text": "Tổng",
+    "source": "ad066d9d"
+  },
+  "payc.gross.totalMissing": {
+    "text": "Tổng (không tính {n} người chưa có mức lương)",
+    "source": "53046072"
+  },
+  "payc.gross.help": {
+    "text": "Ước tính trước thuế, từ mức lương đã lưu: số giờ nhân mức lương, tăng ca gấp rưỡi, nghỉ có lương theo mức lương, và lương cố định chia theo kỳ. Sổ lương của nhà cung cấp là số cuối cùng.",
+    "source": "a413cfc5"
+  },
+  "payc.label": {
+    "text": "Thay đổi trong kỳ này",
+    "source": "a80a4d53"
+  },
+  "payc.title": {
+    "text": "Thay đổi trong kỳ này và lương ước tính",
+    "source": "dd1c5542"
+  },
+  "payc.opening": {
+    "text": "Đang mở…",
+    "source": "ae90c343"
+  },
+  "payc.show": {
+    "text": "Xem lương, thay đổi và lương gộp ước tính",
+    "source": "7b2fbd20"
+  },
+  "payc.showHelp": {
+    "text": "Mở thông tin lương trong trình duyệt bằng khóa nhân sự. Mỗi người được mở thông tin lương đều được ghi lại.",
+    "source": "fd4b612f"
+  },
+  "payc.none": {
+    "text": "Không có thay đổi lương hay công việc trong kỳ này.",
+    "source": "5f60c8f3"
+  },
+  "payc.job.started": {
+    "text": "{name}: bắt đầu {date}",
+    "source": "89d62d71"
+  },
+  "payc.job.ended": {
+    "text": "{name}: ngày làm cuối {date}",
+    "source": "0f4385fc"
+  },
+  "payc.job.at": {
+    "text": " tại {place}",
+    "source": "74d12049"
+  },
+  "payc.private": {
+    "text": "{name}: thông tin riêng tư đã thay đổi (bạn không thể mở thông tin lương)",
+    "source": "c2348b6e"
+  },
+  "payc.set": {
+    "text": "{name}: lương được đặt là",
+    "source": "e252bb11"
+  },
+  "payc.changed": {
+    "text": "{name}: lương đổi từ {before} thành",
+    "source": "2c513a8e"
+  },
+  "payc.unknown": {
+    "text": "không rõ",
+    "source": "9b759fb9"
+  },
+  "payc.on": {
+    "text": "ngày {date}",
+    "source": "10597250"
+  },
+  "payc.checkProvider": {
+    "text": "Hãy kiểm tra nhà cung cấp dịch vụ lương đã có các thay đổi này trước khi bạn nộp bảng lương.",
+    "source": "da1a8542"
+  },
+  "cashpay.cash": {
+    "text": "Tiền mặt",
+    "source": "16517cf2"
+  },
+  "cashpay.split": {
+    "text": "{amount} tiền mặt, phần còn lại chuyển khoản",
+    "source": "7af1fecd"
+  },
+  "cashpay.deposit": {
+    "text": "Chuyển khoản trực tiếp",
+    "source": "92562db2"
+  },
+  "cashpay.changesTo": {
+    "text": "Đổi sang {method} vào {when}",
+    "source": "a14752b5"
+  },
+  "cashpay.changeFor": {
+    "text": "Đổi cách trả lương cho {name}",
+    "source": "2b8bfeae"
+  },
+  "cashpay.change": {
+    "text": "Đổi",
+    "source": "a1de2fdd"
+  },
+  "cashpay.cancelFor": {
+    "text": "Hủy thay đổi cho {name}",
+    "source": "53f95044"
+  },
+  "cashpay.cancel": {
+    "text": "Hủy thay đổi",
+    "source": "227b5701"
+  },
+  "cashpay.paidBy": {
+    "text": "Trả bằng",
+    "source": "179c33d4"
+  },
+  "cashpay.splitOption": {
+    "text": "Chia hai",
+    "source": "16a15383"
+  },
+  "cashpay.cashEach": {
+    "text": "Tiền mặt mỗi kỳ lương ($)",
+    "source": "4be39495"
+  },
+  "cashpay.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "cashpay.close": {
+    "text": "Đóng",
+    "source": "cd86acc3"
+  },
+  "cashpay.title": {
+    "text": "Cách trả lương cho từng người",
+    "source": "e72ef950"
+  },
+  "cashpay.noOne": {
+    "text": "Chưa có ai làm việc ở công ty này.",
+    "source": "c46925b4"
+  },
+  "cashpay.help": {
+    "text": "Mọi khoản tiền vẫn đi qua bảng lương nên thuế vẫn được khấu trừ. Thay đổi có hiệu lực sau 24 giờ và người đó được thông báo. Phần tiền mặt được lấy từ két của địa điểm và người nhận ký xác nhận.",
+    "source": "b610a0ae"
+  },
+  "cashpay.status.pending": {
+    "text": "Đang chờ ký",
+    "source": "21a1053e"
+  },
+  "cashpay.status.signed": {
+    "text": "Đã ký",
+    "source": "27c3ab35"
+  },
+  "cashpay.status.void": {
+    "text": "Đã hủy",
+    "source": "c8e3517f"
+  },
+  "cashpay.paid": {
+    "text": "trả ngày {date}",
+    "source": "cef426b9"
+  },
+  "cashpay.onPaper": {
+    "text": " trên giấy",
+    "source": "14566980"
+  },
+  "cashpay.received": {
+    "text": "Tôi đã nhận số tiền mặt này",
+    "source": "7b0e8cb0"
+  },
+  "cashpay.paperFor": {
+    "text": "{name} đã ký trên giấy",
+    "source": "dbb1014b"
+  },
+  "cashpay.paper": {
+    "text": "Đã ký trên giấy",
+    "source": "63e748f0"
+  },
+  "cashpay.mine": {
+    "text": "Lương tiền mặt",
+    "source": "13420350"
+  },
+  "cashpay.signHelp": {
+    "text": "Chỉ ký khi bạn đã cầm tiền mặt trong tay.",
+    "source": "e318ad4e"
+  },
+  "cashpay.receipts": {
+    "text": "Biên nhận lương tiền mặt",
+    "source": "fbe953a5"
+  },
+  "cashpay.allSigned": {
+    "text": "Mọi người đã ký.",
+    "source": "18fd6632"
+  },
+  "cashpay.waiting.other": {
+    "text": "{count} biên nhận đang chờ ký.",
+    "source": "9037f511"
+  },
+  "pay.import.people.one": {
+    "text": "{count} người",
+    "source": "3e41d959"
+  },
+  "pay.tile.waiting.one": {
+    "text": "{count} người vẫn đang chờ",
+    "source": "4a51f9f8"
+  },
+  "cashpay.waiting.one": {
+    "text": "{count} biên nhận đang chờ ký.",
+    "source": "9037f511"
+  },
+  "plans.title": {
+    "text": "Kế hoạch",
+    "source": "88c56053"
+  },
+  "plans.tabBudgets": {
+    "text": "Ngân sách",
+    "source": "626c3fc1"
+  },
+  "plans.toReports": {
+    "text": "Báo cáo",
+    "source": "769d4ae8"
+  },
+  "plans.budgetFor": {
+    "text": "Ngân sách cho:",
+    "source": "2d4e6827"
+  },
+  "plans.prevYear": {
+    "text": "Năm trước",
+    "source": "75e059b1"
+  },
+  "plans.nextYear": {
+    "text": "Năm sau",
+    "source": "31bef7f1"
+  },
+  "plans.yearTitle": {
+    "text": "Ngân sách {year}",
+    "source": "946f989f"
+  },
+  "plans.noUnits": {
+    "text": "Hãy thêm một văn phòng hoặc địa điểm trước.",
+    "source": "306564a3"
+  },
+  "plans.status.draft": {
+    "text": "Bản nháp",
+    "source": "89eb712c"
+  },
+  "plans.status.submitted": {
+    "text": "Đang chờ duyệt",
+    "source": "92a54e06"
+  },
+  "plans.status.returned": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "plans.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "plans.status.superseded": {
+    "text": "Đã được thay thế",
+    "source": "42cb6805"
+  },
+  "plans.versionName": {
+    "text": "Phiên bản {n}",
+    "source": "57396083"
+  },
+  "plans.returnedNote": {
+    "text": "Ghi chú của chủ sở hữu: {note}",
+    "source": "fb47c950"
+  },
+  "plans.editNote": {
+    "text": "Số tiền tính bằng đô la mỗi tháng. Nhập số tiền cả năm vào cột Năm để chia đều.",
+    "source": "d8abe24b"
+  },
+  "plans.colAccount": {
+    "text": "Hạng mục",
+    "source": "afb3e591"
+  },
+  "plans.colYear": {
+    "text": "Năm",
+    "source": "155ee43c"
+  },
+  "plans.colLastYear": {
+    "text": "Năm ngoái",
+    "source": "50bb0cae"
+  },
+  "plans.yearFor": {
+    "text": "Số tiền cả năm cho {name}",
+    "source": "0b600fcb"
+  },
+  "plans.moneyIn": {
+    "text": "Tiền vào",
+    "source": "2aa515b6"
+  },
+  "plans.moneyOut": {
+    "text": "Tiền ra",
+    "source": "189b6977"
+  },
+  "plans.net": {
+    "text": "Chênh lệch",
+    "source": "882428f8"
+  },
+  "plans.badAmount": {
+    "text": "\"{text}\" không phải là số tiền.",
+    "source": "17c4f0f8"
+  },
+  "plans.save": {
+    "text": "Lưu thay đổi",
+    "source": "61efb279"
+  },
+  "plans.fill": {
+    "text": "Điền từ năm ngoái",
+    "source": "0c7bc3a1"
+  },
+  "plans.fillPercent": {
+    "text": "Thay đổi so với năm ngoái, tính theo phần trăm",
+    "source": "ebe2a758"
+  },
+  "plans.submit": {
+    "text": "Gửi để duyệt",
+    "source": "5f6d1deb"
+  },
+  "plans.noteLabel": {
+    "text": "Ghi chú cho người soạn",
+    "source": "3d9e9d19"
+  },
+  "plans.notePlaceholder": {
+    "text": "Ghi chú (bắt buộc khi trả lại)",
+    "source": "f42b3c80"
+  },
+  "plans.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "plans.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "plans.versions": {
+    "text": "Các phiên bản",
+    "source": "ef06ba0c"
+  },
+  "plans.noBudget": {
+    "text": "Chưa có ngân sách cho năm này.",
+    "source": "b1d885cf"
+  },
+  "plans.versionRow": {
+    "text": "Phiên bản {n} · {status} · {date}",
+    "source": "d2b751eb"
+  },
+  "plans.start": {
+    "text": "Bắt đầu một ngân sách",
+    "source": "fd4e7625"
+  },
+  "plans.startNext": {
+    "text": "Bắt đầu phiên bản mới",
+    "source": "e7f50802"
+  },
+  "plans.lockNote": {
+    "text": "Phiên bản đã duyệt sẽ bị khóa. Muốn thay đổi thì tạo phiên bản mới; báo cáo dùng phiên bản đã duyệt mới nhất.",
+    "source": "d76b96af"
+  },
+  "plans.howTitle": {
+    "text": "Ngân sách được duyệt như thế nào",
+    "source": "cf583798"
+  },
+  "plans.how1": {
+    "text": "Quản lý địa điểm hoặc bộ phận tài chính soạn các số tiền.",
+    "source": "039b8a53"
+  },
+  "plans.how2": {
+    "text": "Họ gửi cho chủ sở hữu, người sẽ duyệt hoặc trả lại kèm ghi chú.",
+    "source": "952e299b"
+  },
+  "plans.how3": {
+    "text": "Sau khi duyệt, ngân sách bị khóa; ngân sách công ty cộng dồn các văn phòng và địa điểm của nó.",
+    "source": "ee0f9ccb"
+  },
+  "plans.tabActual": {
+    "text": "Ngân sách so với thực tế",
+    "source": "0983d5eb"
+  },
+  "bva.scope": {
+    "text": "Hiển thị:",
+    "source": "a7e50a92"
+  },
+  "bva.allPlaces": {
+    "text": "{name}, tất cả địa điểm",
+    "source": "8d5c8319"
+  },
+  "bva.period": {
+    "text": "Tháng",
+    "source": "a8761ba5"
+  },
+  "bva.ytd": {
+    "text": "Từ đầu năm",
+    "source": "6a2ecae3"
+  },
+  "bva.ytdLabel": {
+    "text": "từ đầu năm đến {to}",
+    "source": "b02c8be1"
+  },
+  "bva.byCategory": {
+    "text": "Theo hạng mục · {period}",
+    "source": "9c0cd93c"
+  },
+  "bva.legend": {
+    "text": "Thanh là số thực tế; vạch là ngân sách. Chi phí vượt ngân sách từ {pct}% trở lên được đánh dấu.",
+    "source": "ecdebd2a"
+  },
+  "bva.nothing": {
+    "text": "Chưa có ngân sách hay số thực tế cho kỳ này.",
+    "source": "85fe2ccb"
+  },
+  "bva.over": {
+    "text": "Vượt",
+    "source": "b224312f"
+  },
+  "bva.budget": {
+    "text": "Ngân sách",
+    "source": "2715dda8"
+  },
+  "bva.actual": {
+    "text": "Thực tế",
+    "source": "f1aed197"
+  },
+  "bva.actualOfBudget": {
+    "text": "{actual} trên {budget}",
+    "source": "4b442b17"
+  },
+  "bva.byPlace": {
+    "text": "Theo địa điểm",
+    "source": "1599ffd7"
+  },
+  "bva.colPlace": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "bva.difference": {
+    "text": "Chênh lệch",
+    "source": "81a75162"
+  },
+  "bva.marginVsPlan": {
+    "text": "Biên lợi nhuận so với kế hoạch",
+    "source": "bd2189dd"
+  },
+  "bva.noBudget": {
+    "text": "Chưa có ngân sách được duyệt",
+    "source": "d26c2b56"
+  },
+  "bva.profitNote": {
+    "text": "Lợi nhuận so với ngân sách đã duyệt mới nhất.",
+    "source": "0905910b"
+  },
+  "bva.overTitle": {
+    "text": "Vượt ngân sách",
+    "source": "02d7fe40"
+  },
+  "bva.overNote": {
+    "text": "Hiển thị ở Trang chủ và trong bản tóm tắt thứ Hai. Quản lý địa điểm nhận một việc cần làm để thêm ghi chú.",
+    "source": "f827bfcc"
+  },
+  "bva.noteFor": {
+    "text": "Ghi chú cho {text}",
+    "source": "51c805e7"
+  },
+  "bva.notePlaceholder": {
+    "text": "Vì sao vượt",
+    "source": "ad520b06"
+  },
+  "bva.addNote": {
+    "text": "Thêm ghi chú",
+    "source": "b6439108"
+  },
+  "bva.noteBy": {
+    "text": "{note} ({who})",
+    "source": "12d65fbc"
+  },
+  "bva.whenTitle": {
+    "text": "Khi nào cảnh báo",
+    "source": "7f7f89b0"
+  },
+  "bva.overPct": {
+    "text": "Một hạng mục vượt ngân sách tháng (%)",
+    "source": "9c960ae2"
+  },
+  "bva.amberPts": {
+    "text": "Màu vàng khi biên lợi nhuận thấp hơn kế hoạch (điểm)",
+    "source": "aa9cbfd6"
+  },
+  "bva.redPts": {
+    "text": "Màu đỏ khi thấp hơn kế hoạch (điểm)",
+    "source": "6534ab64"
+  },
+  "bva.saveThresholds": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "bva.saved": {
+    "text": "Đã lưu.",
+    "source": "ae0ab8fe"
+  },
+  "plans.tabForecast": {
+    "text": "Dự báo tiền mặt",
+    "source": "5a686aa7"
+  },
+  "fc.allCompanies": {
+    "text": "Tất cả công ty",
+    "source": "415e9ff3"
+  },
+  "fc.chartLabel": {
+    "text": "Tiền mặt cuối mỗi tuần trong 13 tuần tới",
+    "source": "63a4f505"
+  },
+  "fc.floorLine": {
+    "text": "Mức tiền mặt tối thiểu {amount}",
+    "source": "481e9fd8"
+  },
+  "fc.badFloor": {
+    "text": "Mức tối thiểu không phải là số tiền.",
+    "source": "1ebcecf8"
+  },
+  "fc.cashToday": {
+    "text": "Tiền mặt hôm nay",
+    "source": "687bcdd7"
+  },
+  "fc.lowest": {
+    "text": "Thấp nhất dự kiến",
+    "source": "b1eb34bd"
+  },
+  "fc.weekOf": {
+    "text": "tuần {n}, {date}",
+    "source": "fb008601"
+  },
+  "fc.lowCase": {
+    "text": "Trường hợp thấp",
+    "source": "3f54ef0f"
+  },
+  "fc.underFloor": {
+    "text": "dưới mức tối thiểu vào tuần {n}",
+    "source": "c335c359"
+  },
+  "fc.source": {
+    "text": "Dự báo dựa trên gì",
+    "source": "c4c496b3"
+  },
+  "fc.knownOnly": {
+    "text": "Chỉ hóa đơn phải trả và phải thu",
+    "source": "856c3ad2"
+  },
+  "fc.withBudgets": {
+    "text": "Kèm ngân sách",
+    "source": "b5fefc9f"
+  },
+  "fc.noBudget": {
+    "text": "Chưa có ngân sách đã duyệt cho các tuần này, nên đây là triển vọng chỉ từ hóa đơn. Hãy duyệt một ngân sách ở Kế hoạch, Ngân sách để điền các tuần sau.",
+    "source": "6f8775a1"
+  },
+  "fc.knownNote": {
+    "text": "Chỉ hóa đơn phải trả và phải thu: chỉ biết những gì đã nợ và đã dự kiến, nên hết dữ liệu sau vài tuần.",
+    "source": "a1562b3e"
+  },
+  "fc.rangeNote": {
+    "text": "Dải tô màu: khoảng dao động dựa trên mức số thực tế lệch khỏi ngân sách trong {n} tháng qua. Đường: dự kiến.",
+    "source": "22c8826e"
+  },
+  "fc.noRange": {
+    "text": "Chưa có khoảng dao động: cần ít nhất 3 tháng lịch sử ngân sách.",
+    "source": "50df4d7d"
+  },
+  "fc.weekByWeek": {
+    "text": "Từng tuần",
+    "source": "b75eec0a"
+  },
+  "fc.colWeek": {
+    "text": "Tuần",
+    "source": "55f2e27d"
+  },
+  "fc.colKnownIn": {
+    "text": "Tiền vào đã biết",
+    "source": "c388fcbf"
+  },
+  "fc.colFromBudget": {
+    "text": "Từ ngân sách",
+    "source": "0dc16802"
+  },
+  "fc.colKnownOut": {
+    "text": "Tiền ra đã biết",
+    "source": "23873d44"
+  },
+  "fc.colCashEnd": {
+    "text": "Tiền mặt cuối tuần",
+    "source": "5b736aee"
+  },
+  "fc.weekRow": {
+    "text": "T{n} · {date}",
+    "source": "37ad9b2d"
+  },
+  "fc.showAll": {
+    "text": "Xem đủ 13 tuần",
+    "source": "2c4f9abc"
+  },
+  "fc.builtFrom": {
+    "text": "Được tính từ đâu",
+    "source": "d138cea0"
+  },
+  "fc.builtKnown": {
+    "text": "Đã biết: hóa đơn phải thu đang mở theo ngày đến hạn, hóa đơn phải trả chưa trả và, với toàn tổ chức, các khoản trả nợ vay.",
+    "source": "b24f490a"
+  },
+  "fc.builtBudget": {
+    "text": "Từ ngân sách: ngân sách đã duyệt của mỗi tuần, trừ đi phần đã biết, phân bổ theo mẫu từng ngày của năm ngoái. Tiền lương lấy từ các dòng lương trong ngân sách. Dự báo không bao giờ thay đổi sổ sách.",
+    "source": "ac393f5f"
+  },
+  "fc.floorTitle": {
+    "text": "Mức tiền mặt tối thiểu",
+    "source": "909f6588"
+  },
+  "fc.warnBelow": {
+    "text": "Cảnh báo khi dưới",
+    "source": "46595374"
+  },
+  "fc.saveFloor": {
+    "text": "Lưu mức tối thiểu",
+    "source": "c0b85a2e"
+  },
+  "fc.floorNote": {
+    "text": "Khi trường hợp thấp xuống dưới mức tối thiểu, Trang chủ hiển thị kèm tuần đó, và bản tóm tắt thứ Hai liệt kê các hóa đơn phải trả trong tuần.",
+    "source": "a13e5049"
+  },
+  "plans.tabWhatIf": {
+    "text": "Giả định",
+    "source": "1e5e6c01"
+  },
+  "wi.kind.hire": {
+    "text": "Tuyển theo chức danh",
+    "source": "1bce8bda"
+  },
+  "wi.kind.prices": {
+    "text": "Thay đổi giá",
+    "source": "c23a6a69"
+  },
+  "wi.kind.location": {
+    "text": "Mở một địa điểm",
+    "source": "ab804b69"
+  },
+  "wi.kind.promotion": {
+    "text": "Chạy khuyến mãi",
+    "source": "c7a4c6dc"
+  },
+  "wi.kind.loseClient": {
+    "text": "Mất một khách hàng",
+    "source": "10f51c9a"
+  },
+  "wi.kind.line": {
+    "text": "Mở một mảng kinh doanh",
+    "source": "5fd4ae55"
+  },
+  "wi.f.loan": {
+    "text": "Khoản vay ($)",
+    "source": "7bdebffc"
+  },
+  "wi.f.rate": {
+    "text": "Lãi suất (%)",
+    "source": "55a74c6d"
+  },
+  "wi.f.term": {
+    "text": "Kỳ hạn (tháng)",
+    "source": "8f542b9b"
+  },
+  "wi.f.title": {
+    "text": "Chức danh",
+    "source": "fb1d97e2"
+  },
+  "wi.f.count": {
+    "text": "Số người",
+    "source": "8390060e"
+  },
+  "wi.f.costEach": {
+    "text": "Chi phí mỗi người một tháng ($)",
+    "source": "a4b962d3"
+  },
+  "wi.f.salesEach": {
+    "text": "Doanh thu mỗi người một tháng ($)",
+    "source": "45eab8ba"
+  },
+  "wi.f.start": {
+    "text": "Bắt đầu từ tháng",
+    "source": "555325b1"
+  },
+  "wi.f.ramp": {
+    "text": "Số tháng để đạt mức đầy đủ",
+    "source": "11ea2768"
+  },
+  "wi.f.change": {
+    "text": "Thay đổi (%)",
+    "source": "2bbcecb3"
+  },
+  "wi.f.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "wi.f.upfront": {
+    "text": "Chi phí ban đầu ($)",
+    "source": "7833eb5f"
+  },
+  "wi.f.sales": {
+    "text": "Doanh thu một tháng ($)",
+    "source": "40cc25e1"
+  },
+  "wi.f.costs": {
+    "text": "Chi phí một tháng ($)",
+    "source": "bbc746c3"
+  },
+  "wi.f.costMonth": {
+    "text": "Chi phí một tháng ($)",
+    "source": "75444d5a"
+  },
+  "wi.f.months": {
+    "text": "Trong số tháng",
+    "source": "9f276c57"
+  },
+  "wi.f.client": {
+    "text": "Khách hàng",
+    "source": "d5a6163e"
+  },
+  "wi.remove": {
+    "text": "Xóa",
+    "source": "21a5901d"
+  },
+  "wi.chartLabel": {
+    "text": "Tiền mặt trong 36 tháng tới theo giả định này và theo nhịp hiện tại",
+    "source": "923abaf0"
+  },
+  "wi.now": {
+    "text": "Hiện tại",
+    "source": "8b3dc597"
+  },
+  "wi.profitYear1": {
+    "text": "Lợi nhuận, năm 1",
+    "source": "c9fc1659"
+  },
+  "wi.profit3y": {
+    "text": "Lợi nhuận, 3 năm",
+    "source": "3429ea7e"
+  },
+  "wi.pace": {
+    "text": "nhịp hiện tại",
+    "source": "715353ea"
+  },
+  "wi.lowestCash": {
+    "text": "Tiền mặt thấp nhất",
+    "source": "a2f4541e"
+  },
+  "wi.inMonth": {
+    "text": "{amount} vào tháng {m}",
+    "source": "8ada58a5"
+  },
+  "wi.interest": {
+    "text": "Tiền lãi đã trả",
+    "source": "d8b1d453"
+  },
+  "wi.loanOwed": {
+    "text": "Nợ vay còn lại",
+    "source": "656e53a4"
+  },
+  "wi.paysBack": {
+    "text": "Hoàn vốn",
+    "source": "a81f31f0"
+  },
+  "wi.month": {
+    "text": "Tháng {m}",
+    "source": "05820cea"
+  },
+  "wi.notIn36": {
+    "text": "Không trong vòng 36 tháng",
+    "source": "53027da5"
+  },
+  "wi.underFloor": {
+    "text": "Tiền mặt xuống dưới mức tối thiểu {floor}.",
+    "source": "37ffe76f"
+  },
+  "wi.colScenario": {
+    "text": "Giả định",
+    "source": "bb09864f"
+  },
+  "wi.currentPace": {
+    "text": "Nhịp hiện tại",
+    "source": "de883899"
+  },
+  "wi.na": {
+    "text": "không có",
+    "source": "3613e041"
+  },
+  "wi.neverBooks": {
+    "text": "Giả định không bao giờ thay đổi sổ sách. Các khoản vay hiện có được tính cho toàn tổ chức.",
+    "source": "046f8fab"
+  },
+  "wi.wholeOrg": {
+    "text": "Toàn tổ chức",
+    "source": "6d078d8b"
+  },
+  "wi.scenario": {
+    "text": "Giả định:",
+    "source": "e4feaa2f"
+  },
+  "wi.newScenario": {
+    "text": "Giả định mới",
+    "source": "d784b939"
+  },
+  "wi.levers": {
+    "text": "Các yếu tố",
+    "source": "cf611b70"
+  },
+  "wi.leverKind": {
+    "text": "Loại yếu tố",
+    "source": "0edb69a0"
+  },
+  "wi.addLever": {
+    "text": "Thêm một yếu tố",
+    "source": "e4da8da3"
+  },
+  "wi.monthsNote": {
+    "text": "Tháng 1 là tháng sau. Nhịp hiện tại là trung bình của ba tháng trọn vẹn gần nhất.",
+    "source": "70bffc20"
+  },
+  "wi.cash36": {
+    "text": "Tiền mặt, 36 tháng tới",
+    "source": "8e2a6c8f"
+  },
+  "wi.legend": {
+    "text": "Đường liền: giả định này. Đường gạch: nhịp hiện tại. Gạch đỏ: mức tiền mặt tối thiểu.",
+    "source": "ca20b1cb"
+  },
+  "wi.name": {
+    "text": "Tên giả định",
+    "source": "1358f5be"
+  },
+  "wi.save": {
+    "text": "Lưu giả định",
+    "source": "8886db52"
+  },
+  "wi.saveChanges": {
+    "text": "Lưu thay đổi",
+    "source": "61efb279"
+  },
+  "wi.delete": {
+    "text": "Xóa",
+    "source": "5797ea6a"
+  },
+  "wi.budgetPlace": {
+    "text": "Địa điểm cho ngân sách",
+    "source": "a96ee0b1"
+  },
+  "wi.budgetYear": {
+    "text": "Năm ngân sách",
+    "source": "f70da511"
+  },
+  "wi.toBudget": {
+    "text": "Tạo một phiên bản ngân sách từ giả định này",
+    "source": "724bd2b8"
+  },
+  "wi.budgetStarted": {
+    "text": "Đã tạo bản nháp ngân sách; xem ở thẻ Ngân sách.",
+    "source": "abd7e396"
+  },
+  "wi.toBudgetNote": {
+    "text": "Tạo ngân sách từ một giả định sẽ tạo bản nháp ở thẻ Ngân sách; bản nháp vẫn cần chủ sở hữu duyệt như mọi ngân sách khác.",
+    "source": "2881bde3"
+  },
+  "wi.compare": {
+    "text": "So sánh các giả định đã lưu",
+    "source": "e70de874"
+  },
+  "admin.link.accessReview": {
+    "text": "Rà soát quyền truy cập",
+    "source": "451257ad"
+  },
+  "review.title": {
+    "text": "Rà soát quyền truy cập",
+    "source": "451257ad"
+  },
+  "review.intro": {
+    "text": "Cứ 90 ngày, hãy kiểm tra ai được làm gì. Giữ lại những quyền còn cần và xóa phần còn lại. Xóa sẽ chấm dứt quyền đó ngay lập tức.",
+    "source": "0dae5521"
+  },
+  "review.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "review.dueOn": {
+    "text": "Lần rà soát tới đến hạn ngày {date}.",
+    "source": "deeb4470"
+  },
+  "review.overdue": {
+    "text": "Đã đến hạn rà soát từ ngày {date}.",
+    "source": "653cfcfc"
+  },
+  "review.colPerson": {
+    "text": "Người",
+    "source": "c36eeba0"
+  },
+  "review.colRole": {
+    "text": "Vai trò",
+    "source": "902b7e39"
+  },
+  "review.colPlace": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "review.colSince": {
+    "text": "Từ ngày",
+    "source": "41a6f93d"
+  },
+  "review.colGivenBy": {
+    "text": "Người cấp",
+    "source": "dbb2f21b"
+  },
+  "review.colLastActive": {
+    "text": "Hoạt động gần nhất",
+    "source": "bda39f42"
+  },
+  "review.colDecision": {
+    "text": "Giữ hay xóa",
+    "source": "e48485e3"
+  },
+  "review.never": {
+    "text": "Chưa có",
+    "source": "4131d0f9"
+  },
+  "review.until": {
+    "text": "đến {date}",
+    "source": "1ce08471"
+  },
+  "review.yours": {
+    "text": "Của bạn",
+    "source": "2635ea3b"
+  },
+  "review.remove": {
+    "text": "Xóa",
+    "source": "21a5901d"
+  },
+  "review.finish": {
+    "text": "Hoàn tất rà soát",
+    "source": "68e28ebe"
+  },
+  "review.finishRemoving": {
+    "text": "Hoàn tất rà soát và xóa {n}",
+    "source": "fb9e265d"
+  },
+  "review.saving": {
+    "text": "Đang lưu…",
+    "source": "74119e7f"
+  },
+  "review.saved": {
+    "text": "Đã lưu rà soát: giữ {kept}, xóa {removed}.",
+    "source": "3edf71f8"
+  },
+  "review.history": {
+    "text": "Các lần rà soát trước",
+    "source": "b6cb84e4"
+  },
+  "review.historyRow": {
+    "text": "{date}: giữ {kept}, xóa {removed}",
+    "source": "8d5bb6e1"
+  },
+  "review.none": {
+    "text": "Chưa có lần rà soát nào.",
+    "source": "a845f9f9"
+  },
+  "codes.promptTitle": {
+    "text": "Nhập mã xác thực",
+    "source": "f17a1040"
+  },
+  "codes.promptHelp": {
+    "text": "Vai trò của bạn cần mã từ ứng dụng xác thực cho thay đổi này. Một mã có hiệu lực cho các thay đổi như thế này trong 15 phút; sau khi xác nhận, hãy thực hiện lại thay đổi.",
+    "source": "c6357061"
+  },
+  "codes.setupFirst": {
+    "text": "Vai trò của bạn cần ứng dụng xác thực cho thay đổi này, và bạn chưa thiết lập.",
+    "source": "856d3361"
+  },
+  "codes.goToMe": {
+    "text": "Thiết lập ở trang Tôi",
+    "source": "1f872178"
+  },
+  "codes.confirmed": {
+    "text": "Đã xác nhận mã. Hãy thực hiện lại thay đổi; bạn sẽ không bị hỏi lại trong 15 phút.",
+    "source": "7e9e0b40"
+  },
+  "codes.code": {
+    "text": "Mã 6 chữ số",
+    "source": "604605da"
+  },
+  "codes.wrong": {
+    "text": "Mã không khớp. Hãy kiểm tra giờ trên điện thoại và thử mã mới nhất. Nhập sai năm lần sẽ khóa mã trong 15 phút.",
+    "source": "01eb9c0c"
+  },
+  "codes.confirm": {
+    "text": "Xác nhận",
+    "source": "a183c9ef"
+  },
+  "codes.close": {
+    "text": "Đóng",
+    "source": "cd86acc3"
+  },
+  "codes.heading": {
+    "text": "Ứng dụng xác thực",
+    "source": "744f34d3"
+  },
+  "codes.enrolled": {
+    "text": "Đã thiết lập. Bạn sẽ được hỏi mã trước các thay đổi rủi ro khi vai trò của bạn yêu cầu.",
+    "source": "bc682f82"
+  },
+  "codes.requiredNotSet": {
+    "text": "Vai trò của bạn yêu cầu ứng dụng xác thực trước các thay đổi rủi ro như quyền truy cập, bảng lương và cài đặt bảo mật. Hãy thiết lập ngay.",
+    "source": "f4bd64fe"
+  },
+  "codes.optional": {
+    "text": "Thêm mã từ ứng dụng xác thực (như Google Authenticator, Microsoft Authenticator hoặc 1Password) trước các thay đổi rủi ro. Chủ sở hữu có thể yêu cầu theo từng vai trò.",
+    "source": "54098aca"
+  },
+  "codes.setUp": {
+    "text": "Thiết lập ứng dụng xác thực",
+    "source": "35f03390"
+  },
+  "codes.replace": {
+    "text": "Chuyển sang điện thoại mới",
+    "source": "63636394"
+  },
+  "codes.scan": {
+    "text": "Quét mã này bằng ứng dụng xác thực, rồi nhập mã 6 chữ số hiện ra.",
+    "source": "00fb1960"
+  },
+  "codes.qrAlt": {
+    "text": "Mã QR cho ứng dụng xác thực",
+    "source": "97fe04db"
+  },
+  "codes.manualKey": {
+    "text": "Không quét được? Nhập khóa này:",
+    "source": "c164d46d"
+  },
+  "codes.finish": {
+    "text": "Hoàn tất thiết lập",
+    "source": "902e10a3"
+  },
+  "codes.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "codes.requirements": {
+    "text": "Mã xác thực",
+    "source": "6082df8a"
+  },
+  "codes.requirementsHelp": {
+    "text": "Các vai trò phải xác nhận mã từ ứng dụng xác thực trước các thay đổi rủi ro: quyền truy cập và vai trò, duyệt và xuất bảng lương, tích hợp, sao lưu và cài đặt bảo mật. Bật có hiệu lực ngay. Tắt phải chờ 24 giờ và gửi email cho chủ sở hữu. Chỉ chủ sở hữu được thay đổi vai trò Chủ sở hữu.",
+    "source": "d8ab80b0"
+  },
+  "codes.offAt": {
+    "text": "Tắt vào {when}",
+    "source": "d40f196e"
+  },
+  "codes.require": {
+    "text": "Yêu cầu mã",
+    "source": "95a2dfae"
+  },
+  "review.resetCodes": {
+    "text": "Đặt lại mã",
+    "source": "7f7b3d92"
+  },
+  "review.codesReset": {
+    "text": "Đã đặt lại mã",
+    "source": "d94f5a0e"
+  },
+  "perm.budgetDraft": {
+    "text": "Soạn ngân sách",
+    "source": "0c56bd4a"
+  },
+  "perm.budgetApprove": {
+    "text": "Duyệt ngân sách",
+    "source": "f82ce36c"
+  },
+  "tasks.kind.budget": {
+    "text": "Ngân sách",
+    "source": "2715dda8"
+  },
+  "perm.scenarioPlan": {
+    "text": "Lập các giả định",
+    "source": "bae7d4f3"
+  },
+  "home.compare": {
+    "text": "So sánh các địa điểm cạnh nhau",
+    "source": "d02a04f3"
+  },
+  "ov.title": {
+    "text": "So sánh các địa điểm",
+    "source": "5221b4d8"
+  },
+  "ov.group": {
+    "text": "Nhóm:",
+    "source": "ac7ed2a2"
+  },
+  "ov.all": {
+    "text": "Tất cả địa điểm",
+    "source": "e9901428"
+  },
+  "ov.heading": {
+    "text": "{name} · {month} đến nay",
+    "source": "c47fa50c"
+  },
+  "ov.places.one": {
+    "text": "{count} địa điểm",
+    "source": "9d1e6b4b"
+  },
+  "ov.places.other": {
+    "text": "{count} địa điểm",
+    "source": "8ee2c928"
+  },
+  "ov.companies.one": {
+    "text": "{count} công ty",
+    "source": "7587d993"
+  },
+  "ov.companies.other": {
+    "text": "{count} công ty",
+    "source": "e6b154f3"
+  },
+  "ov.empty": {
+    "text": "Nhóm này chưa có địa điểm nào.",
+    "source": "26fa0f3c"
+  },
+  "ov.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "ov.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "ov.sales": {
+    "text": "Doanh thu",
+    "source": "2ed1f157"
+  },
+  "ov.vsBudget": {
+    "text": "so với ngân sách",
+    "source": "184a2bcb"
+  },
+  "ov.margin": {
+    "text": "Biên lợi nhuận",
+    "source": "c4cc799b"
+  },
+  "ov.labor": {
+    "text": "Nhân công",
+    "source": "a0e68da9"
+  },
+  "ov.cash": {
+    "text": "Tiền mặt",
+    "source": "16517cf2"
+  },
+  "ov.health": {
+    "text": "Tình trạng",
+    "source": "986145af"
+  },
+  "ov.open": {
+    "text": "Việc còn mở",
+    "source": "bae0d6cd"
+  },
+  "ov.total": {
+    "text": "Tổng",
+    "source": "ad066d9d"
+  },
+  "ov.good": {
+    "text": "Tốt",
+    "source": "7a8c7df8"
+  },
+  "ov.watch": {
+    "text": "Cần theo dõi",
+    "source": "ec266ec8"
+  },
+  "ov.act": {
+    "text": "Cần xử lý ngay",
+    "source": "ba674c43"
+  },
+  "ov.note": {
+    "text": "Biên lợi nhuận và nhân công tính theo tỷ lệ doanh thu. So với ngân sách là so doanh thu với ngân sách đã duyệt. Tình trạng dùng quy tắc của chủ sở hữu trong Ngân sách so với thực tế. Nhóm là theo hiện tại: một địa điểm chuyển nhóm sẽ mang theo số liệu cũ của nó.",
+    "source": "f77d2e34"
+  },
+  "ov.whoOversees": {
+    "text": "Ai giám sát {name}",
+    "source": "313fc190"
+  },
+  "ov.theOwner": {
+    "text": "Chủ sở hữu",
+    "source": "61ebf3b3"
+  },
+  "ov.nobody": {
+    "text": "Chưa ai có quyền giám sát ở đây. Hãy cấp ở Quản trị.",
+    "source": "06e97bd9"
+  },
+  "ov.overseeMeans": {
+    "text": "Quyền giám sát được xem mọi địa điểm bên dưới và rà soát. Quyền này không bao giờ ghi sổ, chi tiền hay duyệt lương ở một địa điểm.",
+    "source": "a18a0df5"
+  },
+  "ov.needsLook": {
+    "text": "Cần xem lại",
+    "source": "1573224c"
+  },
+  "ov.allGood": {
+    "text": "Mọi địa điểm đều đúng kế hoạch.",
+    "source": "e6c31d6d"
+  },
+  "ov.tree": {
+    "text": "Vùng và khu vực",
+    "source": "d9575074"
+  },
+  "ov.noGroups": {
+    "text": "Chưa có vùng hay khu vực nào.",
+    "source": "01916c9d"
+  },
+  "ov.treeNote": {
+    "text": "Vùng và khu vực chỉ nhóm các địa điểm để giám sát và báo cáo. Chúng không giữ tiền; mỗi địa điểm vẫn nằm trong sổ sách của công ty mình.",
+    "source": "17cbd280"
+  },
+  "ov.kindRegion": {
+    "text": "Vùng",
+    "source": "492e789d"
+  },
+  "ov.kindDistrict": {
+    "text": "Khu vực",
+    "source": "66e75fcf"
+  },
+  "ov.kindLocation": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "ov.remove": {
+    "text": "Xóa {name}",
+    "source": "feab7316"
+  },
+  "ov.addKind": {
+    "text": "Thêm",
+    "source": "e1c56687"
+  },
+  "ov.name": {
+    "text": "tên",
+    "source": "d3e553a6"
+  },
+  "ov.underRegion": {
+    "text": "thuộc",
+    "source": "89193acd"
+  },
+  "ov.noRegion": {
+    "text": "Không thuộc vùng nào",
+    "source": "2e13a91a"
+  },
+  "ov.add": {
+    "text": "Thêm",
+    "source": "9dc3aa14"
+  },
+  "ov.placeLocations": {
+    "text": "Mỗi địa điểm thuộc nhóm nào",
+    "source": "f6ca90ca"
+  },
+  "ov.groupFor": {
+    "text": "Nhóm cho {name}",
+    "source": "eb7c7fd0"
+  },
+  "ov.noGroup": {
+    "text": "Không có",
+    "source": "304ff7fb"
+  },
+  "ov.moveNote": {
+    "text": "Người giám sát một nhóm được xem và rà soát các địa điểm của nhóm, nên chủ sở hữu được gửi email khi người khác chuyển một địa điểm.",
+    "source": "02de507e"
+  },
+  "ov.cantRead": {
+    "text": "Bạn không thể xem số liệu của nhóm này.",
+    "source": "7f60d638"
+  },
+  "ov.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "bulk.how": {
+    "text": "Cách mời",
+    "source": "6332d237"
+  },
+  "bulk.tabOne": {
+    "text": "Một người",
+    "source": "a3b729f8"
+  },
+  "bulk.tabSheet": {
+    "text": "Từ bảng tính",
+    "source": "43301588"
+  },
+  "bulk.upload": {
+    "text": "Tải lên",
+    "source": "826f7f7c"
+  },
+  "bulk.uploadHelp": {
+    "text": "Một tệp CSV hoặc Excel có các cột Email, Role, Place, Mode và Ends (không bắt buộc). Tối đa {max} dòng. Không thể mời hàng loạt vai trò Quản trị và Chủ sở hữu.",
+    "source": "5b6824e3"
+  },
+  "bulk.choose": {
+    "text": "Chọn tệp",
+    "source": "659494af"
+  },
+  "bulk.template": {
+    "text": "Tải tệp mẫu",
+    "source": "7de6811c"
+  },
+  "bulk.tooBig": {
+    "text": "Tệp lớn hơn 20 MB sẽ bị từ chối.",
+    "source": "d239b36d"
+  },
+  "bulk.kind": {
+    "text": "Hãy chọn tệp CSV hoặc Excel (.xlsx).",
+    "source": "a17271b3"
+  },
+  "bulk.empty": {
+    "text": "Tệp không có dòng nào có email, vai trò hoặc địa điểm.",
+    "source": "57be3079"
+  },
+  "bulk.tooMany": {
+    "text": "Một tệp chứa tối đa {max} dòng; tệp này có {n}.",
+    "source": "3ed55cc1"
+  },
+  "bulk.checking": {
+    "text": "Đang kiểm tra từng dòng…",
+    "source": "062a9088"
+  },
+  "bulk.fileRows.one": {
+    "text": "{name} · {count} dòng",
+    "source": "35de94f6"
+  },
+  "bulk.fileRows.other": {
+    "text": "{name} · {count} dòng",
+    "source": "5263cd5f"
+  },
+  "bulk.summary": {
+    "text": "{ready} sẵn sàng, {fix} cần sửa",
+    "source": "fbf7c6c2"
+  },
+  "bulk.all": {
+    "text": "Tất cả các dòng",
+    "source": "eae27661"
+  },
+  "bulk.needFix.one": {
+    "text": "{count} dòng cần sửa",
+    "source": "8d0b41dd"
+  },
+  "bulk.needFix.other": {
+    "text": "{count} dòng cần sửa",
+    "source": "8189069c"
+  },
+  "bulk.line": {
+    "text": "Dòng",
+    "source": "9808f547"
+  },
+  "bulk.check": {
+    "text": "Kiểm tra",
+    "source": "592c8de7"
+  },
+  "bulk.ready": {
+    "text": "Sẵn sàng",
+    "source": "0bca3294"
+  },
+  "bulk.fixHelp": {
+    "text": "Hãy sửa dòng đó trong tệp rồi tải lên lại, hoặc bỏ qua nó. Chưa có gì được gửi cho đến khi bạn bấm Gửi.",
+    "source": "54017ad2"
+  },
+  "bulk.approval": {
+    "text": "Mỗi lời mời cần người thứ hai duyệt",
+    "source": "b16677a7"
+  },
+  "bulk.sending": {
+    "text": "Đang gửi…",
+    "source": "967aa5dd"
+  },
+  "bulk.send.one": {
+    "text": "Gửi {count} lời mời",
+    "source": "cb71cfbd"
+  },
+  "bulk.send.other": {
+    "text": "Gửi {count} lời mời",
+    "source": "122a214a"
+  },
+  "bulk.sendHelp": {
+    "text": "Mỗi dòng trở thành một lời mời riêng, theo cùng quy tắc như lời mời gửi tay. Lời mời được gửi qua email; mỗi liên kết dùng được một lần và hết hạn sau 7 ngày. Chủ sở hữu nhận email tóm tắt.",
+    "source": "02561397"
+  },
+  "bulk.sent.one": {
+    "text": "Đã gửi {count} lời mời.",
+    "source": "3462afd5"
+  },
+  "bulk.sent.other": {
+    "text": "Đã gửi {count} lời mời.",
+    "source": "aa0c1ef6"
+  },
+  "bulk.leftOut.one": {
+    "text": "Đã bỏ qua {count} dòng.",
+    "source": "17fadd88"
+  },
+  "bulk.leftOut.other": {
+    "text": "Đã bỏ qua {count} dòng.",
+    "source": "ff7656af"
+  },
+  "ov.tabs": {
+    "text": "Giám sát",
+    "source": "84e3a2c4"
+  },
+  "ov.tabCompare": {
+    "text": "So sánh",
+    "source": "d57a0a54"
+  },
+  "ov.tabDirectives": {
+    "text": "Chỉ đạo",
+    "source": "610f862b"
+  },
+  "dir.title": {
+    "text": "Chỉ đạo",
+    "source": "610f862b"
+  },
+  "dir.openTitle": {
+    "text": "Chỉ đạo đang mở",
+    "source": "7080ec01"
+  },
+  "dir.none": {
+    "text": "Không có gì đang mở.",
+    "source": "b0a5d3d0"
+  },
+  "dir.rule": {
+    "text": "Một chỉ đạo sẽ vào mục Việc cần làm của người nhận và bản tóm tắt thứ Hai. Trễ 3 ngày, nó được chuyển lên quản lý của họ trong cây tổ chức; trễ 7 ngày, lên chủ sở hữu.",
+    "source": "09176c36"
+  },
+  "dir.closedCount": {
+    "text": "Đã đóng trong 90 ngày qua ({count})",
+    "source": "e9cac87f"
+  },
+  "dir.closed": {
+    "text": "Đã đóng",
+    "source": "3201cae5"
+  },
+  "dir.answered": {
+    "text": "Đã trả lời",
+    "source": "72fca5be"
+  },
+  "dir.answeredClose": {
+    "text": "Đã trả lời · đóng lại?",
+    "source": "39d40db9"
+  },
+  "dir.open": {
+    "text": "Đang mở",
+    "source": "538b10e9"
+  },
+  "dir.late": {
+    "text": "Trễ {days} ngày",
+    "source": "1a57a5d9"
+  },
+  "dir.sentTo": {
+    "text": " · gửi cho {name}",
+    "source": "1c82f724"
+  },
+  "dir.fromLine": {
+    "text": "Từ {name} · {place}",
+    "source": "e8ff4958"
+  },
+  "dir.correction": {
+    "text": "Yêu cầu sửa",
+    "source": "2a2e7a71"
+  },
+  "dir.record": {
+    "text": "Về {record}",
+    "source": "21aeadad"
+  },
+  "dir.answerLine": {
+    "text": "Trả lời: {text}",
+    "source": "da73ac9c"
+  },
+  "dir.due": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "dir.answerFor": {
+    "text": "Trả lời cho {text}",
+    "source": "433ad601"
+  },
+  "dir.answerHint": {
+    "text": "Bạn đã làm gì (không bắt buộc)",
+    "source": "5a051b40"
+  },
+  "dir.sendAnswer": {
+    "text": "Gửi trả lời",
+    "source": "e7071727"
+  },
+  "dir.markDone": {
+    "text": "Đánh dấu đã xong",
+    "source": "6bb395d0"
+  },
+  "dir.close": {
+    "text": "Đóng lại",
+    "source": "ece448ec"
+  },
+  "dir.newTitle": {
+    "text": "Chỉ đạo mới",
+    "source": "bcf27af0"
+  },
+  "dir.to": {
+    "text": "Gửi cho",
+    "source": "41f59644"
+  },
+  "dir.pick": {
+    "text": "Chọn một người",
+    "source": "2e091724"
+  },
+  "dir.kind": {
+    "text": "Loại",
+    "source": "3ff50c63"
+  },
+  "dir.kindDirective": {
+    "text": "Chỉ đạo: một việc cần làm",
+    "source": "e4ae6ada"
+  },
+  "dir.kindCorrection": {
+    "text": "Yêu cầu sửa: sửa một bản ghi",
+    "source": "5b22cc9f"
+  },
+  "dir.recordNeeded": {
+    "text": "Bản ghi cần sửa",
+    "source": "4dfb71b2"
+  },
+  "dir.recordOptional": {
+    "text": "Bản ghi liên quan (không bắt buộc)",
+    "source": "4e4a83c0"
+  },
+  "dir.what": {
+    "text": "Bạn cần gì",
+    "source": "e4e2d450"
+  },
+  "dir.dueLabel": {
+    "text": "Hạn",
+    "source": "4d37a6d5"
+  },
+  "dir.send": {
+    "text": "Gửi chỉ đạo",
+    "source": "66290682"
+  },
+  "dir.formNote": {
+    "text": "Bạn có thể gửi cho bất kỳ ai ở một địa điểm dưới quyền bạn. Yêu cầu sửa đề nghị người sở hữu bản ghi sửa nó bằng quyền họ đang có; bạn vẫn không thể thay đổi bản ghi đó.",
+    "source": "64d3d9e1"
   }
 }
