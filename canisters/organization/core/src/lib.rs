@@ -50,6 +50,7 @@ pub mod ops;
 pub mod org;
 pub mod package;
 pub mod past_years;
+pub mod pay_method;
 pub mod payroll;
 pub mod payroll_register;
 pub mod people;

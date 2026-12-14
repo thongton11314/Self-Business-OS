@@ -9,6 +9,7 @@ import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { NodeKindKey, RoleKey, type NodeView, type PayStubView, type PersonView } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
+import { MyCashReceipts } from "./CashPay";
 import { dollars } from "./AdminPage";
 import { shortDate } from "./PayrollPage";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
@@ -115,6 +116,7 @@ export function MyPay({ name }: { name: string }) {
           {q.error.message}
         </p>
       )}
+      <MyCashReceipts />
       {q.data && <PayStubList stubs={q.data} name={name} empty={t("stub.none")} />}
       <p className="text-xs text-slate-500">{t("stub.taxForms")}</p>
     </section>

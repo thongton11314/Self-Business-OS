@@ -3373,6 +3373,83 @@ fn payroll_pay_details(company_id: u64, start: String) -> ApiResult<PayDetailsVi
     Ok(out.into())
 }
 
+/// How everyone at a company is paid (#278): deposit, cash or split, with any
+/// change still waiting. The owner and HR.
+#[ic_cdk::query]
+fn pay_methods(company_id: u64) -> ApiResult<Vec<PersonPayMethodView>> {
+    let cid = id(company_id)?;
+    guard::query("pay_methods", |c, ctx| {
+        Ok(bos_core::pay_method::list(c, ctx, cid)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Changes how a person is paid (#278); it applies after 24 hours and the
+/// person is told. The owner or HR. Returns when it applies.
+#[ic_cdk::update]
+fn set_pay_method(req: SetPayMethodRequest) -> ApiResult<u64> {
+    let cid = id(req.company_id)?;
+    let pid = id(req.person_id)?;
+    let cash =
+        i64::try_from(req.cash_cents).map_err(|_| ApiError::Invalid("too much cash".into()))?;
+    guard::update("set_pay_method", Some(cid), |c, ctx| {
+        bos_core::pay_method::set(c, ctx, cid, pid, req.method.into(), cash)
+    })
+}
+
+/// Cancels a pay method change that is still waiting (#278).
+#[ic_cdk::update]
+fn cancel_pay_method(company_id: u64, person_id: u64) -> ApiResult<()> {
+    let cid = id(company_id)?;
+    let pid = id(person_id)?;
+    guard::update("cancel_pay_method", Some(cid), |c, ctx| {
+        bos_core::pay_method::cancel(c, ctx, cid, pid)
+    })
+}
+
+/// The caller's cash pay receipts (#278).
+#[ic_cdk::query]
+fn my_cash_receipts() -> ApiResult<Vec<CashReceiptView>> {
+    guard::query("my_cash_receipts", |c, ctx| {
+        Ok(bos_core::pay_method::my_receipts(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// A period's cash pay receipts (#278). The owner and HR.
+#[ic_cdk::query]
+fn cash_receipts(company_id: u64, start: String) -> ApiResult<Vec<CashReceiptView>> {
+    let cid = id(company_id)?;
+    guard::query("cash_receipts", |c, ctx| {
+        Ok(bos_core::pay_method::period_receipts(c, ctx, cid, &start)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// The person signs that they received their cash pay (#278).
+#[ic_cdk::update]
+fn sign_cash_receipt(receipt_id: u64) -> ApiResult<()> {
+    let rid = id(receipt_id)?;
+    guard::update("sign_cash_receipt", None, |c, ctx| {
+        bos_core::pay_method::sign(c, ctx, rid)
+    })
+}
+
+/// The owner records a paper signature for a cash receipt (#278).
+#[ic_cdk::update]
+fn sign_cash_receipt_on_paper(receipt_id: u64) -> ApiResult<()> {
+    let rid = id(receipt_id)?;
+    guard::update("sign_cash_receipt_on_paper", None, |c, ctx| {
+        bos_core::pay_method::sign_on_paper(c, ctx, rid)
+    })
+}
+
 /// Adds paid time off to an open pay period (#275). The owner or HR.
 #[ic_cdk::update]
 fn add_time_off(req: AddTimeOffRequest) -> ApiResult<u64> {

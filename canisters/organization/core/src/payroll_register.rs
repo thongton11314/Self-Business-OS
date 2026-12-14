@@ -868,6 +868,8 @@ pub fn post(
          WHERE id = ?1",
         params![draft, pay_date, journal, ctx.actor, ctx.now_ns as i64],
     )?;
+    // Cash parts become receipts to sign (#278).
+    crate::pay_method::issue_receipts(conn, ctx, company, draft, old.map(|(id, _)| id))?;
     audit::record(
         conn,
         ctx,
@@ -1451,6 +1453,158 @@ mod tests {
 
     /// Hostile registers (#48): extreme or wrong values never panic, and
     /// whatever posts leaves the books balanced and every place balanced.
+    #[test]
+    fn pay_method_changes_wait_a_day_and_cash_parts_are_signed() {
+        use crate::pay_method::{self as pm, Method, ReceiptStatus};
+        let t = setup();
+        t.s.conn
+            .execute(
+                "UPDATE person SET principal = ?1 WHERE id = ?2",
+                params![STAFF, t.bo],
+            )
+            .unwrap();
+        let now = at(HR).now_ns;
+        // Staff can't change how they're paid; HR can, and it waits 24 hours.
+        assert!(matches!(
+            pm::set(&t.s.conn, &at(STAFF), t.s.company_a, t.bo, Method::Cash, 0),
+            Err(CoreError::Denied(_))
+        ));
+        assert!(matches!(
+            pm::set(&t.s.conn, &at(HR), t.s.company_a, t.bo, Method::Split, 0),
+            Err(CoreError::Invalid(_))
+        ));
+        pm::set(
+            &t.s.conn,
+            &at(HR),
+            t.s.company_a,
+            t.bo,
+            Method::Split,
+            30_000,
+        )
+        .unwrap();
+        let bo = |ns: u64| {
+            pm::list(
+                &t.s.conn,
+                &Ctx {
+                    actor: OWNER.into(),
+                    now_ns: ns,
+                },
+                t.s.company_a,
+            )
+            .unwrap()
+            .into_iter()
+            .find(|m| m.person_id == t.bo)
+            .unwrap()
+        };
+        let b = bo(now + 1);
+        assert_eq!(b.method, Method::Deposit);
+        assert_eq!(
+            b.pending.as_ref().map(|p| (p.method, p.cash_cents)),
+            Some((Method::Split, 30_000))
+        );
+        let b = bo(now + pm::WAIT_NS);
+        assert_eq!(
+            (b.method, b.cash_cents, b.pending.is_none()),
+            (Method::Split, 30_000, true)
+        );
+        // Bo was told.
+        let told: i64 = t
+            .s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM task WHERE assignee = ?1 AND title LIKE 'Your pay changes%'",
+                [STAFF],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(told, 1);
+        // A waiting change can be cancelled; nothing waiting can't.
+        pm::set(&t.s.conn, &at(OWNER), t.s.company_a, t.bo, Method::Cash, 0).unwrap();
+        pm::cancel(&t.s.conn, &at(OWNER), t.s.company_a, t.bo).unwrap();
+        assert_eq!(bo(now + 1).method, Method::Deposit);
+        assert!(pm::cancel(&t.s.conn, &at(OWNER), t.s.company_a, t.bo).is_err());
+
+        // Posting a register with a cash part issues a receipt for Bo to sign.
+        import(
+            &t.s.conn,
+            &at(OWNER),
+            t.s.company_a,
+            START,
+            "r.csv",
+            SHA,
+            &rows(),
+        )
+        .unwrap();
+        post(&t.s.conn, &at(OWNER), t.s.company_a, START, "2026-12-16").unwrap();
+        let mine = pm::my_receipts(&t.s.conn, &at(STAFF)).unwrap();
+        assert_eq!(mine.len(), 1);
+        let r = &mine[0];
+        assert_eq!(
+            (
+                r.amount_cents,
+                r.status,
+                r.location_name.as_str(),
+                r.pay_date.as_str()
+            ),
+            (30_000, ReceiptStatus::Pending, "Location 1", "2026-12-16")
+        );
+        assert!(matches!(
+            pm::sign(&t.s.conn, &at(OWNER), r.id),
+            Err(CoreError::Denied(_))
+        ));
+        pm::sign(&t.s.conn, &at(STAFF), r.id).unwrap();
+        assert!(matches!(
+            pm::sign(&t.s.conn, &at(STAFF), r.id),
+            Err(CoreError::Invalid(_))
+        ));
+        let open_tasks: i64 =
+            t.s.conn
+                .query_row(
+                    "SELECT COUNT(*) FROM task WHERE record = ?1 AND done_at_ns IS NULL",
+                    [format!("cash_receipt:{}", r.id)],
+                    |x| x.get(0),
+                )
+                .unwrap();
+        assert_eq!(open_tasks, 0);
+
+        // A corrected register voids it and issues a new one; the owner records a paper signature.
+        let mut fixed = rows();
+        fixed[1].cash_pay_cents = 20_000;
+        import(
+            &t.s.conn,
+            &at(OWNER),
+            t.s.company_a,
+            START,
+            "r2.csv",
+            SHA,
+            &fixed,
+        )
+        .unwrap();
+        post(&t.s.conn, &at(OWNER), t.s.company_a, START, "2026-12-17").unwrap();
+        let all = pm::period_receipts(&t.s.conn, &at(HR), t.s.company_a, START).unwrap();
+        assert_eq!(
+            all.iter()
+                .map(|x| (x.amount_cents, x.status))
+                .collect::<Vec<_>>(),
+            vec![
+                (20_000, ReceiptStatus::Pending),
+                (30_000, ReceiptStatus::Void)
+            ]
+        );
+        assert!(matches!(
+            pm::sign_on_paper(&t.s.conn, &at(HR), all[0].id),
+            Err(CoreError::Denied(_))
+        ));
+        pm::sign_on_paper(&t.s.conn, &at(OWNER), all[0].id).unwrap();
+        let mine = pm::my_receipts(&t.s.conn, &at(STAFF)).unwrap();
+        assert_eq!(mine.len(), 1);
+        assert!(mine[0].on_paper && mine[0].status == ReceiptStatus::Signed);
+        assert!(matches!(
+            pm::period_receipts(&t.s.conn, &at(STAFF), t.s.company_a, START),
+            Err(CoreError::Denied(_))
+        ));
+    }
+
     #[test]
     fn hostile_registers_never_unbalance_the_books() {
         let t = setup();
