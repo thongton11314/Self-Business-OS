@@ -1171,3 +1171,97 @@ fn a_transfer_between_two_accounts_matches_both_lines_and_undoes_both() {
     call_update::<ApiResult<()>>(&o.pic, o.id, accountant_2(), "undo_bank_line", (inn,)).unwrap();
     assert!(inbox(&o).iter().all(|l| l.status == BankLineStatus::New));
 }
+
+#[test]
+fn a_check_clears_from_the_bank_line_and_a_voided_one_reverses() {
+    let o = setup();
+    let checking = add_bank_account(&o);
+    let record = |number: u64, cents: u64| {
+        call_update::<ApiResult<u64>>(
+            &o.pic,
+            o.id,
+            accountant(),
+            "record_bank_check",
+            (NewBankCheck {
+                bank_account_id: checking,
+                number,
+                issued_on: "2026-12-08".into(),
+                payee: "Cascade Linen".into(),
+                amount_cents: cents,
+                memo: String::new(),
+                pays: CheckPays::Account {
+                    account_id: ledger_code(&o, "6400"),
+                    unit_id: o.location,
+                },
+            },),
+        )
+    };
+    let first = record(1047, 21_250).unwrap();
+    let second = record(1048, 9_500).unwrap();
+    assert!(record(1047, 100).is_err(), "numbers don't repeat");
+    // A manager without bank rights can't void one.
+    assert!(call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "void_bank_check",
+        (second, "2026-12-14".to_string()),
+    )
+    .is_err());
+
+    import(
+        &o,
+        checking,
+        9,
+        &[BankImportRow {
+            posted_on: "2026-12-11".into(),
+            amount_cents: -21_250,
+            description: "CHECK 1047".into(),
+            provider_id: None,
+            occurrence: 1,
+        }],
+    );
+    let line = inbox(&o)[0].id;
+    let detail = call_query::<ApiResult<BankLineDetailView>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
+        "bank_line_detail",
+        (line,),
+    )
+    .unwrap();
+    assert_eq!(detail.suggestions[0].label, "Check 1047 to Cascade Linen");
+    call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
+        "match_bank_line",
+        (
+            line,
+            vec![BankMatchPart {
+                target: detail.suggestions[0].target.clone(),
+                amount_cents: 21_250,
+            }],
+        ),
+    )
+    .unwrap();
+    call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "void_bank_check",
+        (second, "2026-12-14".to_string()),
+    )
+    .unwrap();
+    let list = call_query::<ApiResult<Vec<BankCheckView>>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "list_bank_checks",
+        (checking,),
+    )
+    .unwrap();
+    let status = |id: u64| list.iter().find(|c| c.id == id).unwrap().status;
+    assert_eq!(status(first), BankCheckStatus::Cleared);
+    assert_eq!(status(second), BankCheckStatus::Voided);
+}

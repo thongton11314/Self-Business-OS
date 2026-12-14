@@ -23,6 +23,7 @@ pub mod budgets;
 pub mod cash;
 pub mod catalogs;
 pub mod chart;
+pub mod checks;
 pub mod claims;
 pub mod comments;
 pub mod customers;

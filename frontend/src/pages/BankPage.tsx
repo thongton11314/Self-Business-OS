@@ -30,6 +30,7 @@ import { dollars } from "./AdminPage";
 import { BankFeeds, type FeedActions } from "./BankFeeds";
 import { LinePanel, Rules, type MatchActions } from "./BankMatch";
 import { Reconcile, type ReconcileActions } from "./BankReconcile";
+import { Checks, type CheckActions } from "./BankChecks";
 import { uploadFile } from "../api/files";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
@@ -160,6 +161,20 @@ export function BankPage() {
     signOff: async (id, month) => ok(await api!.sign_off_bank_reconciliation(id, month)),
     upload: files && company !== undefined ? async (f) => (await uploadFile(api!, files, f, company, FileKind.Document)).fileId : undefined,
   };
+  const checkActions: CheckActions = {
+    list: async (id) => ok(await api!.list_bank_checks(id)),
+    record: async (c) => {
+      const v = ok(await api!.record_bank_check(c));
+      refresh();
+      return v;
+    },
+    void: async (id, on) => {
+      const v = ok(await api!.void_bank_check(id, on));
+      refresh();
+      return v;
+    },
+    openBills: async () => ok(await api!.list_bills(company!, false)),
+  };
   if (companies.length === 0) return <p>No company yet. Add one in Admin, Business setup.</p>;
   return (
     <section>
@@ -197,6 +212,15 @@ export function BankPage() {
           rules={rules.data ?? []}
           openLine={async (id) => ok(await api!.bank_line_detail(id))}
           matchActions={matchActions}
+          checks={
+            <Checks
+              accounts={(accounts.data ?? []).filter((a) => !a.archived)}
+              ledgerAccounts={ledger.data ?? []}
+              units={nodes.filter((n) => n.legal_entity_id === company && n.kind !== NodeKindKey.LegalEntity && !n.archived)}
+              canOperate={!ledger.error}
+              actions={checkActions}
+            />
+          }
           reconcile={<Reconcile accounts={(accounts.data ?? []).filter((a) => !a.archived)} canPrepare={!ledger.error} actions={reconcileActions} me={principal} />}
         />
       )}
@@ -219,8 +243,10 @@ export function BankScreen(p: {
   matchActions?: MatchActions;
   /** The Reconcile tab, when the caller may see it. */
   reconcile?: ReactNode;
+  /** The check register (#302). */
+  checks?: ReactNode;
 }) {
-  const [tab, setTab] = useState<"inbox" | "import" | "feeds" | "rules" | "reconcile" | "accounts">(p.accounts.length === 0 ? "accounts" : "inbox");
+  const [tab, setTab] = useState<"inbox" | "import" | "feeds" | "rules" | "reconcile" | "checks" | "accounts">(p.accounts.length === 0 ? "accounts" : "inbox");
   const waiting = p.accounts.reduce((n, a) => n + Number(a.new_lines), 0);
   const tabs: [typeof tab, string][] = [
     ["inbox", `Inbox${waiting ? ` (${waiting})` : ""}`],
@@ -228,6 +254,7 @@ export function BankScreen(p: {
     ...(p.feeds ? ([["feeds", "Bank feeds"]] as [typeof tab, string][]) : []),
     ...(p.rules && p.matchActions ? ([["rules", "Rules"]] as [typeof tab, string][]) : []),
     ...(p.reconcile && p.accounts.length > 0 ? ([["reconcile", "Reconcile"]] as [typeof tab, string][]) : []),
+    ...(p.checks && p.accounts.length > 0 ? ([["checks", "Checks"]] as [typeof tab, string][]) : []),
     ["accounts", "Accounts"],
   ];
   return (
@@ -249,6 +276,7 @@ export function BankScreen(p: {
       <div className="mt-4">
         {tab === "inbox" && <Inbox accounts={p.accounts} lines={p.lines} ledgerAccounts={p.ledgerAccounts} units={p.units} canOperate={p.canOperate} openLine={p.openLine} actions={p.matchActions} />}
         {tab === "reconcile" && p.reconcile}
+        {tab === "checks" && p.checks}
         {tab === "rules" && p.rules && p.matchActions && (
           <Rules
             company={p.company}
