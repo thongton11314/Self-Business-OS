@@ -525,8 +525,13 @@ pub fn set_owner_alert_address(conn: &Connection, ctx: &Ctx, addr: &str) -> Core
             "owner alerts go only to your own confirmed email; confirm it in Me first".into(),
         ));
     }
-    let before = email::set_owner_address(conn, addr)?;
     let addr = email::valid_address(addr)?;
+    // Saving the address that is already set changes nothing and emails no one,
+    // so repeated presses of Save don't fill the owner's inbox.
+    if email::owner_address(conn)?.is_some_and(|a| a.eq_ignore_ascii_case(&addr)) {
+        return Ok(());
+    }
+    let before = email::set_owner_address(conn, &addr)?;
     audit::record(
         conn,
         ctx,
@@ -766,6 +771,9 @@ mod tests {
         ));
         crate::email_confirm::confirm_for_test(&s.conn, OWNER, "owner@example.com");
         set_owner_alert_address(&s.conn, &ctx(OWNER), "owner@example.com").unwrap();
+        // Saving the same address again sends nothing more.
+        set_owner_alert_address(&s.conn, &ctx(OWNER), " owner@example.com ").unwrap();
+        assert_eq!(email::counts(&s.conn).unwrap().0, 1);
         assert!(set_owner_alert_address(&s.conn, &ctx(OWNER), "new@example.com").is_err());
         crate::email_confirm::confirm_for_test(&s.conn, OWNER, "new@example.com");
         set_owner_alert_address(&s.conn, &ctx(OWNER), "new@example.com").unwrap();
