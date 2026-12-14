@@ -51,3 +51,19 @@ test("ticking Remove and finishing sends those grants and shows the result", asy
   expect(await screen.findByText("Review saved: 1 kept, 1 removed.")).toBeTruthy();
   expect(onDone).toHaveBeenCalled();
 });
+
+test("the owner resets someone's authenticator codes from the review", async () => {
+  const resetCodes = vi.fn().mockResolvedValue(null);
+  const actions: ReviewActions = { finish: vi.fn(), resetCodes };
+  const qc = new QueryClient();
+  render(
+    <QueryClientProvider client={qc}>
+      <AccessReviewScreen data={data} now={NS("2026-11-01T00:00:00Z")} actions={actions} onDone={() => {}} />
+    </QueryClientProvider>,
+  );
+  const buttons = screen.getAllByRole("button", { name: "Reset codes" });
+  expect(buttons).toHaveLength(1); // not on the owner's own row
+  fireEvent.click(buttons[0]);
+  await waitFor(() => expect(resetCodes).toHaveBeenCalledWith("p-2"));
+  expect(await screen.findByRole("button", { name: "Codes reset" })).toBeInTheDocument();
+});

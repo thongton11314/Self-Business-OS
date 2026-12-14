@@ -9,6 +9,7 @@ import { useAuth } from "../auth/auth";
 import { HostingLevel, RecordTypeKey, RoleKey, type HostingView, type RetentionView, type SessionLengthView } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
 import { Backups } from "./Backups";
+import { CodeRequirementsCard } from "../security/CodeRequirements";
 import { ROLE_LABEL } from "../nav/roles";
 import { useT, type MessageKey } from "../i18n";
 
@@ -59,7 +60,19 @@ export function OperationsPage() {
 
 type OpsApi = Pick<
   Api,
-  "hosting_health" | "set_freeze" | "retention" | "set_retention" | "session_lengths" | "set_session_length" | "backups" | "set_export_key" | "start_export" | "export_chunk" | "finish_export"
+  | "hosting_health"
+  | "set_freeze"
+  | "retention"
+  | "set_retention"
+  | "session_lengths"
+  | "set_session_length"
+  | "backups"
+  | "set_export_key"
+  | "start_export"
+  | "export_chunk"
+  | "finish_export"
+  | "code_requirements"
+  | "set_code_requirement"
 >;
 
 export function Operations({ api, isOwner }: { api: OpsApi; isOwner: boolean }) {
@@ -75,6 +88,7 @@ export function Operations({ api, isOwner }: { api: OpsApi; isOwner: boolean }) 
       <Backups api={api} isOwner={isOwner} />
       {retention.data && <RetentionCard api={api} rows={retention.data} />}
       {sessions.data && <SessionsCard api={api} rows={sessions.data} />}
+      <CodeRequirementsCard api={api} isOwner={isOwner} />
     </>
   );
 }

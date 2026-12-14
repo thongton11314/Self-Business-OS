@@ -64,3 +64,14 @@ Written 2026-12-12 with issue #39. The approved rules are in the design doc ("Ac
 - A review is all or nothing. A grant that ended meanwhile asks the owner to open the review again.
 - The finished review is saved with its counts, audited as `access.review`, and the next one falls due 90 days later.
 - Tables `access_review` and `access_review_reminder` (migration 60).
+
+## Authenticator codes for high-risk changes (#288)
+
+Decision 0003 #4: TOTP codes from an authenticator app for high-risk actions, which the owner or an admin can require per role.
+
+- **Setup (Me, Authenticator app).** The browser makes a 20-byte secret, shows it once as a QR code (`otpauth://`, SHA-1, 6 digits, 30 seconds) and sends it with the first code the app shows. The canister stores the secret in `mfa_secret` and never returns it. Moving to a new phone needs a code from the old one first; a lost phone needs the owner's reset.
+- **Codes.** RFC 6238, one 30-second step of clock drift either side. A step is accepted once (`last_step`), so a code can't be replayed. A right code covers high-risk changes for 15 minutes. Five wrong codes in 15 minutes lock codes for 15 minutes and email the owner. A wrong code returns `false` instead of an error so the count is kept.
+- **Requirement per role (Admin, Operations).** Off for every role until the owner or an admin turns it on (`mfa_role_setting`). Turning it on applies at once; turning it off waits 24 hours, like other security loosening, and emails the owner. Only the owner changes the Owner role. Custom roles follow the built-in role they are based on through the grant's role.
+- **Which changes.** `guard::HIGH_RISK` in the canister: granting and removing access, role permissions and custom roles, the access review, approval limits, the freeze, session lengths, the export key, the HR key rotation, connecting and disconnecting integrations, the owner's alert address, approving and exporting a pay period, posting a payroll register, and the code settings themselves. The guard checks them before the change runs. A caller whose roles require codes and who hasn't confirmed one is refused with a message starting `code-required:` (or `code-setup-required:`); the app shows a code box, and the person repeats the change. No new `ApiError` variant, so Candid stays compatible.
+- **Reset.** The owner resets someone's codes from Admin, Access review (not their own). The person and the owner are emailed and it is audited (`mfa.reset`).
+- **Audit.** `mfa.enroll`, `mfa.confirm`, `mfa.fail` (denied), `mfa.require`, `mfa.reset`.
