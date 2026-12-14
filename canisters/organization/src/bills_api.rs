@@ -217,3 +217,178 @@ impl From<b::AgingRow> for BillAgingRow {
         }
     }
 }
+
+// ---------------------------------------------------------------- repeating bills (#299)
+
+use bos_core::bill_repeats as rp;
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RepeatEvery {
+    Week,
+    Month,
+    Quarter,
+    Year,
+}
+
+impl From<RepeatEvery> for rp::Every {
+    fn from(v: RepeatEvery) -> Self {
+        match v {
+            RepeatEvery::Week => rp::Every::Week,
+            RepeatEvery::Month => rp::Every::Month,
+            RepeatEvery::Quarter => rp::Every::Quarter,
+            RepeatEvery::Year => rp::Every::Year,
+        }
+    }
+}
+
+impl From<rp::Every> for RepeatEvery {
+    fn from(v: rp::Every) -> Self {
+        match v {
+            rp::Every::Week => RepeatEvery::Week,
+            rp::Every::Month => RepeatEvery::Month,
+            rp::Every::Quarter => RepeatEvery::Quarter,
+            rp::Every::Year => RepeatEvery::Year,
+        }
+    }
+}
+
+/// When a repeating bill ends.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum RepeatEnds {
+    Never,
+    /// After this many bills.
+    After(u32),
+    /// On this date, YYYY-MM-DD.
+    On(String),
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RepeatState {
+    Active,
+    Paused,
+    Stopped,
+    Ended,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RepeatAction {
+    Pause,
+    Resume,
+    Stop,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NewBillRepeat {
+    pub legal_entity_id: u64,
+    pub vendor_id: u64,
+    pub unit_id: u64,
+    pub memo: Option<String>,
+    pub lines: Vec<BillLineView>,
+    pub every: RepeatEvery,
+    /// The first bill date, YYYY-MM-DD.
+    pub start_on: String,
+    pub ends: RepeatEnds,
+}
+
+impl NewBillRepeat {
+    pub fn to_core(&self) -> Result<rp::RepeatInput, ApiError> {
+        Ok(rp::RepeatInput {
+            legal_entity_id: id(self.legal_entity_id)?,
+            vendor_id: id(self.vendor_id)?,
+            unit_id: id(self.unit_id)?,
+            memo: self.memo.clone(),
+            lines: self
+                .lines
+                .iter()
+                .map(|l| {
+                    Ok(b::Line {
+                        account_id: id(l.account_id)?,
+                        amount_cents: cents(l.amount_cents)?,
+                        memo: l.memo.clone(),
+                    })
+                })
+                .collect::<Result<_, ApiError>>()?,
+            every: self.every.into(),
+            start_on: self.start_on.clone(),
+            ends: match &self.ends {
+                RepeatEnds::Never => rp::Ends::Never,
+                RepeatEnds::After(n) => rp::Ends::After(*n as i64),
+                RepeatEnds::On(d) => rp::Ends::On(d.clone()),
+            },
+        })
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BillRepeatView {
+    pub id: u64,
+    pub legal_entity_id: u64,
+    pub vendor_id: u64,
+    pub vendor_name: String,
+    pub unit_id: u64,
+    pub memo: Option<String>,
+    pub lines: Vec<BillLineView>,
+    pub total_cents: u64,
+    pub every: RepeatEvery,
+    pub start_on: String,
+    pub ends: RepeatEnds,
+    /// Bills entered so far.
+    pub made: u32,
+    pub next_on: Option<String>,
+    pub state: RepeatState,
+    /// Why the app paused it, such as an archived vendor.
+    pub paused_reason: Option<String>,
+    pub last_bill_id: Option<u64>,
+    pub created_by: String,
+}
+
+impl From<rp::Repeat> for BillRepeatView {
+    fn from(r: rp::Repeat) -> Self {
+        Self {
+            id: r.id as u64,
+            legal_entity_id: r.legal_entity_id as u64,
+            vendor_id: r.vendor_id as u64,
+            vendor_name: r.vendor_name,
+            unit_id: r.unit_id as u64,
+            memo: r.memo,
+            lines: r
+                .lines
+                .into_iter()
+                .map(|l| BillLineView {
+                    account_id: l.account_id as u64,
+                    amount_cents: l.amount_cents as u64,
+                    memo: l.memo,
+                })
+                .collect(),
+            total_cents: r.total_cents as u64,
+            every: r.every.into(),
+            start_on: r.start_on,
+            ends: match r.ends {
+                rp::Ends::Never => RepeatEnds::Never,
+                rp::Ends::After(n) => RepeatEnds::After(n as u32),
+                rp::Ends::On(d) => RepeatEnds::On(d),
+            },
+            made: r.made as u32,
+            next_on: r.next_on,
+            state: match r.state {
+                rp::State::Active => RepeatState::Active,
+                rp::State::Paused => RepeatState::Paused,
+                rp::State::Stopped => RepeatState::Stopped,
+                rp::State::Ended => RepeatState::Ended,
+            },
+            paused_reason: r.paused_reason,
+            last_bill_id: r.last_bill_id.map(|b| b as u64),
+            created_by: r.created_by,
+        }
+    }
+}
+
+impl From<RepeatAction> for rp::Action {
+    fn from(a: RepeatAction) -> Self {
+        match a {
+            RepeatAction::Pause => rp::Action::Pause,
+            RepeatAction::Resume => rp::Action::Resume,
+            RepeatAction::Stop => rp::Action::Stop,
+        }
+    }
+}

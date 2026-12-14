@@ -1090,3 +1090,250 @@ fn petty_cash_is_topped_up_and_counted_by_the_accountant_only() {
     .unwrap();
     assert_eq!(funds.len(), 1);
 }
+
+#[test]
+fn a_transfer_between_two_accounts_matches_both_lines_and_undoes_both() {
+    let o = setup();
+    let checking = add_bank_account(&o);
+    let savings = call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "save_bank_account",
+        (SaveBankAccount {
+            id: None,
+            legal_entity_id: o.company,
+            name: "Savings".into(),
+            institution: "Sample Bank".into(),
+            last4: "0920".into(),
+            kind: BankAccountKind::Savings,
+            ledger_account_id: ledger_code(&o, "1010"),
+            first_unit: Some(BankUnitFrom {
+                effective_on: "2026-01-01".into(),
+                unit_id: o.location,
+            }),
+        },),
+    )
+    .unwrap();
+    let row = |date: &str, cents: i64, d: &str| BankImportRow {
+        posted_on: date.into(),
+        amount_cents: cents,
+        description: d.into(),
+        provider_id: None,
+        occurrence: 1,
+    };
+    import(
+        &o,
+        savings,
+        7,
+        &[row("2026-12-12", -200_000, "TRANSFER TO CHK")],
+    );
+    import(
+        &o,
+        checking,
+        8,
+        &[row("2026-12-13", 200_000, "TRANSFER FROM SAV")],
+    );
+    let lines = inbox(&o);
+    let out = lines.iter().find(|l| l.amount_cents < 0).unwrap().id;
+    let inn = lines.iter().find(|l| l.amount_cents > 0).unwrap().id;
+    let c: Vec<TransferCandidateView> = call_query::<ApiResult<_>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
+        "bank_transfer_candidates",
+        (out,),
+    )
+    .unwrap();
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].line.id, inn);
+    // Whoever imported the files can't file them alone.
+    assert!(call_update::<ApiResult<Vec<u64>>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "match_bank_transfer",
+        (out, inn)
+    )
+    .is_err());
+    let journals = call_update::<ApiResult<Vec<u64>>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
+        "match_bank_transfer",
+        (out, inn),
+    )
+    .unwrap();
+    assert_eq!(journals.len(), 1);
+    assert!(inbox(&o)
+        .iter()
+        .all(|l| l.status == BankLineStatus::Matched));
+    call_update::<ApiResult<()>>(&o.pic, o.id, accountant_2(), "undo_bank_line", (inn,)).unwrap();
+    assert!(inbox(&o).iter().all(|l| l.status == BankLineStatus::New));
+}
+
+#[test]
+fn a_check_clears_from_the_bank_line_and_a_voided_one_reverses() {
+    let o = setup();
+    let checking = add_bank_account(&o);
+    let record = |number: u64, cents: u64| {
+        call_update::<ApiResult<u64>>(
+            &o.pic,
+            o.id,
+            accountant(),
+            "record_bank_check",
+            (NewBankCheck {
+                bank_account_id: checking,
+                number,
+                issued_on: "2026-12-08".into(),
+                payee: "Cascade Linen".into(),
+                amount_cents: cents,
+                memo: String::new(),
+                pays: CheckPays::Account {
+                    account_id: ledger_code(&o, "6400"),
+                    unit_id: o.location,
+                },
+            },),
+        )
+    };
+    let first = record(1047, 21_250).unwrap();
+    let second = record(1048, 9_500).unwrap();
+    assert!(record(1047, 100).is_err(), "numbers don't repeat");
+    // A manager without bank rights can't void one.
+    assert!(call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        manager(),
+        "void_bank_check",
+        (second, "2026-12-14".to_string()),
+    )
+    .is_err());
+
+    import(
+        &o,
+        checking,
+        9,
+        &[BankImportRow {
+            posted_on: "2026-12-11".into(),
+            amount_cents: -21_250,
+            description: "CHECK 1047".into(),
+            provider_id: None,
+            occurrence: 1,
+        }],
+    );
+    let line = inbox(&o)[0].id;
+    let detail = call_query::<ApiResult<BankLineDetailView>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
+        "bank_line_detail",
+        (line,),
+    )
+    .unwrap();
+    assert_eq!(detail.suggestions[0].label, "Check 1047 to Cascade Linen");
+    call_update::<ApiResult<()>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
+        "match_bank_line",
+        (
+            line,
+            vec![BankMatchPart {
+                target: detail.suggestions[0].target.clone(),
+                amount_cents: 21_250,
+            }],
+        ),
+    )
+    .unwrap();
+    call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "void_bank_check",
+        (second, "2026-12-14".to_string()),
+    )
+    .unwrap();
+    let list = call_query::<ApiResult<Vec<BankCheckView>>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "list_bank_checks",
+        (checking,),
+    )
+    .unwrap();
+    let status = |id: u64| list.iter().find(|c| c.id == id).unwrap().status;
+    assert_eq!(status(first), BankCheckStatus::Cleared);
+    assert_eq!(status(second), BankCheckStatus::Voided);
+}
+
+/// The UTC date `days_ago` days before the replica's time.
+fn date_before(o: &Org, days_ago: i64) -> String {
+    let z = (o.pic.get_time().as_nanos_since_unix_epoch() / 86_400_000_000_000) as i64 - days_ago
+        + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+#[test]
+fn lines_filed_alike_three_times_suggest_a_rule() {
+    let o = setup();
+    let checking = add_bank_account(&o);
+    let rows: Vec<BankImportRow> = [40, 20, 5]
+        .iter()
+        .enumerate()
+        .map(|(i, ago)| BankImportRow {
+            posted_on: date_before(&o, *ago),
+            amount_cents: -8_999,
+            description: format!("COMCAST CABLE 8774 {i}"),
+            provider_id: None,
+            occurrence: 1,
+        })
+        .collect();
+    import(&o, checking, 11, &rows);
+    let internet = ledger_code(&o, "6400");
+    for l in inbox(&o) {
+        call_update::<ApiResult<u64>>(
+            &o.pic,
+            o.id,
+            accountant_2(),
+            "categorize_bank_line",
+            (l.id, internet, None::<u64>, ""),
+        )
+        .unwrap();
+    }
+    let s = call_query::<ApiResult<Vec<BankRuleSuggestionView>>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "bank_rule_suggestions",
+        (o.company,),
+    )
+    .unwrap();
+    assert_eq!(s.len(), 1);
+    assert_eq!((s[0].contains.as_str(), s[0].lines), ("comcast cable", 3));
+    let rule = call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "accept_bank_rule_suggestion",
+        (s[0].clone(),),
+    )
+    .unwrap();
+    let rules = call_query::<ApiResult<Vec<BankRuleView>>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "list_bank_rules",
+        (o.company,),
+    )
+    .unwrap();
+    let r = rules.iter().find(|r| r.id == Some(rule)).unwrap();
+    assert_eq!(r.approved, Some(false), "waits for a second person");
+}

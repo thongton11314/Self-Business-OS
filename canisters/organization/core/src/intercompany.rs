@@ -330,4 +330,124 @@ mod tests {
         let e = create(&s.conn, &ctx(ACCOUNTANT), &shared_cost(&s, 10_000)).unwrap_err();
         assert!(matches!(e, CoreError::Denied(_)), "{e:?}");
     }
+
+    #[test]
+    fn the_combined_report_takes_out_intercompany_balances_and_charges() {
+        use crate::reports::{self, Basis, Kind, Scope, Section};
+        let s = sample();
+        both(&s);
+        // A charges B a $3,000 management fee: revenue in A, expense in B.
+        let fee = IntercompanyInput {
+            entry_date: "2026-11-15".into(),
+            memo: "Management fee".into(),
+            a: Half {
+                legal_entity_id: s.company_a,
+                lines: vec![
+                    line(acct(&s, s.company_a, DUE_FROM), s.location_1, 300_000, 0),
+                    line(acct(&s, s.company_a, "4900"), s.location_1, 0, 300_000),
+                ],
+            },
+            b: Half {
+                legal_entity_id: s.company_b,
+                lines: vec![
+                    line(acct(&s, s.company_b, "6500"), s.location_3, 300_000, 0),
+                    line(acct(&s, s.company_b, DUE_TO), s.location_3, 0, 300_000),
+                ],
+            },
+        };
+        let (a, _) = create(&s.conn, &ctx(ACCOUNTANT), &fee).unwrap();
+        ledger::approve_journal(&s.conn, &ctx(CONTROLLER), a, "").unwrap();
+        let o = ctx(OWNER);
+        let pl = reports::statement(
+            &s.conn,
+            &o,
+            Scope::Organization,
+            Kind::ProfitAndLoss,
+            Basis::Accrual,
+            202611,
+            202611,
+        )
+        .unwrap();
+        let total =
+            |st: &reports::Statement, n: &str| st.totals.iter().find(|t| t.0 == n).unwrap().1;
+        assert_eq!(total(&pl, "revenue"), 0, "the fee is not group revenue");
+        assert_eq!(total(&pl, "expenses"), 0);
+        assert_eq!(total(&pl, "net_income"), 0);
+        let fee_line = pl.lines.iter().find(|l| l.code == "4900").unwrap();
+        assert_eq!(fee_line.by_entity, vec![(s.company_a, 300_000)]);
+        assert!(pl
+            .eliminations
+            .iter()
+            .any(|e| e.code == "4900" && e.amount_cents == -300_000));
+
+        let bs = reports::statement(
+            &s.conn,
+            &o,
+            Scope::Organization,
+            Kind::BalanceSheet,
+            Basis::Accrual,
+            202611,
+            202611,
+        )
+        .unwrap();
+        assert_eq!(bs.intercompany_mismatch_cents, 0);
+        assert!(bs
+            .eliminations
+            .iter()
+            .any(|e| e.section == Section::Asset && e.amount_cents == -300_000));
+        assert_eq!(total(&bs, "assets"), 0);
+        assert_eq!(total(&bs, "liabilities"), 0);
+
+        // One company alone keeps its Due from and its fee.
+        let one = reports::statement(
+            &s.conn,
+            &o,
+            Scope::Company(s.company_a),
+            Kind::ProfitAndLoss,
+            Basis::Accrual,
+            202611,
+            202611,
+        )
+        .unwrap();
+        assert!(one.eliminations.is_empty());
+        assert_eq!(total(&one, "revenue"), 300_000);
+    }
+
+    #[test]
+    fn a_mismatch_between_companies_is_reported() {
+        use crate::reports::{self, Basis, Kind, Scope};
+        let s = sample();
+        both(&s);
+        let (a, _) = create(&s.conn, &ctx(ACCOUNTANT), &shared_cost(&s, 10_000)).unwrap();
+        ledger::approve_journal(&s.conn, &ctx(CONTROLLER), a, "").unwrap();
+        // A records $350 more due from B on its own.
+        let j = ledger::create_journal(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            &JournalInput {
+                legal_entity_id: s.company_a,
+                entry_date: "2026-11-20".into(),
+                memo: "Unmatched".into(),
+                lines: vec![
+                    line(acct(&s, s.company_a, DUE_FROM), s.location_1, 35_000, 0),
+                    line(acct(&s, s.company_a, "1000"), s.location_1, 0, 35_000),
+                ],
+                submit: true,
+            },
+        )
+        .unwrap();
+        ledger::approve_journal(&s.conn, &ctx(CONTROLLER), j, "").unwrap();
+        let bs = reports::statement(
+            &s.conn,
+            &ctx(OWNER),
+            Scope::Organization,
+            Kind::BalanceSheet,
+            Basis::Accrual,
+            202611,
+            202611,
+        )
+        .unwrap();
+        assert_eq!(bs.intercompany_mismatch_cents, 35_000);
+        assert!(bs.eliminations.iter().all(|e| e.amount_cents == -10_000));
+    }
 }
