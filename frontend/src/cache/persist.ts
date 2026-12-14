@@ -3,6 +3,7 @@
 // sessionStorage, so closing the tab drops it; it is keyed to the signed-in
 // person and the release, and wiped at sign-out or when someone else signs in.
 // Decrypted private details and anything holding key material are never copied.
+import { Principal } from "@icp-sdk/core/principal";
 import { dehydrate, hydrate, type DehydratedState, type Query, type QueryClient } from "@tanstack/react-query";
 
 export const STORE_KEY = "bos.screen-data";
@@ -26,7 +27,9 @@ function store(): Storage | undefined {
   }
 }
 
-// JSON with bigint and byte arrays, which the canister's answers use.
+// JSON with bigint, byte arrays and sign-in IDs, which the canister's answers use.
+// A Principal saves itself as {"__principal__": "<text>"} through its own toJSON;
+// it must come back as a Principal, or `.toText()` on restored data fails (#382).
 function encode(_: string, v: unknown): unknown {
   if (typeof v === "bigint") return { $big: v.toString() };
   if (v instanceof Uint8Array) return { $bytes: Array.from(v) };
@@ -37,6 +40,7 @@ function decode(_: string, v: unknown): unknown {
     const o = v as Record<string, unknown>;
     if (typeof o.$big === "string" && Object.keys(o).length === 1) return BigInt(o.$big);
     if (Array.isArray(o.$bytes) && Object.keys(o).length === 1) return Uint8Array.from(o.$bytes as number[]);
+    if (typeof o.__principal__ === "string" && Object.keys(o).length === 1) return Principal.fromText(o.__principal__);
   }
   return v;
 }

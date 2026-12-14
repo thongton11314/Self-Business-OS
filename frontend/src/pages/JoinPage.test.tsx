@@ -5,7 +5,7 @@ import type { Api } from "../api/organization";
 import { AuthValueProvider, type Auth } from "../auth/auth";
 import { RoleKey } from "../bindings/organization/organization";
 import { makeRouter } from "../router";
-import { takeJoinCode } from "./JoinPage";
+import { joinWay, takeJoinCode } from "./JoinPage";
 
 const CODE = "ab".repeat(32);
 
@@ -28,6 +28,19 @@ test("the code is taken from the link fragment and kept for this tab", () => {
   expect(takeJoinCode()).toBe(CODE);
   expect(window.location.hash).toBe("");
   expect(takeJoinCode()).toBe(CODE);
+});
+
+test("a provider suffix on the link picks the sign-in button; anything else is ignored", () => {
+  sessionStorage.clear();
+  window.history.replaceState(null, "", `/join#${CODE}.google`);
+  expect(takeJoinCode()).toBe(CODE);
+  expect(joinWay()).toBe("google");
+  window.history.replaceState(null, "", `/join#${CODE}.passkey`);
+  takeJoinCode();
+  expect(joinWay()).toBeUndefined();
+  window.history.replaceState(null, "", `/join#${CODE}.evil`);
+  takeJoinCode();
+  expect(joinWay()).toBeUndefined();
 });
 
 test("signed out: asks to sign in to accept", async () => {

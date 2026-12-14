@@ -144,12 +144,92 @@
     "source": "feab4202"
   },
   "signIn.lead": {
-    "text": "Đăng nhập bằng passkey để tiếp tục.",
-    "source": "e5114e00"
+    "text": "Đăng nhập để tiếp tục.",
+    "source": "9cc2ad85"
   },
-  "signIn.button": {
-    "text": "Đăng nhập bằng Internet Identity",
-    "source": "a0819944"
+  "signIn.way.google": {
+    "text": "Tiếp tục với Google",
+    "source": "1ef2c91b"
+  },
+  "signIn.way.apple": {
+    "text": "Tiếp tục với Apple",
+    "source": "fcfa8cf4"
+  },
+  "signIn.way.microsoft": {
+    "text": "Tiếp tục với Microsoft",
+    "source": "6d1664c8"
+  },
+  "signIn.way.passkey": {
+    "text": "Dùng khuôn mặt hoặc vân tay trên điện thoại",
+    "source": "9337db6a"
+  },
+  "signIn.wayNote.google": {
+    "text": "Gmail hoặc tài khoản Google công ty",
+    "source": "40dfad5e"
+  },
+  "signIn.wayNote.apple": {
+    "text": "Tài khoản iPhone hoặc Mac của bạn",
+    "source": "d14571cc"
+  },
+  "signIn.wayNote.microsoft": {
+    "text": "Outlook, Hotmail hoặc tài khoản công ty",
+    "source": "6be56a2c"
+  },
+  "signIn.wayNote.passkey": {
+    "text": "Nếu bạn tham gia không qua các cách trên",
+    "source": "2b8b2ad6"
+  },
+  "signIn.lastUsed": {
+    "text": "Lần trước bạn đã dùng cách này trên thiết bị này.",
+    "source": "f3f8a869"
+  },
+  "signIn.inviteHint": {
+    "text": "Lời mời của bạn được gửi đến một tài khoản {provider}.",
+    "source": "208c441d"
+  },
+  "signIn.otherWays": {
+    "text": "Dùng cách khác",
+    "source": "0ff85494"
+  },
+  "signIn.pickJoined": {
+    "text": "Chọn cách bạn đã dùng khi tham gia.",
+    "source": "44f5e25d"
+  },
+  "signIn.back": {
+    "text": "Quay lại",
+    "source": "c2954bc2"
+  },
+  "signIn.help": {
+    "text": "Không đăng nhập được?",
+    "source": "49481dcb"
+  },
+  "signIn.help.newPhoneQ": {
+    "text": "Điện thoại mới, hoặc bị mất điện thoại?",
+    "source": "cdae5672"
+  },
+  "signIn.help.newPhoneA": {
+    "text": "Hãy nhờ quản lý gửi liên kết thiết bị mới. Liên kết này chuyển quyền truy cập và lịch sử của bạn sang điện thoại mới, và điện thoại cũ sẽ không dùng được nữa.",
+    "source": "520571f4"
+  },
+  "signIn.help.whichQ": {
+    "text": "Không nhớ đã dùng tài khoản nào?",
+    "source": "4be81b64"
+  },
+  "signIn.help.whichA": {
+    "text": "Hãy thử tài khoản mà email mời được gửi đến.",
+    "source": "04397add"
+  },
+  "signIn.help.stuckQ": {
+    "text": "Vẫn không được?",
+    "source": "32677272"
+  },
+  "signIn.help.stuckA": {
+    "text": "Hãy nói chuyện trực tiếp hoặc gọi điện cho quản lý. Không ai từ Business OS liên hệ với bạn về việc đăng nhập.",
+    "source": "41b27353"
+  },
+  "signIn.noPasswords": {
+    "text": "Business OS không bao giờ hỏi mật khẩu, hay mã qua tin nhắn hoặc cuộc gọi. Nếu có ai hỏi, đó không phải chúng tôi: hãy báo cho quản lý.",
+    "source": "655963fa"
   },
   "signIn.failed": {
     "text": "Đăng nhập chưa hoàn tất. Vui lòng thử lại.",
@@ -1976,20 +2056,20 @@
     "source": "2219c453"
   },
   "integ.steps.resend.1": {
-    "text": "Tạo tài khoản miễn phí tại resend.com.",
-    "source": "e48b73b2"
+    "text": "Tạo tài khoản miễn phí tại resend.com bằng email bạn muốn nhận cảnh báo chủ sở hữu và liên kết xác nhận.",
+    "source": "763ac14e"
   },
   "integ.steps.resend.2": {
-    "text": "Thêm tên miền của bạn ở mục Domains và thêm các bản ghi DNS được hiển thị. Chờ đến khi hiện Verified.",
-    "source": "c943a597"
-  },
-  "integ.steps.resend.3": {
-    "text": "Ở mục API Keys, tạo một khóa chỉ có quyền Sending.",
+    "text": "Trong API Keys, tạo một khóa chỉ có quyền Sending access.",
     "source": "46a1d27b"
   },
+  "integ.steps.resend.3": {
+    "text": "Dán khóa vào đây. Giữ người gửi bên dưới: người gửi thử miễn phí của Resend không cần tên miền.",
+    "source": "b72c9182"
+  },
   "integ.steps.resend.4": {
-    "text": "Dán khóa và địa chỉ người gửi vào đây, lưu lại, rồi bấm Kiểm tra kết nối.",
-    "source": "6f4d3132"
+    "text": "Lưu, rồi nhấn Kiểm tra kết nối.",
+    "source": "220f8736"
   },
   "integ.steps.square.1": {
     "text": "Trong Square Developer Dashboard, tạo một ứng dụng trên tài khoản Square của doanh nghiệp.",
@@ -11206,5 +11286,33 @@
   "move.continue": {
     "text": "Tiếp tục",
     "source": "ab43d664"
+  },
+  "integ.testSender": {
+    "text": "Đang gửi bằng người gửi thử của Resend: email chỉ tới địa chỉ đã dùng để tạo tài khoản Resend. Để gửi cho nhân viên và khách hàng, hãy dùng tên miền công ty.",
+    "source": "950b1fb6"
+  },
+  "integ.domain.title": {
+    "text": "Dùng tên miền công ty",
+    "source": "bf441610"
+  },
+  "integ.domain.1": {
+    "text": "Trong Resend, mở Domains và thêm tên miền của bạn (ví dụ yourbusiness.com).",
+    "source": "42076d8d"
+  },
+  "integ.domain.2": {
+    "text": "Sao chép các bản ghi DNS mà Resend hiển thị vào phần cài đặt tên miền nơi bạn mua nó.",
+    "source": "f8237a2d"
+  },
+  "integ.domain.3": {
+    "text": "Chờ đến khi Resend báo Verified (thường vài phút, tối đa một ngày).",
+    "source": "c004f4ef"
+  },
+  "integ.domain.4": {
+    "text": "Tạo khóa mới có quyền Sending access, rồi nhấn Thay khóa ở đây.",
+    "source": "dd30d310"
+  },
+  "integ.domain.5": {
+    "text": "Dán khóa và đổi người gửi thành địa chỉ của bạn, ví dụ Business OS <hello@yourbusiness.com>, rồi nhấn Kiểm tra kết nối.",
+    "source": "8b813197"
   }
 }

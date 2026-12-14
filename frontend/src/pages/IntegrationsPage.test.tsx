@@ -46,7 +46,10 @@ test("status lines are plain and never show more than the last 4 characters", ()
 
 test("a new connection shows the guided steps and saves key and sender", async () => {
   const actions = show(view());
-  expect(screen.getByText(/Add your domain under Domains/)).toBeInTheDocument();
+  expect(screen.getByText(/Resend's free test sender needs no domain/)).toBeInTheDocument();
+  // Decision 0047: the free test sender is filled in, so no domain is needed to start.
+  expect((screen.getByLabelText("Sender") as HTMLInputElement).value).toBe("Business OS <onboarding@resend.dev>");
+  expect(screen.getByText("Use your company domain")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Key"), { target: { value: "re_secret_key" } });
   fireEvent.change(screen.getByLabelText("Sender"), { target: { value: "Biz <hi@example.com>" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -78,4 +81,16 @@ test("in Vietnamese, integrations read in Vietnamese", async () => {
   } finally {
     setLanguage("en");
   }
+});
+
+test("while the test sender is in use, the card says who it reaches and how to use a company domain", () => {
+  show(view({ connected: true, key_last4: "WXYZ", status: IntegrationStatus.Ok, sender: "Business OS <onboarding@resend.dev>" }));
+  expect(screen.getByText(/emails reach only the address your Resend account was made with/)).toBeInTheDocument();
+  expect(screen.getByText("Use your company domain")).toBeInTheDocument();
+  expect(screen.getByText(/add the DNS records|DNS records Resend shows/)).toBeInTheDocument();
+});
+
+test("a company sender doesn't show the test-sender note", () => {
+  show(view({ connected: true, key_last4: "WXYZ", status: IntegrationStatus.Ok, sender: "Biz <hi@biz.com>" }));
+  expect(screen.queryByText(/emails reach only the address/)).not.toBeInTheDocument();
 });

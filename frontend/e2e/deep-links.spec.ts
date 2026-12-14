@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 test("alerts open where they are acted on and tabs live in the address", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Sign in with Internet Identity" }).click();
+  await page.getByRole("button", { name: /Use my phone's face or fingerprint/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Home|Good (morning|afternoon|evening)/ })).toBeVisible();
 
   // A new organization's owner is due an access review; the alert opens it.
