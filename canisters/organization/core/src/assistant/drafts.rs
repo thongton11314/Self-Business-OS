@@ -10,6 +10,7 @@ use crate::access::{self, cap};
 use crate::claims::Category;
 use crate::invoices;
 use crate::ledger::{self, JournalInput, LineInput};
+use crate::scenarios::{self, Funding, Lever};
 use crate::{audit, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{json, Value};
@@ -22,6 +23,17 @@ pub enum Draft {
         company_id: i64,
         draft: invoices::Draft,
     },
+    /// A what-if scenario (#332): levers and their projection, not saved.
+    Scenario(ScenarioDraft),
+}
+
+/// A drafted scenario. Only the person's own Save (with scenario.plan) stores it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScenarioDraft {
+    pub scope_id: i64,
+    pub name: String,
+    pub levers: Vec<scenarios::Lever>,
+    pub outcome: scenarios::Outcome,
 }
 
 const MAX_LINES: usize = 50;
@@ -34,6 +46,44 @@ pub const RECEIPT_TYPES: &[&str] = &["image/jpeg", "image/png", "image/webp", "a
 /// Tool definitions for drafting, added to the read tools.
 pub fn draft_tools() -> Value {
     json!([
+        {
+            "name": "draft_scenario",
+            "description": "Drafts a what-if scenario and returns its 36-month projection against the current pace: profit in year 1 and over 3 years, the lowest cash and its month, the cash floor, loan interest and what is still owed, and the month the change pays for itself. Nothing is saved; the person saves it from the draft card or opens it in What-if. Use it for questions like \"what if we open a location with a loan\" or \"what if we hire two technicians\". scope_id is the organization or a company id from list_places. Month 1 is next month; the result gives month 1 as YYYYMM, so turn \"next spring\" into a month number. Money is in cents; percentages and rates in basis points (5% = 500). For a follow-up (\"make it 7 years\"), call it again with every lever, the change applied. If an amount the lever needs isn't in the question, ask the person for it instead of guessing. Fields a lever kind doesn't use are null.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "scope_id": {"type": "integer"},
+                    "name": {"type": "string", "description": "A short name for the scenario."},
+                    "levers": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "kind": {"type": "string", "enum": ["hire", "change_prices", "open_location", "promotion", "lose_client", "launch_line"]},
+                                "name": {"type": ["string", "null"], "description": "Job title (hire), location or line name, or the client's name (lose_client)."},
+                                "count": {"type": ["integer", "null"], "description": "People hired."},
+                                "change_bp": {"type": ["integer", "null"], "description": "Price or sales change in basis points; negative for a cut."},
+                                "upfront_cents": {"type": ["integer", "null"], "description": "Build-out or launch cost (open_location, launch_line)."},
+                                "monthly_revenue_cents": {"type": ["integer", "null"], "description": "Monthly sales added (each person for hire) or lost (lose_client) once ramped."},
+                                "monthly_cost_cents": {"type": ["integer", "null"], "description": "Monthly cost (each person for hire)."},
+                                "cost_cents": {"type": ["integer", "null"], "description": "Promotion cost."},
+                                "start_month": {"type": "integer", "description": "1 to 36; month 1 is next month."},
+                                "ramp_months": {"type": ["integer", "null"], "description": "Months to reach the full effect; 0 for at once."},
+                                "months": {"type": ["integer", "null"], "description": "Promotion length in months."},
+                                "loan_cents": {"type": ["integer", "null"], "description": "Borrowed part of the upfront cost; the rest is cash."},
+                                "rate_bp": {"type": ["integer", "null"], "description": "Yearly loan rate in basis points (8% = 800)."},
+                                "term_months": {"type": ["integer", "null"], "description": "Loan term in months (5 years = 60)."}
+                            },
+                            "required": ["kind", "name", "count", "change_bp", "upfront_cents", "monthly_revenue_cents", "monthly_cost_cents", "cost_cents", "start_month", "ramp_months", "months", "loan_cents", "rate_bp", "term_months"],
+                            "additionalProperties": false
+                        }
+                    }
+                },
+                "required": ["scope_id", "name", "levers"],
+                "additionalProperties": false
+            }
+        },
         {
             "name": "draft_journal",
             "description": "Prepares a journal entry draft for the person to check and save on the Books screen. It is not saved, submitted or posted. Use account codes from the company's chart of accounts (for example 6100) and place ids from list_places. Debits must equal credits; each line has a debit or a credit, in cents.",
@@ -412,4 +462,273 @@ pub fn base64(bytes: &[u8]) -> String {
         }
     }
     out
+}
+
+// ------------------------------------------------------------ what-if (#332)
+
+/// One lever from the tool's flat input. A field the kind needs and the
+/// question didn't give is an error naming it, so the model asks the person.
+pub fn lever_from(v: &Value) -> CoreResult<Lever> {
+    let kind = v["kind"].as_str().unwrap_or("");
+    let need = |f: &str| -> CoreResult<i64> {
+        v[f].as_i64()
+            .ok_or_else(|| invalid(format!("{kind} needs {f}; ask the person for it")))
+    };
+    let opt = |f: &str| v[f].as_i64().unwrap_or(0);
+    let small = |f: &str, n: i64| -> CoreResult<u32> {
+        u32::try_from(n).map_err(|_| invalid(format!("{f} can't be negative")))
+    };
+    let name = |dflt: &str| -> String {
+        let n = v["name"].as_str().unwrap_or("").trim();
+        let n = if n.is_empty() { dflt } else { n };
+        n.chars().take(scenarios::MAX_NAME).collect()
+    };
+    let start = small("start_month", need("start_month")?)?;
+    if !(1..=scenarios::MONTHS as u32).contains(&start) {
+        return Err(invalid(format!(
+            "start_month {start} is outside the {} months the projection shows; ask for a start within them",
+            scenarios::MONTHS
+        )));
+    }
+    let ramp = small("ramp_months", opt("ramp_months"))?;
+    let funding = || -> CoreResult<Funding> {
+        let loan = opt("loan_cents");
+        if loan == 0 {
+            return Ok(Funding::default());
+        }
+        Ok(Funding {
+            loan_cents: loan,
+            rate_bp: need("rate_bp")?,
+            term_months: small("term_months", need("term_months")?)?,
+        })
+    };
+    Ok(match kind {
+        "hire" => Lever::Hire {
+            title: name("New hire"),
+            count: small("count", v["count"].as_i64().unwrap_or(1))?,
+            monthly_cost_cents: need("monthly_cost_cents")?,
+            monthly_revenue_cents: opt("monthly_revenue_cents"),
+            start_month: start,
+            ramp_months: ramp,
+        },
+        "change_prices" => Lever::ChangePrices {
+            change_bp: need("change_bp")?,
+            start_month: start,
+        },
+        "open_location" => Lever::OpenLocation {
+            name: name("New location"),
+            upfront_cents: need("upfront_cents")?,
+            monthly_revenue_cents: need("monthly_revenue_cents")?,
+            monthly_cost_cents: need("monthly_cost_cents")?,
+            start_month: start,
+            ramp_months: ramp,
+            funding: funding()?,
+        },
+        "promotion" => Lever::Promotion {
+            change_bp: need("change_bp")?,
+            cost_cents: opt("cost_cents"),
+            start_month: start,
+            months: small("months", need("months")?)?,
+        },
+        "lose_client" => Lever::LoseClient {
+            name: name("A client"),
+            monthly_revenue_cents: need("monthly_revenue_cents")?,
+            start_month: start,
+        },
+        "launch_line" => Lever::LaunchLine {
+            name: name("New line"),
+            upfront_cents: need("upfront_cents")?,
+            monthly_revenue_cents: need("monthly_revenue_cents")?,
+            monthly_cost_cents: need("monthly_cost_cents")?,
+            start_month: start,
+            ramp_months: ramp,
+            funding: funding()?,
+        },
+        _ => return Err(invalid("unknown lever kind")),
+    })
+}
+
+/// Projects drafted levers with the What-if engine, as the caller (needs
+/// scenario.plan on the scope). Saves nothing; audited as a scenario draft.
+pub fn draft_scenario(conn: &Connection, ctx: &Ctx, v: &Value) -> CoreResult<ToolOutput> {
+    let scope = v["scope_id"]
+        .as_i64()
+        .ok_or_else(|| invalid("scope_id is needed"))?;
+    let items = v["levers"]
+        .as_array()
+        .ok_or_else(|| invalid("levers are needed"))?;
+    if items.is_empty() {
+        return Err(invalid("a scenario needs at least one lever"));
+    }
+    let levers = items
+        .iter()
+        .map(lever_from)
+        .collect::<CoreResult<Vec<_>>>()?;
+    let outcome = scenarios::run(conn, ctx, scope, &levers)?;
+    let month1 = scenarios::first_month(conn, ctx.now_ns)?;
+    let mut name: String = v["name"]
+        .as_str()
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(scenarios::MAX_NAME)
+        .collect();
+    if name.is_empty() {
+        name = "Drafted by Ask".into();
+    }
+    audit_draft(conn, ctx, scope, "scenario")?;
+    let o = &outcome;
+    let content = json!({
+        "drafted": true,
+        "saved": false,
+        "month_1": month1,
+        "profit_year1": super::dollars(o.profit_year1_cents),
+        "profit_year1_on_pace": super::dollars(o.pace_profit_year1_cents),
+        "profit_3_years": super::dollars(o.profit_3y_cents),
+        "profit_3_years_on_pace": super::dollars(o.pace_profit_3y_cents),
+        "lowest_cash": super::dollars(o.lowest_cash_cents),
+        "lowest_cash_month": o.lowest_month,
+        "cash_floor": o.floor_cents.map(super::dollars),
+        "under_floor": o.floor_cents.is_some_and(|f| o.lowest_cash_cents < f),
+        "loan_interest": super::dollars(o.interest_cents),
+        "loan_owed_after_36_months": super::dollars(o.loan_owed_cents),
+        "pays_back_month": o.pays_back_month,
+        "note": "Shown to the person as a draft card marked not saved, with Save and Open in What-if."
+    });
+    Ok(ToolOutput {
+        content: content.to_string(),
+        is_error: false,
+        link: Some(Link {
+            label: "What-if".into(),
+            path: "/plans?tab=whatif".into(),
+        }),
+        draft: Some(Draft::Scenario(ScenarioDraft {
+            scope_id: scope,
+            name,
+            levers,
+            outcome,
+        })),
+    })
+}
+
+/// A lever in the tool's flat input shape, so a follow-up can hand the model
+/// the draft so far and it calls `draft_scenario` again with the change.
+pub fn lever_input(l: &Lever) -> Value {
+    let mut v = json!({
+        "kind": null, "name": null, "count": null, "change_bp": null,
+        "upfront_cents": null, "monthly_revenue_cents": null, "monthly_cost_cents": null,
+        "cost_cents": null, "start_month": null, "ramp_months": null, "months": null,
+        "loan_cents": null, "rate_bp": null, "term_months": null
+    });
+    let fund = |v: &mut Value, f: &Funding| {
+        v["loan_cents"] = json!(f.loan_cents);
+        if f.loan_cents > 0 {
+            v["rate_bp"] = json!(f.rate_bp);
+            v["term_months"] = json!(f.term_months);
+        }
+    };
+    match l {
+        Lever::Hire {
+            title,
+            count,
+            monthly_cost_cents,
+            monthly_revenue_cents,
+            start_month,
+            ramp_months,
+        } => {
+            v["kind"] = json!("hire");
+            v["name"] = json!(title);
+            v["count"] = json!(count);
+            v["monthly_cost_cents"] = json!(monthly_cost_cents);
+            v["monthly_revenue_cents"] = json!(monthly_revenue_cents);
+            v["start_month"] = json!(start_month);
+            v["ramp_months"] = json!(ramp_months);
+        }
+        Lever::ChangePrices {
+            change_bp,
+            start_month,
+        } => {
+            v["kind"] = json!("change_prices");
+            v["change_bp"] = json!(change_bp);
+            v["start_month"] = json!(start_month);
+        }
+        Lever::Promotion {
+            change_bp,
+            cost_cents,
+            start_month,
+            months,
+        } => {
+            v["kind"] = json!("promotion");
+            v["change_bp"] = json!(change_bp);
+            v["cost_cents"] = json!(cost_cents);
+            v["start_month"] = json!(start_month);
+            v["months"] = json!(months);
+        }
+        Lever::LoseClient {
+            name,
+            monthly_revenue_cents,
+            start_month,
+        } => {
+            v["kind"] = json!("lose_client");
+            v["name"] = json!(name);
+            v["monthly_revenue_cents"] = json!(monthly_revenue_cents);
+            v["start_month"] = json!(start_month);
+        }
+        Lever::OpenLocation {
+            name,
+            upfront_cents,
+            monthly_revenue_cents,
+            monthly_cost_cents,
+            start_month,
+            ramp_months,
+            funding,
+        }
+        | Lever::LaunchLine {
+            name,
+            upfront_cents,
+            monthly_revenue_cents,
+            monthly_cost_cents,
+            start_month,
+            ramp_months,
+            funding,
+        } => {
+            let kind = if matches!(l, Lever::OpenLocation { .. }) {
+                "open_location"
+            } else {
+                "launch_line"
+            };
+            v["kind"] = json!(kind);
+            v["name"] = json!(name);
+            v["upfront_cents"] = json!(upfront_cents);
+            v["monthly_revenue_cents"] = json!(monthly_revenue_cents);
+            v["monthly_cost_cents"] = json!(monthly_cost_cents);
+            v["start_month"] = json!(start_month);
+            v["ramp_months"] = json!(ramp_months);
+            fund(&mut v, funding);
+        }
+    }
+    v
+}
+
+/// The person's follow-up to a drafted scenario, with the draft so far in
+/// front of it (Ask keeps no conversation; the browser sends the draft back).
+pub fn with_scenario(
+    question: &str,
+    scope_id: i64,
+    name: &str,
+    levers: &[Lever],
+) -> CoreResult<String> {
+    if levers.is_empty() || levers.len() > scenarios::MAX_LEVERS {
+        return Err(invalid("the draft scenario has no levers or too many"));
+    }
+    let draft = json!({
+        "scope_id": scope_id,
+        "name": name.chars().take(scenarios::MAX_NAME).collect::<String>(),
+        "levers": levers.iter().map(lever_input).collect::<Vec<_>>(),
+    });
+    Ok(format!(
+        "A what-if scenario was drafted for the person; it is not saved. The draft so far, as draft_scenario input: {draft}\n\
+         If the person's message changes it, call draft_scenario again with every lever and the change applied.\n\
+         The person's message: {question}"
+    ))
 }
