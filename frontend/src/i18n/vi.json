@@ -3294,5 +3294,213 @@
   "people.saveSignIn": {
     "text": "Lưu đăng nhập",
     "source": "08390483"
+  },
+  "hire.status.submitted": {
+    "text": "Đang chờ duyệt",
+    "source": "92a54e06"
+  },
+  "hire.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "hire.status.rejected": {
+    "text": "Bị từ chối",
+    "source": "cb203fe1"
+  },
+  "hire.status.cancelled": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "hire.waitOwner": {
+    "text": "Đang chờ chủ sở hữu (mức lương ngoài khung của chức danh)",
+    "source": "5e55cb79"
+  },
+  "hire.waitHr": {
+    "text": "Đang chờ bộ phận nhân sự",
+    "source": "d3ba379f"
+  },
+  "hire.title": {
+    "text": "Tuyển dụng",
+    "source": "df2fb570"
+  },
+  "hire.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "hire.request": {
+    "text": "Đề nghị tuyển dụng",
+    "source": "3d4c7c85"
+  },
+  "hire.approvedEmailed": {
+    "text": "Đã duyệt. Lời mời đã được gửi qua email.",
+    "source": "a156a3c6"
+  },
+  "hire.approvedShare": {
+    "text": "Đã duyệt. Hãy chia sẻ liên kết mời này ngay; liên kết sẽ không hiện lại:",
+    "source": "6cd970c2"
+  },
+  "hire.accessStarts": {
+    "text": "Quyền truy cập bắt đầu {when}.",
+    "source": "fb307aba"
+  },
+  "hire.none": {
+    "text": "Chưa có đề nghị tuyển dụng nào.",
+    "source": "28708dce"
+  },
+  "hire.rowLabel": {
+    "text": "Tuyển {name}",
+    "source": "dfe13974"
+  },
+  "hire.rowLine": {
+    "text": "{name} · {job} tại {place} · bắt đầu {date}",
+    "source": "4a89bcce"
+  },
+  "hire.approve": {
+    "text": "Duyệt và gửi lời mời",
+    "source": "59f7e435"
+  },
+  "hire.reasonLabel": {
+    "text": "Lý do từ chối",
+    "source": "2e878e7f"
+  },
+  "hire.reasonPlaceholder": {
+    "text": "Lý do, để từ chối",
+    "source": "e20362b8"
+  },
+  "hire.turnDown": {
+    "text": "Từ chối",
+    "source": "d586ce56"
+  },
+  "hire.startDate": {
+    "text": "Ngày bắt đầu",
+    "source": "9a3729e1"
+  },
+  "hire.moveStart": {
+    "text": "Đổi ngày bắt đầu",
+    "source": "d6926204"
+  },
+  "hire.badPay": {
+    "text": "Nhập mức lương bằng đô la, ví dụ 18.50.",
+    "source": "43b31c9b"
+  },
+  "hire.form": {
+    "text": "Đề nghị tuyển dụng",
+    "source": "1a5aef52"
+  },
+  "hire.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "hire.email": {
+    "text": "Email nhận lời mời (không bắt buộc)",
+    "source": "9d1d55f3"
+  },
+  "hire.where": {
+    "text": "Nơi làm",
+    "source": "91dad0f8"
+  },
+  "hire.wholeCompany": {
+    "text": "Toàn công ty",
+    "source": "ca3f13d1"
+  },
+  "hire.jobTitle": {
+    "text": "Chức danh",
+    "source": "fb1d97e2"
+  },
+  "hire.noTitle": {
+    "text": "Không có chức danh",
+    "source": "5f86c1c8"
+  },
+  "hire.appRole": {
+    "text": "Vai trò trong ứng dụng",
+    "source": "15a0604c"
+  },
+  "hire.payHourly": {
+    "text": "Lương (theo giờ, USD)",
+    "source": "c9b568e1"
+  },
+  "hire.payYearly": {
+    "text": "Lương (theo năm, USD)",
+    "source": "a97a1d2a"
+  },
+  "hire.payType": {
+    "text": "Hình thức trả lương",
+    "source": "efbea0b3"
+  },
+  "hire.withinRange": {
+    "text": "Trong khung lương của {title} ({min} đến {max}) bộ phận nhân sự duyệt; cao hơn hoặc thấp hơn, chủ sở hữu duyệt.",
+    "source": "1f6ae927"
+  },
+  "hire.noRange": {
+    "text": "Khi chức danh không có khung lương, chủ sở hữu duyệt.",
+    "source": "ba075021"
+  },
+  "hire.notStored": {
+    "text": "Mức lương chỉ được kiểm tra, không được lưu: hãy gửi trực tiếp cho bộ phận lương.",
+    "source": "aa5e8343"
+  },
+  "hire.send": {
+    "text": "Gửi để duyệt",
+    "source": "5f6d1deb"
+  },
+  "hire.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "hire.byNewHire": {
+    "text": "(người mới)",
+    "source": "c3c09ae1"
+  },
+  "hire.onOff": {
+    "text": "Tiếp nhận và nghỉ việc",
+    "source": "4e9531f8"
+  },
+  "hire.onboarding": {
+    "text": "Tiếp nhận nhân viên mới",
+    "source": "f3963338"
+  },
+  "hire.lastDayTitle": {
+    "text": "Ngày làm cuối {date}",
+    "source": "1e9d4499"
+  },
+  "hire.accessEnds": {
+    "text": "Quyền truy cập kết thúc {when}. Hồ sơ vẫn được giữ, chỉ đọc.",
+    "source": "58ec9554"
+  },
+  "hire.recordLastDay": {
+    "text": "Ghi nhận ngày làm cuối",
+    "source": "00ea7d26"
+  },
+  "hire.lastDay": {
+    "text": "Ngày làm cuối",
+    "source": "96301ce7"
+  },
+  "hire.reason": {
+    "text": "Lý do",
+    "source": "41314139"
+  },
+  "hire.accessEndsHelp": {
+    "text": "Mọi quyền truy cập của {name} kết thúc lúc nửa đêm sau ngày làm cuối, theo giờ địa phương.",
+    "source": "0bdaab5d"
+  },
+  "hire.welcome": {
+    "text": "Chào mừng, {name}",
+    "source": "c7f550c6"
+  },
+  "hire.youStart": {
+    "text": "Bạn bắt đầu làm tại {place} vào ngày {date}. Các phần khác của ứng dụng mở lúc {when}. Trước đó, đây là những việc cần chuẩn bị.",
+    "source": "d663aa69"
+  },
+  "hire.forYou": {
+    "text": "Việc của bạn",
+    "source": "7d50e03b"
+  },
+  "hire.forYouHelp": {
+    "text": "Thêm thông tin cá nhân ở trang Tôi khi trang mở, hoặc đánh dấu các mục này khi bộ phận nhân sự đã có.",
+    "source": "5fabc6b8"
+  },
+  "hire.managerReady": {
+    "text": "Quản lý của bạn đang chuẩn bị",
+    "source": "bcbea8d8"
   }
 }
