@@ -1,7 +1,7 @@
 // Bank matching (#89; design doc "Bank review"): a line's suggested matches in
 // one click, a split across open bills or invoices, filing it to an account at a
 // location, excluding it, or undoing a match. Rules file new lines by themselves.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BankLineStatus,
   BankRuleDirection,
@@ -12,6 +12,7 @@ import {
   type BankMatchPart,
   type BankRuleView,
   type NodeView,
+  type TransferCandidateView,
 } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 import { signed } from "./BankPage";
@@ -28,6 +29,10 @@ export type MatchActions = {
   saveRule: (r: BankRuleView) => Promise<unknown>;
   /** A second person approves a rule so it also files imported file lines (#211). */
   approveRule?: (id: bigint) => Promise<unknown>;
+  /** Transfers between your accounts and companies (#296, mockup board 26). */
+  transferCandidates?: (lineId: bigint) => Promise<TransferCandidateView[]>;
+  matchTransfer?: (lineId: bigint, otherLineId: bigint) => Promise<unknown>;
+  fileInTransit?: (lineId: bigint) => Promise<unknown>;
 };
 
 const key = (c: BankCandidateView) => JSON.stringify(c.target, (_, v) => (typeof v === "bigint" ? v.toString() : v));
@@ -49,6 +54,17 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
   const [unit, setUnit] = useState("");
   const [memo, setMemo] = useState("");
   const isNew = line.status === BankLineStatus.New;
+  const [transfers, setTransfers] = useState<TransferCandidateView[]>([]);
+  const findTransfers = isNew && p.canOperate ? p.actions.transferCandidates : undefined;
+  useEffect(() => {
+    let live = true;
+    findTransfers?.(line.id)
+      .then((t) => live && setTransfers(t))
+      .catch(() => live && setTransfers([]));
+    return () => {
+      live = false;
+    };
+  }, [findTransfers, line.id]);
 
   async function run(f: () => Promise<unknown>) {
     setError(undefined);
@@ -117,6 +133,39 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
               ))}
             </ul>
           </div>
+          {(p.actions.matchTransfer || p.actions.fileInTransit) && (
+            <div>
+              <h3 className="text-sm font-medium">Transfer between your accounts</h3>
+              {transfers.length === 0 && (
+                <p className="text-sm text-slate-500">
+                  No line on your other accounts has the opposite amount within 5 days. If the other account isn't in Business OS yet, file this as a transfer in transit.
+                </p>
+              )}
+              <ul className="mt-1 space-y-1">
+                {transfers.map((t) => (
+                  <li key={t.line.id.toString()} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span>
+                      {t.line.description}{" "}
+                      <span className="text-slate-500">
+                        · {t.bank_account_name} · {t.company_name} · {t.line.posted_on} · {signed(t.line.amount_cents)}
+                        {t.in_transit && " · filed in transit, matching clears it"}
+                      </span>
+                    </span>
+                    {p.actions.matchTransfer && (
+                      <button type="button" className={primary} onClick={() => run(() => p.actions.matchTransfer!(line.id, t.line.id))}>
+                        Match as transfer
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {p.actions.fileInTransit && (
+                <button type="button" className={`${button} mt-1`} onClick={() => run(() => p.actions.fileInTransit!(line.id))}>
+                  File as transfer in transit
+                </button>
+              )}
+            </div>
+          )}
           {p.detail.open.length > 0 && (
             <details>
               <summary className="cursor-pointer text-sm font-medium">Split across {line.amount_cents < 0n ? "bills" : "invoices or credits"}</summary>
