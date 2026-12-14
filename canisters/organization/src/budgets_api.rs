@@ -178,3 +178,129 @@ impl From<b::VersionList> for BudgetVersionsView {
         }
     }
 }
+
+// ---- budget versus actual (#312) ----
+
+use bos_core::budget_actual as ba;
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BudgetAlertSettings {
+    pub over_pct: u32,
+    pub amber_pts: u32,
+    pub red_pts: u32,
+}
+
+impl From<ba::Settings> for BudgetAlertSettings {
+    fn from(s: ba::Settings) -> Self {
+        Self {
+            over_pct: s.over_pct,
+            amber_pts: s.amber_pts,
+            red_pts: s.red_pts,
+        }
+    }
+}
+
+impl From<BudgetAlertSettings> for ba::Settings {
+    fn from(s: BudgetAlertSettings) -> Self {
+        Self {
+            over_pct: s.over_pct,
+            amber_pts: s.amber_pts,
+            red_pts: s.red_pts,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BudgetCategoryView {
+    pub account_id: u64,
+    pub code: String,
+    pub name: String,
+    pub revenue: bool,
+    pub budget_cents: i64,
+    pub actual_cents: i64,
+    pub over: bool,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BudgetUnitView {
+    pub unit_id: u64,
+    pub name: String,
+    pub has_budget: bool,
+    pub budget_profit_cents: i64,
+    pub actual_profit_cents: i64,
+    /// Actual margin minus planned margin, in basis points.
+    pub margin_gap_bp: Option<i64>,
+    pub health: Option<crate::home_api::HealthKey>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BudgetOverView {
+    pub unit_id: u64,
+    pub unit_name: String,
+    pub account_id: u64,
+    pub account_name: String,
+    pub period: u32,
+    pub actual_cents: i64,
+    pub budget_cents: i64,
+    pub text: String,
+    pub note: String,
+    pub note_by: Option<String>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BudgetComparisonView {
+    pub settings: BudgetAlertSettings,
+    pub categories: Vec<BudgetCategoryView>,
+    pub units: Vec<BudgetUnitView>,
+    pub alerts: Vec<BudgetOverView>,
+}
+
+impl From<ba::Comparison> for BudgetComparisonView {
+    fn from(c: ba::Comparison) -> Self {
+        Self {
+            settings: c.settings.into(),
+            categories: c
+                .categories
+                .into_iter()
+                .map(|r| BudgetCategoryView {
+                    account_id: r.account_id as u64,
+                    code: r.code,
+                    name: r.name,
+                    revenue: r.revenue,
+                    budget_cents: r.budget_cents,
+                    actual_cents: r.actual_cents,
+                    over: r.over,
+                })
+                .collect(),
+            units: c
+                .units
+                .into_iter()
+                .map(|u| BudgetUnitView {
+                    unit_id: u.unit_id as u64,
+                    name: u.name,
+                    has_budget: u.has_budget,
+                    budget_profit_cents: u.budget_profit_cents,
+                    actual_profit_cents: u.actual_profit_cents,
+                    margin_gap_bp: u.margin_gap_bp,
+                    health: u.health.map(Into::into),
+                })
+                .collect(),
+            alerts: c
+                .alerts
+                .into_iter()
+                .map(|o| BudgetOverView {
+                    text: o.sentence(),
+                    unit_id: o.unit_id as u64,
+                    unit_name: o.unit_name,
+                    account_id: o.account_id as u64,
+                    account_name: o.account_name,
+                    period: o.period,
+                    actual_cents: o.actual_cents,
+                    budget_cents: o.budget_cents,
+                    note: o.note,
+                    note_by: o.note_by,
+                })
+                .collect(),
+        }
+    }
+}

@@ -95,6 +95,7 @@ pub enum AlertKind {
     UnusualSpend,
     ApprovalWaiting,
     Security,
+    OverBudget,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -708,6 +709,15 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                 });
             }
         }
+    }
+    // Over budget this month (#312), where the caller can see the budget.
+    for o in soft(crate::budget_actual::current_overs(conn, ctx))? {
+        alerts.push(Alert {
+            kind: AlertKind::OverBudget,
+            level: Health::Amber,
+            node_id: Some(o.unit_id),
+            text: o.sentence(),
+        });
     }
     alerts.sort_by_key(|a| std::cmp::Reverse(a.level));
 

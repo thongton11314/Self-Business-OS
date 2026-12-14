@@ -135,4 +135,23 @@ fn a_manager_drafts_and_the_owner_approves() {
     let list: BudgetVersionsView =
         query::<ApiResult<_>>(&pic, id, manager, "budget_versions", (westside, 2027u32)).unwrap();
     assert!(list.can_draft && list.versions.len() == 1);
+
+    // Budget vs actual: no actuals yet, so nothing is over; the owner sets thresholds.
+    let cmp: BudgetComparisonView = query::<ApiResult<_>>(
+        &pic,
+        id,
+        manager,
+        "budget_vs_actual",
+        (company, Some(westside), 202701u32, 202701u32),
+    )
+    .unwrap();
+    assert_eq!(cmp.units.len(), 1);
+    assert!(cmp.units[0].has_budget && cmp.categories.iter().all(|c| !c.over));
+    let s = BudgetAlertSettings {
+        over_pct: 15,
+        amber_pts: 5,
+        red_pts: 10,
+    };
+    assert!(update::<ApiResult<()>>(&pic, id, manager, "set_budget_alert_settings", (s,)).is_err());
+    update::<ApiResult<()>>(&pic, id, owner, "set_budget_alert_settings", (s,)).unwrap();
 }

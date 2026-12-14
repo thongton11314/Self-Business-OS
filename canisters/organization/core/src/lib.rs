@@ -18,6 +18,7 @@ pub mod bank;
 #[cfg(any(test, feature = "bench"))]
 pub mod bench;
 pub mod bills;
+pub mod budget_actual;
 pub mod budgets;
 pub mod cash;
 pub mod catalogs;
