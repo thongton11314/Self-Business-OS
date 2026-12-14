@@ -187,13 +187,10 @@ pub fn call_query<R: serde::de::DeserializeOwned + CandidType>(
     decode_one(&bytes).unwrap_or_else(|e| panic!("decode {method}: {e}"))
 }
 
-/// The app address used for links in tests (accepted by `valid_origin`).
-pub const TEST_APP_ORIGIN: &str = "https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io";
-
 /// Connects email (Resend, outcalls mocked) so links can be read from the
 /// emails the canister sends.
 pub fn connect_test_email(pic: &PocketIc, id: Principal, owner: Principal) {
-    use organization::api::*;
+    use organization::api::{ApiResult, ConnectIntegration, IntegrationCard};
     call_update::<ApiResult<IntegrationCard>>(
         pic,
         id,
@@ -214,15 +211,19 @@ pub fn deliver_emails(pic: &PocketIc) -> Vec<String> {
         CanisterHttpReply, CanisterHttpResponse, MockCanisterHttpResponse,
     };
     let mut bodies = Vec::new();
-    for _ in 0..20 {
+    let mut quiet = 0;
+    for _ in 0..30 {
         pic.tick();
         let reqs = pic.get_canister_http();
         if reqs.is_empty() {
-            if bodies.is_empty() {
-                continue;
+            // Let the replies land before stopping.
+            quiet += 1;
+            if !bodies.is_empty() && quiet >= 5 {
+                break;
             }
-            break;
+            continue;
         }
+        quiet = 0;
         for r in reqs {
             bodies.push(String::from_utf8_lossy(&r.body).into_owned());
             pic.mock_canister_http_response(MockCanisterHttpResponse {
