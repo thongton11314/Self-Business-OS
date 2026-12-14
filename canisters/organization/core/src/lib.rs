@@ -21,6 +21,7 @@ pub mod bills;
 pub mod budget_actual;
 pub mod budgets;
 pub mod cash;
+pub mod cash_forecast;
 pub mod catalogs;
 pub mod chart;
 pub mod claims;

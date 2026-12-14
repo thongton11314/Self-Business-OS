@@ -115,6 +115,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-14 | Entries between companies (Books, Between companies; board 27): one journal in each company, submitted, approved, sent back and reversed together; the approver needs rights in both. New accounts 1095 Transfers in transit, 1400 Due from and 2450 Due to related companies for every company. Migration 62 | #297; [ledger-notes.md](design/ledger-notes.md#intercompany-entries-297) |
 | 2026-12-14 | Budgets by month (board 31): a budget per office or location and fiscal year, by account and month, in versions. Location managers and accountants draft (or fill from last year plus a percentage), the owner approves or sends back with a note from Tasks, and an approved version is locked. Plans screen at /plans, linked from Reports. Migration 63 | #311; [plans-notes.md](design/plans-notes.md) |
 | 2026-12-14 | Budget versus actual (board 32): Plans, Budget vs actual compares actuals with the newest approved budget by category and by place, for a month or year to date, with a margin-vs-plan health dot. An expense category over its monthly budget by the owner's threshold (default 10%) is recorded once a month: Home alert, Monday digest, and one task for the location manager to add a note. Migration 64 | #312; [plans-notes.md](design/plans-notes.md#budget-versus-actual-312-board-32) |
+| 2026-12-14 | 13-week cash forecast (board 33): Plans, Cash forecast shows known money in and out plus the approved budget (spread in last year's daily pattern, less what is known), a range from the last 12 months' budget misses, and the cash floor. Without a budget it is the bills-and-invoices outlook and says so. Home and the Monday digest warn when the low case dips under the floor, naming the week and its bills. No migration | #313; [plans-notes.md](design/plans-notes.md#13-week-cash-forecast-313-board-33) |
 
 ## In progress
 
@@ -122,7 +123,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 |---|---|---|
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
-| Release 2 Plans and oversight: budgets (#311), budget vs actual (#312), cash forecast (#313), what-if (#314), regions and districts (#315), directives (#316), periodic reviews (#317) | #311 to #317 | Mockups (boards 31 to 36) approved 2026-12-14 ([0035](decisions/0035-release-2-plans-oversight-mockups.md)); budgets (#311) and budget vs actual (#312) done, cash forecast next |
+| Release 2 Plans and oversight: budgets (#311), budget vs actual (#312), cash forecast (#313), what-if (#314), regions and districts (#315), directives (#316), periodic reviews (#317) | #311 to #317 | Mockups (boards 31 to 36) approved 2026-12-14 ([0035](decisions/0035-release-2-plans-oversight-mockups.md)); budgets (#311), budget vs actual (#312) and the cash forecast (#313) done, what-if next |
 
 ## Blocked or open
 

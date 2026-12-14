@@ -571,6 +571,24 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                         money(floor)
                     ),
                 });
+            } else if let Some((wk, f)) =
+                soft(crate::cash_forecast::forecast(conn, ctx, Some(*id)).map(Some))?
+                    .filter(|f| f.with_budget)
+                    .and_then(|f| f.under_floor_week.map(|wk| (wk, f)))
+            {
+                let w = &f.weeks[wk];
+                alerts.push(Alert {
+                    kind: AlertKind::LowCash,
+                    level: Health::Amber,
+                    node_id: Some(*id),
+                    text: format!(
+                        "{name}: cash could dip under the {} floor in week {} (week of {}), to {} in the low case",
+                        money(floor),
+                        wk + 1,
+                        w.start,
+                        money(w.low_end_cents.unwrap_or(w.cash_end_cents))
+                    ),
+                });
             } else if let Some(p) = then.map(|t| now + (now - t)).filter(|p| *p < floor) {
                 alerts.push(Alert {
                     kind: AlertKind::LowCash,

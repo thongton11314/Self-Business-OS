@@ -16,6 +16,7 @@ import { useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
 import { RoleKey } from "../bindings/organization/organization";
 import { BudgetVsActual } from "./BudgetVsActual";
+import { CashForecast } from "./CashForecast";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const UNIT_KINDS = [NodeKindKey.HeadOffice, NodeKindKey.HoldingOffice, NodeKindKey.Location];
@@ -380,7 +381,7 @@ function BudgetsTab() {
   );
 }
 
-type Tab = "budgets" | "actual";
+type Tab = "budgets" | "actual" | "forecast";
 
 /** Budget vs actual for a company or one place: the picker and the comparison. */
 function ActualTab() {
@@ -416,12 +417,43 @@ function ActualTab() {
   );
 }
 
+/** The cash forecast for one company or all of them. */
+function ForecastTab() {
+  const { t } = useT();
+  const roles = useRoles();
+  const companies = (useNodes(true).data ?? []).filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
+  const [pick, setPick] = useState<string>("");
+  const company = pick ? BigInt(pick) : companies.length === 1 ? companies[0].id : undefined;
+  return (
+    <div>
+      {companies.length > 1 && (
+        <label className="mb-3 block">
+          {t("bva.scope")}{" "}
+          <select className={input} value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">{t("fc.allCompanies")}</option>
+            {companies.map((c) => (
+              <option key={c.id.toString()} value={c.id.toString()}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <CashForecast company={company} isOwner={roles.includes(RoleKey.Owner)} />
+    </div>
+  );
+}
+
 export function PlansPage() {
   const { t } = useT();
-  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "actual" ? "actual" : "budgets"));
+  const [tab, setTab] = useState<Tab>(() => {
+    const v = new URLSearchParams(window.location.search).get("tab");
+    return v === "actual" || v === "forecast" ? v : "budgets";
+  });
   const tabs: [Tab, MessageKey][] = [
     ["budgets", "plans.tabBudgets"],
     ["actual", "plans.tabActual"],
+    ["forecast", "plans.tabForecast"],
   ];
   return (
     <div>
@@ -436,7 +468,7 @@ export function PlansPage() {
           {t("plans.toReports")}
         </Link>
       </nav>
-      {tab === "budgets" ? <BudgetsTab /> : <ActualTab />}
+      {tab === "budgets" ? <BudgetsTab /> : tab === "actual" ? <ActualTab /> : <ForecastTab />}
     </div>
   );
 }
