@@ -16,7 +16,8 @@ use std::collections::BTreeMap;
 /// What a report covers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
-    /// Every company, added together (no eliminations in Release 1).
+    /// Every company, added together, with intercompany balances and
+    /// intercompany revenue and expense eliminated (#298).
     Organization,
     Company(i64),
     /// An office or location (its company's ledger, filtered by the unit).
@@ -63,6 +64,9 @@ pub struct Line {
     /// empty for computed lines.
     pub accounts: Vec<(i64, i64)>,
     pub amount_cents: i64,
+    /// (company, amount) when several companies are combined, for a column
+    /// per company (#298); empty otherwise.
+    pub by_entity: Vec<(i64, i64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -75,6 +79,13 @@ pub struct Statement {
     /// Named totals: revenue, expenses, net_income; assets, liabilities, equity;
     /// operating, investing, financing, net_change, cash_start, cash_end.
     pub totals: Vec<(String, i64)>,
+    /// Combined statements only (#298): what is taken out per line, matched to
+    /// `lines` by section and code. `totals` are after these.
+    pub eliminations: Vec<Line>,
+    /// Combined balance sheet: Due from minus Due to related companies across
+    /// the companies. Not zero means the companies disagree; the difference
+    /// stays in the totals.
+    pub intercompany_mismatch_cents: i64,
 }
 
 /// Account codes counted as cash (bank, drawers, petty cash, deposits in transit).
@@ -251,9 +262,15 @@ fn merge(
             name: r.name.clone(),
             accounts: Vec::new(),
             amount_cents: 0,
+            by_entity: Vec::new(),
         });
         l.accounts.push((r.entity, r.account_id));
-        l.amount_cents += amount(r);
+        let a = amount(r);
+        l.amount_cents += a;
+        match l.by_entity.iter_mut().find(|(e, _)| *e == r.entity) {
+            Some((_, v)) => *v += a,
+            None => l.by_entity.push((r.entity, a)),
+        }
     }
     by.into_values().filter(|l| l.amount_cents != 0).collect()
 }
@@ -265,6 +282,7 @@ fn computed(section: Section, name: &str, amount: i64) -> Line {
         name: name.into(),
         accounts: Vec::new(),
         amount_cents: amount,
+        by_entity: Vec::new(),
     }
 }
 
@@ -341,12 +359,44 @@ pub(crate) fn build(
     to: u32,
 ) -> CoreResult<Statement> {
     let entities = entities.to_vec();
-    let (lines, totals) = match kind {
+    let (mut lines, mut totals) = match kind {
         Kind::ProfitAndLoss => pnl(conn, &entities, unit, basis, from, to)?,
         Kind::BalanceSheet => balance_sheet(conn, &entities, unit, to)?,
         Kind::CashFlow => cash_flow(conn, &entities, unit, from, to)?,
     };
+    let combined = entities.len() > 1 && unit.is_none();
+    if !combined {
+        for l in &mut lines {
+            l.by_entity.clear();
+        }
+    }
+    let (eliminations, mismatch) = match kind {
+        Kind::ProfitAndLoss if combined => (pnl_eliminations(conn, &entities, from, to)?, 0),
+        Kind::BalanceSheet if combined => balance_eliminations(&lines),
+        _ => (Vec::new(), 0),
+    };
+    for e in &eliminations {
+        let name = match e.section {
+            Section::Revenue => "revenue",
+            Section::Expense => "expenses",
+            Section::Asset => "assets",
+            Section::Liability => "liabilities",
+            _ => continue,
+        };
+        if let Some(t) = totals.iter_mut().find(|(n, _)| n == name) {
+            t.1 += e.amount_cents;
+        }
+    }
+    if kind == Kind::ProfitAndLoss && !eliminations.is_empty() {
+        let get = |n: &str| totals.iter().find(|(k, _)| k == n).map_or(0, |t| t.1);
+        let net = get("revenue") - get("expenses");
+        if let Some(t) = totals.iter_mut().find(|(n, _)| n == "net_income") {
+            t.1 = net;
+        }
+    }
     Ok(Statement {
+        eliminations,
+        intercompany_mismatch_cents: mismatch,
         kind,
         basis: if kind == Kind::ProfitAndLoss {
             basis
@@ -361,6 +411,77 @@ pub(crate) fn build(
 }
 
 type Built = (Vec<Line>, Vec<(String, i64)>);
+
+/// Revenue and expense posted by intercompany entries (#297) over the range,
+/// taken out per account code: what one company charged another is neither
+/// revenue nor cost of the group.
+fn pnl_eliminations(
+    conn: &Connection,
+    entities: &[i64],
+    from: u32,
+    to: u32,
+) -> CoreResult<Vec<Line>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT a.code, a.name, a.account_type, SUM(l.debit_cents - l.credit_cents)
+         FROM journal j JOIN journal_line l ON l.journal_id = j.id
+         JOIN account a ON a.id = l.account_id
+         WHERE j.partner_journal_id IS NOT NULL AND j.status = 'posted'
+           AND j.legal_entity_id = ?1 AND j.period BETWEEN ?2 AND ?3
+           AND a.account_type IN ('revenue', 'expense')
+         GROUP BY a.code, a.account_type",
+    )?;
+    let mut by: BTreeMap<(Section, String), Line> = BTreeMap::new();
+    for &e in entities {
+        let got = stmt.query_map((e, from, to), |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, i64>(3)?,
+            ))
+        })?;
+        for g in got {
+            let (code, name, t, net) = g?;
+            let Some(kind) = AccountType::from_key(&t) else {
+                continue;
+            };
+            let s = section_of(kind);
+            let l = by
+                .entry((s, code.clone()))
+                .or_insert_with(|| computed(s, &name, 0));
+            l.code = code;
+            l.amount_cents -= natural(kind, net);
+        }
+    }
+    Ok(by.into_values().filter(|l| l.amount_cents != 0).collect())
+}
+
+/// Due from and Due to related companies cancel up to the smaller of the two;
+/// any difference is reported, not hidden.
+fn balance_eliminations(lines: &[Line]) -> (Vec<Line>, i64) {
+    let amount = |s: Section, code: &str| {
+        lines
+            .iter()
+            .find(|l| l.section == s && l.code == code)
+            .map_or(0, |l| l.amount_cents)
+    };
+    let due_from = amount(Section::Asset, crate::intercompany::DUE_FROM);
+    let due_to = amount(Section::Liability, crate::intercompany::DUE_TO);
+    let out = if due_from > 0 && due_to > 0 {
+        due_from.min(due_to)
+    } else {
+        0
+    };
+    let mut e = Vec::new();
+    if out != 0 {
+        let mut a = computed(Section::Asset, "Due from related companies", -out);
+        a.code = crate::intercompany::DUE_FROM.into();
+        let mut l = computed(Section::Liability, "Due to related companies", -out);
+        l.code = crate::intercompany::DUE_TO.into();
+        e = vec![a, l];
+    }
+    (e, due_from - due_to)
+}
 
 fn pnl(
     conn: &Connection,
