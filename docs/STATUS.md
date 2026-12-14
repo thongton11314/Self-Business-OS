@@ -4,7 +4,7 @@ Last updated: 2026-12-14. Update this file in the same PR whenever something her
 
 ## Phase
 
-Foundations are done, staging is live and **the Release 1 mockups are approved** (#7, [0019](decisions/0019-release-1-mockups-approved.md)). Release 1 is planned as an ordered backlog ([release-1-plan.md](release-1-plan.md)) and building has started with the must-fix items: SQLite (#65), the domain core (#66), companies and locations with the central guard (#67, #39), the ledger core (#68) and benchmarks (#38) are done; step 1 of the plan has started with sign-in and the app shell (#69).
+Releases 1 and 2 are built, merged and running on staging, with the Vietnamese interface throughout (Release 3, #13). Production isn't created yet: it waits on the owner's steps in the [go-live check](design/go-live-check-2026-12-14.md) (#33, #291). The 2026-12-14 [experience review](design/ux-review-2026-12-14.md) filed fixes for deep links, Ask tools and empty states (#365 to #367) and owner questions on menus and approvals (#364).
 
 ## Done
 
@@ -142,8 +142,8 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
-| Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
-| Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
+| Experience fixes from the 2026-12-14 review: deep links to tabs, alerts and tasks that open where you act (#365), plain empty states and one tab style (#366), Ask tools for approvals, bills, bank inbox, budgets and forecast (#367) | #365 to #367 | Follow 0037; no new mockups needed |
+| Menus, approving from Tasks, Ask side panel, owner profile and additions | #364 | Owner decision; P1 and P2 change approved boards, so mockups first |
 
 ## Blocked or open
 
@@ -161,6 +161,6 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 ## Next
 
-1. Owner creates the offline backup key (#33).
-2. Step 1 of the plan: guided setup (#74), grants and limits (#75). Owner: verify a sending domain in Resend and paste the key on the staging Integrations page, so invitation and alert emails go out.
-3. Build the rest of Release 1 in the order of [release-1-plan.md](release-1-plan.md); staging deploys once per phase ([0041](decisions/0041-staging-deploys-once-per-phase.md)).
+1. Owner: the go-live steps in the [go-live check](design/go-live-check-2026-12-14.md) (backup key #33, questions #291, production canisters, Resend domain).
+2. Build the experience fixes #365 to #367; answer #364 and update the mockups for what is approved.
+3. Staging deploys once per phase ([0041](decisions/0041-staging-deploys-once-per-phase.md)).
