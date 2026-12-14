@@ -46,6 +46,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0040](0040-staging-candid-break-allowance.md) | Staging may take an owner-approved Candid break until a set time (`build/staging-candid-break-until`); first use for budgets, regions and over-budget alerts (#346) | 2026-12-14 | Accepted |
 | [0041](0041-staging-deploys-once-per-phase.md) | Staging deploys once per phase, from the Deploy staging button, not on every merge (#351) | 2026-12-14 | Accepted |
 | [0042](0042-owners-only-by-handover-with-confirmed-email.md) | Owners only by handover; emails confirmed by a one-time link, required on both sides of a handover and for owner alerts (#369) | 2026-12-14 | Accepted |
+| [0043](0043-staff-sign-in-stays-internet-identity.md) | Staff sign in with Internet Identity; invites by text and moving a lost sign-in | 2026-12-14 | Accepted |
 
 ## Adding or changing a decision
 
