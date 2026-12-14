@@ -35,7 +35,7 @@ function show(me: Principal, isOwner: boolean, handover?: HandoverView) {
         me={me.toText()}
         isOwner={isOwner}
         handover={handover}
-        candidates={[{ principal: minh, name: "Minh Do", email: "minh@example.com" }]}
+        candidates={[{ principal: minh, name: "Minh Do", email: "minh@example.com", email_confirmed: true }]}
         now={T0 + 25n * HOUR}
         actions={actions}
       />
@@ -86,4 +86,20 @@ test("a refusal asking for a code shows its words without the prefix", async () 
 test("an ended handover says how it ended", () => {
   show(minh, false, view({ status: HandoverStatus.Done, closed_at_ns: T0 }));
   expect(screen.getByText("The handover is done: Minh Do is the owner.")).toBeTruthy();
+});
+
+test("a candidate without a confirmed email is marked, and the rule is explained", () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OwnerHandoverScreen
+        me={owner.toText()}
+        isOwner
+        candidates={[{ principal: minh, name: "Minh Do", email: "minh@example.com", email_confirmed: false }]}
+        now={T0}
+        actions={{ start: vi.fn(), accept: vi.fn(), cancel: vi.fn() }}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole("option", { name: "Minh Do · minh@example.com · email not confirmed" })).toBeTruthy();
+  expect(screen.getByText(/Nobody can be invited or granted Owner directly/)).toBeTruthy();
 });

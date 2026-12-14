@@ -41,7 +41,9 @@ function show(held: RoleKey[], invites: InviteView[] = []) {
 test("roles you can invite follow the delegation rule", () => {
   expect(assignableRoles([RoleKey.LocationManager])).toEqual([RoleKey.Staff]);
   expect(assignableRoles([RoleKey.Admin])).not.toContain(RoleKey.Admin);
-  expect(assignableRoles([RoleKey.Owner])).toContain(RoleKey.Owner);
+  // Nobody is invited as Owner; a new owner comes only by handover (decision 0042).
+  expect(assignableRoles([RoleKey.Owner])).not.toContain(RoleKey.Owner);
+  expect(assignableRoles([RoleKey.Owner])).toContain(RoleKey.Admin);
   expect(assignableRoles([RoleKey.Staff])).toEqual([]);
   expect(placesFor(RoleKey.LocationManager, NODES).map((n) => n.name)).toEqual(["Location 1"]);
   expect(placesFor(RoleKey.Owner, NODES).map((n) => n.name)).toEqual(["Sample Org"]);

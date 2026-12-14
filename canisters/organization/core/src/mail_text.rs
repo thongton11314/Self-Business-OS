@@ -119,6 +119,13 @@ const TEXT: &[(&str, &str, &str)] = &[
         "Có người đã đổi email công việc trong hồ sơ Business OS của bạn thành {email}. Business OS sẽ không gửi email đến địa chỉ đó cho đến khi bạn mở mục Tôi và bấm Lưu. Nếu bạn không mong đợi thay đổi này, hãy báo cho chủ doanh nghiệp.",
     ),
     ("work_email.nothing", "nothing", "trống"),
+    // Email confirmation (#369).
+    ("confirm.subject", "Confirm your email for Business OS", "Xác nhận email của bạn cho Business OS"),
+    (
+        "confirm.body",
+        "Open this link, signed in to Business OS as yourself, to confirm this is your email:\n{link}\n\nThe link works once and expires in 24 hours. If you didn't ask for it, ignore this email.",
+        "Mở liên kết này khi đang đăng nhập Business OS bằng tài khoản của bạn để xác nhận đây là email của bạn:\n{link}\n\nLiên kết chỉ dùng được một lần và hết hạn sau 24 giờ. Nếu bạn không yêu cầu, hãy bỏ qua email này.",
+    ),
 ];
 
 /// The text for `key` in `lang`, with `{name}` placeholders filled. An unknown

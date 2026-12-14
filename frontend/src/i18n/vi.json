@@ -10858,5 +10858,93 @@
   "views.dropped": {
     "text": "{name}: một địa điểm trong chế độ xem này bạn không xem được, nên đã bị bỏ ra.",
     "source": "0dfee62e"
+  },
+  "emailConfirm.heading": {
+    "text": "Email đã xác nhận",
+    "source": "81166276"
+  },
+  "emailConfirm.why": {
+    "text": "Hãy xác nhận một email bạn dùng. Chủ sở hữu và người nhận chuyển giao quyền sở hữu cần có email này, và cảnh báo cho chủ sở hữu chỉ gửi tới email đã xác nhận.",
+    "source": "c0929218"
+  },
+  "emailConfirm.confirmed": {
+    "text": "Đã xác nhận: {address}. Chỉ bạn có thể đổi, bằng cách xác nhận một địa chỉ khác.",
+    "source": "8cee6de4"
+  },
+  "emailConfirm.sent": {
+    "text": "Chúng tôi đã gửi liên kết tới {address}. Hãy mở trên thiết bị này, khi đã đăng nhập bằng tài khoản của bạn, trong vòng 24 giờ.",
+    "source": "97e5011f"
+  },
+  "emailConfirm.address": {
+    "text": "Địa chỉ email",
+    "source": "ae595053"
+  },
+  "emailConfirm.send": {
+    "text": "Gửi liên kết xác nhận",
+    "source": "afa509a4"
+  },
+  "emailConfirm.sendAgain": {
+    "text": "Gửi liên kết mới",
+    "source": "02ef5686"
+  },
+  "emailConfirm.change": {
+    "text": "Xác nhận email khác",
+    "source": "b6372995"
+  },
+  "emailConfirm.missingTitle": {
+    "text": "Thiếu liên kết xác nhận",
+    "source": "90bc6ac4"
+  },
+  "emailConfirm.missing": {
+    "text": "Hãy mở toàn bộ liên kết trong email xác nhận.",
+    "source": "3eb1a9d3"
+  },
+  "emailConfirm.signInTitle": {
+    "text": "Xác nhận email của bạn",
+    "source": "62aee4d2"
+  },
+  "emailConfirm.signInLead": {
+    "text": "Đăng nhập bằng tài khoản của bạn để xác nhận email.",
+    "source": "ff33bab0"
+  },
+  "emailConfirm.offline": {
+    "text": "Không kết nối được Business OS. Hãy kiểm tra kết nối và mở lại liên kết.",
+    "source": "87a7cea3"
+  },
+  "emailConfirm.failedTitle": {
+    "text": "Không dùng được liên kết này",
+    "source": "21ee9388"
+  },
+  "emailConfirm.working": {
+    "text": "Đang xác nhận email của bạn…",
+    "source": "3defaed2"
+  },
+  "emailConfirm.doneTitle": {
+    "text": "Đã xác nhận email",
+    "source": "a54d430e"
+  },
+  "emailConfirm.done": {
+    "text": "{address} giờ là email đã xác nhận của bạn.",
+    "source": "8defd38f"
+  },
+  "emailConfirm.continue": {
+    "text": "Quay lại Tôi",
+    "source": "45c5bb73"
+  },
+  "owner.confirmEmailFirst": {
+    "text": "Hãy xác nhận email trước khi chuyển giao: cả hai người đều cần có.",
+    "source": "c5f06889"
+  },
+  "owner.confirmEmailLink": {
+    "text": "Xác nhận ở trang Tôi",
+    "source": "bb332f5d"
+  },
+  "owner.notConfirmed": {
+    "text": "chưa xác nhận email",
+    "source": "2768784f"
+  },
+  "owner.needsConfirmed": {
+    "text": "Chủ sở hữu mới phải xác nhận email ở trang Tôi. Không ai được mời hoặc cấp quyền Chủ sở hữu trực tiếp.",
+    "source": "c09c6134"
   }
 }
