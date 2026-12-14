@@ -3,7 +3,7 @@
 // length is enforced by the sign-in's expiry (pre-production review S14). Admins
 // set each role's length (1 to 24 hours) in Admin, Operations (#73); the canister
 // returns the caller's own length (the shortest of their roles) with whoami.
-import { RoleKey } from "../bindings/organization/organization";
+import { RoleKey } from "../bindings/organization/enums";
 
 export const HOUR_MS = 60 * 60 * 1000;
 export const DEFAULT_HOURS = 8;

@@ -1,6 +1,6 @@
 // Role names as people read them, and which roles a person may invite or grant
 // (the same delegation rule the canister enforces; the canister has the last word).
-import { AccessMode, RoleKey } from "../bindings/organization/organization";
+import { AccessMode, RoleKey } from "../bindings/organization/enums";
 import { getLang, translate, type MessageKey } from "../i18n";
 
 /** A role's name in the current language. */

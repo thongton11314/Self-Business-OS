@@ -1,4 +1,5 @@
-import { AccessMode, NodeKindKey, RoleKey, type GrantView, type NodeView } from "../bindings/organization/organization";
+import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/enums";
+import type { GrantView, NodeView } from "../bindings/organization/organization";
 import { pathToRoot } from "./scope";
 import { getLang, translate, type MessageKey } from "../i18n";
 

@@ -14,7 +14,7 @@ import { ShellView } from "./ShellView";
 import { CodePrompt } from "../security/CodePrompt";
 import { useQuery } from "@tanstack/react-query";
 import { ok } from "../api/organization";
-import { LanguageKey } from "../bindings/organization/organization";
+import { LanguageKey } from "../bindings/organization/enums";
 import { setLanguage, getLang, useT } from "../i18n";
 
 const RolesContext = createContext<readonly RoleKey[]>([]);

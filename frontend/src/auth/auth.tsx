@@ -60,10 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       const identity = await client.getIdentity();
+      const api = await organizationApi(identity);
       setAuth({
         state: "signed-in",
         principal: identity.getPrincipal().toText(),
-        api: organizationApi(identity),
+        api,
         files: (id: string) => filesApi(id, identity),
       });
     },
