@@ -422,3 +422,50 @@ fn a_controller_exports_for_the_nightly_backup() {
     assert!(!b.runs[0].open);
     assert_eq!(b.runs[0].id, started.run.id);
 }
+
+#[test]
+fn automatic_top_up_is_off_owner_only_and_needs_a_code_to_change() {
+    use organization::topup_api::*;
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let v = query::<ApiResult<TopUpView>>(&pic, id, owner, "cycle_topup", ()).unwrap();
+    assert!(!v.settings.enabled);
+    assert_eq!(v.account, id);
+    assert!(v.history.is_empty());
+    // No authenticator yet: turning it on is refused and says how to fix it.
+    let e = update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "save_cycle_topup",
+        (TopUpSettings {
+            enabled: true,
+            threshold_days: 60,
+            amount_e8s: 50_000_000,
+            monthly_limit_e8s: 100_000_000,
+        },),
+    )
+    .unwrap_err();
+    assert!(format!("{e:?}").contains("code-setup-required"), "{e:?}");
+    // Someone else can't even read it.
+    assert!(query::<ApiResult<TopUpView>>(&pic, id, user("stranger"), "cycle_topup", ()).is_err());
+    // An hour of timers with top-up off makes no calls and records nothing.
+    pic.advance_time(std::time::Duration::from_secs(3_601));
+    pic.tick();
+    let v = query::<ApiResult<TopUpView>>(&pic, id, owner, "cycle_topup", ()).unwrap();
+    assert!(v.history.is_empty());
+}
