@@ -220,6 +220,11 @@ export function Places({ places }: { places: readonly PlaceHealthView[] }) {
         <h2 className="font-semibold">{t("home.locations")}</h2>
         <span className="text-xs text-slate-500">{troubled === 0 ? t("home.allOnTrack", { count: places.length }) : tn("home.someTroubled", troubled, { ok: places.length - troubled })}</span>
       </div>
+      {places.length > 1 && (
+        <Link to="/oversight" className="text-sm underline">
+          {t("home.compare")}
+        </Link>
+      )}
       <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
         {places.map((p) => (
           <li key={String(p.unit_id)} className="py-2 text-sm" aria-label={t("home.placeLabel", { name: p.name, health: t(HEALTH_WORD[p.health]) })}>

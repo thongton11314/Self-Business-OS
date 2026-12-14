@@ -50,8 +50,12 @@ export function assignableAt(grants: readonly GrantView[], nodes: readonly NodeV
   return assignableRoles(roles);
 }
 
-/** The owner role is given for the whole organization, a location manager at a location (canister rule). */
+/**
+ * The owner role is given for the whole organization, a location manager at a
+ * location, and a region or district takes oversee roles only (canister rules).
+ */
 export function fitsPlace(role: RoleKey, kind: NodeKindKey | undefined): boolean {
+  if (kind === NodeKindKey.Region || kind === NodeKindKey.District) return role !== RoleKey.Owner && modesFor(role).every((m) => m === AccessMode.Oversee);
   if (role === RoleKey.Owner) return kind === NodeKindKey.Organization;
   if (role === RoleKey.LocationManager) return kind === NodeKindKey.Location;
   return true;
