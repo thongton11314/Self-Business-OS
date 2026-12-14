@@ -105,11 +105,13 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-13 | Payroll register import: the owner imports the provider's register (CSV or Excel, columns guessed and changeable). It is checked against the approved period: people by employee ID, the period dates, and that each row adds up. Hours, tips and missing people are listed. Posting creates one journal per company with wages, employer taxes, withholdings and the cash part per location. A corrected register reverses and reposts. Migration 56 | #261; [payroll-notes.md](design/payroll-notes.md#register-import-261) |
 | 2026-12-13 | Pay stubs: everyone sees their stubs from posted payrolls under "My pay" on their profile, with gross, taxes, deductions, net and the deposit and cash parts, and can print or save one as a PDF. The owner and HR managers open anyone's from the team directory, and each such view is logged. No migration | #262; [payroll-notes.md](design/payroll-notes.md#pay-stubs-262) |
 | 2026-12-14 | Payroll time off: the owner or HR adds vacation, sick or holiday hours per person to an open pay period. The dashboard lists them, they lock on approval, and both export layouts carry them. Migration 57 | #275; [payroll-notes.md](design/payroll-notes.md#time-off-275) |
+| 2026-12-14 | Vietnamese interface, base: a typed message catalog (`frontend/src/i18n/en.json` as the source, `vi.json` with the hash of the English each string came from, so changed English shows in English until translated again), the Tiếng Việt switch on sign-in and on Me (the profile language wins once signed in), `<html lang>`, dates in Vietnamese order and money in US dollars. The menus, sign-in, Me, theme switch and app frame are in Vietnamese; a test fails on keys missing from or unused in the catalog. The Vietnamese catalog loads only when picked. Glossary in `docs/i18n/glossary.md` | #270; [glossary](i18n/glossary.md) |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
+| Release 3, Vietnamese interface (epic #13): screens moved to the catalog (#271, #272), emails in each person's language (#274), the translation Action (#273, waits on the owner's key answer in #269 Q1) | #271 to #274 | Base catalog and switch in (#270). Until the Action exists, Vietnamese strings are added by hand in each PR |
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
 

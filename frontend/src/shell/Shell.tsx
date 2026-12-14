@@ -11,6 +11,10 @@ import { NoAccessPage } from "../pages/NoAccessPage";
 import { Centered } from "../pages/SignInPage";
 import { useMe, useNodes } from "./data";
 import { ShellView } from "./ShellView";
+import { useQuery } from "@tanstack/react-query";
+import { ok } from "../api/organization";
+import { LanguageKey } from "../bindings/organization/organization";
+import { setLanguage, getLang, useT } from "../i18n";
 
 const RolesContext = createContext<readonly RoleKey[]>([]);
 export const useRoles = () => useContext(RolesContext);
@@ -22,7 +26,8 @@ export const ScopeProvider = ScopeContext.Provider;
 const SCOPE_KEY = "bos.scope";
 
 export function Shell() {
-  const { signOut, principal } = useAuth();
+  const { signOut, principal, api } = useAuth();
+  const { t } = useT();
   const navigate = useNavigate();
   const me = useMe();
   const grants = me.data?.grants ?? [];
@@ -48,14 +53,23 @@ export function Shell() {
       writeSession({ ...rec, privileged, principal, allowedHours: allowed });
     }
     const wait = sessionEndsAt(rec, allRoles, allowed) - Date.now();
-    const end = () => signOut(`Your session ended after ${Math.min(rec.hours, allowed)} hour(s), as set for your role. Sign in again to continue.`);
+    const end = () => signOut(t("shell.sessionEnded", { hours: Math.min(rec.hours, allowed) }));
     if (wait <= 0) {
       end();
       return;
     }
-    const t = setTimeout(end, Math.min(wait, 2 ** 31 - 1));
-    return () => clearTimeout(t);
-  }, [allRoles, allowed, signOut, principal]);
+    const timer = setTimeout(end, Math.min(wait, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [allRoles, allowed, signOut, principal, t]);
+
+  // The person's saved language wins once signed in (#270).
+  const profile = useQuery({ queryKey: ["my_profile", principal], enabled: !!api, queryFn: async () => ok(await api!.my_profile()) });
+  const saved = profile.data?.prefs.language;
+  useEffect(() => {
+    if (saved === undefined) return;
+    const want = saved === LanguageKey.Vietnamese ? "vi" : "en";
+    if (getLang() !== want) setLanguage(want);
+  }, [saved]);
 
   // ⌘K or Ctrl+K opens Ask.
   useEffect(() => {
@@ -69,12 +83,12 @@ export function Shell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate]);
 
-  if (me.isPending) return <Centered>Loading…</Centered>;
-  if (me.isError) return <Centered>Couldn't load your access. {me.error.message}</Centered>;
+  if (me.isPending) return <Centered>{t("shell.loading")}</Centered>;
+  if (me.isError) return <Centered>{t("shell.accessError", { error: me.error.message })}</Centered>;
   if (grants.length === 0) return <OnboardingGate fallback={<NoAccessPage />} />;
   // Roles depend on the scope, so wait for the places before choosing menus or a landing page.
-  if (nodes.isPending) return <Centered>Loading…</Centered>;
-  if (nodes.isError) return <Centered>Couldn't load your places. {nodes.error.message}</Centered>;
+  if (nodes.isPending) return <Centered>{t("shell.loading")}</Centered>;
+  if (nodes.isError) return <Centered>{t("shell.placesError", { error: nodes.error.message })}</Centered>;
 
   return (
     <RolesProvider value={roles}>
@@ -91,7 +105,7 @@ export function Shell() {
         >
           {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
           {/* Screens load on first visit (#44); the menus stay while one loads. */}
-          <Suspense fallback={<p className="p-4 text-sm text-slate-500">Loading…</p>}>
+          <Suspense fallback={<p className="p-4 text-sm text-slate-500">{t("shell.loading")}</p>}>
             <Outlet />
           </Suspense>
         </ShellView>
@@ -102,10 +116,11 @@ export function Shell() {
 
 /** Shown on every screen while the owner has frozen changes (#73). */
 export function FrozenBanner({ reason }: { reason?: string }) {
+  const { t } = useT();
   return (
     <p role="status" className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-      The app is read-only for now: the owner froze changes. You can still view everything.
-      {reason ? ` Reason: ${reason}` : ""}
+      {t("shell.frozen")}
+      {reason ? ` ${t("shell.frozenReason", { reason })}` : ""}
     </p>
   );
 }
