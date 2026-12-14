@@ -5802,5 +5802,141 @@
   "dir.formNote": {
     "text": "Bạn có thể gửi cho bất kỳ ai ở một địa điểm dưới quyền bạn. Yêu cầu sửa đề nghị người sở hữu bản ghi sửa nó bằng quyền họ đang có; bạn vẫn không thể thay đổi bản ghi đó.",
     "source": "64d3d9e1"
+  },
+  "ov.tabReviews": {
+    "text": "Rà soát",
+    "source": "b9071576"
+  },
+  "rev.title": {
+    "text": "Rà soát định kỳ",
+    "source": "ebdc5be1"
+  },
+  "rev.heading": {
+    "text": "Rà soát địa điểm · {place} · {period}",
+    "source": "59d6b2dc"
+  },
+  "rev.signedOn": {
+    "text": "Đã ký duyệt ngày {date}",
+    "source": "30b4df64"
+  },
+  "rev.dueOn": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "rev.system": {
+    "text": "Kiểm tra tự động: {detail}",
+    "source": "08a78fb1"
+  },
+  "rev.reviewer": {
+    "text": "Người rà soát: đánh dấu khi xong, kèm ghi chú nếu cần.",
+    "source": "d3f59cb1"
+  },
+  "rev.notes": {
+    "text": "Ghi chú của người rà soát",
+    "source": "6ffb0bfb"
+  },
+  "rev.signOff": {
+    "text": "Ký duyệt bản rà soát",
+    "source": "f5bf816a"
+  },
+  "rev.correction": {
+    "text": "Gửi yêu cầu sửa",
+    "source": "a0e3c8b5"
+  },
+  "rev.left": {
+    "text": "Còn {count} mục cho người rà soát",
+    "source": "7aa79d58"
+  },
+  "rev.notStarted": {
+    "text": "Chưa bắt đầu",
+    "source": "d27b474f"
+  },
+  "rev.progress": {
+    "text": "Xong {done} trên {total}",
+    "source": "026b9b72"
+  },
+  "rev.none": {
+    "text": "Kỳ này chưa có bản rà soát nào. Chúng được mở vào đầu mỗi kỳ.",
+    "source": "22433891"
+  },
+  "rev.thisPeriod": {
+    "text": "Các bản rà soát kỳ này",
+    "source": "cbb3da91"
+  },
+  "rev.how": {
+    "text": "Chủ sở hữu đặt danh sách kiểm tra và tần suất. Các mục kiểm tra tự động tự đánh dấu; các mục còn lại cần người rà soát, là người giám sát địa điểm. Ký duyệt sẽ khóa bản rà soát. Bản nào chưa ký duyệt 3 ngày sau hạn sẽ chuyển cho người giám sát gần nhất, 7 ngày thì chuyển cho chủ sở hữu.",
+    "source": "f2b63749"
+  },
+  "rev.editChecklist": {
+    "text": "Sửa danh sách kiểm tra",
+    "source": "6c3b6eae"
+  },
+  "rev.checklist": {
+    "text": "Danh sách kiểm tra rà soát",
+    "source": "7d286151"
+  },
+  "rev.howOften": {
+    "text": "Tần suất",
+    "source": "4366b0d9"
+  },
+  "rev.monthly": {
+    "text": "Hằng tháng",
+    "source": "1640a356"
+  },
+  "rev.quarterly": {
+    "text": "Hằng quý",
+    "source": "da88cf18"
+  },
+  "rev.reviewerItem": {
+    "text": "Người rà soát",
+    "source": "5a039c3a"
+  },
+  "rev.systemItem": {
+    "text": "Kiểm tra tự động",
+    "source": "ff236bbc"
+  },
+  "rev.itemLabel": {
+    "text": "Mục {n}",
+    "source": "84a969a6"
+  },
+  "rev.removeItem": {
+    "text": "Xóa",
+    "source": "21a5901d"
+  },
+  "rev.newItem": {
+    "text": "Một mục mới cho người rà soát",
+    "source": "e400e15c"
+  },
+  "rev.addItem": {
+    "text": "Thêm",
+    "source": "9dc3aa14"
+  },
+  "rev.addSystem": {
+    "text": "Thêm {name}",
+    "source": "67d63ca1"
+  },
+  "rev.saveChecklist": {
+    "text": "Lưu danh sách kiểm tra",
+    "source": "cd025103"
+  },
+  "rev.checklistNote": {
+    "text": "Các bản rà soát đang mở giữ danh sách kiểm tra lúc bắt đầu; thay đổi áp dụng từ bản rà soát tiếp theo.",
+    "source": "1e1b0c27"
+  },
+  "rev.kindDrawers": {
+    "text": "Két tiền cân đối mỗi ngày",
+    "source": "42617935"
+  },
+  "rev.kindReceipts": {
+    "text": "Mọi khoản chi đều có biên lai",
+    "source": "6ce83047"
+  },
+  "rev.kindBank": {
+    "text": "Đã đối chiếu ngân hàng tháng trước",
+    "source": "2177d2dc"
+  },
+  "rev.kindTimesheets": {
+    "text": "Bảng chấm công đã được duyệt",
+    "source": "a28aac63"
   }
 }
