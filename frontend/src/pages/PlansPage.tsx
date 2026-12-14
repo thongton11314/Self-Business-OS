@@ -3,6 +3,7 @@
 // finance drafts and sends it to the owner, who approves it or sends it back
 // with a note. An approved version is locked; a change starts the next version.
 // The canister decides who may read, draft and approve.
+import { useTabParam } from "../nav/tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -447,10 +448,7 @@ function ForecastTab() {
 
 export function PlansPage() {
   const { t } = useT();
-  const [tab, setTab] = useState<Tab>(() => {
-    const v = new URLSearchParams(window.location.search).get("tab");
-    return v === "actual" || v === "forecast" || v === "whatif" ? v : "budgets";
-  });
+  const [tab, setTab] = useTabParam<Tab>(["budgets", "actual", "forecast", "whatif"], "budgets");
   const tabs: [Tab, MessageKey][] = [
     ["budgets", "plans.tabBudgets"],
     ["actual", "plans.tabActual"],

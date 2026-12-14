@@ -78,10 +78,13 @@ pub struct TaskView {
     pub since_ns: u64,
     pub due_date: Option<String>,
     pub late: bool,
+    /// Where it is acted on: an app path with the tab, such as `/bills?tab=bills&bill=4`.
+    pub path: Option<String>,
 }
 
 impl From<t::Task> for TaskView {
     fn from(v: t::Task) -> Self {
+        let path = v.path();
         Self {
             key: v.key,
             kind: v.kind.into(),
@@ -92,6 +95,7 @@ impl From<t::Task> for TaskView {
             since_ns: v.since_ns,
             due_date: v.due_date,
             late: v.late,
+            path,
         }
     }
 }

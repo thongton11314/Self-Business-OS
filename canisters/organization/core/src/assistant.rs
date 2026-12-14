@@ -972,7 +972,7 @@ fn home_summary(conn: &Connection, ctx: &Ctx, red: &mut Redactor) -> CoreResult<
             "kind": format!("{:?}", w.kind), "count": w.count,
         })).collect::<Vec<_>>(),
         "alerts": h.alerts.iter().map(|a| json!({
-            "level": format!("{:?}", a.level), "text": red.text(&a.text),
+            "level": format!("{:?}", a.level), "text": red.text(&a.text), "open": a.path,
         })).collect::<Vec<_>>(),
         "places": h.places.iter().map(|p| json!({
             "id": p.unit_id, "name": p.name, "health": format!("{:?}", p.health),

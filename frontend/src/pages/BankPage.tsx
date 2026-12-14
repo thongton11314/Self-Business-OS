@@ -2,6 +2,7 @@
 // bank and card accounts, file import with a saved column mapping per bank, and
 // the bank inbox where every line lands once. Accountants operate; controllers,
 // the owner and the CPA read. The canister decides who may do what.
+import { useTabParam } from "../nav/tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ok } from "../api/organization";
@@ -261,17 +262,21 @@ export function BankScreen(p: {
   checks?: ReactNode;
 }) {
   const { t } = useT();
-  const [tab, setTab] = useState<"inbox" | "import" | "feeds" | "rules" | "reconcile" | "checks" | "accounts">(p.accounts.length === 0 ? "accounts" : "inbox");
+  type BankTab = "inbox" | "import" | "feeds" | "rules" | "reconcile" | "checks" | "accounts";
   const waiting = p.accounts.reduce((n, a) => n + Number(a.new_lines), 0);
-  const tabs: [typeof tab, string][] = [
+  const tabs: [BankTab, string][] = [
     ["inbox", waiting ? t("bank.tab.inboxCount", { n: waiting }) : t("bank.tab.inbox")],
     ["import", t("bank.tab.import")],
-    ...(p.feeds ? ([["feeds", t("bank.bankFeeds")]] as [typeof tab, string][]) : []),
-    ...(p.rules && p.matchActions ? ([["rules", t("bank.tab.rules")]] as [typeof tab, string][]) : []),
-    ...(p.reconcile && p.accounts.length > 0 ? ([["reconcile", t("bank.reconcile")]] as [typeof tab, string][]) : []),
-    ...(p.checks && p.accounts.length > 0 ? ([["checks", t("bank.tab.checks")]] as [typeof tab, string][]) : []),
+    ...(p.feeds ? ([["feeds", t("bank.bankFeeds")]] as [BankTab, string][]) : []),
+    ...(p.rules && p.matchActions ? ([["rules", t("bank.tab.rules")]] as [BankTab, string][]) : []),
+    ...(p.reconcile && p.accounts.length > 0 ? ([["reconcile", t("bank.reconcile")]] as [BankTab, string][]) : []),
+    ...(p.checks && p.accounts.length > 0 ? ([["checks", t("bank.tab.checks")]] as [BankTab, string][]) : []),
     ["accounts", t("bank.tab.accounts")],
   ];
+  const [tab, setTab] = useTabParam<BankTab>(
+    tabs.map(([id]) => id),
+    p.accounts.length === 0 ? "accounts" : "inbox",
+  );
   return (
     <div className="mt-4">
       <div role="tablist" className="flex gap-2 border-b border-slate-200 dark:border-slate-800">

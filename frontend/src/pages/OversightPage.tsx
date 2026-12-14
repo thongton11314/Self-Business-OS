@@ -3,6 +3,7 @@
 // hold no money. Compare shows this month for each location in a group side by
 // side, with a total. Oversee access on a group reads and reviews its locations
 // but never posts, pays or approves pay. The canister decides who sees what.
+import { useTabParam } from "../nav/tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -291,10 +292,7 @@ type Tab = "compare" | "directives" | "reviews";
 export function OversightPage() {
   const { t } = useT();
   const roles = useRoles();
-  const [tab, setTab] = useState<Tab>(() => {
-    const v = new URLSearchParams(window.location.search).get("tab");
-    return v === "directives" || v === "reviews" ? v : "compare";
-  });
+  const [tab, setTab] = useTabParam<Tab>(["compare", "directives", "reviews"], "compare");
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">

@@ -109,6 +109,8 @@ pub struct AlertView {
     pub node_id: Option<u64>,
     /// A plain sentence.
     pub text: String,
+    /// Where it is acted on: an app path with the tab, such as `/bills?tab=invoices`.
+    pub path: String,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -232,6 +234,7 @@ impl From<h::Home> for HomeView {
                     level: a.level.into(),
                     node_id: a.node_id.map(|x| x as u64),
                     text: a.text,
+                    path: a.path,
                 })
                 .collect(),
             places: v

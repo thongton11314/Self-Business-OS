@@ -2,8 +2,8 @@
 // reminders and mentions, with due dates (design doc module 13, mockup board 2).
 // Approvals come from the approval queues under the caller's current grants, so
 // one decided by another approver leaves every inbox on the next load.
+import { AppLink } from "../nav/AppLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
 import { useOptimisticSave } from "../api/optimistic";
@@ -13,12 +13,12 @@ import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 
-const KIND: Record<TaskKindKey, { label: MessageKey; to?: string }> = {
-  [TaskKindKey.Claim]: { label: "tasks.kind.claim", to: "/expenses" },
-  [TaskKindKey.Timesheet]: { label: "tasks.kind.timesheet", to: "/time" },
-  [TaskKindKey.Bill]: { label: "tasks.kind.bill", to: "/bills" },
-  [TaskKindKey.InvoiceCredit]: { label: "tasks.kind.invoiceCredit", to: "/bills" },
-  [TaskKindKey.Budget]: { label: "tasks.kind.budget", to: "/plans" },
+const KIND: Record<TaskKindKey, { label: MessageKey }> = {
+  [TaskKindKey.Claim]: { label: "tasks.kind.claim" },
+  [TaskKindKey.Timesheet]: { label: "tasks.kind.timesheet" },
+  [TaskKindKey.Bill]: { label: "tasks.kind.bill" },
+  [TaskKindKey.InvoiceCredit]: { label: "tasks.kind.invoiceCredit" },
+  [TaskKindKey.Budget]: { label: "tasks.kind.budget" },
   [TaskKindKey.Reminder]: { label: "tasks.kind.reminder" },
   [TaskKindKey.Mention]: { label: "tasks.kind.mention" },
 };
@@ -68,18 +68,11 @@ export function TaskList({ api, tasks }: { api: Pick<Api, "finish_task">; tasks:
             <li key={task.key} aria-label={task.title} className="flex items-start justify-between gap-3 py-3">
               <div>
                 <p className="text-xs uppercase tracking-wide text-slate-500">{t(k.label)}</p>
-                {k.to ? (
-                  <Link to={k.to} className="font-medium underline-offset-2 hover:underline">
+                {task.path ? (
+                  // The canister names where each task is acted on (#365).
+                  <AppLink path={task.path} className="font-medium underline-offset-2 hover:underline">
                     {task.title}
-                  </Link>
-                ) : task.record?.startsWith("handover:") ? (
-                  <Link to="/admin/owner" className="font-medium underline-offset-2 hover:underline">
-                    {task.title}
-                  </Link>
-                ) : task.record?.startsWith("directive:") ? (
-                  <a href="/oversight?tab=directives" className="font-medium underline-offset-2 hover:underline">
-                    {task.title}
-                  </a>
+                  </AppLink>
                 ) : (
                   <p className="font-medium">{task.title}</p>
                 )}
