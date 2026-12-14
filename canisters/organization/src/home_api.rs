@@ -27,6 +27,10 @@ pub fn arm() {
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::home::refresh_metrics(tx, crate::now_ns()))
         });
+        // The quarterly access review reminder (#289), once per due date.
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::access_review::remind(tx, crate::now_ns()))
+        });
         // Loyalty figures once a day, one scope at a time while this message has
         // room (a step stays well under the 40B limit; the rest waits an hour).
         let _ = crate::db::with_conn(|c| {

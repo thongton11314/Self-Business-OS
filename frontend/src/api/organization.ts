@@ -51,6 +51,8 @@ export type Api = Pick<
   | "redeem_owner_invite"
   | "list_grants"
   | "list_roles"
+  | "access_review"
+  | "finish_access_review"
   | "set_role_permission"
   | "cancel_role_change"
   | "reset_role"

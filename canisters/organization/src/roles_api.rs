@@ -163,3 +163,79 @@ pub struct CreateCustomRoleRequest {
     pub name: String,
     pub base: RoleKey,
 }
+
+/// One grant in force, as the owner reviews it (#289).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct AccessReviewGrantView {
+    pub grant_id: u64,
+    pub principal: String,
+    pub person_name: Option<String>,
+    pub role: RoleKey,
+    pub role_name: String,
+    pub node_id: u64,
+    pub node_name: String,
+    pub mode: crate::api::AccessMode,
+    pub valid_from_ns: u64,
+    pub valid_to_ns: Option<u64>,
+    pub granted_by: String,
+    /// The last audited action by this principal.
+    pub last_active_ns: Option<u64>,
+    /// False for the owner's own grants.
+    pub removable: bool,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct AccessReviewRecordView {
+    pub completed_at_ns: u64,
+    pub completed_by: String,
+    pub kept: u32,
+    pub removed: u32,
+}
+
+impl From<bos_core::access_review::Review> for AccessReviewRecordView {
+    fn from(r: bos_core::access_review::Review) -> Self {
+        Self {
+            completed_at_ns: r.completed_at_ns,
+            completed_by: r.completed_by,
+            kept: r.kept,
+            removed: r.removed,
+        }
+    }
+}
+
+/// The quarterly access review (#289): every grant in force, when the next
+/// review is due, and the last reviews.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct AccessReviewView {
+    pub due_ns: u64,
+    pub grants: Vec<AccessReviewGrantView>,
+    pub history: Vec<AccessReviewRecordView>,
+}
+
+impl From<bos_core::access_review::Page> for AccessReviewView {
+    fn from(p: bos_core::access_review::Page) -> Self {
+        Self {
+            due_ns: p.due_ns,
+            grants: p
+                .grants
+                .into_iter()
+                .map(|g| AccessReviewGrantView {
+                    grant_id: g.grant_id as u64,
+                    principal: g.principal,
+                    person_name: g.person_name,
+                    role: g.role.into(),
+                    role_name: g.role_name,
+                    node_id: g.node_id as u64,
+                    node_name: g.node_name,
+                    mode: g.mode.into(),
+                    valid_from_ns: g.valid_from_ns,
+                    valid_to_ns: g.valid_to_ns,
+                    granted_by: g.granted_by,
+                    last_active_ns: g.last_active_ns,
+                    removable: g.removable,
+                })
+                .collect(),
+            history: p.history.into_iter().map(Into::into).collect(),
+        }
+    }
+}

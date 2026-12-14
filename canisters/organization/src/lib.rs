@@ -473,6 +473,23 @@ fn delete_custom_role(role_id: u64) -> ApiResult<()> {
     })
 }
 
+/// The quarterly access review (#289): every grant in force. The owner only.
+#[ic_cdk::query]
+fn access_review() -> ApiResult<roles_api::AccessReviewView> {
+    guard::query("access_review", |c, ctx| {
+        bos_core::access_review::page(c, ctx).map(Into::into)
+    })
+}
+
+/// Finishes the access review: ends the listed grants and keeps the rest.
+#[ic_cdk::update]
+fn finish_access_review(remove: Vec<u64>) -> ApiResult<roles_api::AccessReviewRecordView> {
+    let ids = remove.into_iter().map(id).collect::<Result<Vec<_>, _>>()?;
+    guard::update("finish_access_review", None, |c, ctx| {
+        bos_core::access_review::finish(c, ctx, &ids).map(Into::into)
+    })
+}
+
 /// Grants in force at a place and everything under it.
 #[ic_cdk::query]
 fn list_grants(node_id: u64) -> ApiResult<Vec<GrantView>> {

@@ -21,6 +21,7 @@ import {
   IntegrationsPage,
   InvitationsPage,
   RolesPage,
+  AccessReviewPage,
   JoinPage,
   InsightsPage,
   MePage,
@@ -100,6 +101,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
 const integrationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/integrations", component: IntegrationsPage });
 const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/invitations", component: InvitationsPage });
 const rolesRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/roles", component: RolesPage });
+const accessReviewRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/access-review", component: AccessReviewPage });
 const businessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/business", component: BusinessSetupPage });
 const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/people", component: PeoplePage });
 const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: PayrollPage });
@@ -121,6 +123,7 @@ const routeTree = rootRoute.addChildren([
     integrationsRoute,
     invitationsRoute,
     rolesRoute,
+    accessReviewRoute,
     businessRoute,
     peopleRoute,
     payrollRoute,

@@ -675,6 +675,15 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                 [since],
                 |r| r.get(0),
             )?;
+            // The quarterly access review (#289), for the owner.
+            if crate::access_review::is_due(conn, ctx.now_ns)? && crate::ops::is_owner(conn, ctx)? {
+                alerts.push(Alert {
+                    kind: AlertKind::Security,
+                    level: Health::Amber,
+                    node_id: None,
+                    text: "Access review due: check who can do what in Admin, Access review".into(),
+                });
+            }
             if n > 0 {
                 alerts.push(Alert {
                     kind: AlertKind::Security,
