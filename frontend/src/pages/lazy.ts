@@ -37,3 +37,5 @@ export const TimePage = lazy(() => import("./TimePage").then((m) => ({ default: 
 export const ExpensesPage = lazy(() => import("./ExpensesPage").then((m) => ({ default: m.ExpensesPage })));
 export const AskPage = lazy(() => import("../assistant/Ask").then((m) => ({ default: m.AskPage })));
 export const WelcomePage = lazy(() => import("./WelcomePage").then((m) => ({ default: m.WelcomePage })));
+// New hires without access yet see their onboarding (#44: kept off the first load).
+export const OnboardingGate = lazy(() => import("../people/Hiring").then((m) => ({ default: m.OnboardingGate })));
