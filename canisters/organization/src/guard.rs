@@ -322,6 +322,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("create_invite", Access::Guarded),
     ("approve_invite", Access::Guarded),
     ("revoke_invite", Access::Guarded),
+    ("check_bulk_invites", Access::Guarded),
+    ("send_bulk_invites", Access::Guarded),
     ("list_invites", Access::Guarded),
     ("redeem_invite", Access::Invite),
     ("list_bank_accounts", Access::Guarded),
