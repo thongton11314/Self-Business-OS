@@ -1710,5 +1710,157 @@
   "digest.save": {
     "text": "Lưu lịch gửi",
     "source": "d728c705"
+  },
+  "invite.status.awaiting": {
+    "text": "Đang chờ duyệt",
+    "source": "92a54e06"
+  },
+  "invite.status.open": {
+    "text": "Chưa dùng",
+    "source": "aa08cc75"
+  },
+  "invite.status.redeemed": {
+    "text": "Đã tham gia",
+    "source": "f8f2b670"
+  },
+  "invite.status.revoked": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "invite.status.expired": {
+    "text": "Đã hết hạn",
+    "source": "bca9f3d2"
+  },
+  "invite.qr": {
+    "text": "Mã QR",
+    "source": "ba6c61c3"
+  },
+  "invite.somePlace": {
+    "text": "một địa điểm",
+    "source": "251d479f"
+  },
+  "invite.line": {
+    "text": "{who} · {role} tại {place} · {status}",
+    "source": "ae95c957"
+  },
+  "invite.emailFailed": {
+    "text": " · không gửi được email",
+    "source": "60a51911"
+  },
+  "invite.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "invite.title": {
+    "text": "Lời mời",
+    "source": "6c0a8e37"
+  },
+  "invite.cannot": {
+    "text": "Vai trò của bạn không thể mời người khác.",
+    "source": "008f2b8b"
+  },
+  "invite.help": {
+    "text": "Mời một người với vai trò và địa điểm. Họ mở liên kết hoặc quét mã QR, đăng nhập là vào được. Mỗi liên kết dùng một lần, trong 7 ngày.",
+    "source": "4b48a165"
+  },
+  "invite.list": {
+    "text": "Các lời mời",
+    "source": "4f9d0a79"
+  },
+  "invite.at": {
+    "text": "Tại",
+    "source": "56d563a8"
+  },
+  "invite.none": {
+    "text": "Chưa có lời mời nào ở đây.",
+    "source": "9313e456"
+  },
+  "invite.role": {
+    "text": "Vai trò",
+    "source": "902b7e39"
+  },
+  "invite.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "invite.email": {
+    "text": "Email (không bắt buộc; để trống để hiện mã QR)",
+    "source": "8f2ee32a"
+  },
+  "invite.ends": {
+    "text": "Quyền truy cập kết thúc",
+    "source": "66beeb5f"
+  },
+  "invite.cpaRequired": {
+    "text": " (bắt buộc với kế toán viên công chứng)",
+    "source": "7c8c8f11"
+  },
+  "invite.optional": {
+    "text": " (không bắt buộc)",
+    "source": "3f7db380"
+  },
+  "invite.askApproval": {
+    "text": "Nhờ người khác duyệt trước khi gửi",
+    "source": "3a139427"
+  },
+  "invite.delayed": {
+    "text": "Chủ sở hữu sẽ nhận email, và quyền này bắt đầu 24 giờ sau khi được chấp nhận.",
+    "source": "baf3e467"
+  },
+  "invite.creating": {
+    "text": "Đang tạo…",
+    "source": "1aa1a030"
+  },
+  "invite.create": {
+    "text": "Tạo lời mời",
+    "source": "918a1372"
+  },
+  "invite.ready": {
+    "text": "Lời mời đã sẵn sàng",
+    "source": "bee41047"
+  },
+  "invite.qrAlt": {
+    "text": "Mã QR lời mời",
+    "source": "58101240"
+  },
+  "invite.emailed": {
+    "text": "Liên kết cũng đã được gửi qua email.",
+    "source": "8b283515"
+  },
+  "invite.scan": {
+    "text": "Hãy nhờ họ quét mã này bằng camera điện thoại.",
+    "source": "2834abe1"
+  },
+  "invite.once": {
+    "text": "Mã này chỉ hiện lúc này. Mã dùng được một lần và hết hạn sau 7 ngày.",
+    "source": "e2c7eba3"
+  },
+  "invite.copied": {
+    "text": "Đã sao chép",
+    "source": "8dc21305"
+  },
+  "invite.copy": {
+    "text": "Sao chép liên kết",
+    "source": "23f990dc"
+  },
+  "invite.waiting": {
+    "text": "Đang chờ duyệt",
+    "source": "92a54e06"
+  },
+  "invite.waitingHelp": {
+    "text": "Chủ sở hữu đã nhận email. Khi có người khác duyệt, liên kết sẽ được gửi hoặc hiển thị cho người được mời.",
+    "source": "df45afd4"
+  },
+  "invite.another": {
+    "text": "Mời người khác",
+    "source": "fc2c28dd"
+  },
+  "invite.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "invite.revoke": {
+    "text": "Thu hồi",
+    "source": "2219c453"
   }
 }

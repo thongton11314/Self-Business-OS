@@ -8,18 +8,10 @@ import { useMemo, useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { derivationOrigin } from "../config";
-import {
-  InviteEmail,
-  InviteStatus,
-  NodeKindKey,
-  RoleKey,
-  type InviteIssued,
-  type InviteView,
-  type NewInvite,
-  type NodeView,
-} from "../bindings/organization/organization";
+import { InviteEmail, InviteStatus, NodeKindKey, RoleKey, type InviteIssued, type InviteView, type NewInvite, type NodeView } from "../bindings/organization/organization";
 import { assignableRoles, modeFor, roleLabel } from "../nav/roles-label";
 import { useMe, useNodes } from "../shell/data";
+import { getLang, translate, useT, type MessageKey } from "../i18n";
 
 /** The app address the invite link points to. */
 export function appOrigin(): string {
@@ -36,19 +28,20 @@ export function placesFor(role: RoleKey, nodes: readonly NodeView[]): NodeView[]
   });
 }
 
-const STATUS_LABEL: Record<InviteStatus, string> = {
-  [InviteStatus.AwaitingApproval]: "Waiting for approval",
-  [InviteStatus.Open]: "Not used yet",
-  [InviteStatus.Redeemed]: "Joined",
-  [InviteStatus.Revoked]: "Cancelled",
-  [InviteStatus.Expired]: "Expired",
+const STATUS_LABEL: Record<InviteStatus, MessageKey> = {
+  [InviteStatus.AwaitingApproval]: "invite.status.awaiting",
+  [InviteStatus.Open]: "invite.status.open",
+  [InviteStatus.Redeemed]: "invite.status.redeemed",
+  [InviteStatus.Revoked]: "invite.status.revoked",
+  [InviteStatus.Expired]: "invite.status.expired",
 };
 
 export function inviteLine(i: InviteView, places: Map<bigint, string>): string {
-  const who = i.email ?? "QR code";
-  const where = places.get(i.node_id) ?? "a place";
-  let line = `${who} · ${roleLabel(i.role)} at ${where} · ${STATUS_LABEL[i.status]}`;
-  if (i.email_state === InviteEmail.Failed) line += " · email could not be delivered";
+  const lang = getLang();
+  const who = i.email ?? translate(lang, "invite.qr");
+  const where = places.get(i.node_id) ?? translate(lang, "invite.somePlace");
+  let line = translate(lang, "invite.line", { who, role: roleLabel(i.role), place: where, status: translate(lang, STATUS_LABEL[i.status]) });
+  if (i.email_state === InviteEmail.Failed) line += translate(lang, "invite.emailFailed");
   return line;
 }
 
@@ -74,6 +67,7 @@ export function InvitationsPage() {
   const nodes = useNodes(grants.length > 0);
   const held = useMemo(() => [...new Set(grants.map((g) => g.role))], [grants]);
   const qc = useQueryClient();
+  const { t } = useT();
   const [listAt, setListAt] = useState<bigint>();
   const listNode = listAt ?? nodes.data?.[0]?.id;
   const invites = useQuery({
@@ -98,7 +92,7 @@ export function InvitationsPage() {
       await refresh();
     },
   };
-  if (me.isPending || nodes.isPending) return <p>Loading…</p>;
+  if (me.isPending || nodes.isPending) return <p>{t("invite.loading")}</p>;
   return (
     <InvitationsScreen
       me={principal ?? ""}
@@ -135,28 +129,23 @@ export function InvitationsScreen({
   const roles = assignableRoles(held);
   const places = useMemo(() => new Map(nodes.map((n) => [n.id, n.name])), [nodes]);
   const [issued, setIssued] = useState<InviteIssued>();
+  const { t } = useT();
   if (roles.length === 0) {
     return (
       <section>
-        <h1 className="text-2xl font-semibold">Invitations</h1>
-        <p className="mt-2 text-slate-600 dark:text-slate-400">Your role can't invite people.</p>
+        <h1 className="text-2xl font-semibold">{t("invite.title")}</h1>
+        <p className="mt-2 text-slate-600 dark:text-slate-400">{t("invite.cannot")}</p>
       </section>
     );
   }
   return (
     <section className="max-w-2xl">
-      <h1 className="text-2xl font-semibold">Invitations</h1>
-      <p className="mt-1 text-slate-600 dark:text-slate-400">
-        Invite someone with a role and place. They open the link or scan the QR code, sign in, and they're in. Links work once, for 7 days.
-      </p>
-      {issued ? (
-        <Issued issued={issued} onDone={() => setIssued(undefined)} />
-      ) : (
-        <InviteForm roles={roles} nodes={nodes} onCreate={actions.create} onIssued={setIssued} />
-      )}
-      <h2 className="mt-8 font-medium">Invites</h2>
+      <h1 className="text-2xl font-semibold">{t("invite.title")}</h1>
+      <p className="mt-1 text-slate-600 dark:text-slate-400">{t("invite.help")}</p>
+      {issued ? <Issued issued={issued} onDone={() => setIssued(undefined)} /> : <InviteForm roles={roles} nodes={nodes} onCreate={actions.create} onIssued={setIssued} />}
+      <h2 className="mt-8 font-medium">{t("invite.list")}</h2>
       <label className="mt-2 block text-sm">
-        At
+        {t("invite.at")}
         <select
           className="ml-2 rounded-md border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
           value={listAt?.toString() ?? ""}
@@ -174,7 +163,7 @@ export function InvitationsScreen({
         {(invites ?? []).map((i) => (
           <InviteRow key={i.id.toString()} invite={i} me={me} places={places} actions={actions} onIssued={setIssued} />
         ))}
-        {invites?.length === 0 && <li className="py-3 text-sm text-slate-500">No invites here yet.</li>}
+        {invites?.length === 0 && <li className="py-3 text-sm text-slate-500">{t("invite.none")}</li>}
       </ul>
     </section>
   );
@@ -190,17 +179,7 @@ function useAction() {
   return { run, busy: m.isPending, error };
 }
 
-function InviteForm({
-  roles,
-  nodes,
-  onCreate,
-  onIssued,
-}: {
-  roles: RoleKey[];
-  nodes: readonly NodeView[];
-  onCreate: Actions["create"];
-  onIssued: (i: InviteIssued) => void;
-}) {
+function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; nodes: readonly NodeView[]; onCreate: Actions["create"]; onIssued: (i: InviteIssued) => void }) {
   const [role, setRole] = useState<RoleKey>(roles[0]);
   const options = placesFor(role, nodes);
   const [node, setNode] = useState<string>("");
@@ -210,6 +189,7 @@ function InviteForm({
   const [approval, setApproval] = useState(false);
   const { run, busy, error } = useAction();
   const needsEnd = role === RoleKey.Cpa;
+  const { t } = useT();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!nodeId) return;
@@ -229,12 +209,8 @@ function InviteForm({
   return (
     <form onSubmit={submit} className="mt-6 space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
       <label className="block text-sm">
-        Role
-        <select
-          value={role}
-          onChange={(e) => setRole(e.target.value as RoleKey)}
-          className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900"
-        >
+        {t("invite.role")}
+        <select value={role} onChange={(e) => setRole(e.target.value as RoleKey)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900">
           {roles.map((r) => (
             <option key={r} value={r}>
               {roleLabel(r)}
@@ -243,12 +219,8 @@ function InviteForm({
         </select>
       </label>
       <label className="block text-sm">
-        Place
-        <select
-          value={nodeId ?? ""}
-          onChange={(e) => setNode(e.target.value)}
-          className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900"
-        >
+        {t("invite.place")}
+        <select value={nodeId ?? ""} onChange={(e) => setNode(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900">
           {options.map((n) => (
             <option key={n.id.toString()} value={n.id.toString()}>
               {n.name}
@@ -257,7 +229,7 @@ function InviteForm({
         </select>
       </label>
       <label className="block text-sm">
-        Email (optional; leave empty to show a QR code)
+        {t("invite.email")}
         <input
           type="email"
           value={email}
@@ -267,7 +239,8 @@ function InviteForm({
         />
       </label>
       <label className="block text-sm">
-        Access ends{needsEnd ? " (required for a CPA)" : " (optional)"}
+        {t("invite.ends")}
+        {needsEnd ? t("invite.cpaRequired") : t("invite.optional")}
         <input
           type="date"
           required={needsEnd}
@@ -278,13 +251,11 @@ function InviteForm({
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} />
-        Ask someone else to approve before it's sent
+        {t("invite.askApproval")}
       </label>
-      {(role === RoleKey.Admin || role === RoleKey.Owner) && (
-        <p className="text-sm text-amber-800 dark:text-amber-300">The owner is emailed, and this access starts 24 hours after it's accepted.</p>
-      )}
+      {(role === RoleKey.Admin || role === RoleKey.Owner) && <p className="text-sm text-amber-800 dark:text-amber-300">{t("invite.delayed")}</p>}
       <button type="submit" disabled={busy || !nodeId} className="rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60">
-        {busy ? "Creating…" : "Create invite"}
+        {busy ? t("invite.creating") : t("invite.create")}
       </button>
       {error && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
@@ -297,14 +268,15 @@ function InviteForm({
 
 function Issued({ issued, onDone }: { issued: InviteIssued; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
+  const { t } = useT();
   return (
     <div className="mt-6 rounded-lg border border-teal-300 p-4 text-center dark:border-teal-800">
       {issued.link ? (
         <>
-          <h2 className="font-medium">Invite ready</h2>
-          <img src={qrDataUrl(issued.link)} alt="Invite QR code" className="mx-auto mt-3 h-56 w-56 bg-white p-2" />
-          <p className="mt-2 text-sm">{issued.emailed ? "The link was also emailed." : "Ask them to scan this with their phone camera."}</p>
-          <p className="mt-1 text-xs text-slate-500">This code is shown only now. It works once and expires in 7 days.</p>
+          <h2 className="font-medium">{t("invite.ready")}</h2>
+          <img src={qrDataUrl(issued.link)} alt={t("invite.qrAlt")} className="mx-auto mt-3 h-56 w-56 bg-white p-2" />
+          <p className="mt-2 text-sm">{issued.emailed ? t("invite.emailed") : t("invite.scan")}</p>
+          <p className="mt-1 text-xs text-slate-500">{t("invite.once")}</p>
           <button
             type="button"
             className="mt-3 rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700"
@@ -313,38 +285,27 @@ function Issued({ issued, onDone }: { issued: InviteIssued; onDone: () => void }
               setCopied(true);
             }}
           >
-            {copied ? "Copied" : "Copy link"}
+            {copied ? t("invite.copied") : t("invite.copy")}
           </button>
         </>
       ) : (
         <>
-          <h2 className="font-medium">Waiting for approval</h2>
-          <p className="mt-2 text-sm">The owner was emailed. Once someone else approves it, the link is sent or shown to them.</p>
+          <h2 className="font-medium">{t("invite.waiting")}</h2>
+          <p className="mt-2 text-sm">{t("invite.waitingHelp")}</p>
         </>
       )}
       <div>
         <button type="button" className="mt-4 text-sm text-teal-700 underline dark:text-teal-400" onClick={onDone}>
-          Invite someone else
+          {t("invite.another")}
         </button>
       </div>
     </div>
   );
 }
 
-function InviteRow({
-  invite,
-  me,
-  places,
-  actions,
-  onIssued,
-}: {
-  invite: InviteView;
-  me: string;
-  places: Map<bigint, string>;
-  actions: Actions;
-  onIssued: (i: InviteIssued) => void;
-}) {
+function InviteRow({ invite, me, places, actions, onIssued }: { invite: InviteView; me: string; places: Map<bigint, string>; actions: Actions; onIssued: (i: InviteIssued) => void }) {
   const { run, busy, error } = useAction();
+  const { t } = useT();
   const canApprove = invite.status === InviteStatus.AwaitingApproval && invite.created_by.toText() !== me;
   const canRevoke = invite.status === InviteStatus.AwaitingApproval || invite.status === InviteStatus.Open;
   return (
@@ -352,13 +313,23 @@ function InviteRow({
       <span>{inviteLine(invite, places)}</span>
       <span className="flex gap-2">
         {canApprove && (
-          <button type="button" disabled={busy} onClick={() => run(async () => onIssued(await actions.approve(invite.id)))} className="rounded-md border border-slate-300 px-2 py-1 dark:border-slate-700">
-            Approve
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(async () => onIssued(await actions.approve(invite.id)))}
+            className="rounded-md border border-slate-300 px-2 py-1 dark:border-slate-700"
+          >
+            {t("invite.approve")}
           </button>
         )}
         {canRevoke && (
-          <button type="button" disabled={busy} onClick={() => run(() => actions.revoke(invite.id))} className="rounded-md border border-red-300 px-2 py-1 text-red-700 dark:border-red-900 dark:text-red-400">
-            Revoke
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => actions.revoke(invite.id))}
+            className="rounded-md border border-red-300 px-2 py-1 text-red-700 dark:border-red-900 dark:text-red-400"
+          >
+            {t("invite.revoke")}
           </button>
         )}
       </span>
