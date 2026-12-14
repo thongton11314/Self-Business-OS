@@ -57,7 +57,7 @@ Approved mockups: boards 31 to 36 ([0035](../decisions/0035-release-2-plans-over
 - **Flow:** it becomes a task for the recipient (due on its date) and a "Directives for you" line in their Monday digest. They answer or mark it done; the sender gets a task to close it. The sender or the owner closes it, which finishes every task about it. Closed ones stay listed for 90 days.
 - **Late:** the hourly timer counts days late in the organization's time zone (a due date on a Saturday or Sunday counts from the Monday after). At 3 days it goes to the recipient's manager in the tree: a location manager at the place (unless the recipient is one), then whoever oversees its region or district and the groups above, then whoever oversees its company; never the recipient or the sender. At 7 days it goes to the owner. Each step once, as a task, audited `directive.escalate`. Answered ones stop.
 - **Screen:** Home, Oversight, Directives (`/oversight?tab=directives`); tasks about a directive link there.
-- **Data:** `directive` (migration 72). Text and answers are free text kept with the directive (data map: free text). Audited: `directive.send`, `directive.answer`, `directive.close`, `directive.escalate`.
+- **Data:** `directive` (migration 74). Text and answers are free text kept with the directive (data map: free text). Audited: `directive.send`, `directive.answer`, `directive.close`, `directive.escalate`.
 
 ## Periodic reviews (#317, board 36)
 
@@ -66,4 +66,4 @@ Approved mockups: boards 31 to 36 ([0035](../decisions/0035-release-2-plans-over
 - **System checks** (over the period so far, at the location): cash drawer closes within $5 and none waiting for review; submitted, approved or reimbursed expense claims all have a receipt; every bank account of the company signed off for the month before the period ends; every timesheet for weeks in the period approved. Each shows what it found. No data (no drawer, no bank account) passes and says so.
 - **Reviewing:** anyone whose oversee access reaches the location ticks reviewer items (with a note) and writes notes; location managers and report readers can read it. Sign-off needs every reviewer item ticked, keeps the system results as found, locks the review and is audited `review.signoff` (with any failed checks). "Send a correction request" opens Directives.
 - **Late:** not signed off 3 days after the due date (weekend due dates count from Monday), a task goes to the location's nearest overseer (its region or district, then its company); at 7 days to the owner. Each step once, audited `review.escalate`.
-- **Screen:** Home, Oversight, Reviews (`/oversight?tab=reviews`). **Data:** migration 73 (`review_setting`, `review_check`, `review`, `review_item`). Notes are free text (data map).
+- **Screen:** Home, Oversight, Reviews (`/oversight?tab=reviews`). **Data:** migration 75 (`review_setting`, `review_check`, `review`, `review_item`). Notes are free text (data map).
