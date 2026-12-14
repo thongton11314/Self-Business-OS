@@ -61,6 +61,20 @@ The assistant prepares; a person saves. Nothing a draft tool returns is stored.
 
 `job_sites` reads the Locations map's own data (`locations_map::view`), so it sees exactly what the caller's map shows: client, site, next visit, this week, on the map or not, nearest place and distance. Street addresses stay out of the request. "Open this" goes to `/locations`.
 
+## Everyday read tools (#367)
+
+Five more read tools, each calling the screen's own core read with the caller's access (decision 0037), so a denial on the screen is a denial in Ask:
+
+| Tool | Core read | "Open this" |
+|---|---|---|
+| `my_tasks` | `tasks::inbox`; each item carries `open`, the path where it is acted on (`Task::path`, #365) | `/tasks` |
+| `bills_and_invoices_due` | `bills::aging` and `invoices::aging` for one company; totals and late amounts, vendor and client names redacted | `/bills?tab=bills` |
+| `bank_inbox` | `bank::list_accounts`: lines waiting per account (name and last 4 only) | `/bank?tab=inbox` |
+| `budget_vs_actual` | `budget_actual::compare` for a company or one of its places over a month range | `/plans?tab=actual` |
+| `cash_forecast` | `cash_forecast::forecast`: 13 weeks, the floor and the first week under it | `/plans?tab=forecast` |
+
+Lists are capped at 20 rows with the full count beside them, so a reply stays small. Timesheet and claim status for a person's own items are left to `my_tasks` (approvals) and the Time and Expenses screens for now; payroll stays out of Ask (pay figures).
+
 ## What-if drafts (#332)
 
 Board 42 of the [Release 2 job sites, cycle top-up and Ask what-if canvas](https://claude.ai/artifact/Fy5oXcefvAhA2FKr1V59cU); decision [0039](../decisions/0039-release-2-job-sites-top-up-ask-what-if.md).
