@@ -29,6 +29,7 @@ pub mod comments;
 pub mod customers;
 pub mod dashboards;
 pub mod digest;
+pub mod directives;
 pub mod email;
 pub mod error;
 pub mod feed_accounts;

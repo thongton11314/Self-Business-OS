@@ -31,6 +31,10 @@ pub fn arm() {
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::budget_actual::check(tx, crate::now_ns()))
         });
+        // Late directives go up the tree (#316), each step once.
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::directives::check(tx, crate::now_ns()))
+        });
         // The quarterly access review reminder (#289), once per due date.
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::access_review::remind(tx, crate::now_ns()))
