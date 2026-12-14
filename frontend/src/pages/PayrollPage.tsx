@@ -768,7 +768,7 @@ export function PayrollScreen(p: {
             Payroll, {shortDate(p.dash.start)} to {shortDate(p.dash.end)}
           </h3>
           <PeriodTimeOff key={`t-${p.dash.start}`} dash={p.dash} people={p.people ?? []} actions={p.actions} />
-          {p.actions.payDetails && <PeriodChanges key={`c-${p.dash.start}`} dash={p.dash} load={() => p.actions.payDetails!(p.dash!.start)} />}
+          {p.actions.payDetails && <PeriodChanges key={`c-${p.dash.start}`} dash={p.dash} kind={o.schedule.kind} load={() => p.actions.payDetails!(p.dash!.start)} />}
           <PeriodReview key={p.dash.start} dash={p.dash} canApprove={p.canApprove} onApprove={(l) => p.actions.approve(p.dash!.start, l)} />
           {p.dash.status !== undefined && p.canApprove && <PeriodExport key={`x-${p.dash.start}`} dash={p.dash} actions={p.actions} />}
           {p.dash.status === PayPeriodStatus.Exported && <PeriodImport key={`i-${p.dash.start}`} dash={p.dash} canApprove={p.canApprove} actions={p.actions} today={p.today} />}

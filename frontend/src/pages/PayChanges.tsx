@@ -4,7 +4,7 @@
 // the owner or an HR manager opens it with the company's HR key. Loading is a
 // button, not automatic, because each person's pay that is opened is logged.
 import { useMutation } from "@tanstack/react-query";
-import { JobChangeKind, type PayDetailsView, type PayrollDashboardView } from "../bindings/organization/organization";
+import { JobChangeKind, PayScheduleKind, type PayDetailsView, type PayrollDashboardView } from "../bindings/organization/organization";
 import { payText, realVault, type Vault } from "../people/Sensitive";
 import type { SensitiveFields, VaultApi } from "../people/vault";
 
@@ -70,17 +70,107 @@ export function payChanges(o: OpenedPay, start: string, end: string): PayChangeR
   return rows;
 }
 
-export function PeriodChanges({ dash, load }: { dash: PayrollDashboardView; load: () => Promise<OpenedPay> }) {
+export const PERIODS_PER_YEAR: Record<PayScheduleKind, number> = {
+  [PayScheduleKind.Weekly]: 52,
+  [PayScheduleKind.Biweekly]: 26,
+  [PayScheduleKind.Semimonthly]: 24,
+  [PayScheduleKind.Monthly]: 12,
+};
+
+/**
+ * Estimated gross in cents (#277): hourly pay times regular hours and paid time
+ * off, plus one and a half times for overtime; a yearly salary divided by the
+ * periods in a year. Undefined without a rate.
+ */
+export function estimateGross(f: SensitiveFields | undefined, minutes: { regular: number; overtime: number; timeOff: number }, periodsPerYear: number): number | undefined {
+  if (f?.pay_cents === undefined) return undefined;
+  if ((f.pay_per ?? "hour") === "year") return Math.round(f.pay_cents / periodsPerYear);
+  return Math.round((f.pay_cents * (minutes.regular + minutes.timeOff + 1.5 * minutes.overtime)) / 60);
+}
+
+export interface GrossRow {
+  personId: bigint;
+  name: string;
+  cents?: number;
+  /** Pay changed during the period; the estimate uses the newest rate. */
+  changed: boolean;
+}
+
+/** Per person estimates for the period, from approved lines (own and carried) and time off. */
+export function grossRows(o: OpenedPay, dash: PayrollDashboardView, kind: PayScheduleKind): GrossRow[] {
+  const per = new Map<bigint, { regular: number; overtime: number; timeOff: number }>();
+  const get = (id: bigint) => per.get(id) ?? per.set(id, { regular: 0, overtime: 0, timeOff: 0 }).get(id)!;
+  for (const l of [...dash.lines, ...dash.carried]) {
+    const m = get(l.person_id);
+    m.regular += Number(l.regular_minutes);
+    m.overtime += Number(l.overtime_minutes);
+  }
+  for (const t of dash.time_off ?? []) get(t.person_id).timeOff += t.minutes;
+  return o.details.people
+    .map((p, i): GrossRow | undefined => {
+      const paid = per.get(p.person_id);
+      const opened = o.opened[i] ?? [];
+      const current = opened[opened.length - 1];
+      // Salaried people are paid for the period even with no hours; hourly people only for hours.
+      const salaried = (current?.pay_per ?? (p.pay_type === "salary" ? "year" : "hour")) === "year";
+      if (!paid && !salaried) return undefined;
+      return {
+        personId: p.person_id,
+        name: p.person_name,
+        cents: estimateGross(current, paid ?? { regular: 0, overtime: 0, timeOff: 0 }, PERIODS_PER_YEAR[kind]),
+        changed: p.changed_in_period && opened.length > 1,
+      };
+    })
+    .filter((r): r is GrossRow => r !== undefined);
+}
+
+const usd = (c: number) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+export function EstimatedGross({ o, dash, kind }: { o: OpenedPay; dash: PayrollDashboardView; kind: PayScheduleKind }) {
+  if (!o.details.can_open) return null;
+  const rows = grossRows(o, dash, kind);
+  const known = rows.filter((r) => r.cents !== undefined);
+  const total = known.reduce((a, r) => a + r.cents!, 0);
+  const missing = rows.length - known.length;
+  return (
+    <div aria-label="Estimated gross" role="group" className="space-y-1">
+      <h4 className="font-medium">Estimated gross pay</h4>
+      <table className="w-full text-sm">
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.personId.toString()}>
+              <td className="py-0.5">
+                {r.name}
+                {r.changed && <span className="ml-1 text-xs text-slate-500">(new rate used)</span>}
+              </td>
+              <td className="text-right">{r.cents === undefined ? "No rate" : usd(r.cents)}</td>
+            </tr>
+          ))}
+          <tr className="font-medium">
+            <td className="py-0.5">Total{missing > 0 ? ` (${missing} without a rate left out)` : ""}</td>
+            <td className="text-right">{usd(total)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="text-xs text-slate-500">
+        An estimate before taxes, from pay on file: hours times the rate, overtime at one and a half, paid time off at the rate, and salaries per pay period. Your payroll provider&apos;s register is
+        final.
+      </p>
+    </div>
+  );
+}
+
+export function PeriodChanges({ dash, load, kind }: { dash: PayrollDashboardView; load: () => Promise<OpenedPay>; kind?: PayScheduleKind }) {
   const q = useMutation({ mutationFn: load });
   const o = q.data;
   const pay = o ? payChanges(o, dash.start, dash.end) : [];
   return (
     <section aria-label="Changes this period" className="space-y-2">
-      <h3 className="font-semibold">Changes this period</h3>
+      <h3 className="font-semibold">Changes this period and estimated pay</h3>
       {!o && (
         <div className="space-y-1">
           <button type="button" className={button} disabled={q.isPending} onClick={() => q.mutate()}>
-            {q.isPending ? "Opening…" : "Show pay and job changes"}
+            {q.isPending ? "Opening…" : "Show pay, changes and estimated gross"}
           </button>
           <p className="text-xs text-slate-500">Opens pay in your browser with the HR key. Each person whose pay is opened is logged.</p>
         </div>
@@ -112,6 +202,7 @@ export function PeriodChanges({ dash, load }: { dash: PayrollDashboardView; load
             )}
           </ul>
           <p className="text-xs text-slate-500">Check that your payroll provider has these changes before you submit payroll.</p>
+          {kind && <EstimatedGross o={o} dash={dash} kind={kind} />}
         </>
       )}
     </section>

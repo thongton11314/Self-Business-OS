@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { JobChangeKind, type PayDetailsView, type PayrollDashboardView } from "../bindings/organization/organization";
+import { JobChangeKind, PayScheduleKind, type PayDetailsView, type PayrollDashboardView } from "../bindings/organization/organization";
 import type { Vault } from "../people/Sensitive";
-import { openPayDetails, payChanges, PeriodChanges, type OpenedPay } from "./PayChanges";
+import { estimateGross, grossRows, openPayDetails, payChanges, PeriodChanges, type OpenedPay } from "./PayChanges";
 
 const copy = (saved_on: string, v = 1) => ({ hr_version: v, hr_ciphertext: new TextEncoder().encode(saved_on), saved_at_ns: 0n, saved_on });
 
@@ -55,8 +55,34 @@ test("the section opens changes on request", async () => {
     </QueryClientProvider>,
   );
   expect(load).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Show pay and job changes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Show pay, changes and estimated gross" }));
   expect(await screen.findByText(/Bo: started 2026-12-08 at Location 1/)).toBeInTheDocument();
   expect(screen.getByText(/Ann: pay changed from \$20.00 per hour to/)).toBeInTheDocument();
   expect(screen.getByText("$22.00 per hour")).toBeInTheDocument();
+});
+
+test("the estimate follows the rate, hours, overtime, time off and schedule", () => {
+  expect(estimateGross({ pay_cents: 2000, pay_per: "hour" }, { regular: 2400, overtime: 120, timeOff: 0 }, 52)).toBe(86_000);
+  expect(estimateGross({ pay_cents: 5_200_000, pay_per: "year" }, { regular: 0, overtime: 0, timeOff: 0 }, 52)).toBe(100_000);
+  expect(estimateGross({ pay_cents: 2000 }, { regular: 0, overtime: 0, timeOff: 480 }, 26)).toBe(16_000);
+  expect(estimateGross(undefined, { regular: 60, overtime: 0, timeOff: 0 }, 52)).toBeUndefined();
+});
+
+test("gross rows cover hours, time off and salaried people, and flag missing rates", async () => {
+  const o = await openPayDetails({} as never, 10n, { ...details, people: [...details.people, { person_id: 4n, person_name: "Di", pay_type: "hourly", changed_in_period: false, copies: [] }] }, vault);
+  const d = {
+    ...dash,
+    lines: [
+      { person_id: 1n, person_name: "Ann", place_id: 1n, place_name: "L", worked_in: "2026-12-07", regular_minutes: 2400n, overtime_minutes: 120n, tips_cents: 0n },
+      { person_id: 4n, person_name: "Di", place_id: 1n, place_name: "L", worked_in: "2026-12-07", regular_minutes: 60n, overtime_minutes: 0n, tips_cents: 0n },
+    ],
+    carried: [],
+    time_off: [],
+  } as unknown as PayrollDashboardView;
+  const rows = grossRows(o, d, PayScheduleKind.Weekly);
+  expect(rows.map((r) => [r.name, r.cents, r.changed])).toEqual([
+    ["Ann", 94_600, true],
+    ["Cy", 100_000, true],
+    ["Di", undefined, false],
+  ]);
 });
