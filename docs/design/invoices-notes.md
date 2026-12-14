@@ -29,3 +29,20 @@ Invoices are for the occasional business customer ([0014](../decisions/0014-b2c-
 "From approved time" (`draft_from_time`) starts a draft for an hourly or mix client from `timesheet::approved_entries`: time tagged to the client, in weeks whose timesheet is approved, not yet billed, between two local dates. One line per person, project and rate; the rate is the job title's bill rate, else the client's hourly rate (no rate at all is refused). Hours are thousandths, rounded half up from minutes. The time is marked billed on the draft in the same transaction (`timesheet::mark_billed`), so it can't be invoiced twice; voiding the draft frees it (`unmark_billed`). Editing the draft's lines doesn't free the time.
 
 Payments are deposited to a bank or cash account, never to receivables itself (#204), and a time tag or expense claim takes only a client of its own company.
+
+## Retainer invoices (#301)
+
+Board 29 of the [Release 2 books and money canvas](https://claude.ai/artifact/NE2zstg9QJMqn6p44JhUQa); decision [0036](../decisions/0036-release-2-books-and-money.md).
+
+| Topic | Rule |
+|---|---|
+| Where | Invoices, Clients: a "Retainer" button on clients billed by retainer or a mix |
+| Setup | Monthly amount, the line on the invoice and the day of the month (1 to 31). Needs the right to draft invoices (`ledger.draft`). Only active retainer or mixed clients |
+| Preparing | The hourly timer prepares a draft invoice on the day in the organization's time zone, as whoever set the retainer up, with one line at the monthly amount on the company's 4000, and gives them a task to review and send it. Nothing is sent without a person |
+| Which month | The month of the next 1st on or after the day it is prepared: on the 1st, that month; on the 25th, the next month. The memo says "Retainer for January 2027". One draft per client and month (`retainer_invoice`), so a retry never makes a second |
+| Dates | A 29th to 31st falls on the last day of shorter months. After downtime at most one missed month is prepared |
+| Pause, resume | Paused retainers prepare nothing; resuming starts at the next date, no backfill |
+| Stops | Archiving the client, changing it to hourly or fixed billing, or the setter losing the right to draft invoices stops the retainer with a reason. Saving the retainer again restarts it |
+| Mixed clients | The retainer covers the fixed part; hourly time stays on "from approved time" |
+| Data | Tables `client_retainer` and `retainer_invoice` (migration 68). No personal data |
+| Audit | `invoice.retainer_set`, `invoice.retainer_pause`, `invoice.retainer_resume`, `invoice.retainer_stop`, `invoice.retainer_created` |

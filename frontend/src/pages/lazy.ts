@@ -10,6 +10,7 @@ export const SharedFilesPage = lazy(() => import("./SharedFilesPage").then((m) =
 export const SharedInvoicePage = lazy(() => import("./SharedInvoicePage").then((m) => ({ default: m.SharedInvoicePage })));
 export const SalesPage = lazy(() => import("./SalesPage").then((m) => ({ default: m.SalesPage })));
 export const BusinessSetupPage = lazy(() => import("./BusinessSetupPage").then((m) => ({ default: m.BusinessSetupPage })));
+export const OversightPage = lazy(() => import("./OversightPage").then((m) => ({ default: m.OversightPage })));
 export const PlansPage = lazy(() => import("./PlansPage").then((m) => ({ default: m.PlansPage })));
 export const ReportsPage = lazy(() => import("./ReportsPage").then((m) => ({ default: m.ReportsPage })));
 export const HomePage = lazy(() => import("./HomePage").then((m) => ({ default: m.HomePage })));
@@ -17,6 +18,7 @@ export const SetupPage = lazy(() => import("./SetupPage").then((m) => ({ default
 export const IntegrationsPage = lazy(() => import("./IntegrationsPage").then((m) => ({ default: m.IntegrationsPage })));
 export const RolesPage = lazy(() => import("./RolesPage").then((m) => ({ default: m.RolesPage })));
 export const AccessReviewPage = lazy(() => import("./AccessReviewPage").then((m) => ({ default: m.AccessReviewPage })));
+export const OwnerHandoverPage = lazy(() => import("./OwnerHandoverPage").then((m) => ({ default: m.OwnerHandoverPage })));
 export const InvitationsPage = lazy(() => import("./InvitationsPage").then((m) => ({ default: m.InvitationsPage })));
 export const JoinPage = lazy(() => import("./JoinPage").then((m) => ({ default: m.JoinPage })));
 export const InsightsPage = lazy(() => import("./InsightsPage").then((m) => ({ default: m.InsightsPage })));

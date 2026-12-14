@@ -34,6 +34,9 @@ pub enum NodeKind {
     HoldingOffice,
     HeadOffice,
     Location,
+    /// Grouping nodes for oversight and reports (#315); they hold no money.
+    Region,
+    District,
 }
 
 impl NodeKind {
@@ -44,6 +47,8 @@ impl NodeKind {
             NodeKind::HoldingOffice => "holding_office",
             NodeKind::HeadOffice => "head_office",
             NodeKind::Location => "location",
+            NodeKind::Region => "region",
+            NodeKind::District => "district",
         }
     }
     pub fn from_key(k: &str) -> Option<Self> {
@@ -53,9 +58,15 @@ impl NodeKind {
             NodeKind::HoldingOffice,
             NodeKind::HeadOffice,
             NodeKind::Location,
+            NodeKind::Region,
+            NodeKind::District,
         ]
         .into_iter()
         .find(|n| n.key() == k)
+    }
+    /// Regions and districts: grouping nodes that hold no money (#315).
+    pub fn is_group(self) -> bool {
+        matches!(self, NodeKind::Region | NodeKind::District)
     }
     /// Financial units: the places that run their own money.
     pub fn is_unit(self) -> bool {
@@ -420,6 +431,11 @@ pub fn set_archived(conn: &Connection, ctx: &Ctx, id: i64, archived: bool) -> Co
             "the organization cannot be archived".into(),
         ));
     }
+    if n.kind.is_group() {
+        return Err(CoreError::Invalid(
+            "a region or district isn't archived; empty it and remove it".into(),
+        ));
+    }
     if !archived {
         if let Some(parent) = n.parent_id {
             if get(conn, parent)?.archived {
@@ -511,6 +527,11 @@ pub fn list_nodes(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Node>> {
     };
     let parent: std::collections::HashMap<i64, Option<i64>> =
         all.iter().map(|n| (n.id, n.parent_id)).collect();
+    // Region or district of each grouped location (#315), as access::ancestors.
+    let member: std::collections::HashMap<i64, i64> = conn
+        .prepare_cached("SELECT unit_id, group_id FROM group_member")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     let ancestors_of = |id: i64| {
         let mut anc = vec![id];
         let mut at = id;
@@ -520,6 +541,14 @@ pub fn list_nodes(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Node>> {
             }
             anc.push(*p);
             at = *p;
+        }
+        let mut g = member.get(&id).copied();
+        while let Some(at) = g {
+            if anc.contains(&at) {
+                break;
+            }
+            anc.push(at);
+            g = parent.get(&at).copied().flatten();
         }
         anc
     };

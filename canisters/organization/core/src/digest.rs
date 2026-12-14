@@ -251,6 +251,26 @@ pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult
             text.push_str(&format!("- {}{note}\n", o.sentence()));
         }
     }
+    let directives = crate::directives::open_for(conn, ctx).unwrap_or_default();
+    if !directives.is_empty() {
+        text.push_str(&format!(
+            "\nDirectives for you:{}\n",
+            link(origin, "/oversight?tab=directives")
+        ));
+        for d in directives.iter().take(10) {
+            let from = d.sender_name.as_deref().unwrap_or("your overseer");
+            let late = if d.days_late > 0 {
+                format!(", {} days late", d.days_late)
+            } else {
+                String::new()
+            };
+            let line = d.text.lines().next().unwrap_or_default();
+            text.push_str(&format!(
+                "- From {from} at {}: {line} (due {}{late})\n",
+                d.node_name, d.due_date
+            ));
+        }
+    }
     if !h.alerts.is_empty() {
         text.push_str(&format!("\nTop alerts:{}\n", link(origin, "/home")));
         for a in h.alerts.iter().take(3) {

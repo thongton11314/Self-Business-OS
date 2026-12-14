@@ -77,8 +77,21 @@ pub const MIGRATIONS: &[(u32, &str)] = &[
     (65, include_str!("migrations/0065_bank_transfers.sql")),
     (66, include_str!("migrations/0066_bank_checks.sql")),
     (67, include_str!("migrations/0067_bill_repeats.sql")),
-    (68, include_str!("migrations/0068_saved_views.sql")),
+    (68, include_str!("migrations/0068_retainers.sql")),
+    (69, include_str!("migrations/0069_rule_suggestions.sql")),
+    (70, include_str!("migrations/0070_scenarios.sql")),
+    (71, include_str!("migrations/0071_regions.sql")),
+    (72, include_str!("migrations/0072_directives.sql")),
+    (73, include_str!("migrations/0073_reviews.sql")),
+    (74, include_str!("migrations/0074_ownership_handover.sql")),
+    (75, include_str!("migrations/0075_saved_views.sql")),
 ];
+
+/// Migrations that rebuild a table other tables point at. SQLite needs foreign
+/// keys off for that, and the switch only works outside a transaction, so the
+/// runner turns them off around these, checks every reference before commit and
+/// always turns them back on.
+const REBUILDS: &[u32] = &[71];
 
 /// Data steps that need Rust, run right after a migration's SQL in the same
 /// transaction.
@@ -127,8 +140,24 @@ fn run_list(conn: &mut Connection, ctx: &Ctx, list: &[(u32, &str)]) -> CoreResul
     }
     let mut applied = Vec::new();
     for (version, sql) in list.iter().filter(|(v, _)| *v > from) {
-        crate::with_tx(conn, |tx| {
+        let rebuild = REBUILDS.contains(version);
+        let keys_on: bool = conn.query_row("PRAGMA foreign_keys", [], |r| r.get(0))?;
+        if rebuild {
+            conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
+        }
+        let done = crate::with_tx(conn, |tx| {
             tx.execute_batch(sql)?;
+            if rebuild {
+                let broken: i64 =
+                    tx.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+                        r.get(0)
+                    })?;
+                if broken > 0 {
+                    return Err(crate::CoreError::Invalid(format!(
+                        "migration {version} left {broken} broken references"
+                    )));
+                }
+            }
             after(tx, ctx, *version)?;
             tx.execute(
                 "INSERT INTO schema_migration (version, applied_at_ns) VALUES (?1, ?2)",
@@ -140,7 +169,11 @@ fn run_list(conn: &mut Connection, ctx: &Ctx, list: &[(u32, &str)]) -> CoreResul
                 &audit::Event::ok("schema.migrate").record(&format!("schema:{version}")),
             )?;
             Ok(())
-        })?;
+        });
+        if rebuild && keys_on {
+            conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+        }
+        done?;
         applied.push(*version);
     }
     Ok(applied)
@@ -206,6 +239,80 @@ mod tests {
         run_list(&mut c, &Ctx::system(1), &[MIGRATIONS[0]]).unwrap();
         c.execute("DELETE FROM schema_migration", []).unwrap();
         c
+    }
+
+    #[test]
+    fn rebuilding_node_keeps_every_place_and_reference() {
+        let mut c = Connection::open_in_memory().unwrap();
+        c.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        let before = &MIGRATIONS[..MIGRATIONS.len() - 1];
+        let rebuild = REBUILDS[0];
+        let upto: Vec<(u32, &str)> = before
+            .iter()
+            .copied()
+            .filter(|(v, _)| *v < rebuild)
+            .collect();
+        run_list(&mut c, &Ctx::system(1), &upto).unwrap();
+        let root =
+            crate::access::bootstrap_owner(&c, &Ctx::system(1), "owner", "Org", "America/Chicago")
+                .unwrap();
+        // Today's code expects today's schema, so the company goes in by hand.
+        c.execute(
+            "INSERT INTO node (parent_id, kind, name, time_zone, created_at_ns, updated_at_ns)
+             VALUES (?1, 'legal_entity', 'Co', 'UTC', 0, 0)",
+            [root],
+        )
+        .unwrap();
+        let co = c.last_insert_rowid();
+        c.execute(
+            "INSERT INTO node (parent_id, kind, name, legal_entity_id, time_zone, created_at_ns,
+                               updated_at_ns) VALUES (?1, 'location', 'L', ?1, 'UTC', 0, 0)",
+            [co],
+        )
+        .unwrap();
+        let nodes: i64 = c
+            .query_row("SELECT count(*) FROM node", [], |r| r.get(0))
+            .unwrap();
+        run_list(&mut c, &Ctx::system(3), MIGRATIONS).unwrap();
+        let after: i64 = c
+            .query_row("SELECT count(*) FROM node", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(after, nodes);
+        let on: i64 = c
+            .query_row("PRAGMA foreign_keys", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(on, 1, "foreign keys are back on");
+        // References into the rebuilt table still hold and are still checked.
+        let grants: i64 = c
+            .query_row(
+                "SELECT count(*) FROM access_grant WHERE node_id = ?1",
+                [root],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(grants > 0);
+        assert!(c
+            .execute(
+                "INSERT INTO node_pin (node_id, lat_e6, lng_e6, source, updated_by, updated_at_ns)
+                 VALUES (999999, 0, 0, 'manual', 'x', 0)",
+                [],
+            )
+            .is_err());
+        // A region holds no company.
+        assert!(c
+            .execute(
+                "INSERT INTO node (parent_id, kind, name, legal_entity_id, time_zone,
+                                   created_at_ns, updated_at_ns)
+                 VALUES (?1, 'region', 'North', ?2, 'UTC', 0, 0)",
+                [root, co],
+            )
+            .is_err());
+        c.execute(
+            "INSERT INTO node (parent_id, kind, name, time_zone, created_at_ns, updated_at_ns)
+             VALUES (?1, 'region', 'North', 'UTC', 0, 0)",
+            [root],
+        )
+        .unwrap();
     }
 
     #[test]

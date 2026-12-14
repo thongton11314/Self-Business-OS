@@ -76,6 +76,7 @@ const OWNER_ONLY: &[&str] = &[
     "payroll.approve",
     "budget.draft",
     "budget.approve",
+    "scenario.plan",
 ];
 
 /// Approving or signing off. Staff never get these (rule 4).

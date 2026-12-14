@@ -22,8 +22,11 @@ pub mod customers_api;
 pub mod dashboards_api;
 pub mod db;
 pub mod digest_api;
+pub mod directives_api;
 pub mod files_api;
+pub mod groups_api;
 pub mod guard;
+pub mod handover_api;
 pub mod hiring_api;
 pub mod home_api;
 #[cfg(test)]
@@ -42,7 +45,9 @@ pub mod petty_cash_api;
 pub mod plaid_sync;
 pub mod pos_sync;
 pub mod report_versions_api;
+pub mod reviews_api;
 pub mod roles_api;
+pub mod scenarios_api;
 pub mod search_api;
 pub mod sensitive_api;
 pub mod shares_api;
@@ -63,7 +68,10 @@ use budgets_api::*;
 use claims_api::*;
 use dashboards_api::*;
 use digest_api::*;
+use directives_api::*;
 use files_api::*;
+use handover_api::*;
+use groups_api::*;
 use home_api::*;
 use insights_api::*;
 use invoices_api::*;
@@ -73,6 +81,8 @@ use ops_api::*;
 use payroll_api::*;
 use people_api::*;
 use report_versions_api::*;
+use reviews_api::*;
+use scenarios_api::*;
 use search_api::*;
 use sensitive_api::*;
 use shares_api::*;
@@ -2131,6 +2141,43 @@ fn save_client(client: ClientView) -> ApiResult<u64> {
     })
 }
 
+/// Sets or changes a retainer client's monthly draft invoice (#301). Drafts
+/// are prepared on the day and never sent without a person.
+#[ic_cdk::update]
+fn set_client_retainer(client_id: u64, input: RetainerInput) -> ApiResult<()> {
+    let client = id(client_id)?;
+    let input = input.to_core()?;
+    guard::update("set_client_retainer", None, |c, ctx| {
+        bos_core::retainers::set(c, ctx, client, &input)
+    })
+}
+
+/// A client's retainer and its recent drafts, if it has one.
+#[ic_cdk::query]
+fn client_retainer(client_id: u64) -> ApiResult<Option<RetainerView>> {
+    let client = id(client_id)?;
+    guard::query("client_retainer", |c, ctx| {
+        bos_core::retainers::get(c, ctx, client).map(|r| r.map(Into::into))
+    })
+}
+
+/// Pauses or resumes a retainer; resuming starts at the next date.
+#[ic_cdk::update]
+fn set_client_retainer_state(client_id: u64, action: RetainerAction) -> ApiResult<()> {
+    let client = id(client_id)?;
+    guard::update("set_client_retainer_state", None, |c, ctx| {
+        bos_core::retainers::set_state(
+            c,
+            ctx,
+            client,
+            match action {
+                RetainerAction::Pause => bos_core::retainers::Action::Pause,
+                RetainerAction::Resume => bos_core::retainers::Action::Resume,
+            },
+        )
+    })
+}
+
 /// A company's invoices, newest first, a page at a time.
 #[ic_cdk::query]
 fn list_invoices(req: InvoiceListRequest) -> ApiResult<Vec<InvoiceView>> {
@@ -2799,6 +2846,63 @@ fn revoke_invite(invite_id: u64) -> ApiResult<()> {
     })
 }
 
+/// The ownership handover you are part of: the open one, or else how the last
+/// one ended. The owner also sees an open one.
+#[ic_cdk::query]
+fn ownership_handover() -> ApiResult<Option<HandoverView>> {
+    guard::query("ownership_handover", |c, ctx| {
+        Ok(bos_core::handover::current(c, ctx)?.map(Into::into))
+    })
+}
+
+/// People the owner can hand the organization to: anyone else with access now.
+/// Owner only.
+#[ic_cdk::query]
+fn handover_candidates() -> ApiResult<Vec<HandoverCandidate>> {
+    guard::query("handover_candidates", |c, ctx| {
+        Ok(bos_core::handover::candidates(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// The owner offers the organization to someone with access, choosing whether
+/// they stay on as Admin or leave. Needs a freshly confirmed authenticator code.
+/// Both are emailed; the new owner has 7 days to accept.
+#[ic_cdk::update]
+fn start_ownership_handover(to: Principal, keep_as: HandoverKeepAs) -> ApiResult<HandoverView> {
+    let out = guard::update("start_ownership_handover", None, |c, ctx| {
+        bos_core::handover::start(c, ctx, &to.to_text(), keep_as.into()).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// The named new owner accepts, with a freshly confirmed authenticator code.
+/// The Owner role moves 72 hours later; either side can cancel until then.
+#[ic_cdk::update]
+fn accept_ownership_handover(handover_id: u64) -> ApiResult<HandoverView> {
+    let handover = id(handover_id)?;
+    let out = guard::update("accept_ownership_handover", None, |c, ctx| {
+        bos_core::handover::accept(c, ctx, handover).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Either person ends an open handover: the new owner declines, or either
+/// cancels before the wait ends. Nothing changes.
+#[ic_cdk::update]
+fn cancel_ownership_handover(handover_id: u64) -> ApiResult<HandoverView> {
+    let handover = id(handover_id)?;
+    let out = guard::update("cancel_ownership_handover", None, |c, ctx| {
+        bos_core::handover::cancel(c, ctx, handover).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
 /// Invites at a place and everything under it, newest first.
 #[ic_cdk::query]
 fn list_invites(node_id: u64) -> ApiResult<Vec<InviteView>> {
@@ -3074,6 +3178,36 @@ fn sign_off_bank_reconciliation(
     let account = id(bank_account_id)?;
     guard::update("sign_off_bank_reconciliation", None, |c, ctx| {
         bos_core::reconcile::sign_off(c, ctx, account, &month).map(Into::into)
+    })
+}
+
+/// Rules offered because lines were filed the same way 3 times in 90 days (#303).
+#[ic_cdk::query]
+fn bank_rule_suggestions(legal_entity_id: u64) -> ApiResult<Vec<BankRuleSuggestionView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("bank_rule_suggestions", |c, ctx| {
+        bos_core::rule_suggestions::list(c, ctx, entity)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Saves a suggested rule as if typed; it waits for approval like any rule.
+#[ic_cdk::update]
+fn accept_bank_rule_suggestion(s: BankRuleSuggestionView) -> ApiResult<u64> {
+    let s = s.to_core()?;
+    let entity = Some(s.legal_entity_id);
+    guard::update("accept_bank_rule_suggestion", entity, |c, ctx| {
+        bos_core::rule_suggestions::accept(c, ctx, &s).map(|i| i as u64)
+    })
+}
+
+/// Hides a suggested rule for good.
+#[ic_cdk::update]
+fn dismiss_bank_rule_suggestion(s: BankRuleSuggestionView) -> ApiResult<()> {
+    let s = s.to_core()?;
+    let entity = Some(s.legal_entity_id);
+    guard::update("dismiss_bank_rule_suggestion", entity, |c, ctx| {
+        bos_core::rule_suggestions::dismiss(c, ctx, &s)
     })
 }
 
@@ -4277,6 +4411,232 @@ fn cash_forecast(company_id: Option<u64>) -> ApiResult<CashForecastView> {
     let co = company_id.map(id).transpose()?;
     guard::query("cash_forecast", |c, ctx| {
         bos_core::cash_forecast::forecast(c, ctx, co).map(Into::into)
+    })
+}
+
+// ---- what-if scenarios (#314) ----
+
+/// Runs levers on the current pace for a company or the whole organization, without saving.
+#[ic_cdk::query]
+fn run_scenario(scope_id: u64, levers: Vec<LeverView>) -> ApiResult<ScenarioOutcomeView> {
+    let scope = id(scope_id)?;
+    let levers: Vec<bos_core::scenarios::Lever> = levers.into_iter().map(Into::into).collect();
+    guard::query("run_scenario", |c, ctx| {
+        bos_core::scenarios::run(c, ctx, scope, &levers).map(Into::into)
+    })
+}
+
+/// Saved scenarios for a scope, each with its outcome, to compare.
+#[ic_cdk::query]
+fn scenarios(scope_id: u64) -> ApiResult<Vec<SavedScenarioView>> {
+    let scope = id(scope_id)?;
+    guard::query("scenarios", |c, ctx| {
+        Ok(bos_core::scenarios::list(c, ctx, scope)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Saves a new scenario, or replaces one.
+#[ic_cdk::update]
+fn save_scenario(
+    scenario_id: Option<u64>,
+    scope_id: u64,
+    name: String,
+    levers: Vec<LeverView>,
+) -> ApiResult<u64> {
+    let scope = id(scope_id)?;
+    let sid = scenario_id.map(id).transpose()?;
+    let levers: Vec<bos_core::scenarios::Lever> = levers.into_iter().map(Into::into).collect();
+    guard::update("save_scenario", Some(scope), |c, ctx| {
+        bos_core::scenarios::save(c, ctx, sid, scope, &name, &levers).map(|i| i as u64)
+    })
+}
+
+#[ic_cdk::update]
+fn delete_scenario(scenario_id: u64) -> ApiResult<()> {
+    let sid = id(scenario_id)?;
+    guard::update("delete_scenario", None, |c, ctx| {
+        bos_core::scenarios::delete(c, ctx, sid)
+    })
+}
+
+/// Starts a draft budget for a place and year from a scenario.
+#[ic_cdk::update]
+fn budget_from_scenario(scenario_id: u64, unit_id: u64, year: u32) -> ApiResult<u64> {
+    let sid = id(scenario_id)?;
+    let unit = id(unit_id)?;
+    guard::update("budget_from_scenario", Some(unit), |c, ctx| {
+        bos_core::scenarios::to_budget(c, ctx, sid, unit, year).map(|i| i as u64)
+    })
+}
+
+// ---- regions and districts (#315) ----
+
+/// Regions and districts the caller can see, each with its locations.
+#[ic_cdk::query]
+fn groups() -> ApiResult<Vec<GroupView>> {
+    guard::query("groups", |c, ctx| {
+        Ok(bos_core::groups::list(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds a region (no parent) or a district under a region.
+#[ic_cdk::update]
+fn create_group(kind: NodeKindKey, name: String, parent_id: Option<u64>) -> ApiResult<u64> {
+    let parent = parent_id.map(id).transpose()?;
+    guard::update("create_group", None, |c, ctx| {
+        bos_core::groups::create(c, ctx, kind.into(), &name, parent).map(|i| i as u64)
+    })
+}
+
+/// Puts a location in a region or district, or takes it out (None).
+#[ic_cdk::update]
+fn set_group_member(unit_id: u64, group_id: Option<u64>) -> ApiResult<()> {
+    let unit = id(unit_id)?;
+    let group = group_id.map(id).transpose()?;
+    guard::update("set_group_member", Some(unit), |c, ctx| {
+        bos_core::groups::set_member(c, ctx, unit, group)
+    })
+}
+
+/// Removes an empty region or district.
+#[ic_cdk::update]
+fn remove_group(group_id: u64) -> ApiResult<()> {
+    let group = id(group_id)?;
+    guard::update("remove_group", Some(group), |c, ctx| {
+        bos_core::groups::remove(c, ctx, group)
+    })
+}
+
+/// This month's figures for each location in a group, or every location the
+/// caller reads (None), side by side.
+#[ic_cdk::query]
+fn compare_group(group_id: Option<u64>) -> ApiResult<ComparisonView> {
+    let group = group_id.map(id).transpose()?;
+    guard::query("compare_group", |c, ctx| {
+        bos_core::groups::compare(c, ctx, group).map(Into::into)
+    })
+}
+
+// ---- directives and correction requests (#316) ----
+
+/// Directives the caller sent, received or had escalated to them.
+#[ic_cdk::query]
+fn directives() -> ApiResult<Vec<DirectiveView>> {
+    guard::query("directives", |c, ctx| {
+        Ok(bos_core::directives::list(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// People the caller may send a directive to, by place.
+#[ic_cdk::query]
+fn directive_recipients() -> ApiResult<Vec<DirectiveRecipientView>> {
+    guard::query("directive_recipients", |c, ctx| {
+        Ok(bos_core::directives::recipients(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Sends a directive or correction request to someone under the caller.
+#[ic_cdk::update]
+fn send_directive(req: NewDirectiveRequest) -> ApiResult<u64> {
+    let node = id(req.node_id)?;
+    let d = req.into_core(node);
+    guard::update("send_directive", Some(node), |c, ctx| {
+        bos_core::directives::send(c, ctx, &d).map(|i| i as u64)
+    })
+}
+
+/// The recipient answers or marks it done.
+#[ic_cdk::update]
+fn answer_directive(directive_id: u64, text: String) -> ApiResult<()> {
+    let did = id(directive_id)?;
+    guard::update("answer_directive", None, |c, ctx| {
+        bos_core::directives::answer(c, ctx, did, &text)
+    })
+}
+
+/// The sender (or the owner) closes it.
+#[ic_cdk::update]
+fn close_directive(directive_id: u64) -> ApiResult<()> {
+    let did = id(directive_id)?;
+    guard::update("close_directive", None, |c, ctx| {
+        bos_core::directives::close(c, ctx, did)
+    })
+}
+
+// ---- periodic location reviews (#317) ----
+
+/// The review checklist and how often.
+#[ic_cdk::query]
+fn review_template() -> ApiResult<ReviewTemplateView> {
+    guard::query("review_template", |c, _ctx| {
+        bos_core::reviews::template(c).map(Into::into)
+    })
+}
+
+/// The owner sets the checklist and how often; open reviews keep theirs.
+#[ic_cdk::update]
+fn set_review_template(t: ReviewTemplateView) -> ApiResult<()> {
+    let t: bos_core::reviews::Template = t.into();
+    guard::update("set_review_template", None, |c, ctx| {
+        bos_core::reviews::set_template(c, ctx, &t)
+    })
+}
+
+/// Reviews for a period (the current one when None) at locations the caller reads.
+#[ic_cdk::query]
+fn reviews(period: Option<String>) -> ApiResult<Vec<ReviewSummaryView>> {
+    guard::query("reviews", |c, ctx| {
+        Ok(bos_core::reviews::list(c, ctx, period.as_deref())?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// One review with its items.
+#[ic_cdk::query]
+fn review(review_id: u64) -> ApiResult<ReviewView> {
+    let rid = id(review_id)?;
+    guard::query("review", |c, ctx| {
+        bos_core::reviews::get(c, ctx, rid).map(Into::into)
+    })
+}
+
+/// The reviewer ticks or unticks one of their items.
+#[ic_cdk::update]
+fn set_review_item(review_id: u64, position: u32, done: bool, note: String) -> ApiResult<()> {
+    let rid = id(review_id)?;
+    guard::update("set_review_item", None, |c, ctx| {
+        bos_core::reviews::set_item(c, ctx, rid, position, done, &note)
+    })
+}
+
+#[ic_cdk::update]
+fn set_review_notes(review_id: u64, notes: String) -> ApiResult<()> {
+    let rid = id(review_id)?;
+    guard::update("set_review_notes", None, |c, ctx| {
+        bos_core::reviews::set_notes(c, ctx, rid, &notes)
+    })
+}
+
+/// Signs off a review; it locks.
+#[ic_cdk::update]
+fn sign_off_review(review_id: u64) -> ApiResult<()> {
+    let rid = id(review_id)?;
+    guard::update("sign_off_review", None, |c, ctx| {
+        bos_core::reviews::sign_off(c, ctx, rid)
     })
 }
 

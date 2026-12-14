@@ -364,6 +364,8 @@ pub enum NodeKindKey {
     HoldingOffice,
     HeadOffice,
     Location,
+    Region,
+    District,
 }
 
 impl From<NodeKind> for NodeKindKey {
@@ -374,6 +376,8 @@ impl From<NodeKind> for NodeKindKey {
             NodeKind::HoldingOffice => NodeKindKey::HoldingOffice,
             NodeKind::HeadOffice => NodeKindKey::HeadOffice,
             NodeKind::Location => NodeKindKey::Location,
+            NodeKind::Region => NodeKindKey::Region,
+            NodeKind::District => NodeKindKey::District,
         }
     }
 }
@@ -386,6 +390,8 @@ impl From<NodeKindKey> for NodeKind {
             NodeKindKey::HoldingOffice => NodeKind::HoldingOffice,
             NodeKindKey::HeadOffice => NodeKind::HeadOffice,
             NodeKindKey::Location => NodeKind::Location,
+            NodeKindKey::Region => NodeKind::Region,
+            NodeKindKey::District => NodeKind::District,
         }
     }
 }

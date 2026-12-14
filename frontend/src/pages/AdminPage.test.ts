@@ -60,6 +60,11 @@ test("the owner role fits only the organization and a location manager only a lo
   expect(fitsPlace(RoleKey.LocationManager, NodeKindKey.Organization)).toBe(false);
   expect(fitsPlace(RoleKey.LocationManager, NodeKindKey.Location)).toBe(true);
   expect(fitsPlace(RoleKey.Accountant, NodeKindKey.LegalEntity)).toBe(true);
+  // A region or district takes oversee roles only (#315).
+  expect(fitsPlace(RoleKey.FinanceController, NodeKindKey.Region)).toBe(true);
+  expect(fitsPlace(RoleKey.Cpa, NodeKindKey.District)).toBe(true);
+  expect(fitsPlace(RoleKey.Accountant, NodeKindKey.Region)).toBe(false);
+  expect(fitsPlace(RoleKey.Owner, NodeKindKey.Region)).toBe(false);
 });
 
 test("admin links follow the roles held", () => {
@@ -72,6 +77,7 @@ test("admin links follow the roles held", () => {
     "Invitations",
     "Roles",
     "Access review",
+    "Owner",
     "Integrations",
     "Dashboards",
     "Operations",
