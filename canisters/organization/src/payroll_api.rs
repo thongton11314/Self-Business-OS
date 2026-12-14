@@ -164,6 +164,8 @@ pub struct PayrollDashboardView {
     pub carried: Vec<PayLineView>,
     pub waiting: Vec<PayWaitingView>,
     pub ended: bool,
+    /// Paid time off entered for the period (#275).
+    pub time_off: Vec<TimeOffView>,
 }
 
 impl From<p::Dashboard> for PayrollDashboardView {
@@ -179,6 +181,7 @@ impl From<p::Dashboard> for PayrollDashboardView {
             carried: d.carried.into_iter().map(Into::into).collect(),
             waiting: d.waiting.into_iter().map(Into::into).collect(),
             ended: d.ended,
+            time_off: d.time_off.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -302,6 +305,73 @@ pub struct SetPayrollProviderIdRequest {
     pub person_id: u64,
     /// None or empty clears it.
     pub provider_id: Option<String>,
+}
+
+// --- Time off (#275) -------------------------------------------------------
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimeOffKind {
+    Vacation,
+    Sick,
+    Holiday,
+}
+
+impl From<TimeOffKind> for p::TimeOffKind {
+    fn from(k: TimeOffKind) -> Self {
+        match k {
+            TimeOffKind::Vacation => p::TimeOffKind::Vacation,
+            TimeOffKind::Sick => p::TimeOffKind::Sick,
+            TimeOffKind::Holiday => p::TimeOffKind::Holiday,
+        }
+    }
+}
+
+impl From<p::TimeOffKind> for TimeOffKind {
+    fn from(k: p::TimeOffKind) -> Self {
+        match k {
+            p::TimeOffKind::Vacation => TimeOffKind::Vacation,
+            p::TimeOffKind::Sick => TimeOffKind::Sick,
+            p::TimeOffKind::Holiday => TimeOffKind::Holiday,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimeOffView {
+    pub id: u64,
+    pub person_id: u64,
+    pub person_name: String,
+    pub kind: TimeOffKind,
+    pub minutes: u32,
+    pub note: String,
+    pub created_by: String,
+    pub created_at_ns: u64,
+}
+
+impl From<p::TimeOff> for TimeOffView {
+    fn from(t: p::TimeOff) -> Self {
+        TimeOffView {
+            id: t.id as u64,
+            person_id: t.person_id as u64,
+            person_name: t.person_name,
+            kind: t.kind.into(),
+            minutes: t.minutes as u32,
+            note: t.note,
+            created_by: t.created_by,
+            created_at_ns: t.created_at_ns,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct AddTimeOffRequest {
+    pub company_id: u64,
+    /// The first day of the pay period.
+    pub start: String,
+    pub person_id: u64,
+    pub kind: TimeOffKind,
+    pub minutes: u32,
+    pub note: String,
 }
 
 // --- Register import (#261) -------------------------------------------------

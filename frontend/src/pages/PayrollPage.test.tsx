@@ -1,16 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   PayPeriodStatus,
   PayrollImportStatus,
   PayrollLayout,
   PayScheduleKind,
   PayWaitReason,
+  TimeOffKind,
   type PayrollDashboardView,
   type PayrollImportView,
   type PayrollOverviewView,
 } from "../bindings/organization/organization";
-import { hours, PayrollScreen, type PayrollActions } from "./PayrollPage";
+import { hours, PayrollScreen, timeOffMinutes, type PayrollActions } from "./PayrollPage";
 
 const posted: PayrollImportView = {
   id: 3n,
@@ -75,6 +76,7 @@ const open: PayrollDashboardView = {
   lines: [{ person_id: 1n, person_name: "Ann", place_id: 20n, place_name: "Location 1", worked_in: "2026-12-07", regular_minutes: 2400n, overtime_minutes: 300n, tips_cents: 5_000n }],
   carried: [{ person_id: 1n, person_name: "Ann", place_id: 20n, place_name: "Location 1", worked_in: "2026-11-30", regular_minutes: 0n, overtime_minutes: -60n, tips_cents: 0n }],
   waiting: [{ person_id: 2n, person_name: "Ken", place_id: 20n, place_name: "Location 1", week_start: "2026-12-07", reason: PayWaitReason.Submitted }],
+  time_off: [],
 };
 
 function show(dash: PayrollDashboardView, canApprove = true, o = overview, actions = mk()) {
@@ -198,4 +200,47 @@ test("HR managers read the register but can't import or post", async () => {
   expect(await screen.findByText(/posted to the books on/)).toBeInTheDocument();
   expect(screen.queryByLabelText(/Register file/)).toBeNull();
   expect(screen.queryByRole("button", { name: /Post to the books/ })).toBeNull();
+});
+
+test("time off reads as typed hours", () => {
+  expect(timeOffMinutes("8")).toBe(480);
+  expect(timeOffMinutes("7.5")).toBe(450);
+  expect(timeOffMinutes("0.1")).toBeUndefined();
+  expect(timeOffMinutes("201")).toBeUndefined();
+  expect(timeOffMinutes("abc")).toBeUndefined();
+});
+
+test("the owner or HR adds and removes time off in an open period", async () => {
+  const actions = { ...mk(), addTimeOff: vi.fn(async () => {}), removeTimeOff: vi.fn(async () => {}) };
+  const dash = {
+    ...open,
+    time_off: [{ id: 5n, person_id: 1n, person_name: "Ann", kind: TimeOffKind.Sick, minutes: 240, note: "", created_by: "x", created_at_ns: 0n }],
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PayrollScreen overview={overview} start={dash.start} onStart={() => {}} dash={dash} canApprove={false} actions={actions} people={[{ id: 3n, name: "Mai" }]} today="2026-12-16" />
+    </QueryClientProvider>,
+  );
+  const section = screen.getByRole("region", { name: "Time off" });
+  expect(within(section).getAllByText("4 h").length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "Remove sick for Ann" }));
+  await waitFor(() => expect(actions.removeTimeOff).toHaveBeenCalledWith(5n));
+  const add = screen.getByRole("button", { name: "Add time off" });
+  expect(add).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Person"), { target: { value: "3" } });
+  fireEvent.change(screen.getByLabelText("Hours"), { target: { value: "8" } });
+  fireEvent.change(screen.getByLabelText(/Note/), { target: { value: "Trip" } });
+  fireEvent.click(add);
+  await waitFor(() => expect(actions.addTimeOff).toHaveBeenCalledWith("2026-12-07", 3n, TimeOffKind.Vacation, 480, "Trip"));
+});
+
+test("time off in an approved period is read-only", () => {
+  show({
+    ...open,
+    status: PayPeriodStatus.Approved,
+    time_off: [{ id: 5n, person_id: 1n, person_name: "Ann", kind: TimeOffKind.Holiday, minutes: 480, note: "", created_by: "x", created_at_ns: 0n }],
+  });
+  expect(screen.getByText("Holiday")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Add time off" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument();
 });

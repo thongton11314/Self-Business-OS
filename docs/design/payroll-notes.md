@@ -14,7 +14,7 @@ Release 2 payroll follows [decision 0031](../decisions/0031-payroll-manual-dashb
 | Carried forward | A period also shows changes to approved periods from the last 120 days: time fixed after a reopened timesheet, or left out earlier. It is the live total for that period minus what has been paid for it, so each change is paid once. Lines can be negative. |
 | Who sees it | The owner and HR managers (`payroll.read`). Pay rates and salaries stay sealed with vetKeys; payroll never reads them. |
 
-Left for follow-ups (#259's scope): time off, paid in cash or split pay, the estimated gross on board 25, and per-person pay changes in the "Changes this period" column. The import is #261, pay stubs #262.
+Left for follow-ups (#259's scope), now filed: time off (#275), per-person pay changes in the "Changes this period" column (#276), the estimated gross on board 25 (#277), and paid in cash or split pay (#278). The import is #261, pay stubs #262.
 
 ## Export (#260)
 
@@ -28,7 +28,17 @@ Left for follow-ups (#259's scope): time off, paid in cash or split pay, the est
 | Audit | Each download is `payroll.export` (the file's digest), each ID change `payroll.provider_id`, and "I've submitted payroll" `payroll.submitted`, which marks the period exported. |
 
 
-## Register import (#261)
+## Time off (#275)
+
+| Topic | How it works |
+|---|---|
+| Who | The owner (`payroll.approve`) or an HR manager (`people.manage`) adds and removes time off. Payroll readers see it on the dashboard. |
+| What | Per person: vacation, sick or holiday hours, from a quarter hour to 200 hours an entry, with an optional one-line note of up to 200 characters (the form asks for no medical details). Several entries for one person add up. Up to 2,000 entries a period. Only for someone with a job at the company. |
+| When | Only while the period is open. Once it is approved its time off is locked, like its lines. |
+| Export | Gusto layout: `Vacation_hours`, `Sick_hours` and `Holiday_hours` columns, after `cash_tips`, one row per person (a person with only time off gets a row too). The names are a guess like the rest of the layout; match them to the policies in Gusto on the first upload. Standard layout: rows with pay type `vacation`, `sick` or `holiday`, hours, and no location (the provider pays it at the person's job). Everyone with time off needs a provider employee ID. |
+| Not here | Requests from staff, approvals of requests, balances and accruals: the provider tracks balances. The register import's hours check still compares worked hours only, so a register whose hours column includes time off shows an hours difference to read past. |
+| Audit | `payroll.time_off` and `payroll.time_off_remove`. |
+
 
 | Topic | How it works |
 |---|---|
