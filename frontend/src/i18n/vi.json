@@ -5938,5 +5938,161 @@
   "rev.kindTimesheets": {
     "text": "Bảng chấm công đã được duyệt",
     "source": "a28aac63"
+  },
+  "owner.title": {
+    "text": "Chuyển giao quyền sở hữu",
+    "source": "013172bb"
+  },
+  "owner.help": {
+    "text": "Trao tổ chức cho một người đã có quyền truy cập. Họ chấp nhận bằng mã xác thực, và thay đổi diễn ra sau 72 giờ.",
+    "source": "718d1c0b"
+  },
+  "owner.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "owner.offerTitle": {
+    "text": "{name} muốn trao tổ chức cho bạn",
+    "source": "85699bb8"
+  },
+  "owner.openTitle": {
+    "text": "Chuyển giao cho {name}",
+    "source": "c20f3508"
+  },
+  "owner.offerLead": {
+    "text": "Bạn sẽ trở thành chủ sở hữu: mọi công ty, con người và tiền bạc. Chỉ chấp nhận nếu bạn đã biết trước việc này.",
+    "source": "cd116294"
+  },
+  "owner.openLead": {
+    "text": "Không có gì thay đổi cho đến khi hết thời gian chờ. Một trong hai người có thể hủy trước lúc đó.",
+    "source": "a911086b"
+  },
+  "owner.step.started": {
+    "text": "Bắt đầu chuyển giao · {when}",
+    "source": "320e2926"
+  },
+  "owner.keep.admin.detail": {
+    "text": "{name} ở lại với vai trò Quản trị sau đó.",
+    "source": "b736506f"
+  },
+  "owner.keep.leave.detail": {
+    "text": "{name} rời tổ chức sau đó.",
+    "source": "91b301c7"
+  },
+  "owner.step.accepted": {
+    "text": "{name} đã chấp nhận · {when}",
+    "source": "66680d68"
+  },
+  "owner.step.acceptedDetail": {
+    "text": "Đã xác nhận bằng mã xác thực.",
+    "source": "0d897fcb"
+  },
+  "owner.step.waitingAccept": {
+    "text": "Đang chờ {name} chấp nhận",
+    "source": "2be74a53"
+  },
+  "owner.step.offerEnds": {
+    "text": "Lời đề nghị hết hạn {when}.",
+    "source": "08419bea"
+  },
+  "owner.step.wait": {
+    "text": "Chờ 72 giờ · còn {days} ngày {hours} giờ",
+    "source": "37a69f7c"
+  },
+  "owner.step.waitDetail": {
+    "text": "Một trong hai người có thể hủy đến {when}.",
+    "source": "767b9fa8"
+  },
+  "owner.step.waitLater": {
+    "text": "Chờ 72 giờ",
+    "source": "9fbfd9ee"
+  },
+  "owner.step.waitLaterDetail": {
+    "text": "Bắt đầu khi chủ sở hữu mới chấp nhận.",
+    "source": "4621c617"
+  },
+  "owner.step.becomes": {
+    "text": "{name} trở thành chủ sở hữu",
+    "source": "67d3d70e"
+  },
+  "owner.step.becomesDetail": {
+    "text": "Quyền chủ sở hữu được chuyển và nhật ký kiểm toán ghi lại.",
+    "source": "e31bdbe0"
+  },
+  "owner.accept": {
+    "text": "Chấp nhận bằng mã xác thực của tôi",
+    "source": "eb633e65"
+  },
+  "owner.decline": {
+    "text": "Từ chối",
+    "source": "58eaef39"
+  },
+  "owner.cancel": {
+    "text": "Hủy chuyển giao",
+    "source": "19341153"
+  },
+  "owner.ended.done": {
+    "text": "Đã chuyển giao xong: {name} là chủ sở hữu.",
+    "source": "262949fa"
+  },
+  "owner.ended.cancelled": {
+    "text": "Việc chuyển giao đã bị hủy. Không có gì thay đổi.",
+    "source": "a67eef4e"
+  },
+  "owner.ended.declined": {
+    "text": "{name} đã từ chối chuyển giao. Không có gì thay đổi.",
+    "source": "0993938f"
+  },
+  "owner.ended.expired": {
+    "text": "{name} không chấp nhận trong 7 ngày. Không có gì thay đổi.",
+    "source": "3b9d9008"
+  },
+  "owner.start": {
+    "text": "Bắt đầu chuyển giao",
+    "source": "92b10927"
+  },
+  "owner.newOwner": {
+    "text": "Chủ sở hữu mới",
+    "source": "87b72e76"
+  },
+  "owner.pick": {
+    "text": "Chọn một người có quyền truy cập",
+    "source": "c4b36766"
+  },
+  "owner.youAfter": {
+    "text": "Bạn sau khi chuyển giao",
+    "source": "e7173200"
+  },
+  "owner.keep.admin": {
+    "text": "Ở lại với vai trò Quản trị",
+    "source": "3e7ac224"
+  },
+  "owner.keep.leave": {
+    "text": "Rời tổ chức",
+    "source": "4d2f8356"
+  },
+  "owner.separate": {
+    "text": "Chỉ chọn được người đã có quyền truy cập. Việc chuyển giao chuyển vai trò Chủ sở hữu trong ứng dụng; quyền điều khiển hosting và danh tính sao lưu là riêng và chỉ chuyển theo sổ tay vận hành hosting.",
+    "source": "24d097f8"
+  },
+  "owner.startButton": {
+    "text": "Bắt đầu chuyển giao",
+    "source": "4f442d87"
+  },
+  "owner.notOwner": {
+    "text": "Chỉ chủ sở hữu mới có thể chuyển giao tổ chức.",
+    "source": "8a9fdf6c"
+  },
+  "owner.whyTitle": {
+    "text": "Vì sao 72 giờ",
+    "source": "e5bb19b5"
+  },
+  "owner.why": {
+    "text": "Một phiên đăng nhập bị đánh cắp không thể chiếm ứng dụng: cả hai người đều nhận email ở mỗi bước, một trong hai có thể hủy cho đến khi hết thời gian chờ, và cả hai bước đều cần mã xác thực.",
+    "source": "dba6c7be"
+  },
+  "admin.link.owner": {
+    "text": "Chủ sở hữu",
+    "source": "9b22be74"
   }
 }
