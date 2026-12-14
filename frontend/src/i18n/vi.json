@@ -2098,5 +2098,157 @@
   "integ.disconnect": {
     "text": "Ngắt kết nối",
     "source": "da84790b"
+  },
+  "biz.unit.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "biz.unit.headOffice": {
+    "text": "Trụ sở chính",
+    "source": "3056b2e5"
+  },
+  "biz.unit.holdingOffice": {
+    "text": "Văn phòng công ty mẹ",
+    "source": "d0eff290"
+  },
+  "biz.add.location": {
+    "text": "Thêm địa điểm",
+    "source": "383023fb"
+  },
+  "biz.add.headOffice": {
+    "text": "Thêm trụ sở chính",
+    "source": "c80803ba"
+  },
+  "biz.add.holdingOffice": {
+    "text": "Thêm văn phòng công ty mẹ",
+    "source": "b881bc39"
+  },
+  "biz.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "biz.crumb": {
+    "text": "Quản trị › Thiết lập doanh nghiệp",
+    "source": "89ed99b9"
+  },
+  "biz.title": {
+    "text": "Thiết lập doanh nghiệp",
+    "source": "be038a82"
+  },
+  "biz.companies": {
+    "text": "Công ty",
+    "source": "58434b48"
+  },
+  "biz.companiesHelp": {
+    "text": "Mỗi pháp nhân, kèm năm tài chính và múi giờ. Các pháp nhân đã lưu trữ vẫn còn trên hồ sơ cũ.",
+    "source": "b169326b"
+  },
+  "biz.noCompanies": {
+    "text": "Chưa có công ty nào. Hãy thêm công ty đầu tiên bên dưới.",
+    "source": "4052cd56"
+  },
+  "biz.units": {
+    "text": "Văn phòng và địa điểm",
+    "source": "2c1c7293"
+  },
+  "biz.unitsHelp": {
+    "text": "Tạm thời hãy gõ địa chỉ; tìm kiếm trên bản đồ sẽ có sau.",
+    "source": "e47b4972"
+  },
+  "biz.companyFirst": {
+    "text": "Hãy thêm công ty trước.",
+    "source": "b4bdf5cc"
+  },
+  "biz.restore": {
+    "text": "Khôi phục",
+    "source": "0ff87f71"
+  },
+  "biz.archive": {
+    "text": "Lưu trữ",
+    "source": "73690b65"
+  },
+  "biz.archived": {
+    "text": "Đã lưu trữ",
+    "source": "af5c5293"
+  },
+  "biz.holding": {
+    "text": "Công ty mẹ",
+    "source": "c43b5237"
+  },
+  "biz.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "biz.fiscalStarts": {
+    "text": " · năm tài chính bắt đầu từ {month}",
+    "source": "52e9e634"
+  },
+  "biz.taxIdLine": {
+    "text": " · mã số thuế {id}",
+    "source": "be297cd5"
+  },
+  "biz.noAddress": {
+    "text": "Chưa có địa chỉ",
+    "source": "eb33c398"
+  },
+  "biz.editAddress": {
+    "text": "Sửa địa chỉ",
+    "source": "7a039871"
+  },
+  "biz.addressFor": {
+    "text": "Địa chỉ của {name}",
+    "source": "8b621029"
+  },
+  "biz.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "biz.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "biz.addCompanyTitle": {
+    "text": "Thêm công ty",
+    "source": "dcba285c"
+  },
+  "biz.legalName": {
+    "text": "Tên pháp lý",
+    "source": "2c0b8b9d"
+  },
+  "biz.type": {
+    "text": "Loại",
+    "source": "d155d06d"
+  },
+  "biz.taxId": {
+    "text": "Mã số thuế (không bắt buộc)",
+    "source": "483acf1e"
+  },
+  "biz.fiscalYear": {
+    "text": "Năm tài chính bắt đầu",
+    "source": "3f5fb625"
+  },
+  "biz.timeZone": {
+    "text": "Múi giờ",
+    "source": "e4db741a"
+  },
+  "biz.addCompany": {
+    "text": "Thêm công ty",
+    "source": "d301af03"
+  },
+  "biz.addUnitTitle": {
+    "text": "Thêm văn phòng hoặc địa điểm",
+    "source": "76d6f269"
+  },
+  "biz.kind": {
+    "text": "Loại",
+    "source": "3ff50c63"
+  },
+  "biz.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "biz.street": {
+    "text": "Địa chỉ",
+    "source": "652d7bb2"
   }
 }

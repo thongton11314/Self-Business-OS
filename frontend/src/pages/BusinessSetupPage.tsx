@@ -5,43 +5,32 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import {
-  BasisKey,
-  EntityTypeKey,
-  NodeKindKey,
-  type NewLegalEntity,
-  type NewUnit,
-  type NodeView,
-} from "../bindings/organization/organization";
+import { BasisKey, EntityTypeKey, NodeKindKey, type NewLegalEntity, type NewUnit, type NodeView } from "../bindings/organization/organization";
 import { managesOrganization } from "../setup/steps";
 import { useMe, useNodes } from "../shell/data";
 import { AccessMode, RoleKey } from "../bindings/organization/organization";
 import { CatalogsSection } from "./CatalogsSection";
 import { LoansSection, PastYearsSection } from "./OwnerMoneySections";
+import { dateLocale, useT, type MessageKey } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
 
-export const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+/** Month 1 to 12 by name in the current language. */
+export function monthName(m: number): string {
+  return new Date(2024, m - 1, 1).toLocaleDateString(dateLocale(), { month: "long" });
+}
 
-export const UNIT_LABEL: Partial<Record<NodeKindKey, string>> = {
-  [NodeKindKey.Location]: "Location",
-  [NodeKindKey.HeadOffice]: "Head office",
-  [NodeKindKey.HoldingOffice]: "Holding office",
+export const UNIT_LABEL: Partial<Record<NodeKindKey, MessageKey>> = {
+  [NodeKindKey.Location]: "biz.unit.location",
+  [NodeKindKey.HeadOffice]: "biz.unit.headOffice",
+  [NodeKindKey.HoldingOffice]: "biz.unit.holdingOffice",
+};
+const ADD_UNIT: Partial<Record<NodeKindKey, MessageKey>> = {
+  [NodeKindKey.Location]: "biz.add.location",
+  [NodeKindKey.HeadOffice]: "biz.add.headOffice",
+  [NodeKindKey.HoldingOffice]: "biz.add.holdingOffice",
 };
 
 /** Unit kinds a company can hold: a holding office only under a holding company. */
@@ -63,9 +52,9 @@ export function BusinessSetupPage() {
   const qc = useQueryClient();
   const nodes = useNodes(true);
   const me = useMe();
+  const { t } = useT();
   const zones = useQuery({ queryKey: ["time_zones"], enabled: !!api, queryFn: () => api!.time_zones() });
-  const refresh = () =>
-    Promise.all([qc.invalidateQueries({ queryKey: ["nodes", principal] }), qc.invalidateQueries({ queryKey: ["setup", principal] })]);
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["nodes", principal] }), qc.invalidateQueries({ queryKey: ["setup", principal] })]);
   const m = useMutation({
     mutationFn: (f: () => Promise<unknown>) => f(),
     onSuccess: refresh,
@@ -74,10 +63,9 @@ export function BusinessSetupPage() {
     addCompany: (c) => m.mutateAsync(async () => ok(await api!.create_legal_entity(c))),
     addUnit: (u) => m.mutateAsync(async () => ok(await api!.create_unit(u))),
     setAddress: (id, address) => m.mutateAsync(async () => ok(await api!.update_node(id, { address }))),
-    setArchived: (id, archived) =>
-      m.mutateAsync(async () => ok(await (archived ? api!.archive_node(id) : api!.restore_node(id)))),
+    setArchived: (id, archived) => m.mutateAsync(async () => ok(await (archived ? api!.archive_node(id) : api!.restore_node(id)))),
   };
-  if (nodes.isLoading) return <p>Loading…</p>;
+  if (nodes.isLoading) return <p>{t("biz.loading")}</p>;
   if (nodes.error) return <p role="alert">{nodes.error.message}</p>;
   const canEdit = managesOrganization(me.data?.grants ?? [], nodes.data ?? []);
   // Loans and past years are the owner's alone; others never call for them.
@@ -102,30 +90,31 @@ export function BusinessSetupPage() {
 export function BusinessSetupScreen({ nodes, zones, actions }: { nodes: readonly NodeView[]; zones: readonly string[]; actions: BusinessActions }) {
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity);
   const root = nodes.find((n) => n.kind === NodeKindKey.Organization);
+  const { t } = useT();
   return (
     <section className="max-w-4xl space-y-10">
       <div>
-        <p className="text-sm text-slate-500">Admin › Business setup</p>
-        <h1 className="text-2xl font-semibold">Business setup</h1>
+        <p className="text-sm text-slate-500">{t("biz.crumb")}</p>
+        <h1 className="text-2xl font-semibold">{t("biz.title")}</h1>
       </div>
       <div>
-        <h2 className="text-lg font-semibold">Companies</h2>
-        <p className="text-sm text-slate-500">Each legal entity, with its fiscal year and time zone. Archived ones stay on old records.</p>
+        <h2 className="text-lg font-semibold">{t("biz.companies")}</h2>
+        <p className="text-sm text-slate-500">{t("biz.companiesHelp")}</p>
         <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
           {companies.map((c) => (
             <CompanyRow key={c.id.toString()} company={c} units={nodes.filter((n) => n.parent_id === c.id)} actions={actions} />
           ))}
-          {companies.length === 0 && <li className="py-3 text-sm text-slate-500">No companies yet. Add your first one below.</li>}
+          {companies.length === 0 && <li className="py-3 text-sm text-slate-500">{t("biz.noCompanies")}</li>}
         </ul>
         <CompanyForm zones={zones} defaultZone={root?.time_zone} onAdd={actions.addCompany} />
       </div>
       <div>
-        <h2 className="text-lg font-semibold">Offices and locations</h2>
-        <p className="text-sm text-slate-500">Type the street address for now; map search comes later.</p>
+        <h2 className="text-lg font-semibold">{t("biz.units")}</h2>
+        <p className="text-sm text-slate-500">{t("biz.unitsHelp")}</p>
         {companies.some((c) => !c.archived) ? (
           <UnitForm companies={companies.filter((c) => !c.archived)} zones={zones} onAdd={actions.addUnit} />
         ) : (
-          <p className="mt-3 text-sm text-slate-500">Add a company first.</p>
+          <p className="mt-3 text-sm text-slate-500">{t("biz.companyFirst")}</p>
         )}
       </div>
     </section>
@@ -134,6 +123,7 @@ export function BusinessSetupScreen({ nodes, zones, actions }: { nodes: readonly
 
 function ArchiveButton({ node, actions }: { node: NodeView; actions: BusinessActions }) {
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   return (
     <button
       type="button"
@@ -144,26 +134,27 @@ function ArchiveButton({ node, actions }: { node: NodeView; actions: BusinessAct
         actions.setArchived(node.id, !node.archived).finally(() => setBusy(false));
       }}
     >
-      {node.archived ? "Restore" : "Archive"}
+      {node.archived ? t("biz.restore") : t("biz.archive")}
     </button>
   );
 }
 
 function CompanyRow({ company, units, actions }: { company: NodeView; units: NodeView[]; actions: BusinessActions }) {
   const e = company.entity;
+  const { t } = useT();
   return (
     <li className="py-3" data-testid={`company-${company.id}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-medium">
             {company.name}
-            {company.archived && <span className="ml-2 text-xs text-slate-500">Archived</span>}
+            {company.archived && <span className="ml-2 text-xs text-slate-500">{t("biz.archived")}</span>}
           </p>
           <p className="text-sm text-slate-500">
-            {e?.entity_type === EntityTypeKey.Holding ? "Holding company" : "Company"}
-            {e && ` · fiscal year starts ${MONTHS[e.fiscal_year_start_month - 1]}`}
+            {e?.entity_type === EntityTypeKey.Holding ? t("biz.holding") : t("biz.company")}
+            {e && t("biz.fiscalStarts", { month: monthName(e.fiscal_year_start_month) })}
             {` · ${company.time_zone}`}
-            {e?.tax_id && ` · tax id ${e.tax_id}`}
+            {e?.tax_id && t("biz.taxIdLine", { id: e.tax_id })}
           </p>
         </div>
         <ArchiveButton node={company} actions={actions} />
@@ -181,6 +172,7 @@ function CompanyRow({ company, units, actions }: { company: NodeView; units: Nod
 
 function UnitRow({ unit, actions }: { unit: NodeView; actions: BusinessActions }) {
   const [editing, setEditing] = useState(false);
+  const { t } = useT();
   const [address, setAddress] = useState(unit.address ?? "");
   const [error, setError] = useState<string>();
   const save = async (ev: FormEvent) => {
@@ -198,15 +190,15 @@ function UnitRow({ unit, actions }: { unit: NodeView; actions: BusinessActions }
       <div className="flex items-start justify-between gap-3">
         <div>
           <p>
-            {unit.name} <span className="text-slate-500">· {UNIT_LABEL[unit.kind]}</span>
-            {unit.archived && <span className="ml-2 text-xs text-slate-500">Archived</span>}
+            {unit.name} <span className="text-slate-500">· {UNIT_LABEL[unit.kind] && t(UNIT_LABEL[unit.kind]!)}</span>
+            {unit.archived && <span className="ml-2 text-xs text-slate-500">{t("biz.archived")}</span>}
           </p>
-          {!editing && <p className="text-slate-500">{unit.address ?? "No address yet"}</p>}
+          {!editing && <p className="text-slate-500">{unit.address ?? t("biz.noAddress")}</p>}
         </div>
         <div className="flex gap-2">
           {!editing && !unit.archived && (
             <button type="button" className={button} onClick={() => setEditing(true)}>
-              Edit address
+              {t("biz.editAddress")}
             </button>
           )}
           <ArchiveButton node={unit} actions={actions} />
@@ -215,14 +207,14 @@ function UnitRow({ unit, actions }: { unit: NodeView; actions: BusinessActions }
       {editing && (
         <form onSubmit={save} className="mt-2 flex flex-wrap gap-2">
           <label className="sr-only" htmlFor={`addr-${unit.id}`}>
-            Address for {unit.name}
+            {t("biz.addressFor", { name: unit.name })}
           </label>
           <input id={`addr-${unit.id}`} className={`${input} min-w-64 flex-1`} value={address} maxLength={300} onChange={(e) => setAddress(e.target.value)} />
           <button type="submit" className={button}>
-            Save
+            {t("biz.save")}
           </button>
           <button type="button" className={button} onClick={() => setEditing(false)}>
-            Cancel
+            {t("biz.cancel")}
           </button>
           {error && (
             <p role="alert" className="w-full text-red-700 dark:text-red-400">
@@ -239,6 +231,7 @@ function CompanyForm({ zones, defaultZone, onAdd }: { zones: readonly string[]; 
   const [name, setName] = useState("");
   const [type, setType] = useState(EntityTypeKey.Company);
   const [taxId, setTaxId] = useState("");
+  const { t } = useT();
   const [month, setMonth] = useState(1);
   const [zone, setZone] = useState(defaultZone ?? "");
   const [error, setError] = useState<string>();
@@ -267,34 +260,34 @@ function CompanyForm({ zones, defaultZone, onAdd }: { zones: readonly string[]; 
   };
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800">
-      <h3 className="font-medium sm:col-span-2">Add a company</h3>
+      <h3 className="font-medium sm:col-span-2">{t("biz.addCompanyTitle")}</h3>
       <label className="grid gap-1 text-sm">
-        Legal name
+        {t("biz.legalName")}
         <input className={input} value={name} required maxLength={120} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">
-        Type
+        {t("biz.type")}
         <select className={input} value={type} onChange={(e) => setType(e.target.value as EntityTypeKey)}>
-          <option value={EntityTypeKey.Company}>Company</option>
-          <option value={EntityTypeKey.Holding}>Holding company</option>
+          <option value={EntityTypeKey.Company}>{t("biz.company")}</option>
+          <option value={EntityTypeKey.Holding}>{t("biz.holding")}</option>
         </select>
       </label>
       <label className="grid gap-1 text-sm">
-        Tax id (optional)
+        {t("biz.taxId")}
         <input className={input} value={taxId} placeholder="12-3456789" maxLength={20} onChange={(e) => setTaxId(e.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">
-        Fiscal year starts
+        {t("biz.fiscalYear")}
         <select className={input} value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-          {MONTHS.map((m, i) => (
-            <option key={m} value={i + 1}>
-              {m}
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+            <option key={m} value={m}>
+              {monthName(m)}
             </option>
           ))}
         </select>
       </label>
       <label className="grid gap-1 text-sm">
-        Time zone
+        {t("biz.timeZone")}
         <select className={input} value={tz} onChange={(e) => setZone(e.target.value)}>
           {zones.map((z) => (
             <option key={z}>{z}</option>
@@ -303,7 +296,7 @@ function CompanyForm({ zones, defaultZone, onAdd }: { zones: readonly string[]; 
       </label>
       <div className="flex items-end">
         <button type="submit" className={primary} disabled={busy || !tz}>
-          Add company
+          {t("biz.addCompany")}
         </button>
       </div>
       {error && (
@@ -320,6 +313,7 @@ function UnitForm({ companies, zones, onAdd }: { companies: NodeView[]; zones: r
   const company = companies.find((c) => c.id === companyId) ?? companies[0];
   const kinds = unitKindsFor(company);
   const [kind, setKind] = useState(NodeKindKey.Location);
+  const { t } = useT();
   const [name, setName] = useState("");
   const [zone, setZone] = useState("");
   const [address, setAddress] = useState("");
@@ -343,9 +337,9 @@ function UnitForm({ companies, zones, onAdd }: { companies: NodeView[]; zones: r
   };
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800">
-      <h3 className="font-medium sm:col-span-2">Add an office or location</h3>
+      <h3 className="font-medium sm:col-span-2">{t("biz.addUnitTitle")}</h3>
       <label className="grid gap-1 text-sm">
-        Company
+        {t("biz.company")}
         <select
           className={input}
           value={company.id.toString()}
@@ -362,21 +356,21 @@ function UnitForm({ companies, zones, onAdd }: { companies: NodeView[]; zones: r
         </select>
       </label>
       <label className="grid gap-1 text-sm">
-        Kind
+        {t("biz.kind")}
         <select className={input} value={k} onChange={(e) => setKind(e.target.value as NodeKindKey)}>
           {kinds.map((x) => (
             <option key={x} value={x}>
-              {UNIT_LABEL[x]}
+              {t(UNIT_LABEL[x]!)}
             </option>
           ))}
         </select>
       </label>
       <label className="grid gap-1 text-sm">
-        Name
+        {t("biz.name")}
         <input className={input} value={name} required maxLength={120} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">
-        Time zone
+        {t("biz.timeZone")}
         <select className={input} value={tz} onChange={(e) => setZone(e.target.value)}>
           {zones.map((z) => (
             <option key={z}>{z}</option>
@@ -384,12 +378,12 @@ function UnitForm({ companies, zones, onAdd }: { companies: NodeView[]; zones: r
         </select>
       </label>
       <label className="grid gap-1 text-sm sm:col-span-2">
-        Street address
+        {t("biz.street")}
         <input className={input} value={address} maxLength={300} placeholder="12 Pike St, Seattle, WA 98101" onChange={(e) => setAddress(e.target.value)} />
       </label>
       <div>
         <button type="submit" className={primary} disabled={busy}>
-          Add {UNIT_LABEL[k]?.toLowerCase()}
+          {t(ADD_UNIT[k]!)}
         </button>
       </div>
       {error && (
