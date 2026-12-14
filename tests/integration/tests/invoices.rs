@@ -594,3 +594,67 @@ fn a_retainer_draft_is_prepared_on_its_day_and_never_sent() {
     );
     assert_eq!(r.next_on.as_deref(), Some("2027-02-01"));
 }
+
+#[test]
+fn client_job_sites_show_on_the_map_only_for_people_who_see_the_client() {
+    use organization::map_api::*;
+    let b = setup();
+    let id = client(&b);
+    let site = call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "save_client_site",
+        (JobSiteInput {
+            id: 0,
+            client_id: id,
+            name: "Main office".into(),
+            address: "1 Sample St".into(),
+            next_visit_on: None,
+            next_visit_note: String::new(),
+        },),
+    )
+    .unwrap();
+    call_update::<ApiResult<()>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "set_client_site_pin",
+        (site, 47_610_000i64, -122_330_000i64, false),
+    )
+    .unwrap();
+    let map =
+        call_query::<ApiResult<MapView>>(&b.pic, b.id, accountant(), "locations_map", ()).unwrap();
+    assert_eq!(map.sites.len(), 1);
+    assert_eq!(map.sites[0].client_name, "Acme Studio");
+    assert_eq!(map.sites[0].lat_e6, Some(47_610_000));
+    // Someone with no grant sees no sites; oversight sees them but can't change them.
+    let stranger = user("stranger");
+    assert!(call_query::<ApiResult<Vec<JobSiteView>>>(
+        &b.pic,
+        b.id,
+        stranger,
+        "client_sites",
+        (id,)
+    )
+    .is_err());
+    assert!(call_update::<ApiResult<()>>(
+        &b.pic,
+        b.id,
+        controller_role(),
+        "archive_client_site",
+        (site,)
+    )
+    .is_err());
+    call_update::<ApiResult<()>>(&b.pic, b.id, accountant(), "archive_client_site", (site,))
+        .unwrap();
+    let left = call_query::<ApiResult<Vec<JobSiteView>>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "client_sites",
+        (id,),
+    )
+    .unwrap();
+    assert!(left.is_empty());
+}

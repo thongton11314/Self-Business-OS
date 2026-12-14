@@ -298,7 +298,7 @@ fn the_request_carries_no_key_and_no_personal_details() {
     let v: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(v["model"], DEFAULT_MODEL);
     assert_eq!(v["tool_choice"]["type"], "auto");
-    assert_eq!(v["tools"].as_array().unwrap().len(), 5);
+    assert_eq!(v["tools"].as_array().unwrap().len(), 6);
     assert!(v["messages"][0]["content"]
         .as_str()
         .unwrap()
@@ -506,6 +506,7 @@ fn no_tool_approves_posts_pays_or_sends() {
             "list_places",
             "financial_statement",
             "home_summary",
+            "job_sites",
             "draft_journal",
             "draft_invoice"
         ]

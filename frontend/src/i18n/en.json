@@ -1097,5 +1097,17 @@
   "fc.floorTitle": "Cash floor",
   "fc.warnBelow": "Warn me below",
   "fc.saveFloor": "Save floor",
-  "fc.floorNote": "When the low case dips under the floor, Home shows it with the week, and the Monday digest lists the bills that week."
+  "fc.floorNote": "When the low case dips under the floor, Home shows it with the week, and the Monday digest lists the bills that week.",
+  "loc.show": "Show on map",
+  "loc.ourLocations": "Our locations",
+  "loc.jobSites": "Client job sites",
+  "loc.thisWeek": "Scheduled this week",
+  "loc.jobSitesList": "Job sites ({count})",
+  "loc.noSites": "No job sites to show with these filters.",
+  "loc.nextVisit": "Next visit {date} {note}",
+  "loc.noVisit": "No visit scheduled",
+  "loc.nearest": "nearest: {name} {distance}",
+  "loc.addSite": "Add a job site to a client",
+  "loc.sitesNote": "A job site is an address on a client's record. Only people who can see that client see its sites. No one's live location is ever tracked.",
+  "loc.siteLabel": "{client}, job site {name}"
 }
