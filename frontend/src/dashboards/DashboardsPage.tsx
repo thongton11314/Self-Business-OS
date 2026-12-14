@@ -22,6 +22,7 @@ import {
 import { useNodes } from "../shell/data";
 import { Chart, DataTable, ListOrTiles } from "./Chart";
 import { downloadCsv, downloadPng } from "./format";
+import { useT } from "../i18n";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 
@@ -43,6 +44,7 @@ export function fromPeriod(p?: number): string {
 }
 
 export function DashboardsPage() {
+  const { t } = useT();
   const { api, principal } = useAuth();
   const nodes = useNodes(true).data ?? [];
   const list = useQuery({ queryKey: ["dashboards", principal], enabled: !!api, queryFn: async () => ok(await api!.dashboards()), retry: false });
@@ -53,16 +55,16 @@ export function DashboardsPage() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Dashboards</h1>
+        <h1 className="text-2xl font-semibold">{t("ask.dashboards")}</h1>
         <Link to="/admin/dashboards" className="text-sm underline">
-          Build dashboards
+          {t("ask.buildDashboards")}
         </Link>
       </div>
-      {list.isLoading && <p className="text-slate-500">Loading…</p>}
-      {list.isError && <p className="text-slate-500">Dashboards couldn't load. Try again in a moment.</p>}
+      {list.isLoading && <p className="text-slate-500">{t("ask.loading")}</p>}
+      {list.isError && <p className="text-slate-500">{t("ask.dashboardsCouldnTLoad2")}</p>}
       {all.length > 1 && (
         <label className="block text-sm">
-          Dashboard
+          {t("ask.dashboard")}
           <select className="ml-2 rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900" value={current ? keyOf(current) : ""} onChange={(e) => setChosen(e.target.value)}>
             {all.map((d) => (
               <option key={keyOf(d)} value={keyOf(d)}>
@@ -79,6 +81,7 @@ export function DashboardsPage() {
 }
 
 export function FilterBar({ nodes, filter, onChange }: { nodes: readonly NodeView[]; filter: DashboardFilterView; onChange: (f: DashboardFilterView) => void }) {
+  const { t } = useT();
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
   const places = nodes.filter(
     (n) => n.kind !== NodeKindKey.Organization && n.kind !== NodeKindKey.LegalEntity && !n.archived && (filter.company_id === undefined || n.legal_entity_id === filter.company_id),
@@ -86,16 +89,16 @@ export function FilterBar({ nodes, filter, onChange }: { nodes: readonly NodeVie
   const sel = "ml-1 rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900";
   const num = (v: string) => (v ? BigInt(v) : undefined);
   return (
-    <div role="group" aria-label="Filters" className="flex flex-wrap items-end gap-3 text-sm">
+    <div role="group" aria-label={t("ask.filters")} className="flex flex-wrap items-end gap-3 text-sm">
       <label>
-        Period
+        {t("ask.period")}
         <input type="month" className={sel} value={fromPeriod(filter.period)} onChange={(e) => onChange({ ...filter, period: toPeriod(e.target.value) })} />
       </label>
       {companies.length > 1 && (
         <label>
-          Company
+          {t("ask.company")}
           <select className={sel} value={filter.company_id?.toString() ?? ""} onChange={(e) => onChange({ ...filter, company_id: num(e.target.value), location_id: undefined })}>
-            <option value="">All</option>
+            <option value="">{t("ask.all")}</option>
             {companies.map((c) => (
               <option key={String(c.id)} value={String(c.id)}>
                 {c.name}
@@ -105,9 +108,9 @@ export function FilterBar({ nodes, filter, onChange }: { nodes: readonly NodeVie
         </label>
       )}
       <label>
-        Location
+        {t("ask.location")}
         <select className={sel} value={filter.location_id?.toString() ?? ""} onChange={(e) => onChange({ ...filter, location_id: num(e.target.value) })}>
-          <option value="">All</option>
+          <option value="">{t("ask.all")}</option>
           {places.map((p) => (
             <option key={String(p.id)} value={String(p.id)}>
               {p.name}
@@ -117,12 +120,12 @@ export function FilterBar({ nodes, filter, onChange }: { nodes: readonly NodeVie
       </label>
       {filter.client_id !== undefined && (
         <button type="button" className="rounded-full border border-slate-300 px-3 py-1 dark:border-slate-700" onClick={() => onChange({ ...filter, client_id: undefined })}>
-          One client · clear
+          {t("ask.oneClientClear")}
         </button>
       )}
       {(filter.period || filter.company_id || filter.location_id || filter.client_id) && (
         <button type="button" className="underline" onClick={() => onChange({})}>
-          Clear filters
+          {t("ask.clearFilters")}
         </button>
       )}
     </div>
@@ -130,14 +133,15 @@ export function FilterBar({ nodes, filter, onChange }: { nodes: readonly NodeVie
 }
 
 function Board({ api, which, filter, onFilter }: { api: Api; which: WhichView; filter: DashboardFilterView; onFilter: (f: DashboardFilterView) => void }) {
+  const { t } = useT();
   const { principal } = useAuth();
   const data = useQuery({
     queryKey: ["dashboard", principal, which, filter],
     queryFn: async () => ok(await api.dashboard(which, filter)),
     retry: false,
   });
-  if (data.isLoading) return <p className="text-slate-500">Loading…</p>;
-  if (data.isError || !data.data) return <p className="text-slate-500">This dashboard couldn't load.</p>;
+  if (data.isLoading) return <p className="text-slate-500">{t("ask.loading")}</p>;
+  if (data.isError || !data.data) return <p className="text-slate-500">{t("ask.thisDashboardCouldnT")}</p>;
   return <BoardBody api={api} which={which} view={data.data} onPick={(r) => onFilter(r.client_id !== undefined ? { ...filter, client_id: r.client_id } : { ...filter, location_id: r.node_id })} />;
 }
 
@@ -155,6 +159,7 @@ export function BoardBody({ api, which, view, onPick }: { api: Pick<Api, "save_m
 }
 
 export function Widget({ w, onPick }: { w: WidgetDataView; onPick?: (r: WidgetRowView) => void }) {
+  const { t } = useT();
   const svg = useRef<SVGSVGElement>(null);
   const [table, setTable] = useState(false);
   const isSvg = w.chart !== "list" && w.chart !== "tiles" && w.rows.length > 0;
@@ -169,14 +174,14 @@ export function Widget({ w, onPick }: { w: WidgetDataView; onPick?: (r: WidgetRo
       {w.rows.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-3 text-xs">
           <button type="button" className="underline" onClick={() => setTable(!table)}>
-            {table ? "Hide table" : "Show table"}
+            {table ? t("dash.hideTable") : t("dash.showTable")}
           </button>
           <button type="button" className="underline" onClick={() => downloadCsv(w)}>
-            CSV
+            {t("ask.csv")}
           </button>
           {isSvg && (
             <button type="button" className="underline" onClick={() => svg.current && downloadPng(w, svg.current)}>
-              PNG
+              {t("ask.png")}
             </button>
           )}
         </div>
@@ -187,6 +192,7 @@ export function Widget({ w, onPick }: { w: WidgetDataView; onPick?: (r: WidgetRo
 }
 
 function MyView({ api, which, view }: { api: Pick<Api, "save_my_dashboard" | "dashboard_widgets">; which: WhichView; view: DashboardDataView }) {
+  const { t } = useT();
   const qc = useQueryClient();
   const library = useQuery({ queryKey: ["dashboard_widgets"], queryFn: async () => ok(await api.dashboard_widgets()) });
   const [hidden, setHidden] = useState<string[]>(view.hidden);
@@ -199,8 +205,8 @@ function MyView({ api, which, view }: { api: Pick<Api, "save_my_dashboard" | "da
   const toggle = (list: string[], set: (v: string[]) => void, k: string) => set(list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
   return (
     <details className={card}>
-      <summary className="cursor-pointer text-sm font-semibold">Change my view</summary>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">Only you see these changes. The admin's version stays the default for everyone else.</p>
+      <summary className="cursor-pointer text-sm font-semibold">{t("ask.changeMyView")}</summary>
+      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{t("ask.onlyYouSeeThese")}</p>
       <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
         {(library.data ?? []).map((w: WidgetInfoView) => {
           const shown = onBoard.has(w.key) ? !hidden.includes(w.key) : added.includes(w.key);
@@ -215,7 +221,7 @@ function MyView({ api, which, view }: { api: Pick<Api, "save_my_dashboard" | "da
         })}
       </ul>
       <button type="button" className="mt-2 rounded bg-slate-900 px-3 py-1 text-sm text-white dark:bg-slate-100 dark:text-slate-900" disabled={save.isPending} onClick={() => save.mutate()}>
-        Save my view
+        {t("ask.saveMyView")}
       </button>
       {save.isError && <p className="mt-1 text-sm text-red-700">{save.error.message}</p>}
     </details>

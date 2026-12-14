@@ -3,23 +3,24 @@
 import { StatementKind, StatementSection, type DrillRef, type ReportScopeKey, type StatementView } from "../bindings/organization/organization";
 import { money, periodLabel } from "../books/money";
 import { table } from "../books/style";
+import { useT, type MessageKey } from "../i18n";
 
-export const KIND_LABEL: Record<StatementKind, string> = {
-  [StatementKind.ProfitAndLoss]: "Profit and loss",
-  [StatementKind.BalanceSheet]: "Balance sheet",
-  [StatementKind.CashFlow]: "Cash flow",
+export const KIND_LABEL: Record<StatementKind, MessageKey> = {
+  [StatementKind.ProfitAndLoss]: "report.kind.pnl",
+  [StatementKind.BalanceSheet]: "report.kind.balanceSheet",
+  [StatementKind.CashFlow]: "report.kind.cashFlow",
 };
 
-const SECTION_LABEL: Record<StatementSection, string> = {
-  [StatementSection.Revenue]: "Revenue",
-  [StatementSection.Expense]: "Expenses",
-  [StatementSection.CashAdjustment]: "Cash-basis adjustments",
-  [StatementSection.Asset]: "Assets",
-  [StatementSection.Liability]: "Liabilities",
-  [StatementSection.Equity]: "Equity",
-  [StatementSection.Operating]: "Operating activities",
-  [StatementSection.Investing]: "Investing activities",
-  [StatementSection.Financing]: "Financing activities",
+const SECTION_LABEL: Record<StatementSection, MessageKey> = {
+  [StatementSection.Revenue]: "report.section.revenue",
+  [StatementSection.Expense]: "report.section.expense",
+  [StatementSection.CashAdjustment]: "report.section.cashAdjustment",
+  [StatementSection.Asset]: "report.section.asset",
+  [StatementSection.Liability]: "report.section.liability",
+  [StatementSection.Equity]: "report.section.equity",
+  [StatementSection.Operating]: "report.section.operating",
+  [StatementSection.Investing]: "report.section.investing",
+  [StatementSection.Financing]: "report.section.financing",
 };
 
 const SECTIONS: Record<StatementKind, StatementSection[]> = {
@@ -28,19 +29,19 @@ const SECTIONS: Record<StatementKind, StatementSection[]> = {
   [StatementKind.CashFlow]: [StatementSection.Operating, StatementSection.Investing, StatementSection.Financing],
 };
 
-const TOTAL_LABEL: Record<string, string> = {
-  revenue: "Total revenue",
-  expenses: "Total expenses",
-  net_income: "Net income",
-  assets: "Total assets",
-  liabilities: "Total liabilities",
-  equity: "Total equity",
-  operating: "Net cash from operating",
-  investing: "Net cash from investing",
-  financing: "Net cash from financing",
-  net_change: "Net change in cash",
-  cash_start: "Cash at the start",
-  cash_end: "Cash at the end",
+export const TOTAL_LABEL: Record<string, MessageKey> = {
+  revenue: "report.total.revenue",
+  expenses: "report.total.expenses",
+  net_income: "report.total.netIncome",
+  assets: "report.total.assets",
+  liabilities: "report.total.liabilities",
+  equity: "report.total.equity",
+  operating: "report.total.operating",
+  investing: "report.total.investing",
+  financing: "report.total.financing",
+  net_change: "report.total.netChange",
+  cash_start: "report.total.cashStart",
+  cash_end: "report.total.cashEnd",
 };
 
 /** Keys for a scope, usable in query keys and selects. */
@@ -71,6 +72,7 @@ export function Statement({
   /** Names for the per-company columns of a combined statement. */
   companyName?: (id: bigint) => string;
 }) {
+  const { t } = useT();
   const companies = companiesIn(st);
   const combined = companies.length > 1;
   const elim = (sec: StatementSection, code: string) => st.eliminations.find((e) => e.section === sec && e.code === code && code !== "")?.amount_cents ?? 0n;
@@ -78,22 +80,21 @@ export function Statement({
   const cols = combined ? companies.length + 3 : 2;
   const title =
     st.kind === StatementKind.BalanceSheet
-      ? `As of the end of ${periodLabel(st.to_period)}`
+      ? t("report.asOfEnd", { period: periodLabel(st.to_period) })
       : st.from_period === st.to_period
         ? periodLabel(st.to_period)
-        : `${periodLabel(st.from_period)} to ${periodLabel(st.to_period)}`;
-  const total = (n: string) => st.totals.find((t) => t.name === n)?.amount_cents ?? 0n;
+        : t("report.range", { from: periodLabel(st.from_period), to: periodLabel(st.to_period) });
+  const total = (n: string) => st.totals.find((x) => x.name === n)?.amount_cents ?? 0n;
   return (
-    <section aria-label={KIND_LABEL[st.kind]} className="space-y-3">
+    <section aria-label={t(KIND_LABEL[st.kind])} className="space-y-3">
       <p className="text-sm text-slate-500">
         {title}
-        {st.basis === "Cash" && st.kind === StatementKind.ProfitAndLoss && ", cash basis"}
+        {st.basis === "Cash" && st.kind === StatementKind.ProfitAndLoss && t("report.cashBasisSuffix")}
       </p>
-      {st.lines.length === 0 && <p className="text-sm text-slate-500">Nothing posted in these months.</p>}
+      {st.lines.length === 0 && <p className="text-sm text-slate-500">{t("report.nothingPosted")}</p>}
       {st.intercompany_mismatch_cents !== 0n && (
         <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          Intercompany balances don't match by {money(st.intercompany_mismatch_cents < 0n ? -st.intercompany_mismatch_cents : st.intercompany_mismatch_cents)}: what the companies say they are owed and
-          what they say they owe differ. The difference stays in the combined totals until it is fixed.
+          {t("report.intercompanyMismatch", { amount: money(st.intercompany_mismatch_cents < 0n ? -st.intercompany_mismatch_cents : st.intercompany_mismatch_cents) })}
         </p>
       )}
       <div className="overflow-x-auto">
@@ -101,14 +102,14 @@ export function Statement({
           {combined && (
             <thead>
               <tr className="text-xs text-slate-500">
-                <th className="text-left font-medium">Line</th>
+                <th className="text-left font-medium">{t("report.col.line")}</th>
                 {companies.map((c) => (
                   <th key={String(c)} className="text-right font-medium">
-                    {companyName?.(c) ?? `Company ${c}`}
+                    {companyName?.(c) ?? t("report.col.company", { id: String(c) })}
                   </th>
                 ))}
-                <th className="text-right font-medium">Eliminations</th>
-                <th className="text-right font-medium">Combined</th>
+                <th className="text-right font-medium">{t("report.col.eliminations")}</th>
+                <th className="text-right font-medium">{t("report.col.combined")}</th>
               </tr>
             </thead>
           )}
@@ -119,7 +120,7 @@ export function Statement({
               return [
                 <tr key={sec}>
                   <th colSpan={cols} className="pt-3 text-left font-semibold">
-                    {SECTION_LABEL[sec]}
+                    {t(SECTION_LABEL[sec])}
                   </th>
                 </tr>,
                 ...lines.map((l, i) => (
@@ -137,7 +138,12 @@ export function Statement({
                     {combined && <td className="text-right tabular-nums text-teal-800 dark:text-teal-300">{elim(sec, l.code) === 0n ? "" : money(elim(sec, l.code), true)}</td>}
                     <td className="text-right tabular-nums">
                       {onDrill && l.drill.length > 0 ? (
-                        <button type="button" className="text-teal-700 hover:underline dark:text-teal-400" aria-label={`Lines behind ${l.name}`} onClick={() => onDrill(l.drill, l.name)}>
+                        <button
+                          type="button"
+                          className="text-teal-700 hover:underline dark:text-teal-400"
+                          aria-label={t("report.linesBehind", { name: l.name })}
+                          onClick={() => onDrill(l.drill, l.name)}
+                        >
                           {money(l.amount_cents + elim(sec, l.code), true)}
                         </button>
                       ) : (
@@ -150,27 +156,27 @@ export function Statement({
             })}
           </tbody>
           <tfoot>
-            {st.totals.map((t) => (
-              <tr key={t.name} className={t.name === "net_income" || t.name === "net_change" ? "border-t border-slate-300 font-semibold dark:border-slate-700" : ""}>
+            {st.totals.map((x) => (
+              <tr key={x.name} className={x.name === "net_income" || x.name === "net_change" ? "border-t border-slate-300 font-semibold dark:border-slate-700" : ""}>
                 <td className="py-0.5" colSpan={cols - 1}>
-                  {TOTAL_LABEL[t.name] ?? t.name}
+                  {TOTAL_LABEL[x.name] ? t(TOTAL_LABEL[x.name]) : x.name}
                 </td>
-                <td className="text-right tabular-nums" data-testid={`total-${t.name}`}>
-                  {money(t.amount_cents, true)}
+                <td className="text-right tabular-nums" data-testid={`total-${x.name}`}>
+                  {money(x.amount_cents, true)}
                 </td>
               </tr>
             ))}
             {st.kind === StatementKind.BalanceSheet && total("assets") !== total("liabilities") + total("equity") && (
               <tr>
                 <td colSpan={cols} className="text-red-700">
-                  <span role="alert">Assets don't equal liabilities plus equity. Tell the accountant.</span>
+                  <span role="alert">{t("report.unbalanced")}</span>
                 </td>
               </tr>
             )}
           </tfoot>
         </table>
       </div>
-      {combined && <p className="text-xs text-slate-500">Eliminations take out what the companies owe each other and charge each other, so the combined column shows the group as one business.</p>}
+      {combined && <p className="text-xs text-slate-500">{t("report.eliminationsNote")}</p>}
     </section>
   );
 }

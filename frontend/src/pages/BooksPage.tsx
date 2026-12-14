@@ -16,9 +16,21 @@ import { fiscalYearStart, periodLabel, periodOfDate } from "../books/money";
 import { button, input } from "../books/style";
 import { useNodes } from "../shell/data";
 import { useRoles, useScope } from "../shell/Shell";
+import { useT, type MessageKey } from "../i18n";
 
 export const TABS = ["Accounts", "New entry", "Journals", "Trial balance", "General ledger", "Periods", "Opening balances", "Share files", "Between companies"] as const;
 export type Tab = (typeof TABS)[number];
+const TAB_LABEL: Record<Tab, MessageKey> = {
+  Accounts: "books.tab.accounts",
+  "New entry": "books.tab.newEntry",
+  Journals: "books.tab.journals",
+  "Trial balance": "books.tab.trialBalance",
+  "General ledger": "books.tab.ledger",
+  Periods: "books.tab.periods",
+  "Opening balances": "books.tab.opening",
+  "Share files": "books.tab.share",
+  "Between companies": "books.tab.between",
+};
 
 /** The company the screens work on: the scope's company, else the first one visible. */
 export function companyFor(nodes: readonly NodeView[], scope: bigint | undefined): NodeView | undefined {
@@ -36,6 +48,7 @@ export function unitsOf(nodes: readonly NodeView[], company: bigint | undefined)
 const PAGE = 50;
 
 export function BooksPage() {
+  const { t } = useT();
   const { api, principal, files } = useAuth();
   const qc = useQueryClient();
   const roles = useRoles();
@@ -131,15 +144,15 @@ export function BooksPage() {
   const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: refresh });
   const run = (f: () => Promise<unknown>) => m.mutateAsync(f);
 
-  if (!company) return <p>No company to show yet. Add one in Admin, Business setup.</p>;
+  if (!company) return <p>{t("books.noCompany")}</p>;
   const accountList = accounts.data ?? [];
 
   return (
     <section className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">Books</h1>
+        <h1 className="text-2xl font-semibold">{t("books.title")}</h1>
         {companies.length > 1 && (
-          <select aria-label="Company" className={input} value={String(entity)} onChange={(e) => setPicked(BigInt(e.target.value))}>
+          <select aria-label={t("books.company")} className={input} value={String(entity)} onChange={(e) => setPicked(BigInt(e.target.value))}>
             {companies.map((c) => (
               <option key={String(c.id)} value={String(c.id)}>
                 {c.name}
@@ -148,35 +161,40 @@ export function BooksPage() {
           </select>
         )}
       </header>
-      <nav aria-label="Books sections" className="flex flex-wrap gap-1">
-        {TABS.map((t, i) => (
-          <button key={t} type="button" aria-pressed={tab === t} title={`Alt+${i + 1}`} className={`${button} ${tab === t ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`} onClick={() => setTab(t)}>
-            {t}
+      <nav aria-label={t("books.sections")} className="flex flex-wrap gap-1">
+        {TABS.map((x, i) => (
+          <button key={x} type="button" aria-pressed={tab === x} title={`Alt+${i + 1}`} className={`${button} ${tab === x ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`} onClick={() => setTab(x)}>
+            {t(TAB_LABEL[x])}
           </button>
         ))}
       </nav>
 
       {(tab === "Trial balance" || tab === "General ledger") && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <MonthPicker label="From" value={from} onChange={setFrom} />
-          <MonthPicker label="To" value={to} onChange={setTo} />
+          <MonthPicker label={t("report.from")} value={from} onChange={setFrom} />
+          <MonthPicker label={t("report.to")} value={to} onChange={setTo} />
           {tab === "General ledger" && (
             <>
               <select
-                aria-label="Account"
+                aria-label={t("books.account")}
                 className={input}
                 value={glAccount === undefined ? "" : String(glAccount)}
                 onChange={(e) => setGlAccount(e.target.value ? BigInt(e.target.value) : undefined)}
               >
-                <option value="">All accounts</option>
+                <option value="">{t("books.allAccounts")}</option>
                 {accountList.map((a) => (
                   <option key={String(a.id)} value={String(a.id)}>
                     {a.code} {a.name}
                   </option>
                 ))}
               </select>
-              <select aria-label="Location" className={input} value={glUnit === undefined ? "" : String(glUnit)} onChange={(e) => setGlUnit(e.target.value ? BigInt(e.target.value) : undefined)}>
-                <option value="">Whole company</option>
+              <select
+                aria-label={t("tax.location")}
+                className={input}
+                value={glUnit === undefined ? "" : String(glUnit)}
+                onChange={(e) => setGlUnit(e.target.value ? BigInt(e.target.value) : undefined)}
+              >
+                <option value="">{t("books.wholeCompany")}</option>
                 {units.map((u) => (
                   <option key={String(u.id)} value={String(u.id)}>
                     {u.name}
@@ -210,7 +228,7 @@ export function BooksPage() {
             onSave={(d) => run(async () => ok(await api!.create_journal({ legal_entity_id: entity!, entry_date: d.entryDate, memo: d.memo, lines: d.lines, submit: d.submit })))}
           />
         ) : (
-          <p className="text-sm text-slate-500">Journal entries are made by the company's accountant.</p>
+          <p className="text-sm text-slate-500">{t("books.entriesByAccountant")}</p>
         ))}
       {tab === "Between companies" &&
         (canDraft && companies.length > 1 ? (
@@ -229,7 +247,7 @@ export function BooksPage() {
             onSave={(entry) => run(async () => ok(await api!.create_intercompany(entry)))}
           />
         ) : (
-          <p className="text-sm text-slate-500">{companies.length > 1 ? "Entries between companies are made by the accountant." : "Entries between companies need at least two companies."}</p>
+          <p className="text-sm text-slate-500">{companies.length > 1 ? t("books.betweenByAccountant") : t("books.betweenNeedsTwo")}</p>
         ))}
       {tab === "Journals" && (
         <JournalsTab
@@ -297,9 +315,9 @@ export function BooksPage() {
             onEnter={(asOf, file) => run(async () => ok(await api!.enter_opening_balances({ legal_entity_id: entity!, as_of_date: asOf, lines: file.lines })))}
           />
         ) : (
-          <p className="text-sm text-slate-500">Opening balances are entered by the company's accountant.</p>
+          <p className="text-sm text-slate-500">{t("books.openingByAccountant")}</p>
         ))}
-      {tab === "Share files" && (canShare ? <ShareFilesTab api={api!} entity={entity!} /> : <p className="text-sm text-slate-500">Files are shared by the accountant, the owner or the CPA.</p>)}
+      {tab === "Share files" && (canShare ? <ShareFilesTab api={api!} entity={entity!} /> : <p className="text-sm text-slate-500">{t("books.shareBy")}</p>)}
     </section>
   );
 }

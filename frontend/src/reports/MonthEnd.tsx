@@ -10,31 +10,18 @@ import { FileKind, PackageFormat, ReportSheet, type ReportVersionView, type Sale
 import { money, periodLabel } from "../books/money";
 import { button, primary, table, th } from "../books/style";
 import { saveBlob } from "../shares/save";
+import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
+import { TOTAL_LABEL } from "./StatementView";
 
 type MonthEndApi = Pick<Api, "list_report_versions" | "get_report_version" | "cpa_package" | "sales_tax_report">;
 type ShareApi = Pick<Api, "request_file_upload" | "request_file_download" | "create_share_link">;
 
-const SHEETS: [ReportSheet, string][] = [
-  [ReportSheet.Pnl, "Profit and loss"],
-  [ReportSheet.PnlYtd, "Profit and loss, year to date"],
-  [ReportSheet.BalanceSheet, "Balance sheet"],
-  [ReportSheet.CashFlow, "Cash flow"],
+const SHEETS: [ReportSheet, MessageKey][] = [
+  [ReportSheet.Pnl, "report.kind.pnl"],
+  [ReportSheet.PnlYtd, "report.sheet.pnlYtd"],
+  [ReportSheet.BalanceSheet, "report.kind.balanceSheet"],
+  [ReportSheet.CashFlow, "report.kind.cashFlow"],
 ];
-
-const TOTAL_LABEL: Record<string, string> = {
-  revenue: "Revenue",
-  expenses: "Expenses",
-  net_income: "Net income",
-  assets: "Assets",
-  liabilities: "Liabilities",
-  equity: "Equity",
-  operating: "Operating",
-  investing: "Investing",
-  financing: "Financing",
-  net_change: "Net change in cash",
-  cash_start: "Cash at start",
-  cash_end: "Cash at end",
-};
 
 function errText(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -54,22 +41,23 @@ export async function fetchPackage(api: Pick<Api, "cpa_package">, versionId: big
     at += p.length;
   }
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", all as BufferSource));
-  if (hex(digest) !== hex(first.sha256)) throw new Error("The package didn't arrive whole. Try again.");
+  if (hex(digest) !== hex(first.sha256)) throw new Error(translate(getLang(), "monthEnd.notWhole"));
   return new File([all], first.name, { type: first.mime });
 }
 
 /** Sales tax collected by state and location, with a total per state. */
 export function SalesTaxTable({ rows }: { rows: readonly SalesTaxRow[] }) {
-  if (!rows.length) return <p className="text-sm text-slate-500">No point-of-sale sales this month.</p>;
+  const { t } = useT();
+  if (!rows.length) return <p className="text-sm text-slate-500">{t("tax.none")}</p>;
   const states = [...new Set(rows.map((r) => r.state))];
   return (
     <table className={table}>
       <thead>
         <tr>
-          <th className={th}>State</th>
-          <th className={th}>Location</th>
-          <th className={`${th} text-right`}>Net sales</th>
-          <th className={`${th} text-right`}>Tax collected</th>
+          <th className={th}>{t("tax.state")}</th>
+          <th className={th}>{t("tax.location")}</th>
+          <th className={`${th} text-right`}>{t("tax.netSales")}</th>
+          <th className={`${th} text-right`}>{t("tax.collected")}</th>
         </tr>
       </thead>
       <tbody>
@@ -80,15 +68,15 @@ export function SalesTaxTable({ rows }: { rows: readonly SalesTaxRow[] }) {
           return [
             ...here.map((r) => (
               <tr key={String(r.unit_id)}>
-                <td>{s || "No state"}</td>
+                <td>{s || t("tax.noState")}</td>
                 <td>{r.unit_name}</td>
                 <td className="text-right tabular-nums">{money(r.sales_cents)}</td>
                 <td className="text-right tabular-nums">{money(r.tax_cents)}</td>
               </tr>
             )),
             <tr key={`total-${s}`} className="font-medium">
-              <td>{s || "No state"}</td>
-              <td>State total</td>
+              <td>{s || t("tax.noState")}</td>
+              <td>{t("tax.stateTotal")}</td>
               <td className="text-right tabular-nums">{money(sales)}</td>
               <td className="text-right tabular-nums">{money(tax)}</td>
             </tr>,
@@ -100,11 +88,12 @@ export function SalesTaxTable({ rows }: { rows: readonly SalesTaxRow[] }) {
 }
 
 export function SalesTaxReport({ api, entity, period }: { api: MonthEndApi; entity: bigint; period: number }) {
+  const { t } = useT();
   const q = useQuery({ queryKey: ["sales_tax", String(entity), period], queryFn: async () => ok(await api.sales_tax_report(entity, period)) });
   return (
-    <section aria-label="Sales tax" className="space-y-2">
-      <h2 className="text-lg font-semibold">Sales tax collected, {periodLabel(period)}</h2>
-      <p className="text-sm text-slate-500">From point-of-sale data. The state comes from each location's address; filing stays with the CPA.</p>
+    <section aria-label={t("report.view.salesTax")} className="space-y-2">
+      <h2 className="text-lg font-semibold">{t("tax.title", { period: periodLabel(period) })}</h2>
+      <p className="text-sm text-slate-500">{t("tax.note")}</p>
       {q.error && (
         <p role="alert" className="text-sm text-red-700">
           {errText(q.error)}
@@ -116,11 +105,12 @@ export function SalesTaxReport({ api, entity, period }: { api: MonthEndApi; enti
 }
 
 function VersionDetail({ v }: { v: ReportVersionView }) {
+  const { t } = useT();
   return (
     <div className="space-y-4">
       {SHEETS.map(([sheet, title]) => (
-        <section key={sheet} aria-label={title}>
-          <h3 className="font-semibold">{title}</h3>
+        <section key={sheet} aria-label={t(title)}>
+          <h3 className="font-semibold">{t(title)}</h3>
           <table className={table}>
             <tbody>
               {v.lines
@@ -133,20 +123,20 @@ function VersionDetail({ v }: { v: ReportVersionView }) {
                   </tr>
                 ))}
               {v.totals
-                .filter((t) => t.sheet === sheet)
-                .map((t) => (
-                  <tr key={t.name} className="font-medium">
+                .filter((x) => x.sheet === sheet)
+                .map((x) => (
+                  <tr key={x.name} className="font-medium">
                     <td />
-                    <td>{TOTAL_LABEL[t.name] ?? t.name}</td>
-                    <td className="text-right tabular-nums">{money(t.amount_cents, true)}</td>
+                    <td>{TOTAL_LABEL[x.name] ? t(TOTAL_LABEL[x.name]) : x.name}</td>
+                    <td className="text-right tabular-nums">{money(x.amount_cents, true)}</td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </section>
       ))}
-      <section aria-label="Sales tax collected">
-        <h3 className="font-semibold">Sales tax collected</h3>
+      <section aria-label={t("tax.collectedTitle")}>
+        <h3 className="font-semibold">{t("tax.collectedTitle")}</h3>
         <SalesTaxTable rows={v.tax} />
       </section>
     </div>
@@ -154,6 +144,7 @@ function VersionDetail({ v }: { v: ReportVersionView }) {
 }
 
 export function MonthEndVersions({ api, entity, canShare, files }: { api: MonthEndApi & ShareApi; entity: bigint; canShare: boolean; files?: (canisterId: string) => FilesApi }) {
+  const { t } = useT();
   const list = useQuery({ queryKey: ["report_versions", String(entity)], queryFn: async () => ok(await api.list_report_versions(entity)) });
   const [open, setOpen] = useState<bigint | undefined>();
   const current = open ?? list.data?.[0]?.id;
@@ -170,7 +161,7 @@ export function MonthEndVersions({ api, entity, canShare, files }: { api: MonthE
   });
   const share = useMutation({
     mutationFn: async () => {
-      if (!files) throw new Error("The files canister is not set up yet.");
+      if (!files) throw new Error(t("monthEnd.noFiles"));
       const v = detail.data!.summary;
       const ids: bigint[] = [];
       for (const f of [PackageFormat.Pdf, PackageFormat.Xlsx]) {
@@ -191,18 +182,18 @@ export function MonthEndVersions({ api, entity, canShare, files }: { api: MonthE
     onError: (e) => setError(errText(e)),
   });
 
-  if (list.isLoading) return <p>Loading…</p>;
+  if (list.isLoading) return <p>{t("common.loading")}</p>;
   if (list.error)
     return (
       <p role="alert" className="text-sm text-red-700">
         {errText(list.error)}
       </p>
     );
-  if (!list.data?.length) return <p className="text-sm text-slate-500">No signed-off months yet. A version is frozen when a month is closed.</p>;
+  if (!list.data?.length) return <p className="text-sm text-slate-500">{t("monthEnd.none")}</p>;
   const v = detail.data;
   return (
     <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
-      <nav aria-label="Signed-off months" className="space-y-1">
+      <nav aria-label={t("monthEnd.months")} className="space-y-1">
         {list.data.map((s) => (
           <button
             key={String(s.id)}
@@ -212,7 +203,7 @@ export function MonthEndVersions({ api, entity, canShare, files }: { api: MonthE
             onClick={() => (setOpen(s.id), setLink(undefined))}
           >
             {periodLabel(s.period)} · v{s.version_no}
-            {s.superseded && <span className="ml-1 text-xs text-slate-500">(superseded)</span>}
+            {s.superseded && <span className="ml-1 text-xs text-slate-500">{t("monthEnd.superseded")}</span>}
           </button>
         ))}
       </nav>
@@ -220,29 +211,28 @@ export function MonthEndVersions({ api, entity, canShare, files }: { api: MonthE
         {v && (
           <>
             <header className="space-y-1">
-              <h2 className="text-lg font-semibold">
-                {v.company_name}: {periodLabel(v.summary.period)}, version {v.summary.version_no}
-              </h2>
+              <h2 className="text-lg font-semibold">{t("monthEnd.heading", { company: v.company_name, period: periodLabel(v.summary.period), version: v.summary.version_no })}</h2>
               <p className="text-sm text-slate-500">
-                Signed off by <span className="font-mono">{v.summary.signed_off_by.slice(0, 11)}…</span> on {new Date(Number(v.summary.signed_off_at_ns / 1_000_000n)).toLocaleDateString()}.
-                Fingerprint <span className="font-mono">{hex(v.summary.content_sha256).slice(0, 16)}</span>
+                {t("monthEnd.signedOffBy")} <span className="font-mono">{v.summary.signed_off_by.slice(0, 11)}…</span>{" "}
+                {t("monthEnd.signedOffOn", { date: new Date(Number(v.summary.signed_off_at_ns / 1_000_000n)).toLocaleDateString(dateLocale()) })} {t("monthEnd.fingerprint")}{" "}
+                <span className="font-mono">{hex(v.summary.content_sha256).slice(0, 16)}</span>
               </p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={primary} disabled={download.isPending} onClick={() => download.mutate(PackageFormat.Pdf)}>
-                  Download PDF
+                  {t("monthEnd.downloadPdf")}
                 </button>
                 <button type="button" className={button} disabled={download.isPending} onClick={() => download.mutate(PackageFormat.Xlsx)}>
-                  Download Excel
+                  {t("monthEnd.downloadExcel")}
                 </button>
                 {canShare && (
                   <button type="button" className={button} disabled={share.isPending} onClick={() => share.mutate()}>
-                    {share.isPending ? "Sharing…" : "Share by link (7 days)"}
+                    {share.isPending ? t("monthEnd.sharing") : t("monthEnd.share")}
                   </button>
                 )}
               </div>
               {link && (
                 <p className="text-sm">
-                  Link made. It works for 7 days and is shown only now: <span className="break-all font-mono">{link}</span>
+                  {t("monthEnd.linkMade")} <span className="break-all font-mono">{link}</span>
                 </p>
               )}
               {error && (
