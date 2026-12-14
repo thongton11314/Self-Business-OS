@@ -2940,5 +2940,9 @@
   "timeline.export": "Export CSV",
   "timeline.ownOnly": "You see your own time. Managers see their team's.",
   "timeline.legendWorked": "worked",
-  "timeline.legendEdited": "edited by a manager"
+  "timeline.legendEdited": "edited by a manager",
+  "pins.pin": "Pin {name}",
+  "pins.unpin": "Unpin {name}",
+  "pins.pinned": "Pinned",
+  "pins.recent": "Recent"
 }

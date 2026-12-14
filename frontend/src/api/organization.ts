@@ -138,6 +138,8 @@ export type Api = Pick<
   | "update_my_profile"
   | "join_directory"
   | "set_my_picture"
+  | "my_pins"
+  | "set_pins"
   | "my_time"
   | "clock_in"
   | "tag_time"

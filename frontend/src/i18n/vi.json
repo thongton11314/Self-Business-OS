@@ -11766,5 +11766,21 @@
   "timeline.legendEdited": {
     "text": "quản lý đã sửa",
     "source": "519fa22d"
+  },
+  "pins.pin": {
+    "text": "Ghim {name}",
+    "source": "cd632b41"
+  },
+  "pins.unpin": {
+    "text": "Bỏ ghim {name}",
+    "source": "3f25cbf2"
+  },
+  "pins.pinned": {
+    "text": "Đã ghim",
+    "source": "6d0ba1af"
+  },
+  "pins.recent": {
+    "text": "Gần đây",
+    "source": "50e888fe"
   }
 }

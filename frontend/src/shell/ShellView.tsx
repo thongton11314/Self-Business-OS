@@ -22,6 +22,8 @@ export interface ShellViewProps {
   askPanel?: ReactNode;
   /** The signed-in person's face, linking to My profile (#389). */
   avatar?: ReactNode;
+  /** Pin this screen (#391). */
+  pin?: ReactNode;
   children: ReactNode;
 }
 
@@ -49,7 +51,7 @@ const KIND_LABEL: Record<NodeKindKey, MessageKey> = {
   [NodeKindKey.Location]: "scope.kind.Location",
 };
 
-export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, children }: ShellViewProps) {
+export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, pin, children }: ShellViewProps) {
   const groups = menuGroups(roles);
   const bar = phoneBar(roles);
   const { t } = useT();
@@ -95,6 +97,7 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
               {t("shell.ask")} <kbd className="ml-1 text-xs text-slate-600 dark:text-slate-400">⌘K</kbd>
             </Link>
           )}
+          {pin}
           <ThemeToggle />
           {avatar && (
             <Link to="/me" aria-label={t("profile.myProfile")} title={t("profile.myProfile")} className="rounded-full p-0.5 hover:ring-2 hover:ring-teal-300">

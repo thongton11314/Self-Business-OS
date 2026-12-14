@@ -768,6 +768,33 @@ fn set_my_picture(file_id: Option<u64>) -> ApiResult<()> {
     })
 }
 
+/// The caller's pinned screens (#391), in their order.
+#[ic_cdk::query]
+fn my_pins() -> ApiResult<Vec<PinView>> {
+    guard::query("my_pins", |c, ctx| {
+        Ok(bos_core::pins::my_pins(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Replaces the caller's pinned screens (up to 12).
+#[ic_cdk::update]
+fn set_pins(pins: Vec<PinView>) -> ApiResult<()> {
+    if pins.len() > bos_core::pins::MAX_PINS
+        || pins
+            .iter()
+            .any(|p| p.path.len() > 1_000 || p.title.len() > 1_000)
+    {
+        return Err(ApiError::Invalid("too many or too long".into()));
+    }
+    let pins: Vec<bos_core::pins::Pin> = pins.into_iter().map(Into::into).collect();
+    guard::update("set_pins", None, |c, ctx| {
+        bos_core::pins::set_pins(c, ctx, &pins)
+    })
+}
+
 /// The caller's clock: where they can clock in, whether they are clocked in,
 /// and their entries that started in the period (up to 62 days).
 #[ic_cdk::query]

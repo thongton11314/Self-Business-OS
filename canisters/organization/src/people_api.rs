@@ -288,3 +288,28 @@ impl From<MyProfileUpdate> for pp::SelfUpdate {
         }
     }
 }
+
+/// A pinned screen (#391): an address inside the app and its name.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PinView {
+    pub path: String,
+    pub title: String,
+}
+
+impl From<bos_core::pins::Pin> for PinView {
+    fn from(p: bos_core::pins::Pin) -> Self {
+        Self {
+            path: p.path,
+            title: p.title,
+        }
+    }
+}
+
+impl From<PinView> for bos_core::pins::Pin {
+    fn from(p: PinView) -> Self {
+        Self {
+            path: p.path,
+            title: p.title,
+        }
+    }
+}
