@@ -76,6 +76,10 @@ pub const METHODS: &[(&str, Access)] = &[
     ("bootstrap_owner", Access::Controller),
     ("create_owner_invite", Access::Controller),
     ("redeem_owner_invite", Access::Invite),
+    ("_internet_identity_sign_in_start", Access::Public),
+    ("_internet_identity_sign_in_finish", Access::Invite),
+    ("let_in_invite", Access::Guarded),
+    ("person_identity_link", Access::Guarded),
     ("whoami", Access::SignedIn),
     ("list_nodes", Access::Guarded),
     ("create_legal_entity", Access::Guarded),
@@ -715,6 +719,36 @@ pub fn invite_failed() {
     });
 }
 
+/// Audits a refused redemption by the wrong account (#394), after the refused
+/// call rolled back.
+pub fn invite_refused(code: &str) {
+    let ctx = ctx();
+    db::with_conn(|c| {
+        let _ = bos_core::invitations::record_refusal(c, &ctx, code);
+    });
+}
+
+/// The attribute bundle attached to this call (#394), if Internet Identity
+/// signed it. A bundle from any other signer is refused.
+pub fn attribute_bundle() -> ApiResult<Option<Vec<u8>>> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let Some(signer) = ic_cdk::api::msg_caller_info_signer() else {
+            return Ok(None);
+        };
+        if signer.to_text() != crate::attributes::INTERNET_IDENTITY {
+            return Err(ApiError::Denied(
+                "sign-in details from an unknown signer".into(),
+            ));
+        }
+        Ok(Some(ic_cdk::api::msg_caller_info_data()))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Ok(None)
+    }
+}
+
 /// Refuses a caller who isn't a controller, before an async method does any work
 /// (such as asking for randomness). The method still runs its change through
 /// [`controller`], which checks again.
@@ -840,7 +874,7 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         Some(Access::Invite) => {
             is_person(caller)
                 && db::with_conn(|c| {
-                    if method == "redeem_invite" {
+                    if method == "redeem_invite" || method == "_internet_identity_sign_in_finish" {
                         bos_core::invitations::any(c).unwrap_or(false)
                     } else if method == "redeem_sign_in_move" {
                         bos_core::signin_move::any_open(c, now_ns).unwrap_or(false)
