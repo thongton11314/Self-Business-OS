@@ -1,0 +1,76 @@
+# Vietnamese for new and changed English (#273, decision 0033).
+#
+# On a pull request that changes frontend/src/i18n/en.json, sends only the keys
+# whose Vietnamese is missing or stale (with docs/i18n/glossary.md) to Claude and
+# commits the new vi.json to the PR branch. Nothing is sent when no English
+# changed. Only interface strings and the glossary leave GitHub, never user data.
+# The key is the repo secret ANTHROPIC_TRANSLATE_KEY, which the owner creates
+# with a $10 monthly spend cap (docs/hosting-runbook.md, "Translation key").
+# Fork PRs never get the secret: the job runs only for branches of this repo.
+# A commit pushed with GITHUB_TOKEN starts no workflow, so when the PR is
+# already labeled `ready`, the job dispatches the full CI on the new head.
+name: Translate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - frontend/src/i18n/en.json
+      - docs/i18n/glossary.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: translate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  translate:
+    name: Translate to Vietnamese
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        working-directory: frontend
+        run: npm ci --ignore-scripts
+      - name: Translate
+        working-directory: frontend
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_TRANSLATE_KEY }}
+        run: node scripts/translate-vi.mjs
+      - name: Commit the Vietnamese
+        id: commit
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- frontend/src/i18n/vi.json; then
+            echo "No change to vi.json."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/src/i18n/vi.json
+          git commit -m "i18n: Vietnamese for new and changed English (#273)"
+          git push origin "HEAD:${HEAD_REF}"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      - name: Run the full CI on the new head
+        if: steps.commit.outputs.pushed == 'true' && contains(github.event.pull_request.labels.*.name, 'ready')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/dispatches" -f ref="$HEAD_REF"

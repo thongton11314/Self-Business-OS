@@ -33,6 +33,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.20.0",
     "@axe-core/playwright": "4.14.1",
     "@icp-sdk/bindgen": "0.4.1",
     "@playwright/test": "1.66.0",
