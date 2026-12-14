@@ -35,6 +35,7 @@ import {
 import { useMe, useNodes } from "../shell/data";
 import { dollars } from "./AdminPage";
 import { openPayDetails, PeriodChanges, type OpenedPay } from "./PayChanges";
+import { PayMethods, PeriodCashReceipts } from "./CashPay";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -710,6 +711,8 @@ export function PayrollScreen(p: {
   today?: string;
   /** People at the company, for adding time off. */
   people?: { id: bigint; name: string }[];
+  /** Sections that load their own data (cash pay, #278). */
+  extras?: { methods?: React.ReactNode; receipts?: (start: string) => React.ReactNode };
 }) {
   const [editing, setEditing] = useState(false);
   const o = p.overview;
@@ -757,6 +760,7 @@ export function PayrollScreen(p: {
           }}
         />
       )}
+      {p.extras?.methods}
       {p.dashError && (
         <p role="alert" className="text-sm text-red-700">
           {p.dashError}
@@ -772,6 +776,7 @@ export function PayrollScreen(p: {
           <PeriodReview key={p.dash.start} dash={p.dash} canApprove={p.canApprove} onApprove={(l) => p.actions.approve(p.dash!.start, l)} />
           {p.dash.status !== undefined && p.canApprove && <PeriodExport key={`x-${p.dash.start}`} dash={p.dash} actions={p.actions} />}
           {p.dash.status === PayPeriodStatus.Exported && <PeriodImport key={`i-${p.dash.start}`} dash={p.dash} canApprove={p.canApprove} actions={p.actions} today={p.today} />}
+          {p.dash.status === PayPeriodStatus.Exported && p.extras?.receipts?.(p.dash.start)}
         </>
       )}
     </div>
@@ -882,6 +887,11 @@ export function PayrollPage() {
           canApprove={canApprove}
           actions={actions}
           people={people}
+          extras={
+            canTimeOff && company !== undefined
+              ? { methods: <PayMethods company={company} />, receipts: (s: string) => <PeriodCashReceipts company={company} start={s} canApprove={canApprove} /> }
+              : undefined
+          }
         />
       )}
     </section>

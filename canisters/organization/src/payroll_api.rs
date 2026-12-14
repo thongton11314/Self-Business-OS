@@ -457,6 +457,132 @@ impl From<p::PayDetails> for PayDetailsView {
     }
 }
 
+// --- Cash or split pay (#278) -----------------------------------------------
+
+use bos_core::pay_method as pm;
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PayMethod {
+    Deposit,
+    Cash,
+    Split,
+}
+
+impl From<PayMethod> for pm::Method {
+    fn from(m: PayMethod) -> Self {
+        match m {
+            PayMethod::Deposit => pm::Method::Deposit,
+            PayMethod::Cash => pm::Method::Cash,
+            PayMethod::Split => pm::Method::Split,
+        }
+    }
+}
+
+impl From<pm::Method> for PayMethod {
+    fn from(m: pm::Method) -> Self {
+        match m {
+            pm::Method::Deposit => PayMethod::Deposit,
+            pm::Method::Cash => PayMethod::Cash,
+            pm::Method::Split => PayMethod::Split,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PendingPayMethodView {
+    pub method: PayMethod,
+    pub cash_cents: u64,
+    pub effective_ns: u64,
+    pub by: String,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PersonPayMethodView {
+    pub person_id: u64,
+    pub person_name: String,
+    pub method: PayMethod,
+    pub cash_cents: u64,
+    pub pending: Option<PendingPayMethodView>,
+}
+
+impl From<pm::PersonMethod> for PersonPayMethodView {
+    fn from(m: pm::PersonMethod) -> Self {
+        PersonPayMethodView {
+            person_id: m.person_id as u64,
+            person_name: m.person_name,
+            method: m.method.into(),
+            cash_cents: m.cash_cents as u64,
+            pending: m.pending.map(|p| PendingPayMethodView {
+                method: p.method.into(),
+                cash_cents: p.cash_cents as u64,
+                effective_ns: p.effective_ns,
+                by: p.by,
+            }),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SetPayMethodRequest {
+    pub company_id: u64,
+    pub person_id: u64,
+    pub method: PayMethod,
+    /// For a split: the cash part each payroll, in cents.
+    pub cash_cents: u64,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CashReceiptStatus {
+    Pending,
+    Signed,
+    Void,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CashReceiptView {
+    pub id: u64,
+    pub import_id: u64,
+    pub company_id: u64,
+    pub company_name: String,
+    pub person_id: u64,
+    pub person_name: String,
+    pub location_name: String,
+    pub period_start: String,
+    pub period_end: String,
+    pub pay_date: String,
+    pub amount_cents: u64,
+    pub status: CashReceiptStatus,
+    pub signed_at_ns: Option<u64>,
+    pub on_paper: bool,
+    pub void_reason: Option<String>,
+}
+
+impl From<pm::Receipt> for CashReceiptView {
+    fn from(r: pm::Receipt) -> Self {
+        CashReceiptView {
+            id: r.id as u64,
+            import_id: r.import_id as u64,
+            company_id: r.company_id as u64,
+            company_name: r.company_name,
+            person_id: r.person_id as u64,
+            person_name: r.person_name,
+            location_name: r.location_name,
+            period_start: r.period_start,
+            period_end: r.period_end,
+            pay_date: r.pay_date,
+            amount_cents: r.amount_cents as u64,
+            status: match r.status {
+                pm::ReceiptStatus::Pending => CashReceiptStatus::Pending,
+                pm::ReceiptStatus::Signed => CashReceiptStatus::Signed,
+                pm::ReceiptStatus::Void => CashReceiptStatus::Void,
+            },
+            signed_at_ns: r.signed_at_ns,
+            on_paper: r.on_paper,
+            void_reason: r.void_reason,
+        }
+    }
+}
+
 // --- Register import (#261) -------------------------------------------------
 
 use bos_core::payroll_register as reg;

@@ -212,6 +212,28 @@ fn owner_sets_a_schedule_and_approves_a_period() {
         },),
     )
     .unwrap();
+    // Cash or split pay (#278): HR or the owner sets it, staff can't; it waits a day.
+    let set = SetPayMethodRequest {
+        company_id: company,
+        person_id: person,
+        method: PayMethod::Split,
+        cash_cents: 20_000,
+    };
+    assert!(update::<ApiResult<u64>>(&pic, id, staff, "set_pay_method", (set.clone(),)).is_err());
+    update::<ApiResult<u64>>(&pic, id, owner, "set_pay_method", (set,)).unwrap();
+    let methods =
+        query::<ApiResult<Vec<PersonPayMethodView>>>(&pic, id, owner, "pay_methods", (company,))
+            .unwrap();
+    let cy = methods.iter().find(|m| m.person_id == person).unwrap();
+    assert_eq!(
+        (cy.method, cy.pending.as_ref().map(|p| p.method)),
+        (PayMethod::Deposit, Some(PayMethod::Split))
+    );
+    assert!(
+        query::<ApiResult<Vec<CashReceiptView>>>(&pic, id, staff, "my_cash_receipts", ())
+            .unwrap()
+            .is_empty()
+    );
     let import = ImportPayrollRegisterRequest {
         company_id: company,
         start: start.clone(),
@@ -227,7 +249,7 @@ fn owner_sets_a_schedule_and_approves_a_period() {
             deductions_cents: 10_000,
             employer_taxes_cents: 31_000,
             net_cents: 330_000,
-            cash_pay_cents: 0,
+            cash_pay_cents: 20_000,
             minutes: None,
             period_start: Some(start.clone()),
             period_end: None,
@@ -266,6 +288,26 @@ fn owner_sets_a_schedule_and_approves_a_period() {
         },),
     )
     .unwrap();
+
+    // Cy has no sign-in, so the owner records the paper signature for the cash part.
+    let receipts = query::<ApiResult<Vec<CashReceiptView>>>(
+        &pic,
+        id,
+        owner,
+        "cash_receipts",
+        (company, start.clone()),
+    )
+    .unwrap();
+    assert_eq!(receipts.len(), 1);
+    let r = &receipts[0];
+    assert_eq!(
+        (r.amount_cents, r.status),
+        (20_000, CashReceiptStatus::Pending)
+    );
+    assert!(
+        update::<ApiResult<()>>(&pic, id, staff, "sign_cash_receipt_on_paper", (r.id,)).is_err()
+    );
+    update::<ApiResult<()>>(&pic, id, owner, "sign_cash_receipt_on_paper", (r.id,)).unwrap();
 
     upgrade(&pic, controller, id, built_wasm("organization"));
     let v = query::<ApiResult<Option<PayrollImportView>>>(
