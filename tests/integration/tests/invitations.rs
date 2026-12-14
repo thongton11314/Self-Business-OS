@@ -268,3 +268,56 @@ fn a_spreadsheet_of_invites_is_checked_then_sent() {
         }
     }
 }
+
+/// 0048: an invite never adds a second role; a role changes with change_role.
+#[test]
+fn one_role_per_person() {
+    let o = setup();
+    let lm = invite(
+        &o,
+        o.owner,
+        RoleKey::LocationManager,
+        o.location,
+        AccessMode::Operate,
+    )
+    .unwrap();
+    let manager = user("manager");
+    join(&o, manager, &lm, o.owner);
+
+    let staff = invite(&o, o.owner, RoleKey::Staff, o.location, AccessMode::Operate).unwrap();
+    let code = staff.code.clone().unwrap();
+    let r = redeem(&o, manager, &code);
+    assert!(
+        matches!(&r, Err(ApiError::Denied(m)) if m.contains("work here as Location manager")),
+        "{r:?}"
+    );
+    let r = redeem(&o, o.owner, &code);
+    assert!(
+        matches!(&r, Err(ApiError::Denied(m)) if m.contains("own this business")),
+        "{r:?}"
+    );
+    assert_eq!(roles(&o, manager), vec![RoleKey::LocationManager]);
+
+    // The owner changes the role instead: the old one ends as the new starts.
+    let grant = query::<ApiResult<Me>>(&o.pic, o.id, manager, "whoami", ())
+        .unwrap()
+        .grants[0]
+        .id;
+    update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        o.owner,
+        "change_role",
+        (ChangeRoleRequest {
+            grant_id: grant,
+            role: RoleKey::Staff,
+            node_id: None,
+            mode: AccessMode::Operate,
+            custom_role_id: None,
+        },),
+    )
+    .unwrap();
+    assert_eq!(roles(&o, manager), vec![RoleKey::Staff]);
+    // Someone new still joins with the open invite.
+    join(&o, user("newbie"), &staff, o.owner);
+}

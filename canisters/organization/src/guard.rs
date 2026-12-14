@@ -48,6 +48,7 @@ pub enum Access {
 pub const HIGH_RISK: &[&str] = &[
     "grant_access",
     "revoke_access",
+    "change_role",
     "set_role_permission",
     "reset_role",
     "create_custom_role",
@@ -89,6 +90,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("restore_node", Access::Guarded),
     ("grant_access", Access::Guarded),
     ("revoke_access", Access::Guarded),
+    ("change_role", Access::Guarded),
     ("list_grants", Access::Guarded),
     ("list_roles", Access::Guarded),
     ("set_role_permission", Access::Guarded),

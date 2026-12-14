@@ -6,7 +6,7 @@ import { MoveSignIn } from "../security/SignInMove";
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { AccessMode, LimitKindKey, NodeKindKey, RoleKey, type ApprovalLimitView, type GrantView, type NodeView } from "../bindings/organization/organization";
@@ -160,6 +160,7 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
     onSuccess: refresh,
   });
   const names = usePeopleNames();
+  const [changing, setChanging] = useState<bigint>();
   // Only the owner moves a lost sign-in to a new device (#376).
   const isOwner = mine.some((g) => g.role === RoleKey.Owner && g.mode === AccessMode.Operate && g.valid_to_ns === undefined);
   const mayChange = (g: GrantView) => assignableAt(mine, nodes, g.node_id).includes(g.role);
@@ -168,30 +169,55 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
 
   const row = (group: readonly GrantView[], pendingRow: boolean) => {
     const g = group[0];
+    const canChangeRole = !pendingRow && g.role !== RoleKey.Owner && g.principal.toText() !== principal && mayChange(g);
     return (
-      <tr key={g.id.toString()} className="border-t border-slate-200 dark:border-slate-800">
-        <td className="py-2">
-          <PersonLabel principal={g.principal.toText()} names={names} me={principal} />
-        </td>
-        <td>{ROLE_LABEL[g.role]}</td>
-        <td>{name(g.node_id)}</td>
-        <td>{group.map((x) => (x.mode === AccessMode.Oversee ? t("admin.oversee") : t("admin.operate"))).join(", ")}</td>
-        <td>{pendingRow ? t("admin.starts", { when: formatNs(g.valid_from_ns) }) : g.valid_to_ns ? t("admin.ends", { when: formatNs(g.valid_to_ns) }) : t("admin.noEnd")}</td>
-        <td className="text-right">
-          <span className="inline-flex flex-wrap justify-end gap-2">
-            {!pendingRow && isOwner && api && g.role !== RoleKey.Owner && g.principal.toText() !== principal && (
-              <MoveSignIn api={api} principal={g.principal.toText()} name={names.get(g.principal.toText())?.name ?? g.principal.toText().slice(0, 11)} />
-            )}
-            {g.principal.toText() !== principal && mayChange(g) && (
-              <button type="button" className={button} disabled={revoke.isPending} onClick={() => revoke.mutate(group.map((x) => x.id))}>
-                {pendingRow ? t("admin.cancel") : t("admin.remove")}
-              </button>
-            )}
-          </span>
-        </td>
-      </tr>
+      <Fragment key={g.id.toString()}>
+        <tr className="border-t border-slate-200 dark:border-slate-800">
+          <td className="py-2">
+            <PersonLabel principal={g.principal.toText()} names={names} me={principal} />
+          </td>
+          <td>{ROLE_LABEL[g.role]}</td>
+          <td>{name(g.node_id)}</td>
+          <td>{group.map((x) => (x.mode === AccessMode.Oversee ? t("admin.oversee") : t("admin.operate"))).join(", ")}</td>
+          <td>{pendingRow ? t("admin.starts", { when: formatNs(g.valid_from_ns) }) : g.valid_to_ns ? t("admin.ends", { when: formatNs(g.valid_to_ns) }) : t("admin.noEnd")}</td>
+          <td className="text-right">
+            <span className="inline-flex flex-wrap justify-end gap-2">
+              {!pendingRow && isOwner && api && g.role !== RoleKey.Owner && g.principal.toText() !== principal && (
+                <MoveSignIn api={api} principal={g.principal.toText()} name={names.get(g.principal.toText())?.name ?? g.principal.toText().slice(0, 11)} />
+              )}
+              {canChangeRole && (
+                <button type="button" className={button} aria-expanded={changing === g.id} onClick={() => setChanging(changing === g.id ? undefined : g.id)}>
+                  {t("admin.changeRole")}
+                </button>
+              )}
+              {g.principal.toText() !== principal && mayChange(g) && (
+                <button type="button" className={button} disabled={revoke.isPending} onClick={() => revoke.mutate(group.map((x) => x.id))}>
+                  {pendingRow ? t("admin.cancel") : t("admin.remove")}
+                </button>
+              )}
+            </span>
+          </td>
+        </tr>
+        {canChangeRole && changing === g.id && (
+          <tr>
+            <td colSpan={6} className="pb-3">
+              <ChangeRoleForm
+                grant={g}
+                roles={grantableAt(mine, nodes, g.node_id).filter((r) => r !== g.role && r !== RoleKey.Owner)}
+                name={names.get(g.principal.toText())?.name ?? g.principal.toText().slice(0, 11)}
+                onDone={() => {
+                  setChanging(undefined);
+                  refresh();
+                }}
+              />
+            </td>
+          </tr>
+        )}
+      </Fragment>
     );
   };
+  // People holding more than one role from before one role per person (0048).
+  const stacked = moreThanOneRole(grants.data ?? []);
 
   return (
     <div>
@@ -225,8 +251,104 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
           {grants.error.message}
         </p>
       )}
+      {stacked.length > 0 && (
+        <section aria-labelledby="more-than-one-role" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950">
+          <h3 id="more-than-one-role" className="font-semibold">
+            {t("admin.moreThanOne")}
+          </h3>
+          <p className="mt-1 text-slate-700 dark:text-slate-300">{t("admin.moreThanOneHelp")}</p>
+          <ul className="mt-2 list-disc pl-5">
+            {stacked.map(([who, roles]) => (
+              <li key={who}>
+                {names.get(who)?.name ?? who.slice(0, 11)}: {roles.map((r) => ROLE_LABEL[r]).join(", ")}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {places.length > 0 && <GrantForm key={scope.toString()} mine={mine} nodes={nodes} places={places} scope={scope} onDone={refresh} />}
     </div>
+  );
+}
+
+/// People who hold more than one different role, with those roles (0048).
+export function moreThanOneRole(grants: readonly GrantView[]): [string, RoleKey[]][] {
+  const by = new Map<string, Set<RoleKey>>();
+  for (const g of grants) {
+    const who = g.principal.toText();
+    by.set(who, (by.get(who) ?? new Set()).add(g.role));
+  }
+  return [...by.entries()].filter(([, roles]) => roles.size > 1).map(([who, roles]) => [who, [...roles]]);
+}
+
+/// Changes someone's role in place of a second invite (0048): the old role
+/// ends when the new one starts.
+function ChangeRoleForm({ grant, roles, name, onDone }: { grant: GrantView; roles: readonly RoleKey[]; name: string; onDone(): void }) {
+  const { api } = useAuth();
+  const { t } = useT();
+  const [picked, setPicked] = useState<RoleKey>();
+  const role = picked && roles.includes(picked) ? picked : roles[0];
+  const [pickedMode, setMode] = useState<"Operate" | "Oversee">();
+  const mode = role === undefined ? "Operate" : pickedMode && modesFor(role).includes(pickedMode) ? pickedMode : modesFor(role)[0];
+  const change = useMutation({
+    mutationFn: async () =>
+      ok(
+        await api!.change_role({
+          grant_id: grant.id,
+          role: role!,
+          node_id: undefined,
+          mode: mode === "Oversee" ? AccessMode.Oversee : AccessMode.Operate,
+          custom_role_id: undefined,
+        }),
+      ),
+    onSuccess: onDone,
+  });
+  if (role === undefined) return <p className="text-sm text-slate-600 dark:text-slate-400">{t("admin.noOtherRole")}</p>;
+  return (
+    <form
+      aria-label={t("admin.changeRoleFor", { name })}
+      className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-3 dark:border-slate-800"
+      onSubmit={(e) => {
+        e.preventDefault();
+        change.mutate();
+      }}
+    >
+      <label className="text-sm">
+        {t("admin.newRole")}
+        <select value={role} onChange={(e) => setPicked(e.target.value as RoleKey)} className={`${input} mt-1 block w-full`}>
+          {roles.map((r) => (
+            <option key={r} value={r}>
+              {ROLE_LABEL[r]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-sm">
+        {t("admin.col.mode")}
+        <select value={mode} onChange={(e) => setMode(e.target.value as "Operate" | "Oversee")} className={`${input} mt-1 block w-full`}>
+          {modesFor(role).map((m) => (
+            <option key={m} value={m}>
+              {m === "Oversee" ? t("admin.oversee") : t("admin.operate")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="self-end">
+        <button type="submit" disabled={change.isPending} className="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60">
+          {t("admin.changeRole")}
+        </button>
+      </div>
+      <p className="text-sm text-slate-600 sm:col-span-3 dark:text-slate-400">
+        {t(isDelayed(role) ? "admin.changeWaits" : [RoleKey.HrManager, RoleKey.Accountant, RoleKey.FinanceController].includes(role) ? "admin.changeMayWait" : "admin.changeNow", {
+          from: ROLE_LABEL[grant.role],
+        })}
+      </p>
+      {change.isError && (
+        <p role="alert" className="text-sm text-red-700 sm:col-span-3 dark:text-red-400">
+          {change.error.message}
+        </p>
+      )}
+    </form>
   );
 }
 

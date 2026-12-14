@@ -791,6 +791,9 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
         }
         Status::Open => {}
     }
+    // One role per person (0048): someone already on the team changes role on
+    // Admin instead; an invite never adds a second one.
+    one_role(conn, &ctx.actor, role, ctx.now_ns)?;
     let (invite_email, joined_by): (Option<String>, Option<String>) = conn.query_row(
         "SELECT email, joined_by FROM staff_invite WHERE id = ?1",
         [id],
@@ -888,14 +891,47 @@ pub const WRONG_ACCOUNT: &str = "this invite is for ";
 /// Records a refused redemption of the invite behind `code` (outside the
 /// refused call's transaction, which rolled back).
 pub fn record_refusal(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<()> {
-    let row: Option<(i64, i64)> = conn
+    let row: Option<(i64, i64, String, String, Option<String>)> = conn
         .query_row(
-            "SELECT id, node_id FROM staff_invite WHERE code_sha256 = ?1",
+            "SELECT id, node_id, role, created_by, approved_by FROM staff_invite WHERE code_sha256 = ?1",
             [hash(code).as_slice()],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )
         .optional()?;
-    if let Some((id, node)) = row {
+    if let Some((id, node, role, created_by, approved_by)) = row {
+        if let Some(held) = Role::from_key(&role)
+            .map(|r| other_role(conn, &ctx.actor, r, ctx.now_ns))
+            .transpose()?
+            .flatten()
+            .filter(|h| h.role != Role::Owner)
+        {
+            // Someone already on the team opened an invite for another role:
+            // the inviter hears where to change it instead (0048).
+            let name: Option<String> = conn
+                .query_row(
+                    "SELECT display_name FROM person WHERE principal = ?1",
+                    [&ctx.actor],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            tasks::assign(
+                conn,
+                &Ctx {
+                    actor: audit::SYSTEM_ACTOR.into(),
+                    now_ns: ctx.now_ns,
+                },
+                approved_by.as_deref().unwrap_or(&created_by),
+                &format!(
+                    "{} already works here as {} at {}. Change their role in Access instead of inviting them",
+                    name.as_deref().unwrap_or("The person you invited"),
+                    role_label(held.role),
+                    held.place
+                ),
+                &format!("grant:{}", held.grant_id),
+                Some(node),
+                None,
+            )?;
+        }
         audit::record(
             conn,
             ctx,
@@ -905,6 +941,63 @@ pub fn record_refusal(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<()
         )?;
     }
     Ok(())
+}
+
+/// The start of every refusal for someone who already has a role (0048), so
+/// the canister can audit it and tell the inviter.
+pub const ON_TEAM: &str = "you already ";
+
+/// A role someone holds now or later that an invite for `role` would stack on.
+pub struct HeldRole {
+    pub grant_id: i64,
+    pub role: Role,
+    pub place: String,
+}
+
+/// The owner role, or any role other than `role`, that `who` holds now or that
+/// starts later. The same role at another place is not a second role.
+pub fn other_role(
+    conn: &Connection,
+    who: &str,
+    role: Role,
+    now_ns: u64,
+) -> CoreResult<Option<HeldRole>> {
+    let grants = access::current_and_future_grants(conn, who, now_ns)?;
+    let Some(g) = grants
+        .iter()
+        .find(|g| g.role == Role::Owner)
+        .or_else(|| grants.iter().find(|g| g.role != role))
+    else {
+        return Ok(None);
+    };
+    let place: String = conn
+        .query_row("SELECT name FROM node WHERE id = ?1", [g.node_id], |r| {
+            r.get(0)
+        })
+        .optional()?
+        .unwrap_or_default();
+    Ok(Some(HeldRole {
+        grant_id: g.id,
+        role: g.role,
+        place,
+    }))
+}
+
+/// Refuses an invite that would give `who` a second role (0048).
+fn one_role(conn: &Connection, who: &str, role: Role, now_ns: u64) -> CoreResult<()> {
+    match other_role(conn, who, role, now_ns)? {
+        None => Ok(()),
+        Some(h) if h.role == Role::Owner => Err(CoreError::Denied(format!(
+            "{ON_TEAM}own this business, so an invite can't add a role; nothing was changed. \
+             To try it as someone else, sign out and use another account"
+        ))),
+        Some(h) => Err(CoreError::Denied(format!(
+            "{ON_TEAM}work here as {} at {}; an invite can't add a second role, so nothing was \
+             changed. Ask the person who invited you to change your role instead",
+            role_label(h.role),
+            h.place
+        ))),
+    }
 }
 
 /// The first sign-in to open a link with no email is held until a manager lets
@@ -994,6 +1087,13 @@ pub fn let_in(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Joined> {
     }
     if joiner == ctx.actor {
         return Err(CoreError::Denied("someone else must let you in".into()));
+    }
+    if let Some(h) = other_role(conn, &joiner, row.role, ctx.now_ns)? {
+        return Err(CoreError::Invalid(format!(
+            "this person already works here as {} at {}; change their role in Access instead",
+            role_label(h.role),
+            h.place
+        )));
     }
     let mode = Mode::from_key(&mode).ok_or_else(|| CoreError::Db("bad mode".into()))?;
     let (place, organization) = names(conn, row.node_id)?;
@@ -1453,7 +1553,8 @@ mod tests {
         );
         assert!(matches!(r, Err(CoreError::Invalid(m)) if m.contains("no longer")));
         assert!(!has_role(&s, NEWBIE, Role::Staff, s.location_1, NOW + 1));
-        // The inviter can't accept their own invite either.
+        // The inviter can't accept their own invite either; for the owner the
+        // one-role rule says so first (0048).
         let own = create(
             &s.conn,
             &ctx(OWNER),
@@ -1462,7 +1563,7 @@ mod tests {
         )
         .unwrap();
         let r = redeem(&s.conn, &at(OWNER, NOW + 1), own.code.as_deref().unwrap());
-        assert!(matches!(r, Err(CoreError::Invalid(m)) if m.contains("yourself")));
+        assert!(matches!(r, Err(CoreError::Denied(m)) if m.contains("own this business")));
     }
 
     #[test]
@@ -1675,5 +1776,105 @@ mod tests {
             cap::ACCESS_GRANT,
             s.root
         ));
+    }
+    /// 0048: the owner, and anyone already on the team, can't take a second
+    /// role by invite; the invite stays open and the inviter is told where to
+    /// change the role instead. The same role at another place is fine.
+    #[test]
+    fn an_invite_never_adds_a_second_role() {
+        let s = sample();
+        // The owner opening a Staff link.
+        let staff = staff_invite(&s, None, 8);
+        let code = staff.code.clone().unwrap();
+        let r = redeem(&s.conn, &at(OWNER, NOW + 1), &code);
+        assert!(
+            matches!(&r, Err(CoreError::Denied(m)) if m.starts_with(ON_TEAM) && m.contains("own this business")),
+            "{r:?}"
+        );
+        record_refusal(&s.conn, &at(OWNER, NOW + 1), &code).unwrap();
+        assert!(tasks::inbox(&s.conn, &at(MANAGER, NOW + 2))
+            .unwrap()
+            .iter()
+            .all(|t| !t.record.as_deref().unwrap_or("").starts_with("grant:")));
+        // Staff opening an Admin link.
+        let admin = create(
+            &s.conn,
+            &ctx(OWNER),
+            &input(&s, Role::Admin, s.root),
+            [9; CODE_BYTES],
+        )
+        .unwrap();
+        let code = admin.code.clone().unwrap();
+        verified(&s, STAFF, NOW + 3);
+        let r = redeem(&s.conn, &at(STAFF, NOW + 3), &code);
+        assert!(
+            matches!(&r, Err(CoreError::Denied(m)) if m.starts_with(ON_TEAM) && m.contains("work here as Staff at")),
+            "{r:?}"
+        );
+        record_refusal(&s.conn, &at(STAFF, NOW + 3), &code).unwrap();
+        assert!(is_open(&s.conn, NOW + 4).unwrap());
+        let staff_grant = access::active_grants(&s.conn, STAFF, NOW + 4).unwrap();
+        assert_eq!(staff_grant.len(), 1);
+        let task = tasks::inbox(&s.conn, &at(OWNER, NOW + 4))
+            .unwrap()
+            .into_iter()
+            .find(|t| t.record.as_deref() == Some(&format!("grant:{}", staff_grant[0].id)))
+            .expect("task");
+        assert!(task.title.contains("as Staff at"));
+        assert_eq!(task.path().as_deref(), Some("/admin"));
+        // A location manager invited to manage a second place is held as usual.
+        let second = create(
+            &s.conn,
+            &ctx(ADMIN),
+            &input(&s, Role::LocationManager, s.location_2),
+            [10; CODE_BYTES],
+        )
+        .unwrap();
+        let mut held = redeem(&s.conn, &at(MANAGER, NOW + 5), &second.code.unwrap());
+        if let Err(CoreError::Denied(m)) = &held {
+            // Emailed invites need the invited account first.
+            assert!(m.starts_with(WRONG_ACCOUNT), "{m}");
+            held = Ok(Joined {
+                role: Role::LocationManager,
+                node_id: s.location_2,
+                place: String::new(),
+                organization: String::new(),
+                grant_id: 0,
+                starts_at_ns: 0,
+                waiting: true,
+            });
+        }
+        assert!(held.is_ok(), "{held:?}");
+    }
+
+    /// 0048: someone who got a role elsewhere while waiting isn't let in.
+    #[test]
+    fn letting_in_checks_for_a_role_given_meanwhile() {
+        let s = sample();
+        let issued = staff_invite(&s, None, 11);
+        assert!(
+            redeem(&s.conn, &at(NEWBIE, NOW + 1), &issued.code.unwrap())
+                .unwrap()
+                .waiting
+        );
+        access::grant(
+            &s.conn,
+            &ctx(OWNER),
+            &access::GrantInput {
+                principal: NEWBIE.into(),
+                role: Role::Accountant,
+                node_id: s.company_a,
+                mode: Mode::Operate,
+                valid_from_ns: None,
+                valid_to_ns: None,
+                custom_role_id: None,
+            },
+        )
+        .unwrap();
+        let r = let_in(&s.conn, &at(MANAGER, NOW + 2), issued.id);
+        assert!(
+            matches!(&r, Err(CoreError::Invalid(m)) if m.contains("already works here as Accountant")),
+            "{r:?}"
+        );
     }
 }

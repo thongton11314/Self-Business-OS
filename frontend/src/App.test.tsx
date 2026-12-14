@@ -192,3 +192,25 @@ test("an owner in oversee mode reads access and limits but gets no actions", asy
   expect(screen.queryByRole("button", { name: "Give access" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
 });
+
+test("the owner changes someone's role instead of a second invite, and sees anyone with two roles", async () => {
+  const api = fakeApi([RoleKey.Owner]);
+  const alex = Principal.fromText("2vxsx-fae");
+  const own = (await api.whoami()) as { Ok: { grants: GrantView[] } };
+  const theirs: GrantView[] = [
+    { id: 7n, principal: alex, role: RoleKey.Staff, node_id: 1n, mode: AccessMode.Operate, valid_from_ns: 0n },
+    { id: 8n, principal: alex, role: RoleKey.Accountant, node_id: 1n, mode: AccessMode.Operate, valid_from_ns: 0n },
+  ];
+  api.list_grants = async () => ({ __kind__: "Ok", Ok: [...own.Ok.grants, ...theirs] });
+  const change = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: 9n }));
+  (api as unknown as { change_role: typeof change }).change_role = change;
+  renderApp({ api }, "/admin");
+  const stacked = await screen.findByRole("region", { name: "More than one role" });
+  expect(stacked).toHaveTextContent(/Staff, Accountant/);
+  fireEvent.click(screen.getAllByRole("button", { name: "Change role" })[0]);
+  const form = await screen.findByRole("form", { name: /Change .* role/ });
+  fireEvent.change(within(form).getByLabelText("New role"), { target: { value: RoleKey.Admin } });
+  expect(within(form).getByText(/Starts in 24 hours\. They stay Staff/)).toBeInTheDocument();
+  fireEvent.click(within(form).getByRole("button", { name: "Change role" }));
+  await vi.waitFor(() => expect(change).toHaveBeenCalledWith(expect.objectContaining({ grant_id: 7n, role: RoleKey.Admin })));
+});

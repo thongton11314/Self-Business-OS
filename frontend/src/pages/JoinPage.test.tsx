@@ -104,3 +104,28 @@ test("signed out on a join link: provider sign-in also shares the verified email
   (await screen.findByRole("button", { name: /Continue with Google/ })).click();
   expect(signIn).toHaveBeenCalledWith("google", { shareEmail: true });
 });
+
+test("someone already on the team is told an invite can't add a second role", async () => {
+  renderJoin({
+    redeem_invite: async () => ({
+      __kind__: "Err" as const,
+      Err: {
+        __kind__: "Denied" as const,
+        Denied: "you already work here as Staff at Austin; an invite can't add a second role, so nothing was changed. Ask the person who invited you to change your role instead",
+      },
+    }),
+  });
+  expect(await screen.findByRole("heading", { name: "You're already on the team" })).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("You already work here as Staff at Austin");
+  expect(screen.getByRole("button", { name: "Sign out and use another account" })).toBeInTheDocument();
+});
+
+test("the owner opening an invite is told they already own the business", async () => {
+  renderJoin({
+    redeem_invite: async () => ({
+      __kind__: "Err" as const,
+      Err: { __kind__: "Denied" as const, Denied: "you already own this business, so an invite can't add a role; nothing was changed" },
+    }),
+  });
+  expect(await screen.findByRole("heading", { name: "You already own this business" })).toBeInTheDocument();
+});

@@ -1871,6 +1871,42 @@
     "text": "Gỡ bỏ",
     "source": "21a5901d"
   },
+  "admin.changeRole": {
+    "text": "Đổi vai trò",
+    "source": "e480c2b3"
+  },
+  "admin.changeRoleFor": {
+    "text": "Đổi vai trò của {name}",
+    "source": "03ce79e0"
+  },
+  "admin.newRole": {
+    "text": "Vai trò mới",
+    "source": "11f84087"
+  },
+  "admin.noOtherRole": {
+    "text": "Bạn không thể giao vai trò nào khác ở đây.",
+    "source": "56f58fa6"
+  },
+  "admin.changeNow": {
+    "text": "Bắt đầu ngay. Vai trò {from} kết thúc cùng lúc, và chủ doanh nghiệp được báo.",
+    "source": "51674c6e"
+  },
+  "admin.changeWaits": {
+    "text": "Bắt đầu sau 24 giờ. Họ vẫn là {from} đến lúc đó, và chủ doanh nghiệp có thể dừng lại.",
+    "source": "5abd3e72"
+  },
+  "admin.changeMayWait": {
+    "text": "Bắt đầu ngay nếu bạn là chủ doanh nghiệp, nếu không thì sau 24 giờ. Vai trò {from} kết thúc khi vai trò mới bắt đầu.",
+    "source": "eb88cab6"
+  },
+  "admin.moreThanOne": {
+    "text": "Có hơn một vai trò",
+    "source": "840ac12d"
+  },
+  "admin.moreThanOneHelp": {
+    "text": "Giờ mỗi người chỉ giữ một vai trò. Những người này có vai trò thứ hai từ trước quy định đó: hãy đổi hoặc gỡ một vai trò.",
+    "source": "e8199b9c"
+  },
   "admin.access": {
     "text": "Người dùng và quyền truy cập",
     "source": "e2043eff"
