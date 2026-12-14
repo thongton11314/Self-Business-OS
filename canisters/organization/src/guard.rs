@@ -351,6 +351,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("my_email_status", Access::Guarded),
     ("send_email_confirmation", Access::Guarded),
     ("confirm_email", Access::Guarded),
+    ("start_sign_in_move", Access::Guarded),
+    ("redeem_sign_in_move", Access::Invite),
     ("redeem_invite", Access::Invite),
     ("list_bank_accounts", Access::Guarded),
     ("save_bank_account", Access::Guarded),
@@ -826,7 +828,8 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         Some(Access::InvoiceLink) => true,
         Some(Access::Controller) => caller_is_controller,
         // Only while there is an invite to redeem.
-        // Owner invite: only while one can be redeemed. Staff invites: once any
+        // Owner invite: only while one can be redeemed. Sign-in moves: while one
+        // is open. Staff invites: once any
         // exists, so a used or expired link still gets its clear message (the
         // core rate-limits wrong codes per caller).
         Some(Access::Invite) => {
@@ -834,6 +837,8 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
                 && db::with_conn(|c| {
                     if method == "redeem_invite" {
                         bos_core::invitations::any(c).unwrap_or(false)
+                    } else if method == "redeem_sign_in_move" {
+                        bos_core::signin_move::any_open(c, now_ns).unwrap_or(false)
                     } else {
                         bos_core::invite::is_open(c, now_ns).unwrap_or(false)
                     }

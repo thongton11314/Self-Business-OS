@@ -11010,5 +11010,89 @@
   "crumbs.label": {
     "text": "Đường dẫn",
     "source": "30635f6c"
+  },
+  "move.button": {
+    "text": "Thiết bị mới",
+    "source": "1994aa09"
+  },
+  "move.help": {
+    "text": "Mất điện thoại? Chuyển quyền truy cập và hồ sơ của họ sang lần đăng nhập họ tạo trên thiết bị mới.",
+    "source": "deb32cca"
+  },
+  "move.ready": {
+    "text": "Liên kết chuyển cho {name}",
+    "source": "2152d4b0"
+  },
+  "move.emailed": {
+    "text": "Chúng tôi đã gửi email tới {address}. Bạn cũng có thể nhắn tin hoặc cho xem mã này.",
+    "source": "4da4b205"
+  },
+  "move.notEmailed": {
+    "text": "Họ chưa có email, vì vậy hãy nhắn tin hoặc cho xem mã này.",
+    "source": "f242eb54"
+  },
+  "move.qrAlt": {
+    "text": "Mã QR của liên kết chuyển",
+    "source": "393e3dbc"
+  },
+  "move.once": {
+    "text": "Họ đăng nhập trên thiết bị mới trước, rồi mở liên kết. Liên kết dùng được một lần, trong 24 giờ. Lần đăng nhập cũ sẽ ngừng hoạt động.",
+    "source": "350d332d"
+  },
+  "move.close": {
+    "text": "Xong",
+    "source": "8dd31791"
+  },
+  "move.smsBody": {
+    "text": "Để vào lại Business OS trên điện thoại mới: đăng nhập bằng Google, Apple, Microsoft hoặc Face ID, rồi mở liên kết này: {link}",
+    "source": "6cf01c8c"
+  },
+  "move.missingTitle": {
+    "text": "Thiếu liên kết chuyển",
+    "source": "8e742384"
+  },
+  "move.missing": {
+    "text": "Hãy mở toàn bộ liên kết bạn nhận được, hoặc quét lại mã.",
+    "source": "5c72761f"
+  },
+  "move.signInTitle": {
+    "text": "Đăng nhập trên thiết bị mới",
+    "source": "b51b86a9"
+  },
+  "move.signInLead": {
+    "text": "Đăng nhập bằng Google, Apple, Microsoft hoặc passkey để lấy lại quyền truy cập.",
+    "source": "b09789f3"
+  },
+  "move.failedTitle": {
+    "text": "Không dùng được liên kết này",
+    "source": "21ee9388"
+  },
+  "move.nothingChanged": {
+    "text": "Không có gì thay đổi.",
+    "source": "0f52d2df"
+  },
+  "move.working": {
+    "text": "Đang chuyển quyền truy cập…",
+    "source": "b5ad81fa"
+  },
+  "move.doneTitle": {
+    "text": "Bạn đã vào lại {org}",
+    "source": "88685a36"
+  },
+  "move.done": {
+    "text": "Quyền truy cập và hồ sơ của bạn giờ thuộc về lần đăng nhập này. Lần đăng nhập cũ không còn hoạt động.",
+    "source": "675dcd40"
+  },
+  "move.waiting": {
+    "text": "Quyền Quản trị bắt đầu sau 24 giờ, như mọi Quản trị mới.",
+    "source": "71fbfd9e"
+  },
+  "move.setUpAgain": {
+    "text": "Nếu bạn từng dùng ứng dụng xác thực hoặc email đã xác nhận, hãy thiết lập lại ở trang Tôi.",
+    "source": "8650e6a0"
+  },
+  "move.continue": {
+    "text": "Tiếp tục",
+    "source": "ab43d664"
   }
 }

@@ -3042,6 +3042,38 @@ fn confirm_email(code: String) -> ApiResult<String> {
     out
 }
 
+/// The owner starts moving someone's access to the new sign-in they made on a
+/// new device (#376). Needs a fresh authenticator code. Emails the person a
+/// one-time link and returns it to text or show as a QR code.
+#[ic_cdk::update]
+async fn start_sign_in_move(
+    principal: Principal,
+    app_origin: String,
+) -> ApiResult<SignInMoveStarted> {
+    let random = random_code("start_sign_in_move").await?;
+    let out = guard::update("start_sign_in_move", None, |c, ctx| {
+        bos_core::signin_move::start(c, ctx, &principal.to_text(), &app_origin, random)
+            .map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Opens a move link signed in on the new device: the person's access and
+/// directory record move here, and the old sign-in loses all access. Works
+/// once; wrong codes are counted and slowed down.
+#[ic_cdk::update]
+fn redeem_sign_in_move(code: String) -> ApiResult<SignInMoved> {
+    let out = guard::invite("redeem_sign_in_move", |c, ctx| {
+        bos_core::signin_move::redeem(c, ctx, &code).map(Into::into)
+    });
+    if matches!(out, Err(ApiError::Invalid(_))) {
+        guard::invite_failed();
+    }
+    mailer::kick();
+    out
+}
+
 /// Invites at a place and everything under it, newest first.
 #[ic_cdk::query]
 fn list_invites(node_id: u64) -> ApiResult<Vec<InviteView>> {

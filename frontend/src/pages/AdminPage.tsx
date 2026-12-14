@@ -2,6 +2,7 @@
 // (#75). The canister decides every rule; this screen only reflects them.
 import { PersonLabel, usePeopleNames } from "../people/names";
 import { DigestSection } from "./DigestSection";
+import { MoveSignIn } from "../security/SignInMove";
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -159,6 +160,8 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
     onSuccess: refresh,
   });
   const names = usePeopleNames();
+  // Only the owner moves a lost sign-in to a new device (#376).
+  const isOwner = mine.some((g) => g.role === RoleKey.Owner && g.mode === AccessMode.Operate && g.valid_to_ns === undefined);
   const mayChange = (g: GrantView) => assignableAt(mine, nodes, g.node_id).includes(g.role);
   // Places where this person can give at least one role.
   const places = nodes.filter((n) => !n.archived && grantableAt(mine, nodes, n.id).length > 0);
@@ -175,11 +178,16 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
         <td>{group.map((x) => (x.mode === AccessMode.Oversee ? t("admin.oversee") : t("admin.operate"))).join(", ")}</td>
         <td>{pendingRow ? t("admin.starts", { when: formatNs(g.valid_from_ns) }) : g.valid_to_ns ? t("admin.ends", { when: formatNs(g.valid_to_ns) }) : t("admin.noEnd")}</td>
         <td className="text-right">
-          {g.principal.toText() !== principal && mayChange(g) && (
-            <button type="button" className={button} disabled={revoke.isPending} onClick={() => revoke.mutate(group.map((x) => x.id))}>
-              {pendingRow ? t("admin.cancel") : t("admin.remove")}
-            </button>
-          )}
+          <span className="inline-flex flex-wrap justify-end gap-2">
+            {!pendingRow && isOwner && api && g.role !== RoleKey.Owner && g.principal.toText() !== principal && (
+              <MoveSignIn api={api} principal={g.principal.toText()} name={names.get(g.principal.toText())?.name ?? g.principal.toText().slice(0, 11)} />
+            )}
+            {g.principal.toText() !== principal && mayChange(g) && (
+              <button type="button" className={button} disabled={revoke.isPending} onClick={() => revoke.mutate(group.map((x) => x.id))}>
+                {pendingRow ? t("admin.cancel") : t("admin.remove")}
+              </button>
+            )}
+          </span>
         </td>
       </tr>
     );
