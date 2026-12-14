@@ -11428,71 +11428,71 @@
     "source": "8b813197"
   },
   "menu.plans": {
-    "text": "Plans",
+    "text": "Kế hoạch",
     "source": "88c56053"
   },
   "menu.people": {
-    "text": "People",
+    "text": "Nhân sự",
     "source": "8390060e"
   },
   "menu.money": {
-    "text": "Money",
+    "text": "Tài chính",
     "source": "b34b4bef"
   },
   "menu.sub.overview": {
-    "text": "Overview",
+    "text": "Tổng quan",
     "source": "6a494fba"
   },
   "menu.sub.dashboards": {
-    "text": "Dashboards",
+    "text": "Bảng tổng quan",
     "source": "4f961498"
   },
   "menu.sub.oversight": {
-    "text": "Compare locations",
+    "text": "So sánh địa điểm",
     "source": "5221b4d8"
   },
   "menu.sub.map": {
-    "text": "Map",
+    "text": "Bản đồ",
     "source": "44a7f051"
   },
   "menu.sub.team": {
-    "text": "Team",
+    "text": "Nhân viên",
     "source": "2329c92c"
   },
   "menu.sub.time": {
-    "text": "Time",
+    "text": "Chấm công",
     "source": "dfe4e404"
   },
   "menu.sub.payroll": {
-    "text": "Payroll",
+    "text": "Bảng lương",
     "source": "3b673e3a"
   },
   "menu.sub.bank": {
-    "text": "Bank",
+    "text": "Ngân hàng",
     "source": "a274c5b7"
   },
   "menu.sub.bills": {
-    "text": "Bills and invoices",
+    "text": "Hóa đơn",
     "source": "d0e77660"
   },
   "menu.sub.books": {
-    "text": "Books",
+    "text": "Sổ sách",
     "source": "d9d036b1"
   },
   "menu.sub.setup": {
-    "text": "Business setup",
+    "text": "Thiết lập doanh nghiệp",
     "source": "be038a82"
   },
   "menu.sub.integrations": {
-    "text": "Integrations",
+    "text": "Kết nối",
     "source": "e7fbaffa"
   },
   "menu.sub.operations": {
-    "text": "Operations",
+    "text": "Vận hành",
     "source": "a78e754f"
   },
   "menu.sub.audit": {
-    "text": "Audit trail",
+    "text": "Nhật ký kiểm tra",
     "source": "34742914"
   }
 }
