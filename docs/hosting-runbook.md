@@ -310,6 +310,10 @@ It checks the manifest, creates the drill canister on the confidential subnet wi
 
 `scripts/staging-budget-guard.sh` runs before every staging deploy. It compares this month's cycle use across the staging canisters with `STAGING_MONTHLY_CYCLES_CAP` and skips the deploy once the cap is reached. Each run's summary shows what's been spent. A rise since the last deploy counts as a top-up and moves the month's baseline up, so topping up never hides earlier spend (#155). The CI key can't top up canisters or create new ones, so staging can never spend more than you loaded into it.
 
+### Staging deploys and Candid breaks
+
+`icp deploy` refuses an upgrade whose Candid interface would break existing clients, for example a new case in a variant that an existing method returns. CI compares each PR with `main` so such a change fails there first (#346). When the owner approves a break, `build/staging-candid-break-until` holds a UTC time (ISO 8601); until then `scripts/staging-deploy.sh` deploys with `--yes` and the run shows a warning. After it the check applies again. Changing the file needs the owner's review (CODEOWNERS). Production deploys don't read it.
+
 ### Staging deploys: at most once an hour
 
 Decision [0024](decisions/0024-staging-deploys-at-most-hourly.md). When CI passes on `main` and the last deploy was over an hour ago, staging deploys at once; otherwise a catch-up run every 2 hours deploys the newest passing `main`. To deploy right now: Actions, **Deploy staging**, **Run workflow**. Each deploy reuses the build image CI cached. After it, the **Smoke test staging** job opens the live app in a phone and a desktop browser (sign-in screen and accessibility scan, nobody signs in) and fails the run if it breaks (#188). Run it yourself with `STAGING_URL=https://<frontend-id>.icp0.io npm run e2e:staging` in `frontend/`.

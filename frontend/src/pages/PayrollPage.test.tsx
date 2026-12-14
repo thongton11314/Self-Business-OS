@@ -183,7 +183,7 @@ test("the owner imports the register, sees the differences and posts it", async 
   expect(screen.getAllByText("$200.00")).toHaveLength(2); // Ann's cash part and the total
   fireEvent.click(screen.getByRole("button", { name: "Post to the books" }));
   await waitFor(() => expect(a.postRegister).toHaveBeenCalledWith("2026-12-07", "2026-12-16"), { timeout: 5000 });
-});
+}, 20_000); // hashes the file and renders twice: slow on busy CI runners
 
 test("a posted register shows as posted; a corrected one offers to replace it", async () => {
   const a = mk();

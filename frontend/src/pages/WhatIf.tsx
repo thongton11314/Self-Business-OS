@@ -12,6 +12,7 @@ import { money } from "../books/money";
 import { button, input, primary } from "../books/style";
 import { useT, type MessageKey } from "../i18n";
 import { useNodes } from "../shell/data";
+import { takeScenario } from "../assistant/drafts";
 
 type Kind = LeverView["__kind__"];
 type FieldType = "text" | "int" | "money" | "pct";
@@ -261,11 +262,13 @@ export function WhatIf() {
   const root = nodes.find((n) => n.kind === NodeKindKey.Organization);
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
   const units = nodes.filter((n) => [NodeKindKey.HeadOffice, NodeKindKey.HoldingOffice, NodeKindKey.Location].includes(n.kind) && !n.archived);
-  const [scopePick, setScopePick] = useState<bigint | undefined>();
+  // A what-if Ask drafted (#332) opens here, still unsaved.
+  const [fromAsk] = useState(takeScenario);
+  const [scopePick, setScopePick] = useState<bigint | undefined>(fromAsk?.scope_id);
   const scope = scopePick ?? root?.id;
   const [current, setCurrent] = useState<bigint | undefined>();
-  const [name, setName] = useState("");
-  const [levers, setLevers] = useState<LeverView[]>([]);
+  const [name, setName] = useState(fromAsk?.name ?? "");
+  const [levers, setLevers] = useState<LeverView[]>(fromAsk ? [...fromAsk.levers] : []);
   const [addKind, setAddKind] = useState<Kind>("Hire");
   const [budgetUnit, setBudgetUnit] = useState("");
   const [budgetYear, setBudgetYear] = useState(() => String(new Date().getFullYear() + 1));

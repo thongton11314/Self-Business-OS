@@ -15,22 +15,23 @@ import {
 } from "../bindings/organization/organization";
 import { money, parseMoney, today } from "../books/money";
 import { button, input, primary, table, th } from "../books/style";
+import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
 
-const EVERY: Record<RepeatEvery, string> = {
-  [RepeatEvery.Week]: "Week",
-  [RepeatEvery.Month]: "Month",
-  [RepeatEvery.Quarter]: "Quarter",
-  [RepeatEvery.Year]: "Year",
+const EVERY: Record<RepeatEvery, MessageKey> = {
+  [RepeatEvery.Week]: "rep.week",
+  [RepeatEvery.Month]: "rep.month",
+  [RepeatEvery.Quarter]: "rep.quarter",
+  [RepeatEvery.Year]: "rep.year",
 };
 
-const STATE: Record<RepeatState, string> = {
-  [RepeatState.Active]: "Active",
-  [RepeatState.Paused]: "Paused",
-  [RepeatState.Stopped]: "Stopped",
-  [RepeatState.Ended]: "Ended",
+const STATE: Record<RepeatState, MessageKey> = {
+  [RepeatState.Active]: "rep.active",
+  [RepeatState.Paused]: "rep.paused",
+  [RepeatState.Stopped]: "rep.stopped",
+  [RepeatState.Ended]: "rep.ended",
 };
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const tr = (k: MessageKey, v?: Record<string, string>) => translate(getLang(), k, v);
 
 function ordinal(n: number): string {
   const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
@@ -40,9 +41,9 @@ function ordinal(n: number): string {
 /** "Month, 1st", "Week, Mon", "Quarter", "Year". */
 export function everyText(every: RepeatEvery, start: string): string {
   const [y, m, d] = start.split("-").map(Number);
-  if (every === RepeatEvery.Week) return `Week, ${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}`;
-  if (every === RepeatEvery.Month) return `Month, ${ordinal(d)}`;
-  return EVERY[every];
+  if (every === RepeatEvery.Week) return tr("rep.weekOn", { day: new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(dateLocale(), { weekday: "short", timeZone: "UTC" }) });
+  if (every === RepeatEvery.Month) return tr("rep.monthOn", { day: getLang() === "en" ? ordinal(d) : String(d) });
+  return tr(EVERY[every]);
 }
 
 /** The next few dates, for the form's preview; mirrors the canister's rule for short months. */
@@ -68,16 +69,17 @@ export function RepeatingBills(p: {
   onSave: (r: NewBillRepeat) => Promise<unknown>;
   onAction: (id: bigint, a: RepeatAction) => Promise<unknown>;
 }) {
+  const { t } = useT();
   const [adding, setAdding] = useState(false);
   return (
     <section aria-labelledby="repeating-bills" className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="repeating-bills" className="text-lg font-semibold">
-          Repeating bills
+          {t("rep.title")}
         </h2>
         {p.canEdit && !adding && (
           <button className={button} onClick={() => setAdding(true)}>
-            Repeat a bill
+            {t("rep.add")}
           </button>
         )}
       </div>
@@ -94,9 +96,9 @@ export function RepeatingBills(p: {
         <table className={table}>
           <thead>
             <tr>
-              {["Vendor", "Every", "Amount", "Next", "Status", ""].map((h, i) => (
-                <th key={i} className={`${th} ${h === "Amount" ? "text-right" : ""}`}>
-                  {h}
+              {(["rep.col.vendor", "rep.col.every", "checks.col.amount", "rep.col.next", "checks.col.status", ""] as const).map((h, i) => (
+                <th key={i} className={`${th} ${h === "checks.col.amount" ? "text-right" : ""}`}>
+                  {h && t(h)}
                 </th>
               ))}
             </tr>
@@ -109,23 +111,23 @@ export function RepeatingBills(p: {
                 <td className="text-right tabular-nums">{money(r.total_cents)}</td>
                 <td>{r.next_on ?? ""}</td>
                 <td className={r.state === RepeatState.Paused ? "text-amber-700 dark:text-amber-300" : ""}>
-                  {STATE[r.state]}
+                  {t(STATE[r.state])}
                   {r.paused_reason ? `: ${r.paused_reason}` : ""}
                 </td>
                 <td className="space-x-1 text-right">
                   {p.canEdit && r.state === RepeatState.Active && (
-                    <button className={button} aria-label={`Pause ${r.vendor_name}`} onClick={() => p.onAction(r.id, RepeatAction.Pause)}>
-                      Pause
+                    <button className={button} aria-label={t("rep.pauseName", { name: r.vendor_name })} onClick={() => p.onAction(r.id, RepeatAction.Pause)}>
+                      {t("ret.pause")}
                     </button>
                   )}
                   {p.canEdit && r.state === RepeatState.Paused && (
-                    <button className={button} aria-label={`Resume ${r.vendor_name}`} onClick={() => p.onAction(r.id, RepeatAction.Resume)}>
-                      Resume
+                    <button className={button} aria-label={t("rep.resumeName", { name: r.vendor_name })} onClick={() => p.onAction(r.id, RepeatAction.Resume)}>
+                      {t("ret.resume")}
                     </button>
                   )}
                   {p.canEdit && (r.state === RepeatState.Active || r.state === RepeatState.Paused) && (
-                    <button className={button} aria-label={`Stop ${r.vendor_name}`} onClick={() => p.onAction(r.id, RepeatAction.Stop)}>
-                      Stop
+                    <button className={button} aria-label={t("rep.stopName", { name: r.vendor_name })} onClick={() => p.onAction(r.id, RepeatAction.Stop)}>
+                      {t("rep.stop")}
                     </button>
                   )}
                 </td>
@@ -134,17 +136,15 @@ export function RepeatingBills(p: {
           </tbody>
         </table>
       ) : (
-        <p className="text-sm text-slate-500">No repeating bills.</p>
+        <p className="text-sm text-slate-500">{t("rep.none")}</p>
       )}
-      <p className="text-xs text-slate-500">
-        Each bill is entered on its date and waits for approval, never posted on its own. A 29th, 30th or 31st falls on the last day of shorter months. If the month is closed, the bill is dated the
-        first open day.
-      </p>
+      <p className="text-xs text-slate-500">{t("rep.note")}</p>
     </section>
   );
 }
 
 function RepeatForm(p: { company: bigint; vendors: VendorView[]; accounts: AccountView[]; units: NodeView[]; done: (r?: NewBillRepeat) => Promise<void> }) {
+  const { t } = useT();
   const vendors = p.vendors.filter((v) => !v.archived);
   const expenses = p.accounts.filter((a) => !a.archived && a.account_type === AccountTypeKey.Expense);
   const [vendor, setVendor] = useState(vendors[0]?.id !== undefined ? String(vendors[0].id) : "");
@@ -162,14 +162,14 @@ function RepeatForm(p: { company: bigint; vendors: VendorView[]; accounts: Accou
     e.preventDefault();
     setError(undefined);
     const cents = parseMoney(amount);
-    if (!vendor || !account || !unit) return setError("Pick the vendor, account and location.");
-    if (cents === null || cents <= 0n) return setError("Enter the amount.");
+    if (!vendor || !account || !unit) return setError(t("rep.err.pick"));
+    if (cents === null || cents <= 0n) return setError(t("checks.err.amount"));
     let end: RepeatEnds = { __kind__: "Never", Never: null };
     if (ends === "after") {
-      if (!/^\d+$/.test(count) || Number(count) < 1) return setError("Enter how many bills.");
+      if (!/^\d+$/.test(count) || Number(count) < 1) return setError(t("rep.err.count"));
       end = { __kind__: "After", After: Number(count) };
     } else if (ends === "on") {
-      if (!endOn) return setError("Pick the end date.");
+      if (!endOn) return setError(t("rep.err.end"));
       end = { __kind__: "On", On: endOn };
     }
     setBusy(true);
@@ -191,9 +191,9 @@ function RepeatForm(p: { company: bigint; vendors: VendorView[]; accounts: Accou
   }
   const preview = nextDates(every, start);
   return (
-    <form onSubmit={submit} aria-label="Repeat a bill" className="grid gap-2 rounded-lg border border-slate-200 p-3 text-sm sm:grid-cols-3 dark:border-slate-800">
+    <form onSubmit={submit} aria-label={t("rep.add")} className="grid gap-2 rounded-lg border border-slate-200 p-3 text-sm sm:grid-cols-3 dark:border-slate-800">
       <label>
-        Vendor
+        {t("rep.col.vendor")}
         <select className={`${input} block w-full`} value={vendor} onChange={(e) => setVendor(e.target.value)}>
           {vendors.map((v) => (
             <option key={String(v.id)} value={String(v.id)}>
@@ -203,11 +203,11 @@ function RepeatForm(p: { company: bigint; vendors: VendorView[]; accounts: Accou
         </select>
       </label>
       <label>
-        Amount
+        {t("checks.col.amount")}
         <input className={`${input} block w-full`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </label>
       <label>
-        Expense account
+        {t("rep.account")}
         <select className={`${input} block w-full`} value={account} onChange={(e) => setAccount(e.target.value)}>
           {expenses.map((a) => (
             <option key={String(a.id)} value={String(a.id)}>
@@ -217,7 +217,7 @@ function RepeatForm(p: { company: bigint; vendors: VendorView[]; accounts: Accou
         </select>
       </label>
       <label>
-        Location
+        {t("rep.location")}
         <select className={`${input} block w-full`} value={unit} onChange={(e) => setUnit(e.target.value)}>
           {p.units.map((u) => (
             <option key={String(u.id)} value={String(u.id)}>
@@ -227,42 +227,42 @@ function RepeatForm(p: { company: bigint; vendors: VendorView[]; accounts: Accou
         </select>
       </label>
       <label>
-        How often
+        {t("rep.howOften")}
         <select className={`${input} block w-full`} value={every} onChange={(e) => setEvery(e.target.value as RepeatEvery)}>
           {Object.values(RepeatEvery).map((k) => (
             <option key={k} value={k}>
-              {EVERY[k]}
+              {t(EVERY[k])}
             </option>
           ))}
         </select>
       </label>
       <label>
-        First bill date
+        {t("rep.first")}
         <input type="date" className={`${input} block w-full`} value={start} onChange={(e) => setStart(e.target.value)} required />
       </label>
       <fieldset className="sm:col-span-3">
-        <legend>Ends</legend>
+        <legend>{t("rep.ends")}</legend>
         <div className="flex flex-wrap items-center gap-3">
           <label>
-            <input type="radio" name="ends" checked={ends === "never"} onChange={() => setEnds("never")} /> Never
+            <input type="radio" name="ends" checked={ends === "never"} onChange={() => setEnds("never")} /> {t("rep.never")}
           </label>
           <label>
-            <input type="radio" name="ends" checked={ends === "after"} onChange={() => setEnds("after")} /> After a number of bills
+            <input type="radio" name="ends" checked={ends === "after"} onChange={() => setEnds("after")} /> {t("rep.after")}
           </label>
-          {ends === "after" && <input aria-label="Number of bills" className={`${input} w-20`} inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} />}
+          {ends === "after" && <input aria-label={t("rep.count")} className={`${input} w-20`} inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} />}
           <label>
-            <input type="radio" name="ends" checked={ends === "on"} onChange={() => setEnds("on")} /> On a date
+            <input type="radio" name="ends" checked={ends === "on"} onChange={() => setEnds("on")} /> {t("rep.onDate")}
           </label>
-          {ends === "on" && <input aria-label="End date" type="date" className={input} value={endOn} onChange={(e) => setEndOn(e.target.value)} />}
+          {ends === "on" && <input aria-label={t("rep.endDate")} type="date" className={input} value={endOn} onChange={(e) => setEndOn(e.target.value)} />}
         </div>
       </fieldset>
-      {preview.length > 0 && <p className="text-slate-500 sm:col-span-3">Next bills: {preview.join(", ")}.</p>}
+      {preview.length > 0 && <p className="text-slate-500 sm:col-span-3">{t("rep.preview", { dates: preview.join(", ") })}</p>}
       <div className="flex gap-2 sm:col-span-3">
         <button type="submit" className={primary} disabled={busy}>
-          Save schedule
+          {t("rep.save")}
         </button>
         <button type="button" className={button} onClick={() => p.done()}>
-          Cancel
+          {t("checks.cancel")}
         </button>
       </div>
       {error && (
