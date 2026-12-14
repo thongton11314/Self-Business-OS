@@ -26,11 +26,7 @@ export function centerSquare(width: number, height: number): [number, number, nu
 }
 
 /** Crops the middle square, draws it at 256 px and lowers JPEG quality until it fits. */
-export async function squarePicture(
-  file: Blob,
-  load: (b: Blob) => Promise<Loaded> = loadImage,
-  makeCanvas: () => Canvas = () => document.createElement("canvas"),
-): Promise<Blob> {
+export async function squarePicture(file: Blob, load: (b: Blob) => Promise<Loaded> = loadImage, makeCanvas: () => Canvas = () => document.createElement("canvas")): Promise<Blob> {
   if (file.size > 30 * 1024 * 1024) throw new PictureError("too big");
   let loaded: Loaded;
   try {

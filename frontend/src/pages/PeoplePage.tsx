@@ -207,7 +207,11 @@ export function PeopleScreen({
                   <tr key={`${p.id}-${j.id}`} className="border-t border-slate-200 dark:border-slate-800">
                     <td className="py-2">
                       {i === 0 && (
-                        <button type="button" className="inline-flex items-center gap-2 text-left font-medium text-teal-700 hover:underline dark:text-teal-400" onClick={async () => setOpen(await actions.open(p.id))}>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-2 text-left font-medium text-teal-700 hover:underline dark:text-teal-400"
+                          onClick={async () => setOpen(await actions.open(p.id))}
+                        >
                           {p.picture_file_id !== undefined && <Avatar name={p.display_name} fileId={p.picture_file_id} size="sm" />}
                           {p.display_name}
                         </button>

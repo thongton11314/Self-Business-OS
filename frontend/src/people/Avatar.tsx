@@ -24,5 +24,11 @@ export function usePicture(fileId?: bigint): string | undefined {
 export function Avatar({ name, fileId, size = "md" }: { name: string; fileId?: bigint; size?: keyof typeof SIZES }) {
   const url = usePicture(fileId);
   const box = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-100 font-semibold text-teal-800 dark:bg-teal-900 dark:text-teal-100 ${SIZES[size]}`;
-  return url ? <img src={url} alt="" className={`${box} object-cover`} /> : <span aria-hidden="true" className={box}>{initials(name)}</span>;
+  return url ? (
+    <img src={url} alt="" className={`${box} object-cover`} />
+  ) : (
+    <span aria-hidden="true" className={box}>
+      {initials(name)}
+    </span>
+  );
 }
