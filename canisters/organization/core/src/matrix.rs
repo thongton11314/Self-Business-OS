@@ -86,6 +86,51 @@ fn every_role_against_every_capability() {
     assert_eq!(checked, 9 * 3 * cap::ALL.len());
 }
 
+/// Oversee on a region (#315): a finance controller there gets their read and
+/// review rights at the region's locations and nothing at the companies, at
+/// locations outside it, or anything that operates.
+const REGION_EXPECTED: &str = "
+R  | org.read audit.read ledger.read ledger.approve period.signoff bank.read sales.read claims.review bills.approve cash.review scenario.plan
+L1 | org.read audit.read ledger.read ledger.approve period.signoff bank.read sales.read claims.review bills.approve cash.review scenario.plan
+A  | -
+L2 | -
+";
+
+#[test]
+fn oversee_on_a_region_against_every_capability() {
+    let s = sample();
+    let o = ctx(OWNER);
+    let r =
+        crate::groups::create(&s.conn, &o, crate::org::NodeKind::Region, "North", None).unwrap();
+    crate::groups::set_member(&s.conn, &o, s.location_1, Some(r)).unwrap();
+    give(
+        &s.conn,
+        OWNER,
+        "matrix-region",
+        Role::FinanceController,
+        r,
+        Mode::Oversee,
+    );
+    let node = |t: &str| match t {
+        "R" => r,
+        "A" => s.company_a,
+        "L1" => s.location_1,
+        "L2" => s.location_2,
+        _ => panic!("unknown target {t}"),
+    };
+    let mut checked = 0;
+    for line in REGION_EXPECTED.lines().filter(|l| !l.trim().is_empty()) {
+        let cols: Vec<&str> = line.split('|').map(str::trim).collect();
+        for c in cap::ALL {
+            let expect = cols[1].split_whitespace().any(|k| k == c.key);
+            let got = authorize(&s.conn, &ctx("matrix-region"), *c, node(cols[0])).is_ok();
+            assert_eq!(got, expect, "region oversee at {}: {}", cols[0], c.key);
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 4 * cap::ALL.len());
+}
+
 /// Every guarded operation, called by someone with no grant at the target, is
 /// denied by the core itself. This fails if an operation loses its guard call,
 /// whatever the canister wrapper does (issue #39).

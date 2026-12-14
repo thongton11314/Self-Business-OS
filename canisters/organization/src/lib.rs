@@ -23,6 +23,7 @@ pub mod dashboards_api;
 pub mod db;
 pub mod digest_api;
 pub mod files_api;
+pub mod groups_api;
 pub mod guard;
 pub mod hiring_api;
 pub mod home_api;
@@ -65,6 +66,7 @@ use claims_api::*;
 use dashboards_api::*;
 use digest_api::*;
 use files_api::*;
+use groups_api::*;
 use home_api::*;
 use insights_api::*;
 use invoices_api::*;
@@ -4399,6 +4401,57 @@ fn budget_from_scenario(scenario_id: u64, unit_id: u64, year: u32) -> ApiResult<
     let unit = id(unit_id)?;
     guard::update("budget_from_scenario", Some(unit), |c, ctx| {
         bos_core::scenarios::to_budget(c, ctx, sid, unit, year).map(|i| i as u64)
+    })
+}
+
+// ---- regions and districts (#315) ----
+
+/// Regions and districts the caller can see, each with its locations.
+#[ic_cdk::query]
+fn groups() -> ApiResult<Vec<GroupView>> {
+    guard::query("groups", |c, ctx| {
+        Ok(bos_core::groups::list(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Adds a region (no parent) or a district under a region.
+#[ic_cdk::update]
+fn create_group(kind: NodeKindKey, name: String, parent_id: Option<u64>) -> ApiResult<u64> {
+    let parent = parent_id.map(id).transpose()?;
+    guard::update("create_group", None, |c, ctx| {
+        bos_core::groups::create(c, ctx, kind.into(), &name, parent).map(|i| i as u64)
+    })
+}
+
+/// Puts a location in a region or district, or takes it out (None).
+#[ic_cdk::update]
+fn set_group_member(unit_id: u64, group_id: Option<u64>) -> ApiResult<()> {
+    let unit = id(unit_id)?;
+    let group = group_id.map(id).transpose()?;
+    guard::update("set_group_member", Some(unit), |c, ctx| {
+        bos_core::groups::set_member(c, ctx, unit, group)
+    })
+}
+
+/// Removes an empty region or district.
+#[ic_cdk::update]
+fn remove_group(group_id: u64) -> ApiResult<()> {
+    let group = id(group_id)?;
+    guard::update("remove_group", Some(group), |c, ctx| {
+        bos_core::groups::remove(c, ctx, group)
+    })
+}
+
+/// This month's figures for each location in a group, or every location the
+/// caller reads (None), side by side.
+#[ic_cdk::query]
+fn compare_group(group_id: Option<u64>) -> ApiResult<ComparisonView> {
+    let group = group_id.map(id).transpose()?;
+    guard::query("compare_group", |c, ctx| {
+        bos_core::groups::compare(c, ctx, group).map(Into::into)
     })
 }
 
