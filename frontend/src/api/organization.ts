@@ -182,6 +182,8 @@ export type Api = Pick<
   | "session_lengths"
   | "set_session_length"
   | "hosting_health"
+  | "cycle_topup"
+  | "save_cycle_topup"
   | "backups"
   | "set_export_key"
   | "start_export"

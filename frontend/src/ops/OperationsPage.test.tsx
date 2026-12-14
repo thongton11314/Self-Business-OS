@@ -52,6 +52,8 @@ function api(over: Record<string, unknown> = {}) {
     start_export: vi.fn(),
     export_chunk: vi.fn(),
     finish_export: vi.fn(),
+    cycle_topup: vi.fn().mockResolvedValue({ __kind__: "Err", Err: { __kind__: "Denied", Denied: "only the owner" } }),
+    save_cycle_topup: vi.fn(),
     ...over,
   };
 }
