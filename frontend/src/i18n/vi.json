@@ -750,5 +750,257 @@
   "stub.noneHere": {
     "text": "Không có phiếu lương tại công ty này.",
     "source": "ddc7ebe5"
+  },
+  "claim.status.draft": {
+    "text": "Bản nháp",
+    "source": "89eb712c"
+  },
+  "claim.status.submitted": {
+    "text": "Đã gửi",
+    "source": "8a095d62"
+  },
+  "claim.status.sentBack": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "claim.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "claim.status.rejected": {
+    "text": "Bị từ chối",
+    "source": "f050c067"
+  },
+  "claim.status.reimbursed": {
+    "text": "Đã hoàn tiền",
+    "source": "e5c0f8e2"
+  },
+  "claim.loading": {
+    "text": "Đang tải chi phí của bạn…",
+    "source": "33424263"
+  },
+  "claim.title": {
+    "text": "Chi phí",
+    "source": "e169cd1c"
+  },
+  "claim.notInDirectory": {
+    "text": "Bạn chưa có trong danh bạ nhân viên. Hãy nhờ bộ phận nhân sự thêm bạn, sau đó bạn có thể đề nghị thanh toán chi phí.",
+    "source": "a81f5976"
+  },
+  "claim.new": {
+    "text": "Đề nghị mới",
+    "source": "22e73fbd"
+  },
+  "claim.uploading": {
+    "text": "Đang tải biên lai lên…",
+    "source": "7ea8d21f"
+  },
+  "claim.reading": {
+    "text": "Đang đọc biên lai…",
+    "source": "cd521326"
+  },
+  "claim.filled": {
+    "text": "Đã điền từ biên lai bằng tính năng Hỏi. Hãy kiểm tra từng ô: chưa có gì được lưu cho đến khi bạn lưu hoặc gửi.",
+    "source": "9ed6b955"
+  },
+  "claim.pickLocation": {
+    "text": "Hãy chọn địa điểm.",
+    "source": "4f7a532c"
+  },
+  "claim.badAmount": {
+    "text": "Nhập số tiền bằng đô la, ví dụ 12.50.",
+    "source": "047d850b"
+  },
+  "claim.pickCategory": {
+    "text": "Hãy chọn loại chi phí.",
+    "source": "be44b4d9"
+  },
+  "claim.sayWhere": {
+    "text": "Hãy ghi nơi bạn đã chi.",
+    "source": "301e1ae1"
+  },
+  "claim.receiptRequired": {
+    "text": "Đề nghị trên $75 cần có biên lai.",
+    "source": "9ecec7bf"
+  },
+  "claim.submitting": {
+    "text": "Đang gửi…",
+    "source": "6468cd29"
+  },
+  "claim.saving": {
+    "text": "Đang lưu…",
+    "source": "74119e7f"
+  },
+  "claim.formLabel": {
+    "text": "Đề nghị thanh toán",
+    "source": "16c8a40f"
+  },
+  "claim.change": {
+    "text": "Sửa đề nghị",
+    "source": "2733f8b9"
+  },
+  "claim.receiptPhoto": {
+    "text": "Ảnh biên lai",
+    "source": "56c38877"
+  },
+  "claim.receiptAttached": {
+    "text": "Đã đính kèm biên lai.",
+    "source": "43a30725"
+  },
+  "claim.fillFromReceipt": {
+    "text": "Điền từ biên lai",
+    "source": "812eb3c6"
+  },
+  "claim.amount": {
+    "text": "Số tiền (USD)",
+    "source": "8d68877e"
+  },
+  "claim.date": {
+    "text": "Ngày",
+    "source": "3b527379"
+  },
+  "claim.vendor": {
+    "text": "Nơi mua",
+    "source": "ddc43e73"
+  },
+  "claim.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "claim.category": {
+    "text": "Loại chi phí",
+    "source": "afb3e591"
+  },
+  "claim.pickOne": {
+    "text": "Chọn một",
+    "source": "534a183c"
+  },
+  "claim.client": {
+    "text": "Mã khách hàng (không bắt buộc)",
+    "source": "c1bd9b52"
+  },
+  "claim.note": {
+    "text": "Ghi chú (không bắt buộc)",
+    "source": "5b254838"
+  },
+  "claim.sentBackNote": {
+    "text": "Bị trả lại: {note}",
+    "source": "2b1c86ac"
+  },
+  "claim.needsReceipt": {
+    "text": "Đề nghị trên $75 cần có biên lai trước khi gửi.",
+    "source": "d52f6451"
+  },
+  "claim.submit": {
+    "text": "Gửi",
+    "source": "4078e545"
+  },
+  "claim.saveDraft": {
+    "text": "Lưu nháp",
+    "source": "193e264b"
+  },
+  "claim.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "claim.mine": {
+    "text": "Đề nghị của tôi",
+    "source": "582d2e78"
+  },
+  "claim.none": {
+    "text": "Chưa có đề nghị nào.",
+    "source": "eae63c1d"
+  },
+  "claim.sameReceipt": {
+    "text": "Trùng biên lai với đề nghị {id}",
+    "source": "0e0e3918"
+  },
+  "claim.noteShort": {
+    "text": "Ghi chú: {note}",
+    "source": "edb4a61f"
+  },
+  "claim.finish": {
+    "text": "Hoàn tất",
+    "source": "9f29eeb2"
+  },
+  "claim.fix": {
+    "text": "Sửa và gửi lại",
+    "source": "876da74a"
+  },
+  "claim.delete": {
+    "text": "Xóa",
+    "source": "5797ea6a"
+  },
+  "claim.toReview": {
+    "text": "Đề nghị đang chờ duyệt",
+    "source": "fcbdab08"
+  },
+  "claim.approvedDone": {
+    "text": "Đã duyệt. Khoản hoàn tiền đã vào danh sách hóa đơn phải trả.",
+    "source": "79f8c9c5"
+  },
+  "claim.approvedPartly": {
+    "text": "Đã duyệt trong hạn mức của bạn. Đề nghị sẽ chuyển đến người có hạn mức cao hơn.",
+    "source": "cf287761"
+  },
+  "claim.sayWhy": {
+    "text": "Hãy ghi rõ cần sửa gì khi trả lại.",
+    "source": "f1dafcb7"
+  },
+  "claim.from": {
+    "text": "Đề nghị của {name}",
+    "source": "e97e7a06"
+  },
+  "claim.noReceipt": {
+    "text": "không có biên lai",
+    "source": "75f22286"
+  },
+  "claim.withReceipt": {
+    "text": "có biên lai",
+    "source": "e0ab2b29"
+  },
+  "claim.clientShort": {
+    "text": "khách hàng {id}",
+    "source": "6523a539"
+  },
+  "claim.alsoOn": {
+    "text": "Biên lai này cũng có trong đề nghị {id}.",
+    "source": "84de5bf4"
+  },
+  "claim.approvedSoFar.one": {
+    "text": "Đã được một người duyệt trong hạn mức của họ; cần người có hạn mức cao hơn.",
+    "source": "58b379e5"
+  },
+  "claim.approvedSoFar.other": {
+    "text": "Đã được {count} người duyệt trong hạn mức của họ; cần người có hạn mức cao hơn.",
+    "source": "fc69b3c1"
+  },
+  "claim.showReceipt": {
+    "text": "Xem biên lai",
+    "source": "ea4563f8"
+  },
+  "claim.openPdf": {
+    "text": "Mở biên lai (PDF)",
+    "source": "be422263"
+  },
+  "claim.receiptFor": {
+    "text": "Biên lai của {vendor}",
+    "source": "4faad602"
+  },
+  "claim.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "claim.noteFor": {
+    "text": "Ghi chú cho {name}",
+    "source": "c90160ab"
+  },
+  "claim.whatToFix": {
+    "text": "Cần sửa gì",
+    "source": "23db9f5f"
+  },
+  "claim.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
   }
 }
