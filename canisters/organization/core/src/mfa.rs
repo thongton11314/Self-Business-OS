@@ -393,6 +393,16 @@ pub fn reset(conn: &Connection, ctx: &Ctx, principal: &str) -> CoreResult<()> {
             "you can't reset your own codes; set up a new authenticator on Me".into(),
         ));
     }
+    clear(conn, ctx, principal)
+}
+
+/// The same reset with the controller key, for a sole owner who lost their
+/// phone (hosting runbook, "Locked out of authenticator codes").
+pub fn reset_by_controller(conn: &Connection, ctx: &Ctx, principal: &str) -> CoreResult<()> {
+    clear(conn, ctx, principal)
+}
+
+fn clear(conn: &Connection, ctx: &Ctx, principal: &str) -> CoreResult<()> {
     let n = conn.execute("DELETE FROM mfa_secret WHERE principal = ?1", [principal])?;
     if n == 0 {
         return Err(CoreError::NotFound(

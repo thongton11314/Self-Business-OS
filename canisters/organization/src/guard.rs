@@ -99,6 +99,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("code_requirements", Access::Guarded),
     ("set_code_requirement", Access::Guarded),
     ("reset_codes", Access::Guarded),
+    ("reset_codes_by_controller", Access::Controller),
     ("list_pending_grants", Access::Guarded),
     ("list_approval_limits", Access::Guarded),
     ("set_approval_limit", Access::Guarded),

@@ -532,6 +532,15 @@ fn set_code_requirement(role: RoleKey, required: bool) -> ApiResult<u64> {
     })
 }
 
+/// The same reset with the controller key, for a sole owner who lost their
+/// phone (hosting runbook).
+#[ic_cdk::update]
+fn reset_codes_by_controller(principal: String) -> ApiResult<()> {
+    guard::controller("reset_codes_by_controller", |c, ctx| {
+        bos_core::mfa::reset_by_controller(c, ctx, &principal)
+    })
+}
+
 /// Clears someone's authenticator after a lost phone (the owner only).
 #[ic_cdk::update]
 fn reset_codes(principal: String) -> ApiResult<()> {

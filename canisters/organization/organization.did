@@ -3413,6 +3413,9 @@ service : () -> {
   reseal_person_sensitive : (nat64, nat64, nat32, blob) -> (Result_3);
   // Clears someone's authenticator after a lost phone (the owner only).
   reset_codes : (text) -> (Result_3);
+  // The same reset with the controller key, for a sole owner who lost their
+  // phone (hosting runbook).
+  reset_codes_by_controller : (text) -> (Result_3);
   // Puts a role back to its defaults; returns how many permissions changed.
   reset_role : (RoleRefArg) -> (Result_60);
   // Restores an archived account.
