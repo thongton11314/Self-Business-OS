@@ -18,6 +18,7 @@ import {
   type BankImportRow,
   type BankLineDetailView,
   type BankRuleView,
+  type BankRuleSuggestionView,
   type BankLineView,
   type BankMappingView,
   type NodeView,
@@ -101,7 +102,14 @@ export function BankPage() {
     enabled,
     queryFn: async () => ok(await api!.list_bank_rules(company!)),
   });
+  const suggestions = useQuery({
+    queryKey: ["bank-rule-suggestions", principal, company?.toString()],
+    enabled,
+    retry: false,
+    queryFn: async () => ok(await api!.bank_rule_suggestions(company!)),
+  });
   const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["bank-rule-suggestions"] });
     qc.invalidateQueries({ queryKey: ["bank-rules"] });
     qc.invalidateQueries({ queryKey: ["bank-feeds"] });
     qc.invalidateQueries({ queryKey: ["bank-accounts"] });
@@ -150,6 +158,8 @@ export function BankPage() {
     transferCandidates: async (id) => ok(await api!.bank_transfer_candidates(id)),
     matchTransfer: (id, other) => m.mutateAsync(async () => ok(await api!.match_bank_transfer(id, other))),
     fileInTransit: (id) => m.mutateAsync(async () => ok(await api!.file_bank_line_in_transit(id))),
+    acceptSuggestion: (s) => m.mutateAsync(async () => ok(await api!.accept_bank_rule_suggestion(s))),
+    dismissSuggestion: (s) => m.mutateAsync(async () => ok(await api!.dismiss_bank_rule_suggestion(s))),
   };
   const reconcileActions: ReconcileActions = {
     load: async (id, month) => ok(await api!.bank_reconciliation(id, month)),
@@ -210,6 +220,7 @@ export function BankPage() {
           actions={actions}
           feeds={feeds.data && <BankFeeds accounts={accounts.data ?? []} view={feeds.data} canOperate={!ledger.error} actions={feedActions} />}
           rules={rules.data ?? []}
+          suggestions={suggestions.data}
           openLine={async (id) => ok(await api!.bank_line_detail(id))}
           matchActions={matchActions}
           checks={
@@ -239,6 +250,7 @@ export function BankScreen(p: {
   /** The Bank feeds tab (#88), when the caller may see it. */
   feeds?: ReactNode;
   rules?: BankRuleView[];
+  suggestions?: BankRuleSuggestionView[];
   openLine?: (id: bigint) => Promise<BankLineDetailView>;
   matchActions?: MatchActions;
   /** The Reconcile tab, when the caller may see it. */
@@ -281,6 +293,7 @@ export function BankScreen(p: {
           <Rules
             company={p.company}
             rules={p.rules}
+            suggestions={p.suggestions}
             accounts={p.accounts.filter((a) => !a.archived)}
             categories={categoriesOf(p.ledgerAccounts, p.accounts)}
             units={p.units}
