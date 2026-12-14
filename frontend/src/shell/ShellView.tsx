@@ -2,7 +2,7 @@
 // bottom bar on phones, both shaped by role (decision 0016).
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import type { RoleKey } from "../bindings/organization/organization";
+import { NodeKindKey, type RoleKey } from "../bindings/organization/organization";
 import { desktopMenu, phoneBar } from "../nav/menus";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
@@ -10,7 +10,7 @@ import { useT, type MessageKey } from "../i18n";
 
 export interface ShellViewProps {
   roles: readonly RoleKey[];
-  scopes: { id: bigint; label: string }[];
+  scopes: { id: bigint; label: string; name?: string; kind?: NodeKindKey; depth?: number }[];
   scope?: bigint;
   onScope(id: bigint): void;
   onSignOut(): void;
@@ -19,6 +19,26 @@ export interface ShellViewProps {
 
 const linkClass = "block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
 const activeClass = "bg-teal-50 font-medium text-teal-800 dark:bg-teal-950 dark:text-teal-200";
+
+/**
+ * "Company: The One Nail Bar": each switcher entry says what kind of place it is,
+ * since a company and its locations often share a name (#366). Deeper places are
+ * indented with figure spaces, which phones keep in the native picker.
+ */
+export function scopeLabel(s: ShellViewProps["scopes"][number], t: ReturnType<typeof useT>["t"]): string {
+  if (!s.kind || !s.name) return s.label;
+  return "\u2007\u2007".repeat(s.depth ?? 0) + t("scope.option", { kind: t(KIND_LABEL[s.kind]), name: s.name });
+}
+
+const KIND_LABEL: Record<NodeKindKey, MessageKey> = {
+  [NodeKindKey.Organization]: "scope.kind.Organization",
+  [NodeKindKey.LegalEntity]: "scope.kind.LegalEntity",
+  [NodeKindKey.HoldingOffice]: "scope.kind.HoldingOffice",
+  [NodeKindKey.HeadOffice]: "scope.kind.HeadOffice",
+  [NodeKindKey.Region]: "scope.kind.Region",
+  [NodeKindKey.District]: "scope.kind.District",
+  [NodeKindKey.Location]: "scope.kind.Location",
+};
 
 export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }: ShellViewProps) {
   const desktop = desktopMenu(roles);
@@ -41,7 +61,7 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }
             >
               {scopes.map((s) => (
                 <option key={s.id.toString()} value={s.id.toString()}>
-                  {s.label}
+                  {scopeLabel(s, t)}
                 </option>
               ))}
             </select>

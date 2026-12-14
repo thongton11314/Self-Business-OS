@@ -3,6 +3,7 @@
 // the bank inbox where every line lands once. Accountants operate; controllers,
 // the owner and the CPA read. The canister decides who may do what.
 import { useTabParam } from "../nav/tabs";
+import { EmptyPage } from "../shell/EmptyPage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ok } from "../api/organization";
@@ -188,7 +189,7 @@ export function BankPage() {
     },
     openBills: async () => ok(await api!.list_bills(company!, false)),
   };
-  if (companies.length === 0) return <p>{t("bank.noCompanyYetAdd")}</p>;
+  if (companies.length === 0) return <EmptyPage title={t("menu.bank")} message={t("bank.noCompanyYetAdd")} setup />;
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">

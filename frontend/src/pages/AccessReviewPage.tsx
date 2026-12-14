@@ -1,6 +1,7 @@
 // Admin > Access review (#289; decision 0003 #10). Every 90 days the owner goes
 // through every grant in force and keeps or removes each one. The canister
 // allows only the owner and refuses removing their own access.
+import { PersonLabel, usePeopleNames, type PersonName } from "../people/names";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok } from "../api/organization";
@@ -16,7 +17,20 @@ export type ReviewActions = {
   resetCodes?: (principal: string) => Promise<unknown>;
 };
 
-export function AccessReviewScreen({ data, now, actions, onDone }: { data: AccessReviewView; now: bigint; actions: ReviewActions; onDone: () => void }) {
+export function AccessReviewScreen({
+  data,
+  now,
+  actions,
+  onDone,
+  names = new Map(),
+}: {
+  data: AccessReviewView;
+  now: bigint;
+  actions: ReviewActions;
+  onDone: () => void;
+  /** Names and emails for sign-in IDs the directory knows (#366). */
+  names?: Map<string, PersonName>;
+}) {
   const { t } = useT();
   const [remove, setRemove] = useState<Set<bigint>>(new Set());
   const [saved, setSaved] = useState<AccessReviewRecordView | undefined>();
@@ -62,14 +76,14 @@ export function AccessReviewScreen({ data, now, actions, onDone }: { data: Acces
           <tbody>
             {data.grants.map((g) => (
               <tr key={g.grant_id.toString()}>
-                <td>{g.person_name ?? g.principal}</td>
+                <td>{g.person_name ? <span title={g.principal}>{g.person_name}</span> : <PersonLabel principal={g.principal} names={names} />}</td>
                 <td>{g.role_name}</td>
                 <td>{g.node_name}</td>
                 <td>
                   {day(g.valid_from_ns)}
                   {g.valid_to_ns !== undefined && <> ({t("review.until", { date: day(g.valid_to_ns) })})</>}
                 </td>
-                <td>{g.granted_by}</td>
+                <td>{g.granted_by ? <PersonLabel principal={g.granted_by} names={names} /> : null}</td>
                 <td>{g.last_active_ns !== undefined ? day(g.last_active_ns) : t("review.never")}</td>
                 <td>
                   {g.removable ? (
@@ -120,11 +134,12 @@ export function AccessReviewPage() {
   const key = ["access_review", principal];
   const [now] = useState(() => BigInt(Date.now()) * 1_000_000n);
   const data = useQuery({ queryKey: key, queryFn: async () => ok(await api!.access_review()), enabled: !!api });
+  const names = usePeopleNames();
   if (data.isPending) return <p>{t("review.loading")}</p>;
   if (data.isError) return <p role="alert">{(data.error as Error).message}</p>;
   const actions: ReviewActions = {
     finish: async (remove) => ok(await api!.finish_access_review(BigUint64Array.from(remove))),
     resetCodes: async (who) => ok(await api!.reset_codes(who)),
   };
-  return <AccessReviewScreen data={data.data} now={now} actions={actions} onDone={() => void qc.invalidateQueries({ queryKey: key })} />;
+  return <AccessReviewScreen data={data.data} now={now} actions={actions} names={names} onDone={() => void qc.invalidateQueries({ queryKey: key })} />;
 }

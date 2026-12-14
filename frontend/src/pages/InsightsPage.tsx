@@ -8,7 +8,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { InsightKind, type InsightsView, type RoiView } from "../bindings/organization/organization";
+import { InsightKind, NodeKindKey, type InsightsView, type RoiView } from "../bindings/organization/organization";
+import { useNodes } from "../shell/data";
+import { EmptyPage } from "../shell/EmptyPage";
 import { periodLabel, periodOfDate } from "../books/money";
 import { button, input, table, th } from "../books/style";
 import { EChart } from "../charts/EChart";
@@ -323,6 +325,9 @@ export function InsightsScreen({ api, principal }: { api: Pick<Api, "report_scop
 export function InsightsPage() {
   const { t } = useT();
   const { api, principal } = useAuth();
-  if (!api) return <p>{t("common.loading")}</p>;
+  const nodes = useNodes(!!api);
+  if (!api || nodes.isPending) return <p>{t("common.loading")}</p>;
+  // Before the first company there is nothing to chart: say so, not an error (#366).
+  if (nodes.data && !nodes.data.some((n) => n.kind === NodeKindKey.LegalEntity && !n.archived)) return <EmptyPage title={t("insight.title")} message={t("empty.insights")} setup />;
   return <InsightsScreen api={api} principal={principal} />;
 }

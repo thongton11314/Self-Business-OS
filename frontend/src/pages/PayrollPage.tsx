@@ -868,7 +868,7 @@ export function PayrollPage() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">{t("pay.title")}</h2>
+        <h1 className="text-2xl font-semibold">{t("pay.title")}</h1>
         {companies.length > 1 && (
           <select
             className={input}

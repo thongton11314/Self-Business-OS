@@ -2713,5 +2713,18 @@
   "views.saveButton": "Save",
   "views.help": "A view keeps the dashboard and its filters, never the numbers. Delete it any time; old links then say it's gone.",
   "views.gone": "That view was deleted or isn't shared with you.",
-  "views.dropped": "{name}: a place in this view isn't one you can see, so it was left out."
+  "views.dropped": "{name}: a place in this view isn't one you can see, so it was left out.",
+  "scope.kind.Organization": "Organization",
+  "scope.kind.LegalEntity": "Company",
+  "scope.kind.HoldingOffice": "Holding office",
+  "scope.kind.HeadOffice": "Head office",
+  "scope.kind.Region": "Region",
+  "scope.kind.District": "District",
+  "scope.kind.Location": "Location",
+  "scope.option": "{kind}: {name}",
+  "people.you": "you",
+  "empty.addCompany": "Add a company",
+  "empty.noNumbersYet": "No numbers yet: they fill in once a company and its locations are set up.",
+  "empty.insights": "Insights show trends, growth and returns once a company has a few months of numbers.",
+  "search.hint": "Find people, customers, vendors, clients, bills, invoices, claims and files by name, number or amount. You only see what your access allows."
 }

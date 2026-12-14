@@ -55,6 +55,7 @@ export function SearchView({ api }: { api: Pick<Api, "search_everything"> }) {
           {t("ask.search")}
         </button>
       </form>
+      {!text && <p className="text-sm text-slate-500">{t("search.hint")}</p>}
       {q.isFetching && <p className="text-slate-500">{t("ask.searching")}</p>}
       {q.isError && <p className="text-slate-500">The search failed: {q.error.message}</p>}
       {q.data && <Results hits={q.data} />}

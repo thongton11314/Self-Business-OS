@@ -4,16 +4,7 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Api } from "./api/organization";
 import { AuthValueProvider, type Auth } from "./auth/auth";
-import {
-  AccessMode,
-  LimitKindKey,
-  NodeKindKey,
-  RoleKey,
-  type ApprovalLimitView,
-  type GrantView,
-  type GrantRequest,
-  type SetApprovalLimit,
-} from "./bindings/organization/organization";
+import { AccessMode, LimitKindKey, NodeKindKey, RoleKey, type ApprovalLimitView, type GrantView, type GrantRequest, type SetApprovalLimit } from "./bindings/organization/organization";
 import { makeRouter } from "./router";
 
 const me = Principal.fromText("aaaaa-aa");
@@ -28,9 +19,7 @@ function fakeApi(roles: RoleKey[], mode: AccessMode = AccessMode.Operate): Api {
     valid_from_ns: 0n,
   }));
   const pending: GrantView[] = [];
-  const limits: ApprovalLimitView[] = [
-    { kind: LimitKindKey.Journal, role: RoleKey.Accountant, limit_cents: 500_000n, is_default: true },
-  ];
+  const limits: ApprovalLimitView[] = [{ kind: LimitKindKey.Journal, role: RoleKey.Accountant, limit_cents: 500_000n, is_default: true }];
   return {
     whoami: async () => ({ __kind__: "Ok", Ok: { principal: me, grants } }),
     list_nodes: async () => ({
@@ -74,7 +63,10 @@ function renderApp(auth: Partial<Auth>, path = "/") {
   );
 }
 
-const items = (nav: HTMLElement) => within(nav).getAllByRole("link").map((a) => a.textContent);
+const items = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole("link")
+    .map((a) => a.textContent);
 
 test("signed out: the sign-in screen", async () => {
   renderApp({ state: "signed-out" });
@@ -100,7 +92,7 @@ test("the owner's desktop menu", async () => {
   const menu = await screen.findByRole("navigation", { name: "Main menu" });
   expect(items(menu)).toEqual(["Home", "Insights", "Locations", "Sales", "Tasks", "Reports", "Admin"]);
   expect(items(screen.getByRole("navigation", { name: "Bottom bar" }))).toEqual(["Home", "Tasks", "Ask", "Reports", "More"]);
-  expect(await screen.findByRole("combobox", { name: "Scope" })).toHaveDisplayValue("Sample Org");
+  expect(await screen.findByRole("combobox", { name: "Scope" })).toHaveDisplayValue("Organization: Sample Org");
 });
 
 test("the welcome link asks the owner to sign in first", async () => {
@@ -153,7 +145,9 @@ test("an admin sees limits but can't change them, and can't hand out Admin", asy
   renderApp({ api: fakeApi([RoleKey.Admin]) }, "/admin");
   expect(await screen.findByText("$5,000.00")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-  const roleOptions = within(screen.getByLabelText("Role")).getAllByRole("option").map((o) => o.textContent);
+  const roleOptions = within(screen.getByLabelText("Role"))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
   expect(roleOptions).not.toContain("Admin");
   expect(roleOptions).not.toContain("Owner");
 });
