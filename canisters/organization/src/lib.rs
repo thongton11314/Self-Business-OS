@@ -1365,6 +1365,43 @@ fn set_map_pin(node_id: u64, lat_e6: i64, lng_e6: i64, from_search: bool) -> Api
     })
 }
 
+/// Adds (id 0) or changes a client job site (#330).
+#[ic_cdk::update]
+fn save_client_site(site: JobSiteInput) -> ApiResult<u64> {
+    let core = site.to_core()?;
+    guard::update("save_client_site", None, |c, ctx| {
+        bos_core::client_sites::save(c, ctx, &core).map(|id| id as u64)
+    })
+}
+
+/// Places or moves a job site's pin, from the address search or by hand.
+#[ic_cdk::update]
+fn set_client_site_pin(site_id: u64, lat_e6: i64, lng_e6: i64, from_search: bool) -> ApiResult<()> {
+    let site = api::id(site_id)?;
+    guard::update("set_client_site_pin", None, |c, ctx| {
+        bos_core::client_sites::set_pin(c, ctx, site, lat_e6, lng_e6, from_search)
+    })
+}
+
+/// Archives a job site: it leaves the map and the client's list.
+#[ic_cdk::update]
+fn archive_client_site(site_id: u64) -> ApiResult<()> {
+    let site = api::id(site_id)?;
+    guard::update("archive_client_site", None, |c, ctx| {
+        bos_core::client_sites::archive(c, ctx, site)
+    })
+}
+
+/// One client's job sites.
+#[ic_cdk::query]
+fn client_sites(client_id: u64) -> ApiResult<Vec<JobSiteView>> {
+    let client = api::id(client_id)?;
+    guard::query("client_sites", |c, ctx| {
+        bos_core::client_sites::list(c, ctx, client)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
 /// Chooses the map: Google, the open map, or off (admins and the owner).
 #[ic_cdk::update]
 fn set_map_provider(provider: MapProviderKey) -> ApiResult<()> {

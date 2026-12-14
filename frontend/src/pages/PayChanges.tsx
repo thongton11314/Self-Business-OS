@@ -5,6 +5,7 @@
 // button, not automatic, because each person's pay that is opened is logged.
 import { useMutation } from "@tanstack/react-query";
 import { JobChangeKind, PayScheduleKind, type PayDetailsView, type PayrollDashboardView } from "../bindings/organization/organization";
+import { useT } from "../i18n";
 import { payText, realVault, type Vault } from "../people/Sensitive";
 import type { SensitiveFields, VaultApi } from "../people/vault";
 
@@ -127,52 +128,51 @@ export function grossRows(o: OpenedPay, dash: PayrollDashboardView, kind: PaySch
 const usd = (c: number) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 export function EstimatedGross({ o, dash, kind }: { o: OpenedPay; dash: PayrollDashboardView; kind: PayScheduleKind }) {
+  const { t } = useT();
   if (!o.details.can_open) return null;
   const rows = grossRows(o, dash, kind);
   const known = rows.filter((r) => r.cents !== undefined);
   const total = known.reduce((a, r) => a + r.cents!, 0);
   const missing = rows.length - known.length;
   return (
-    <div aria-label="Estimated gross" role="group" className="space-y-1">
-      <h4 className="font-medium">Estimated gross pay</h4>
+    <div aria-label={t("payc.gross.label")} role="group" className="space-y-1">
+      <h4 className="font-medium">{t("payc.gross.title")}</h4>
       <table className="w-full text-sm">
         <tbody>
           {rows.map((r) => (
             <tr key={r.personId.toString()}>
               <td className="py-0.5">
                 {r.name}
-                {r.changed && <span className="ml-1 text-xs text-slate-500">(new rate used)</span>}
+                {r.changed && <span className="ml-1 text-xs text-slate-500">{t("payc.gross.newRate")}</span>}
               </td>
-              <td className="text-right">{r.cents === undefined ? "No rate" : usd(r.cents)}</td>
+              <td className="text-right">{r.cents === undefined ? t("payc.gross.noRate") : usd(r.cents)}</td>
             </tr>
           ))}
           <tr className="font-medium">
-            <td className="py-0.5">Total{missing > 0 ? ` (${missing} without a rate left out)` : ""}</td>
+            <td className="py-0.5">{missing > 0 ? t("payc.gross.totalMissing", { n: missing }) : t("payc.gross.total")}</td>
             <td className="text-right">{usd(total)}</td>
           </tr>
         </tbody>
       </table>
-      <p className="text-xs text-slate-500">
-        An estimate before taxes, from pay on file: hours times the rate, overtime at one and a half, paid time off at the rate, and salaries per pay period. Your payroll provider&apos;s register is
-        final.
-      </p>
+      <p className="text-xs text-slate-500">{t("payc.gross.help")}</p>
     </div>
   );
 }
 
 export function PeriodChanges({ dash, load, kind }: { dash: PayrollDashboardView; load: () => Promise<OpenedPay>; kind?: PayScheduleKind }) {
+  const { t } = useT();
   const q = useMutation({ mutationFn: load });
   const o = q.data;
   const pay = o ? payChanges(o, dash.start, dash.end) : [];
   return (
-    <section aria-label="Changes this period" className="space-y-2">
-      <h3 className="font-semibold">Changes this period and estimated pay</h3>
+    <section aria-label={t("payc.label")} className="space-y-2">
+      <h3 className="font-semibold">{t("payc.title")}</h3>
       {!o && (
         <div className="space-y-1">
           <button type="button" className={button} disabled={q.isPending} onClick={() => q.mutate()}>
-            {q.isPending ? "Opening…" : "Show pay, changes and estimated gross"}
+            {q.isPending ? t("payc.opening") : t("payc.show")}
           </button>
-          <p className="text-xs text-slate-500">Opens pay in your browser with the HR key. Each person whose pay is opened is logged.</p>
+          <p className="text-xs text-slate-500">{t("payc.showHelp")}</p>
         </div>
       )}
       {q.error && (
@@ -182,26 +182,26 @@ export function PeriodChanges({ dash, load, kind }: { dash: PayrollDashboardView
       )}
       {o && (
         <>
-          {o.details.job_changes.length === 0 && pay.length === 0 && <p className="text-sm text-slate-500">No pay or job changes in this period.</p>}
+          {o.details.job_changes.length === 0 && pay.length === 0 && <p className="text-sm text-slate-500">{t("payc.none")}</p>}
           <ul className="space-y-1 text-sm">
             {o.details.job_changes.map((j) => (
               <li key={`j-${j.person_id}-${j.kind}-${j.date}`}>
-                {j.person_name}: {j.kind === JobChangeKind.Started ? "started" : "last day"} {j.date}
-                {j.place_name ? ` at ${j.place_name}` : ""}
+                {t(j.kind === JobChangeKind.Started ? "payc.job.started" : "payc.job.ended", { name: j.person_name, date: j.date })}
+                {j.place_name ? t("payc.job.at", { place: j.place_name }) : ""}
               </li>
             ))}
             {pay.map((r, k) =>
               !o.details.can_open ? (
-                <li key={`p-${r.personId}-${k}`}>{r.name}: private details changed (you can't open pay)</li>
+                <li key={`p-${r.personId}-${k}`}>{t("payc.private", { name: r.name })}</li>
               ) : (
                 <li key={`p-${r.personId}-${k}`}>
-                  {r.name}: {r.first ? "pay set to" : "pay changed from"} {r.first ? "" : `${r.before ? payText(r.before) : "unknown"} to `}
-                  <span className="font-medium">{r.after ? payText(r.after) : "unknown"}</span> on {r.date}
+                  {r.first ? t("payc.set", { name: r.name }) : t("payc.changed", { name: r.name, before: r.before ? payText(r.before) : t("payc.unknown") })}{" "}
+                  <span className="font-medium">{r.after ? payText(r.after) : t("payc.unknown")}</span> {t("payc.on", { date: r.date })}
                 </li>
               ),
             )}
           </ul>
-          <p className="text-xs text-slate-500">Check that your payroll provider has these changes before you submit payroll.</p>
+          <p className="text-xs text-slate-500">{t("payc.checkProvider")}</p>
           {kind && <EstimatedGross o={o} dash={dash} kind={kind} />}
         </>
       )}

@@ -4,12 +4,14 @@
 // map, with clusters when zoomed out and a side panel of the month's numbers.
 // Admins place pins by address search or by clicking the map. With the map off
 // or no key, no map script loads: the list still shows every place.
+// Client job sites (#330; board 40) show beside them in orange, with chips to
+// show our locations, client job sites, or only sites visited this week.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { HealthKey, MapProviderKey, type MapPinView, type MapView } from "../bindings/organization/organization";
+import { HealthKey, MapProviderKey, type JobSiteView, type MapPinView, type MapView } from "../bindings/organization/organization";
 import { money } from "../books/money";
 import { cluster, fitZoom, fromE6, project, toE6, unproject, type Point } from "./geo";
 import { loadGoogleMaps, type Google } from "./google";
@@ -22,7 +24,18 @@ const word = (h: HealthKey) => translate(getLang(), WORD_KEY[h]);
 const pinLabel = (count: number, name: string, h: HealthKey) => (count > 1 ? translate(getLang(), "loc.places", { count }) : translate(getLang(), "home.placeLabel", { name, health: word(h) }));
 
 type Placed = MapPinView & Point;
-type MapApi = Pick<Api, "locations_map" | "set_map_pin" | "set_map_provider">;
+type PlacedSite = JobSiteView & Point;
+type MapApi = Pick<Api, "locations_map" | "set_map_pin" | "set_map_provider" | "set_client_site_pin">;
+/** What is being placed: an office or location, or a client job site. */
+type Target = { kind: "node" | "site"; id: bigint; name: string };
+export const SITE_COLOR = "#c2410c";
+
+/** Metres as miles for the list. */
+export const miles = (m: bigint) => `${(Number(m) / 1609.344).toFixed(1)} mi`;
+
+function placedSites(sites: readonly JobSiteView[]): PlacedSite[] {
+  return sites.filter((s) => s.lat_e6 !== undefined && s.lng_e6 !== undefined).map((s) => ({ ...s, lat: fromE6(s.lat_e6!), lng: fromE6(s.lng_e6!) }));
+}
 
 function placed(pins: readonly MapPinView[]): Placed[] {
   return pins.filter((p) => p.lat_e6 !== undefined && p.lng_e6 !== undefined).map((p) => ({ ...p, lat: fromE6(p.lat_e6!), lng: fromE6(p.lng_e6!) }));
@@ -44,24 +57,56 @@ export function LocationsPage({ load = loadGoogleMaps }: { load?: (key: string) 
 
 export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView; load: (key: string) => Promise<Google> }) {
   const [selected, setSelected] = useState<bigint>();
-  const [placing, setPlacing] = useState<bigint>();
+  const [placing, setPlacing] = useState<Target>();
+  const [showLoc, setShowLoc] = useState(true);
+  const [showSites, setShowSites] = useState(true);
+  const [weekOnly, setWeekOnly] = useState(false);
+  const [site, setSite] = useState<bigint>();
   const { t, tn } = useT();
   const qc = useQueryClient();
   const pin = useMutation({
-    mutationFn: async (a: { node: bigint; at: Point; search: boolean }) => ok(await api.set_map_pin(a.node, toE6(a.at.lat), toE6(a.at.lng), a.search)),
+    mutationFn: async (a: { target: Target; at: Point; search: boolean }) =>
+      ok(
+        a.target.kind === "node" ? await api.set_map_pin(a.target.id, toE6(a.at.lat), toE6(a.at.lng), a.search) : await api.set_client_site_pin(a.target.id, toE6(a.at.lat), toE6(a.at.lng), a.search),
+      ),
     onSuccess: () => {
       setPlacing(undefined);
       return qc.invalidateQueries({ queryKey: ["locations_map"] });
     },
   });
-  const pins = placed(view.pins);
+  const pins = showLoc ? placed(view.pins) : [];
+  const sites = showSites ? view.sites.filter((x) => !weekOnly || x.this_week) : [];
+  const sitePins = placedSites(sites);
   const counts = { on: view.pins.filter((p) => p.health === HealthKey.Green).length, off: view.pins.filter((p) => p.health !== HealthKey.Green).length };
   const chosen = view.pins.find((p) => p.node_id === selected);
-  const onMapClick = placing !== undefined ? (at: Point) => pin.mutate({ node: placing, at, search: false }) : undefined;
+  const onMapClick = placing !== undefined ? (at: Point) => pin.mutate({ target: placing, at, search: false }) : undefined;
+  const pickSite = (id: bigint) => {
+    setSite(id);
+    setSelected(undefined);
+  };
+  const chip = (on: boolean, label: string, flip: () => void) => (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={flip}
+      className={
+        "h-11 rounded-full border px-4 text-sm font-semibold " + (on ? "border-teal-700 bg-teal-50 text-teal-900 dark:bg-teal-950 dark:text-teal-100" : "border-slate-300 dark:border-slate-700")
+      }
+    >
+      {label}
+    </button>
+  );
   const showMap = view.provider === MapProviderKey.Open || (view.provider === MapProviderKey.Google && view.google_key);
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600 dark:text-slate-400">{tn("loc.counts", counts.off, { ok: counts.on })}</p>
+      {view.sites.length > 0 && (
+        <div role="group" aria-label={t("loc.show")} className="flex flex-wrap gap-2">
+          {chip(showLoc, t("loc.ourLocations"), () => setShowLoc(!showLoc))}
+          {chip(showSites, t("loc.jobSites"), () => setShowSites(!showSites))}
+          {chip(weekOnly, t("loc.thisWeek"), () => setWeekOnly(!weekOnly))}
+        </div>
+      )}
       {view.provider === MapProviderKey.Google && !view.google_key && view.pins.length > 0 && (
         <p className={card + " text-sm"}>
           {t("loc.needKey")}{" "}
@@ -72,19 +117,28 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
           {t("loc.page")}
         </p>
       )}
-      {placing !== undefined && <p className="text-sm font-medium">{t("loc.clickWhere", { name: view.pins.find((p) => p.node_id === placing)?.name ?? "" })}</p>}
+      {placing !== undefined && <p className="text-sm font-medium">{t("loc.clickWhere", { name: placing.name })}</p>}
       <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
         <div>
-          {showMap && view.provider === MapProviderKey.Google && view.google_key && <GoogleMapView apiKey={view.google_key} load={load} pins={pins} onPick={setSelected} onMapClick={onMapClick} />}
-          {showMap && view.provider === MapProviderKey.Open && <OpenMap pins={pins} onPick={setSelected} onMapClick={onMapClick} />}
-          <PlaceList pins={view.pins} selected={selected} onPick={setSelected} onPlace={setPlacing} />
+          {showMap && view.provider === MapProviderKey.Google && view.google_key && (
+            <GoogleMapView apiKey={view.google_key} load={load} pins={pins} sites={sitePins} onPick={setSelected} onPickSite={pickSite} onMapClick={onMapClick} />
+          )}
+          {showMap && view.provider === MapProviderKey.Open && <OpenMap pins={pins} sites={sitePins} onPick={setSelected} onPickSite={pickSite} onMapClick={onMapClick} />}
+          {showLoc && (
+            <PlaceList pins={view.pins} selected={selected} onPick={setSelected} onPlace={(id) => setPlacing({ kind: "node", id, name: view.pins.find((p) => p.node_id === id)?.name ?? "" })} />
+          )}
         </div>
-        {chosen && <SidePanel p={chosen} />}
+        <div className="space-y-4">
+          {chosen && <SidePanel p={chosen} />}
+          {showSites && view.sites.length > 0 && (
+            <JobSiteList sites={sites} selected={site} onPick={pickSite} onPlace={(x) => setPlacing({ kind: "site", id: x.id, name: `${x.client_name} · ${x.name}` })} />
+          )}
+        </div>
       </div>
       {placing !== undefined && view.provider === MapProviderKey.Google && view.google_key && (
-        <AddressSearch load={() => load(view.google_key!)} onFound={(at) => pin.mutate({ node: placing, at, search: true })} />
+        <AddressSearch load={() => load(view.google_key!)} onFound={(at) => pin.mutate({ target: placing, at, search: true })} />
       )}
-      {placing !== undefined && <ManualPin onSet={(at) => pin.mutate({ node: placing, at, search: false })} onCancel={() => setPlacing(undefined)} />}
+      {placing !== undefined && <ManualPin onSet={(at) => pin.mutate({ target: placing, at, search: false })} onCancel={() => setPlacing(undefined)} />}
       {pin.isError && <p className="text-sm text-red-700">{pin.error.message}</p>}
       {view.can_configure && <ProviderSetting api={api} current={view.provider} />}
     </div>
@@ -111,6 +165,40 @@ export function PlaceList({ pins, selected, onPick, onPlace }: { pins: readonly 
         </li>
       ))}
     </ul>
+  );
+}
+
+export function JobSiteList({ sites, selected, onPick, onPlace }: { sites: readonly JobSiteView[]; selected?: bigint; onPick: (id: bigint) => void; onPlace: (s: JobSiteView) => void }) {
+  const { t } = useT();
+  return (
+    <section className={card + " space-y-2 text-sm"} aria-label={t("loc.jobSitesList", { count: sites.length })}>
+      <h2 className="text-lg font-semibold">{t("loc.jobSitesList", { count: sites.length })}</h2>
+      {sites.length === 0 && <p className="text-slate-500">{t("loc.noSites")}</p>}
+      <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+        {sites.map((x) => (
+          <li key={String(x.id)} className={"flex items-start justify-between gap-2 py-2" + (x.id === selected ? " font-medium" : "")}>
+            <button type="button" className="text-left" onClick={() => onPick(x.id)}>
+              <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: SITE_COLOR }} />
+              {x.client_name} · {x.name}
+              <span className="block text-slate-500">{x.address}</span>
+              <span className="block text-xs text-slate-500">
+                {x.next_visit_on ? t("loc.nextVisit", { date: x.next_visit_on, note: x.next_visit_note }) : t("loc.noVisit")}
+                {x.nearest_name && x.nearest_m !== undefined && ` · ${t("loc.nearest", { name: x.nearest_name, distance: miles(x.nearest_m) })}`}
+              </span>
+            </button>
+            {x.can_edit && (
+              <button type="button" className="shrink-0 text-xs underline" onClick={() => onPlace(x)}>
+                {x.lat_e6 === undefined ? t("loc.place") : t("loc.move")}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Link to="/books" className="underline">
+        {t("loc.addSite")}
+      </Link>
+      <p className="text-xs text-slate-500">{t("loc.sitesNote")}</p>
+    </section>
   );
 }
 
@@ -141,14 +229,27 @@ function SidePanel({ p }: { p: MapPinView }) {
 }
 
 /** The open map: OpenStreetMap tiles with pins and clusters, drawn here. */
-export function OpenMap({ pins, onPick, onMapClick }: { pins: readonly Placed[]; onPick: (id: bigint) => void; onMapClick?: (at: Point) => void }) {
+export function OpenMap({
+  pins,
+  sites = [],
+  onPick,
+  onPickSite,
+  onMapClick,
+}: {
+  pins: readonly Placed[];
+  sites?: readonly PlacedSite[];
+  onPick: (id: bigint) => void;
+  onPickSite?: (id: bigint) => void;
+  onMapClick?: (at: Point) => void;
+}) {
   const W = 640;
   const H = 400;
-  const fit = useMemo(() => fitZoom(pins, W, H), [pins]);
+  const all = useMemo(() => [...pins, ...sites], [pins, sites]);
+  const fit = useMemo(() => fitZoom(all, W, H), [all]);
   const [zoom, setZoom] = useState(fit);
   const { t } = useT();
   useEffect(() => setZoom(fit), [fit]);
-  const center = pins.length ? { lat: pins.reduce((a, p) => a + p.lat, 0) / pins.length, lng: pins.reduce((a, p) => a + p.lng, 0) / pins.length } : { lat: 39.5, lng: -98.35 };
+  const center = all.length ? { lat: all.reduce((a, p) => a + p.lat, 0) / all.length, lng: all.reduce((a, p) => a + p.lng, 0) / all.length } : { lat: 39.5, lng: -98.35 };
   const c = project(center, zoom);
   const left = c.x - W / 2;
   const top = c.y - H / 2;
@@ -190,6 +291,19 @@ export function OpenMap({ pins, onPick, onMapClick }: { pins: readonly Placed[];
           </button>
         );
       })}
+      {sites.map((x) => {
+        const q = project(x, zoom);
+        return (
+          <button
+            key={`site-${String(x.id)}`}
+            type="button"
+            aria-label={translate(getLang(), "loc.siteLabel", { client: x.client_name, name: x.name })}
+            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow"
+            style={{ left: q.x - left, top: q.y - top, background: SITE_COLOR, width: 14, height: 14 }}
+            onClick={() => onPickSite?.(x.id)}
+          />
+        );
+      })}
       <div className="absolute right-2 top-2 flex flex-col gap-1">
         <button type="button" aria-label={t("loc.zoomIn")} className="h-7 w-7 rounded bg-white text-slate-900 shadow" onClick={() => setZoom(Math.min(zoom + 1, 15))}>
           +
@@ -209,13 +323,17 @@ function GoogleMapView({
   apiKey,
   load,
   pins,
+  sites = [],
   onPick,
+  onPickSite,
   onMapClick,
 }: {
   apiKey: string;
   load: (key: string) => Promise<Google>;
   pins: readonly Placed[];
+  sites?: readonly PlacedSite[];
   onPick: (id: bigint) => void;
+  onPickSite?: (id: bigint) => void;
   onMapClick?: (at: Point) => void;
 }) {
   const el = useRef<HTMLDivElement>(null);
@@ -245,12 +363,23 @@ function GoogleMapView({
             m.addListener("click", () => (grp.length > 1 ? map.setZoom((map.getZoom() ?? 4) + 2) || map.panTo(m.getPosition()) : onPickRef.current(grp[0].node_id)));
             return m;
           });
+          for (const x of sitesRef.current) {
+            const m = new g.maps.Marker({
+              map,
+              position: { lat: x.lat, lng: x.lng },
+              title: translate(getLang(), "loc.siteLabel", { client: x.client_name, name: x.name }),
+              icon: { path: g.maps.SymbolPath.CIRCLE, scale: 7, fillColor: SITE_COLOR, fillOpacity: 1, strokeColor: "#fff", strokeWeight: 2 },
+            });
+            m.addListener("click", () => onPickSiteRef.current?.(x.id));
+            state.current.markers.push(m);
+          }
         };
         map.addListener("idle", draw);
-        if (pinsRef.current.length) {
+        const every = [...pinsRef.current, ...sitesRef.current];
+        if (every.length) {
           const b = new g.maps.LatLngBounds();
-          for (const p of pinsRef.current) b.extend({ lat: p.lat, lng: p.lng });
-          if (pinsRef.current.length === 1) {
+          for (const p of every) b.extend({ lat: p.lat, lng: p.lng });
+          if (every.length === 1) {
             map.setCenter(b.getCenter());
             map.setZoom(12);
           } else map.fitBounds(b, 40);
@@ -265,10 +394,14 @@ function GoogleMapView({
   pinsRef.current = pins;
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
+  const sitesRef = useRef(sites);
+  sitesRef.current = sites;
+  const onPickSiteRef = useRef(onPickSite);
+  onPickSiteRef.current = onPickSite;
   useEffect(() => {
     const { g, map } = state.current;
     if (g && map) g.maps.event.trigger(map, "idle");
-  }, [pins]);
+  }, [pins, sites]);
   if (err) return <p className={card + " text-sm"}>{err}</p>;
   return <div ref={el} className="h-[400px] w-full rounded-lg" data-testid="google-map" />;
 }
