@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { IntegrationStatus, type IntegrationCard, type IntegrationsView } from "../bindings/organization/organization";
 import { IntegrationsScreen, statusText } from "./IntegrationsPage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 const card = (c: Partial<IntegrationCard> = {}): IntegrationCard => ({
   service: "resend",
@@ -34,12 +35,10 @@ function show(v: IntegrationsView, isOwner = true) {
 
 test("status lines are plain and never show more than the last 4 characters", () => {
   expect(statusText(card())).toBe("Not connected");
-  expect(statusText(card({ connected: true, key_last4: "WXYZ", status: IntegrationStatus.Ok }))).toBe(
-    "Connected · key ending WXYZ · working",
+  expect(statusText(card({ connected: true, key_last4: "WXYZ", status: IntegrationStatus.Ok }))).toBe("Connected · key ending WXYZ · working");
+  expect(statusText(card({ connected: true, key_last4: "WXYZ", status: IntegrationStatus.Error, status_detail: "Resend did not accept the key." }))).toBe(
+    "Connected · key ending WXYZ · problem: Resend did not accept the key.",
   );
-  expect(
-    statusText(card({ connected: true, key_last4: "WXYZ", status: IntegrationStatus.Error, status_detail: "Resend did not accept the key." })),
-  ).toBe("Connected · key ending WXYZ · problem: Resend did not accept the key.");
   const now = Date.UTC(2026, 0, 1);
   const starts = BigInt(now + 24 * 3_600_000) * 1_000_000n;
   expect(statusText(card({ connected: true, key_last4: "1234", starts_at_ns: starts }), now)).toMatch(/starts in about 24 hours/);
@@ -50,10 +49,8 @@ test("a new connection shows the guided steps and saves key and sender", async (
   expect(screen.getByText(/Add your domain under Domains/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Key"), { target: { value: "re_secret_key" } });
   fireEvent.change(screen.getByLabelText("Sender"), { target: { value: "Biz <hi@example.com>" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save"  }));
-  await waitFor(() =>
-    expect(actions.connect).toHaveBeenCalledWith({ service: "resend", key: "re_secret_key", sender: "Biz <hi@example.com>" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(actions.connect).toHaveBeenCalledWith({ service: "resend", key: "re_secret_key", sender: "Biz <hi@example.com>" }));
 });
 
 test("a connected card offers test, replace and disconnect, and shows errors plainly", async () => {
@@ -70,4 +67,15 @@ test("only the owner can change where alerts go", () => {
   show({ ...view(), owner_alert_address: "owner@example.com" }, false);
   expect(screen.getByText("Sent to owner@example.com")).toBeInTheDocument();
   expect(screen.queryByLabelText("Owner alert email")).not.toBeInTheDocument();
+});
+
+test("in Vietnamese, integrations read in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    show(view());
+    expect(screen.getByRole("heading", { name: "Kết nối" })).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });

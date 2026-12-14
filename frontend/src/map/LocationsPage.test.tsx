@@ -6,6 +6,7 @@ import { vi } from "vitest";
 import { HealthKey, MapProviderKey, type MapPinView, type MapView } from "../bindings/organization/organization";
 import { cluster, fitZoom, project, unproject } from "./geo";
 import { LocationsBody, ManualPin } from "./LocationsPage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 function wrap(ui: ReactNode) {
   const root = createRootRoute({ component: Outlet });
@@ -92,4 +93,15 @@ test("map math round-trips and nearby pins cluster when zoomed out", () => {
   expect(cluster(two, 4)).toHaveLength(1);
   expect(cluster(two, 10)).toHaveLength(2);
   expect(fitZoom(two, 640, 400)).toBeGreaterThan(5);
+});
+
+test("in Vietnamese, the manual pin form reads in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    render(<ManualPin onSet={() => {}} onCancel={() => {}} />);
+    expect(screen.getByRole("button", { name: "Đặt ghim" })).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });

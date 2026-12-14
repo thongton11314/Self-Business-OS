@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NodeKindKey, PayTypeKey, type JobView, type NodeView, type PersonView } from "../bindings/organization/organization";
 import { PeopleScreen, filterPeople, placeName, titleText, type PeopleActions } from "./PeoplePage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 const node = (id: bigint, kind: NodeKindKey, name: string, parent?: bigint, entity?: bigint): NodeView => ({
   id,
@@ -84,4 +85,16 @@ test("adds a person with their first job", async () => {
   const arg = (actions.savePerson as ReturnType<typeof vi.fn>).mock.calls[0][0];
   expect(arg.display_name).toBe("Dee");
   expect(arg.first_job).toMatchObject({ company_id: 2n, location_id: 4n, start_date: "2026-02-01", pay_type: PayTypeKey.Hourly });
+});
+
+test("in Vietnamese, the team reads in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    show();
+    expect(screen.getByRole("heading", { name: "Nhân viên" })).toBeInTheDocument();
+    expect(screen.getByText("Hiện cả nhân viên cũ")).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });

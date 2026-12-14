@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { PermissionGroup, RoleKey, type PermissionInfoView, type RoleView, type RolesPage } from "../bindings/organization/organization";
 import { canSwitch, diffs, roleTag, RolesScreen, type RoleActions } from "./RolesPage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 const P = (key: string, group: PermissionGroup, approval = false): PermissionInfoView => ({ key, group, approval });
 const PERMS = [
@@ -183,4 +184,16 @@ test("tags and switch rules mirror the canister", () => {
   expect(canSwitch(staff, PERMS[0], true)).toBe(false);
   expect(canSwitch({ ...staff, permissions: ["time.approve"] }, PERMS[0], true)).toBe(true);
   expect(canSwitch(lm, PERMS[5], true)).toBe(false);
+});
+
+test("in Vietnamese, the Roles screen reads in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    show(data(), true);
+    expect(screen.getByRole("heading", { name: "Vai trò và quyền hạn" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Vai trò" })).toHaveTextContent("Nhân viên");
+  } finally {
+    setLanguage("en");
+  }
 });

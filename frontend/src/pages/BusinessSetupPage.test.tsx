@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { BasisKey, EntityTypeKey, NodeKindKey, type NodeView } from "../bindings/organization/organization";
 import { BusinessSetupScreen, unitKindsFor, type BusinessActions } from "./BusinessSetupPage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 const ZONES = ["America/Chicago", "America/Los_Angeles"];
 const org: NodeView = { id: 1n, kind: NodeKindKey.Organization, name: "Org", time_zone: "America/Chicago", archived: false };
@@ -94,4 +95,16 @@ test("shows locations under their company, edits an address, and archives instea
   await waitFor(() => expect(a.setArchived).toHaveBeenCalledWith(3n, false));
   // An archived company can't take new locations.
   expect(screen.getByLabelText("Company")).not.toHaveTextContent("Company 3");
+});
+
+test("in Vietnamese, business setup reads in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    show([]);
+    expect(screen.getByRole("heading", { name: "Thiết lập doanh nghiệp" })).toBeInTheDocument();
+    expect(screen.getByText("Chưa có công ty nào. Hãy thêm công ty đầu tiên bên dưới.")).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });
