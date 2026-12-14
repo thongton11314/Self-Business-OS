@@ -74,16 +74,21 @@ pub const MIGRATIONS: &[(u32, &str)] = &[
     (62, include_str!("migrations/0062_intercompany.sql")),
     (63, include_str!("migrations/0063_budgets.sql")),
     (64, include_str!("migrations/0064_budget_alerts.sql")),
-    (65, include_str!("migrations/0065_scenarios.sql")),
-    (66, include_str!("migrations/0066_regions.sql")),
-    (67, include_str!("migrations/0067_directives.sql")),
+    (65, include_str!("migrations/0065_bank_transfers.sql")),
+    (66, include_str!("migrations/0066_bank_checks.sql")),
+    (67, include_str!("migrations/0067_bill_repeats.sql")),
+    (68, include_str!("migrations/0068_retainers.sql")),
+    (69, include_str!("migrations/0069_rule_suggestions.sql")),
+    (70, include_str!("migrations/0070_scenarios.sql")),
+    (71, include_str!("migrations/0071_regions.sql")),
+    (72, include_str!("migrations/0072_directives.sql")),
 ];
 
 /// Migrations that rebuild a table other tables point at. SQLite needs foreign
 /// keys off for that, and the switch only works outside a transaction, so the
 /// runner turns them off around these, checks every reference before commit and
 /// always turns them back on.
-const REBUILDS: &[u32] = &[66];
+const REBUILDS: &[u32] = &[71];
 
 /// Data steps that need Rust, run right after a migration's SQL in the same
 /// transaction.

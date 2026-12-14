@@ -1132,6 +1132,35 @@ fn list_bills(legal_entity_id: u64, waiting_for_me: bool) -> ApiResult<Vec<BillV
     })
 }
 
+/// Sets up a repeating bill (#299): entered on each date and sent for
+/// approval, never posted on its own.
+#[ic_cdk::update]
+fn save_bill_repeat(input: NewBillRepeat) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("save_bill_repeat", Some(input.legal_entity_id), |c, ctx| {
+        bos_core::bill_repeats::create(c, ctx, &input).map(|i| i as u64)
+    })
+}
+
+/// A company's repeating bills.
+#[ic_cdk::query]
+fn list_bill_repeats(legal_entity_id: u64) -> ApiResult<Vec<BillRepeatView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_bill_repeats", |c, ctx| {
+        bos_core::bill_repeats::list(c, ctx, entity)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Pauses, resumes (from the next date, no backfill) or stops a repeating bill.
+#[ic_cdk::update]
+fn set_bill_repeat_state(repeat_id: u64, action: RepeatAction) -> ApiResult<()> {
+    let repeat = id(repeat_id)?;
+    guard::update("set_bill_repeat_state", None, |c, ctx| {
+        bos_core::bill_repeats::set_state(c, ctx, repeat, action.into())
+    })
+}
+
 /// The caller's Home: cash, what needs them, alerts, location health and what
 /// is coming up, shaped by their own grants. An update call so the amounts are
 /// consensus-backed (review S3).
@@ -2066,6 +2095,43 @@ fn save_client(client: ClientView) -> ApiResult<u64> {
     })
 }
 
+/// Sets or changes a retainer client's monthly draft invoice (#301). Drafts
+/// are prepared on the day and never sent without a person.
+#[ic_cdk::update]
+fn set_client_retainer(client_id: u64, input: RetainerInput) -> ApiResult<()> {
+    let client = id(client_id)?;
+    let input = input.to_core()?;
+    guard::update("set_client_retainer", None, |c, ctx| {
+        bos_core::retainers::set(c, ctx, client, &input)
+    })
+}
+
+/// A client's retainer and its recent drafts, if it has one.
+#[ic_cdk::query]
+fn client_retainer(client_id: u64) -> ApiResult<Option<RetainerView>> {
+    let client = id(client_id)?;
+    guard::query("client_retainer", |c, ctx| {
+        bos_core::retainers::get(c, ctx, client).map(|r| r.map(Into::into))
+    })
+}
+
+/// Pauses or resumes a retainer; resuming starts at the next date.
+#[ic_cdk::update]
+fn set_client_retainer_state(client_id: u64, action: RetainerAction) -> ApiResult<()> {
+    let client = id(client_id)?;
+    guard::update("set_client_retainer_state", None, |c, ctx| {
+        bos_core::retainers::set_state(
+            c,
+            ctx,
+            client,
+            match action {
+                RetainerAction::Pause => bos_core::retainers::Action::Pause,
+                RetainerAction::Resume => bos_core::retainers::Action::Resume,
+            },
+        )
+    })
+}
+
 /// A company's invoices, newest first, a page at a time.
 #[ic_cdk::query]
 fn list_invoices(req: InvoiceListRequest) -> ApiResult<Vec<InvoiceView>> {
@@ -2891,6 +2957,70 @@ fn categorize_bank_line(
     })
 }
 
+/// Lines on your other accounts that look like the other side of a transfer:
+/// the opposite amount within 5 days, closest first (#296).
+#[ic_cdk::query]
+fn bank_transfer_candidates(line_id: u64) -> ApiResult<Vec<TransferCandidateView>> {
+    let line = id(line_id)?;
+    guard::query("bank_transfer_candidates", |c, ctx| {
+        bos_core::matching::transfer_candidates(c, ctx, line)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Matches two new lines as one transfer between your accounts (#296). Within
+/// a company it posts one journal; between companies, Due from and Due to in
+/// each. Undoing either line undoes both. Returns the journals posted.
+#[ic_cdk::update]
+fn match_bank_transfer(line_id: u64, other_line_id: u64) -> ApiResult<Vec<u64>> {
+    let (a, b) = (id(line_id)?, id(other_line_id)?);
+    guard::update("match_bank_transfer", None, |c, ctx| {
+        bos_core::matching::match_transfer(c, ctx, a, b)
+            .map(|v| v.into_iter().map(|j| j as u64).collect())
+    })
+}
+
+/// Files a new line to 1095 Transfers in transit until its other side shows up.
+#[ic_cdk::update]
+fn file_bank_line_in_transit(line_id: u64) -> ApiResult<u64> {
+    let line = id(line_id)?;
+    guard::update("file_bank_line_in_transit", None, |c, ctx| {
+        bos_core::matching::file_in_transit(c, ctx, line).map(|j| j as u64)
+    })
+}
+
+/// Records a paper check written on a bank account (#302). Paying a bill
+/// records the bill payment; otherwise it posts to the chosen account. The
+/// bank line that clears it later matches without posting again.
+#[ic_cdk::update]
+fn record_bank_check(input: NewBankCheck) -> ApiResult<u64> {
+    let input = input.into_core()?;
+    guard::update("record_bank_check", None, |c, ctx| {
+        bos_core::checks::record(c, ctx, &input).map(|i| i as u64)
+    })
+}
+
+/// The check register of one bank account, newest number first.
+#[ic_cdk::query]
+fn list_bank_checks(bank_account_id: u64) -> ApiResult<Vec<BankCheckView>> {
+    let acct = id(bank_account_id)?;
+    guard::query("list_bank_checks", |c, ctx| {
+        let today = bos_core::checks::today(c, ctx)?;
+        bos_core::checks::list(c, ctx, acct, &today)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Voids an outstanding check on `void_on` (YYYY-MM-DD): reverses its payment
+/// and reopens the bill it paid. Returns the reversing journal.
+#[ic_cdk::update]
+fn void_bank_check(check_id: u64, void_on: String) -> ApiResult<u64> {
+    let check = id(check_id)?;
+    guard::update("void_bank_check", None, |c, ctx| {
+        bos_core::checks::void(c, ctx, check, &void_on).map(|j| j as u64)
+    })
+}
+
 /// Leaves a new line out of the books.
 #[ic_cdk::update]
 fn exclude_bank_line(line_id: u64) -> ApiResult<()> {
@@ -2945,6 +3075,36 @@ fn sign_off_bank_reconciliation(
     let account = id(bank_account_id)?;
     guard::update("sign_off_bank_reconciliation", None, |c, ctx| {
         bos_core::reconcile::sign_off(c, ctx, account, &month).map(Into::into)
+    })
+}
+
+/// Rules offered because lines were filed the same way 3 times in 90 days (#303).
+#[ic_cdk::query]
+fn bank_rule_suggestions(legal_entity_id: u64) -> ApiResult<Vec<BankRuleSuggestionView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("bank_rule_suggestions", |c, ctx| {
+        bos_core::rule_suggestions::list(c, ctx, entity)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Saves a suggested rule as if typed; it waits for approval like any rule.
+#[ic_cdk::update]
+fn accept_bank_rule_suggestion(s: BankRuleSuggestionView) -> ApiResult<u64> {
+    let s = s.to_core()?;
+    let entity = Some(s.legal_entity_id);
+    guard::update("accept_bank_rule_suggestion", entity, |c, ctx| {
+        bos_core::rule_suggestions::accept(c, ctx, &s).map(|i| i as u64)
+    })
+}
+
+/// Hides a suggested rule for good.
+#[ic_cdk::update]
+fn dismiss_bank_rule_suggestion(s: BankRuleSuggestionView) -> ApiResult<()> {
+    let s = s.to_core()?;
+    let entity = Some(s.legal_entity_id);
+    guard::update("dismiss_bank_rule_suggestion", entity, |c, ctx| {
+        bos_core::rule_suggestions::dismiss(c, ctx, &s)
     })
 }
 
