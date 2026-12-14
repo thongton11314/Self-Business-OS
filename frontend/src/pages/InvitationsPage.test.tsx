@@ -28,6 +28,7 @@ function show(held: RoleKey[], invites: InviteView[] = []) {
     create: vi.fn(async () => ({ id: 9n, status: InviteStatus.Open, code: "c".repeat(64), link: `https://x.icp0.io/join#${"c".repeat(64)}`, expires_at_ns: 0n, emailed: false })),
     approve: vi.fn(async () => ({ id: 1n, status: InviteStatus.Open, expires_at_ns: 0n, emailed: true, link: "https://x.icp0.io/join#abc" })),
     revoke: vi.fn(async () => {}),
+    bulk: { check: vi.fn(async () => []), send: vi.fn(async () => []) },
   };
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -100,4 +101,13 @@ test("in Vietnamese, invitations read in Vietnamese", async () => {
   } finally {
     setLanguage("en");
   }
+});
+
+test("the spreadsheet tab opens the upload and keeps its address", () => {
+  show([RoleKey.Owner]);
+  fireEvent.click(screen.getByRole("button", { name: "From a spreadsheet" }));
+  expect(screen.getByText("Download the template")).toBeTruthy();
+  expect(window.location.search).toContain("tab=spreadsheet");
+  fireEvent.click(screen.getByRole("button", { name: "One person" }));
+  expect(window.location.search).not.toContain("tab=");
 });

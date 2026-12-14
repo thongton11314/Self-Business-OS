@@ -21,6 +21,7 @@ pub mod bill_repeats;
 pub mod bills;
 pub mod budget_actual;
 pub mod budgets;
+pub mod bulk_invites;
 pub mod cash;
 pub mod cash_forecast;
 pub mod catalogs;
