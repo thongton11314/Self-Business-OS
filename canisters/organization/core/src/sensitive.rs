@@ -157,6 +157,9 @@ pub fn key(conn: &Connection, ctx: &Ctx, want: KeyFor) -> CoreResult<KeyGrant> {
     }
 }
 
+/// How long earlier copies are kept for the payroll dashboard (#276).
+pub const HISTORY_NS: u64 = 120 * 86_400 * 1_000_000_000;
+
 /// Saves a person's sealed fields at a company: HR there (with `people.manage`
 /// and `people.personal.read`). People read their own copy but don't change
 /// it: the canister can't see inside, so it couldn't stop someone changing
@@ -200,6 +203,17 @@ pub fn save(
             ));
         }
     }
+    // Keep the copy being replaced (#276), and drop copies past the lookback.
+    conn.execute(
+        "INSERT INTO person_sensitive_history (person_id, company_id, hr_version, hr_ciphertext, saved_at_ns, replaced_at_ns, replaced_by)
+         SELECT person_id, company_id, hr_version, hr_ciphertext, updated_at_ns, ?3, ?4
+         FROM person_sensitive WHERE person_id = ?1 AND company_id = ?2",
+        rusqlite::params![person_id, company_id, ctx.now_ns as i64, &ctx.actor],
+    )?;
+    conn.execute(
+        "DELETE FROM person_sensitive_history WHERE company_id = ?1 AND replaced_at_ns < ?2",
+        rusqlite::params![company_id, ctx.now_ns.saturating_sub(HISTORY_NS) as i64],
+    )?;
     conn.execute(
         "INSERT INTO person_sensitive (person_id, company_id, hr_version, hr_ciphertext, self_ciphertext, updated_by, updated_at_ns)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
@@ -264,6 +278,11 @@ pub fn rotate(conn: &Connection, ctx: &Ctx, company_id: i64) -> CoreResult<u32> 
     access::authorize(conn, ctx, cap::PEOPLE_MANAGE, company_id)?;
     access::authorize(conn, ctx, cap::PEOPLE_PERSONAL_READ, company_id)?;
     let next = version(conn, company_id)? + 1;
+    // Earlier copies are sealed to keys someone leaving may hold: drop them.
+    conn.execute(
+        "DELETE FROM person_sensitive_history WHERE company_id = ?1",
+        [company_id],
+    )?;
     conn.execute(
         "INSERT INTO hr_key_version (company_id, version, updated_by, updated_at_ns) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT (company_id) DO UPDATE SET version = ?2, updated_by = ?3, updated_at_ns = ?4",

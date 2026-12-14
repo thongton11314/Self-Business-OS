@@ -240,6 +240,7 @@ export type Api = Pick<
   | "post_payroll_register"
   | "my_pay_stubs"
   | "add_time_off"
+  | "payroll_pay_details"
   | "remove_time_off"
   | "person_pay_stubs"
   | "report_scopes"

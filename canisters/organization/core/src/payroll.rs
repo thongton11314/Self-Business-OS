@@ -1384,6 +1384,202 @@ pub fn remove_time_off(conn: &Connection, ctx: &Ctx, company: i64, id: i64) -> C
     Ok(())
 }
 
+// ---------------------------------------------------------------- pay details (#276, #277)
+
+/// A sealed copy of a person's private details (pay among them), as HR saved it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SealedCopy {
+    pub hr_version: u32,
+    pub hr_ciphertext: Vec<u8>,
+    pub saved_at_ns: u64,
+    /// The local day it was saved, in the company's time zone.
+    pub saved_on: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PersonPayDetails {
+    pub person_id: i64,
+    pub person_name: String,
+    /// The pay type of the person's latest job at the company.
+    pub pay_type: String,
+    /// Copies in effect from the period's first day on, oldest first; the last
+    /// one is current. Empty for readers without the HR key, or with nothing saved.
+    pub copies: Vec<SealedCopy>,
+    /// True when private details were saved during the period.
+    pub changed_in_period: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobChangeKind {
+    Started,
+    Ended,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JobChange {
+    pub person_id: i64,
+    pub person_name: String,
+    pub kind: JobChangeKind,
+    pub date: String,
+    pub place_name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PayDetails {
+    /// Whether the caller may open the copies (`people.personal.read`).
+    pub can_open: bool,
+    pub people: Vec<PersonPayDetails>,
+    pub job_changes: Vec<JobChange>,
+}
+
+/// Pay changes and sealed pay for the people in a period (`payroll.read`).
+/// Ciphertext only, and only for callers with the HR key's access; each
+/// person whose copies are returned is audited as a private details view.
+pub fn pay_details(
+    conn: &Connection,
+    ctx: &Ctx,
+    company: i64,
+    start: &str,
+) -> CoreResult<PayDetails> {
+    let tz = require_company(conn, company)?;
+    let dash = dashboard(conn, ctx, company, start)?;
+    let (from, to) = (day(&dash.start)?, day(&dash.end)?);
+    let local = |ns: i64| localtime::local_date(ns as u64, &tz);
+    let in_period = |d: &str| day(d).map(|n| n >= from && n <= to).unwrap_or(false);
+    let names = Names::load(conn)?;
+    let can_open = access::allows(conn, ctx, cap::PEOPLE_PERSONAL_READ, company);
+
+    // Job starts and ends in the period.
+    let mut job_changes = Vec::new();
+    let mut stmt = conn.prepare_cached(
+        "SELECT person_id, start_date, end_date, location_id FROM job WHERE company_id = ?1",
+    )?;
+    let jobs = stmt
+        .query_map([company], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, Option<i64>>(3)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    for (person, started, ended, place) in &jobs {
+        let place_name = place.map(|p| names.place(p)).unwrap_or_default();
+        if in_period(started) {
+            job_changes.push(JobChange {
+                person_id: *person,
+                person_name: names.person(*person),
+                kind: JobChangeKind::Started,
+                date: started.clone(),
+                place_name: place_name.clone(),
+            });
+        }
+        if let Some(e) = ended.as_ref().filter(|e| in_period(e)) {
+            job_changes.push(JobChange {
+                person_id: *person,
+                person_name: names.person(*person),
+                kind: JobChangeKind::Ended,
+                date: e.clone(),
+                place_name,
+            });
+        }
+    }
+    job_changes.sort_by(|a, b| (&a.date, &a.person_name).cmp(&(&b.date, &b.person_name)));
+
+    // Everyone paid in the period, or whose job started or ended in it.
+    let mut ids: Vec<i64> = dash
+        .lines
+        .iter()
+        .chain(dash.carried.iter())
+        .map(|l| l.person_id)
+        .chain(dash.time_off.iter().map(|t| t.person_id))
+        .chain(job_changes.iter().map(|j| j.person_id))
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+
+    let mut current = conn.prepare_cached(
+        "SELECT hr_version, hr_ciphertext, updated_at_ns FROM person_sensitive WHERE person_id = ?1 AND company_id = ?2",
+    )?;
+    let mut older = conn.prepare_cached(
+        "SELECT hr_version, hr_ciphertext, saved_at_ns, replaced_at_ns FROM person_sensitive_history
+         WHERE person_id = ?1 AND company_id = ?2 ORDER BY replaced_at_ns, id",
+    )?;
+    let mut pay_type = conn.prepare_cached(
+        "SELECT pay_type FROM job WHERE person_id = ?1 AND company_id = ?2 ORDER BY start_date DESC, id DESC LIMIT 1",
+    )?;
+    let mut people = Vec::new();
+    for person in ids {
+        let mut copies: Vec<SealedCopy> = Vec::new();
+        for row in older.query_map(params![person, company], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, Vec<u8>>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, i64>(3)?,
+            ))
+        })? {
+            let (v, ct, saved, replaced) = row?;
+            // Only copies still in effect on or after the period's first day.
+            if day(&local(replaced)).map(|d| d < from).unwrap_or(true) {
+                continue;
+            }
+            copies.push(SealedCopy {
+                hr_version: v as u32,
+                hr_ciphertext: ct,
+                saved_at_ns: saved as u64,
+                saved_on: local(saved),
+            });
+        }
+        if let Some((v, ct, saved)) = current
+            .query_row(params![person, company], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, Vec<u8>>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
+            })
+            .optional()?
+        {
+            copies.push(SealedCopy {
+                hr_version: v as u32,
+                hr_ciphertext: ct,
+                saved_at_ns: saved as u64,
+                saved_on: local(saved),
+            });
+        }
+        let changed_in_period = copies.iter().any(|c| in_period(&c.saved_on));
+        if can_open && !copies.is_empty() {
+            audit::record(
+                conn,
+                ctx,
+                &audit::Event::ok("people.sensitive_view")
+                    .node(company)
+                    .record(&format!("person:{person}")),
+            )?;
+        } else {
+            copies.clear();
+        }
+        people.push(PersonPayDetails {
+            person_id: person,
+            person_name: names.person(person),
+            pay_type: pay_type
+                .query_row(params![person, company], |r| r.get(0))
+                .optional()?
+                .unwrap_or_else(|| "hourly".into()),
+            copies,
+            changed_in_period,
+        });
+    }
+    people.sort_by(|a, b| (&a.person_name, a.person_id).cmp(&(&b.person_name, b.person_id)));
+    Ok(PayDetails {
+        can_open,
+        people,
+        job_changes,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1927,6 +2123,77 @@ mod tests {
             )
             .unwrap();
         assert_eq!(audits, 4);
+    }
+
+    #[test]
+    fn pay_details_show_changes_in_the_period_to_hr_only() {
+        let s = setup();
+        long_week(&s);
+        approve_sheet(&s);
+        let start = "2026-12-07";
+        let people = people::directory(&s.conn, &at(HR, TUE), None).unwrap();
+        let ann = people.iter().find(|p| p.display_name == "Ann").unwrap().id;
+        // Saved before the period, then changed on Wednesday of it.
+        crate::sensitive::save(
+            &s.conn,
+            &at(HR, MON - 30 * 24 * HOUR),
+            ann,
+            s.company_a,
+            1,
+            b"old",
+            b"o",
+        )
+        .unwrap();
+        crate::sensitive::save(
+            &s.conn,
+            &at(HR, MON + 50 * HOUR),
+            ann,
+            s.company_a,
+            1,
+            b"new",
+            b"n",
+        )
+        .unwrap();
+        let d = pay_details(&s.conn, &at(OWNER, TUE), s.company_a, start).unwrap();
+        assert!(d.can_open);
+        assert_eq!(d.people.len(), 1);
+        let p = &d.people[0];
+        assert_eq!(
+            (
+                p.person_name.as_str(),
+                p.pay_type.as_str(),
+                p.changed_in_period
+            ),
+            ("Ann", "hourly", true)
+        );
+        assert_eq!(
+            p.copies
+                .iter()
+                .map(|c| (c.hr_ciphertext.as_slice(), c.saved_on.as_str()))
+                .collect::<Vec<_>>(),
+            vec![
+                (b"old".as_slice(), "2026-11-07"),
+                (b"new".as_slice(), "2026-12-09")
+            ]
+        );
+        let views: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_event WHERE action = 'people.sensitive_view'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(views, 1);
+        assert!(matches!(
+            pay_details(&s.conn, &at(STAFF, TUE), s.company_a, start),
+            Err(CoreError::Denied(_))
+        ));
+        // Rotating the HR key drops earlier copies.
+        crate::sensitive::rotate(&s.conn, &at(HR, TUE), s.company_a).unwrap();
+        let d = pay_details(&s.conn, &at(HR, TUE), s.company_a, start).unwrap();
+        assert_eq!(d.people[0].copies.len(), 1);
+        assert!(d.people[0].changed_in_period);
     }
 
     #[test]

@@ -34,6 +34,7 @@ import {
 } from "../bindings/organization/organization";
 import { useMe, useNodes } from "../shell/data";
 import { dollars } from "./AdminPage";
+import { openPayDetails, PeriodChanges, type OpenedPay } from "./PayChanges";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -89,6 +90,8 @@ export type PayrollActions = {
   /** Time off (#275): add or remove in an open period. */
   addTimeOff?: (start: string, person: bigint, kind: TimeOffKind, minutes: number, note: string) => Promise<unknown>;
   removeTimeOff?: (id: bigint) => Promise<unknown>;
+  /** Pay and job changes (#276), opened in the browser: the owner and HR. */
+  payDetails?: (start: string) => Promise<OpenedPay>;
   /** Saves the file in the browser (a test passes a spy). */
   save?: (f: PayrollFileView) => void;
 };
@@ -765,6 +768,7 @@ export function PayrollScreen(p: {
             Payroll, {shortDate(p.dash.start)} to {shortDate(p.dash.end)}
           </h3>
           <PeriodTimeOff key={`t-${p.dash.start}`} dash={p.dash} people={p.people ?? []} actions={p.actions} />
+          {p.actions.payDetails && <PeriodChanges key={`c-${p.dash.start}`} dash={p.dash} load={() => p.actions.payDetails!(p.dash!.start)} />}
           <PeriodReview key={p.dash.start} dash={p.dash} canApprove={p.canApprove} onApprove={(l) => p.actions.approve(p.dash!.start, l)} />
           {p.dash.status !== undefined && p.canApprove && <PeriodExport key={`x-${p.dash.start}`} dash={p.dash} actions={p.actions} />}
           {p.dash.status === PayPeriodStatus.Exported && <PeriodImport key={`i-${p.dash.start}`} dash={p.dash} canApprove={p.canApprove} actions={p.actions} today={p.today} />}
@@ -828,6 +832,7 @@ export function PayrollPage() {
     importRegister: async (s, file_name, file_sha256, rows) => ok(await api!.import_payroll_register({ company_id: company!, start: s, file_name, file_sha256, rows })),
     postRegister: async (s, pay_date) => ok(await api!.post_payroll_register({ company_id: company!, start: s, pay_date })),
     ...(canTimeOff && {
+      payDetails: async (s: string) => openPayDetails(api!, company!, ok(await api!.payroll_pay_details(company!, s))),
       addTimeOff: async (s: string, person_id: bigint, kind: TimeOffKind, minutes: number, note: string) => {
         ok(await api!.add_time_off({ company_id: company!, start: s, person_id, kind, minutes, note }));
         await refresh();

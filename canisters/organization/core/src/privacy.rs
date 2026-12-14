@@ -151,6 +151,13 @@ pub const DATA_MAP: &[Field] = &[
         WithTheRecords,
     ),
     f(
+        "person_sensitive_history",
+        "hr_ciphertext",
+        Identity,
+        "HR at the company, in their browser",
+        WithTheRecords,
+    ),
+    f(
         "person_sensitive",
         "self_ciphertext",
         Identity,
