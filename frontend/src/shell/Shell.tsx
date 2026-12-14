@@ -2,7 +2,7 @@
 // roles, keeps the scope, and renders the role-shaped menus.
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { Suspense, createContext, useContext, useEffect, useMemo, useState } from "react";
-import { OnboardingGate } from "../pages/lazy";
+import { AskPanel, OnboardingGate } from "../pages/lazy";
 import type { RoleKey } from "../bindings/organization/organization";
 import { useAuth } from "../auth/auth";
 import { DEFAULT_HOURS, PRIVILEGED_HOURS, readSession, sessionEndsAt, sessionHours, writeSession } from "../auth/session";
@@ -72,12 +72,15 @@ export function Shell() {
     if (getLang() !== want) setLanguage(want);
   }, [saved]);
 
-  // ⌘K or Ctrl+K opens Ask.
+  // ⌘K or Ctrl+K opens Ask: beside the screen on a desktop (#388), as its own
+  // screen on a phone.
+  const [askOpen, setAskOpen] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        navigate({ to: "/ask" });
+        if (wide()) setAskOpen((o) => !o);
+        else navigate({ to: "/ask" });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -108,6 +111,15 @@ export function Shell() {
             setScope(id);
           }}
           onSignOut={() => signOut()}
+          askOpen={askOpen}
+          onAsk={() => setAskOpen((o) => !o)}
+          askPanel={
+            askOpen && (
+              <Suspense fallback={null}>
+                <AskPanel onClose={() => setAskOpen(false)} />
+              </Suspense>
+            )
+          }
         >
           {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
           <CodePrompt />
@@ -119,6 +131,11 @@ export function Shell() {
       </ScopeProvider>
     </RolesProvider>
   );
+}
+
+/** A desktop-wide window, where Ask opens as a side panel (the `md` breakpoint). */
+function wide(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches;
 }
 
 /** Shown on every screen while the owner has frozen changes (#73). */

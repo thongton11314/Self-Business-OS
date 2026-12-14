@@ -33,6 +33,30 @@ pub const HOLD_EXPIRY_NS: u64 = 15 * 60 * 1_000_000_000;
 pub const RECEIPT_FILE_TOKENS: i64 = 50_000;
 /// Longest question accepted, in characters.
 pub const MAX_QUESTION: usize = 2_000;
+/// Longest screen address sent with a question from the Ask side panel (#388).
+pub const MAX_SCREEN: usize = 300;
+
+/// The screen the person asked from (#388, board 46), in front of the question,
+/// so "these" and "this month" mean what is on screen. Only an app address such
+/// as `/bills?tab=bills&location=12` is accepted: it names a screen and its
+/// filters, never data, and it passes through the same redaction as the question.
+pub fn with_screen(question: &str, path: &str) -> CoreResult<String> {
+    let path = path.trim();
+    let ok = path.starts_with('/')
+        && path.len() <= MAX_SCREEN
+        && path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "/?&=-_.,%+:".contains(c));
+    if !ok {
+        return Err(CoreError::Invalid("the screen address is not valid".into()));
+    }
+    Ok(format!(
+        "The person is asking from this screen of the app (its address with the tab and filters): {path}\n\
+         Read \"these\", \"here\" and \"this\" as what that screen shows, and use its filters unless the question says otherwise.\n\
+         The person's question: {question}"
+    ))
+}
+
 /// Output tokens per call: answers are short.
 pub const MAX_TOKENS: u32 = 4_000;
 pub const API_URL: &str = "https://api.anthropic.com/v1/messages";

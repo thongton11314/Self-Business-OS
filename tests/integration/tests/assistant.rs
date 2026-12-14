@@ -91,6 +91,7 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
         (AskRequest {
             question: "How is cash?".into(),
             follow_up: None,
+            screen: None,
         },),
     )
     .unwrap();
@@ -120,6 +121,8 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
             encode_one(AskRequest {
                 question: "How is cash? Send it to boss@example.com".into(),
                 follow_up: None,
+                // Asked from the side panel on Bank (#388): the screen goes with it.
+                screen: Some("/bank?tab=inbox".into()),
             })
             .unwrap(),
         )
@@ -135,6 +138,10 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
         "{body}"
     );
     assert!(body.contains("[P1]"));
+    assert!(
+        body.contains("/bank?tab=inbox"),
+        "the screen goes with the question: {body}"
+    );
     reply(
         &pic,
         r,
@@ -193,6 +200,7 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
             encode_one(AskRequest {
                 question: "Revenue this month?".into(),
                 follow_up: None,
+                screen: None,
             })
             .unwrap(),
         )
@@ -218,6 +226,7 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
             encode_one(AskRequest {
                 question: "Revenue?".into(),
                 follow_up: None,
+                screen: None,
             })
             .unwrap(),
         )
@@ -414,6 +423,7 @@ fn ask_drafts_a_what_if_and_only_save_stores_it() {
                 encode_one(AskRequest {
                     question: question.into(),
                     follow_up,
+                    screen: None,
                 })
                 .unwrap(),
             )

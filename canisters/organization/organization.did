@@ -134,6 +134,9 @@ type AskReply = record {
 };
 type AskRequest = record {
   question : text;
+  // The app address of the screen the person asked from, such as
+  // `/bills?tab=bills&location=12` (#388, the Ask side panel).
+  screen : opt text;
   // A what-if draft from an earlier answer that this question follows up
   // (#332). Ask keeps no conversation, so the browser sends it back.
   follow_up : opt ScenarioDraftView;

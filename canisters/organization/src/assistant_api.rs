@@ -22,6 +22,9 @@ pub struct AskRequest {
     /// A what-if draft from an earlier answer that this question follows up
     /// (#332). Ask keeps no conversation, so the browser sends it back.
     pub follow_up: Option<ScenarioDraftView>,
+    /// The app address of the screen the person asked from, such as
+    /// `/bills?tab=bills&location=12` (#388, the Ask side panel).
+    pub screen: Option<String>,
 }
 
 /// A what-if scenario Ask drafted (#332): not saved. The person saves it with

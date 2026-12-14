@@ -4441,6 +4441,9 @@ async fn ask(req: AskRequest) -> ApiResult<AskReply> {
     if let Some(f) = req.follow_up {
         question = assistant_api::with_follow_up(&question, f)?;
     }
+    if let Some(screen) = req.screen {
+        question = bos_core::assistant::with_screen(&question, &screen).map_err(ApiError::from)?;
+    }
     let begin = guard::update("ask", None, bos_core::assistant::begin)?;
     assistant_api::answer(question, begin).await
 }

@@ -88,3 +88,7 @@ Board 42 of the [Release 2 job sites, cycle top-up and Ask what-if canvas](https
 ## Not in this change
 
 Voice input, photos in the Ask box (receipts are read on the claim form), and drafts of bills, claims or schedule changes from a question. The MCP connector (Release 2).
+
+## Side panel and the screen (#388)
+
+On a desktop, ⌘K or the Ask button opens Ask beside the screen (board 46). The browser sends the screen's address with the question (`AskRequest.screen`, such as `/bills?tab=bills&location=12`). `assistant::with_screen` accepts only an app address (it starts with `/`, at most 300 characters of letters, digits and `/?&=-_.,%+:`) and puts it in front of the question, so "these" and "this month" mean what is on screen. It names a screen and its filters, never data, and goes through the same redaction as the question. Ask stays read-only (0015). Phones keep the full-screen Ask page.
