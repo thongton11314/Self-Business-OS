@@ -111,6 +111,8 @@ export type Api = Pick<
   | "create_invite"
   | "approve_invite"
   | "revoke_invite"
+  | "check_bulk_invites"
+  | "send_bulk_invites"
   | "list_invites"
   | "redeem_invite"
   | "list_people"

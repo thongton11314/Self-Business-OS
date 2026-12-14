@@ -12,6 +12,7 @@ import { InviteEmail, InviteStatus, NodeKindKey, RoleKey, type InviteIssued, typ
 import { assignableRoles, modeFor, roleLabel } from "../nav/roles-label";
 import { useMe, useNodes } from "../shell/data";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
+import { BulkInvites, type BulkActions } from "./BulkInvites";
 
 /** The app address the invite link points to. */
 export function appOrigin(): string {
@@ -58,6 +59,7 @@ type Actions = {
   create: (req: NewInvite) => Promise<InviteIssued>;
   approve: (id: bigint) => Promise<InviteIssued>;
   revoke: (id: bigint) => Promise<unknown>;
+  bulk: BulkActions;
 };
 
 export function InvitationsPage() {
@@ -90,6 +92,14 @@ export function InvitationsPage() {
     revoke: async (id) => {
       ok(await api!.revoke_invite(id));
       await refresh();
+    },
+    bulk: {
+      check: async (rows) => ok(await api!.check_bulk_invites(rows, appOrigin())),
+      send: async (rows, needsApproval) => {
+        const r = ok(await api!.send_bulk_invites({ rows, needs_approval: needsApproval, app_origin: appOrigin() }));
+        await refresh();
+        return r;
+      },
     },
   };
   if (me.isPending || nodes.isPending) return <p>{t("invite.loading")}</p>;
@@ -129,7 +139,15 @@ export function InvitationsScreen({
   const roles = assignableRoles(held);
   const places = useMemo(() => new Map(nodes.map((n) => [n.id, n.name])), [nodes]);
   const [issued, setIssued] = useState<InviteIssued>();
+  const [tab, setTab] = useState<"one" | "spreadsheet">(() => (new URLSearchParams(window.location.search).get("tab") === "spreadsheet" ? "spreadsheet" : "one"));
   const { t } = useT();
+  const pickTab = (k: "one" | "spreadsheet") => {
+    setTab(k);
+    const url = new URL(window.location.href);
+    if (k === "one") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", k);
+    window.history.replaceState(window.history.state, "", url);
+  };
   if (roles.length === 0) {
     return (
       <section>
@@ -142,7 +160,20 @@ export function InvitationsScreen({
     <section className="max-w-2xl">
       <h1 className="text-2xl font-semibold">{t("invite.title")}</h1>
       <p className="mt-1 text-slate-600 dark:text-slate-400">{t("invite.help")}</p>
-      {issued ? <Issued issued={issued} onDone={() => setIssued(undefined)} /> : <InviteForm roles={roles} nodes={nodes} onCreate={actions.create} onIssued={setIssued} />}
+      <nav className="mt-4 flex gap-1" aria-label={t("bulk.how")}>
+        {(["one", "spreadsheet"] as const).map((k) => (
+          <button key={k} type="button" aria-pressed={tab === k} className={`rounded-md px-3 py-2 text-sm ${tab === k ? "bg-teal-50 font-semibold dark:bg-teal-950" : ""}`} onClick={() => pickTab(k)}>
+            {k === "one" ? t("bulk.tabOne") : t("bulk.tabSheet")}
+          </button>
+        ))}
+      </nav>
+      {tab === "spreadsheet" ? (
+        <BulkInvites actions={actions.bulk} />
+      ) : issued ? (
+        <Issued issued={issued} onDone={() => setIssued(undefined)} />
+      ) : (
+        <InviteForm roles={roles} nodes={nodes} onCreate={actions.create} onIssued={setIssued} />
+      )}
       <h2 className="mt-8 font-medium">{t("invite.list")}</h2>
       <label className="mt-2 block text-sm">
         {t("invite.at")}
