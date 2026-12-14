@@ -80,6 +80,8 @@ pub struct TaskView {
     pub late: bool,
     /// Where it is acted on: an app path with the tab, such as `/bills?tab=bills&bill=4`.
     pub path: Option<String>,
+    /// The receipt or bill file to show on the card (#387); claims and bills only.
+    pub file_id: Option<u64>,
 }
 
 impl From<t::Task> for TaskView {
@@ -96,6 +98,7 @@ impl From<t::Task> for TaskView {
             due_date: v.due_date,
             late: v.late,
             path,
+            file_id: v.file_id.map(|f| f as u64),
         }
     }
 }
