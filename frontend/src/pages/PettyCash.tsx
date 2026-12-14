@@ -17,6 +17,7 @@ import {
 } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 import { centsOf } from "./BankMatch";
+import { useT, type MessageKey } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -33,10 +34,10 @@ export type PettyCashActions = {
   review?: (entry: bigint) => Promise<unknown>;
 };
 
-const kindText: Record<PettyCashEntryKind, string> = {
-  [PettyCashEntryKind.Purchase]: "Purchase",
-  [PettyCashEntryKind.TopUp]: "Top-up",
-  [PettyCashEntryKind.Count]: "Count",
+const kindText: Record<PettyCashEntryKind, MessageKey> = {
+  [PettyCashEntryKind.Purchase]: "petty.kind.purchase",
+  [PettyCashEntryKind.TopUp]: "petty.kind.topUp",
+  [PettyCashEntryKind.Count]: "petty.kind.count",
 };
 
 function signed(c: bigint): string {
@@ -62,12 +63,13 @@ export function PettyCash(p: {
   const [picked, setPicked] = useState<bigint | undefined>(p.funds[0]?.id);
   const fund = p.funds.find((f) => f.id === picked) ?? p.funds[0];
   const free = p.units.filter((u) => !p.funds.some((f) => f.unit_id === u.id));
+  const { t } = useT();
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Petty cash</h2>
+      <h2 className="text-lg font-semibold">{t("petty.title")}</h2>
       {p.funds.length > 1 && (
         <label className="text-sm">
-          Location{" "}
+          {t("petty.location")}{" "}
           <select className={input} value={fund?.id.toString()} onChange={(e) => setPicked(BigInt(e.target.value))}>
             {p.funds.map((f) => (
               <option key={f.id.toString()} value={f.id.toString()}>
@@ -85,12 +87,13 @@ export function PettyCash(p: {
 
 function NewFund({ units, actions }: { units: NodeView[]; actions: PettyCashActions }) {
   const [unit, setUnit] = useState(units[0]?.id.toString() ?? "");
-  const [name, setName] = useState("Petty cash tin");
+  const { t } = useT();
+  const [name, setName] = useState(() => t("petty.defaultName"));
   const [error, setError] = useState<string>();
   return (
     <form
       className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800"
-      aria-label="Set up petty cash"
+      aria-label={t("petty.setUpForm")}
       onSubmit={async (e) => {
         e.preventDefault();
         setError(undefined);
@@ -101,9 +104,9 @@ function NewFund({ units, actions }: { units: NodeView[]; actions: PettyCashActi
         }
       }}
     >
-      <p className="w-full text-sm font-medium">Set up petty cash at a location</p>
+      <p className="w-full text-sm font-medium">{t("petty.setUpHeading")}</p>
       <label className="text-sm">
-        Location{" "}
+        {t("petty.location")}{" "}
         <select className={input} value={unit} onChange={(e) => setUnit(e.target.value)}>
           {units.map((u) => (
             <option key={u.id.toString()} value={u.id.toString()}>
@@ -113,10 +116,10 @@ function NewFund({ units, actions }: { units: NodeView[]; actions: PettyCashActi
         </select>
       </label>
       <label className="text-sm">
-        Name <input className={input} value={name} onChange={(e) => setName(e.target.value)} />
+        {t("petty.name")} <input className={input} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <button type="submit" className={button}>
-        Set up
+        {t("petty.setUp")}
       </button>
       <Alert text={error} />
     </form>
@@ -127,6 +130,7 @@ export function Fund({ fund, actions }: { fund: PettyCashFundView; actions: Pett
   const [view, setView] = useState<PettyCashDetailView>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
+  const { t } = useT();
   async function load() {
     setLoading(true);
     setError(undefined);
@@ -145,7 +149,7 @@ export function Fund({ fund, actions }: { fund: PettyCashFundView; actions: Pett
         <span className="font-medium">
           {fund.unit_name}: {fund.name}
         </span>{" "}
-        · Balance <span className="font-semibold">{dollars(view?.fund.balance_cents ?? fund.balance_cents)}</span>
+        · {t("petty.balance")} <span className="font-semibold">{dollars(view?.fund.balance_cents ?? fund.balance_cents)}</span>
       </p>
       <Alert text={error} />
       {view && (
@@ -162,33 +166,34 @@ export function Fund({ fund, actions }: { fund: PettyCashFundView; actions: Pett
 
 function Entries({ view, actions, reload }: Part) {
   const [error, setError] = useState<string>();
-  if (view.entries.length === 0) return <p className="text-sm text-slate-500">Nothing recorded yet. Top it up to put the first cash in.</p>;
+  const { t } = useT();
+  if (view.entries.length === 0) return <p className="text-sm text-slate-500">{t("petty.empty")}</p>;
   return (
     <>
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-slate-500">
-            <th className="py-1">Date</th>
-            <th>What</th>
-            <th>Details</th>
-            <th className="text-right">Change</th>
+            <th className="py-1">{t("petty.date")}</th>
+            <th>{t("petty.what")}</th>
+            <th>{t("petty.details")}</th>
+            <th className="text-right">{t("petty.change")}</th>
           </tr>
         </thead>
         <tbody>
           {view.entries.map((e) => (
             <tr key={e.id.toString()} className="border-t border-slate-100 dark:border-slate-800">
               <td className="py-1">{e.entry_date}</td>
-              <td>{kindText[e.kind]}</td>
+              <td>{t(kindText[e.kind])}</td>
               <td>
                 {e.description}
-                {e.receipt_file_id !== undefined && " (receipt photo)"}
+                {e.receipt_file_id !== undefined && t("petty.receiptPhotoNote")}
               </td>
               <td className="text-right">
                 {e.pending_cents === undefined ? (
                   signed(e.amount_cents)
                 ) : (
                   <>
-                    {signed(e.pending_cents)} waiting for review
+                    {t("petty.waitingReview", { amount: signed(e.pending_cents) })}
                     {view.can_review && actions.review && (
                       <button
                         type="button"
@@ -203,7 +208,7 @@ function Entries({ view, actions, reload }: Part) {
                           }
                         }}
                       >
-                        Accept count
+                        {t("petty.acceptCount")}
                       </button>
                     )}
                   </>
@@ -230,6 +235,7 @@ function Purchase({ view, actions, reload }: Part) {
   const [file, setFile] = useState<File>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   if (!actions.upload) return null;
   const limit = view.purchase_limit_cents;
   if (!open)
@@ -250,21 +256,21 @@ function Purchase({ view, actions, reload }: Part) {
           }
         }}
       >
-        Record a purchase
+        {t("petty.recordPurchase")}
       </button>
     );
   return (
     <form
-      aria-label="Record a purchase"
+      aria-label={t("petty.recordPurchase")}
       className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800"
       onSubmit={async (e) => {
         e.preventDefault();
         setError(undefined);
         const cents = centsOf(amount);
-        if (cents === undefined) return setError("Enter the amount in dollars.");
-        if (limit !== undefined && cents > limit) return setError(`Over your expense limit of ${dollars(limit)}.`);
-        if (!file) return setError("Take a photo of the receipt.");
-        if (!account) return setError("Pick what it was for.");
+        if (cents === undefined) return setError(t("petty.enterAmount"));
+        if (limit !== undefined && cents > limit) return setError(t("petty.overLimit", { limit: dollars(limit) }));
+        if (!file) return setError(t("petty.takePhoto"));
+        if (!account) return setError(t("petty.pickFor"));
         setBusy(true);
         try {
           const receipt = await actions.upload!(file, unit);
@@ -281,15 +287,17 @@ function Purchase({ view, actions, reload }: Part) {
         }
       }}
     >
-      <p className="w-full text-sm font-medium">Record a purchase {limit !== undefined && <span className="font-normal text-slate-500">(up to {dollars(limit)})</span>}</p>
+      <p className="w-full text-sm font-medium">
+        {t("petty.recordPurchase")} {limit !== undefined && <span className="font-normal text-slate-500">{t("petty.upTo", { limit: dollars(limit) })}</span>}
+      </p>
       <label className="text-sm">
-        Amount ($) <input className={`${input} w-24`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        {t("petty.amount")} <input className={`${input} w-24`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </label>
       <label className="text-sm">
-        What for <input className={input} value={description} onChange={(e) => setDescription(e.target.value)} />
+        {t("petty.whatFor")} <input className={input} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <label className="text-sm">
-        Account{" "}
+        {t("petty.account")}{" "}
         <select className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
           {(cats ?? []).map((c) => (
             <option key={c.account_id.toString()} value={c.account_id.toString()}>
@@ -299,10 +307,10 @@ function Purchase({ view, actions, reload }: Part) {
         </select>
       </label>
       <label className="text-sm">
-        Receipt photo <input type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0])} />
+        {t("petty.receiptPhoto")} <input type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0])} />
       </label>
       <button type="submit" className={button} disabled={busy}>
-        {busy ? "Saving…" : "Save purchase"}
+        {busy ? t("petty.saving") : t("petty.savePurchase")}
       </button>
       <Alert text={error} />
     </form>
@@ -315,6 +323,7 @@ function TopUp({ view, actions, reload }: Part) {
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   if (!banks)
     return (
       <button
@@ -330,19 +339,19 @@ function TopUp({ view, actions, reload }: Part) {
           }
         }}
       >
-        Top up
+        {t("petty.topUp")}
       </button>
     );
   return (
     <form
-      aria-label="Top up petty cash"
+      aria-label={t("petty.topUpForm")}
       className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800"
       onSubmit={async (e) => {
         e.preventDefault();
         setError(undefined);
         const cents = centsOf(amount);
-        if (cents === undefined) return setError("Enter the amount in dollars.");
-        if (!bank) return setError("Pick the bank account the cash came from.");
+        if (cents === undefined) return setError(t("petty.enterAmount"));
+        if (!bank) return setError(t("petty.pickBank"));
         setBusy(true);
         try {
           await actions.topUp({ fund_id: view.fund.id, amount_cents: cents, bank_account_id: BigInt(bank) });
@@ -356,13 +365,13 @@ function TopUp({ view, actions, reload }: Part) {
         }
       }}
     >
-      <p className="w-full text-sm font-medium">Top up from the bank</p>
+      <p className="w-full text-sm font-medium">{t("petty.topUpHeading")}</p>
       {banks.length === 0 ? (
-        <p className="text-sm text-slate-500">This company has no checking or savings account in Business OS yet.</p>
+        <p className="text-sm text-slate-500">{t("petty.noBank")}</p>
       ) : (
         <>
           <label className="text-sm">
-            From{" "}
+            {t("petty.from")}{" "}
             <select className={input} value={bank} onChange={(e) => setBank(e.target.value)}>
               {banks.map((b) => (
                 <option key={b.id.toString()} value={b.id.toString()}>
@@ -373,10 +382,10 @@ function TopUp({ view, actions, reload }: Part) {
             </select>
           </label>
           <label className="text-sm">
-            Amount ($) <input className={`${input} w-24`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            {t("petty.amount")} <input className={`${input} w-24`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           <button type="submit" className={button} disabled={busy}>
-            {busy ? "Saving…" : "Save top-up"}
+            {busy ? t("petty.saving") : t("petty.saveTopUp")}
           </button>
         </>
       )}
@@ -389,15 +398,16 @@ function Count({ view, actions, reload }: Part) {
   const [counted, setCounted] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   return (
     <form
-      aria-label="Count petty cash"
+      aria-label={t("petty.countForm")}
       className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800"
       onSubmit={async (e) => {
         e.preventDefault();
         setError(undefined);
         const cents = counted.trim() === "0" ? 0n : centsOf(counted);
-        if (cents === undefined) return setError("Enter what you counted, in dollars.");
+        if (cents === undefined) return setError(t("petty.enterCounted"));
         setBusy(true);
         try {
           await actions.count(view.fund.id, cents);
@@ -410,14 +420,14 @@ function Count({ view, actions, reload }: Part) {
         }
       }}
     >
-      <p className="w-full text-sm font-medium">Count the cash</p>
+      <p className="w-full text-sm font-medium">{t("petty.countHeading")}</p>
       <label className="text-sm">
-        Counted ($) <input className={`${input} w-24`} inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} />
+        {t("petty.counted")} <input className={`${input} w-24`} inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} />
       </label>
       <button type="submit" className={button} disabled={busy}>
-        {busy ? "Saving…" : "Save count"}
+        {busy ? t("petty.saving") : t("petty.saveCount")}
       </button>
-      <p className="w-full text-xs text-slate-500">A difference from the balance posts to cash over and short.</p>
+      <p className="w-full text-xs text-slate-500">{t("petty.overShort")}</p>
       <Alert text={error} />
     </form>
   );

@@ -1002,5 +1002,181 @@
   "claim.sendBack": {
     "text": "Trả lại",
     "source": "0563bb4a"
+  },
+  "petty.kind.purchase": {
+    "text": "Mua hàng",
+    "source": "3afbdb82"
+  },
+  "petty.kind.topUp": {
+    "text": "Nạp thêm",
+    "source": "cc63f496"
+  },
+  "petty.kind.count": {
+    "text": "Kiểm đếm",
+    "source": "e1e7b894"
+  },
+  "petty.title": {
+    "text": "Quỹ tiền mặt nhỏ",
+    "source": "1383ef94"
+  },
+  "petty.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "petty.defaultName": {
+    "text": "Hộp tiền mặt nhỏ",
+    "source": "0ed468d7"
+  },
+  "petty.setUpForm": {
+    "text": "Thiết lập quỹ tiền mặt nhỏ",
+    "source": "ad3e95c5"
+  },
+  "petty.setUpHeading": {
+    "text": "Thiết lập quỹ tiền mặt nhỏ tại một địa điểm",
+    "source": "96c2d3c0"
+  },
+  "petty.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "petty.setUp": {
+    "text": "Thiết lập",
+    "source": "43c06abc"
+  },
+  "petty.balance": {
+    "text": "Số dư",
+    "source": "4b7a788b"
+  },
+  "petty.empty": {
+    "text": "Chưa có ghi nhận nào. Hãy nạp thêm để bỏ tiền mặt đầu tiên vào.",
+    "source": "197e64bc"
+  },
+  "petty.date": {
+    "text": "Ngày",
+    "source": "3b527379"
+  },
+  "petty.what": {
+    "text": "Loại",
+    "source": "0815494f"
+  },
+  "petty.details": {
+    "text": "Chi tiết",
+    "source": "0ec24245"
+  },
+  "petty.change": {
+    "text": "Thay đổi",
+    "source": "a1de2fdd"
+  },
+  "petty.receiptPhotoNote": {
+    "text": " (có ảnh biên lai)",
+    "source": "e46ee6ea"
+  },
+  "petty.waitingReview": {
+    "text": "{amount} đang chờ duyệt",
+    "source": "8181ee4b"
+  },
+  "petty.acceptCount": {
+    "text": "Chấp nhận số đếm",
+    "source": "ff73fa3a"
+  },
+  "petty.recordPurchase": {
+    "text": "Ghi nhận khoản mua",
+    "source": "d2c4c83a"
+  },
+  "petty.enterAmount": {
+    "text": "Nhập số tiền bằng đô la.",
+    "source": "6d59485c"
+  },
+  "petty.overLimit": {
+    "text": "Vượt hạn mức chi của bạn ({limit}).",
+    "source": "f66aafad"
+  },
+  "petty.takePhoto": {
+    "text": "Hãy chụp ảnh biên lai.",
+    "source": "dc154a55"
+  },
+  "petty.pickFor": {
+    "text": "Hãy chọn mục đích chi.",
+    "source": "1a85674d"
+  },
+  "petty.upTo": {
+    "text": "(tối đa {limit})",
+    "source": "e332c8eb"
+  },
+  "petty.amount": {
+    "text": "Số tiền ($)",
+    "source": "4c8f304a"
+  },
+  "petty.whatFor": {
+    "text": "Dùng cho việc gì",
+    "source": "50699d48"
+  },
+  "petty.account": {
+    "text": "Tài khoản",
+    "source": "59f8a2fc"
+  },
+  "petty.receiptPhoto": {
+    "text": "Ảnh biên lai",
+    "source": "56c38877"
+  },
+  "petty.saving": {
+    "text": "Đang lưu…",
+    "source": "74119e7f"
+  },
+  "petty.savePurchase": {
+    "text": "Lưu khoản mua",
+    "source": "34d22aa3"
+  },
+  "petty.topUp": {
+    "text": "Nạp thêm",
+    "source": "7d2c1a99"
+  },
+  "petty.topUpForm": {
+    "text": "Nạp thêm quỹ tiền mặt nhỏ",
+    "source": "92ca8452"
+  },
+  "petty.pickBank": {
+    "text": "Hãy chọn tài khoản ngân hàng đã rút tiền mặt.",
+    "source": "aee04c36"
+  },
+  "petty.topUpHeading": {
+    "text": "Nạp thêm từ ngân hàng",
+    "source": "bd3c37ca"
+  },
+  "petty.noBank": {
+    "text": "Công ty này chưa có tài khoản thanh toán hoặc tiết kiệm nào trong Business OS.",
+    "source": "06249651"
+  },
+  "petty.from": {
+    "text": "Từ",
+    "source": "18743595"
+  },
+  "petty.saveTopUp": {
+    "text": "Lưu khoản nạp",
+    "source": "0de48377"
+  },
+  "petty.countForm": {
+    "text": "Kiểm đếm quỹ tiền mặt nhỏ",
+    "source": "20f4f6ad"
+  },
+  "petty.enterCounted": {
+    "text": "Nhập số tiền bạn đã đếm, bằng đô la.",
+    "source": "7dcb7992"
+  },
+  "petty.countHeading": {
+    "text": "Kiểm đếm tiền mặt",
+    "source": "e02b1fba"
+  },
+  "petty.counted": {
+    "text": "Đã đếm ($)",
+    "source": "8ddd845e"
+  },
+  "petty.saveCount": {
+    "text": "Lưu số đếm",
+    "source": "c62600b7"
+  },
+  "petty.overShort": {
+    "text": "Chênh lệch so với số dư được ghi vào tài khoản thừa thiếu tiền mặt.",
+    "source": "826e9b0c"
   }
 }
