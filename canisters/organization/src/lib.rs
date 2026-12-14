@@ -54,6 +54,7 @@ pub mod sensitive_api;
 pub mod shares_api;
 pub mod tasks_api;
 pub mod time_api;
+pub mod topup_api;
 
 use api::*;
 use assistant_api::{
@@ -177,6 +178,7 @@ fn init() {
     tasks_api::arm();
     digest_api::arm();
     bank_sync::arm();
+    topup_api::arm();
     mailer::kick();
 }
 
@@ -192,6 +194,7 @@ fn post_upgrade() {
     tasks_api::arm();
     digest_api::arm();
     bank_sync::arm();
+    topup_api::arm();
     mailer::kick();
 }
 
@@ -1516,6 +1519,36 @@ fn hosting_health() -> ApiResult<HostingView> {
     guard::query("hosting_health", |c, ctx| {
         bos_core::ops::hosting(c, ctx, ops_api::measure(c)).map(Into::into)
     })
+}
+
+/// Automatic cycle top-up (#331): settings, this month's spend and history,
+/// with the account the owner funds. The owner only.
+#[ic_cdk::query]
+fn cycle_topup() -> ApiResult<topup_api::TopUpView> {
+    guard::query("cycle_topup", |c, ctx| {
+        bos_core::cycle_topup::overview(c, ctx).map(|o| topup_api::view(o, self_id()))
+    })
+}
+
+/// Saves the top-up settings: the owner only, with an authenticator code
+/// confirmed in the last 15 minutes; audited and emailed to the owner.
+#[ic_cdk::update]
+fn save_cycle_topup(settings: topup_api::TopUpSettings) -> ApiResult<()> {
+    let s = settings.into();
+    guard::update("save_cycle_topup", None, |c, ctx| {
+        bos_core::cycle_topup::save(c, ctx, &s)
+    })
+}
+
+fn self_id() -> Principal {
+    #[cfg(target_arch = "wasm32")]
+    {
+        ic_cdk::api::canister_self()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Principal::anonymous()
+    }
 }
 
 /// Export status: the owner's export key and the latest encrypted exports.
