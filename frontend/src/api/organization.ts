@@ -135,6 +135,8 @@ export type Api = Pick<
   | "save_job"
   | "my_profile"
   | "update_my_profile"
+  | "join_directory"
+  | "set_my_picture"
   | "my_time"
   | "clock_in"
   | "tag_time"

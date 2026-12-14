@@ -107,6 +107,8 @@ pub struct PersonView {
     /// Only for HR and the person; never in the directory list.
     pub personal: Option<PersonalView>,
     pub can_manage: bool,
+    /// Their profile picture's file (#389); none shows initials.
+    pub picture_file_id: Option<u64>,
 }
 
 impl From<pp::Person> for PersonView {
@@ -120,6 +122,7 @@ impl From<pp::Person> for PersonView {
             jobs: p.jobs.into_iter().map(Into::into).collect(),
             personal: p.personal.map(Into::into),
             can_manage: p.can_manage,
+            picture_file_id: p.picture_file_id.map(|f| f as u64),
         }
     }
 }

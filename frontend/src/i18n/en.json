@@ -2895,5 +2895,18 @@
   "ask.panel": "Ask",
   "ask.close": "Close Ask",
   "ask.lookingAt": "Looking at: {screen}",
-  "ask.panelNote": "Ask reads only what you can already see and never saves, pays or sends."
+  "ask.panelNote": "Ask reads only what you can already see and never saves, pays or sends.",
+  "profile.joinTitle": "Tell your team who you are",
+  "profile.joinWhy": "You're not in the staff directory yet. Add your name and work phone so your team sees who approves, comments and assigns tasks. Your confirmed email is added as your work email.",
+  "profile.join": "Add me to the directory",
+  "profile.picture": "Profile picture",
+  "profile.addPicture": "Add a picture",
+  "profile.changePicture": "Change picture",
+  "profile.removePicture": "Remove",
+  "profile.pictureWho": "People who can see you in the directory see your picture.",
+  "profile.pictureSaving": "Saving your picture…",
+  "profile.pictureUnreadable": "That picture couldn't be opened. Try a JPEG or PNG.",
+  "profile.pictureTooBig": "That picture is too large. Try a smaller one.",
+  "profile.myProfile": "My profile",
+  "profile.joinBanner": "Your team can't see who you are yet."
 }

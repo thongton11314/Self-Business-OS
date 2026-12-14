@@ -29,6 +29,8 @@ pub const MAX_PHONE_LEN: usize = 40;
 pub const MAX_PRINCIPAL_LEN: usize = 63;
 /// The directory returns at most this many people per call.
 pub const MAX_LIST: usize = 2_000;
+/// A profile picture is shrunk in the browser to about 50 KB (#389).
+pub const MAX_PICTURE_BYTES: u64 = 100 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Language {
@@ -149,6 +151,8 @@ pub struct Person {
     pub personal: Option<Personal>,
     /// The caller may change this person's work details.
     pub can_manage: bool,
+    /// Their profile picture (#389); `None` shows initials.
+    pub picture_file_id: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -329,6 +333,20 @@ impl<'c> Reach<'c> {
             &self.ancestors[&place],
         ))
     }
+
+    /// Someone in the directory with no job, like the owner (#389), is seen by
+    /// people who read the directory where that person has access.
+    fn sees_member(&mut self, row: &Row, ctx: &Ctx) -> CoreResult<bool> {
+        let Some(p) = row.principal.as_deref() else {
+            return Ok(false);
+        };
+        for g in access::active_grants(self.conn, p, ctx.now_ns)? {
+            if self.allows(cap::PEOPLE_READ, g.node_id)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
 }
 
 // ---------------------------------------------------------------- reads
@@ -389,10 +407,11 @@ struct Row {
     work_phone: Option<String>,
     principal: Option<String>,
     personal: Personal,
+    picture_file_id: Option<i64>,
 }
 
 const PERSON_SELECT: &str = "SELECT id, display_name, work_email, work_phone, principal,
-        legal_name, emergency_name, emergency_phone FROM person";
+        legal_name, emergency_name, emergency_phone, picture_file_id FROM person";
 
 fn row_to_person(r: &rusqlite::Row<'_>) -> rusqlite::Result<Row> {
     Ok(Row {
@@ -406,6 +425,7 @@ fn row_to_person(r: &rusqlite::Row<'_>) -> rusqlite::Result<Row> {
             emergency_name: r.get(6)?,
             emergency_phone: r.get(7)?,
         },
+        picture_file_id: r.get(8)?,
     })
 }
 
@@ -427,6 +447,7 @@ fn view(reach: &mut Reach<'_>, ctx: &Ctx, row: Row, jobs: Vec<Job>) -> CoreResul
     // Personal fields follow where the person works now; a former employer's HR
     // keeps them only while the person works nowhere else here (#204).
     let any_current = jobs.iter().any(|j| j.current);
+    let any_jobs = !jobs.is_empty();
     for j in jobs {
         let place = j.place();
         if j.current && reach.allows(cap::PEOPLE_MANAGE, place)? {
@@ -439,7 +460,7 @@ fn view(reach: &mut Reach<'_>, ctx: &Ctx, row: Row, jobs: Vec<Job>) -> CoreResul
             visible.push(j);
         }
     }
-    if visible.is_empty() && !me {
+    if visible.is_empty() && !me && (any_jobs || !reach.sees_member(&row, ctx)?) {
         return Ok(None);
     }
     Ok(Some(Person {
@@ -451,6 +472,7 @@ fn view(reach: &mut Reach<'_>, ctx: &Ctx, row: Row, jobs: Vec<Job>) -> CoreResul
         jobs: visible,
         personal: personal_ok.then_some(row.personal),
         can_manage: manage_ok,
+        picture_file_id: row.picture_file_id,
     }))
 }
 
@@ -1094,12 +1116,119 @@ pub fn update_my_profile(conn: &Connection, ctx: &Ctx, u: &SelfUpdate) -> CoreRe
     Ok(())
 }
 
+/// Someone with access but no directory record, like the owner, adds
+/// themselves at first sign-in (#389): a name and work phone, and their
+/// confirmed email (0042) as work email. No job; HR adds one if they work here.
+pub fn join_directory(
+    conn: &Connection,
+    ctx: &Ctx,
+    name: &str,
+    work_phone: &Option<String>,
+) -> CoreResult<i64> {
+    require_member(conn, ctx)?;
+    if my_id(conn, ctx)?.is_some() {
+        return Err(CoreError::Invalid(
+            "you are already in the directory".into(),
+        ));
+    }
+    let name = display_name(name)?;
+    let work_phone = phone(work_phone, "a work phone")?;
+    let work_email = crate::email_confirm::confirmed_email(conn, &ctx.actor)?;
+    let root = org::root(conn)?.ok_or_else(|| CoreError::NotFound("organization".into()))?;
+    conn.execute(
+        "INSERT INTO person (principal, display_name, work_email, work_phone, updated_by,
+             updated_at_ns)
+         VALUES (?1, ?2, ?3, ?4, ?1, ?5)",
+        rusqlite::params![&ctx.actor, name, work_email, work_phone, ctx.now_ns as i64],
+    )
+    .map_err(unique_principal)?;
+    let id = conn.last_insert_rowid();
+    event(
+        conn,
+        ctx,
+        "people.self.join",
+        root,
+        format!("person:{id}"),
+        None,
+        digest(&person_row(conn, id)?),
+    )?;
+    Ok(id)
+}
+
+/// The caller sets or removes their own profile picture (#389): an image they
+/// uploaded and finished storing. `None` goes back to initials.
+pub fn set_my_picture(conn: &Connection, ctx: &Ctx, file_id: Option<i64>) -> CoreResult<()> {
+    require_member(conn, ctx)?;
+    let id = my_id(conn, ctx)?.ok_or_else(|| {
+        CoreError::Invalid("add yourself to the directory before adding a picture".into())
+    })?;
+    if let Some(f) = file_id {
+        let file = crate::files::get(conn, f)?;
+        if file.owner != ctx.actor {
+            return Err(CoreError::Denied("use a picture you uploaded".into()));
+        }
+        if !file.stored {
+            return Err(CoreError::Invalid(
+                "that picture hasn't finished uploading".into(),
+            ));
+        }
+        if !crate::files::IMAGE_TYPES.contains(&file.mime.as_str()) || file.size > MAX_PICTURE_BYTES
+        {
+            return Err(CoreError::Invalid(format!(
+                "a picture is a JPEG, PNG or WebP of {} KB or less",
+                MAX_PICTURE_BYTES / 1024
+            )));
+        }
+    }
+    let before = person_row(conn, id)?.picture_file_id;
+    if before == file_id {
+        return Ok(());
+    }
+    conn.execute(
+        "UPDATE person SET picture_file_id = ?1, updated_by = ?2, updated_at_ns = ?3 WHERE id = ?4",
+        rusqlite::params![file_id, &ctx.actor, ctx.now_ns as i64, id],
+    )?;
+    let root = org::root(conn)?.ok_or_else(|| CoreError::NotFound("organization".into()))?;
+    event(
+        conn,
+        ctx,
+        "people.self.picture",
+        root,
+        format!("person:{id}"),
+        Some(format!("{before:?}")),
+        format!("{file_id:?}"),
+    )
+}
+
+/// May the caller open this file as someone's profile picture? `None` when it
+/// is nobody's picture. A picture follows its person: whoever sees them in the
+/// directory sees it, and nobody else (#389).
+pub fn picture_readable(conn: &Connection, ctx: &Ctx, file_id: i64) -> CoreResult<Option<bool>> {
+    let owners: Vec<i64> = conn
+        .prepare_cached("SELECT id FROM person WHERE picture_file_id = ?1")?
+        .query_map([file_id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    if owners.is_empty() {
+        return Ok(None);
+    }
+    for id in owners {
+        match get_person(conn, ctx, id) {
+            Ok(_) => return Ok(Some(true)),
+            Err(CoreError::Denied(_)) | Err(CoreError::NotFound(_)) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(Some(false))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::access::{Mode, Role};
     use crate::catalogs::{self, JobTitle};
-    use crate::fixture::{ctx, give, sample, Sample, ADMIN, HR, MANAGER, OWNER, STAFF, STRANGER};
+    use crate::fixture::{
+        ctx, give, sample, Sample, ACCOUNTANT, ADMIN, HR, MANAGER, OWNER, STAFF, STRANGER,
+    };
 
     const STAFF_P: &str = "aaaaa-bbbbb";
 
@@ -1579,5 +1708,83 @@ mod tests {
             None,
         )
         .is_err());
+    }
+
+    fn stored_picture(s: &Sample, who: &str, node: i64, mime: &str, size: u64, seed: u8) -> i64 {
+        use crate::files::{self, Kind, UploadRequest};
+        let req = UploadRequest {
+            node_id: node,
+            kind: Kind::Document,
+            name: "me.jpg".into(),
+            mime: mime.into(),
+            size,
+            sha256: vec![seed; 32],
+        };
+        let t = files::request_upload(&s.conn, &ctx(who), &req, [seed; 32]).unwrap();
+        files::stored(&s.conn, &ctx("files-canister"), t.file_id, &req.sha256).unwrap();
+        t.file_id
+    }
+
+    #[test]
+    fn people_without_a_job_join_the_directory_and_add_a_picture() {
+        let s = sample();
+        // The owner has access but no directory record until they add themselves.
+        assert!(my_profile(&s.conn, &ctx(OWNER)).unwrap().person.is_none());
+        let owner =
+            join_directory(&s.conn, &ctx(OWNER), "Thong", &Some("555 0100".into())).unwrap();
+        assert!(matches!(
+            join_directory(&s.conn, &ctx(OWNER), "Again", &None),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(join_directory(&s.conn, &ctx(STRANGER), "Nobody", &None).is_err());
+        let me = my_profile(&s.conn, &ctx(OWNER)).unwrap().person.unwrap();
+        assert_eq!((me.id, me.display_name.as_str()), (owner, "Thong"));
+        assert!(me.jobs.is_empty());
+        // Seen by people who read the directory where the owner has access only.
+        assert!(get_person(&s.conn, &ctx(ADMIN), owner).is_ok());
+        assert!(get_person(&s.conn, &ctx(MANAGER), owner).is_err());
+        assert!(get_person(&s.conn, &ctx(STAFF), owner).is_err());
+
+        // Staff join too; their manager sees them, the accountant doesn't.
+        let staff = join_directory(&s.conn, &ctx(STAFF), "Ann", &None).unwrap();
+        assert!(get_person(&s.conn, &ctx(MANAGER), staff).is_ok());
+        assert!(get_person(&s.conn, &ctx(ACCOUNTANT), staff).is_err());
+
+        let pic = stored_picture(&s, STAFF, s.location_1, "image/jpeg", 50_000, 7);
+        // Only one's own stored image of a sensible size.
+        let others = stored_picture(&s, MANAGER, s.location_1, "image/jpeg", 50_000, 8);
+        assert!(matches!(
+            set_my_picture(&s.conn, &ctx(STAFF), Some(others)),
+            Err(CoreError::Denied(_))
+        ));
+        let pdf = stored_picture(&s, STAFF, s.location_1, "application/pdf", 50_000, 9);
+        assert!(set_my_picture(&s.conn, &ctx(STAFF), Some(pdf)).is_err());
+        let big = stored_picture(&s, STAFF, s.location_1, "image/jpeg", 300_000, 10);
+        assert!(set_my_picture(&s.conn, &ctx(STAFF), Some(big)).is_err());
+        let events = audit::count(&s.conn).unwrap();
+        set_my_picture(&s.conn, &ctx(STAFF), Some(pic)).unwrap();
+        assert_eq!(audit::count(&s.conn).unwrap(), events + 1);
+        assert_eq!(
+            get_person(&s.conn, &ctx(MANAGER), staff)
+                .unwrap()
+                .picture_file_id,
+            Some(pic)
+        );
+
+        // The picture follows the person: the accountant reads receipts there,
+        // but can't see Ann, so can't open her picture.
+        let f = crate::files::get(&s.conn, pic).unwrap();
+        let may = |who: &str| crate::files::may_read(&s.conn, &ctx(who), &f).unwrap();
+        assert!(may(STAFF) && may(MANAGER) && may(ADMIN));
+        assert!(!may(ACCOUNTANT) && !may(STRANGER));
+
+        // Removing it goes back to initials.
+        set_my_picture(&s.conn, &ctx(STAFF), None).unwrap();
+        assert_eq!(
+            get_person(&s.conn, &ctx(STAFF), staff)
+                .unwrap()
+                .picture_file_id,
+            None
+        );
     }
 }

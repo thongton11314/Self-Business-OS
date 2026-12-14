@@ -455,3 +455,57 @@ fn staff_claim_with_a_receipt_and_only_reviewers_see_it() {
     );
     assert_eq!(bill.total_cents, 9_000);
 }
+
+/// A profile picture (#389) follows its person: whoever sees them in the
+/// directory opens it, and nobody else, wherever it was uploaded.
+#[test]
+fn a_profile_picture_is_seen_by_who_sees_the_person() {
+    use organization::people_api::*;
+    let o = setup();
+    let ann = staff(&o, "ann");
+    let bao = staff(&o, "bao");
+    let id = update::<ApiResult<u64>>(
+        &o.pic,
+        o.org,
+        ann,
+        "join_directory",
+        ("Ann".to_string(), Some("555 0100".to_string())),
+    )
+    .unwrap();
+    let face = vec![9u8; 50_000];
+    let t = ask(&o, ann, "picture.jpg", "image/jpeg", &face);
+    let s: Result<UploadStart, ApiError> = files_update(&o, ann, "begin_upload", (t.ticket,));
+    let s = s.unwrap();
+    let r: Result<(), ApiError> = files_update(&o, ann, "put_chunk", (s.file_id, 0u32, face));
+    r.unwrap();
+    let r: Result<(), ApiError> = files_update(&o, ann, "finish_upload", (s.file_id,));
+    r.unwrap();
+    // Not someone else's file.
+    assert!(
+        update::<ApiResult<()>>(&o.pic, o.org, bao, "set_my_picture", (Some(s.file_id),)).is_err()
+    );
+    update::<ApiResult<()>>(&o.pic, o.org, ann, "set_my_picture", (Some(s.file_id),)).unwrap();
+
+    let people =
+        query::<ApiResult<Vec<PersonView>>>(&o.pic, o.org, o.owner, "list_people", (None::<u64>,))
+            .unwrap();
+    let p = people.iter().find(|p| p.id == id).unwrap();
+    assert_eq!(p.picture_file_id, Some(s.file_id));
+    // The owner sees Ann, so opens it; Bao (staff) can't see Ann, so can't.
+    assert!(update::<ApiResult<FileTicket>>(
+        &o.pic,
+        o.org,
+        o.owner,
+        "request_file_download",
+        (s.file_id,)
+    )
+    .is_ok());
+    assert!(matches!(
+        update::<ApiResult<FileTicket>>(&o.pic, o.org, bao, "request_file_download", (s.file_id,)),
+        Err(ApiError::Denied(_))
+    ));
+    // Removed: initials again.
+    update::<ApiResult<()>>(&o.pic, o.org, ann, "set_my_picture", (None::<u64>,)).unwrap();
+    let me = query::<ApiResult<MyProfileView>>(&o.pic, o.org, ann, "my_profile", ()).unwrap();
+    assert_eq!(me.person.unwrap().picture_file_id, None);
+}

@@ -12,6 +12,7 @@ import { NodeKindKey, PayTypeKey, type JobInputView, type JobTitleView, type Job
 import { useNodes } from "../shell/data";
 import { HrKeys, Sensitive } from "../people/Sensitive";
 import { getLang, translate, useT } from "../i18n";
+import { Avatar } from "../people/Avatar";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -206,7 +207,8 @@ export function PeopleScreen({
                   <tr key={`${p.id}-${j.id}`} className="border-t border-slate-200 dark:border-slate-800">
                     <td className="py-2">
                       {i === 0 && (
-                        <button type="button" className="text-left font-medium text-teal-700 hover:underline dark:text-teal-400" onClick={async () => setOpen(await actions.open(p.id))}>
+                        <button type="button" className="inline-flex items-center gap-2 text-left font-medium text-teal-700 hover:underline dark:text-teal-400" onClick={async () => setOpen(await actions.open(p.id))}>
+                          {p.picture_file_id !== undefined && <Avatar name={p.display_name} fileId={p.picture_file_id} size="sm" />}
                           {p.display_name}
                         </button>
                       )}

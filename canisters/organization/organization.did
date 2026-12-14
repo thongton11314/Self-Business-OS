@@ -2472,6 +2472,8 @@ type PersonView = record {
   display_name : text;
   // Only for HR and the person; never in the directory list.
   personal : opt PersonalView;
+  // Their profile picture's file (#389); none shows initials.
+  picture_file_id : opt nat64;
 };
 // Legal name and emergency contact: HR and the person only.
 type PersonalView = record {
@@ -4033,6 +4035,9 @@ service : () -> {
   invariants : () -> (Result_85) query;
   // What clients owe on `today`, by how late it is.
   invoice_aging : (nat64, text) -> (Result_86) query;
+  // Someone with access but no directory record (the owner, say) adds
+  // themselves with a name and work phone (#389).
+  join_directory : (text, opt text) -> (Result_2);
   // A journal read through consensus, for approval cards: the amount shown is
   // verified (decision 0003 #13). Pass its total to approve_journal.
   journal_for_review : (nat64) -> (Result_70);
@@ -4473,6 +4478,9 @@ service : () -> {
   set_map_pin : (nat64, int64, int64, bool) -> (Result_6);
   // Chooses the map: Google, the open map, or off (admins and the owner).
   set_map_provider : (MapProviderKey) -> (Result_6);
+  // The caller sets their profile picture to an image they uploaded, or
+  // removes it (#389).
+  set_my_picture : (opt nat64) -> (Result_6);
   // Sets where the owner's alerts go; the old and new addresses are both told.
   // Owner only.
   set_owner_alert_address : (text) -> (Result_6);
