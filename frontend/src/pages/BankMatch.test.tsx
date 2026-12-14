@@ -11,7 +11,7 @@ import {
   type BankLineDetailView,
   type NodeView,
 } from "../bindings/organization/organization";
-import { centsOf, LinePanel, Rules, type MatchActions } from "./BankMatch";
+import { centsOf, LinePanel, Rules, SuggestedRules, type MatchActions } from "./BankMatch";
 
 const line = { id: 7n, bank_account_id: 1n, posted_on: "2026-12-05", amount_cents: -30_000n, description: "Check 1001", source: BankLineSource.File, status: BankLineStatus.New };
 const bill = (id: bigint, label: string, open: bigint) => ({ target: { __kind__: "Bill" as const, Bill: id }, label, date: "2026-12-31", open_cents: open });
@@ -142,4 +142,21 @@ test("with no other side, the line can wait in transit", async () => {
   expect(await screen.findByText(/opposite amount within 5 days/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "File as transfer in transit" }));
   await waitFor(() => expect(a.fileInTransit).toHaveBeenCalledWith(7n));
+});
+
+test("suggested rules can be created or dismissed", async () => {
+  const s = { legal_entity_id: 1n, contains: "comcast cable", direction: BankRuleDirection.Out, account_id: 30n, unit_id: 5n, lines: 3, last_on: "2026-12-03" };
+  const accept = vi.fn(async () => 9n);
+  const dismiss = vi.fn(async () => {});
+  render(<SuggestedRules suggestions={[s]} accountName={() => "6300 Internet"} unitName={() => "Location B"} accept={accept} dismiss={dismiss} />);
+  expect(screen.getByText(/Description contains "comcast cable"/)).toHaveTextContent("6300 Internet at Location B");
+  fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
+  await waitFor(() => expect(accept).toHaveBeenCalledWith(s));
+  fireEvent.click(screen.getByRole("button", { name: "Don't suggest again" }));
+  await waitFor(() => expect(dismiss).toHaveBeenCalledWith(s));
+});
+
+test("no suggestions shows a quiet line", () => {
+  render(<SuggestedRules suggestions={[]} accountName={() => ""} unitName={() => ""} accept={vi.fn()} dismiss={vi.fn()} />);
+  expect(screen.getByText("No suggestions right now.")).toBeInTheDocument();
 });

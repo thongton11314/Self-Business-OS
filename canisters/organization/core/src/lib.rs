@@ -71,6 +71,7 @@ pub mod report_versions;
 pub mod reports;
 pub mod retainers;
 pub mod roles;
+pub mod rule_suggestions;
 pub mod sales;
 pub mod search;
 pub mod sensitive;

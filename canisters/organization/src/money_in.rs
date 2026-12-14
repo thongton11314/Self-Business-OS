@@ -1060,3 +1060,54 @@ impl NewBankCheck {
         })
     }
 }
+
+/// A rule Business OS offers because lines were filed the same way (#303).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankRuleSuggestionView {
+    pub legal_entity_id: u64,
+    pub contains: String,
+    pub direction: BankRuleDirection,
+    pub account_id: u64,
+    pub unit_id: u64,
+    /// Lines filed this way in the last 90 days.
+    pub lines: u32,
+    pub last_on: String,
+}
+
+impl From<bos_core::rule_suggestions::Suggestion> for BankRuleSuggestionView {
+    fn from(s: bos_core::rule_suggestions::Suggestion) -> Self {
+        use bos_core::matching::Direction as D;
+        Self {
+            legal_entity_id: s.legal_entity_id as u64,
+            contains: s.contains,
+            direction: match s.direction {
+                D::In => BankRuleDirection::In,
+                D::Out => BankRuleDirection::Out,
+                D::Any => BankRuleDirection::Any,
+            },
+            account_id: s.account_id as u64,
+            unit_id: s.unit_id as u64,
+            lines: s.lines,
+            last_on: s.last_on,
+        }
+    }
+}
+
+impl BankRuleSuggestionView {
+    pub fn to_core(&self) -> Result<bos_core::rule_suggestions::Suggestion, ApiError> {
+        use bos_core::matching::Direction as D;
+        Ok(bos_core::rule_suggestions::Suggestion {
+            legal_entity_id: id(self.legal_entity_id)?,
+            contains: self.contains.clone(),
+            direction: match self.direction {
+                BankRuleDirection::In => D::In,
+                BankRuleDirection::Out => D::Out,
+                BankRuleDirection::Any => D::Any,
+            },
+            account_id: id(self.account_id)?,
+            unit_id: id(self.unit_id)?,
+            lines: self.lines,
+            last_on: self.last_on.clone(),
+        })
+    }
+}
