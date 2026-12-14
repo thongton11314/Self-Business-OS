@@ -146,6 +146,9 @@ export function BankPage() {
     undo: (id) => m.mutateAsync(async () => ok(await api!.undo_bank_line(id))),
     saveRule: (r) => m.mutateAsync(async () => ok(await api!.save_bank_rule(r))),
     approveRule: (id) => m.mutateAsync(async () => ok(await api!.approve_bank_rule(id))),
+    transferCandidates: async (id) => ok(await api!.bank_transfer_candidates(id)),
+    matchTransfer: (id, other) => m.mutateAsync(async () => ok(await api!.match_bank_transfer(id, other))),
+    fileInTransit: (id) => m.mutateAsync(async () => ok(await api!.file_bank_line_in_transit(id))),
   };
   const reconcileActions: ReconcileActions = {
     load: async (id, month) => ok(await api!.bank_reconciliation(id, month)),
