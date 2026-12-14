@@ -310,5 +310,445 @@
   "profile.formLabel": {
     "text": "Hồ sơ của tôi",
     "source": "93ea071a"
+  },
+  "time.title": {
+    "text": "Chấm công",
+    "source": "dfe4e404"
+  },
+  "time.loading": {
+    "text": "Đang tải giờ làm của bạn…",
+    "source": "25624873"
+  },
+  "time.queued.one": {
+    "text": "Một lần chấm công đang lưu trên điện thoại này và sẽ được gửi khi có mạng trở lại.",
+    "source": "e7f78236"
+  },
+  "time.queued.other": {
+    "text": "{count} lần chấm công đang lưu trên điện thoại này và sẽ được gửi khi có mạng trở lại.",
+    "source": "4114511e"
+  },
+  "time.notInDirectory": {
+    "text": "Bạn có thể chấm công sau khi bộ phận nhân sự thêm bạn vào danh sách nhân viên và liên kết tài khoản đăng nhập.",
+    "source": "b507b45c"
+  },
+  "time.clockedInAt": {
+    "text": "Đã vào ca tại {place} từ {time}",
+    "source": "82d15edc"
+  },
+  "time.clientOrProject": {
+    "text": "Khách hàng hoặc dự án",
+    "source": "8f4c3e5e"
+  },
+  "time.projectPlaceholder": {
+    "text": "vd. Tiệc cưới",
+    "source": "b018c643"
+  },
+  "time.tag": {
+    "text": "Gắn nhãn",
+    "source": "f8835433"
+  },
+  "time.tagRequired": {
+    "text": "Công việc này cần khách hàng hoặc dự án trước khi ra ca.",
+    "source": "217913e9"
+  },
+  "time.cashTips": {
+    "text": "Tiền tip tiền mặt",
+    "source": "8500ac4c"
+  },
+  "time.note": {
+    "text": "Ghi chú",
+    "source": "1440c15d"
+  },
+  "time.tipsInvalid": {
+    "text": "Tiền tip là số tiền đô la, ví dụ 25 hoặc 25.50.",
+    "source": "f4670898"
+  },
+  "time.clockOut": {
+    "text": "Ra ca",
+    "source": "bb408559"
+  },
+  "time.noJob": {
+    "text": "Bạn chưa có công việc nào để chấm công. Hãy hỏi bộ phận nhân sự.",
+    "source": "256cbe81"
+  },
+  "time.clockIn": {
+    "text": "Vào ca",
+    "source": "1bc746ec"
+  },
+  "time.clockInAt": {
+    "text": "Vào ca tại {place}",
+    "source": "eaadf812"
+  },
+  "time.thisWeek": {
+    "text": "Tuần này",
+    "source": "d7d31673"
+  },
+  "time.noTime": {
+    "text": "Chưa có giờ làm.",
+    "source": "b1050c41"
+  },
+  "time.now": {
+    "text": "hiện tại",
+    "source": "28b19af7"
+  },
+  "time.sentLater": {
+    "text": "gửi sau từ điện thoại",
+    "source": "70c81728"
+  },
+  "time.tips": {
+    "text": "tip {amount}",
+    "source": "b96f2c9d"
+  },
+  "time.clockedInNow": {
+    "text": "Đang trong ca",
+    "source": "dbd7b55b"
+  },
+  "time.forgotten.one": {
+    "text": "Một người đã ở trong ca hơn 16 giờ. Hãy sửa giờ ra ca.",
+    "source": "0b44df58"
+  },
+  "time.forgotten.other": {
+    "text": "{count} người đã ở trong ca hơn 16 giờ. Hãy sửa giờ ra ca.",
+    "source": "ebbd9b35"
+  },
+  "time.nobodyIn": {
+    "text": "Không ai đang trong ca.",
+    "source": "71564c4e"
+  },
+  "time.since": {
+    "text": "từ {time}",
+    "source": "ae7d1ff8"
+  },
+  "time.forgotBadge": {
+    "text": "Quên ra ca?",
+    "source": "bcd9a69a"
+  },
+  "time.forgotReason": {
+    "text": "Quên ra ca",
+    "source": "8fe0c701"
+  },
+  "time.fix": {
+    "text": "Sửa",
+    "source": "156f1a18"
+  },
+  "time.fixForm": {
+    "text": "Sửa giờ ra ca",
+    "source": "24c76b03"
+  },
+  "time.clockOutFor": {
+    "text": "Giờ ra ca của {name}",
+    "source": "9074c078"
+  },
+  "time.reason": {
+    "text": "Lý do",
+    "source": "41314139"
+  },
+  "time.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "time.tagRulesTitle": {
+    "text": "Yêu cầu gắn khách hàng hoặc dự án",
+    "source": "18e83552"
+  },
+  "time.tagRulesBody": {
+    "text": "Nhân viên tại các địa điểm này phải gắn nhãn giờ làm trước khi ra ca.",
+    "source": "894a7bb5"
+  },
+  "timesheet.status.submitted": {
+    "text": "Chờ duyệt",
+    "source": "92a54e06"
+  },
+  "timesheet.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "timesheet.status.sentBack": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "timesheet.myWeek": {
+    "text": "Tuần của tôi từ {date}",
+    "source": "7088598e"
+  },
+  "timesheet.earlier": {
+    "text": "Tuần trước",
+    "source": "c5e341f1"
+  },
+  "timesheet.later": {
+    "text": "Tuần sau",
+    "source": "c0f522bb"
+  },
+  "timesheet.total": {
+    "text": "Tổng {time}",
+    "source": "65a24bf8"
+  },
+  "timesheet.overtime": {
+    "text": "Tăng ca {time}",
+    "source": "6ceb18b5"
+  },
+  "timesheet.ownerApproves": {
+    "text": " (chủ doanh nghiệp duyệt các tuần tăng ca hơn 10 giờ)",
+    "source": "70b8ce97"
+  },
+  "timesheet.note": {
+    "text": "Ghi chú: {note}",
+    "source": "edb4a61f"
+  },
+  "timesheet.noTime": {
+    "text": "Tuần này chưa có giờ làm.",
+    "source": "2546d7a7"
+  },
+  "timesheet.submit": {
+    "text": "Gửi bảng chấm công tuần này",
+    "source": "9b272d35"
+  },
+  "timesheet.clockOutFirst": {
+    "text": "Hãy ra ca trước khi gửi bảng chấm công tuần.",
+    "source": "35058f1c"
+  },
+  "timesheet.toApprove": {
+    "text": "Bảng chấm công cần duyệt",
+    "source": "7a0e765c"
+  },
+  "timesheet.nothing": {
+    "text": "Không có gì đang chờ.",
+    "source": "557e1271"
+  },
+  "timesheet.sayWhy": {
+    "text": "Hãy ghi rõ cần sửa gì khi trả lại.",
+    "source": "f1dafcb7"
+  },
+  "timesheet.cardLabel": {
+    "text": "{name}, tuần từ {date}",
+    "source": "20cdf897"
+  },
+  "timesheet.weekOf": {
+    "text": "tuần từ {date}",
+    "source": "a58ee882"
+  },
+  "timesheet.here": {
+    "text": "{time} tại đây",
+    "source": "34cddd18"
+  },
+  "timesheet.overtimeWeek": {
+    "text": "Tăng ca tuần này {time}",
+    "source": "274681d1"
+  },
+  "timesheet.ownerBadge": {
+    "text": "Tăng ca trên 10 giờ: chủ doanh nghiệp duyệt",
+    "source": "4f775fff"
+  },
+  "timesheet.offline": {
+    "text": "giờ ghi khi mất mạng",
+    "source": "1518ed71"
+  },
+  "timesheet.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "timesheet.noteFor": {
+    "text": "Ghi chú cho {name}",
+    "source": "c90160ab"
+  },
+  "timesheet.notePlaceholder": {
+    "text": "Ghi chú (bắt buộc khi trả lại)",
+    "source": "0944239f"
+  },
+  "timesheet.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "tasks.kind.claim": {
+    "text": "Đề nghị thanh toán",
+    "source": "16c8a40f"
+  },
+  "tasks.kind.timesheet": {
+    "text": "Bảng chấm công",
+    "source": "93dda197"
+  },
+  "tasks.kind.bill": {
+    "text": "Hóa đơn phải trả",
+    "source": "24a8cf3c"
+  },
+  "tasks.kind.invoiceCredit": {
+    "text": "Ghi có hóa đơn",
+    "source": "78b5b875"
+  },
+  "tasks.kind.reminder": {
+    "text": "Nhắc việc",
+    "source": "b367b4af"
+  },
+  "tasks.kind.mention": {
+    "text": "Được nhắc đến",
+    "source": "e32bc3d5"
+  },
+  "tasks.due": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "tasks.late": {
+    "text": "Trễ hạn · {due}",
+    "source": "de361310"
+  },
+  "tasks.title": {
+    "text": "Công việc",
+    "source": "399e986d"
+  },
+  "tasks.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "tasks.loadError": {
+    "text": "Không tải được công việc. Hãy thử lại sau giây lát.",
+    "source": "e6fbb5e4"
+  },
+  "tasks.empty": {
+    "text": "Không có gì đang chờ bạn. Các yêu cầu duyệt, nhắc việc và lượt nhắc đến mới sẽ hiện ở đây.",
+    "source": "d4bcccdb"
+  },
+  "tasks.open": {
+    "text": "{count} đang mở",
+    "source": "05e7700c"
+  },
+  "tasks.lateCount": {
+    "text": "{count} trễ hạn",
+    "source": "41fe4500"
+  },
+  "tasks.done": {
+    "text": "Xong",
+    "source": "8dd31791"
+  },
+  "tasks.doneFailed": {
+    "text": "Không đánh dấu xong được nên công việc đã quay lại danh sách. {error}",
+    "source": "dd9e4fc9"
+  },
+  "tasks.addReminder": {
+    "text": "Thêm nhắc việc",
+    "source": "2cb00faf"
+  },
+  "tasks.what": {
+    "text": "Nội dung",
+    "source": "0815494f"
+  },
+  "tasks.dueOptional": {
+    "text": "Hạn (không bắt buộc)",
+    "source": "1c4d2ab0"
+  },
+  "tasks.add": {
+    "text": "Thêm nhắc việc",
+    "source": "b866674a"
+  },
+  "stub.gross": {
+    "text": "Lương gộp",
+    "source": "e14d4509"
+  },
+  "stub.cashTips": {
+    "text": "Tiền tip tiền mặt (đã nhận)",
+    "source": "dba14906"
+  },
+  "stub.cardTips": {
+    "text": "Tiền tip qua thẻ trả trong kỳ lương này",
+    "source": "1e0f1907"
+  },
+  "stub.taxes": {
+    "text": "Thuế đã khấu trừ",
+    "source": "8447b451"
+  },
+  "stub.deductions": {
+    "text": "Các khoản khấu trừ",
+    "source": "005b606d"
+  },
+  "stub.reimbursements": {
+    "text": "Hoàn tiền chi phí",
+    "source": "4429e004"
+  },
+  "stub.net": {
+    "text": "Lương thực nhận",
+    "source": "06971f96"
+  },
+  "stub.deposit": {
+    "text": "Chuyển khoản",
+    "source": "bed4d49b"
+  },
+  "stub.cash": {
+    "text": "Tiền mặt",
+    "source": "8411bbfd"
+  },
+  "stub.printTitle": {
+    "text": "Phiếu lương {date}",
+    "source": "e5d35d5d"
+  },
+  "stub.printHeading": {
+    "text": "{company}: phiếu lương",
+    "source": "c8e574c4"
+  },
+  "stub.period": {
+    "text": "Kỳ lương từ {from} đến {to}",
+    "source": "bb4c4d1a"
+  },
+  "stub.payDate": {
+    "text": "Ngày trả lương {date}",
+    "source": "4f4272e1"
+  },
+  "stub.correctedNote": {
+    "text": "Đã chỉnh sửa: thay cho phiếu lương trước đó của kỳ này.",
+    "source": "1171af4e"
+  },
+  "stub.printFooter": {
+    "text": "Lấy từ bảng lương mà chủ doanh nghiệp đã nhập. Giấy tờ thuế do nhà cung cấp dịch vụ lương gửi.",
+    "source": "5e3b4307"
+  },
+  "stub.net.short": {
+    "text": "thực nhận {amount}",
+    "source": "f911d808"
+  },
+  "stub.corrected": {
+    "text": "Đã chỉnh sửa",
+    "source": "097d65e8"
+  },
+  "stub.replaces": {
+    "text": ". Các số liệu này thay cho phiếu lương trước đó của kỳ này.",
+    "source": "714def12"
+  },
+  "stub.print": {
+    "text": "In hoặc lưu thành PDF",
+    "source": "80a077b4"
+  },
+  "stub.myPay": {
+    "text": "Lương của tôi",
+    "source": "d9bd1295"
+  },
+  "stub.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "stub.none": {
+    "text": "Chưa có phiếu lương. Phiếu lương sẽ hiện ở đây sau khi chủ doanh nghiệp ghi sổ kỳ lương.",
+    "source": "2c86b8c1"
+  },
+  "stub.taxForms": {
+    "text": "Mẫu W-2 và các giấy tờ thuế khác do nhà cung cấp dịch vụ lương của chủ doanh nghiệp gửi.",
+    "source": "e2a404b5"
+  },
+  "stub.stubs": {
+    "text": "Phiếu lương",
+    "source": "1b27d770"
+  },
+  "stub.show": {
+    "text": "Xem phiếu lương",
+    "source": "f981cb13"
+  },
+  "stub.showAt": {
+    "text": "Xem phiếu lương tại {company}",
+    "source": "2fc96e43"
+  },
+  "stub.logged": {
+    "text": "Việc mở thông tin lương của người khác được ghi lại.",
+    "source": "b1bc6525"
+  },
+  "stub.noneHere": {
+    "text": "Không có phiếu lương tại công ty này.",
+    "source": "ddc7ebe5"
   }
 }

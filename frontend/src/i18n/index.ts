@@ -118,6 +118,11 @@ export function useT() {
 
 const DATE_LOCALE: Record<Lang, string> = { en: "en-US", vi: "vi-VN" };
 
+/** The locale for dates and times in the current language ("en-US" or "vi-VN"). */
+export function dateLocale(): string {
+  return DATE_LOCALE[getLang()];
+}
+
 /** Formats that follow the language: dates in the language's order; money and
  * numbers stay US style, since the business and its books are US (#269 Q3). */
 export function formatDate(lang: Lang, isoDate: string): string {

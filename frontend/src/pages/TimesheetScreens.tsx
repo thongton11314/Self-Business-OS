@@ -3,13 +3,9 @@
 // back each sheet with a note. More than 10 hours of overtime goes to the owner.
 // Nobody approves their own time (the canister refuses it).
 import { useState } from "react";
-import {
-  TimesheetStatus,
-  type NodeView,
-  type TimesheetDetailView,
-  type TimesheetWeekView,
-} from "../bindings/organization/organization";
+import { TimesheetStatus, type NodeView, type TimesheetDetailView, type TimesheetWeekView } from "../bindings/organization/organization";
 import { clockText, dayText } from "./TimePage";
+import { useT, type MessageKey } from "../i18n";
 
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60";
@@ -32,13 +28,13 @@ export function minutesText(m: bigint | number): string {
   return `${Math.floor(n / 60)}h ${pad(n % 60)}m`;
 }
 
-const statusText: Record<TimesheetStatus, string> = {
-  [TimesheetStatus.Submitted]: "Waiting for approval",
-  [TimesheetStatus.Approved]: "Approved",
-  [TimesheetStatus.SentBack]: "Sent back",
+const statusText: Record<TimesheetStatus, MessageKey> = {
+  [TimesheetStatus.Submitted]: "timesheet.status.submitted",
+  [TimesheetStatus.Approved]: "timesheet.status.approved",
+  [TimesheetStatus.SentBack]: "timesheet.status.sentBack",
 };
 
-const placeName = (nodes: readonly NodeView[], id: bigint) => nodes.find((n) => n.id === id)?.name ?? `Place ${id}`;
+const placeName = (nodes: readonly NodeView[], id: bigint) => nodes.find((n) => n.id === id)?.name ?? `#${id}`;
 const zoneOf = (nodes: readonly NodeView[], id: bigint) => nodes.find((n) => n.id === id)?.time_zone;
 
 export function MyWeekScreen({
@@ -56,6 +52,7 @@ export function MyWeekScreen({
 }) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   const open = week.entries.some((e) => e.ended_at_ns === undefined);
   const pending = week.entries.length > 0 && (week.sheets.length === 0 || week.sheets.some((s) => s.status === TimesheetStatus.SentBack));
   const submit = async () => {
@@ -73,35 +70,35 @@ export function MyWeekScreen({
     <section aria-labelledby="my-week" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="my-week" className="text-lg font-semibold">
-          My week of {week.week_start}
+          {t("timesheet.myWeek", { date: week.week_start })}
         </h2>
         <button className={button} onClick={() => onWeek(weeksBack + 1)}>
-          Earlier week
+          {t("timesheet.earlier")}
         </button>
         <button className={button} disabled={weeksBack === 0} onClick={() => onWeek(weeksBack - 1)}>
-          Later week
+          {t("timesheet.later")}
         </button>
       </div>
       <p className="text-sm">
-        Total {minutesText(week.minutes)}
-        {week.overtime_minutes > 0n && <span className="ml-2 font-medium text-amber-700 dark:text-amber-300">Overtime {minutesText(week.overtime_minutes)}</span>}
+        {t("timesheet.total", { time: minutesText(week.minutes) })}
+        {week.overtime_minutes > 0n && <span className="ml-2 font-medium text-amber-700 dark:text-amber-300">{t("timesheet.overtime", { time: minutesText(week.overtime_minutes) })}</span>}
       </p>
       {week.sheets.map((s) => (
         <p key={String(s.id)} className="text-sm">
-          {placeName(nodes, s.place_id)}: <strong>{statusText[s.status]}</strong>
-          {s.needs_owner && s.status === TimesheetStatus.Submitted && " (the owner approves weeks with more than 10 hours of overtime)"}
-          {s.note && <span className="block text-slate-600 dark:text-slate-400">Note: {s.note}</span>}
+          {placeName(nodes, s.place_id)}: <strong>{t(statusText[s.status])}</strong>
+          {s.needs_owner && s.status === TimesheetStatus.Submitted && t("timesheet.ownerApproves")}
+          {s.note && <span className="block text-slate-600 dark:text-slate-400">{t("timesheet.note", { note: s.note })}</span>}
         </p>
       ))}
       {week.entries.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-slate-400">No time this week.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t("timesheet.noTime")}</p>
       ) : (
         <ul className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
           {week.entries.map((e) => {
             const zone = zoneOf(nodes, e.place_id);
             return (
               <li key={String(e.id)} className="py-1">
-                {dayText(e.started_at_ns, zone)} {clockText(e.started_at_ns, zone)}–{e.ended_at_ns !== undefined ? clockText(e.ended_at_ns, zone) : "now"} · {placeName(nodes, e.place_id)}
+                {dayText(e.started_at_ns, zone)} {clockText(e.started_at_ns, zone)}–{e.ended_at_ns !== undefined ? clockText(e.ended_at_ns, zone) : t("time.now")} · {placeName(nodes, e.place_id)}
                 {e.project && ` · ${e.project}`}
               </li>
             );
@@ -111,12 +108,16 @@ export function MyWeekScreen({
       {pending && (
         <div className="space-y-1">
           <button className={primary} disabled={busy || open} onClick={submit}>
-            Submit this week
+            {t("timesheet.submit")}
           </button>
-          {open && <p className="text-sm text-slate-600 dark:text-slate-400">Clock out before you submit the week.</p>}
+          {open && <p className="text-sm text-slate-600 dark:text-slate-400">{t("timesheet.clockOutFirst")}</p>}
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
@@ -130,13 +131,14 @@ export function ApproveScreen({
   nodes: readonly NodeView[];
   onDecide: (id: bigint, approve: boolean, note: string) => Promise<unknown>;
 }) {
+  const { t } = useT();
   return (
     <section aria-labelledby="approve-time" className="space-y-3">
       <h2 id="approve-time" className="text-lg font-semibold">
-        Timesheets to approve
+        {t("timesheet.toApprove")}
       </h2>
       {sheets.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-slate-400">Nothing waiting.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t("timesheet.nothing")}</p>
       ) : (
         sheets.map((d) => <SheetCard key={String(d.sheet.id)} d={d} nodes={nodes} onDecide={onDecide} />)
       )}
@@ -149,11 +151,12 @@ function SheetCard({ d, nodes, onDecide }: { d: TimesheetDetailView; nodes: read
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const s = d.sheet;
+  const { t } = useT();
   const zone = zoneOf(nodes, s.place_id);
   const act = async (approve: boolean) => {
     setError(undefined);
     if (!approve && !note.trim()) {
-      setError("Say what to fix when you send it back.");
+      setError(t("timesheet.sayWhy"));
       return;
     }
     setBusy(true);
@@ -166,35 +169,46 @@ function SheetCard({ d, nodes, onDecide }: { d: TimesheetDetailView; nodes: read
     }
   };
   return (
-    <article aria-label={`${s.person_name}, week of ${s.week_start}`} className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+    <article aria-label={t("timesheet.cardLabel", { name: s.person_name, date: s.week_start })} className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
       <p className="font-medium">
-        {s.person_name} · {placeName(nodes, s.place_id)} · week of {s.week_start}
+        {s.person_name} · {placeName(nodes, s.place_id)} · {t("timesheet.weekOf", { date: s.week_start })}
       </p>
       <p className="text-sm">
-        {minutesText(s.minutes)} here
-        {s.overtime_minutes > 0n && <span className="ml-2 font-medium text-amber-700 dark:text-amber-300">Overtime this week {minutesText(s.overtime_minutes)}</span>}
-        {s.needs_owner && <span className="ml-2 rounded bg-amber-100 px-1 text-amber-900 dark:bg-amber-900 dark:text-amber-100">Over 10h overtime: owner approval</span>}
+        {t("timesheet.here", { time: minutesText(s.minutes) })}
+        {s.overtime_minutes > 0n && <span className="ml-2 font-medium text-amber-700 dark:text-amber-300">{t("timesheet.overtimeWeek", { time: minutesText(s.overtime_minutes) })}</span>}
+        {s.needs_owner && <span className="ml-2 rounded bg-amber-100 px-1 text-amber-900 dark:bg-amber-900 dark:text-amber-100">{t("timesheet.ownerBadge")}</span>}
       </p>
       <ul className="text-sm text-slate-700 dark:text-slate-300">
         {d.entries.map((e) => (
           <li key={String(e.id)}>
-            {dayText(e.started_at_ns, zone)} {clockText(e.started_at_ns, zone)}–{e.ended_at_ns !== undefined ? clockText(e.ended_at_ns, zone) : "now"}
+            {dayText(e.started_at_ns, zone)} {clockText(e.started_at_ns, zone)}–{e.ended_at_ns !== undefined ? clockText(e.ended_at_ns, zone) : t("time.now")}
             {e.project && ` · ${e.project}`}
-            {e.offline && " · offline time"}
+            {e.offline && ` · ${t("timesheet.offline")}`}
             {e.note && ` · ${e.note}`}
           </li>
         ))}
       </ul>
       <div className="flex flex-wrap items-center gap-2">
         <button className={primary} disabled={busy} onClick={() => act(true)}>
-          Approve
+          {t("timesheet.approve")}
         </button>
-        <input className={input} aria-label={`Note for ${s.person_name}`} placeholder="Note (needed to send back)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+        <input
+          className={input}
+          aria-label={t("timesheet.noteFor", { name: s.person_name })}
+          placeholder={t("timesheet.notePlaceholder")}
+          value={note}
+          maxLength={300}
+          onChange={(e) => setNote(e.target.value)}
+        />
         <button className={button} disabled={busy} onClick={() => act(false)}>
-          Send back
+          {t("timesheet.sendBack")}
         </button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
     </article>
   );
 }

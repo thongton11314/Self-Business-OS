@@ -12,6 +12,7 @@ import { RoleKey, TagRuleScope, type ClockOutRequest, type MyTimeView, type Node
 import { useMe, useNodes } from "../shell/data";
 import { dollars, parseDollars } from "./AdminPage";
 import { ApproveScreen, mondayOf, MyWeekScreen } from "./TimesheetScreens";
+import { dateLocale, useT } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -24,12 +25,12 @@ export const msOf = (ns: bigint): number => Number(ns / NS_PER_MS);
 
 /** "9:05 AM" in the place's time zone. */
 export function clockText(ns: bigint, zone?: string): string {
-  return new Date(msOf(ns)).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone });
+  return new Date(msOf(ns)).toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit", timeZone: zone });
 }
 
 /** "Fri, Dec 11" in the place's time zone. */
 export function dayText(ns: bigint, zone?: string): string {
-  return new Date(msOf(ns)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: zone });
+  return new Date(msOf(ns)).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: zone });
 }
 
 /** Hours between two times, one decimal: "7.5 h". */
@@ -100,6 +101,7 @@ export function TimePage() {
   const refresh = () => qc.invalidateQueries({ predicate: (q) => ["my_time", "clocked_in", "time_tag_rules", "my_timesheet_week", "timesheets_to_approve"].includes(q.queryKey[0] as string) });
   const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
   const [queued, setQueued] = useState(queueOf(loadQueue(), principal).length);
+  const { t, tn } = useT();
 
   // Send anything kept while offline, oldest first, with the phone's times.
   useEffect(() => {
@@ -158,14 +160,14 @@ export function TimePage() {
       }),
   };
 
-  if (mine.isLoading || nodes.isLoading) return <p>Loading your time…</p>;
+  if (mine.isLoading || nodes.isLoading) return <p>{t("time.loading")}</p>;
   if (mine.error) return <p role="alert">{mine.error.message}</p>;
   return (
     <section className="max-w-3xl space-y-8">
-      <h1 className="text-2xl font-semibold">Time</h1>
+      <h1 className="text-2xl font-semibold">{t("time.title")}</h1>
       {queued > 0 && (
         <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          {queued === 1 ? "One clock change is" : `${queued} clock changes are`} saved on this phone and will be sent when you are back online.
+          {tn("time.queued", queued)}
         </p>
       )}
       <MyClockScreen my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
@@ -189,6 +191,7 @@ export function MyClockScreen({ my, nodes, actions, nowMs }: { my: MyTimeView; n
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
@@ -201,7 +204,7 @@ export function MyClockScreen({ my, nodes, actions, nowMs }: { my: MyTimeView; n
     }
   };
   if (!my.in_directory) {
-    return <p className="text-slate-600 dark:text-slate-400">You can clock in once HR adds you to the team and links your sign-in.</p>;
+    return <p className="text-slate-600 dark:text-slate-400">{t("time.notInDirectory")}</p>;
   }
   const open = my.open;
   const openPlace = open && my.places.find((p) => p.job_id === open.job_id);
@@ -212,25 +215,25 @@ export function MyClockScreen({ my, nodes, actions, nowMs }: { my: MyTimeView; n
       {open ? (
         <div className="space-y-4 rounded-xl border border-teal-200 p-4 dark:border-teal-900">
           <p className="text-lg">
-            Clocked in at <strong>{nameOf(open.place_id)}</strong> since {clockText(open.started_at_ns, zoneOf(open.place_id))} · {hoursText(open.started_at_ns, undefined, nowMs)}
+            {t("time.clockedInAt", { place: nameOf(open.place_id), time: clockText(open.started_at_ns, zoneOf(open.place_id)) })} · {hoursText(open.started_at_ns, undefined, nowMs)}
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-sm">
-              <span className="text-slate-600 dark:text-slate-400">Client or project</span>
-              <input className={input} value={project} onChange={(e) => setProject(e.target.value)} placeholder="e.g. Wedding party" />
+              <span className="text-slate-600 dark:text-slate-400">{t("time.clientOrProject")}</span>
+              <input className={input} value={project} onChange={(e) => setProject(e.target.value)} placeholder={t("time.projectPlaceholder")} />
             </label>
             <button type="button" className={button} disabled={busy || project.trim() === ""} onClick={() => run(() => actions.tag({ project: project.trim() }))}>
-              Tag
+              {t("time.tag")}
             </button>
           </div>
-          {openPlace?.tag_required && !open.project && !open.client_id && <p className="text-sm text-amber-700 dark:text-amber-400">This job needs a client or project before you clock out.</p>}
+          {openPlace?.tag_required && !open.project && !open.client_id && <p className="text-sm text-amber-700 dark:text-amber-400">{t("time.tagRequired")}</p>}
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-sm">
-              <span className="text-slate-600 dark:text-slate-400">Cash tips</span>
+              <span className="text-slate-600 dark:text-slate-400">{t("time.cashTips")}</span>
               <input className={`${input} w-28`} inputMode="decimal" value={tips} onChange={(e) => setTips(e.target.value)} placeholder="$0" />
             </label>
             <label className="flex flex-1 flex-col gap-1 text-sm">
-              <span className="text-slate-600 dark:text-slate-400">Note</span>
+              <span className="text-slate-600 dark:text-slate-400">{t("time.note")}</span>
               <input className={input} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
           </div>
@@ -241,21 +244,21 @@ export function MyClockScreen({ my, nodes, actions, nowMs }: { my: MyTimeView; n
             onClick={() => {
               const cents = tips.trim() === "" ? 0n : parseDollars(tips);
               if (cents === null || cents === undefined) {
-                setError("Cash tips are a dollar amount, like 25 or 25.50.");
+                setError(t("time.tipsInvalid"));
                 return;
               }
               void run(() => actions.clockOut({ tag: project.trim() ? { project: project.trim() } : {}, cash_tips_cents: cents, note: note.trim() || undefined }));
             }}
           >
-            Clock out
+            {t("time.clockOut")}
           </button>
         </div>
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          {my.places.length === 0 && <p className="text-slate-600 dark:text-slate-400">You have no current job to clock in for. Ask HR.</p>}
+          {my.places.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t("time.noJob")}</p>}
           {my.places.map((p) => (
             <button key={p.job_id.toString()} type="button" className={big} disabled={busy} onClick={() => run(() => actions.clockIn(p.job_id))}>
-              {my.places.length === 1 ? "Clock in" : `Clock in at ${nameOf(p.place_id)}`}
+              {my.places.length === 1 ? t("time.clockIn") : t("time.clockInAt", { place: nameOf(p.place_id) })}
             </button>
           ))}
         </div>
@@ -266,9 +269,9 @@ export function MyClockScreen({ my, nodes, actions, nowMs }: { my: MyTimeView; n
         </p>
       )}
       <div>
-        <h2 className="text-lg font-semibold">This week</h2>
+        <h2 className="text-lg font-semibold">{t("time.thisWeek")}</h2>
         {my.recent.length === 0 ? (
-          <p className="text-sm text-slate-600 dark:text-slate-400">No time yet.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{t("time.noTime")}</p>
         ) : (
           <ul className="mt-2 divide-y divide-slate-200 text-sm dark:divide-slate-800">
             {my.recent.map((e) => (
@@ -282,17 +285,18 @@ export function MyClockScreen({ my, nodes, actions, nowMs }: { my: MyTimeView; n
 }
 
 function EntryRow({ e, zone, place, nowMs, who }: { e: TimeEntryView; zone?: string; place: string; nowMs: number; who?: boolean }) {
+  const { t } = useT();
   return (
     <li className="flex flex-wrap justify-between gap-2 py-2">
       <span>
         {who && <strong>{e.person_name} · </strong>}
-        {dayText(e.started_at_ns, zone)} · {clockText(e.started_at_ns, zone)}–{e.ended_at_ns === undefined ? "now" : clockText(e.ended_at_ns, zone)} · {place}
+        {dayText(e.started_at_ns, zone)} · {clockText(e.started_at_ns, zone)}–{e.ended_at_ns === undefined ? t("time.now") : clockText(e.ended_at_ns, zone)} · {place}
         {e.project && ` · ${e.project}`}
-        {e.offline && " · sent later from the phone"}
+        {e.offline && ` · ${t("time.sentLater")}`}
       </span>
       <span>
         {hoursText(e.started_at_ns, e.ended_at_ns, nowMs)}
-        {e.cash_tips_cents > 0n && ` · tips ${dollars(e.cash_tips_cents)}`}
+        {e.cash_tips_cents > 0n && ` · ${t("time.tips", { amount: dollars(e.cash_tips_cents) })}`}
       </span>
     </li>
   );
@@ -321,24 +325,25 @@ export function TeamNowScreen({
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const forgotten = entries.filter((e) => e.forgotten).length;
+  const { t, tn } = useT();
   return (
     <div>
-      <h2 className="text-lg font-semibold">Clocked in now</h2>
+      <h2 className="text-lg font-semibold">{t("time.clockedInNow")}</h2>
       {forgotten > 0 && (
         <p role="status" className="mt-1 text-sm text-amber-700 dark:text-amber-400">
-          {forgotten === 1 ? "One person has" : `${forgotten} people have`} been clocked in for more than 16 hours. Fix the clock-out.
+          {tn("time.forgotten", forgotten)}
         </p>
       )}
       {entries.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-slate-400">Nobody is clocked in.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t("time.nobodyIn")}</p>
       ) : (
         <ul className="mt-2 divide-y divide-slate-200 text-sm dark:divide-slate-800">
           {entries.map((e) => (
             <li key={e.id.toString()} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
-                <strong>{e.person_name}</strong> · {placeOf(nodes, e.place_id)?.name} · since {clockText(e.started_at_ns, placeOf(nodes, e.place_id)?.time_zone)} ·{" "}
+                <strong>{e.person_name}</strong> · {placeOf(nodes, e.place_id)?.name} · {t("time.since", { time: clockText(e.started_at_ns, placeOf(nodes, e.place_id)?.time_zone) })} ·{" "}
                 {hoursText(e.started_at_ns, undefined, nowMs)}
-                {e.forgotten && <span className="ml-2 rounded bg-amber-100 px-1 text-amber-900 dark:bg-amber-900 dark:text-amber-100">Forgot to clock out?</span>}
+                {e.forgotten && <span className="ml-2 rounded bg-amber-100 px-1 text-amber-900 dark:bg-amber-900 dark:text-amber-100">{t("time.forgotBadge")}</span>}
               </span>
               <button
                 type="button"
@@ -346,10 +351,10 @@ export function TeamNowScreen({
                 onClick={() => {
                   setFixing(e);
                   setEnd(localInput(e.started_at_ns + 8n * 3600n * 1_000_000_000n));
-                  setReason("Forgot to clock out");
+                  setReason(t("time.forgotReason"));
                 }}
               >
-                Fix
+                {t("time.fix")}
               </button>
             </li>
           ))}
@@ -357,7 +362,7 @@ export function TeamNowScreen({
       )}
       {fixing && (
         <form
-          aria-label="Fix clock-out"
+          aria-label={t("time.fixForm")}
           className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800"
           onSubmit={async (ev) => {
             ev.preventDefault();
@@ -371,15 +376,15 @@ export function TeamNowScreen({
           }}
         >
           <label className="flex flex-col gap-1 text-sm">
-            <span className="text-slate-600 dark:text-slate-400">Clock-out for {fixing.person_name}</span>
+            <span className="text-slate-600 dark:text-slate-400">{t("time.clockOutFor", { name: fixing.person_name })}</span>
             <input type="datetime-local" className={input} required value={end} onChange={(e) => setEnd(e.target.value)} />
           </label>
           <label className="flex flex-1 flex-col gap-1 text-sm">
-            <span className="text-slate-600 dark:text-slate-400">Reason</span>
+            <span className="text-slate-600 dark:text-slate-400">{t("time.reason")}</span>
             <input className={input} required value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <button type="submit" className={button}>
-            Save
+            {t("time.save")}
           </button>
           {error && (
             <p role="alert" className="w-full text-sm text-red-600">
@@ -395,10 +400,11 @@ export function TeamNowScreen({
 export function TagRulesScreen({ rules, nodes, onSet }: { rules: readonly TagRuleView[]; nodes: readonly NodeView[]; onSet: (r: TagRuleView, required: boolean) => Promise<unknown> }) {
   const places = nodes.filter((n) => n.parent_id !== undefined && !n.archived);
   const has = (id: bigint) => rules.some((r) => r.scope === TagRuleScope.Place && r.scope_id === id);
+  const { t } = useT();
   return (
     <div>
-      <h2 className="text-lg font-semibold">Require a client or project tag</h2>
-      <p className="text-sm text-slate-600 dark:text-slate-400">Staff at these places tag their time before they clock out.</p>
+      <h2 className="text-lg font-semibold">{t("time.tagRulesTitle")}</h2>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{t("time.tagRulesBody")}</p>
       <ul className="mt-2 space-y-1 text-sm">
         {places.map((n) => (
           <li key={n.id.toString()}>
