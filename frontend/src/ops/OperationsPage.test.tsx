@@ -43,6 +43,8 @@ function api(over: Record<string, unknown> = {}) {
       ]),
     ),
     set_freeze: vi.fn().mockResolvedValue(Ok({ frozen: true })),
+    code_requirements: vi.fn().mockResolvedValue(Ok({ required: [RoleKey.Admin], pending_off: [] })),
+    set_code_requirement: vi.fn().mockResolvedValue(Ok(0n)),
     set_retention: vi.fn().mockResolvedValue(Ok(null)),
     set_session_length: vi.fn().mockResolvedValue(Ok(null)),
     backups: vi.fn().mockResolvedValue(Ok({ runs: [] })),

@@ -11,6 +11,7 @@ import { NoAccessPage } from "../pages/NoAccessPage";
 import { Centered } from "../pages/SignInPage";
 import { useMe, useNodes } from "./data";
 import { ShellView } from "./ShellView";
+import { CodePrompt } from "../security/CodePrompt";
 import { useQuery } from "@tanstack/react-query";
 import { ok } from "../api/organization";
 import { LanguageKey } from "../bindings/organization/organization";
@@ -104,6 +105,7 @@ export function Shell() {
           onSignOut={() => signOut()}
         >
           {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
+          <CodePrompt />
           {/* Screens load on first visit (#44); the menus stay while one loads. */}
           <Suspense fallback={<p className="p-4 text-sm text-slate-500">{t("shell.loading")}</p>}>
             <Outlet />

@@ -43,6 +43,31 @@ pub enum Access {
     NewHire,
 }
 
+/// High-risk changes (#288): when the caller's role requires authenticator codes,
+/// these need a code confirmed in the last 15 minutes (`bos_core::mfa`).
+pub const HIGH_RISK: &[&str] = &[
+    "grant_access",
+    "revoke_access",
+    "set_role_permission",
+    "reset_role",
+    "create_custom_role",
+    "delete_custom_role",
+    "finish_access_review",
+    "set_approval_limit",
+    "set_freeze",
+    "set_session_length",
+    "set_export_key",
+    "rotate_hr_key",
+    "connect_integration",
+    "disconnect_integration",
+    "set_owner_alert_address",
+    "approve_pay_period",
+    "export_pay_period",
+    "post_payroll_register",
+    "set_code_requirement",
+    "reset_codes",
+];
+
 /// Every public method and its protection. Must match the Candid file.
 pub const METHODS: &[(&str, Access)] = &[
     ("health", Access::Public),
@@ -68,6 +93,13 @@ pub const METHODS: &[(&str, Access)] = &[
     ("delete_custom_role", Access::Guarded),
     ("access_review", Access::Guarded),
     ("finish_access_review", Access::Guarded),
+    ("my_code_status", Access::Guarded),
+    ("finish_code_setup", Access::Guarded),
+    ("confirm_code", Access::Guarded),
+    ("code_requirements", Access::Guarded),
+    ("set_code_requirement", Access::Guarded),
+    ("reset_codes", Access::Guarded),
+    ("reset_codes_by_controller", Access::Controller),
     ("list_pending_grants", Access::Guarded),
     ("list_approval_limits", Access::Guarded),
     ("set_approval_limit", Access::Guarded),
@@ -499,13 +531,21 @@ pub fn update<R>(
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
     refuse_if_frozen(method)?;
-    let r = db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
-        Ok(r) => Ok(r),
-        Err(e @ bos_core::CoreError::Denied(_)) => {
-            access::audit_denied(c, &ctx, method, node);
-            Err(e.into())
+    let high_risk = HIGH_RISK.contains(&method);
+    let r = db::with_conn(|c| {
+        match bos_core::with_tx(c, |tx| {
+            if high_risk {
+                bos_core::mfa::check_step_up(tx, &ctx)?;
+            }
+            f(tx, &ctx)
+        }) {
+            Ok(r) => Ok(r),
+            Err(e @ bos_core::CoreError::Denied(_)) => {
+                access::audit_denied(c, &ctx, method, node);
+                Err(e.into())
+            }
+            Err(e) => Err(e.into()),
         }
-        Err(e) => Err(e.into()),
     });
     if is_update_call() {
         crate::stats::record(method, r.is_ok(), crate::stats::instructions());
@@ -776,5 +816,12 @@ mod tests {
             ),
             Err(ApiError::Denied(_))
         ));
+    }
+
+    #[test]
+    fn high_risk_methods_are_guarded_updates() {
+        for m in HIGH_RISK {
+            assert_eq!(access_of(m), Some(Access::Guarded), "{m}");
+        }
     }
 }

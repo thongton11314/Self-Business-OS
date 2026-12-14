@@ -5,6 +5,7 @@ import { moreMenu, type MenuItem } from "../nav/menus";
 import { ThemeToggle } from "../shell/ThemeToggle";
 import { MeProfile } from "./MeProfile";
 import { useT, type MessageKey } from "../i18n";
+import { CodeSetup } from "../security/CodeSetup";
 
 /** A screen whose features arrive with their own Release 1 issue. */
 export function PlaceholderPage({ item }: { item: MenuItem }) {
@@ -67,6 +68,7 @@ export function MePage({ roles }: { roles: readonly RoleKey[] }) {
         {t("shell.signOut")}
       </button>
       <MeProfile />
+      <CodeSetup />
     </section>
   );
 }

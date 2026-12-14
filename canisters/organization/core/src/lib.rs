@@ -46,6 +46,7 @@ pub mod locations_map;
 pub mod loyalty;
 pub mod matching;
 pub mod metrics;
+pub mod mfa;
 pub mod migrate;
 pub mod ops;
 pub mod org;
