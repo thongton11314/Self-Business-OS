@@ -3630,5 +3630,137 @@
   "priv.reencrypting": {
     "text": "Đang mã hóa lại…",
     "source": "7c478d4e"
+  },
+  "loc.title": {
+    "text": "Địa điểm",
+    "source": "251f13ef"
+  },
+  "loc.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "loc.error": {
+    "text": "Không tải được Địa điểm. Hãy thử lại sau giây lát.",
+    "source": "1e0e5c0a"
+  },
+  "loc.counts.one": {
+    "text": "{ok} ổn định · {count} cần chú ý",
+    "source": "d95c7d9a"
+  },
+  "loc.counts.other": {
+    "text": "{ok} ổn định · {count} cần chú ý",
+    "source": "871e6759"
+  },
+  "loc.needKey": {
+    "text": "Bản đồ sẽ hiện khi chủ sở hữu kết nối khóa Google Maps ở trang",
+    "source": "2ecf7074"
+  },
+  "loc.integrations": {
+    "text": "Kết nối",
+    "source": "e7fbaffa"
+  },
+  "loc.page": {
+    "text": ".",
+    "source": "fef11888"
+  },
+  "loc.clickWhere": {
+    "text": "Bấm vào vị trí của {name} trên bản đồ.",
+    "source": "76f7dbb8"
+  },
+  "loc.none": {
+    "text": "Chưa có văn phòng hay địa điểm nào bạn xem được.",
+    "source": "2c8c9962"
+  },
+  "loc.place": {
+    "text": "Đặt lên bản đồ",
+    "source": "bfd19b87"
+  },
+  "loc.move": {
+    "text": "Di chuyển ghim",
+    "source": "fdf318db"
+  },
+  "loc.details": {
+    "text": "Chi tiết {name}",
+    "source": "d40b945a"
+  },
+  "loc.onTrack": {
+    "text": "Ổn định",
+    "source": "6b6f80f7"
+  },
+  "loc.revenue": {
+    "text": "Doanh thu tháng này",
+    "source": "d8ea921b"
+  },
+  "loc.expenses": {
+    "text": "Chi phí",
+    "source": "e169cd1c"
+  },
+  "loc.margin": {
+    "text": "Biên lợi nhuận",
+    "source": "c4cc799b"
+  },
+  "loc.marginLine": {
+    "text": "{margin} (mục tiêu {target})",
+    "source": "76955310"
+  },
+  "loc.reports": {
+    "text": "Mở báo cáo địa điểm",
+    "source": "69d3904f"
+  },
+  "loc.places": {
+    "text": "{count} địa điểm",
+    "source": "3f80fcbc"
+  },
+  "loc.zoomIn": {
+    "text": "Phóng to",
+    "source": "a3583899"
+  },
+  "loc.zoomOut": {
+    "text": "Thu nhỏ",
+    "source": "8570fe3a"
+  },
+  "loc.contributors": {
+    "text": "và cộng đồng đóng góp",
+    "source": "4c124adb"
+  },
+  "loc.pickSuggestion": {
+    "text": "Chọn một gợi ý trong danh sách, hoặc bấm vào bản đồ.",
+    "source": "ddb8b626"
+  },
+  "loc.search": {
+    "text": "Tìm doanh nghiệp hoặc địa chỉ",
+    "source": "41f21cf2"
+  },
+  "loc.badPoint": {
+    "text": "Nhập vĩ độ, kinh độ, ví dụ 45.5152, -122.6784.",
+    "source": "bb7af75e"
+  },
+  "loc.typePoint": {
+    "text": "Hoặc nhập tọa độ",
+    "source": "ec128539"
+  },
+  "loc.setPin": {
+    "text": "Đặt ghim",
+    "source": "11b8f8d8"
+  },
+  "loc.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "loc.map": {
+    "text": "Bản đồ",
+    "source": "44a7f051"
+  },
+  "loc.google": {
+    "text": "Bản đồ Google",
+    "source": "6eaa4fdc"
+  },
+  "loc.open": {
+    "text": "Bản đồ mở (OpenStreetMap)",
+    "source": "f7b945c5"
+  },
+  "loc.off": {
+    "text": "Tắt: chỉ danh sách",
+    "source": "737536da"
   }
 }
