@@ -164,7 +164,7 @@ fn check_year(year: u32) -> CoreResult<()> {
 }
 
 /// Reading a unit's budget: anyone who can read its reports or draft its budget.
-fn authorize_read(conn: &Connection, ctx: &Ctx, unit: i64) -> CoreResult<()> {
+pub(crate) fn authorize_read(conn: &Connection, ctx: &Ctx, unit: i64) -> CoreResult<()> {
     if access::allows(conn, ctx, cap::BUDGET_DRAFT, unit)
         || access::allows(conn, ctx, cap::BUDGET_APPROVE, unit)
     {
