@@ -403,9 +403,18 @@ pub fn import(
     let mut stmt = conn.prepare_cached(
         "SELECT provider_id, person_id FROM payroll_provider_id WHERE company_id = ?1",
     )?;
-    let by_provider: HashMap<String, i64> = stmt
+    let pairs: Vec<(String, i64)> = stmt
         .query_map([company], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
+    // An ID held by two people (set before #294) can't say whose pay a row is.
+    let mut by_provider: HashMap<String, i64> = HashMap::new();
+    for (id, person) in pairs {
+        if by_provider.insert(id.clone(), person).is_some() && summed.contains_key(&id) {
+            return Err(CoreError::Invalid(format!(
+                "two people have the employee ID {id}; give each their own in Payroll first"
+            )));
+        }
+    }
     let unknown: Vec<&str> = summed
         .keys()
         .filter(|k| !by_provider.contains_key(k.as_str()))
@@ -1346,6 +1355,31 @@ mod tests {
             ),
             Err(CoreError::Denied(_))
         ));
+    }
+
+    #[test]
+    fn an_id_two_people_hold_is_refused() {
+        let t = setup();
+        let imp = |r: &[RegisterRow]| {
+            import(&t.s.conn, &at(OWNER), t.s.company_a, START, "r.csv", SHA, r)
+        };
+        // An ID two people hold (left from before #294) is refused, not guessed.
+        let ids: Vec<(i64, String)> = t
+            .s
+            .conn
+            .prepare("SELECT person_id, provider_id FROM payroll_provider_id ORDER BY provider_id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        t.s.conn
+            .execute(
+                "UPDATE payroll_provider_id SET provider_id = ?1 WHERE person_id = ?2",
+                rusqlite::params![ids[0].1, ids[1].0],
+            )
+            .unwrap();
+        assert!(matches!(imp(&rows()), Err(CoreError::Invalid(m)) if m.contains("two people")));
     }
 
     #[test]
