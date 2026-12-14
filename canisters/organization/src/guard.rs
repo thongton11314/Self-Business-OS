@@ -224,6 +224,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("archive_account", Access::Guarded),
     ("restore_account", Access::Guarded),
     ("create_journal", Access::Guarded),
+    ("create_intercompany", Access::Guarded),
     ("submit_journal", Access::Guarded),
     ("journal_for_review", Access::Guarded),
     ("approve_journal", Access::Guarded),

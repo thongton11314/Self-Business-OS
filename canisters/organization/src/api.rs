@@ -615,6 +615,32 @@ pub struct NewJournal {
     pub submit: bool,
 }
 
+/// One company's half of an intercompany entry (#297).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct IntercompanyHalf {
+    pub legal_entity_id: u64,
+    pub lines: Vec<JournalLine>,
+}
+
+/// An entry between two of your companies: one journal in each, approved,
+/// sent back and reversed together. What one company is owed (1400 Due from
+/// related companies) must equal what the other owes (2450 Due to).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NewIntercompany {
+    /// YYYY-MM-DD.
+    pub entry_date: String,
+    pub memo: String,
+    pub a: IntercompanyHalf,
+    pub b: IntercompanyHalf,
+}
+
+/// The two journals an intercompany entry created.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IntercompanyIds {
+    pub a: u64,
+    pub b: u64,
+}
+
 #[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JournalStatus {
     Draft,
@@ -664,6 +690,8 @@ pub struct JournalView {
     pub created_by: Principal,
     pub reverses_journal_id: Option<u64>,
     pub reversed_by_journal_id: Option<u64>,
+    /// The other company's half of an intercompany entry (#297).
+    pub partner_journal_id: Option<u64>,
     pub lines: Vec<JournalLine>,
     /// Approvals, escalations and send-backs with their notes, oldest first.
     pub reviews: Vec<JournalReview>,
@@ -698,6 +726,7 @@ impl From<bos_core::ledger::Journal> for JournalView {
             created_by: Principal::from_text(&j.created_by).unwrap_or(Principal::anonymous()),
             reverses_journal_id: j.reverses_journal_id.map(|v| v as u64),
             reversed_by_journal_id: j.reversed_by_journal_id.map(|v| v as u64),
+            partner_journal_id: j.partner_journal_id.map(|v| v as u64),
             reviews: j
                 .reviews
                 .into_iter()

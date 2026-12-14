@@ -264,6 +264,7 @@ export function JournalsTab({
                 <td>
                   {j.memo}
                   {j.reverses_journal_id !== undefined && ` (reverses #${j.reverses_journal_id})`}
+                  {j.partner_journal_id !== undefined && ` (between companies, with #${j.partner_journal_id})`}
                 </td>
                 <td className="text-right">{money(j.total_cents)}</td>
                 <td>{STATUS_LABEL[j.status]}</td>
