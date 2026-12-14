@@ -115,8 +115,11 @@ export function ReportsPage() {
             </option>
           ))}
         </select>
+        <Link to="/plans" className={`${button} ml-auto`}>
+          Budgets
+        </Link>
         {[RoleKey.Owner, RoleKey.Admin, RoleKey.FinanceController, RoleKey.Cpa].some((r) => roles.includes(r)) && (
-          <Link to="/admin/audit" className={`${button} ml-auto`}>
+          <Link to="/admin/audit" className={button}>
             Audit trail
           </Link>
         )}

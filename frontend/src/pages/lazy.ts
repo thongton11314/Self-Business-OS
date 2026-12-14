@@ -10,6 +10,7 @@ export const SharedFilesPage = lazy(() => import("./SharedFilesPage").then((m) =
 export const SharedInvoicePage = lazy(() => import("./SharedInvoicePage").then((m) => ({ default: m.SharedInvoicePage })));
 export const SalesPage = lazy(() => import("./SalesPage").then((m) => ({ default: m.SalesPage })));
 export const BusinessSetupPage = lazy(() => import("./BusinessSetupPage").then((m) => ({ default: m.BusinessSetupPage })));
+export const PlansPage = lazy(() => import("./PlansPage").then((m) => ({ default: m.PlansPage })));
 export const ReportsPage = lazy(() => import("./ReportsPage").then((m) => ({ default: m.ReportsPage })));
 export const HomePage = lazy(() => import("./HomePage").then((m) => ({ default: m.HomePage })));
 export const SetupPage = lazy(() => import("./SetupPage").then((m) => ({ default: m.SetupPage })));

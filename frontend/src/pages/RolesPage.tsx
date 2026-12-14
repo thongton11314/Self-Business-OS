@@ -56,6 +56,8 @@ export const PERMISSION_LABEL: Record<string, [MessageKey, MessageKey | undefine
   "sales.connect": ["perm.salesConnect", undefined],
   "invoice.credit_approve": ["perm.invoiceCreditApprove", undefined],
   "time.approve_overtime": ["perm.timeApproveOvertime", undefined],
+  "budget.draft": ["perm.budgetDraft", undefined],
+  "budget.approve": ["perm.budgetApprove", undefined],
 };
 
 /** A permission's [name, note] in the current language. */
