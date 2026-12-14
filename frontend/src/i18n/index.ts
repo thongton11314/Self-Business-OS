@@ -1,0 +1,139 @@
+// Interface language (#270; design doc "Translation", decisions 0001 and 0005).
+// English lives in en.json and is the source; vi.json holds each Vietnamese
+// string with the hash of the English it was translated from, so a string whose
+// English changed falls back to English until it is translated again. The
+// Vietnamese catalog loads only when someone picks Tiếng Việt.
+import { useCallback, useSyncExternalStore } from "react";
+import en from "./en.json";
+
+export type Lang = "en" | "vi";
+export type MessageKey = keyof typeof en;
+export type Vars = Record<string, string | number | bigint>;
+/** A translated catalog: key → Vietnamese text and the hash of its English source. */
+export type Translations = Record<string, { text: string; source: string }>;
+
+const KEY = "bos.lang";
+const listeners = new Set<() => void>();
+let current: Lang | undefined;
+let vi: Translations | undefined;
+let viLoading: Promise<void> | undefined;
+
+/** FNV-1a (32-bit) of the English text, as hex. The translation check uses the same. */
+export function sourceHash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+export function initialLang(): Lang {
+  return localStorage.getItem(KEY) === "vi" ? "vi" : "en";
+}
+
+let version = 0;
+function notify() {
+  version++;
+  listeners.forEach((l) => l());
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+/** Loads the Vietnamese catalog once. Tests can pass one in. */
+export function loadVietnamese(given?: Translations): Promise<void> {
+  if (given) {
+    vi = given;
+    notify();
+    return Promise.resolve();
+  }
+  viLoading ??= import("./vi.json").then((m) => {
+    vi = m.default as Translations;
+    notify();
+  });
+  return viLoading;
+}
+
+/** Shows the interface in this language on this device. */
+export function setLanguage(l: Lang): void {
+  localStorage.setItem(KEY, l);
+  current = l;
+  document.documentElement.lang = l;
+  if (l === "vi") void loadVietnamese();
+  notify();
+}
+
+export function getLang(): Lang {
+  if (current === undefined) {
+    current = initialLang();
+    if (current === "vi") void loadVietnamese();
+  }
+  return current;
+}
+
+function fill(text: string, vars?: Vars): string {
+  if (!vars) return text;
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+}
+
+/** The text for a key in a language, falling back to English when the
+ * Vietnamese is missing or was made from older English. */
+export function translate(lang: Lang, key: MessageKey, vars?: Vars): string {
+  const source: string | undefined = en[key];
+  if (source === undefined) return key;
+  if (lang === "vi" && vi) {
+    const v = vi[key];
+    if (v && v.source === sourceHash(source)) return fill(v.text, vars);
+  }
+  return fill(source, vars);
+}
+
+/** Plural form: `key.one` for a count of 1 in English, else `key.other`
+ * (Vietnamese has one form). `{count}` is filled in. */
+export function translateCount(lang: Lang, key: string, count: number | bigint, vars?: Vars): string {
+  const one = `${key}.one` as MessageKey;
+  const other = `${key}.other` as MessageKey;
+  const pick = lang === "en" && (count === 1 || count === 1n) && one in en ? one : other;
+  return translate(lang, pick, { count, ...vars });
+}
+
+export function useLang(): Lang {
+  return useSyncExternalStore(subscribe, getLang);
+}
+
+/** `t("key", {vars})` and `tn("key", count)` in the current language. */
+export function useT() {
+  const lang = useLang();
+  // Changes when the Vietnamese catalog arrives, so screens redraw.
+  const v = useSyncExternalStore(subscribe, () => version);
+  const t = useCallback((key: MessageKey, vars?: Vars) => translate(lang, key, vars), [lang, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tn = useCallback((key: string, count: number | bigint, vars?: Vars) => translateCount(lang, key, count, vars), [lang, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { t, tn, lang };
+}
+
+const DATE_LOCALE: Record<Lang, string> = { en: "en-US", vi: "vi-VN" };
+
+/** Formats that follow the language: dates in the language's order; money and
+ * numbers stay US style, since the business and its books are US (#269 Q3). */
+export function formatDate(lang: Lang, isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (!y || !m || !d) return isoDate;
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(DATE_LOCALE[lang], { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+}
+
+export function formatDateTime(lang: Lang, ms: number, timeZone?: string): string {
+  return new Date(ms).toLocaleString(DATE_LOCALE[lang], { dateStyle: "short", timeStyle: "short", timeZone });
+}
+
+export function formatMoney(cents: bigint | number): string {
+  return (Number(cents) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
+
+export function formatNumber(n: number | bigint): string {
+  return Number(n).toLocaleString("en-US");
+}

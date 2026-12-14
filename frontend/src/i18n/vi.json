@@ -1,0 +1,314 @@
+{
+  "app.name": {
+    "text": "Business OS",
+    "source": "ae0e1e0b"
+  },
+  "shell.scope": {
+    "text": "Phạm vi",
+    "source": "63e6658b"
+  },
+  "shell.search": {
+    "text": "Tìm kiếm",
+    "source": "c646a2c9"
+  },
+  "shell.ask": {
+    "text": "Hỏi",
+    "source": "7cfd61b2"
+  },
+  "shell.signOut": {
+    "text": "Đăng xuất",
+    "source": "8b4f3c70"
+  },
+  "shell.mainMenu": {
+    "text": "Menu chính",
+    "source": "e0ccc31f"
+  },
+  "shell.bottomBar": {
+    "text": "Thanh điều hướng dưới",
+    "source": "03a5b047"
+  },
+  "shell.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "shell.accessError": {
+    "text": "Không tải được quyền truy cập của bạn. {error}",
+    "source": "7c0173d8"
+  },
+  "shell.placesError": {
+    "text": "Không tải được danh sách địa điểm. {error}",
+    "source": "15590a12"
+  },
+  "shell.sessionEnded": {
+    "text": "Phiên làm việc đã kết thúc sau {hours} giờ, theo cài đặt cho vai trò của bạn. Hãy đăng nhập lại để tiếp tục.",
+    "source": "bc5147ad"
+  },
+  "shell.frozen": {
+    "text": "Ứng dụng tạm thời chỉ cho xem: chủ doanh nghiệp đã tạm khóa thay đổi. Bạn vẫn xem được mọi thứ.",
+    "source": "d9d7b1e9"
+  },
+  "shell.frozenReason": {
+    "text": "Lý do: {reason}",
+    "source": "5a3dcab3"
+  },
+  "menu.home": {
+    "text": "Trang chủ",
+    "source": "52f50eae"
+  },
+  "menu.time": {
+    "text": "Chấm công",
+    "source": "dfe4e404"
+  },
+  "menu.expenses": {
+    "text": "Chi phí",
+    "source": "e169cd1c"
+  },
+  "menu.insights": {
+    "text": "Phân tích",
+    "source": "602ef1e8"
+  },
+  "menu.locations": {
+    "text": "Địa điểm",
+    "source": "251f13ef"
+  },
+  "menu.sales": {
+    "text": "Doanh thu",
+    "source": "2ed1f157"
+  },
+  "menu.booking": {
+    "text": "Đặt lịch",
+    "source": "12a938f0"
+  },
+  "menu.bank": {
+    "text": "Ngân hàng",
+    "source": "a274c5b7"
+  },
+  "menu.books": {
+    "text": "Sổ sách",
+    "source": "d9d036b1"
+  },
+  "menu.bills": {
+    "text": "Hóa đơn",
+    "source": "d0e77660"
+  },
+  "menu.ask": {
+    "text": "Hỏi",
+    "source": "7cfd61b2"
+  },
+  "menu.tasks": {
+    "text": "Công việc",
+    "source": "399e986d"
+  },
+  "menu.reports": {
+    "text": "Báo cáo",
+    "source": "769d4ae8"
+  },
+  "menu.admin": {
+    "text": "Quản trị",
+    "source": "dcffa3b4"
+  },
+  "menu.me": {
+    "text": "Tôi",
+    "source": "67e00bc7"
+  },
+  "menu.more": {
+    "text": "Thêm",
+    "source": "4f34d900"
+  },
+  "theme.switchToLight": {
+    "text": "Chuyển sang chế độ sáng",
+    "source": "ceec0c91"
+  },
+  "theme.switchToDark": {
+    "text": "Chuyển sang chế độ tối",
+    "source": "632a8ec9"
+  },
+  "theme.light": {
+    "text": "Sáng",
+    "source": "8ad2f8cf"
+  },
+  "theme.dark": {
+    "text": "Tối",
+    "source": "45570065"
+  },
+  "lang.label": {
+    "text": "Ngôn ngữ",
+    "source": "9a73db9b"
+  },
+  "lang.en": {
+    "text": "English",
+    "source": "1b9ae0bb"
+  },
+  "lang.vi": {
+    "text": "Tiếng Việt",
+    "source": "feab4202"
+  },
+  "signIn.lead": {
+    "text": "Đăng nhập bằng passkey để tiếp tục.",
+    "source": "e5114e00"
+  },
+  "signIn.button": {
+    "text": "Đăng nhập bằng Internet Identity",
+    "source": "a0819944"
+  },
+  "signIn.failed": {
+    "text": "Đăng nhập chưa hoàn tất. Vui lòng thử lại.",
+    "source": "777ae786"
+  },
+  "noAccess.title": {
+    "text": "Chưa có quyền truy cập",
+    "source": "a03a01e2"
+  },
+  "noAccess.body": {
+    "text": "Bạn đã đăng nhập, nhưng chưa ai cấp quyền truy cập doanh nghiệp này cho bạn. Hãy gửi mã đăng nhập của bạn cho chủ doanh nghiệp hoặc quản trị viên để họ mời bạn.",
+    "source": "b1acf6e5"
+  },
+  "noAccess.copy": {
+    "text": "Sao chép mã",
+    "source": "cf8c11c1"
+  },
+  "noAccess.copied": {
+    "text": "Đã sao chép",
+    "source": "8dc21305"
+  },
+  "more.title": {
+    "text": "Thêm",
+    "source": "4f34d900"
+  },
+  "me.title": {
+    "text": "Tôi",
+    "source": "67e00bc7"
+  },
+  "me.signInId": {
+    "text": "Mã đăng nhập",
+    "source": "6127a675"
+  },
+  "me.roles": {
+    "text": "Vai trò",
+    "source": "3e77ce7e"
+  },
+  "me.appearance": {
+    "text": "Giao diện",
+    "source": "31018b9f"
+  },
+  "placeholder.body": {
+    "text": "Màn hình này đang được xây dựng.",
+    "source": "a6f393cd"
+  },
+  "role.Owner": {
+    "text": "Chủ doanh nghiệp",
+    "source": "9b22be74"
+  },
+  "role.Admin": {
+    "text": "Quản trị viên",
+    "source": "dcffa3b4"
+  },
+  "role.FinanceController": {
+    "text": "Kiểm soát tài chính",
+    "source": "c662536b"
+  },
+  "role.Accountant": {
+    "text": "Kế toán",
+    "source": "14ed354d"
+  },
+  "role.HrManager": {
+    "text": "Quản lý nhân sự",
+    "source": "90aaf7a4"
+  },
+  "role.LocationManager": {
+    "text": "Quản lý cửa hàng",
+    "source": "1ec317e9"
+  },
+  "role.Staff": {
+    "text": "Nhân viên",
+    "source": "0d19a971"
+  },
+  "role.Cpa": {
+    "text": "Kế toán viên công chứng (CPA)",
+    "source": "3024fdc5"
+  },
+  "profile.loading": {
+    "text": "Đang tải hồ sơ của bạn…",
+    "source": "954b564f"
+  },
+  "profile.heading": {
+    "text": "Hồ sơ",
+    "source": "cd17328e"
+  },
+  "profile.name": {
+    "text": "Tên hiển thị",
+    "source": "ccf8151e"
+  },
+  "profile.workPhone": {
+    "text": "Điện thoại công việc",
+    "source": "7005e79c"
+  },
+  "profile.legalName": {
+    "text": "Họ tên theo giấy tờ",
+    "source": "2c0b8b9d"
+  },
+  "profile.emergencyName": {
+    "text": "Người liên hệ khẩn cấp",
+    "source": "ee5f7e66"
+  },
+  "profile.emergencyPhone": {
+    "text": "Điện thoại khẩn cấp",
+    "source": "4679bd36"
+  },
+  "profile.myJob": {
+    "text": "Công việc của tôi",
+    "source": "5b82d980"
+  },
+  "profile.noTitle": {
+    "text": "Chưa có chức danh",
+    "source": "5f86c1c8"
+  },
+  "profile.since": {
+    "text": "từ {date}",
+    "source": "cb9503d7"
+  },
+  "profile.reportsTo": {
+    "text": "báo cáo cho {name}",
+    "source": "f8407962"
+  },
+  "profile.hrKeeps": {
+    "text": "Bộ phận nhân sự quản lý thông tin công việc của bạn. Hãy hỏi họ nếu có gì sai.",
+    "source": "f44ac3dc"
+  },
+  "profile.notInDirectory": {
+    "text": "Bạn chưa có trong danh bạ nhân viên. Bộ phận nhân sự sẽ thêm bạn.",
+    "source": "33a56306"
+  },
+  "profile.settings": {
+    "text": "Cài đặt",
+    "source": "4b058728"
+  },
+  "profile.theme": {
+    "text": "Giao diện",
+    "source": "4eaf7c92"
+  },
+  "profile.themeSystem": {
+    "text": "Theo thiết bị này",
+    "source": "190e6b37"
+  },
+  "profile.timesIn": {
+    "text": "Hiển thị giờ theo",
+    "source": "da57a999"
+  },
+  "profile.eachPlace": {
+    "text": "Múi giờ của từng địa điểm",
+    "source": "d58aa890"
+  },
+  "profile.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "profile.saved": {
+    "text": "Đã lưu.",
+    "source": "ae0ab8fe"
+  },
+  "profile.formLabel": {
+    "text": "Hồ sơ của tôi",
+    "source": "93ea071a"
+  }
+}

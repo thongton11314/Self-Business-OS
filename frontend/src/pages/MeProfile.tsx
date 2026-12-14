@@ -8,6 +8,7 @@ import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { LanguageKey, ThemeKey, type MyProfileUpdate, type MyProfileView, type NodeView } from "../bindings/organization/organization";
 import { initialTheme, saveTheme } from "../shell/theme";
+import { setLanguage, useT } from "../i18n";
 import { Sensitive } from "../people/Sensitive";
 import { useNodes } from "../shell/data";
 import { PAY_LABEL, opt, placeName, titleText } from "./PeoplePage";
@@ -33,14 +34,16 @@ export function MeProfile() {
   const q = useQuery({ queryKey: key, enabled: !!api, queryFn: async () => ok(await api!.my_profile()) });
   const zones = useQuery({ queryKey: ["time_zones"], enabled: !!api, queryFn: () => api!.time_zones() });
   const nodes = useNodes(true);
+  const { t } = useT();
   const save = useMutation({
     mutationFn: async (u: MyProfileUpdate) => ok(await api!.update_my_profile(u)),
     onSuccess: (_r, u) => {
       applyThemePref(u.prefs.theme);
+      setLanguage(u.prefs.language === LanguageKey.Vietnamese ? "vi" : "en");
       return qc.invalidateQueries({ queryKey: key });
     },
   });
-  if (q.isLoading) return <p>Loading your profile…</p>;
+  if (q.isLoading) return <p>{t("profile.loading")}</p>;
   if (q.error) return <p role="alert">{q.error.message}</p>;
   const me = q.data!.person;
   return (
@@ -62,6 +65,7 @@ export function MeProfile() {
 
 export function MeProfileScreen({ profile, zones, nodes, onSave }: { profile: MyProfileView; zones: readonly string[]; nodes: readonly NodeView[]; onSave: (u: MyProfileUpdate) => Promise<unknown> }) {
   const p = profile.person;
+  const { t } = useT();
   const [name, setName] = useState(p?.display_name ?? "");
   const [phone, setPhone] = useState(p?.work_phone ?? "");
   const [legal, setLegal] = useState(p?.personal?.legal_name ?? "");
@@ -88,7 +92,7 @@ export function MeProfileScreen({ profile, zones, nodes, onSave }: { profile: My
           : {}),
         prefs: { language, theme, time_zone: opt(zone) },
       });
-      setNote("Saved.");
+      setNote(t("profile.saved"));
     } catch (err) {
       setNote((err as Error).message);
     } finally {
@@ -102,54 +106,54 @@ export function MeProfileScreen({ profile, zones, nodes, onSave }: { profile: My
     </label>
   );
   return (
-    <form onSubmit={submit} aria-label="My profile" className="mt-6 space-y-5">
+    <form onSubmit={submit} aria-label={t("profile.formLabel")} className="mt-6 space-y-5">
       {p ? (
         <>
-          <h2 className="text-lg font-semibold">Profile</h2>
+          <h2 className="text-lg font-semibold">{t("profile.heading")}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            {field("Name people see", name, setName)}
-            {field("Work phone", phone, setPhone, "tel")}
-            {field("Legal name", legal, setLegal)}
-            {field("Emergency contact", ecName, setEcName)}
-            {field("Emergency phone", ecPhone, setEcPhone, "tel")}
+            {field(t("profile.name"), name, setName)}
+            {field(t("profile.workPhone"), phone, setPhone, "tel")}
+            {field(t("profile.legalName"), legal, setLegal)}
+            {field(t("profile.emergencyName"), ecName, setEcName)}
+            {field(t("profile.emergencyPhone"), ecPhone, setEcPhone, "tel")}
           </div>
-          <h2 className="text-lg font-semibold">My job</h2>
+          <h2 className="text-lg font-semibold">{t("profile.myJob")}</h2>
           <ul className="space-y-1 text-sm">
             {p.jobs
               .filter((j) => j.current)
               .map((j) => (
                 <li key={j.id.toString()}>
-                  {titleText(j) || "No title"} · {placeName(j, nodes)} · {PAY_LABEL[j.pay_type]} · since {j.start_date}
-                  {j.manager_name && ` · reports to ${j.manager_name}`}
+                  {titleText(j) || t("profile.noTitle")} · {placeName(j, nodes)} · {PAY_LABEL[j.pay_type]} · {t("profile.since", { date: j.start_date })}
+                  {j.manager_name && ` · ${t("profile.reportsTo", { name: j.manager_name })}`}
                 </li>
               ))}
           </ul>
-          <p className="text-xs text-slate-500">HR keeps your job details. Ask them if something is wrong.</p>
+          <p className="text-xs text-slate-500">{t("profile.hrKeeps")}</p>
         </>
       ) : (
-        <p className="text-sm text-slate-600 dark:text-slate-400">You are not in the team directory yet. HR adds you there.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t("profile.notInDirectory")}</p>
       )}
-      <h2 className="text-lg font-semibold">Settings</h2>
+      <h2 className="text-lg font-semibold">{t("profile.settings")}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-slate-600 dark:text-slate-400">Language</span>
+          <span className="text-slate-600 dark:text-slate-400">{t("lang.label")}</span>
           <select className={input} value={language} onChange={(e) => setLanguage(e.target.value as LanguageKey)}>
-            <option value={LanguageKey.English}>English</option>
-            <option value={LanguageKey.Vietnamese}>Tiếng Việt (coming in Release 3)</option>
+            <option value={LanguageKey.English}>{t("lang.en")}</option>
+            <option value={LanguageKey.Vietnamese}>{t("lang.vi")}</option>
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-slate-600 dark:text-slate-400">Theme</span>
+          <span className="text-slate-600 dark:text-slate-400">{t("profile.theme")}</span>
           <select className={input} value={theme} onChange={(e) => setTheme(e.target.value as ThemeKey)}>
-            <option value={ThemeKey.System}>Same as this device</option>
-            <option value={ThemeKey.Light}>Light</option>
-            <option value={ThemeKey.Dark}>Dark</option>
+            <option value={ThemeKey.System}>{t("profile.themeSystem")}</option>
+            <option value={ThemeKey.Light}>{t("theme.light")}</option>
+            <option value={ThemeKey.Dark}>{t("theme.dark")}</option>
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-slate-600 dark:text-slate-400">Show times in</span>
+          <span className="text-slate-600 dark:text-slate-400">{t("profile.timesIn")}</span>
           <select className={input} value={zone} onChange={(e) => setZone(e.target.value)}>
-            <option value="">Each place's own time zone</option>
+            <option value="">{t("profile.eachPlace")}</option>
             {zones.map((z) => (
               <option key={z} value={z}>
                 {z.replace(/_/g, " ")}
@@ -160,7 +164,7 @@ export function MeProfileScreen({ profile, zones, nodes, onSave }: { profile: My
       </div>
       <div className="flex items-center gap-3">
         <button type="submit" className={primary} disabled={busy}>
-          Save
+          {t("profile.save")}
         </button>
         {note && (
           <span role="status" className="text-sm">
