@@ -1018,6 +1018,44 @@ pub fn set_provider_id(
             Some(v.to_string())
         }
     };
+    // Nobody but the owner sets their own ID: it decides whose hours and pay
+    // stubs are theirs (#294).
+    let by_owner = crate::ops::is_owner(conn, ctx)?;
+    let own: Option<i64> = conn
+        .query_row(
+            "SELECT 1 FROM person WHERE id = ?1 AND principal = ?2",
+            params![person, ctx.actor],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if own.is_some() && !by_owner {
+        return Err(CoreError::Denied(
+            "you can't change your own provider employee ID; ask the owner".into(),
+        ));
+    }
+    if let Some(v) = &value {
+        let holder: Option<i64> = conn
+            .query_row(
+                "SELECT person_id FROM payroll_provider_id
+                 WHERE company_id = ?1 AND provider_id = ?2 AND person_id != ?3",
+                params![company, v, person],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(other) = holder {
+            return Err(CoreError::Invalid(format!(
+                "{} already has the employee ID {v}",
+                Names::load(conn)?.person(other)
+            )));
+        }
+    }
+    let before: Option<String> = conn
+        .query_row(
+            "SELECT provider_id FROM payroll_provider_id WHERE company_id = ?1 AND person_id = ?2",
+            params![company, person],
+            |r| r.get(0),
+        )
+        .optional()?;
     match &value {
         Some(v) => conn.execute(
             "INSERT INTO payroll_provider_id (company_id, person_id, provider_id, updated_by, updated_at_ns)
@@ -1039,6 +1077,21 @@ pub fn set_provider_id(
             .record(&format!("person:{person}"))
             .after(value.as_deref().unwrap_or("").as_bytes()),
     )?;
+    if !by_owner && before != value {
+        crate::email::notify_owner(
+            conn,
+            ctx,
+            "Payroll employee ID changed",
+            &format!(
+                "{} changed the payroll provider employee ID of {} from {} to {}. If you \
+                 didn't expect this, check it in Payroll before the next export.",
+                ctx.actor,
+                Names::load(conn)?.person(person),
+                before.as_deref().unwrap_or("none"),
+                value.as_deref().unwrap_or("none")
+            ),
+        )?;
+    }
     Ok(())
 }
 
@@ -2094,7 +2147,46 @@ mod tests {
             export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto),
             Err(CoreError::Invalid(m)) if m.contains("Mai")
         ));
+        // An ID another person holds is refused (#294).
+        assert!(matches!(
+            set_provider_id(&s.conn, &at(HR, TUE), s.company_a, mai, Some(" E17 ")),
+            Err(CoreError::Invalid(m)) if m.contains("E17")
+        ));
+        let mails = |conn: &Connection| -> i64 {
+            conn.query_row(
+                "SELECT COUNT(*) FROM email_outbox WHERE subject = 'Payroll employee ID changed'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        s.conn
+            .execute(
+                "INSERT INTO notify_setting (key, value) VALUES ('owner_email', 'owner@example.com')",
+                [],
+            )
+            .unwrap();
+        let before = mails(&s.conn);
         set_provider_id(&s.conn, &at(HR, TUE), s.company_a, mai, Some("E18")).unwrap();
+        assert_eq!(mails(&s.conn), before + 1, "the owner hears of HR's change");
+        set_provider_id(&s.conn, &at(OWNER, TUE), s.company_a, mai, Some("E18")).unwrap();
+        assert_eq!(
+            mails(&s.conn),
+            before + 1,
+            "no email for the owner's own change"
+        );
+        // HR can't change their own ID; the owner can.
+        s.conn
+            .execute(
+                "UPDATE person SET principal = ?1 WHERE id = ?2",
+                params![HR, mai],
+            )
+            .unwrap();
+        assert!(matches!(
+            set_provider_id(&s.conn, &at(HR, TUE), s.company_a, mai, Some("E99")),
+            Err(CoreError::Denied(_))
+        ));
+        set_provider_id(&s.conn, &at(OWNER, TUE), s.company_a, mai, Some("E18")).unwrap();
         let g = export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto).unwrap();
         assert!(g
             .content
