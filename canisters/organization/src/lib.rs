@@ -2089,6 +2089,43 @@ fn save_client(client: ClientView) -> ApiResult<u64> {
     })
 }
 
+/// Sets or changes a retainer client's monthly draft invoice (#301). Drafts
+/// are prepared on the day and never sent without a person.
+#[ic_cdk::update]
+fn set_client_retainer(client_id: u64, input: RetainerInput) -> ApiResult<()> {
+    let client = id(client_id)?;
+    let input = input.to_core()?;
+    guard::update("set_client_retainer", None, |c, ctx| {
+        bos_core::retainers::set(c, ctx, client, &input)
+    })
+}
+
+/// A client's retainer and its recent drafts, if it has one.
+#[ic_cdk::query]
+fn client_retainer(client_id: u64) -> ApiResult<Option<RetainerView>> {
+    let client = id(client_id)?;
+    guard::query("client_retainer", |c, ctx| {
+        bos_core::retainers::get(c, ctx, client).map(|r| r.map(Into::into))
+    })
+}
+
+/// Pauses or resumes a retainer; resuming starts at the next date.
+#[ic_cdk::update]
+fn set_client_retainer_state(client_id: u64, action: RetainerAction) -> ApiResult<()> {
+    let client = id(client_id)?;
+    guard::update("set_client_retainer_state", None, |c, ctx| {
+        bos_core::retainers::set_state(
+            c,
+            ctx,
+            client,
+            match action {
+                RetainerAction::Pause => bos_core::retainers::Action::Pause,
+                RetainerAction::Resume => bos_core::retainers::Action::Resume,
+            },
+        )
+    })
+}
+
 /// A company's invoices, newest first, a page at a time.
 #[ic_cdk::query]
 fn list_invoices(req: InvoiceListRequest) -> ApiResult<Vec<InvoiceView>> {
