@@ -3,9 +3,10 @@
 // hold no money. Compare shows this month for each location in a group side by
 // side, with a total. Oversee access on a group reads and reviews its locations
 // but never posts, pays or approves pay. The canister decides who sees what.
+import { Crumbs } from "../nav/Crumbs";
+import { Tabs } from "../nav/Tabs";
 import { useTabParam } from "../nav/tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
@@ -297,24 +298,21 @@ export function OversightPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <Link to="/" className="text-sm text-slate-600 underline dark:text-slate-400">
-            {t("home.title")}
-          </Link>
+          <Crumbs parent="home" />
           <h1>{tab === "compare" ? t("ov.title") : tab === "directives" ? t("dir.title") : t("rev.title")}</h1>
         </div>
-        <nav aria-label={t("ov.tabs")} className="flex flex-wrap gap-1 text-sm">
-          {(
+        <Tabs
+          tabs={(
             [
               ["compare", "ov.tabCompare"],
               ["directives", "ov.tabDirectives"],
               ["reviews", "ov.tabReviews"],
             ] as const
-          ).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={tab === k} className={`rounded-md px-3 py-2 ${tab === k ? "bg-teal-50 font-semibold dark:bg-teal-950" : ""}`} onClick={() => setTab(k)}>
-              {t(label)}
-            </button>
-          ))}
-        </nav>
+          ).map(([k, label]) => [k, t(label)] as const)}
+          value={tab}
+          onChange={setTab}
+          label={t("ov.tabs")}
+        />
       </div>
       {tab === "compare" ? <Compare /> : tab === "directives" ? <Directives /> : <Reviews isOwner={roles.includes(RoleKey.Owner)} onCorrection={() => setTab("directives")} />}
     </div>

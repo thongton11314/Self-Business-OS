@@ -2,6 +2,7 @@
 // bank and card accounts, file import with a saved column mapping per bank, and
 // the bank inbox where every line lands once. Accountants operate; controllers,
 // the owner and the CPA read. The canister decides who may do what.
+import { Tabs } from "../nav/Tabs";
 import { useTabParam } from "../nav/tabs";
 import { EmptyPage } from "../shell/EmptyPage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -280,20 +281,7 @@ export function BankScreen(p: {
   );
   return (
     <div className="mt-4">
-      <div role="tablist" className="flex gap-2 border-b border-slate-200 dark:border-slate-800">
-        {tabs.map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={tab === id}
-            type="button"
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === id ? "border-teal-600 font-medium" : "border-transparent text-slate-500"}`}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs tabs={tabs} value={tab} onChange={setTab} label={t("menu.bank")} />
       <div className="mt-4">
         {tab === "inbox" && <Inbox accounts={p.accounts} lines={p.lines} ledgerAccounts={p.ledgerAccounts} units={p.units} canOperate={p.canOperate} openLine={p.openLine} actions={p.matchActions} />}
         {tab === "reconcile" && p.reconcile}

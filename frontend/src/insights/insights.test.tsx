@@ -133,7 +133,7 @@ test("the screen loads the first place and switches tabs", async () => {
   } as unknown as Api;
   render(wrap(<InsightsScreen api={api} principal="p" />));
   expect(await screen.findByText("Revenue, last 12 months")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Run rate" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Run rate" }));
   expect(screen.getByText("Loans owed")).toBeInTheDocument();
   expect(insights).toHaveBeenCalledTimes(1);
 });

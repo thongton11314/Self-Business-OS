@@ -3,6 +3,7 @@
 // run-rate figures, revenue growth by location or business line, and return on
 // what was invested in each location and business line. Read-only; the
 // canister decides which places a person sees.
+import { Tabs } from "../nav/Tabs";
 import { useSluggedTabParam } from "../nav/tabs";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -295,19 +296,7 @@ export function InsightsScreen({ api, principal }: { api: Pick<Api, "report_scop
           ))}
         </select>
       </header>
-      <nav aria-label={t("insight.title")} className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800">
-        {TABS.map((x) => (
-          <button
-            key={x}
-            type="button"
-            aria-pressed={tab === x}
-            className={`px-3 py-2 text-sm ${tab === x ? "border-b-2 border-teal-600 font-semibold" : "text-slate-600 dark:text-slate-400"}`}
-            onClick={() => setTab(x)}
-          >
-            {t(TAB_LABEL[x])}
-          </button>
-        ))}
-      </nav>
+      <Tabs tabs={TABS.map((x) => [x, t(TAB_LABEL[x])] as const)} value={tab} onChange={setTab} label={t("insight.title")} />
       {tab === "Customers and loyalty" && key && <LoyaltyPanel api={api} principal={principal} scope={scopeFromKey(key)} />}
       {tab !== "Customers and loyalty" && q.error && (
         <p role="alert" className="text-sm text-red-700">

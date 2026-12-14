@@ -144,12 +144,12 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-14 | Move a lost sign-in to a new device: in Admin, Access the owner presses "New device" on a person's row (with an authenticator code) and gets a one-time link (24 hours) that is emailed to the person and can be texted or shown as a QR code. The person signs in on the new device and opens it; their roles, places and directory record move to the new sign-in (Admin still waits 24 hours), open tasks follow, and the old sign-in loses all access. Owners aren't moved this way. Migration 80 | #376, [0043](decisions/0043-staff-sign-in-stays-internet-identity.md) |
 | 2026-12-14 | Plain first-run screens and names (#366): Insights, Bank and Books keep their heading and link to Business setup before the first company, Payroll's heading is a page heading, Dashboards explain why widgets are empty, Search says what it finds, Sales opens on Point of sale until one is connected; the Admin access table and Access review show the directory's name and work email instead of the sign-in ID ("you" marks the viewer), with Operate and Oversee on one row; the scope switcher labels each entry Organization, Company, Location and so on | #366 |
 | 2026-12-14 | Ask everyday reads (#367): `my_tasks` (the Tasks inbox with where each item is acted on), `bills_and_invoices_due` (payables and receivables aging for a company), `bank_inbox` (lines waiting per account), `budget_vs_actual` and `cash_forecast`, each through the screen's own core read and access, lists capped at 20 with the count; [assistant-notes.md](design/assistant-notes.md#everyday-read-tools-367) | #367 |
+| 2026-12-14 | One tab and breadcrumb style (#371): a shared `Tabs` component (`role="tab"`, arrow keys, Home and End, the `?tab=` address) on Bank, Sales, Bills and invoices, Books, Insights, Plans and Oversight; every Admin sub-page shows "Admin ›" back to Admin, Oversight "Home ›" | #371 |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Experience fixes from the 2026-12-14 review: one tab and breadcrumb style (#371) | #371 | Follows 0037; no new mockups needed |
 | Menus, approving from Tasks, Ask side panel, owner profile and additions | #364 | Owner decision; P1 and P2 change approved boards, so mockups first |
 
 ## Blocked or open
