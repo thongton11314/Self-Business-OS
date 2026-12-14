@@ -11530,5 +11530,45 @@
   "menu.sub.audit": {
     "text": "Nhật ký kiểm tra",
     "source": "34742914"
+  },
+  "tasks.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "tasks.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "tasks.sendBackWhy": {
+    "text": "Vì sao bạn trả lại?",
+    "source": "0002845b"
+  },
+  "tasks.sendBackConfirm": {
+    "text": "Trả lại kèm ghi chú này",
+    "source": "bb050fee"
+  },
+  "tasks.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "tasks.approved": {
+    "text": "Đã duyệt: {title}",
+    "source": "fcd57b70"
+  },
+  "tasks.sentBack": {
+    "text": "Đã trả lại: {title}",
+    "source": "b9ea4250"
+  },
+  "tasks.undo": {
+    "text": "Hoàn tác",
+    "source": "71fd4acf"
+  },
+  "tasks.decideFailed": {
+    "text": "Không lưu được, nên mục này đã quay lại danh sách. {error}",
+    "source": "fcab1703"
+  },
+  "tasks.receipt": {
+    "text": "Biên lai",
+    "source": "1b9120e3"
   }
 }

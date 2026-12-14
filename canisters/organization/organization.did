@@ -3469,6 +3469,8 @@ type TaskView = record {
   due_date : opt text;
   "record" : opt text;
   since_ns : nat64;
+  // The receipt or bill file to show on the card (#387); claims and bills only.
+  file_id : opt nat64;
 };
 type ThemeKey = variant { Light; System; Dark };
 type TimeEntryView = record {
@@ -3889,6 +3891,9 @@ service : () -> {
   decide_invoice_credit : (CreditDecision) -> (Result_6);
   // The owner approves or declines a reopen request.
   decide_period_reopen : (nat64, bool) -> (Result_6);
+  // Approves, or sends back with a note, an approval from the Tasks inbox by
+  // its key, such as `claim:12` (#387). Same rules as each item's own screen.
+  decide_task : (text, bool, text) -> (Result_6);
   // Approves a time-off request (paid kinds go into payroll time off), or sends
   // it back with a reason (#396).
   decide_time_off_request : (nat64, bool, text) -> (Result_6);
