@@ -18,7 +18,10 @@ copy_dids() { # <git-ref> <dest>
   done
 }
 
-if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
+# Any run that isn't on main compares with main: the pull_request quick run and
+# the full run the `ready` label starts (workflow_dispatch on the PR's branch).
+# Staging deploys refuse a break too, so it must fail here first (#346).
+if [[ "${GITHUB_EVENT_NAME:-}" == pull_request || "${GITHUB_REF_NAME:-main}" != main ]]; then
   git fetch --quiet --depth=1 origin main
   copy_dids FETCH_HEAD "$OUT/candid/main"
   echo "Candid baseline: main"
