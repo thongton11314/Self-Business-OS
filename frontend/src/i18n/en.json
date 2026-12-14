@@ -2747,5 +2747,9 @@
   "empty.noNumbersYet": "No numbers yet: they fill in once a company and its locations are set up.",
   "empty.insights": "Insights show trends, growth and returns once a company has a few months of numbers.",
   "search.hint": "Find people, customers, vendors, clients, bills, invoices, claims and files by name, number or amount. You only see what your access allows.",
+  "share.phone": "Their phone number (optional)",
+  "share.text": "Send by text",
+  "share.share": "Share",
+  "invite.smsBody": "You're invited to join our team on Business OS. Open this link on your phone and sign in with Google, Apple, Microsoft or Face ID: {link}",
   "crumbs.label": "Breadcrumb"
 }
