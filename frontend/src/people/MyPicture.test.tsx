@@ -47,6 +47,6 @@ test("a picture can be removed, and a failed upload says why", async () => {
 
 test("the banner asks people with no directory record who they are", () => {
   wrap(<JoinBanner />);
-  expect(screen.getByRole("status")).toHaveTextContent("Your team can't see who you are yet.");
+  expect(screen.getByRole("note")).toHaveTextContent("Your team can't see who you are yet.");
   expect(screen.getByRole("link")).toHaveTextContent("Tell your team who you are");
 });

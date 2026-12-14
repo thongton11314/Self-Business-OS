@@ -145,7 +145,7 @@ function wide(): boolean {
 export function JoinBanner() {
   const { t } = useT();
   return (
-    <p role="status" className="mb-4 rounded-md border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-100">
+    <p role="note" className="mb-4 rounded-md border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-100">
       {t("profile.joinBanner")}{" "}
       <Link to="/me" className="font-medium underline">
         {t("profile.joinTitle")}
