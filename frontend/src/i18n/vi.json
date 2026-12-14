@@ -10278,5 +10278,149 @@
   "ask.sc.open": {
     "text": "Mở trong Giả định",
     "source": "e61d4606"
+  },
+  "ov.tabs": {
+    "text": "Giám sát",
+    "source": "84e3a2c4"
+  },
+  "ov.tabCompare": {
+    "text": "So sánh",
+    "source": "d57a0a54"
+  },
+  "ov.tabDirectives": {
+    "text": "Chỉ đạo",
+    "source": "610f862b"
+  },
+  "dir.title": {
+    "text": "Chỉ đạo",
+    "source": "610f862b"
+  },
+  "dir.openTitle": {
+    "text": "Chỉ đạo đang mở",
+    "source": "7080ec01"
+  },
+  "dir.none": {
+    "text": "Không có gì đang mở.",
+    "source": "b0a5d3d0"
+  },
+  "dir.rule": {
+    "text": "Một chỉ đạo sẽ vào mục Việc cần làm của người nhận và bản tóm tắt thứ Hai. Trễ 3 ngày, nó được chuyển lên quản lý của họ trong cây tổ chức; trễ 7 ngày, lên chủ sở hữu.",
+    "source": "09176c36"
+  },
+  "dir.closedCount": {
+    "text": "Đã đóng trong 90 ngày qua ({count})",
+    "source": "e9cac87f"
+  },
+  "dir.closed": {
+    "text": "Đã đóng",
+    "source": "3201cae5"
+  },
+  "dir.answered": {
+    "text": "Đã trả lời",
+    "source": "72fca5be"
+  },
+  "dir.answeredClose": {
+    "text": "Đã trả lời · đóng lại?",
+    "source": "39d40db9"
+  },
+  "dir.open": {
+    "text": "Đang mở",
+    "source": "538b10e9"
+  },
+  "dir.late": {
+    "text": "Trễ {days} ngày",
+    "source": "1a57a5d9"
+  },
+  "dir.sentTo": {
+    "text": " · gửi cho {name}",
+    "source": "1c82f724"
+  },
+  "dir.fromLine": {
+    "text": "Từ {name} · {place}",
+    "source": "e8ff4958"
+  },
+  "dir.correction": {
+    "text": "Yêu cầu sửa",
+    "source": "2a2e7a71"
+  },
+  "dir.record": {
+    "text": "Về {record}",
+    "source": "21aeadad"
+  },
+  "dir.answerLine": {
+    "text": "Trả lời: {text}",
+    "source": "da73ac9c"
+  },
+  "dir.due": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "dir.answerFor": {
+    "text": "Trả lời cho {text}",
+    "source": "433ad601"
+  },
+  "dir.answerHint": {
+    "text": "Bạn đã làm gì (không bắt buộc)",
+    "source": "5a051b40"
+  },
+  "dir.sendAnswer": {
+    "text": "Gửi trả lời",
+    "source": "e7071727"
+  },
+  "dir.markDone": {
+    "text": "Đánh dấu đã xong",
+    "source": "6bb395d0"
+  },
+  "dir.close": {
+    "text": "Đóng lại",
+    "source": "ece448ec"
+  },
+  "dir.newTitle": {
+    "text": "Chỉ đạo mới",
+    "source": "bcf27af0"
+  },
+  "dir.to": {
+    "text": "Gửi cho",
+    "source": "41f59644"
+  },
+  "dir.pick": {
+    "text": "Chọn một người",
+    "source": "2e091724"
+  },
+  "dir.kind": {
+    "text": "Loại",
+    "source": "3ff50c63"
+  },
+  "dir.kindDirective": {
+    "text": "Chỉ đạo: một việc cần làm",
+    "source": "e4ae6ada"
+  },
+  "dir.kindCorrection": {
+    "text": "Yêu cầu sửa: sửa một bản ghi",
+    "source": "5b22cc9f"
+  },
+  "dir.recordNeeded": {
+    "text": "Bản ghi cần sửa",
+    "source": "4dfb71b2"
+  },
+  "dir.recordOptional": {
+    "text": "Bản ghi liên quan (không bắt buộc)",
+    "source": "4e4a83c0"
+  },
+  "dir.what": {
+    "text": "Bạn cần gì",
+    "source": "e4e2d450"
+  },
+  "dir.dueLabel": {
+    "text": "Hạn",
+    "source": "4d37a6d5"
+  },
+  "dir.send": {
+    "text": "Gửi chỉ đạo",
+    "source": "66290682"
+  },
+  "dir.formNote": {
+    "text": "Bạn có thể gửi cho bất kỳ ai ở một địa điểm dưới quyền bạn. Yêu cầu sửa đề nghị người sở hữu bản ghi sửa nó bằng quyền họ đang có; bạn vẫn không thể thay đổi bản ghi đó.",
+    "source": "64d3d9e1"
   }
 }

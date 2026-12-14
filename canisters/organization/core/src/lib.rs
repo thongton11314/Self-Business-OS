@@ -34,6 +34,7 @@ pub mod customers;
 pub mod cycle_topup;
 pub mod dashboards;
 pub mod digest;
+pub mod directives;
 pub mod email;
 pub mod error;
 pub mod feed_accounts;

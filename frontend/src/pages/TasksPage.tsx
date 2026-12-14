@@ -72,6 +72,10 @@ export function TaskList({ api, tasks }: { api: Pick<Api, "finish_task">; tasks:
                   <Link to={k.to} className="font-medium underline-offset-2 hover:underline">
                     {task.title}
                   </Link>
+                ) : task.record?.startsWith("directive:") ? (
+                  <a href="/oversight?tab=directives" className="font-medium underline-offset-2 hover:underline">
+                    {task.title}
+                  </a>
                 ) : (
                   <p className="font-medium">{task.title}</p>
                 )}

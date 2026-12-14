@@ -23,6 +23,7 @@ pub mod customers_api;
 pub mod dashboards_api;
 pub mod db;
 pub mod digest_api;
+pub mod directives_api;
 pub mod files_api;
 pub mod groups_api;
 pub mod guard;
@@ -68,6 +69,7 @@ use bulk_invites_api::*;
 use claims_api::*;
 use dashboards_api::*;
 use digest_api::*;
+use directives_api::*;
 use files_api::*;
 use groups_api::*;
 use home_api::*;
@@ -4519,6 +4521,58 @@ fn compare_group(group_id: Option<u64>) -> ApiResult<ComparisonView> {
     let group = group_id.map(id).transpose()?;
     guard::query("compare_group", |c, ctx| {
         bos_core::groups::compare(c, ctx, group).map(Into::into)
+    })
+}
+
+// ---- directives and correction requests (#316) ----
+
+/// Directives the caller sent, received or had escalated to them.
+#[ic_cdk::query]
+fn directives() -> ApiResult<Vec<DirectiveView>> {
+    guard::query("directives", |c, ctx| {
+        Ok(bos_core::directives::list(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// People the caller may send a directive to, by place.
+#[ic_cdk::query]
+fn directive_recipients() -> ApiResult<Vec<DirectiveRecipientView>> {
+    guard::query("directive_recipients", |c, ctx| {
+        Ok(bos_core::directives::recipients(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Sends a directive or correction request to someone under the caller.
+#[ic_cdk::update]
+fn send_directive(req: NewDirectiveRequest) -> ApiResult<u64> {
+    let node = id(req.node_id)?;
+    let d = req.into_core(node);
+    guard::update("send_directive", Some(node), |c, ctx| {
+        bos_core::directives::send(c, ctx, &d).map(|i| i as u64)
+    })
+}
+
+/// The recipient answers or marks it done.
+#[ic_cdk::update]
+fn answer_directive(directive_id: u64, text: String) -> ApiResult<()> {
+    let did = id(directive_id)?;
+    guard::update("answer_directive", None, |c, ctx| {
+        bos_core::directives::answer(c, ctx, did, &text)
+    })
+}
+
+/// The sender (or the owner) closes it.
+#[ic_cdk::update]
+fn close_directive(directive_id: u64) -> ApiResult<()> {
+    let did = id(directive_id)?;
+    guard::update("close_directive", None, |c, ctx| {
+        bos_core::directives::close(c, ctx, did)
     })
 }
 

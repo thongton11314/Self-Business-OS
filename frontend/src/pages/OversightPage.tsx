@@ -14,6 +14,7 @@ import { input, primary } from "../books/style";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { managesOrganization } from "../setup/steps";
 import { useMe, useNodes } from "../shell/data";
+import { Directives } from "./Directives";
 
 /** "December" for 202712, in the reader's language. */
 export const monthName = (period: number) => new Date(Math.floor(period / 100), (period % 100) - 1, 15).toLocaleDateString(dateLocale(), { month: "long" });
@@ -283,7 +284,39 @@ export function GroupTree({ groups, nodes, manages, actions, picked }: { groups:
   );
 }
 
+type Tab = "compare" | "directives";
+
 export function OversightPage() {
+  const { t } = useT();
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "directives" ? "directives" : "compare"));
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <Link to="/" className="text-sm text-slate-600 underline dark:text-slate-400">
+            {t("home.title")}
+          </Link>
+          <h1>{tab === "compare" ? t("ov.title") : t("dir.title")}</h1>
+        </div>
+        <nav aria-label={t("ov.tabs")} className="flex flex-wrap gap-1 text-sm">
+          {(
+            [
+              ["compare", "ov.tabCompare"],
+              ["directives", "ov.tabDirectives"],
+            ] as const
+          ).map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={tab === k} className={`rounded-md px-3 py-2 ${tab === k ? "bg-teal-50 font-semibold dark:bg-teal-950" : ""}`} onClick={() => setTab(k)}>
+              {t(label)}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {tab === "compare" ? <Compare /> : <Directives />}
+    </div>
+  );
+}
+
+function Compare() {
   const { t } = useT();
   const { api, principal } = useAuth();
   const qc = useQueryClient();
@@ -327,14 +360,6 @@ export function OversightPage() {
   );
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <Link to="/" className="text-sm text-slate-600 underline dark:text-slate-400">
-            {t("home.title")}
-          </Link>
-          <h1>{t("ov.title")}</h1>
-        </div>
-      </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-slate-600 dark:text-slate-400">{t("ov.group")}</span>
         {comparable.map((g) => chip(g.id, g.name))}
