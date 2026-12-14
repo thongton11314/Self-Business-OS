@@ -474,3 +474,93 @@ impl From<inv::PublicInvoice> for PublicInvoiceView {
         }
     }
 }
+
+// ---------------------------------------------------------------- retainers (#301)
+
+use bos_core::retainers as rt;
+
+/// A retainer client's monthly amount, line and day of the month.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RetainerInput {
+    pub amount_cents: u64,
+    pub description: String,
+    /// 1 to 31; a 29th to 31st falls on the last day of shorter months.
+    pub day: u8,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RetainerState {
+    Active,
+    Paused,
+    Stopped,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RetainerAction {
+    Pause,
+    Resume,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RetainerDraftView {
+    /// YYYY-MM the invoice is for.
+    pub month: String,
+    pub invoice_id: u64,
+    pub total_cents: u64,
+    pub status: InvoiceStatus,
+    pub prepared_on: String,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RetainerView {
+    pub client_id: u64,
+    pub amount_cents: u64,
+    pub description: String,
+    pub day: u8,
+    pub next_on: Option<String>,
+    pub state: RetainerState,
+    /// Why it stopped, such as the client changing to hourly billing.
+    pub stopped_reason: Option<String>,
+    /// The last 12 months' drafts, newest first.
+    pub drafts: Vec<RetainerDraftView>,
+}
+
+impl RetainerInput {
+    pub fn to_core(&self) -> Result<rt::RetainerInput, ApiError> {
+        Ok(rt::RetainerInput {
+            amount_cents: i64::try_from(self.amount_cents)
+                .map_err(|_| ApiError::Invalid("the amount is too large".into()))?,
+            description: self.description.clone(),
+            day: self.day as u32,
+        })
+    }
+}
+
+impl From<rt::Retainer> for RetainerView {
+    fn from(r: rt::Retainer) -> Self {
+        Self {
+            client_id: r.client_id as u64,
+            amount_cents: r.amount_cents as u64,
+            description: r.description,
+            day: r.day as u8,
+            next_on: r.next_on,
+            state: match r.state {
+                rt::State::Active => RetainerState::Active,
+                rt::State::Paused => RetainerState::Paused,
+                rt::State::Stopped => RetainerState::Stopped,
+            },
+            stopped_reason: r.stopped_reason,
+            drafts: r
+                .prepared
+                .into_iter()
+                .map(|p| RetainerDraftView {
+                    month: p.month,
+                    invoice_id: p.invoice_id as u64,
+                    total_cents: p.total_cents as u64,
+                    status: p.status.into(),
+                    prepared_on: p.prepared_on,
+                })
+                .collect(),
+        }
+    }
+}

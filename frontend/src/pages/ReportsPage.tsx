@@ -150,7 +150,7 @@ export function ReportsPage() {
       )}
       {view === "SalesTax" && company !== undefined && <SalesTaxReport api={api!} entity={company} period={to} />}
       {view === "MonthEnd" && company !== undefined && <MonthEndVersions api={api!} entity={company} canShare={canShare} files={files} />}
-      {isStatement(view) && st.data && <Statement st={st.data} onDrill={(refs, label) => setDrill({ refs, label })} />}
+      {isStatement(view) && st.data && <Statement st={st.data} companyName={(id) => nodes.find((n) => n.id === id)?.name ?? `Company ${id}`} onDrill={(refs, label) => setDrill({ refs, label })} />}
       {view === "TrialBalance" && <TrialBalanceTab rows={tb.data ?? []} accounts={accounts.data ?? []} />}
       {drill && (
         <aside aria-label="Lines behind the number" className="rounded-md border border-slate-200 p-3 dark:border-slate-800">

@@ -1,7 +1,7 @@
 // Bank matching (#89; design doc "Bank review"): a line's suggested matches in
 // one click, a split across open bills or invoices, filing it to an account at a
 // location, excluding it, or undoing a match. Rules file new lines by themselves.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BankLineStatus,
   BankRuleDirection,
@@ -11,7 +11,9 @@ import {
   type BankLineDetailView,
   type BankMatchPart,
   type BankRuleView,
+  type BankRuleSuggestionView,
   type NodeView,
+  type TransferCandidateView,
 } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 import { signed } from "./BankPage";
@@ -28,6 +30,13 @@ export type MatchActions = {
   saveRule: (r: BankRuleView) => Promise<unknown>;
   /** A second person approves a rule so it also files imported file lines (#211). */
   approveRule?: (id: bigint) => Promise<unknown>;
+  /** Transfers between your accounts and companies (#296, mockup board 26). */
+  transferCandidates?: (lineId: bigint) => Promise<TransferCandidateView[]>;
+  matchTransfer?: (lineId: bigint, otherLineId: bigint) => Promise<unknown>;
+  fileInTransit?: (lineId: bigint) => Promise<unknown>;
+  /** Suggested rules (#303, mockup board 30). */
+  acceptSuggestion?: (s: BankRuleSuggestionView) => Promise<unknown>;
+  dismissSuggestion?: (s: BankRuleSuggestionView) => Promise<unknown>;
 };
 
 const key = (c: BankCandidateView) => JSON.stringify(c.target, (_, v) => (typeof v === "bigint" ? v.toString() : v));
@@ -49,6 +58,17 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
   const [unit, setUnit] = useState("");
   const [memo, setMemo] = useState("");
   const isNew = line.status === BankLineStatus.New;
+  const [transfers, setTransfers] = useState<TransferCandidateView[]>([]);
+  const findTransfers = isNew && p.canOperate ? p.actions.transferCandidates : undefined;
+  useEffect(() => {
+    let live = true;
+    findTransfers?.(line.id)
+      .then((t) => live && setTransfers(t))
+      .catch(() => live && setTransfers([]));
+    return () => {
+      live = false;
+    };
+  }, [findTransfers, line.id]);
 
   async function run(f: () => Promise<unknown>) {
     setError(undefined);
@@ -117,6 +137,39 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
               ))}
             </ul>
           </div>
+          {(p.actions.matchTransfer || p.actions.fileInTransit) && (
+            <div>
+              <h3 className="text-sm font-medium">Transfer between your accounts</h3>
+              {transfers.length === 0 && (
+                <p className="text-sm text-slate-500">
+                  No line on your other accounts has the opposite amount within 5 days. If the other account isn't in Business OS yet, file this as a transfer in transit.
+                </p>
+              )}
+              <ul className="mt-1 space-y-1">
+                {transfers.map((t) => (
+                  <li key={t.line.id.toString()} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span>
+                      {t.line.description}{" "}
+                      <span className="text-slate-500">
+                        · {t.bank_account_name} · {t.company_name} · {t.line.posted_on} · {signed(t.line.amount_cents)}
+                        {t.in_transit && " · filed in transit, matching clears it"}
+                      </span>
+                    </span>
+                    {p.actions.matchTransfer && (
+                      <button type="button" className={primary} onClick={() => run(() => p.actions.matchTransfer!(line.id, t.line.id))}>
+                        Match as transfer
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {p.actions.fileInTransit && (
+                <button type="button" className={`${button} mt-1`} onClick={() => run(() => p.actions.fileInTransit!(line.id))}>
+                  File as transfer in transit
+                </button>
+              )}
+            </div>
+          )}
           {p.detail.open.length > 0 && (
             <details>
               <summary className="cursor-pointer text-sm font-medium">Split across {line.amount_cents < 0n ? "bills" : "invoices or credits"}</summary>
@@ -193,7 +246,16 @@ const DIRECTION_LABEL: Record<BankRuleDirection, string> = {
   [BankRuleDirection.Any]: "Either way",
 };
 
-export function Rules(p: { company: bigint; rules: BankRuleView[]; accounts: BankAccountView[]; categories: AccountView[]; units: NodeView[]; canOperate: boolean; actions: MatchActions }) {
+export function Rules(p: {
+  company: bigint;
+  rules: BankRuleView[];
+  suggestions?: BankRuleSuggestionView[];
+  accounts: BankAccountView[];
+  categories: AccountView[];
+  units: NodeView[];
+  canOperate: boolean;
+  actions: MatchActions;
+}) {
   const [contains, setContains] = useState("");
   const [direction, setDirection] = useState<BankRuleDirection>(BankRuleDirection.Out);
   const [account, setAccount] = useState("");
@@ -220,6 +282,18 @@ export function Rules(p: { company: bigint; rules: BankRuleView[]; accounts: Ban
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
+      )}
+      {p.canOperate && p.suggestions && p.actions.acceptSuggestion && p.actions.dismissSuggestion && (
+        <SuggestedRules
+          suggestions={p.suggestions}
+          accountName={(id) => {
+            const a = name(id);
+            return a ? `${a.code} ${a.name}` : "an account";
+          }}
+          unitName={unitName}
+          accept={p.actions.acceptSuggestion}
+          dismiss={p.actions.dismissSuggestion}
+        />
       )}
       <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
         {p.rules.map((r) => {
@@ -314,6 +388,58 @@ export function Rules(p: { company: bigint; rules: BankRuleView[]; accounts: Ban
           </button>
         </form>
       )}
+    </section>
+  );
+}
+
+/** Rules offered because lines were filed the same way 3 times in 90 days (#303). */
+export function SuggestedRules(p: {
+  suggestions: BankRuleSuggestionView[];
+  accountName: (id: bigint) => string;
+  unitName: (id?: bigint) => string;
+  accept: (s: BankRuleSuggestionView) => Promise<unknown>;
+  dismiss: (s: BankRuleSuggestionView) => Promise<unknown>;
+}) {
+  const [error, setError] = useState<string>();
+  async function run(f: () => Promise<unknown>) {
+    setError(undefined);
+    try {
+      await f();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  return (
+    <section aria-label="Suggested rules" className="mt-3 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
+      <h3 className="font-medium">Suggested rules</h3>
+      <p className="text-slate-500">You filed these the same way at least 3 times in 90 days.</p>
+      {error && (
+        <p role="alert" className="mt-1 text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      <ul className="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
+        {p.suggestions.map((s) => (
+          <li key={`${s.contains}|${s.direction}|${s.account_id}|${s.unit_id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              Description contains "{s.contains}", {DIRECTION_LABEL[s.direction]} → {p.accountName(s.account_id)} at {p.unitName(s.unit_id)}
+              <span className="ml-2 text-slate-500">
+                {s.lines} lines, last {s.last_on}
+              </span>
+            </span>
+            <span className="space-x-1">
+              <button type="button" className={primary} onClick={() => run(() => p.accept(s))}>
+                Create rule
+              </button>
+              <button type="button" className={button} onClick={() => run(() => p.dismiss(s))}>
+                Don't suggest again
+              </button>
+            </span>
+          </li>
+        ))}
+        {p.suggestions.length === 0 && <li className="py-2 text-slate-500">No suggestions right now.</li>}
+      </ul>
+      <p className="mt-1 text-xs text-slate-500">A new rule waits for approval like any rule you write yourself. At most 10 suggestions show at once.</p>
     </section>
   );
 }
