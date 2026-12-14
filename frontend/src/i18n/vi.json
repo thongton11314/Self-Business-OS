@@ -3502,5 +3502,133 @@
   "hire.managerReady": {
     "text": "Quản lý của bạn đang chuẩn bị",
     "source": "bcbea8d8"
+  },
+  "priv.perHour": {
+    "text": "{amount} mỗi giờ",
+    "source": "a1c0f984"
+  },
+  "priv.perYear": {
+    "text": "{amount} mỗi năm",
+    "source": "6c40ef6b"
+  },
+  "priv.title": {
+    "text": "Thông tin riêng tư",
+    "source": "ea526332"
+  },
+  "priv.mine": {
+    "text": "Lương, ngày sinh và địa chỉ nhà của bạn. Chỉ bộ phận nhân sự và bạn đọc được; bộ phận nhân sự cập nhật các thông tin này.",
+    "source": "989d6d8f"
+  },
+  "priv.others": {
+    "text": "Lương, ngày sinh và địa chỉ nhà. Được mã hóa để chỉ bộ phận nhân sự và chính người đó đọc được; mỗi lần xem đều được ghi lại.",
+    "source": "21974831"
+  },
+  "priv.show": {
+    "text": "Hiện thông tin riêng tư",
+    "source": "462e42ad"
+  },
+  "priv.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "priv.loadFailed": {
+    "text": "Không tải được thông tin này: {error}",
+    "source": "f3f55daa"
+  },
+  "priv.nothing": {
+    "text": "Chưa có thông tin nào.",
+    "source": "08a4a136"
+  },
+  "priv.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "priv.sealed": {
+    "text": "Đã ghi nhận và mã hóa. Chỉ bộ phận nhân sự và chính người đó đọc được.",
+    "source": "f8ffb000"
+  },
+  "priv.opening": {
+    "text": "Đang mở…",
+    "source": "ae90c343"
+  },
+  "priv.openFailed": {
+    "text": "Không mở được: {error}",
+    "source": "1204296d"
+  },
+  "priv.pay": {
+    "text": "Lương",
+    "source": "c35b0729"
+  },
+  "priv.dob": {
+    "text": "Ngày sinh",
+    "source": "96156047"
+  },
+  "priv.home": {
+    "text": "Địa chỉ nhà",
+    "source": "6e73e322"
+  },
+  "priv.change": {
+    "text": "Thay đổi",
+    "source": "a1de2fdd"
+  },
+  "priv.add": {
+    "text": "Thêm",
+    "source": "9dc3aa14"
+  },
+  "priv.formAt": {
+    "text": "Thông tin riêng tư tại {company}",
+    "source": "635d84f0"
+  },
+  "priv.payAmount": {
+    "text": "Mức lương",
+    "source": "deb4f25f"
+  },
+  "priv.payPer": {
+    "text": "Lương tính theo",
+    "source": "144cbd7a"
+  },
+  "priv.optHour": {
+    "text": "mỗi giờ",
+    "source": "baaa0f22"
+  },
+  "priv.optYear": {
+    "text": "mỗi năm",
+    "source": "6b3c7b6d"
+  },
+  "priv.save": {
+    "text": "Lưu dạng mã hóa",
+    "source": "b5d7a298"
+  },
+  "priv.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "priv.rotated.one": {
+    "text": "Đang dùng khóa mới; đã mã hóa lại {count} hồ sơ.",
+    "source": "1bdaab13"
+  },
+  "priv.rotated.other": {
+    "text": "Đang dùng khóa mới; đã mã hóa lại {count} hồ sơ.",
+    "source": "8626843c"
+  },
+  "priv.keyFor": {
+    "text": "Khóa nhân sự của {company}",
+    "source": "8161cb20"
+  },
+  "priv.keyVersion": {
+    "text": "{company}: khóa thông tin riêng tư, phiên bản {version}",
+    "source": "f2f6d2ee"
+  },
+  "priv.newKey": {
+    "text": "Tạo khóa mới",
+    "source": "5ed0ed45"
+  },
+  "priv.newKeyHelp": {
+    "text": "Dùng khi có người có quyền nhân sự nghỉ việc. Hồ sơ được mã hóa lại ngay trong trình duyệt của bạn.",
+    "source": "662a9c40"
+  },
+  "priv.reencrypting": {
+    "text": "Đang mã hóa lại…",
+    "source": "7c478d4e"
   }
 }
