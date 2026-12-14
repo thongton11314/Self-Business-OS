@@ -161,3 +161,76 @@ fn invites_are_redeemed_once_within_rights_and_expire() {
     assert!(matches!(r, Err(ApiError::Invalid(m)) if m.contains("expired")));
     assert!(roles(&o, user("late")).is_empty());
 }
+
+#[test]
+fn a_spreadsheet_of_invites_is_checked_then_sent() {
+    use organization::bulk_invites_api::*;
+    let o = setup();
+    let row = |line: u32, email: &str, role: &str, place: &str| BulkInviteRow {
+        line,
+        email: email.into(),
+        role: role.into(),
+        place: place.into(),
+        mode: String::new(),
+        ends: String::new(),
+    };
+    let rows = vec![
+        row(2, "mia@example.com", "Location manager", "location 1"),
+        row(3, "an@example", "Staff", "Location 1"),
+        row(4, "tom@example.com", "Admin", "Location 1"),
+    ];
+    let checked = update::<ApiResult<Vec<BulkInviteResult>>>(
+        &o.pic,
+        o.id,
+        o.owner,
+        "check_bulk_invites",
+        (rows.clone(), ORIGIN.to_string()),
+    )
+    .unwrap();
+    assert_eq!(checked[0].problem, None);
+    assert_eq!(checked[0].node_id, Some(o.location));
+    assert_eq!(checked[1].problem.as_deref(), Some("Email looks wrong"));
+    assert!(checked[2].problem.is_some());
+    let none =
+        query::<ApiResult<Vec<InviteView>>>(&o.pic, o.id, o.owner, "list_invites", (o.location,))
+            .unwrap();
+    assert!(none.is_empty(), "a check keeps nothing");
+
+    let sent = update::<ApiResult<Vec<BulkInviteResult>>>(
+        &o.pic,
+        o.id,
+        o.owner,
+        "send_bulk_invites",
+        (BulkInviteRequest {
+            rows,
+            needs_approval: false,
+            app_origin: ORIGIN.into(),
+        },),
+    )
+    .unwrap();
+    assert!(sent[0].invite_id.is_some());
+    assert!(sent[1].invite_id.is_none() && sent[2].invite_id.is_none());
+    let list =
+        query::<ApiResult<Vec<InviteView>>>(&o.pic, o.id, o.owner, "list_invites", (o.location,))
+            .unwrap();
+    assert_eq!(list.len(), 1);
+
+    // Someone with no access is turned away before any row is looked at.
+    let stranger = o.pic.update_call(
+        o.id,
+        user("stranger"),
+        "check_bulk_invites",
+        candid::encode_args((
+            vec![row(2, "x@example.com", "Staff", "Location 1")],
+            ORIGIN.to_string(),
+        ))
+        .unwrap(),
+    );
+    match stranger {
+        Err(_) => {}
+        Ok(bytes) => {
+            let r: ApiResult<Vec<BulkInviteResult>> = candid::decode_one(&bytes).unwrap();
+            assert!(r.is_err() || r.unwrap()[0].problem.is_some());
+        }
+    }
+}

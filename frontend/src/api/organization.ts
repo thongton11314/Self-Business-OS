@@ -116,6 +116,8 @@ export type Api = Pick<
   | "start_ownership_handover"
   | "accept_ownership_handover"
   | "cancel_ownership_handover"
+  | "check_bulk_invites"
+  | "send_bulk_invites"
   | "list_invites"
   | "redeem_invite"
   | "list_people"
