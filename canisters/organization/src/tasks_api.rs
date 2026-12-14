@@ -23,6 +23,10 @@ pub fn arm() {
                 bos_core::bank::apply_due_ledger_changes(tx, crate::now_ns())
             })
         });
+        // Repeating bills due today (#299).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::bill_repeats::run_due(tx, crate::now_ns()))
+        });
         // Deposit bags not in the bank 2 days after close (#92).
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::cash::remind_bags(tx, crate::now_ns()))

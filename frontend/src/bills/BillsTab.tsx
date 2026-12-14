@@ -21,6 +21,7 @@ import {
 import { money, parseMoney, today } from "../books/money";
 import { button, input, primary, table, th } from "../books/style";
 import { Comments } from "../search/Comments";
+import { RepeatingBills } from "./RepeatingBills";
 
 export type BillRights = { enter: boolean; approve: boolean; pay: boolean };
 
@@ -56,6 +57,11 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
     enabled: rights.enter || rights.pay,
     queryFn: async () => ok(await api.list_accounts(entity)),
   });
+  const repeats = useQuery({
+    queryKey: ["list_bill_repeats", String(entity)],
+    enabled: rights.enter,
+    queryFn: async () => ok(await api.list_bill_repeats(entity)),
+  });
   const aging = useQuery({
     queryKey: ["bill_aging", String(entity)],
     enabled: rights.enter || rights.pay,
@@ -63,7 +69,7 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
   });
   const refresh = () =>
     qc.invalidateQueries({
-      predicate: (q) => ["list_vendors", "list_bills", "bill_aging"].includes(q.queryKey[0] as string),
+      predicate: (q) => ["list_vendors", "list_bills", "bill_aging", "list_bill_repeats"].includes(q.queryKey[0] as string),
     });
   const m = useMutation({
     mutationFn: (f: () => Promise<unknown>) => f(),
@@ -143,6 +149,21 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
           onVoid={(id) => run(async () => ok(await api.void_bill(id)))}
           onPay={(id, date, cents, account) => run(async () => ok(await api.record_bill_payment(id, date, cents, account)))}
           comments={(id) => <Comments api={api} record={`bill:${id}`} />}
+        />
+      )}
+      {rights.enter && (
+        <RepeatingBills
+          company={entity}
+          repeats={repeats.data ?? []}
+          vendors={vendors.data ?? []}
+          accounts={accounts.data ?? []}
+          units={units}
+          canEdit={rights.enter}
+          onSave={async (r) => {
+            ok(await api.save_bill_repeat(r));
+            await refresh();
+          }}
+          onAction={(id, a) => run(async () => ok(await api.set_bill_repeat_state(id, a)))}
         />
       )}
       {(aging.data?.length ?? 0) > 0 && <Aging rows={aging.data!} />}

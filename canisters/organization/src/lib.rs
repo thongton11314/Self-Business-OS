@@ -1126,6 +1126,35 @@ fn list_bills(legal_entity_id: u64, waiting_for_me: bool) -> ApiResult<Vec<BillV
     })
 }
 
+/// Sets up a repeating bill (#299): entered on each date and sent for
+/// approval, never posted on its own.
+#[ic_cdk::update]
+fn save_bill_repeat(input: NewBillRepeat) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("save_bill_repeat", Some(input.legal_entity_id), |c, ctx| {
+        bos_core::bill_repeats::create(c, ctx, &input).map(|i| i as u64)
+    })
+}
+
+/// A company's repeating bills.
+#[ic_cdk::query]
+fn list_bill_repeats(legal_entity_id: u64) -> ApiResult<Vec<BillRepeatView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("list_bill_repeats", |c, ctx| {
+        bos_core::bill_repeats::list(c, ctx, entity)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Pauses, resumes (from the next date, no backfill) or stops a repeating bill.
+#[ic_cdk::update]
+fn set_bill_repeat_state(repeat_id: u64, action: RepeatAction) -> ApiResult<()> {
+    let repeat = id(repeat_id)?;
+    guard::update("set_bill_repeat_state", None, |c, ctx| {
+        bos_core::bill_repeats::set_state(c, ctx, repeat, action.into())
+    })
+}
+
 /// The caller's Home: cash, what needs them, alerts, location health and what
 /// is coming up, shaped by their own grants. An update call so the amounts are
 /// consensus-backed (review S3).
