@@ -62,8 +62,11 @@ export function fitsPlace(role: RoleKey, kind: NodeKindKey | undefined): boolean
   return true;
 }
 
-/** Roles this person can give at `node` that also fit that kind of place. */
+/**
+ * Roles this person can give at `node` that also fit that kind of place. Never
+ * Owner: a new owner comes in only by the ownership handover (decision 0042).
+ */
 export function grantableAt(grants: readonly GrantView[], nodes: readonly NodeView[], node: bigint): RoleKey[] {
   const kind = nodes.find((n) => n.id === node)?.kind;
-  return assignableAt(grants, nodes, node).filter((r) => fitsPlace(r, kind));
+  return assignableAt(grants, nodes, node).filter((r) => r !== RoleKey.Owner && fitsPlace(r, kind));
 }

@@ -36,7 +36,7 @@ fn backend_canisters_burn_nothing_while_idle() {
         .collect();
 
     // Put the organization canister in the state staging is in: an owner, and an
-    // alert email queued with email not connected.
+    // email queued with email not connected.
     let (_, org) = ids.iter().find(|(n, _)| *n == "organization").unwrap();
     let owner = user("owner");
     update::<ApiResult<u64>>(
@@ -51,12 +51,12 @@ fn backend_canisters_burn_nothing_while_idle() {
         },),
     )
     .expect("bootstrap");
-    update::<ApiResult<()>>(
+    update::<ApiResult<u64>>(
         &pic,
         *org,
         owner,
-        "set_owner_alert_address",
-        ("owner@example.com",),
+        "send_email_confirmation",
+        ("owner@example.com", TEST_APP_ORIGIN),
     )
     .unwrap();
 

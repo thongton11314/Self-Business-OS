@@ -591,7 +591,7 @@ pub fn any(conn: &Connection) -> CoreResult<bool> {
         .is_some())
 }
 
-fn failures(conn: &Connection, principal: &str, now_ns: u64) -> CoreResult<i64> {
+pub(crate) fn failures(conn: &Connection, principal: &str, now_ns: u64) -> CoreResult<i64> {
     let row: Option<(i64, i64)> = conn
         .query_row(
             "SELECT window_start_ns, failures FROM invite_attempt WHERE principal = ?1",
@@ -932,6 +932,37 @@ mod tests {
         assert_eq!(list[0].status, Status::Redeemed);
         assert_eq!(list[0].redeemed_by.as_deref(), Some(NEWBIE));
         assert_eq!(list[0].email_state, Some(EmailState::Queued));
+    }
+
+    /// Decision 0042: nobody is invited straight in as Owner, and an Owner
+    /// invite made before the rule can't be redeemed.
+    #[test]
+    fn nobody_is_invited_as_owner() {
+        let s = sample();
+        let e = create(
+            &s.conn,
+            &ctx(OWNER),
+            &input(&s, Role::Owner, s.root),
+            [5; CODE_BYTES],
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&e, CoreError::Invalid(m) if m.contains("handing over")),
+            "{e:?}"
+        );
+        let issued = create(
+            &s.conn,
+            &ctx(OWNER),
+            &input(&s, Role::Admin, s.root),
+            [6; CODE_BYTES],
+        )
+        .unwrap();
+        s.conn
+            .execute("UPDATE staff_invite SET role = 'owner'", [])
+            .unwrap();
+        let code = issued.code.unwrap();
+        assert!(redeem(&s.conn, &at(NEWBIE, NOW + 5), &code).is_err());
+        assert!(!has_role(&s, NEWBIE, Role::Owner, s.root, NOW + 5));
     }
 
     /// Acceptance criterion: a manager at Location A can't invite an Admin.

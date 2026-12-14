@@ -895,6 +895,13 @@ pub fn validate_grant(conn: &Connection, input: &GrantInput, now_ns: u64) -> Cor
     if input.principal.is_empty() || input.principal == ANONYMOUS {
         return Err(CoreError::Invalid("a signed-in person is required".into()));
     }
+    // A new owner comes in only by the ownership handover, with confirmed emails,
+    // authenticator codes on both sides and a 72-hour wait (decision 0042).
+    if input.role == Role::Owner {
+        return Err(CoreError::Invalid(
+            "a new owner is added only by handing over ownership (Admin, Owner)".into(),
+        ));
+    }
     if !input.role.allows_mode(input.mode) {
         return Err(CoreError::Invalid(format!(
             "the {} role cannot be given in {} mode",
@@ -1435,27 +1442,23 @@ mod tests {
     }
 
     #[test]
-    fn a_temporary_owner_cannot_remove_the_permanent_ones() {
+    fn nobody_is_granted_owner_directly() {
+        // Decision 0042: a new owner comes in only by the ownership handover.
         let s = sample();
-        let temp = "owner-temp";
-        grant(
+        let r = grant(
             &s.conn,
             &ctx(OWNER),
             &GrantInput {
-                principal: temp.into(),
+                principal: "owner-temp".into(),
                 ..grant_input(Role::Owner, s.root, None, Some(LATER))
             },
-        )
-        .unwrap();
-        let grants = active_grants(&s.conn, OWNER, NOW).unwrap();
-        let operate = grants.iter().find(|g| g.mode == Mode::Operate).unwrap();
-        // Owner grants wait 24 hours; check once the temporary one has started.
-        let later = Ctx {
-            actor: temp.into(),
-            now_ns: NOW + HIGH_RISK_DELAY_NS + 1,
-        };
-        let r = revoke(&s.conn, &later, operate.id);
+        );
         assert!(matches!(r, Err(CoreError::Invalid(_))), "{r:?}");
+        assert!(
+            active_grants(&s.conn, "owner-temp", NOW + HIGH_RISK_DELAY_NS + 1)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]

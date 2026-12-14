@@ -10,15 +10,21 @@ export function roleLabel(r: RoleKey): string {
 
 const ORDER: RoleKey[] = [RoleKey.Staff, RoleKey.LocationManager, RoleKey.Accountant, RoleKey.HrManager, RoleKey.FinanceController, RoleKey.Cpa, RoleKey.Admin, RoleKey.Owner];
 
-/** Roles someone holding `held` may hand out: Owner any, Admin all but Owner and Admin, Location manager Staff. */
+/**
+ * Roles someone holding `held` may invite people as: Owner any but Owner, Admin
+ * all but Owner and Admin, Location manager Staff. Nobody is invited as Owner; a
+ * new owner comes in only by the ownership handover (decision 0042).
+ */
 export function assignableRoles(held: readonly RoleKey[]): RoleKey[] {
-  return ORDER.filter((r) =>
-    held.some((h) => {
-      if (h === RoleKey.Owner) return true;
-      if (h === RoleKey.Admin) return r !== RoleKey.Owner && r !== RoleKey.Admin;
-      if (h === RoleKey.LocationManager) return r === RoleKey.Staff;
-      return false;
-    }),
+  return ORDER.filter(
+    (r) =>
+      r !== RoleKey.Owner &&
+      held.some((h) => {
+        if (h === RoleKey.Owner) return true;
+        if (h === RoleKey.Admin) return r !== RoleKey.Admin;
+        if (h === RoleKey.LocationManager) return r === RoleKey.Staff;
+        return false;
+      }),
   );
 }
 

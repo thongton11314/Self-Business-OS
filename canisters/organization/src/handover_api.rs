@@ -100,6 +100,8 @@ pub struct HandoverCandidate {
     pub principal: Principal,
     pub name: String,
     pub email: Option<String>,
+    /// Whether they have confirmed their work email; a handover needs it.
+    pub email_confirmed: bool,
 }
 
 impl From<h::Candidate> for HandoverCandidate {
@@ -108,6 +110,31 @@ impl From<h::Candidate> for HandoverCandidate {
             principal: principal(&c.principal),
             name: c.name,
             email: c.email,
+            email_confirmed: c.email_confirmed,
+        }
+    }
+}
+
+/// The caller's confirmed email and any link waiting to be opened (#369).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct MyEmailView {
+    /// The address they confirmed, if any.
+    pub confirmed: Option<String>,
+    /// Where an unused link was sent.
+    pub pending: Option<String>,
+    /// When that link stops working.
+    pub link_expires_at_ns: Option<u64>,
+    /// Their work email from the directory, suggested on Me.
+    pub work_email: Option<String>,
+}
+
+impl From<bos_core::email_confirm::EmailStatus> for MyEmailView {
+    fn from(s: bos_core::email_confirm::EmailStatus) -> Self {
+        Self {
+            confirmed: s.confirmed,
+            pending: s.pending,
+            link_expires_at_ns: s.link_expires_at_ns,
+            work_email: s.work_email,
         }
     }
 }

@@ -36,6 +36,7 @@ pub mod dashboards;
 pub mod digest;
 pub mod directives;
 pub mod email;
+pub mod email_confirm;
 pub mod error;
 pub mod feed_accounts;
 pub mod feeds;

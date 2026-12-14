@@ -514,10 +514,17 @@ pub fn email_summary(conn: &Connection, ctx: &Ctx) -> CoreResult<EmailSummary> {
 }
 
 /// Sets where owner alerts go. The owner only: an admin can't redirect the alerts
-/// that watch admins. Both the old and the new address are told.
+/// that watch admins. The address must be the owner's own confirmed email
+/// (decision 0042), so alerts never go to a mailbox nobody proved. Both the old
+/// and the new address are told.
 pub fn set_owner_alert_address(conn: &Connection, ctx: &Ctx, addr: &str) -> CoreResult<()> {
     let root = root(conn)?;
     authorize(conn, ctx, cap::OWNER_ALERTS, root)?;
+    if !crate::email_confirm::is_confirmed(conn, &ctx.actor, addr)? {
+        return Err(CoreError::Invalid(
+            "owner alerts go only to your own confirmed email; confirm it in Me first".into(),
+        ));
+    }
     let before = email::set_owner_address(conn, addr)?;
     let addr = email::valid_address(addr)?;
     audit::record(
@@ -752,7 +759,15 @@ mod tests {
             set_owner_alert_address(&s.conn, &ctx(ADMIN), "admin@example.com"),
             Err(CoreError::Denied(_))
         ));
+        // Only a confirmed address of the owner's own.
+        assert!(matches!(
+            set_owner_alert_address(&s.conn, &ctx(OWNER), "owner@example.com"),
+            Err(CoreError::Invalid(_))
+        ));
+        crate::email_confirm::confirm_for_test(&s.conn, OWNER, "owner@example.com");
         set_owner_alert_address(&s.conn, &ctx(OWNER), "owner@example.com").unwrap();
+        assert!(set_owner_alert_address(&s.conn, &ctx(OWNER), "new@example.com").is_err());
+        crate::email_confirm::confirm_for_test(&s.conn, OWNER, "new@example.com");
         set_owner_alert_address(&s.conn, &ctx(OWNER), "new@example.com").unwrap();
         // Set once (1 email), changed (new and old address told: 2 more).
         assert_eq!(email::counts(&s.conn).unwrap().0, 3);

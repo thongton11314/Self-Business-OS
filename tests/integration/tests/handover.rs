@@ -1,5 +1,6 @@
-//! Handing over ownership through the canister (#326): both steps need a code,
-//! and the hourly timer moves the Owner role once the 72-hour wait ends.
+//! Handing over ownership through the canister (#326): both steps need a code
+//! and both people a confirmed email (#369), and the hourly timer moves the
+//! Owner role once the 72-hour wait ends. Nobody is granted Owner directly.
 #![cfg(not(target_arch = "wasm32"))]
 
 use integration_tests::{call_query as query, call_update as update, *};
@@ -68,13 +69,54 @@ fn ownership_moves_after_the_wait_with_codes_on_both_sides() {
         (s1.to_vec(), code(&pic, &s1)),
     )
     .unwrap();
+    // Both people need a confirmed email (decision 0042).
+    match update::<ApiResult<HandoverView>>(
+        &pic,
+        id,
+        owner,
+        "start_ownership_handover",
+        (minh, HandoverKeepAs::Admin),
+    ) {
+        Err(ApiError::Invalid(m)) => assert!(m.starts_with("confirmed email required"), "{m}"),
+        other => panic!("{other:?}"),
+    }
+    connect_test_email(&pic, id, owner);
+    confirm_email_by_link(&pic, id, owner, "owner@example.com");
     let cands =
         query::<ApiResult<Vec<HandoverCandidate>>>(&pic, id, owner, "handover_candidates", ())
             .unwrap();
     assert_eq!(
-        cands.iter().map(|c| c.principal).collect::<Vec<_>>(),
-        vec![minh]
+        cands
+            .iter()
+            .map(|c| (c.principal, c.email_confirmed))
+            .collect::<Vec<_>>(),
+        vec![(minh, false)]
     );
+    // Someone else can't open minh's link: the code is checked against the
+    // person signed in.
+    confirm_email_by_link(&pic, id, minh, "minh@example.com");
+    let mine = query::<ApiResult<MyEmailView>>(&pic, id, minh, "my_email_status", ()).unwrap();
+    assert_eq!(mine.confirmed.as_deref(), Some("minh@example.com"));
+    // Nobody is granted Owner directly.
+    assert!(matches!(
+        update::<ApiResult<u64>>(
+            &pic,
+            id,
+            owner,
+            "grant_access",
+            (GrantRequest {
+                principal: minh,
+                role: RoleKey::Owner,
+                node_id: root,
+                mode: AccessMode::Operate,
+                valid_from_ns: None,
+                valid_to_ns: None,
+                custom_role_id: None,
+            },),
+        ),
+        Err(ApiError::Invalid(_))
+    ));
+
     let h = update::<ApiResult<HandoverView>>(
         &pic,
         id,

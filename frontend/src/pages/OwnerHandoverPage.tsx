@@ -5,11 +5,13 @@
 // "code-required:" and the shell asks for one, then the person presses again.
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { HandoverKeepAs, HandoverStatus, RoleKey, type HandoverCandidate, type HandoverView } from "../bindings/organization/organization";
 import { dateLocale, useT, type MessageKey } from "../i18n";
+import { EMAIL_KEY } from "../security/EmailConfirm";
 import { useMe } from "../shell/data";
 
 const when = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleString(dateLocale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -46,9 +48,12 @@ export function OwnerHandoverScreen({
   candidates,
   now,
   actions,
+  emailConfirmed = true,
 }: {
   me: string;
   isOwner: boolean;
+  /** Whether the person looking has confirmed their email (decision 0042). */
+  emailConfirmed?: boolean;
   handover?: HandoverView;
   candidates: HandoverCandidate[];
   now: bigint;
@@ -86,6 +91,14 @@ export function OwnerHandoverScreen({
     <section className="max-w-3xl">
       <h1 className="text-2xl font-semibold">{t("owner.title")}</h1>
       <p className="mt-1 text-slate-600 dark:text-slate-400">{t("owner.help")}</p>
+      {!emailConfirmed && (isOwner || open) && (
+        <p role="note" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {t("owner.confirmEmailFirst")}{" "}
+          <Link to="/me" className="font-semibold underline">
+            {t("owner.confirmEmailLink")}
+          </Link>
+        </p>
+      )}
 
       {open && (
         <div className="mt-6 rounded-xl border border-slate-200 p-5 dark:border-slate-800">
@@ -153,7 +166,7 @@ export function OwnerHandoverScreen({
               <option value="">{t("owner.pick")}</option>
               {candidates.map((c) => (
                 <option key={c.principal.toText()} value={c.principal.toText()}>
-                  {c.email ? `${c.name} · ${c.email}` : c.name}
+                  {(c.email ? `${c.name} · ${c.email}` : c.name) + (c.email_confirmed ? "" : ` · ${t("owner.notConfirmed")}`)}
                 </option>
               ))}
             </select>
@@ -165,6 +178,7 @@ export function OwnerHandoverScreen({
               <option value={HandoverKeepAs.Leave}>{t("owner.keep.leave")}</option>
             </select>
           </label>
+          <p className="text-xs text-slate-500">{t("owner.needsConfirmed")}</p>
           <p className="text-xs text-slate-500">{t("owner.separate")}</p>
           <button type="submit" disabled={!to || act.isPending} className="self-start rounded-md bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
             {t("owner.startButton")}
@@ -195,6 +209,7 @@ export function OwnerHandoverPage() {
   const isOwner = (me.data?.grants ?? []).some((g) => g.role === RoleKey.Owner);
   const handover = useQuery({ queryKey: ["handover", principal], enabled: !!api, queryFn: async () => ok(await api!.ownership_handover()) });
   const candidates = useQuery({ queryKey: ["handover-candidates", principal], enabled: !!api && isOwner, queryFn: async () => ok(await api!.handover_candidates()) });
+  const email = useQuery({ queryKey: EMAIL_KEY, enabled: !!api, queryFn: async () => ok(await api!.my_email_status()), retry: false });
   const after = async <T,>(p: Promise<T>) => {
     const r = await p;
     await qc.invalidateQueries({ queryKey: ["handover"] });
@@ -205,6 +220,7 @@ export function OwnerHandoverPage() {
     <OwnerHandoverScreen
       me={principal ?? ""}
       isOwner={isOwner}
+      emailConfirmed={!email.data || !!email.data.confirmed}
       handover={handover.data ?? undefined}
       candidates={candidates.data ?? []}
       now={BigInt(Date.now()) * 1_000_000n}

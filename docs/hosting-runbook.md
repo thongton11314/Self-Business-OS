@@ -380,6 +380,8 @@ To let another of your own principals control staging (for example your NNS app 
 
 ### Change the owner later
 
+In the app, the Owner role moves only by the ownership handover (Admin, Owner): both people confirm their email on Me first, both enter an authenticator code, and the change happens 72 hours after acceptance ([0042](decisions/0042-owners-only-by-handover-with-confirmed-email.md)). Nobody can be invited or granted Owner directly. The hosting controllers are separate and move as follows.
+
 Add the new owner's principal as a controller on every canister with `--add-controller`, confirm they can run `icp canister status`, and then remove the old principal with `--remove-controller`. Always keep at least two controllers. For two-person approval later, the plan is a multi-approval wallet such as DFINITY's Orbit.
 
 ### New customer install (Owner, spends cycles, #126)
