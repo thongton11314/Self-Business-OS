@@ -199,12 +199,12 @@ fn tag_required(conn: &Connection, job: &Job) -> CoreResult<bool> {
     Ok(n > 0)
 }
 
-const SELECT: &str = "SELECT e.id, e.person_id, p.display_name, e.job_id, e.place_id,
+pub(crate) const SELECT: &str = "SELECT e.id, e.person_id, p.display_name, e.job_id, e.place_id,
         e.started_at_ns, e.ended_at_ns, e.client_id, e.project, e.cash_tips_cents, e.offline,
         e.note
      FROM time_entry e JOIN person p ON p.id = e.person_id";
 
-fn row(r: &rusqlite::Row<'_>, now_ns: u64) -> rusqlite::Result<Entry> {
+pub(crate) fn row(r: &rusqlite::Row<'_>, now_ns: u64) -> rusqlite::Result<Entry> {
     let started = r.get::<_, i64>(5)? as u64;
     let ended = r.get::<_, Option<i64>>(6)?.map(|v| v as u64);
     Ok(Entry {

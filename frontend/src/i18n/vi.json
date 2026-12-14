@@ -11674,5 +11674,97 @@
   "profile.joinBanner": {
     "text": "Nhóm của bạn chưa biết bạn là ai.",
     "source": "89077470"
+  },
+  "timeline.title": {
+    "text": "Ai làm lúc nào",
+    "source": "c59531a7"
+  },
+  "timeline.tab": {
+    "text": "Dòng thời gian",
+    "source": "30d783f6"
+  },
+  "timeline.clockTab": {
+    "text": "Chấm công",
+    "source": "bb5f80fd"
+  },
+  "timeline.empty": {
+    "text": "Không ai chấm công trong khoảng này.",
+    "source": "c4a83578"
+  },
+  "timeline.missed": {
+    "text": "quên chấm ra",
+    "source": "cf3f12cb"
+  },
+  "timeline.stillIn": {
+    "text": "đang làm",
+    "source": "b43ad81d"
+  },
+  "timeline.editedBy": {
+    "text": "{name} đã sửa",
+    "source": "f395dabe"
+  },
+  "timeline.offline": {
+    "text": "gửi khi mất mạng",
+    "source": "1ebda0e0"
+  },
+  "timeline.person": {
+    "text": "Người",
+    "source": "c36eeba0"
+  },
+  "timeline.week": {
+    "text": "Tuần",
+    "source": "55f2e27d"
+  },
+  "timeline.overtime": {
+    "text": "{hours} tăng ca",
+    "source": "bdf35477"
+  },
+  "timeline.range": {
+    "text": "Xem",
+    "source": "29742e5c"
+  },
+  "timeline.day": {
+    "text": "Ngày",
+    "source": "4954229d"
+  },
+  "timeline.weekOf": {
+    "text": "Tuần",
+    "source": "55f2e27d"
+  },
+  "timeline.earlier": {
+    "text": "Trước",
+    "source": "c50cd8bb"
+  },
+  "timeline.later": {
+    "text": "Sau",
+    "source": "f7f62b49"
+  },
+  "timeline.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "timeline.allPlaces": {
+    "text": "Mọi địa điểm của tôi",
+    "source": "b728fae2"
+  },
+  "timeline.findPerson": {
+    "text": "Tìm người",
+    "source": "4c3c8aea"
+  },
+  "timeline.export": {
+    "text": "Xuất CSV",
+    "source": "1f58f993"
+  },
+  "timeline.ownOnly": {
+    "text": "Bạn thấy giờ của chính mình. Quản lý thấy giờ của nhóm.",
+    "source": "03587e05"
+  },
+  "timeline.legendWorked": {
+    "text": "đã làm",
+    "source": "a3ce4d61"
+  },
+  "timeline.legendEdited": {
+    "text": "quản lý đã sửa",
+    "source": "519fa22d"
   }
 }

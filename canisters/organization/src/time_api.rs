@@ -360,3 +360,68 @@ impl From<to::Request> for TimeOffRequestView {
         }
     }
 }
+
+/// One clock-in to clock-out bar on the timeline (#390).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimelineBarView {
+    pub entry_id: u64,
+    pub place_id: u64,
+    pub started_at_ns: u64,
+    /// None while still clocked in.
+    pub ended_at_ns: Option<u64>,
+    pub forgotten: bool,
+    pub offline: bool,
+    /// Who changed the times, when it wasn't the person.
+    pub edited_by: Option<String>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimelineRowView {
+    pub person_id: u64,
+    pub person_name: String,
+    pub bars: Vec<TimelineBarView>,
+    pub minutes: u64,
+    pub overtime_minutes: u64,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimelineView {
+    pub from_ns: u64,
+    pub to_ns: u64,
+    pub rows: Vec<TimelineRowView>,
+    /// The caller sees only their own row.
+    pub own_only: bool,
+}
+
+impl From<bos_core::timeline::Timeline> for TimelineView {
+    fn from(t: bos_core::timeline::Timeline) -> Self {
+        Self {
+            from_ns: t.from_ns,
+            to_ns: t.to_ns,
+            own_only: t.own_only,
+            rows: t
+                .rows
+                .into_iter()
+                .map(|r| TimelineRowView {
+                    person_id: r.person_id as u64,
+                    person_name: r.person_name,
+                    minutes: r.minutes,
+                    overtime_minutes: r.overtime_minutes,
+                    bars: r
+                        .bars
+                        .into_iter()
+                        .map(|b| TimelineBarView {
+                            entry_id: b.entry_id as u64,
+                            place_id: b.place_id as u64,
+                            started_at_ns: b.started_at_ns,
+                            ended_at_ns: b.ended_at_ns,
+                            forgotten: b.forgotten,
+                            offline: b.offline,
+                            edited_by: b.edited_by,
+                        })
+                        .collect(),
+                })
+                .collect(),
+        }
+    }
+}

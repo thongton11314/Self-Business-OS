@@ -14,6 +14,11 @@ import { dollars, parseDollars } from "./AdminPage";
 import { TimeOffSection } from "./TimeOffScreens";
 import { ApproveScreen, mondayOf, MyWeekScreen } from "./TimesheetScreens";
 import { dateLocale, useT } from "../i18n";
+import { Tabs } from "../nav/Tabs";
+import { NodeKindKey } from "../bindings/organization/enums";
+import { useTabParam } from "../nav/tabs";
+import { useScope } from "../shell/Shell";
+import { TimelineTab } from "../time/Timeline";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -100,6 +105,8 @@ export function TimePage() {
   const toApprove = useQuery({ queryKey: ["timesheets_to_approve", principal], enabled: !!api && approves, queryFn: async () => ok(await api!.timesheets_to_approve()) });
   const { actions, queued, run } = useClock();
   const { t, tn } = useT();
+  const [tab, setTab] = useTabParam(["clock", "timeline"] as const, "clock");
+  const scope = useScope();
 
   if (mine.isLoading || nodes.isLoading) return <p>{t("time.loading")}</p>;
   if (mine.error) return <p role="alert">{mine.error.message}</p>;
@@ -111,16 +118,32 @@ export function TimePage() {
           {tn("time.queued", queued)}
         </p>
       )}
-      <MyClockScreen my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
-      {week.data && <MyWeekScreen week={week.data} nodes={nodes.data ?? []} weeksBack={weeksBack} onWeek={setWeeksBack} onSubmit={() => run(async () => ok(await api!.submit_timesheet(weekStart)))} />}
-      <TimeOffSection inDirectory={!!mine.data?.in_directory} />
-      {approves && toApprove.data && (
-        <ApproveScreen sheets={toApprove.data} nodes={nodes.data ?? []} onDecide={(id, approve, note) => run(async () => ok(await api!.decide_timesheet(id, approve, note)))} />
+      <Tabs
+        label={t("time.title")}
+        tabs={[
+          ["clock", t("timeline.clockTab")],
+          ["timeline", t("timeline.tab")],
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "timeline" && api && <TimelineTab api={api} nodes={(nodes.data ?? []).filter((n) => n.kind !== NodeKindKey.Organization)} scope={sees ? scope : undefined} />}
+      {tab === "clock" && (
+        <>
+          <MyClockScreen my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
+          {week.data && (
+            <MyWeekScreen week={week.data} nodes={nodes.data ?? []} weeksBack={weeksBack} onWeek={setWeeksBack} onSubmit={() => run(async () => ok(await api!.submit_timesheet(weekStart)))} />
+          )}
+          <TimeOffSection inDirectory={!!mine.data?.in_directory} />
+          {approves && toApprove.data && (
+            <ApproveScreen sheets={toApprove.data} nodes={nodes.data ?? []} onDecide={(id, approve, note) => run(async () => ok(await api!.decide_timesheet(id, approve, note)))} />
+          )}
+          {sees && team.data && (
+            <TeamNowScreen entries={team.data} nodes={nodes.data ?? []} nowMs={now} onFix={(id, start, end, reason) => run(async () => ok(await api!.fix_time_entry(id, start, end, reason)))} />
+          )}
+          {manages && rules.data && <TagRulesScreen rules={rules.data} nodes={nodes.data ?? []} onSet={(rule, required) => run(async () => ok(await api!.set_time_tag_rule(rule, required)))} />}
+        </>
       )}
-      {sees && team.data && (
-        <TeamNowScreen entries={team.data} nodes={nodes.data ?? []} nowMs={now} onFix={(id, start, end, reason) => run(async () => ok(await api!.fix_time_entry(id, start, end, reason)))} />
-      )}
-      {manages && rules.data && <TagRulesScreen rules={rules.data} nodes={nodes.data ?? []} onSet={(rule, required) => run(async () => ok(await api!.set_time_tag_rule(rule, required)))} />}
     </section>
   );
 }

@@ -785,6 +785,20 @@ fn read_tools() -> Value {
             "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
         },
         {
+            "name": "who_worked_when",
+            "description": "Who clocked in and out over the last days at a place (or everywhere the person sees): per person, hours worked, overtime over 40 hours a week, how many shifts, whether they are still clocked in, missed clock-outs and shifts a manager edited. Someone without time access sees only their own.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "place_id": {"type": ["integer", "null"], "description": "A place id from list_places; null for every place."},
+                    "days": {"type": "integer", "description": "How many days back from now, 1 to 31."}
+                },
+                "required": ["place_id", "days"],
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "bills_and_invoices_due",
             "description": "For one company: what it owes vendors (unpaid bills by vendor, by how late) and what clients owe it (unpaid invoices by client, by how late), in US dollars. Use list_places for the company id.",
             "strict": true,
@@ -891,6 +905,7 @@ pub fn run_tool(
         "home_summary" => home_summary(conn, ctx, red),
         "job_sites" => job_sites(conn, ctx, input),
         "my_tasks" => my_tasks(conn, ctx, red),
+        "who_worked_when" => who_worked_when(conn, ctx, red, input),
         "bills_and_invoices_due" => bills_and_invoices_due(conn, ctx, red, input),
         "bank_inbox" => bank_inbox(conn, ctx, input),
         "budget_vs_actual" => budget_vs_actual(conn, ctx, input),
@@ -951,6 +966,41 @@ fn my_tasks(conn: &Connection, ctx: &Ctx, red: &mut Redactor) -> CoreResult<Tool
         json!({"count": all.len(), "late": late, "items": rows}),
         "Open Tasks",
         "/tasks",
+    ))
+}
+
+/// The Time screen's Timeline through its own read (#390).
+fn who_worked_when(
+    conn: &Connection,
+    ctx: &Ctx,
+    red: &mut Redactor,
+    input: &Value,
+) -> CoreResult<ToolOutput> {
+    let days = input["days"].as_u64().unwrap_or(7).clamp(1, 31);
+    let place = input["place_id"].as_i64();
+    let from = ctx.now_ns.saturating_sub(days * 24 * 3_600_000_000_000);
+    let t = crate::timeline::timeline(conn, ctx, place, from, ctx.now_ns)?;
+    let hours = |m: u64| format!("{}.{:02}", m / 60, (m % 60) * 100 / 60);
+    let rows: Vec<Value> = t
+        .rows
+        .iter()
+        .take(LIST_CAP)
+        .map(|r| {
+            json!({
+                "person": red.text(&r.person_name),
+                "hours": hours(r.minutes),
+                "overtime_hours": hours(r.overtime_minutes),
+                "shifts": r.bars.len(),
+                "clocked_in_now": r.bars.iter().any(|b| b.ended_at_ns.is_none() && !b.forgotten),
+                "missed_clock_outs": r.bars.iter().filter(|b| b.forgotten).count(),
+                "edited_by_a_manager": r.bars.iter().filter(|b| b.edited_by.is_some()).count(),
+            })
+        })
+        .collect();
+    Ok(output(
+        json!({"days": days, "people": t.rows.len(), "only_their_own": t.own_only, "rows": rows}),
+        "Open the timeline",
+        "/time?tab=timeline",
     ))
 }
 

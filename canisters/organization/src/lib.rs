@@ -830,6 +830,26 @@ fn place_time(place_id: u64, from_ns: u64, to_ns: u64) -> ApiResult<Vec<TimeEntr
     })
 }
 
+/// Who worked when (#390): each person's clock-in to clock-out bars at a place
+/// and below (or everywhere the caller reaches), up to 31 days. Without
+/// `time.read`, only the caller's own row.
+#[ic_cdk::query]
+fn time_timeline(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult<TimelineView> {
+    let place = place_id.map(id).transpose()?;
+    guard::query("time_timeline", |c, ctx| {
+        Ok(bos_core::timeline::timeline(c, ctx, place, from_ns, to_ns)?.into())
+    })
+}
+
+/// The timeline as a CSV file, cells guarded against formulas. Audited.
+#[ic_cdk::update]
+fn time_timeline_csv(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult<String> {
+    let place = place_id.map(id).transpose()?;
+    guard::update("time_timeline_csv", None, |c, ctx| {
+        bos_core::timeline::timeline_csv(c, ctx, place, from_ns, to_ns)
+    })
+}
+
 /// A manager fixes someone's clock times, with a reason. Never their own.
 #[ic_cdk::update]
 fn fix_time_entry(

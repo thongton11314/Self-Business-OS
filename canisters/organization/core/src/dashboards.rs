@@ -135,6 +135,13 @@ pub const LIBRARY: &[WidgetInfo] = &[
         series: &["Hours", "Overtime"],
     },
     WidgetInfo {
+        key: "who_worked_today",
+        title: "Who worked today",
+        chart: "list",
+        measure: Measure::Minutes,
+        series: &["Worked today"],
+    },
+    WidgetInfo {
         key: "unusual_activity",
         title: "Unusual activity",
         chart: "list",
@@ -569,6 +576,7 @@ pub fn widget(
         "new_vs_returning" => new_vs_returning(conn, &s, period)?,
         "approvals_waiting" => approvals_waiting(conn, ctx, &s)?,
         "hours_this_week" => hours_this_week(conn, ctx, &s)?,
+        "who_worked_today" => who_worked_today(conn, ctx, &s, filter)?,
         "unusual_activity" => unusual_activity(conn, ctx, &s, period)?,
         "headcount" => headcount(conn, &s, period)?,
         _ => unreachable!("every library widget is handled"),
@@ -1169,6 +1177,63 @@ fn approvals_waiting(conn: &Connection, ctx: &Ctx, s: &Scope) -> CoreResult<(Str
             o.label.to_lowercase(),
             o.values[1]
         ),
+    };
+    Ok((finding, rows))
+}
+
+/// Today's timeline (#390), through the Time screen's own read: each person's
+/// time today, red for a missed clock-out, amber for a manager's edit, green
+/// while clocked in.
+fn who_worked_today(
+    conn: &Connection,
+    ctx: &Ctx,
+    s: &Scope,
+    f: &Filter,
+) -> CoreResult<(String, Vec<Row>)> {
+    if s.units_with(conn, cap::TIME_READ)?.is_empty() {
+        return Ok((NOTHING.into(), vec![]));
+    }
+    let from = local_midnight_ns(&s.today, &s.tz);
+    let to = ctx.now_ns.max(from + 1);
+    let t = crate::timeline::timeline(conn, ctx, f.location_id.or(f.company_id), from, to)?;
+    let rows: Vec<Row> = t
+        .rows
+        .iter()
+        .take(MAX_ROWS)
+        .map(|r| {
+            let status = if r.bars.iter().any(|b| b.forgotten) {
+                3
+            } else if r.bars.iter().any(|b| b.edited_by.is_some()) {
+                2
+            } else if r.bars.iter().any(|b| b.ended_at_ns.is_none()) {
+                1
+            } else {
+                0
+            };
+            Row {
+                status,
+                ..row(r.person_name.clone(), vec![r.minutes as i64])
+            }
+        })
+        .collect();
+    let now_in = t
+        .rows
+        .iter()
+        .filter(|r| {
+            r.bars
+                .iter()
+                .any(|b| b.ended_at_ns.is_none() && !b.forgotten)
+        })
+        .count();
+    let missed = t
+        .rows
+        .iter()
+        .filter(|r| r.bars.iter().any(|b| b.forgotten))
+        .count();
+    let finding = match (t.rows.len(), missed) {
+        (0, _) => "Nobody has clocked in today yet.".into(),
+        (n, 0) => format!("{n} worked today; {now_in} clocked in now."),
+        (n, m) => format!("{n} worked today; {now_in} clocked in now, {m} missed a clock-out."),
     };
     Ok((finding, rows))
 }

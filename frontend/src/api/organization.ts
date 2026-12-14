@@ -144,6 +144,8 @@ export type Api = Pick<
   | "clock_out"
   | "clocked_in"
   | "place_time"
+  | "time_timeline"
+  | "time_timeline_csv"
   | "fix_time_entry"
   | "time_tag_rules"
   | "set_time_tag_rule"

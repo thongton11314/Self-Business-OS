@@ -916,7 +916,7 @@ fn provider_id_map(conn: &Connection, company: i64) -> CoreResult<HashMap<i64, S
 
 /// A text cell: quoted when needed, and a leading = + - @ or tab made plain
 /// text so a spreadsheet doesn't run it as a formula.
-fn text_cell(v: &str) -> String {
+pub(crate) fn text_cell(v: &str) -> String {
     let mut v = v.to_string();
     if v.starts_with(['=', '+', '-', '@', '\t', '\r']) {
         v.insert(0, '\'');
