@@ -1,16 +1,13 @@
 import { AccessMode, NodeKindKey, RoleKey, type GrantView, type NodeView } from "../bindings/organization/organization";
 import { pathToRoot } from "./scope";
+import { getLang, translate, type MessageKey } from "../i18n";
 
-export const ROLE_LABEL: Record<RoleKey, string> = {
-  [RoleKey.Owner]: "Owner",
-  [RoleKey.Admin]: "Admin",
-  [RoleKey.FinanceController]: "Finance controller",
-  [RoleKey.Accountant]: "Accountant",
-  [RoleKey.HrManager]: "HR manager",
-  [RoleKey.LocationManager]: "Location manager",
-  [RoleKey.Staff]: "Staff",
-  [RoleKey.Cpa]: "CPA",
-};
+/** Each role's name in the current language (read when shown, so it follows a
+ * language change on the next render). */
+export const ROLE_LABEL = Object.defineProperties(
+  {} as Record<RoleKey, string>,
+  Object.fromEntries(Object.values(RoleKey).map((r) => [r, { enumerable: true, get: () => translate(getLang(), `role.${r}` as MessageKey) }])),
+);
 
 /**
  * Roles a person may hand out (mirrors the canister's delegation rule, which is

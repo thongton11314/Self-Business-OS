@@ -1482,5 +1482,201 @@
   "home.continueSetup": {
     "text": "Tiếp tục thiết lập",
     "source": "bbbbd469"
+  },
+  "admin.title": {
+    "text": "Quản trị",
+    "source": "dcffa3b4"
+  },
+  "admin.noLimit": {
+    "text": "Không giới hạn",
+    "source": "6de7f47d"
+  },
+  "admin.link.business": {
+    "text": "Thiết lập doanh nghiệp",
+    "source": "be038a82"
+  },
+  "admin.link.setup": {
+    "text": "Thiết lập có hướng dẫn",
+    "source": "909ea9d8"
+  },
+  "admin.link.team": {
+    "text": "Nhân viên",
+    "source": "2329c92c"
+  },
+  "admin.link.time": {
+    "text": "Giờ làm của nhân viên",
+    "source": "fab9d665"
+  },
+  "admin.link.payroll": {
+    "text": "Bảng lương",
+    "source": "3b673e3a"
+  },
+  "admin.link.invitations": {
+    "text": "Lời mời",
+    "source": "6c0a8e37"
+  },
+  "admin.link.roles": {
+    "text": "Vai trò",
+    "source": "3e77ce7e"
+  },
+  "admin.link.integrations": {
+    "text": "Kết nối",
+    "source": "e7fbaffa"
+  },
+  "admin.link.dashboards": {
+    "text": "Bảng tổng quan",
+    "source": "4f961498"
+  },
+  "admin.link.operations": {
+    "text": "Vận hành",
+    "source": "a78e754f"
+  },
+  "admin.link.audit": {
+    "text": "Nhật ký kiểm tra",
+    "source": "34742914"
+  },
+  "admin.screens": {
+    "text": "Các màn hình quản trị",
+    "source": "21fc6a71"
+  },
+  "admin.oversee": {
+    "text": "Giám sát",
+    "source": "106f44b2"
+  },
+  "admin.operate": {
+    "text": "Thao tác",
+    "source": "19effe3f"
+  },
+  "admin.starts": {
+    "text": "Bắt đầu {when}",
+    "source": "7ea9aadc"
+  },
+  "admin.ends": {
+    "text": "Kết thúc {when}",
+    "source": "79b435f9"
+  },
+  "admin.noEnd": {
+    "text": "Không có ngày kết thúc",
+    "source": "b202f44b"
+  },
+  "admin.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "admin.remove": {
+    "text": "Gỡ bỏ",
+    "source": "21a5901d"
+  },
+  "admin.access": {
+    "text": "Người dùng và quyền truy cập",
+    "source": "e2043eff"
+  },
+  "admin.accessHelp": {
+    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền Quản trị viên và Chủ sở hữu bắt đầu 24 giờ sau khi cấp, và chủ sở hữu có thể hủy trước thời điểm đó.",
+    "source": "d7a3e634"
+  },
+  "admin.pendingError": {
+    "text": "Không tải được các quyền đang chờ bắt đầu: {error}",
+    "source": "86dc4a3f"
+  },
+  "admin.waiting": {
+    "text": "Đang chờ bắt đầu",
+    "source": "b647bb11"
+  },
+  "admin.col.person": {
+    "text": "Người",
+    "source": "c36eeba0"
+  },
+  "admin.col.role": {
+    "text": "Vai trò",
+    "source": "902b7e39"
+  },
+  "admin.col.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "admin.col.mode": {
+    "text": "Chế độ",
+    "source": "534e7732"
+  },
+  "admin.col.dates": {
+    "text": "Thời gian",
+    "source": "6ccb18be"
+  },
+  "admin.badId": {
+    "text": "Mã đăng nhập này không hợp lệ. Hãy nhờ người đó sao chép mã từ màn hình Không có quyền truy cập của họ.",
+    "source": "153413ae"
+  },
+  "admin.doneDelayed": {
+    "text": "Xong. Quyền sẽ bắt đầu sau 24 giờ trừ khi chủ sở hữu hủy.",
+    "source": "3c83c865"
+  },
+  "admin.doneNow": {
+    "text": "Xong. Quyền có hiệu lực từ lần thao tác tiếp theo của họ.",
+    "source": "c59ddf30"
+  },
+  "admin.give": {
+    "text": "Cấp quyền truy cập",
+    "source": "e96c4c6e"
+  },
+  "admin.signInId": {
+    "text": "Mã đăng nhập",
+    "source": "6127a675"
+  },
+  "admin.lastDay": {
+    "text": "Ngày cuối",
+    "source": "96301ce7"
+  },
+  "admin.cpaRequired": {
+    "text": "(bắt buộc với kế toán viên công chứng)",
+    "source": "2041fb47"
+  },
+  "admin.optional": {
+    "text": "(không bắt buộc)",
+    "source": "182d8232"
+  },
+  "admin.kind.journal": {
+    "text": "Bút toán thủ công",
+    "source": "2bc553f5"
+  },
+  "admin.kind.expense": {
+    "text": "Đề nghị hoàn chi và hóa đơn phải trả",
+    "source": "a5bb2f73"
+  },
+  "admin.limits": {
+    "text": "Hạn mức phê duyệt",
+    "source": "7df594a6"
+  },
+  "admin.limitsHelp": {
+    "text": "Vượt hạn mức, khoản đó sẽ chuyển lên cấp tiếp theo. Chủ sở hữu không có hạn mức. Chỉ chủ sở hữu được thay đổi các hạn mức này.",
+    "source": "fe01cde2"
+  },
+  "admin.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "admin.col.item": {
+    "text": "Loại",
+    "source": "1f648006"
+  },
+  "admin.col.upTo": {
+    "text": "Duyệt tối đa",
+    "source": "cf96b9d5"
+  },
+  "admin.badAmount": {
+    "text": "Nhập số tiền bằng đô la, hoặc để trống nếu không giới hạn.",
+    "source": "2b8ef6c3"
+  },
+  "admin.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "admin.suggested": {
+    "text": "Đề xuất",
+    "source": "3d18fdec"
+  },
+  "admin.suggestedLower": {
+    "text": "(đề xuất)",
+    "source": "1b31a661"
   }
 }

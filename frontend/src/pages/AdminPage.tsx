@@ -11,11 +11,12 @@ import { AccessMode, LimitKindKey, NodeKindKey, RoleKey, type ApprovalLimitView,
 import { ROLE_LABEL, assignableAt, assignableRoles, grantableAt, isDelayed, modesFor } from "../nav/roles";
 import { useMe, useNodes } from "../shell/data";
 import { rolesAt } from "../nav/scope";
+import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
 
 const NS_PER_MS = 1_000_000n;
 
 export function formatNs(ns: bigint): string {
-  return new Date(Number(ns / NS_PER_MS)).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return new Date(Number(ns / NS_PER_MS)).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 /** The end of a local calendar day, in nanoseconds (grants end at close of the last day). */
@@ -25,7 +26,7 @@ export function endOfDayNs(date: string): bigint {
 }
 
 export function dollars(cents: bigint | undefined): string {
-  if (cents === undefined) return "No limit";
+  if (cents === undefined) return translate(getLang(), "admin.noLimit");
   return (Number(cents) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
@@ -52,9 +53,10 @@ export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigin
     scope,
   );
   const mine = grants;
+  const { t } = useT();
   return (
     <section className="max-w-4xl space-y-10">
-      <h1 className="text-2xl font-semibold">Admin</h1>
+      <h1 className="text-2xl font-semibold">{t("admin.title")}</h1>
       <AdminLinks roles={grants.filter((g) => g.mode === AccessMode.Operate).map((g) => g.role)} />
       {scope !== undefined && <AccessSection mine={mine} scope={scope} nodes={nodes} />}
       <LimitsSection roles={roles} nodes={nodes} scope={scope} />
@@ -81,27 +83,33 @@ type AdminPath =
 export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: string }[] {
   const links: { to: AdminPath; label: string }[] = [];
   // Owner and Admin manage the organization: business setup and the setup checklist.
-  if (roles.some(isDelayed)) links.push({ to: "/admin/business", label: "Business setup" }, { to: "/setup", label: "Guided setup" });
+  if (roles.some(isDelayed)) links.push({ to: "/admin/business", label: translate(getLang(), "admin.link.business") }, { to: "/setup", label: translate(getLang(), "admin.link.setup") });
   // The team directory: HR, location managers and admins (the canister filters who they see).
-  if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/admin/people", label: "Team" });
+  if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/admin/people", label: translate(getLang(), "admin.link.team") });
   // Who is clocked in, forgotten clock-outs and tag rules.
-  if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/time", label: "Team time" });
+  if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/time", label: translate(getLang(), "admin.link.time") });
   // Pay periods: the owner approves, HR managers review (#259).
-  if (roles.some((r) => r === RoleKey.Owner || r === RoleKey.HrManager)) links.push({ to: "/admin/payroll", label: "Payroll" });
-  if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: "Invitations" });
+  if (roles.some((r) => r === RoleKey.Owner || r === RoleKey.HrManager)) links.push({ to: "/admin/payroll", label: translate(getLang(), "admin.link.payroll") });
+  if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: translate(getLang(), "admin.link.invitations") });
   // What each role can do (#246): owners and admins (org.manage).
-  if (roles.some(isDelayed)) links.push({ to: "/admin/roles", label: "Roles" });
-  if (roles.some(isDelayed)) links.push({ to: "/admin/integrations", label: "Integrations" }, { to: "/admin/dashboards", label: "Dashboards" }, { to: "/admin/operations", label: "Operations" });
+  if (roles.some(isDelayed)) links.push({ to: "/admin/roles", label: translate(getLang(), "admin.link.roles") });
+  if (roles.some(isDelayed))
+    links.push(
+      { to: "/admin/integrations", label: translate(getLang(), "admin.link.integrations") },
+      { to: "/admin/dashboards", label: translate(getLang(), "admin.link.dashboards") },
+      { to: "/admin/operations", label: translate(getLang(), "admin.link.operations") },
+    );
   // The audit trail: everyone who holds audit.read (the CPA also reaches it from Reports).
-  if (roles.some((r) => isDelayed(r) || r === RoleKey.FinanceController)) links.push({ to: "/admin/audit", label: "Audit trail" });
+  if (roles.some((r) => isDelayed(r) || r === RoleKey.FinanceController)) links.push({ to: "/admin/audit", label: translate(getLang(), "admin.link.audit") });
   return links;
 }
 
 function AdminLinks({ roles }: { roles: readonly RoleKey[] }) {
+  const { t } = useT();
   const links = adminLinks(roles);
   if (links.length === 0) return null;
   return (
-    <nav aria-label="Admin screens" className="flex flex-wrap gap-3">
+    <nav aria-label={t("admin.screens")} className="flex flex-wrap gap-3">
       {links.map((l) => (
         <Link key={l.to} to={l.to} className={button}>
           {l.label}
@@ -119,6 +127,7 @@ function short(p: Principal): string {
 function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; scope: bigint; nodes: NodeView[] }) {
   const { api, principal } = useAuth();
   const qc = useQueryClient();
+  const { t } = useT();
   const name = (id: bigint) => nodes.find((n) => n.id === id)?.name ?? `#${id}`;
   const grants = useQuery({ queryKey: ["grants", principal, scope.toString()], queryFn: async () => ok(await api!.list_grants(scope)) });
   const pending = useQuery({
@@ -134,19 +143,19 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
   // Places where this person can give at least one role.
   const places = nodes.filter((n) => !n.archived && grantableAt(mine, nodes, n.id).length > 0);
 
-  const row = (g: GrantView, action: string) => (
+  const row = (g: GrantView, pendingRow: boolean) => (
     <tr key={g.id.toString()} className="border-t border-slate-200 dark:border-slate-800">
       <td className="py-2 font-mono text-xs" title={g.principal.toText()}>
         {short(g.principal)}
       </td>
       <td>{ROLE_LABEL[g.role]}</td>
       <td>{name(g.node_id)}</td>
-      <td>{g.mode === AccessMode.Oversee ? "Oversee" : "Operate"}</td>
-      <td>{action === "Cancel" ? `Starts ${formatNs(g.valid_from_ns)}` : g.valid_to_ns ? `Ends ${formatNs(g.valid_to_ns)}` : "No end"}</td>
+      <td>{g.mode === AccessMode.Oversee ? t("admin.oversee") : t("admin.operate")}</td>
+      <td>{pendingRow ? t("admin.starts", { when: formatNs(g.valid_from_ns) }) : g.valid_to_ns ? t("admin.ends", { when: formatNs(g.valid_to_ns) }) : t("admin.noEnd")}</td>
       <td className="text-right">
         {g.principal.toText() !== principal && mayChange(g) && (
           <button type="button" className={button} disabled={revoke.isPending} onClick={() => revoke.mutate(g.id)}>
-            {action}
+            {pendingRow ? t("admin.cancel") : t("admin.remove")}
           </button>
         )}
       </td>
@@ -155,10 +164,8 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
 
   return (
     <div>
-      <h2 className="text-lg font-semibold">People and access</h2>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-        Access at {name(scope)} and everything under it. Admin and Owner access starts 24 hours after it's given, and the owner can cancel it until then.
-      </p>
+      <h2 className="text-lg font-semibold">{t("admin.access")}</h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t("admin.accessHelp", { place: name(scope) })}</p>
       {revoke.isError && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           {revoke.error.message}
@@ -166,21 +173,21 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
       )}
       {pending.isError && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
-          Couldn't load the grants waiting to start: {pending.error.message}
+          {t("admin.pendingError", { error: pending.error.message })}
         </p>
       )}
       {(pending.data?.length ?? 0) > 0 && (
         <>
-          <h3 className="mt-4 text-sm font-semibold">Waiting to start</h3>
+          <h3 className="mt-4 text-sm font-semibold">{t("admin.waiting")}</h3>
           <table className="mt-1 w-full text-left text-sm">
             <GrantHeader />
-            <tbody>{pending.data!.map((g) => row(g, "Cancel"))}</tbody>
+            <tbody>{pending.data!.map((g) => row(g, true))}</tbody>
           </table>
         </>
       )}
       <table className="mt-4 w-full text-left text-sm">
         <GrantHeader />
-        <tbody>{grants.data?.map((g) => row(g, "Remove"))}</tbody>
+        <tbody>{grants.data?.map((g) => row(g, false))}</tbody>
       </table>
       {grants.isError && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
@@ -193,14 +200,15 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
 }
 
 function GrantHeader() {
+  const { t } = useT();
   return (
     <thead className="text-slate-500">
       <tr>
-        <th className="py-1 font-normal">Person</th>
-        <th className="font-normal">Role</th>
-        <th className="font-normal">Place</th>
-        <th className="font-normal">Mode</th>
-        <th className="font-normal">Dates</th>
+        <th className="py-1 font-normal">{t("admin.col.person")}</th>
+        <th className="font-normal">{t("admin.col.role")}</th>
+        <th className="font-normal">{t("admin.col.place")}</th>
+        <th className="font-normal">{t("admin.col.mode")}</th>
+        <th className="font-normal">{t("admin.col.dates")}</th>
         <th />
       </tr>
     </thead>
@@ -209,6 +217,7 @@ function GrantHeader() {
 
 function GrantForm({ mine, nodes, places, scope, onDone }: { mine: readonly GrantView[]; nodes: NodeView[]; places: NodeView[]; scope: bigint; onDone(): void }) {
   const { api } = useAuth();
+  const { t } = useT();
   const [who, setWho] = useState("");
   const [place, setPlace] = useState((places.find((p) => p.id === scope) ?? places[0]).id.toString());
   const assignable = grantableAt(mine, nodes, BigInt(place));
@@ -224,7 +233,7 @@ function GrantForm({ mine, nodes, places, scope, onDone }: { mine: readonly Gran
       try {
         p = Principal.fromText(who.trim());
       } catch {
-        throw new Error("That sign-in ID isn't valid. Ask the person to copy it from their No access screen.");
+        throw new Error(t("admin.badId"));
       }
       return ok(
         await api!.grant_access({
@@ -239,7 +248,7 @@ function GrantForm({ mine, nodes, places, scope, onDone }: { mine: readonly Gran
     onSuccess: () => {
       setMessage({
         error: false,
-        text: isDelayed(role) ? "Done. It starts in 24 hours unless the owner cancels it." : "Done. It works on their next call.",
+        text: isDelayed(role) ? t("admin.doneDelayed") : t("admin.doneNow"),
       });
       setWho("");
       onDone();
@@ -255,13 +264,13 @@ function GrantForm({ mine, nodes, places, scope, onDone }: { mine: readonly Gran
         give.mutate();
       }}
     >
-      <h3 className="font-semibold sm:col-span-2">Give access</h3>
+      <h3 className="font-semibold sm:col-span-2">{t("admin.give")}</h3>
       <label className="text-sm sm:col-span-2">
-        Sign-in ID
+        {t("admin.signInId")}
         <input required value={who} onChange={(e) => setWho(e.target.value)} className={`${input} mt-1 block w-full font-mono`} />
       </label>
       <label className="text-sm">
-        Role
+        {t("admin.col.role")}
         <select value={role} onChange={(e) => setPicked(e.target.value as RoleKey)} className={`${input} mt-1 block w-full`}>
           {assignable.map((r) => (
             <option key={r} value={r}>
@@ -271,7 +280,7 @@ function GrantForm({ mine, nodes, places, scope, onDone }: { mine: readonly Gran
         </select>
       </label>
       <label className="text-sm">
-        Place
+        {t("admin.col.place")}
         <select value={place} onChange={(e) => setPlace(e.target.value)} className={`${input} mt-1 block w-full`}>
           {places.map((n) => (
             <option key={n.id.toString()} value={n.id.toString()}>
@@ -281,20 +290,22 @@ function GrantForm({ mine, nodes, places, scope, onDone }: { mine: readonly Gran
         </select>
       </label>
       <label className="text-sm">
-        Mode
+        {t("admin.col.mode")}
         <select value={mode} onChange={(e) => setMode(e.target.value as "Operate" | "Oversee")} className={`${input} mt-1 block w-full`}>
           {modesFor(role).map((m) => (
-            <option key={m}>{m}</option>
+            <option key={m} value={m}>
+              {m === "Oversee" ? t("admin.oversee") : t("admin.operate")}
+            </option>
           ))}
         </select>
       </label>
       <label className="text-sm">
-        Last day {role === RoleKey.Cpa ? "(required for a CPA)" : "(optional)"}
+        {t("admin.lastDay")} {role === RoleKey.Cpa ? t("admin.cpaRequired") : t("admin.optional")}
         <input type="date" required={role === RoleKey.Cpa} value={end} onChange={(e) => setEnd(e.target.value)} className={`${input} mt-1 block w-full`} />
       </label>
       <div className="sm:col-span-2">
         <button type="submit" disabled={give.isPending} className="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60">
-          Give access
+          {t("admin.give")}
         </button>
         {message && (
           <p role={message.error ? "alert" : "status"} className={`mt-2 text-sm ${message.error ? "text-red-700 dark:text-red-400" : "text-slate-600 dark:text-slate-400"}`}>
@@ -306,9 +317,9 @@ function GrantForm({ mine, nodes, places, scope, onDone }: { mine: readonly Gran
   );
 }
 
-const KIND_LABEL: Record<LimitKindKey, string> = {
-  [LimitKindKey.Journal]: "Manual journals",
-  [LimitKindKey.Expense]: "Expense claims and bills",
+const KIND_LABEL: Record<LimitKindKey, MessageKey> = {
+  [LimitKindKey.Journal]: "admin.kind.journal",
+  [LimitKindKey.Expense]: "admin.kind.expense",
 };
 
 function LimitsSection({ roles, nodes, scope }: { roles: readonly RoleKey[]; nodes: NodeView[]; scope?: bigint }) {
@@ -316,14 +327,15 @@ function LimitsSection({ roles, nodes, scope }: { roles: readonly RoleKey[]; nod
   const inScope = companies.find((c) => c.id === scope || c.id === nodes.find((n) => n.id === scope)?.legal_entity_id);
   const [picked, setPicked] = useState<string>();
   const company = picked ?? inScope?.id.toString() ?? companies[0]?.id.toString();
+  const { t } = useT();
   if (companies.length === 0) return null;
   return (
     <div>
-      <h2 className="text-lg font-semibold">Approval limits</h2>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Above their limit, an item goes to the next level. The owner has no limit. Only the owner changes these.</p>
+      <h2 className="text-lg font-semibold">{t("admin.limits")}</h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t("admin.limitsHelp")}</p>
       <label className="mt-3 block text-sm">
-        Company{" "}
-        <select aria-label="Company" value={company} onChange={(e) => setPicked(e.target.value)} className={input}>
+        {t("admin.company")}{" "}
+        <select aria-label={t("admin.company")} value={company} onChange={(e) => setPicked(e.target.value)} className={input}>
           {companies.map((c) => (
             <option key={c.id.toString()} value={c.id.toString()}>
               {c.name}
@@ -339,6 +351,7 @@ function LimitsSection({ roles, nodes, scope }: { roles: readonly RoleKey[]; nod
 function LimitsTable({ entity, canEdit }: { entity: bigint; canEdit: boolean }) {
   const { api, principal } = useAuth();
   const qc = useQueryClient();
+  const { t } = useT();
   const limits = useQuery({
     queryKey: ["limits", principal, entity.toString()],
     queryFn: async () => ok(await api!.list_approval_limits(entity)),
@@ -353,9 +366,9 @@ function LimitsTable({ entity, canEdit }: { entity: bigint; canEdit: boolean }) 
     <table className="mt-3 w-full text-left text-sm">
       <thead className="text-slate-500">
         <tr>
-          <th className="py-1 font-normal">Item</th>
-          <th className="font-normal">Role</th>
-          <th className="font-normal">Approves up to</th>
+          <th className="py-1 font-normal">{t("admin.col.item")}</th>
+          <th className="font-normal">{t("admin.col.role")}</th>
+          <th className="font-normal">{t("admin.col.upTo")}</th>
         </tr>
       </thead>
       <tbody>
@@ -375,12 +388,13 @@ function LimitsTable({ entity, canEdit }: { entity: bigint; canEdit: boolean }) 
 
 function LimitRow({ limit, entity, canEdit, onSaved }: { limit: ApprovalLimitView; entity: bigint; canEdit: boolean; onSaved(): void }) {
   const { api } = useAuth();
+  const { t } = useT();
   const [text, setText] = useState(limit.limit_cents === undefined ? "" : (Number(limit.limit_cents) / 100).toFixed(2));
   const [error, setError] = useState<string>();
   const save = useMutation({
     mutationFn: async () => {
       const cents = parseDollars(text);
-      if (cents === null) throw new Error("Enter an amount in dollars, or leave it empty for no limit.");
+      if (cents === null) throw new Error(t("admin.badAmount"));
       return ok(await api!.set_approval_limit({ legal_entity_id: entity, kind: limit.kind, role: limit.role, limit_cents: cents }));
     },
     onSuccess: () => {
@@ -389,10 +403,10 @@ function LimitRow({ limit, entity, canEdit, onSaved }: { limit: ApprovalLimitVie
     },
     onError: (e) => setError(e.message),
   });
-  const label = `${KIND_LABEL[limit.kind]}, ${ROLE_LABEL[limit.role]}`;
+  const label = `${t(KIND_LABEL[limit.kind])}, ${ROLE_LABEL[limit.role]}`;
   return (
     <tr className="border-t border-slate-200 dark:border-slate-800">
-      <td className="py-2">{KIND_LABEL[limit.kind]}</td>
+      <td className="py-2">{t(KIND_LABEL[limit.kind])}</td>
       <td>{ROLE_LABEL[limit.role]}</td>
       <td>
         {canEdit ? (
@@ -403,11 +417,11 @@ function LimitRow({ limit, entity, canEdit, onSaved }: { limit: ApprovalLimitVie
               save.mutate();
             }}
           >
-            <input aria-label={label} value={text} onChange={(e) => setText(e.target.value)} placeholder="No limit" inputMode="decimal" className={`${input} w-32`} />
+            <input aria-label={label} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("admin.noLimit")} inputMode="decimal" className={`${input} w-32`} />
             <button type="submit" className={button} disabled={save.isPending}>
-              Save
+              {t("admin.save")}
             </button>
-            {limit.is_default && <span className="text-xs text-slate-500">Suggested</span>}
+            {limit.is_default && <span className="text-xs text-slate-500">{t("admin.suggested")}</span>}
             {error && (
               <span role="alert" className="text-xs text-red-700 dark:text-red-400">
                 {error}
@@ -416,7 +430,7 @@ function LimitRow({ limit, entity, canEdit, onSaved }: { limit: ApprovalLimitVie
           </form>
         ) : (
           <span>
-            {dollars(limit.limit_cents)} {limit.is_default && <span className="text-xs text-slate-500">(suggested)</span>}
+            {dollars(limit.limit_cents)} {limit.is_default && <span className="text-xs text-slate-500">{t("admin.suggestedLower")}</span>}
           </span>
         )}
       </td>
