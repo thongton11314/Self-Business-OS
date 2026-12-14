@@ -12,7 +12,7 @@ async function expectAccessible(page: Page) {
 
 test("open the app, sign in and see Home", async ({ page }) => {
   await page.goto("/");
-  const signIn = page.getByRole("button", { name: "Sign in with Internet Identity" });
+  const signIn = page.getByRole("button", { name: /Use my phone's face or fingerprint/ });
   await expect(signIn).toBeVisible();
   await expectAccessible(page);
 
