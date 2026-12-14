@@ -1,6 +1,6 @@
 use super::*;
-use crate::scenarios::Lever;
 use crate::fixture::{sample, Sample, ADMIN, MANAGER, OWNER, STAFF};
+use crate::scenarios::Lever;
 
 /// 2026-12-13, noon in Chicago.
 fn now() -> u64 {
