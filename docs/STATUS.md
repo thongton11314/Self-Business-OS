@@ -144,12 +144,13 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-14 | Plain first-run screens and names (#366): Insights, Bank and Books keep their heading and link to Business setup before the first company, Payroll's heading is a page heading, Dashboards explain why widgets are empty, Search says what it finds, Sales opens on Point of sale until one is connected; the Admin access table and Access review show the directory's name and work email instead of the sign-in ID ("you" marks the viewer), with Operate and Oversee on one row; the scope switcher labels each entry Organization, Company, Location and so on | #366 |
 | 2026-12-14 | Ask everyday reads (#367): `my_tasks` (the Tasks inbox with where each item is acted on), `bills_and_invoices_due` (payables and receivables aging for a company), `bank_inbox` (lines waiting per account), `budget_vs_actual` and `cash_forecast`, each through the screen's own core read and access, lists capped at 20 with the count; [assistant-notes.md](design/assistant-notes.md#everyday-read-tools-367) | #367 |
 | 2026-12-14 | One tab and breadcrumb style (#371): a shared `Tabs` component (`role="tab"`, arrow keys, Home and End, the `?tab=` address) on Bank, Sales, Bills and invoices, Books, Insights, Plans and Oversight; every Admin sub-page shows "Admin ›" back to Admin, Oversight "Home ›" | #371 |
+| 2026-12-14 | Owner answered the experience questions (#364): grouped menus, approve from Tasks with swipe, Ask side panel, My profile with picture for everyone, month in review, recent and pinned, team time timeline; A2 scheduled report emails later. Mockup boards 43 to 49 drawn | #364, [0044](decisions/0044-streamlined-menus-approvals-ask-profile-timeline.md) |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Menus, approving from Tasks, Ask side panel, owner profile and additions | #364 | Owner decision; P1 and P2 change approved boards, so mockups first |
+| Menus, approving from Tasks, Ask side panel, My profile, month in review, recent and pinned, team time timeline | #380 | Owner approved the scope on #364 ([0044](decisions/0044-streamlined-menus-approvals-ask-profile-timeline.md)); mockup boards 43 to 49 wait on the owner's approval before any build |
 
 ## Blocked or open
 
@@ -168,5 +169,5 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 ## Next
 
 1. Owner: the go-live steps in the [go-live check](design/go-live-check-2026-12-14.md) (backup key #33, questions #291, production canisters, Resend domain).
-2. Build the experience fixes #365 to #367; answer #364 and update the mockups for what is approved.
+2. Owner: approve mockup boards 43 to 49 (#380); then file one issue per screen and build, menus and Tasks approvals first.
 3. Staging deploys once per phase ([0041](decisions/0041-staging-deploys-once-per-phase.md)).
