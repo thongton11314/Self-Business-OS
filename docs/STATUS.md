@@ -148,12 +148,13 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-14 | Owner answered the experience questions (#364): grouped menus, approve from Tasks with swipe, Ask side panel, My profile with picture for everyone, month in review, recent and pinned, team time timeline; A2 scheduled report emails later. Mockup boards 43 to 49 drawn | #364, [0044](decisions/0044-streamlined-menus-approvals-ask-profile-timeline.md) |
 | 2026-12-14 | Fix: Admin crashed after a reload ("principal.toText is not a function"): the tab's saved screen data now restores sign-in IDs as principals, for Admin and every screen that reads them | #382 |
 | 2026-12-14 | Identity link beside each sign-in approved: the provider and its verified email are kept next to each Internet Identity principal (never used to sign in on ICP) so people could be matched after a move off ICP without re-invites; remaining single points of failure listed with recommendations. Owner approved the staff phone plan: one-tap sign-in, email-locked invites, a staff Today screen and time-off requests (mockup boards 50 to 51) | #384, [0045](decisions/0045-identity-link-beside-internet-identity.md), [0046](decisions/0046-staff-phone-one-tap-sign-in-and-today.md) |
+| 2026-12-14 | Mockup boards 43 to 49 approved (#380). Grouped menus (#386, board 43): the desktop menu is grouped by what you do (Insights with Dashboards, Compare locations and Map; Plans; People with Team, Time and Payroll; Money with Bank, Bills and invoices and Books; Admin with setup, integrations, operations and audit), by role; More on phones lists the same groups; Payroll shows "People ›", Dashboards and Compare locations "Insights ›" | #380, #386 |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Menus, approving from Tasks, Ask side panel, My profile, month in review, recent and pinned, team time timeline | #380 | Owner approved the scope on #364 ([0044](decisions/0044-streamlined-menus-approvals-ask-profile-timeline.md)); mockup boards 43 to 49 wait on the owner's approval before any build |
+| Approving from Tasks, Ask side panel, My profile, team time timeline, recent and pinned, month in review | #387 to #392 | Boards 44 to 49, approved ([0044](decisions/0044-streamlined-menus-approvals-ask-profile-timeline.md)); built in that order |
 
 ## Blocked or open
 
@@ -172,5 +173,5 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 ## Next
 
 1. Owner: the go-live steps in the [go-live check](design/go-live-check-2026-12-14.md) (backup key #33, questions #291, production canisters, Resend domain).
-2. Owner: approve mockup boards 43 to 49 (#380); then file one issue per screen and build, menus and Tasks approvals first.
+2. Build #387 to #392 (approved boards 44 to 49).
 3. Staging deploys once per phase ([0041](decisions/0041-staging-deploys-once-per-phase.md)).

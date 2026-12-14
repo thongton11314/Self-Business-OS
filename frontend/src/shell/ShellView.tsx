@@ -1,10 +1,11 @@
 // The app frame: top bar with the scope switcher, a side menu on desktop and a
-// bottom bar on phones, both shaped by role (decision 0016).
+// bottom bar on phones, both shaped by role (decision 0016). The desktop menu
+// is grouped by what you do (#386, decision 0044).
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { NodeKindKey } from "../bindings/organization/enums";
 import type { RoleKey } from "../bindings/organization/organization";
-import { desktopMenu, phoneBar } from "../nav/menus";
+import { menuGroups, phoneBar } from "../nav/menus";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { useT, type MessageKey } from "../i18n";
@@ -19,6 +20,7 @@ export interface ShellViewProps {
 }
 
 const linkClass = "block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
+const subClass = "block rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800";
 const activeClass = "bg-teal-50 font-medium text-teal-800 dark:bg-teal-950 dark:text-teal-200";
 
 /**
@@ -42,7 +44,7 @@ const KIND_LABEL: Record<NodeKindKey, MessageKey> = {
 };
 
 export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }: ShellViewProps) {
-  const desktop = desktopMenu(roles);
+  const groups = menuGroups(roles);
   const bar = phoneBar(roles);
   const { t } = useT();
   const label = (id: string) => t(`menu.${id}` as MessageKey);
@@ -84,11 +86,22 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, children }
       <div className="flex">
         <nav aria-label={t("shell.mainMenu")} className="hidden w-56 shrink-0 border-r border-slate-200 p-3 md:block dark:border-slate-800">
           <ul className="space-y-1">
-            {desktop.map((i) => (
-              <li key={i.id}>
-                <Link to={i.path} className={linkClass} activeProps={{ className: activeClass }}>
-                  {label(i.id)}
+            {groups.map((g) => (
+              <li key={g.id}>
+                <Link to={g.path} className={linkClass} activeProps={{ className: activeClass }} activeOptions={{ exact: g.children.length > 0 }}>
+                  {label(g.id)}
                 </Link>
+                {g.children.length > 0 && (
+                  <ul className="mb-1 ml-3 border-l border-slate-200 pl-2 dark:border-slate-800">
+                    {g.children.map((c) => (
+                      <li key={c.id}>
+                        <Link to={c.path} className={subClass} activeProps={{ className: activeClass }}>
+                          {label(`sub.${c.id}`)}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

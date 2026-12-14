@@ -1,6 +1,6 @@
 # 0044. Streamlined menus, approving from Tasks, Ask side panel, My profile and team time timeline
 
-- Status: Accepted (scope). The screens wait on mockup boards 43 to 49 being approved (#380)
+- Status: Accepted. Mockup boards 43 to 49 approved by the owner on 2026-12-14 in the project thread ("Approve"), closing #380
 - Approved: 2026-12-14 by the owner, in the project thread ("Approve", confirmed as all six answers on #364 as recommended)
 - Updates [0016](0016-design-review-answers.md) (role menus); builds on [0015](0015-ai-assistant.md) (Ask is read-only) and [0037](0037-ai-ready-and-easy-navigation.md)
 
@@ -17,7 +17,7 @@ The six questions on #364, each answered as recommended:
 | Q5 | Additions | A1 Month in review (a plain-language one-page summary by Ask when a month is signed off, within the Ask spend limit) and A3 Recent and pinned screens on Home and in Search now. A2 scheduled report emails later. |
 | Q6 | Team time timeline | A Timeline tab on Time for owner, HR and managers: day or week, one row per person with clock-in to clock-out bars by place, flags for missed clock-outs, edits and overtime, totals, filters, CSV export; a "Who worked when" dashboard widget and an Ask tool. Staff see only their own. No app sign-in history. |
 
-Mockups: boards 43 to 49 on the [streamlined experience canvas](https://claude.ai/artifact/3y5w3VjGAgB4wM7FXpugBt). Feature work starts when the owner approves them (#380).
+Mockups: boards 43 to 49 on the [streamlined experience canvas](https://claude.ai/artifact/3y5w3VjGAgB4wM7FXpugBt), approved 2026-12-14 (#380). Work: #386 menus, #387 approve from Tasks, #388 Ask side panel, #389 My profile, #390 team time timeline, #391 recent and pinned, #392 month in review.
 
 ## Why
 
@@ -32,7 +32,7 @@ The 2026-12-14 experience review ([ux-review-2026-12-14.md](../design/ux-review-
 
 ## Consequences
 
-- Release 2 gains the work in #364's answers; each piece gets its own issue once the mockups are approved.
-- Menus: `frontend/src/nav/menus.ts` changes and its tests; old routes redirect.
+- Release 2 gains the work in #364's answers, one issue per screen (#386 to #392).
+- Menus: `menuGroups` in `frontend/src/nav/menus.ts` (#386). Screens keep their addresses, so old links still work; breadcrumbs name the group (People ›, Insights ›).
 - The profile picture is new personal data: the data map and privacy notes are updated in the same PR that adds it.
 - Month in review spends within the Ask limit the owner set; no new spending.

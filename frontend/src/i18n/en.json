@@ -2772,5 +2772,22 @@
   "move.done": "Your access and your record now belong to this sign-in. The old one no longer works.",
   "move.waiting": "Admin access starts 24 hours from now, as for any new Admin.",
   "move.setUpAgain": "If you used an authenticator app or a confirmed email, set them up again on Me.",
-  "move.continue": "Continue"
+  "move.continue": "Continue",
+  "menu.plans": "Plans",
+  "menu.people": "People",
+  "menu.money": "Money",
+  "menu.sub.overview": "Overview",
+  "menu.sub.dashboards": "Dashboards",
+  "menu.sub.oversight": "Compare locations",
+  "menu.sub.map": "Map",
+  "menu.sub.team": "Team",
+  "menu.sub.time": "Time",
+  "menu.sub.payroll": "Payroll",
+  "menu.sub.bank": "Bank",
+  "menu.sub.bills": "Bills and invoices",
+  "menu.sub.books": "Books",
+  "menu.sub.setup": "Business setup",
+  "menu.sub.integrations": "Integrations",
+  "menu.sub.operations": "Operations",
+  "menu.sub.audit": "Audit trail"
 }

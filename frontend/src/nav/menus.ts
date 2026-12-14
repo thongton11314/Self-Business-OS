@@ -89,3 +89,100 @@ export function homePath(roles: readonly RoleKey[]): string {
 export function allPaths(release = CURRENT_RELEASE): string[] {
   return ITEMS.filter((i) => i.release <= release).map((i) => i.path);
 }
+
+// ---------------------------------------------------------------------------
+// Grouped desktop menu (#386, decision 0044, board 43): one place for every
+// screen, grouped by what you do. Routes don't move, so old links still work;
+// the phone bars above stay as in 0016 and "More" lists these groups.
+
+export type GroupId = "home" | "tasks" | "insights" | "plans" | "sales" | "booking" | "people" | "money" | "reports" | "admin" | "time" | "expenses" | "ask" | "me";
+
+export type SubId = "overview" | "dashboards" | "oversight" | "map" | "team" | "time" | "payroll" | "bank" | "bills" | "books" | "setup" | "integrations" | "operations" | "audit";
+
+export interface MenuSub {
+  id: SubId;
+  path: string;
+}
+
+export interface MenuGroup {
+  id: GroupId;
+  /** Where the group's own link goes: its main screen, or its first sub-item. */
+  path: string;
+  children: MenuSub[];
+}
+
+const SUB_PATH: Record<SubId, string> = {
+  overview: "/insights",
+  dashboards: "/dashboards",
+  oversight: "/oversight",
+  map: "/locations",
+  team: "/admin/people",
+  time: "/time",
+  payroll: "/admin/payroll",
+  bank: "/bank",
+  bills: "/bills",
+  books: "/books",
+  setup: "/admin/business",
+  integrations: "/admin/integrations",
+  operations: "/admin/operations",
+  audit: "/admin/audit",
+};
+
+const GROUP_ORDER: GroupId[] = ["home", "tasks", "insights", "plans", "sales", "booking", "people", "money", "reports", "admin", "time", "expenses", "ask", "me"];
+const SUB_ORDER: Record<string, SubId[]> = {
+  insights: ["overview", "dashboards", "oversight", "map"],
+  people: ["team", "time", "payroll"],
+  money: ["bank", "bills", "books"],
+  admin: ["setup", "integrations", "operations", "audit"],
+};
+const GROUP_PATH: Partial<Record<GroupId, string>> = { plans: "/plans", people: "/admin/people", money: "/bank" };
+const GROUP_RELEASE: Partial<Record<GroupId, number>> = { booking: 2 };
+
+type Shape = Partial<Record<GroupId, SubId[]>>;
+const MANAGING: Shape = { home: [], tasks: [], insights: ["overview", "dashboards", "oversight", "map"], plans: [], sales: [], booking: [], people: ["team", "time"], reports: [], admin: [] };
+const MONEY: Shape = { money: ["bank", "bills", "books"] };
+const ADMIN_SUBS: Shape = { admin: ["setup", "integrations", "operations", "audit"] };
+
+/** Groups and sub-items each role brings. A person with several roles gets the union. */
+const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
+  [RoleKey.Owner]: [MANAGING, { people: ["payroll"] }, MONEY, ADMIN_SUBS],
+  [RoleKey.Admin]: [MANAGING, ADMIN_SUBS],
+  [RoleKey.LocationManager]: [MANAGING],
+  [RoleKey.HrManager]: [MANAGING, { people: ["payroll"] }],
+  [RoleKey.FinanceController]: [MANAGING, MONEY, { admin: ["audit"] }],
+  [RoleKey.Accountant]: [{ home: [], tasks: [] }, MONEY, { reports: [] }],
+  [RoleKey.Cpa]: [{ home: [], money: ["books"], reports: [] }],
+  [RoleKey.Staff]: [{ time: [], expenses: [], ask: [], tasks: [], me: [] }],
+};
+
+/** The grouped desktop menu for these roles (empty when there are none). */
+export function menuGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE): MenuGroup[] {
+  const subs = new Map<GroupId, Set<SubId>>();
+  for (const r of roles)
+    for (const shape of GROUPS_BY_ROLE[r])
+      for (const [g, list] of Object.entries(shape) as [GroupId, SubId[]][]) {
+        const set = subs.get(g) ?? new Set<SubId>();
+        list.forEach((s) => set.add(s));
+        subs.set(g, set);
+      }
+  // A manager who also clocks in finds Time under People, not twice.
+  if (subs.get("people")?.has("time")) subs.delete("time");
+  // Staff-only menus keep the phone bar's order (0016).
+  const order: GroupId[] = subs.has("home") ? GROUP_ORDER : ["time", "expenses", "ask", "tasks", "me", ...GROUP_ORDER];
+  return [...new Set(order)]
+    .filter((g) => subs.has(g) && (GROUP_RELEASE[g] ?? 1) <= release)
+    .map((g) => {
+      const children = (SUB_ORDER[g] ?? []).filter((s) => subs.get(g)!.has(s)).map((s) => ({ id: s, path: SUB_PATH[s] }));
+      // The group's link opens its main screen, or its first sub-item when the
+      // person can't open that one (the CPA's Money is only Books).
+      const own = GROUP_PATH[g] ?? ITEMS.find((i) => i.id === g)?.path;
+      const path = children.length > 0 && !children.some((c) => c.path === own) && GROUP_PATH[g] ? children[0].path : (own ?? children[0]?.path ?? "/");
+      return { id: g, path, children };
+    });
+}
+
+/** Phone "More": the groups that aren't on the bar (Me is listed by the page itself). */
+export function moreGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE): MenuGroup[] {
+  const bar = new Set<string>(phoneBar(roles).map((i) => i.id));
+  return menuGroups(roles, release).filter((g) => !bar.has(g.id) && g.id !== "me");
+}

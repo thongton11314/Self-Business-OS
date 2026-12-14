@@ -90,7 +90,32 @@ test("staff get Time, Expenses, Ask, Tasks, Me on the bottom bar and land on Tim
 test("the owner's desktop menu", async () => {
   renderApp({ api: fakeApi([RoleKey.Owner]) });
   const menu = await screen.findByRole("navigation", { name: "Main menu" });
-  expect(items(menu)).toEqual(["Home", "Insights", "Locations", "Sales", "Tasks", "Reports", "Admin"]);
+  // Grouped by what you do (#386, board 43); every screen has a place.
+  expect(items(menu)).toEqual([
+    "Home",
+    "Tasks",
+    "Insights",
+    "Overview",
+    "Dashboards",
+    "Compare locations",
+    "Map",
+    "Plans",
+    "Sales",
+    "People",
+    "Team",
+    "Time",
+    "Payroll",
+    "Money",
+    "Bank",
+    "Bills and invoices",
+    "Books",
+    "Reports",
+    "Admin",
+    "Business setup",
+    "Integrations",
+    "Operations",
+    "Audit trail",
+  ]);
   expect(items(screen.getByRole("navigation", { name: "Bottom bar" }))).toEqual(["Home", "Tasks", "Ask", "Reports", "More"]);
   expect(await screen.findByRole("combobox", { name: "Scope" })).toHaveDisplayValue("Organization: Sample Org");
 });

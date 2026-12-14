@@ -11094,5 +11094,73 @@
   "move.continue": {
     "text": "Tiếp tục",
     "source": "ab43d664"
+  },
+  "menu.plans": {
+    "text": "Plans",
+    "source": "88c56053"
+  },
+  "menu.people": {
+    "text": "People",
+    "source": "8390060e"
+  },
+  "menu.money": {
+    "text": "Money",
+    "source": "b34b4bef"
+  },
+  "menu.sub.overview": {
+    "text": "Overview",
+    "source": "6a494fba"
+  },
+  "menu.sub.dashboards": {
+    "text": "Dashboards",
+    "source": "4f961498"
+  },
+  "menu.sub.oversight": {
+    "text": "Compare locations",
+    "source": "5221b4d8"
+  },
+  "menu.sub.map": {
+    "text": "Map",
+    "source": "44a7f051"
+  },
+  "menu.sub.team": {
+    "text": "Team",
+    "source": "2329c92c"
+  },
+  "menu.sub.time": {
+    "text": "Time",
+    "source": "dfe4e404"
+  },
+  "menu.sub.payroll": {
+    "text": "Payroll",
+    "source": "3b673e3a"
+  },
+  "menu.sub.bank": {
+    "text": "Bank",
+    "source": "a274c5b7"
+  },
+  "menu.sub.bills": {
+    "text": "Bills and invoices",
+    "source": "d0e77660"
+  },
+  "menu.sub.books": {
+    "text": "Books",
+    "source": "d9d036b1"
+  },
+  "menu.sub.setup": {
+    "text": "Business setup",
+    "source": "be038a82"
+  },
+  "menu.sub.integrations": {
+    "text": "Integrations",
+    "source": "e7fbaffa"
+  },
+  "menu.sub.operations": {
+    "text": "Operations",
+    "source": "a78e754f"
+  },
+  "menu.sub.audit": {
+    "text": "Audit trail",
+    "source": "34742914"
   }
 }
