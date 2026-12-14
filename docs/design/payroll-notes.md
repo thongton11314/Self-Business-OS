@@ -20,7 +20,7 @@ Left for follow-ups (#259's scope), now filed: time off (#275), per-person pay c
 
 | Topic | How it works |
 |---|---|
-| Who | The owner downloads (`payroll.approve`). HR managers and the owner set provider employee IDs (`people.manage`); the export step lists everyone paid in the period with their ID. |
+| Who | The owner downloads (`payroll.approve`). HR managers and the owner set provider employee IDs (`people.manage`); the export step lists everyone paid in the period with their ID. Each ID belongs to one person at the company; nobody but the owner changes their own; the owner is emailed when someone else changes one, and a register row whose ID two people hold is refused (#294). |
 | Provider IDs | One per person per company (`payroll_provider_id`), up to 40 characters. The export is refused, naming the people, until everyone paid has one. |
 | Gusto layout | Columns `Last_name, First_name, Gusto_employee_id, Regular_hours, Overtime_hours, Double_overtime_hours, cash_tips`, one row per person (places and carried-forward lines summed). The names follow Gusto's payroll CSV template as third-party docs list it; Gusto's own template also has SSN, title, bonus and other columns, which are left out (no tax IDs). Names are split at the last space. Check the first upload against the template Gusto offers, and switch to the standard layout and Gusto's column mapping if it differs. |
 | Standard layout | `provider_employee_id, name, location, pay_type, hours, amount, period_start, period_end, worked_in_period_start`, one row per person, place and pay type (`regular`, `overtime` hours; `cash_tips` amount). A carried-forward correction has an earlier `worked_in_period_start` and can be negative. |

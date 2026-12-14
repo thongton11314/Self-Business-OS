@@ -16,6 +16,8 @@ function saveFrom(qc: QueryClient, who: string, release: string) {
   qc.setQueryData(["home"], { total_cents: 12_345n, photo: new Uint8Array([1, 2, 3]) });
   qc.setQueryData(["person_sensitive", "7"], { sealed: new Uint8Array([9]) });
   qc.setQueryData(["sensitive_open", "7"], { tax_id: "secret" });
+  qc.setQueryData(["my_pay_stubs", who], [{ net_cents: 98_765n }]);
+  qc.setQueryData(["payroll-register", "1", "2026-12-07"], { rows: [{ gross_cents: 54_321n }] });
   vi.advanceTimersByTime(1_500);
   stop();
 }
@@ -27,12 +29,15 @@ test("a reload shows the last data at once, bigints and bytes intact", () => {
   expect(fresh.getQueryData(["home"])).toEqual({ total_cents: 12_345n, photo: new Uint8Array([1, 2, 3]) });
 });
 
-test("private details and key state are never copied", () => {
+test("private details, key state and pay figures are never copied", () => {
   saveFrom(client(), "alice", "r1");
   const raw = sessionStorage.getItem(STORE_KEY) ?? "";
   expect(raw).not.toContain("person_sensitive");
   expect(raw).not.toContain("sensitive_open");
   expect(raw).not.toContain("secret");
+  expect(raw).not.toContain("98765");
+  expect(raw).not.toContain("54321");
+  expect(raw).not.toContain("payroll");
 });
 
 test("someone else signing in gets nothing and the copy is dropped", () => {
