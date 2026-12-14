@@ -11806,5 +11806,33 @@
   "pins.recent": {
     "text": "Gần đây",
     "source": "50e888fe"
+  },
+  "monthReview.title": {
+    "text": "Tổng kết {month}",
+    "source": "2ed33c56"
+  },
+  "monthReview.byline": {
+    "text": "{company}, do Ask viết từ sổ sách đã chốt",
+    "source": "cb8f46c6"
+  },
+  "monthReview.pdf": {
+    "text": "Tải PDF",
+    "source": "643bf50b"
+  },
+  "monthReview.numbers": {
+    "text": "Xem số liệu",
+    "source": "910f2b8d"
+  },
+  "monthReview.section": {
+    "text": "Tổng kết tháng",
+    "source": "7d17db90"
+  },
+  "monthReview.writing": {
+    "text": "Ask đang viết tổng kết tháng…",
+    "source": "f7a08bf8"
+  },
+  "monthReview.notWritten": {
+    "text": "Chưa viết được tổng kết tháng: {why}",
+    "source": "2f5be9c2"
   }
 }

@@ -199,7 +199,7 @@ fn tax_rows(conn: &Connection, entity: i64, p: u32) -> CoreResult<Vec<TaxRow>> {
     Ok(rows)
 }
 
-fn read_company(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<()> {
+pub(crate) fn read_company(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<()> {
     let kind: Option<String> = conn
         .query_row("SELECT kind FROM node WHERE id = ?1", [entity], |r| {
             r.get(0)
@@ -427,7 +427,7 @@ pub fn list(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<Vec<Version
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn load(conn: &Connection, id: i64) -> CoreResult<Version> {
+pub(crate) fn load(conn: &Connection, id: i64) -> CoreResult<Version> {
     let summary = conn
         .query_row(&format!("{SUMMARY} WHERE v.id = ?1"), [id], summary)
         .optional()?
