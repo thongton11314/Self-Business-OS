@@ -63,6 +63,7 @@ export type Api = Pick<
   | "budget_vs_actual"
   | "note_budget_overrun"
   | "set_budget_alert_settings"
+  | "cash_forecast"
   | "finish_access_review"
   | "my_code_status"
   | "finish_code_setup"

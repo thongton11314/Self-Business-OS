@@ -213,6 +213,29 @@ pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult
             ));
         }
     }
+    for (id, name, _) in crate::home::companies(conn)? {
+        let Ok(f) = crate::cash_forecast::forecast(conn, ctx, Some(id)) else {
+            continue;
+        };
+        let (Some(wk), Some(floor), true) = (f.under_floor_week, f.floor_cents, f.with_budget)
+        else {
+            continue;
+        };
+        let w = &f.weeks[wk];
+        text.push_str(&format!(
+            "\n{name}: cash could dip under the {} floor in week {} (week of {}).{}\n",
+            money(floor),
+            wk + 1,
+            w.start,
+            link(origin, "/plans?tab=forecast")
+        ));
+        for (vendor, cents, due) in crate::cash_forecast::bills_in_week(conn, id, &w.start)? {
+            text.push_str(&format!(
+                "- Bill from {vendor}: {} due {due}\n",
+                money(cents)
+            ));
+        }
+    }
     let overs = crate::budget_actual::current_overs(conn, ctx).unwrap_or_default();
     if !overs.is_empty() {
         text.push_str(&format!(

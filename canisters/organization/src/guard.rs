@@ -105,6 +105,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("budget_vs_actual", Access::Guarded),
     ("set_budget_alert_settings", Access::Guarded),
     ("note_budget_overrun", Access::Guarded),
+    ("cash_forecast", Access::Guarded),
     ("my_code_status", Access::Guarded),
     ("finish_code_setup", Access::Guarded),
     ("confirm_code", Access::Guarded),
