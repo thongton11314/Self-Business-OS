@@ -18,13 +18,15 @@ import {
 } from "../bindings/organization/organization";
 import { money, periodLabel, readTrialBalanceCsv, trialBalanceTemplate, type OpeningFile } from "./money";
 import { button, input, primary, table, th } from "./style";
+import type { MessageKey } from "../i18n";
+import { useT } from "../i18n";
 
-export const TYPE_LABEL: Record<AccountTypeKey, string> = {
-  [AccountTypeKey.Asset]: "Asset",
-  [AccountTypeKey.Liability]: "Liability",
-  [AccountTypeKey.Equity]: "Equity",
-  [AccountTypeKey.Revenue]: "Revenue",
-  [AccountTypeKey.Expense]: "Expense",
+export const TYPE_LABEL: Record<AccountTypeKey, MessageKey> = {
+  [AccountTypeKey.Asset]: "books.type.asset",
+  [AccountTypeKey.Liability]: "books.type.liability",
+  [AccountTypeKey.Equity]: "books.type.equity",
+  [AccountTypeKey.Revenue]: "books.type.revenue",
+  [AccountTypeKey.Expense]: "books.type.expense",
 };
 
 function Problem({ text }: { text: string }) {
@@ -70,6 +72,7 @@ export type AccountActions = {
 const canBeBank = (t: AccountTypeKey) => t === AccountTypeKey.Asset || t === AccountTypeKey.Liability;
 
 export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly AccountView[]; canEdit: boolean; actions: AccountActions }) {
+  const { t } = useT();
   const [showArchived, setShowArchived] = useState(false);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -91,13 +94,13 @@ export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly
   };
 
   return (
-    <section aria-label="Chart of accounts" className="space-y-3">
+    <section aria-label={t("books.chartOfAccounts")} className="space-y-3">
       <table className={table}>
         <thead>
           <tr>
-            <th className={th}>Code</th>
-            <th className={th}>Name</th>
-            <th className={th}>Type</th>
+            <th className={th}>{t("books.code")}</th>
+            <th className={th}>{t("books.name")}</th>
+            <th className={th}>{t("books.type")}</th>
             <th />
           </tr>
         </thead>
@@ -114,29 +117,29 @@ export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly
                       if (await act.run(() => actions.rename(a.id, newName.trim()))) setEditing(null);
                     }}
                   >
-                    <input aria-label="New name" className={input} value={newName} autoFocus onChange={(e) => setNewName(e.target.value)} />
+                    <input aria-label={t("books.newName")} className={input} value={newName} autoFocus onChange={(e) => setNewName(e.target.value)} />
                     <button className={button} type="submit">
-                      Save
+                      {t("books.save")}
                     </button>
                     <button className={button} type="button" onClick={() => setEditing(null)}>
-                      Cancel
+                      {t("books.cancel")}
                     </button>
                   </form>
                 ) : (
                   <>
                     {a.name}
-                    {a.archived && " (archived)"}
+                    {a.archived && ` ${t("books.archivedSuffix")}`}
                   </>
                 )}
               </td>
               <td>
-                {TYPE_LABEL[a.account_type]}
-                {a.bank && " · bank or card"}
+                {t(TYPE_LABEL[a.account_type])}
+                {a.bank && ` · ${t("books.bankOrCardShort")}`}
               </td>
               <td className="space-x-1 text-right">
                 {actions.setBank && !a.archived && (a.bank || canBeBank(a.account_type)) && (
                   <button className={button} type="button" onClick={() => act.run(() => actions.setBank!(a.id, !a.bank))}>
-                    {a.bank ? "Not a bank account" : "Mark as bank account"}
+                    {a.bank ? t("books.notBank") : t("books.markBank")}
                   </button>
                 )}
                 {canEdit && editing !== a.id && (
@@ -150,11 +153,11 @@ export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly
                           setNewName(a.name);
                         }}
                       >
-                        Rename
+                        {t("books.rename")}
                       </button>
                     )}
                     <button className={button} type="button" onClick={() => act.run(() => actions.setArchived(a.id, !a.archived))}>
-                      {a.archived ? "Restore" : "Archive"}
+                      {a.archived ? t("books.restore") : t("books.archive")}
                     </button>
                   </>
                 )}
@@ -165,27 +168,27 @@ export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly
       </table>
       {archived > 0 && (
         <button className={button} type="button" onClick={() => setShowArchived((v) => !v)}>
-          {showArchived ? "Hide archived" : `Show archived (${archived})`}
+          {showArchived ? t("books.hideArchived") : t("books.showArchived", { n: archived })}
         </button>
       )}
       {canEdit && (
-        <form aria-label="Add account" onSubmit={add} className="flex flex-wrap gap-2">
-          <input aria-label="Code" placeholder="Code" className={`${input} w-24`} value={code} onChange={(e) => setCode(e.target.value)} />
-          <input aria-label="Name" placeholder="Name" className={input} value={name} onChange={(e) => setName(e.target.value)} />
-          <select aria-label="Type" className={input} value={type} onChange={(e) => setType(e.target.value as AccountTypeKey)}>
-            {Object.values(AccountTypeKey).map((t) => (
-              <option key={t} value={t}>
-                {TYPE_LABEL[t]}
+        <form aria-label={t("books.addAccount")} onSubmit={add} className="flex flex-wrap gap-2">
+          <input aria-label={t("books.code")} placeholder={t("books.code")} className={`${input} w-24`} value={code} onChange={(e) => setCode(e.target.value)} />
+          <input aria-label={t("books.name")} placeholder={t("books.name")} className={input} value={name} onChange={(e) => setName(e.target.value)} />
+          <select aria-label={t("books.type")} className={input} value={type} onChange={(e) => setType(e.target.value as AccountTypeKey)}>
+            {Object.values(AccountTypeKey).map((k) => (
+              <option key={k} value={k}>
+                {t(TYPE_LABEL[k])}
               </option>
             ))}
           </select>
           {canBeBank(type) && (
             <label className="flex items-center gap-1 text-sm">
-              <input type="checkbox" checked={bank} onChange={(e) => setBank(e.target.checked)} /> Bank or card account
+              <input type="checkbox" checked={bank} onChange={(e) => setBank(e.target.checked)} /> {t("books.bankOrCard")}
             </label>
           )}
           <button className={primary} type="submit" disabled={!code.trim() || !name.trim() || act.busy}>
-            Add account
+            {t("books.addAccount")}
           </button>
         </form>
       )}
@@ -196,12 +199,12 @@ export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly
 
 // ---------------------------------------------------------------- Journals
 
-export const STATUS_LABEL: Record<JournalStatus, string> = {
-  [JournalStatus.Draft]: "Draft",
-  [JournalStatus.Submitted]: "Waiting for approval",
-  [JournalStatus.Escalated]: "Waiting for a higher approver",
-  [JournalStatus.Posted]: "Posted",
-  [JournalStatus.Rejected]: "Sent back",
+export const STATUS_LABEL: Record<JournalStatus, MessageKey> = {
+  [JournalStatus.Draft]: "books.status.draft",
+  [JournalStatus.Submitted]: "books.status.submitted",
+  [JournalStatus.Escalated]: "books.status.escalated",
+  [JournalStatus.Posted]: "books.status.posted",
+  [JournalStatus.Rejected]: "books.status.rejected",
 };
 
 export type JournalActions = {
@@ -234,23 +237,24 @@ export function JournalsTab({
   /** The journal's attachments (#80), shown when it is open. */
   attachments?: (journalId: bigint) => ReactNode;
 }) {
+  const { t } = useT();
   const [open, setOpen] = useState<bigint | null>(null);
   const [note, setNote] = useState("");
   const [date, setDate] = useState("");
   const act = useAction();
   const acct = new Map(accounts.map((a) => [a.id, `${a.code} ${a.name}`]));
   const unit = new Map(units.map((u) => [u.id, u.name]));
-  if (!journals.length) return <p className="text-sm text-slate-500">No journals yet.</p>;
+  if (!journals.length) return <p className="text-sm text-slate-500">{t("books.noJournalsYet")}</p>;
   return (
-    <section aria-label="Journals" className="space-y-2">
+    <section aria-label={t("books.journals")} className="space-y-2">
       <table className={table}>
         <thead>
           <tr>
             <th className={th}>#</th>
-            <th className={th}>Date</th>
-            <th className={th}>Memo</th>
-            <th className={`${th} text-right`}>Total</th>
-            <th className={th}>Status</th>
+            <th className={th}>{t("books.date")}</th>
+            <th className={th}>{t("books.memo")}</th>
+            <th className={`${th} text-right`}>{t("books.total")}</th>
+            <th className={th}>{t("books.status")}</th>
           </tr>
         </thead>
         <tbody>
@@ -263,11 +267,11 @@ export function JournalsTab({
                 <td>{j.entry_date}</td>
                 <td>
                   {j.memo}
-                  {j.reverses_journal_id !== undefined && ` (reverses #${j.reverses_journal_id})`}
-                  {j.partner_journal_id !== undefined && ` (between companies, with #${j.partner_journal_id})`}
+                  {j.reverses_journal_id !== undefined && ` ${t("books.reverses", { id: j.reverses_journal_id })}`}
+                  {j.partner_journal_id !== undefined && ` ${t("books.withPartner", { id: j.partner_journal_id })}`}
                 </td>
                 <td className="text-right">{money(j.total_cents)}</td>
-                <td>{STATUS_LABEL[j.status]}</td>
+                <td>{t(STATUS_LABEL[j.status])}</td>
               </tr>,
               open === j.id && (
                 <tr key={`${j.id}-detail`}>
@@ -294,7 +298,7 @@ export function JournalsTab({
                     <div className="mt-2 flex flex-wrap gap-2">
                       {canDraft && mine && j.status === JournalStatus.Draft && (
                         <button className={button} type="button" onClick={() => act.run(() => actions.submit(j.id))}>
-                          Submit
+                          {t("books.submit")}
                         </button>
                       )}
                       {canApprove && !mine && waiting && (
@@ -302,17 +306,17 @@ export function JournalsTab({
                           <button className={primary} type="button" onClick={() => act.run(() => actions.approve(j.id))}>
                             Approve {money(j.total_cents)}
                           </button>
-                          <input aria-label="Note" placeholder="Why it goes back" className={input} value={note} onChange={(e) => setNote(e.target.value)} />
+                          <input aria-label={t("books.note")} placeholder={t("books.whyItGoesBack")} className={input} value={note} onChange={(e) => setNote(e.target.value)} />
                           <button className={button} type="button" disabled={!note.trim()} onClick={() => act.run(() => actions.sendBack(j.id, note.trim()))}>
-                            Send back
+                            {t("books.sendBack")}
                           </button>
                         </>
                       )}
                       {canDraft && j.status === JournalStatus.Posted && j.reversed_by_journal_id === undefined && j.reverses_journal_id === undefined && (
                         <>
-                          <input aria-label="Reversal date" type="date" className={input} value={date} onChange={(e) => setDate(e.target.value)} />
+                          <input aria-label={t("books.reversalDate")} type="date" className={input} value={date} onChange={(e) => setDate(e.target.value)} />
                           <button className={button} type="button" disabled={!date} onClick={() => act.run(() => actions.reverse(j.id, date))}>
-                            Reverse
+                            {t("books.reverse")}
                           </button>
                         </>
                       )}
@@ -326,7 +330,7 @@ export function JournalsTab({
       </table>
       {hasMore && actions.more && (
         <button className={button} type="button" onClick={actions.more}>
-          Older journals
+          {t("books.olderJournals")}
         </button>
       )}
       <Problem text={act.error} />
@@ -337,6 +341,7 @@ export function JournalsTab({
 // ---------------------------------------------------------------- Trial balance
 
 export function TrialBalanceTab({ rows, accounts, onOpen }: { rows: readonly TrialBalanceRow[]; accounts: readonly AccountView[]; onOpen?: (accountId: bigint) => void }) {
+  const { t } = useT();
   const byId = new Map(accounts.map((a) => [a.id, a]));
   let debit = 0n;
   let credit = 0n;
@@ -349,14 +354,14 @@ export function TrialBalanceTab({ rows, accounts, onOpen }: { rows: readonly Tri
     })
     .filter((x) => x.net !== 0n)
     .sort((x, y) => (x.a?.code ?? "").localeCompare(y.a?.code ?? ""));
-  if (!lines.length) return <p className="text-sm text-slate-500">Nothing posted in these months.</p>;
+  if (!lines.length) return <p className="text-sm text-slate-500">{t("books.nothingPostedInThese")}</p>;
   return (
-    <table aria-label="Trial balance" className={table}>
+    <table aria-label={t("books.trialBalance")} className={table}>
       <thead>
         <tr>
-          <th className={th}>Account</th>
-          <th className={`${th} text-right`}>Debit</th>
-          <th className={`${th} text-right`}>Credit</th>
+          <th className={th}>{t("books.account")}</th>
+          <th className={`${th} text-right`}>{t("books.debit")}</th>
+          <th className={`${th} text-right`}>{t("books.credit")}</th>
         </tr>
       </thead>
       <tbody>
@@ -380,7 +385,7 @@ export function TrialBalanceTab({ rows, accounts, onOpen }: { rows: readonly Tri
       </tbody>
       <tfoot>
         <tr className="border-t border-slate-300 font-semibold dark:border-slate-700">
-          <td className="py-1">Total</td>
+          <td className="py-1">{t("books.total")}</td>
           <td className="text-right" data-testid="tb-debit">
             {money(debit)}
           </td>
@@ -410,21 +415,22 @@ export function LedgerTab({
   onMore: () => void;
   onJournal?: (journalId: bigint) => void;
 }) {
+  const { t } = useT();
   const acct = new Map(accounts.map((a) => [a.id, `${a.code} ${a.name}`]));
   const unit = new Map(units.map((u) => [u.id, u.name]));
-  if (!lines.length) return <p className="text-sm text-slate-500">No posted lines for this choice.</p>;
+  if (!lines.length) return <p className="text-sm text-slate-500">{t("books.noPostedLinesFor")}</p>;
   return (
-    <section aria-label="General ledger" className="space-y-2">
+    <section aria-label={t("books.generalLedger")} className="space-y-2">
       <table className={table}>
         <thead>
           <tr>
-            <th className={th}>Date</th>
-            <th className={th}>Journal</th>
-            <th className={th}>Account</th>
-            <th className={th}>Location</th>
-            <th className={th}>Memo</th>
-            <th className={`${th} text-right`}>Debit</th>
-            <th className={`${th} text-right`}>Credit</th>
+            <th className={th}>{t("books.date")}</th>
+            <th className={th}>{t("books.journal")}</th>
+            <th className={th}>{t("books.account")}</th>
+            <th className={th}>{t("books.location")}</th>
+            <th className={th}>{t("books.memo")}</th>
+            <th className={`${th} text-right`}>{t("books.debit")}</th>
+            <th className={`${th} text-right`}>{t("books.credit")}</th>
           </tr>
         </thead>
         <tbody>
@@ -451,7 +457,7 @@ export function LedgerTab({
       </table>
       {hasMore && (
         <button type="button" className={button} onClick={onMore}>
-          Older lines
+          {t("books.olderLines")}
         </button>
       )}
     </section>
@@ -460,16 +466,16 @@ export function LedgerTab({
 
 // ---------------------------------------------------------------- Periods
 
-export const PERIOD_LABEL: Record<PeriodStatus, string> = {
-  [PeriodStatus.Open]: "Open",
-  [PeriodStatus.SoftClosed]: "Soft closed",
-  [PeriodStatus.HardClosed]: "Closed",
+export const PERIOD_LABEL: Record<PeriodStatus, MessageKey> = {
+  [PeriodStatus.Open]: "books.period.open",
+  [PeriodStatus.SoftClosed]: "books.period.softClosed",
+  [PeriodStatus.HardClosed]: "books.period.closed",
 };
 
-export const ITEM_LABEL: Record<CloseItem, string> = {
-  [CloseItem.DrawersClosed]: "Drawers closed",
-  [CloseItem.BankReconciled]: "Bank reconciled",
-  [CloseItem.DocumentsApproved]: "Documents approved",
+export const ITEM_LABEL: Record<CloseItem, MessageKey> = {
+  [CloseItem.DrawersClosed]: "books.item.drawers",
+  [CloseItem.BankReconciled]: "books.item.bank",
+  [CloseItem.DocumentsApproved]: "books.item.documents",
 };
 
 export type PeriodActions = {
@@ -487,14 +493,15 @@ export type PeriodRights = { close: boolean; signOff: boolean; reopen: boolean }
 const fmtTime = (ns?: bigint) => (ns === undefined ? "" : new Date(Number(ns / 1_000_000n)).toLocaleString());
 
 export function PeriodsList({ periods, selected, onSelect }: { periods: readonly PeriodView[]; selected?: number; onSelect: (p: number) => void }) {
+  const { t } = useT();
   return (
-    <ul aria-label="Months" className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
+    <ul aria-label={t("books.months")} className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
       {periods.map((p) => (
         <li key={p.period}>
           <button type="button" className={`flex w-full justify-between px-2 py-2 text-left ${selected === p.period ? "bg-teal-50 dark:bg-teal-950" : ""}`} onClick={() => onSelect(p.period)}>
             <span>{periodLabel(p.period)}</span>
             <span className="text-slate-500">
-              {PERIOD_LABEL[p.status]}
+              {t(PERIOD_LABEL[p.status])}
               {p.status === PeriodStatus.Open && ` · ${p.checks_done}/${p.checks_total}`}
               {p.reopens.some((r) => r.status === ReopenStatus.Requested) && " · reopen asked"}
             </span>
@@ -506,6 +513,7 @@ export function PeriodsList({ periods, selected, onSelect }: { periods: readonly
 }
 
 export function PeriodDetail({ period, checklist, rights, actions, nowNs }: { period: PeriodView; checklist: readonly CloseCheckView[]; rights: PeriodRights; actions: PeriodActions; nowNs: bigint }) {
+  const { t } = useT();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const act = useAction();
@@ -517,24 +525,24 @@ export function PeriodDetail({ period, checklist, rights, actions, nowNs }: { pe
   const waitingReopen = period.reopens.find((r) => r.status === ReopenStatus.Requested || (r.status === ReopenStatus.Approved && (r.effective_at_ns ?? 0n) > nowNs));
 
   return (
-    <section aria-label={`Close ${periodLabel(period.period)}`} className="space-y-4">
+    <section aria-label={t("books.closeMonth", { period: periodLabel(period.period) })} className="space-y-4">
       <header>
         <h2 className="text-lg font-semibold">
-          {periodLabel(period.period)}: {PERIOD_LABEL[period.status]}
+          {periodLabel(period.period)}: {t(PERIOD_LABEL[period.status])}
         </h2>
-        {period.hard_closed_at_ns !== undefined && period.status === PeriodStatus.HardClosed && <p className="text-sm text-slate-500">Closed {fmtTime(period.hard_closed_at_ns)}</p>}
-        {period.waiting_journals > 0 && open && (
-          <p className="text-sm text-amber-700 dark:text-amber-400">{period.waiting_journals} journal(s) in this month are waiting for approval. They block the soft close.</p>
+        {period.hard_closed_at_ns !== undefined && period.status === PeriodStatus.HardClosed && (
+          <p className="text-sm text-slate-500">{t("books.closedAt", { when: fmtTime(period.hard_closed_at_ns) })}</p>
         )}
+        {period.waiting_journals > 0 && open && <p className="text-sm text-amber-700 dark:text-amber-400">{t("books.waitingJournals", { n: period.waiting_journals })}</p>}
       </header>
 
-      <table aria-label="Close checklist" className={table}>
+      <table aria-label={t("books.closeChecklist")} className={table}>
         <thead>
           <tr>
-            <th className={th}>Location</th>
+            <th className={th}>{t("books.location")}</th>
             {Object.values(CloseItem).map((i) => (
               <th key={i} className={th}>
-                {ITEM_LABEL[i]}
+                {t(ITEM_LABEL[i])}
               </th>
             ))}
           </tr>
@@ -546,7 +554,7 @@ export function PeriodDetail({ period, checklist, rights, actions, nowNs }: { pe
               {Object.values(CloseItem).map((i) => {
                 const c = find(u, i);
                 const k = key(u, i);
-                const label = `${name}: ${ITEM_LABEL[i]}`;
+                const label = `${name}: ${t(ITEM_LABEL[i])}`;
                 return (
                   <td key={i} className="py-2 pr-2">
                     <label className="flex items-center gap-1">
@@ -557,13 +565,19 @@ export function PeriodDetail({ period, checklist, rights, actions, nowNs }: { pe
                         disabled={!open || !rights.close}
                         onChange={(e) => act.run(() => actions.check(u, i, e.target.checked ? CloseCheckState.Done : undefined, ""))}
                       />
-                      {c?.state === CloseCheckState.NotNeeded ? <span className="text-slate-500">Not needed: {c.note}</span> : c?.state === CloseCheckState.Done ? "Done" : ""}
+                      {c?.state === CloseCheckState.NotNeeded ? (
+                        <span className="text-slate-500">{t("books.notNeededNote", { note: c.note })}</span>
+                      ) : c?.state === CloseCheckState.Done ? (
+                        t("books.done")
+                      ) : (
+                        ""
+                      )}
                     </label>
                     {open && rights.close && c?.state === undefined && (
                       <div className="mt-1 flex gap-1">
                         <input
-                          aria-label={`${label} note`}
-                          placeholder="Not needed because…"
+                          aria-label={t("books.labelNote", { label })}
+                          placeholder={t("books.notNeededBecause")}
                           className={`${input} w-40 text-xs`}
                           value={notes[k] ?? ""}
                           onChange={(e) => setNotes({ ...notes, [k]: e.target.value })}
@@ -574,7 +588,7 @@ export function PeriodDetail({ period, checklist, rights, actions, nowNs }: { pe
                           disabled={!(notes[k] ?? "").trim()}
                           onClick={() => act.run(() => actions.check(u, i, CloseCheckState.NotNeeded, notes[k] ?? ""))}
                         >
-                          Not needed
+                          {t("books.notNeeded")}
                         </button>
                       </div>
                     )}
@@ -589,40 +603,47 @@ export function PeriodDetail({ period, checklist, rights, actions, nowNs }: { pe
       <div className="flex flex-wrap items-center gap-2">
         {open && rights.close && (
           <button type="button" className={primary} disabled={left > 0 || period.waiting_journals > 0 || act.busy} onClick={() => act.run(actions.softClose)}>
-            Soft close {periodLabel(period.period)}
+            {t("books.softCloseMonth", { period: periodLabel(period.period) })}
           </button>
         )}
-        {open && left > 0 && <span className="text-sm text-slate-500">{left} item(s) left</span>}
+        {open && left > 0 && <span className="text-sm text-slate-500">{t("books.itemsLeft", { n: left })}</span>}
         {period.status === PeriodStatus.SoftClosed && rights.close && (
           <button type="button" className={button} onClick={() => act.run(actions.undoSoftClose)}>
-            Undo soft close
+            {t("books.undoSoftClose")}
           </button>
         )}
         {period.status === PeriodStatus.SoftClosed && rights.signOff && (
           <button type="button" className={primary} onClick={() => act.run(actions.hardClose)}>
-            Close {periodLabel(period.period)}
+            {t("books.closeMonth", { period: periodLabel(period.period) })}
           </button>
         )}
       </div>
 
       {period.status === PeriodStatus.HardClosed && (rights.close || rights.reopen) && !waitingReopen && (
         <form
-          aria-label="Reopen"
+          aria-label={t("books.reopen")}
           className="flex flex-wrap gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             if (await act.run(() => actions.requestReopen(reason.trim()))) setReason("");
           }}
         >
-          <input aria-label="Reason to reopen" placeholder="Why it needs reopening" className={`${input} w-80`} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          <input
+            aria-label={t("books.reasonToReopen")}
+            placeholder={t("books.whyItNeedsReopening")}
+            className={`${input} w-80`}
+            value={reason}
+            maxLength={500}
+            onChange={(e) => setReason(e.target.value)}
+          />
           <button type="submit" className={button} disabled={!reason.trim()}>
-            {rights.reopen ? "Reopen (takes effect in 24 hours)" : "Ask the owner to reopen"}
+            {rights.reopen ? t("books.reopen24") : t("books.askReopen")}
           </button>
         </form>
       )}
 
       {period.reopens.length > 0 && (
-        <ul aria-label="Reopen requests" className="space-y-1 text-sm">
+        <ul aria-label={t("books.reopenRequests")} className="space-y-1 text-sm">
           {period.reopens.map((r) => {
             const pendingApproval = r.status === ReopenStatus.Approved && (r.effective_at_ns ?? 0n) > nowNs;
             return (
@@ -630,28 +651,28 @@ export function PeriodDetail({ period, checklist, rights, actions, nowNs }: { pe
                 <span>
                   “{r.reason}”:{" "}
                   {r.status === ReopenStatus.Requested
-                    ? "waiting for the owner"
+                    ? t("books.reopen.waiting")
                     : pendingApproval
-                      ? `approved, reopens ${fmtTime(r.effective_at_ns)}`
+                      ? t("books.reopen.approved", { when: fmtTime(r.effective_at_ns) })
                       : r.status === ReopenStatus.Approved
-                        ? "reopened"
+                        ? t("books.reopen.done")
                         : r.status === ReopenStatus.Declined
-                          ? "declined"
-                          : "cancelled"}
+                          ? t("books.reopen.declined")
+                          : t("books.reopen.cancelled")}
                 </span>
                 {r.status === ReopenStatus.Requested && rights.reopen && (
                   <>
                     <button type="button" className={primary} onClick={() => act.run(() => actions.decideReopen(r.id, true))}>
-                      Approve
+                      {t("books.approve")}
                     </button>
                     <button type="button" className={button} onClick={() => act.run(() => actions.decideReopen(r.id, false))}>
-                      Decline
+                      {t("books.decline")}
                     </button>
                   </>
                 )}
                 {(pendingApproval ? rights.reopen : r.status === ReopenStatus.Requested && (rights.reopen || rights.close)) && (
                   <button type="button" className={button} onClick={() => act.run(() => actions.cancelReopen(r.id))}>
-                    Cancel
+                    {t("books.cancel")}
                   </button>
                 )}
               </li>
@@ -667,6 +688,7 @@ export function PeriodDetail({ period, checklist, rights, actions, nowNs }: { pe
 // ---------------------------------------------------------------- Opening balances
 
 export function OpeningTab({ accounts, units, onEnter }: { accounts: readonly AccountView[]; units: readonly NodeView[]; onEnter: (asOf: string, file: OpeningFile) => Promise<unknown> }) {
+  const { t } = useT();
   const [asOf, setAsOf] = useState("");
   const [file, setFile] = useState<OpeningFile | null>(null);
   const [done, setDone] = useState(false);
@@ -680,23 +702,20 @@ export function OpeningTab({ accounts, units, onEnter }: { accounts: readonly Ac
     URL.revokeObjectURL(url);
   };
   return (
-    <section aria-label="Opening balances" className="max-w-2xl space-y-3 text-sm">
-      <p className="text-slate-600 dark:text-slate-400">
-        Your balances on the day before you start keeping books here, from your CPA or your old accounting app. Fill in the template (one row per account and location), save it as CSV, and upload it.
-        It must balance. It goes for approval like any journal.
-      </p>
+    <section aria-label={t("books.openingBalances")} className="max-w-2xl space-y-3 text-sm">
+      <p className="text-slate-600 dark:text-slate-400">{t("books.openingHelp")}</p>
       <button type="button" className={button} onClick={template}>
-        Download the template
+        {t("books.downloadTheTemplate")}
       </button>
       <label className="block">
-        Balances as of
-        <input type="date" aria-label="As of" className={`${input} ml-2`} value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+        {t("books.balancesAsOf")}
+        <input type="date" aria-label={t("books.asOf")} className={`${input} ml-2`} value={asOf} onChange={(e) => setAsOf(e.target.value)} />
       </label>
       <label className="block">
-        Trial balance file
+        {t("books.trialBalanceFile")}
         <input
           type="file"
-          aria-label="Trial balance file"
+          aria-label={t("books.trialBalanceFile")}
           accept=".csv,text/csv"
           className="ml-2"
           onChange={async (e) => {
@@ -721,9 +740,9 @@ export function OpeningTab({ accounts, units, onEnter }: { accounts: readonly Ac
         </div>
       )}
       <button type="button" className={primary} disabled={!asOf || !file || file.errors.length > 0 || act.busy} onClick={async () => setDone(await act.run(() => onEnter(asOf, file!)))}>
-        Submit opening balances
+        {t("books.submitOpeningBalances")}
       </button>
-      {done && <p role="status">Submitted for approval.</p>}
+      {done && <p role="status">{t("books.submittedForApproval")}</p>}
       <Problem text={act.error} />
     </section>
   );

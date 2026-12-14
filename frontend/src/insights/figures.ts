@@ -3,6 +3,9 @@
 import type { EChartsCoreOption } from "echarts/core";
 import type { InsightMonth, InsightYear, RoiView } from "../bindings/organization/organization";
 import { periodLabel } from "../books/money";
+import { getLang, translate, translateCount, type MessageKey, type Vars } from "../i18n";
+
+const tr = (key: MessageKey, vars?: Vars) => translate(getLang(), key, vars);
 
 /** "$3.18M", "$548k", "$950". */
 export function short(cents: bigint): string {
@@ -21,7 +24,7 @@ export function change(now: bigint, before: bigint): number | null {
 /** "▲ 12%", "▼ 3%", or "New". */
 export function changeText(now: bigint, before: bigint): string {
   const c = change(now, before);
-  if (c === null) return now > 0n ? "New" : "–";
+  if (c === null) return now > 0n ? tr("insight.new") : "–";
   const r = Math.round(c);
   return r >= 0 ? `▲ ${r}%` : `▼ ${-r}%`;
 }
@@ -53,20 +56,23 @@ export function window(months: readonly InsightMonth[], years: number) {
 export function trendSentence(months: readonly InsightMonth[], years: number): string {
   const { shown, before } = window(months, years);
   const withData = shown.filter((m) => m.revenue_cents !== 0n || m.expense_cents !== 0n);
-  if (!withData.length) return "No revenue recorded in this range yet.";
+  if (!withData.length) return tr("insight.trend.none");
   const total = withData.reduce((s, m) => s + m.revenue_cents, 0n);
   const prior = before.reduce((s, m) => s + m.revenue_cents, 0n);
   const imported = withData.filter((m) => m.imported).length;
-  const parts = [`Revenue over the last ${years === 1 ? "year" : `${years} years`} was ${short(total)}`];
   const c = change(total, prior);
-  if (c !== null) parts.push(`${c >= 0 ? "up" : "down"} ${Math.abs(Math.round(c))}% on the same months a year earlier`);
-  let s = parts.join(", ") + ".";
-  if (imported) s += ` ${imported} month${imported === 1 ? "" : "s"} come from the past-years upload.`;
+  const vars = { range: rangeText(years), total: short(total), pct: c === null ? 0 : Math.abs(Math.round(c)) };
+  let s = tr(c === null ? "insight.trend.total" : c >= 0 ? "insight.trend.up" : "insight.trend.down", vars);
+  if (imported) s += " " + translateCount(getLang(), "insight.trend.imported", imported);
   return s;
 }
 
-const css = (name: string, fallback: string) =>
-  typeof document === "undefined" ? fallback : getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+/** "year" or "3 years", for "the last …". */
+export function rangeText(years: number): string {
+  return years === 1 ? tr("insight.range.year") : tr("insight.range.years", { n: years });
+}
+
+const css = (name: string, fallback: string) => (typeof document === "undefined" ? fallback : getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback);
 
 /** Monthly revenue with last year's line and imported months shaded. */
 export function trendOption(months: readonly InsightMonth[], years: number): EChartsCoreOption {
@@ -89,21 +95,21 @@ export function trendOption(months: readonly InsightMonth[], years: number): ECh
     animation: false,
     grid: { left: 56, right: 16, top: 28, bottom: 28 },
     tooltip: { trigger: "axis", valueFormatter: (v: unknown) => `$${Math.round(Number(v)).toLocaleString()}` },
-    legend: { top: 0, data: ["This period", "A year earlier"] },
+    legend: { top: 0, data: [tr("insight.chart.thisPeriod"), tr("insight.chart.yearEarlier")] },
     xAxis: { type: "category", data: labels },
     yAxis: { type: "value", axisLabel: { formatter: (v: number) => short(BigInt(Math.round(v * 100))) } },
     series: [
       {
-        name: "This period",
+        name: tr("insight.chart.thisPeriod"),
         type: "line",
         data: shown.map((m) => dollars(m.revenue_cents)),
         lineStyle: { width: 3, color: teal },
         itemStyle: { color: teal },
         showSymbol: false,
-        markArea: areas.length ? { silent: true, itemStyle: { color: "rgba(148,163,184,0.18)" }, label: { show: true, formatter: "Imported" }, data: areas } : undefined,
+        markArea: areas.length ? { silent: true, itemStyle: { color: "rgba(148,163,184,0.18)" }, label: { show: true, formatter: tr("insight.chart.imported") }, data: areas } : undefined,
       },
       {
-        name: "A year earlier",
+        name: tr("insight.chart.yearEarlier"),
         type: "line",
         data: before.map((m) => dollars(m.revenue_cents)),
         lineStyle: { width: 2, color: "#A7DCD6" },
@@ -120,12 +126,26 @@ export function roiOption(r: RoiView): EChartsCoreOption {
     animation: false,
     grid: { left: 56, right: 16, top: 28, bottom: 28 },
     tooltip: { trigger: "axis", valueFormatter: (v: unknown) => `$${Math.round(Number(v)).toLocaleString()}` },
-    legend: { top: 0, data: ["Invested so far", "Returned so far"] },
+    legend: { top: 0, data: [tr("insight.chart.invested"), tr("insight.chart.returned")] },
     xAxis: { type: "category", data: r.curve.map((p) => periodLabel(p.period)) },
     yAxis: { type: "value", axisLabel: { formatter: (v: number) => short(BigInt(Math.round(v * 100))) } },
     series: [
-      { name: "Invested so far", type: "line", data: r.curve.map((p) => Number(p.invested_cents) / 100), lineStyle: { color: "#C2410C" }, itemStyle: { color: "#C2410C" }, showSymbol: false },
-      { name: "Returned so far", type: "line", data: r.curve.map((p) => Number(p.returned_cents) / 100), lineStyle: { width: 3, color: "#0B6E69" }, itemStyle: { color: "#0B6E69" }, showSymbol: false },
+      {
+        name: tr("insight.chart.invested"),
+        type: "line",
+        data: r.curve.map((p) => Number(p.invested_cents) / 100),
+        lineStyle: { color: "#C2410C" },
+        itemStyle: { color: "#C2410C" },
+        showSymbol: false,
+      },
+      {
+        name: tr("insight.chart.returned"),
+        type: "line",
+        data: r.curve.map((p) => Number(p.returned_cents) / 100),
+        lineStyle: { width: 3, color: "#0B6E69" },
+        itemStyle: { color: "#0B6E69" },
+        showSymbol: false,
+      },
     ],
   };
 }
@@ -138,8 +158,8 @@ export function roiPercent(r: RoiView): number | null {
 
 /** "Paid back in month 7", "Not yet", or "No investment recorded". */
 export function paybackText(r: RoiView): string {
-  if (r.invested_cents <= 0n) return "No investment recorded";
-  if (r.paid_back === undefined || r.since === undefined) return "Not yet";
+  if (r.invested_cents <= 0n) return tr("insight.payback.none");
+  if (r.paid_back === undefined || r.since === undefined) return tr("insight.payback.notYet");
   const months = (Math.floor(r.paid_back / 100) - Math.floor(r.since / 100)) * 12 + (r.paid_back % 100) - (r.since % 100) + 1;
-  return `Paid back in month ${months}`;
+  return tr("insight.payback.month", { n: months });
 }

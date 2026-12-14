@@ -5,31 +5,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import {
-  CatalogKey,
-  PayTypeKey,
-  ProgramKindKey,
-  RoleKey,
-  type BusinessLineView,
-  type CatalogsView,
-  type JobTitleView,
-  type ProgramView,
-} from "../bindings/organization/organization";
+import { CatalogKey, PayTypeKey, ProgramKindKey, RoleKey, type BusinessLineView, type CatalogsView, type JobTitleView, type ProgramView } from "../bindings/organization/organization";
 import { ROLE_LABEL, isDelayed } from "../nav/roles";
 import { dollars, parseDollars } from "./AdminPage";
+import { formatDate, getLang, translate, useT, type MessageKey, type Vars } from "../i18n";
+
+const tr = (key: MessageKey, vars?: Vars) => translate(getLang(), key, vars);
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
 
-export const PROGRAM_KIND_LABEL: Record<ProgramKindKey, string> = {
-  [ProgramKindKey.Promotion]: "Promotion",
-  [ProgramKindKey.Campaign]: "Campaign",
-  [ProgramKindKey.Launch]: "Launch",
-  [ProgramKindKey.NewLocation]: "New location",
-  [ProgramKindKey.HiringPush]: "Hiring push",
-  [ProgramKindKey.Loyalty]: "Loyalty",
-  [ProgramKindKey.Membership]: "Membership",
+export const PROGRAM_KIND_LABEL: Record<ProgramKindKey, MessageKey> = {
+  [ProgramKindKey.Promotion]: "money.kind.promotion",
+  [ProgramKindKey.Campaign]: "money.kind.campaign",
+  [ProgramKindKey.Launch]: "money.kind.launch",
+  [ProgramKindKey.NewLocation]: "money.kind.newLocation",
+  [ProgramKindKey.HiringPush]: "money.kind.hiringPush",
+  [ProgramKindKey.Loyalty]: "money.kind.loyalty",
+  [ProgramKindKey.Membership]: "money.kind.membership",
 };
 
 /** Roles a title can suggest: never Owner or Admin, which are given one person at a time. */
@@ -52,14 +46,14 @@ const centsText = (c: bigint | undefined) => (c === undefined ? "" : (Number(c) 
 
 export function payBand(t: JobTitleView): string {
   if (t.pay_min_cents === undefined && t.pay_max_cents === undefined) return "";
-  const unit = t.pay_type === PayTypeKey.Hourly ? " an hour" : " a year";
+  const unit = " " + tr(t.pay_type === PayTypeKey.Hourly ? "money.anHour" : "money.aYear");
   const parts = [t.pay_min_cents, t.pay_max_cents].filter((c): c is bigint => c !== undefined).map((c) => dollars(c).replace(/\.00$/, ""));
   return parts.join("–") + unit;
 }
 
 export function programDates(p: ProgramView): string {
-  if (!p.starts_on && !p.ends_on) return "Ongoing";
-  return `${p.starts_on ?? "…"} – ${p.ends_on ?? "open"}`;
+  if (!p.starts_on && !p.ends_on) return tr("money.ongoing");
+  return `${p.starts_on ? formatDate(getLang(), p.starts_on) : "…"} – ${p.ends_on ? formatDate(getLang(), p.ends_on) : tr("money.open")}`;
 }
 
 export type CatalogActions = {
@@ -70,6 +64,7 @@ export type CatalogActions = {
 };
 
 export function CatalogsSection({ canEdit }: { canEdit: boolean }) {
+  const { t } = useT();
   const { api, principal } = useAuth();
   const qc = useQueryClient();
   const key = ["catalogs", principal];
@@ -81,56 +76,65 @@ export function CatalogsSection({ canEdit }: { canEdit: boolean }) {
     saveProgram: (p) => m.mutateAsync(async () => ok(await api!.save_program(p))),
     archive: (c, id, archived) => m.mutateAsync(async () => ok(await api!.archive_catalog_item(c, id, archived))),
   };
-  if (q.isLoading) return <p>Loading catalogs…</p>;
+  if (q.isLoading) return <p>{t("money.loadingCatalogs")}</p>;
   if (q.error) return <p role="alert">{q.error.message}</p>;
   return <CatalogsScreen catalogs={q.data!} canEdit={canEdit} actions={actions} />;
 }
 
 export function CatalogsScreen({ catalogs, canEdit, actions }: { catalogs: CatalogsView; canEdit: boolean; actions: CatalogActions }) {
+  const { t } = useT();
   return (
     <div className="space-y-10">
       <Catalog
-        title="Job titles"
-        note="What someone is called and paid. Their app role, what they can do in Business OS, is set separately."
-        newLabel="New title"
+        title={t("money.jobTitles")}
+        note={t("money.titlesNote")}
+        newLabel={t("money.newTitle")}
         canEdit={canEdit}
-        head={["Title", "Pay band", "Pay type", "Billable", "Price per hour", "Cost rate", "Default app role"]}
+        head={[t("money.title"), t("money.payBand"), t("money.payType"), t("money.billable"), t("money.pricePerHour"), t("money.costRate"), t("money.defaultAppRole")]}
         items={catalogs.job_titles}
-        cells={(t) => [t.name, payBand(t), t.pay_type === PayTypeKey.Hourly ? "Hourly" : "Salary", t.billable ? "Yes" : "No", money(t.bill_rate_cents), money(t.cost_rate_cents), ROLE_LABEL[t.default_role]]}
-        form={(t, done) => <TitleForm item={t} onSave={actions.saveTitle} done={done} />}
-        onArchive={(t) => actions.archive(CatalogKey.JobTitle, t.id!, !t.archived)}
-        footer="Changing a title's price or cost rate applies from the date you change it; past sales keep their prices."
+        cells={(x) => [
+          x.name,
+          payBand(x),
+          x.pay_type === PayTypeKey.Hourly ? t("money.hourly") : t("money.salary"),
+          x.billable ? t("money.yes") : t("money.no"),
+          money(x.bill_rate_cents),
+          money(x.cost_rate_cents),
+          ROLE_LABEL[x.default_role],
+        ]}
+        form={(x, done) => <TitleForm item={x} onSave={actions.saveTitle} done={done} />}
+        onArchive={(x) => actions.archive(CatalogKey.JobTitle, x.id!, !x.archived)}
+        footer={t("money.titlesFooter")}
       />
       <Catalog
-        title="Business lines"
-        note="Each line's revenue, costs and profit come from tags filled in automatically."
-        newLabel="New business line"
+        title={t("money.businessLines")}
+        note={t("money.linesNote")}
+        newLabel={t("money.newLine")}
         canEdit={canEdit}
-        head={["Business line", "Started", "Manager", "Target margin", "Growth for planning", "Margin for planning"]}
+        head={[t("money.businessLine"), t("money.started"), t("money.manager"), t("money.targetMargin"), t("money.growthPlanning"), t("money.marginPlanning")]}
         items={catalogs.business_lines}
         cells={(l) => [
-          l.planned ? `${l.name} (planned)` : l.name,
-          l.started_on ? (l.planned ? `Planned ${l.started_on}` : l.started_on) : "",
+          l.planned ? t("money.plannedName", { name: l.name }) : l.name,
+          l.started_on ? (l.planned ? t("money.plannedOn", { date: formatDate(getLang(), l.started_on) }) : formatDate(getLang(), l.started_on)) : "",
           l.manager ?? "",
           percent(l.target_margin_bp),
-          l.growth_bp === undefined ? "From actuals" : `Your setting: ${percent(l.growth_bp)} a year`,
-          l.plan_margin_bp === undefined ? "From actuals" : `Your setting: ${percent(l.plan_margin_bp)}`,
+          l.growth_bp === undefined ? t("money.fromActuals") : t("money.settingYear", { pct: percent(l.growth_bp) }),
+          l.plan_margin_bp === undefined ? t("money.fromActuals") : t("money.setting", { pct: percent(l.plan_margin_bp) }),
         ]}
         form={(l, done) => <LineForm item={l} onSave={actions.saveLine} done={done} />}
         onArchive={(l) => actions.archive(CatalogKey.BusinessLine, l.id!, !l.archived)}
-        footer="Growth and margin for planning start from the last 12 months of actuals. Override any of them; Run rate and what-if uses your settings."
+        footer={t("money.linesFooter")}
       />
       <Catalog
-        title="Programs"
-        note="Promotions, campaigns, launches and loyalty rewards. Sales, bills and time inside a program's dates and scope are tagged to it automatically."
-        newLabel="New program"
+        title={t("money.programs")}
+        note={t("money.programsNote")}
+        newLabel={t("money.newProgram")}
         canEdit={canEdit}
-        head={["Program", "Type", "Dates", "Budget", "Applies to"]}
+        head={[t("money.program"), t("money.type"), t("money.dates"), t("money.budget"), t("money.appliesTo")]}
         items={catalogs.programs}
-        cells={(p) => [p.name, PROGRAM_KIND_LABEL[p.kind], programDates(p), money(p.budget_cents), p.applies_to]}
+        cells={(p) => [p.name, t(PROGRAM_KIND_LABEL[p.kind]), programDates(p), money(p.budget_cents), p.applies_to]}
         form={(p, done) => <ProgramForm item={p} onSave={actions.saveProgram} done={done} />}
         onArchive={(p) => actions.archive(CatalogKey.Program, p.id!, !p.archived)}
-        footer="Each program shows its cost and return in Insights, Programs and ROI."
+        footer={t("money.programsFooter")}
       />
     </div>
   );
@@ -159,11 +163,12 @@ function Catalog<T extends { id?: bigint; name: string; archived: boolean }>({
   onArchive: (t: T) => Promise<unknown>;
   footer: string;
 }) {
+  const { t } = useT();
   // "new", an item id, or nothing open.
   const [open, setOpen] = useState<string>();
   const [showArchived, setShowArchived] = useState(false);
-  const shown = items.filter((t) => showArchived || !t.archived);
-  const archivedCount = items.length - items.filter((t) => !t.archived).length;
+  const shown = items.filter((x) => showArchived || !x.archived);
+  const archivedCount = items.length - items.filter((x) => !x.archived).length;
   return (
     <section aria-label={title}>
       <div className="flex items-start justify-between gap-3">
@@ -191,29 +196,29 @@ function Catalog<T extends { id?: bigint; name: string; archived: boolean }>({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-            {shown.map((t) => {
-              const id = t.id!.toString();
+            {shown.map((x) => {
+              const id = x.id!.toString();
               return open === id ? (
                 <tr key={id}>
                   <td colSpan={head.length + 1} className="py-2">
-                    {form(t, () => setOpen(undefined))}
+                    {form(x, () => setOpen(undefined))}
                   </td>
                 </tr>
               ) : (
-                <tr key={id} className={t.archived ? "text-slate-500" : ""}>
-                  {cells(t).map((c, i) => (
+                <tr key={id} className={x.archived ? "text-slate-500" : ""}>
+                  {cells(x).map((c, i) => (
                     <td key={i} className="py-2 pr-3">
                       {c}
-                      {i === 0 && t.archived && <span className="ml-2 text-xs">Archived</span>}
+                      {i === 0 && x.archived && <span className="ml-2 text-xs">{t("money.archived")}</span>}
                     </td>
                   ))}
                   <td className="whitespace-nowrap py-2 text-right">
-                    {canEdit && !t.archived && (
-                      <button type="button" className={`${button} mr-2`} onClick={() => setOpen(id)} aria-label={`Edit ${t.name}`}>
-                        Edit
+                    {canEdit && !x.archived && (
+                      <button type="button" className={`${button} mr-2`} onClick={() => setOpen(id)} aria-label={t("money.editName", { name: x.name })}>
+                        {t("money.edit")}
                       </button>
                     )}
-                    {canEdit && <ArchiveButton archived={t.archived} name={t.name} onClick={() => onArchive(t)} />}
+                    {canEdit && <ArchiveButton archived={x.archived} name={x.name} onClick={() => onArchive(x)} />}
                   </td>
                 </tr>
               );
@@ -221,7 +226,7 @@ function Catalog<T extends { id?: bigint; name: string; archived: boolean }>({
             {shown.length === 0 && (
               <tr>
                 <td colSpan={head.length + 1} className="py-3 text-slate-500">
-                  None yet.
+                  {t("money.noneYet")}
                 </td>
               </tr>
             )}
@@ -231,7 +236,7 @@ function Catalog<T extends { id?: bigint; name: string; archived: boolean }>({
       <p className="mt-2 text-xs text-slate-500">{footer}</p>
       {archivedCount > 0 && (
         <button type="button" className="mt-1 text-xs underline" onClick={() => setShowArchived((v) => !v)}>
-          {showArchived ? "Hide archived" : `Show archived (${archivedCount})`}
+          {showArchived ? t("books.hideArchived") : t("books.showArchived", { n: archivedCount })}
         </button>
       )}
     </section>
@@ -239,6 +244,7 @@ function Catalog<T extends { id?: bigint; name: string; archived: boolean }>({
 }
 
 function ArchiveButton({ archived, name, onClick }: { archived: boolean; name: string; onClick: () => Promise<unknown> }) {
+  const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   return (
@@ -247,7 +253,7 @@ function ArchiveButton({ archived, name, onClick }: { archived: boolean; name: s
         type="button"
         className={button}
         disabled={busy}
-        aria-label={`${archived ? "Restore" : "Archive"} ${name}`}
+        aria-label={t(archived ? "money.restoreName" : "money.archiveName", { name })}
         onClick={() => {
           setBusy(true);
           onClick()
@@ -256,7 +262,7 @@ function ArchiveButton({ archived, name, onClick }: { archived: boolean; name: s
             .finally(() => setBusy(false));
         }}
       >
-        {archived ? "Restore" : "Archive"}
+        {archived ? t("books.restore") : t("books.archive")}
       </button>
       {error && (
         <span role="alert" className="ml-2 text-red-700 dark:text-red-400">
@@ -269,6 +275,7 @@ function ArchiveButton({ archived, name, onClick }: { archived: boolean; name: s
 
 /** Shared form shell: save, cancel, error. `build` returns the item or an error message. */
 function FormShell<T>({ build, onSave, done, children }: { build: () => T | string; onSave: (t: T) => Promise<unknown>; done: () => void; children: ReactNode }) {
+  const { t } = useT();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
@@ -290,10 +297,10 @@ function FormShell<T>({ build, onSave, done, children }: { build: () => T | stri
       {children}
       <div className="flex items-end gap-2 sm:col-span-3">
         <button type="submit" className={primary} disabled={busy}>
-          Save
+          {t("money.save")}
         </button>
         <button type="button" className={button} onClick={done}>
-          Cancel
+          {t("money.cancel")}
         </button>
       </div>
       {error && (
@@ -317,10 +324,11 @@ function Field({ label, children, wide }: { label: string; children: ReactNode; 
 /** Dollar text → cents, undefined for blank, or an error string. */
 function amount(text: string, what: string): bigint | undefined | string {
   const v = parseDollars(text);
-  return v === null ? `${what} must be a dollar amount` : v;
+  return v === null ? tr("money.err.dollars", { what }) : v;
 }
 
 function TitleForm({ item, onSave, done }: { item?: JobTitleView; onSave: CatalogActions["saveTitle"]; done: () => void }) {
+  const { t } = useT();
   const [name, setName] = useState(item?.name ?? "");
   const [payType, setPayType] = useState(item?.pay_type ?? PayTypeKey.Hourly);
   const [min, setMin] = useState(centsText(item?.pay_min_cents));
@@ -330,7 +338,7 @@ function TitleForm({ item, onSave, done }: { item?: JobTitleView; onSave: Catalo
   const [cost, setCost] = useState(centsText(item?.cost_rate_cents));
   const [role, setRole] = useState(item?.default_role ?? RoleKey.Staff);
   const build = (): JobTitleView | string => {
-    const vals = [amount(min, "Pay from"), amount(max, "Pay to"), amount(bill, "Price per hour"), amount(cost, "Cost rate")];
+    const vals = [amount(min, t("money.payFrom")), amount(max, t("money.payTo")), amount(bill, t("money.pricePerHour")), amount(cost, t("money.costRate"))];
     const bad = vals.find((v) => typeof v === "string");
     if (typeof bad === "string") return bad;
     const [a, b, c, d] = vals as (bigint | undefined)[];
@@ -338,16 +346,16 @@ function TitleForm({ item, onSave, done }: { item?: JobTitleView; onSave: Catalo
   };
   return (
     <FormShell build={build} onSave={onSave} done={done}>
-      <Field label="Title">
+      <Field label={t("money.title")}>
         <input className={input} value={name} required maxLength={80} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Pay type">
+      <Field label={t("money.payType")}>
         <select className={input} value={payType} onChange={(e) => setPayType(e.target.value as PayTypeKey)}>
-          <option value={PayTypeKey.Hourly}>Hourly</option>
-          <option value={PayTypeKey.Salary}>Salary</option>
+          <option value={PayTypeKey.Hourly}>{t("money.hourly")}</option>
+          <option value={PayTypeKey.Salary}>{t("money.salary")}</option>
         </select>
       </Field>
-      <Field label="Default app role">
+      <Field label={t("money.defaultAppRole")}>
         <select className={input} value={role} onChange={(e) => setRole(e.target.value as RoleKey)}>
           {TITLE_ROLES.map((r) => (
             <option key={r} value={r}>
@@ -356,20 +364,20 @@ function TitleForm({ item, onSave, done }: { item?: JobTitleView; onSave: Catalo
           ))}
         </select>
       </Field>
-      <Field label={payType === PayTypeKey.Hourly ? "Pay from (per hour)" : "Pay from (per year)"}>
+      <Field label={payType === PayTypeKey.Hourly ? t("money.payFromHour") : t("money.payFromYear")}>
         <input className={input} value={min} inputMode="decimal" onChange={(e) => setMin(e.target.value)} />
       </Field>
-      <Field label={payType === PayTypeKey.Hourly ? "Pay to (per hour)" : "Pay to (per year)"}>
+      <Field label={payType === PayTypeKey.Hourly ? t("money.payToHour") : t("money.payToYear")}>
         <input className={input} value={max} inputMode="decimal" onChange={(e) => setMax(e.target.value)} />
       </Field>
       <label className="flex items-end gap-2 text-sm">
         <input type="checkbox" checked={billable} onChange={(e) => setBillable(e.target.checked)} />
-        Billable
+        {t("money.billable")}
       </label>
-      <Field label="Price per hour">
+      <Field label={t("money.pricePerHour")}>
         <input className={input} value={bill} inputMode="decimal" onChange={(e) => setBill(e.target.value)} />
       </Field>
-      <Field label="Cost rate per hour">
+      <Field label={t("money.costRatePerHour")}>
         <input className={input} value={cost} inputMode="decimal" onChange={(e) => setCost(e.target.value)} />
       </Field>
     </FormShell>
@@ -378,10 +386,11 @@ function TitleForm({ item, onSave, done }: { item?: JobTitleView; onSave: Catalo
 
 function pct(text: string, what: string): number | undefined | string {
   const v = parsePercent(text);
-  return v === null ? `${what} must be a percentage` : v;
+  return v === null ? tr("money.err.percent", { what }) : v;
 }
 
 function LineForm({ item, onSave, done }: { item?: BusinessLineView; onSave: CatalogActions["saveLine"]; done: () => void }) {
+  const { t } = useT();
   const [name, setName] = useState(item?.name ?? "");
   const [started, setStarted] = useState(item?.started_on ?? "");
   const [manager, setManager] = useState(item?.manager ?? "");
@@ -390,17 +399,17 @@ function LineForm({ item, onSave, done }: { item?: BusinessLineView; onSave: Cat
   const [growth, setGrowth] = useState(percent(item?.growth_bp));
   const [margin, setMargin] = useState(percent(item?.plan_margin_bp));
   const build = (): BusinessLineView | string => {
-    const vals = [pct(target, "Target margin"), pct(growth, "Growth for planning"), pct(margin, "Margin for planning")];
+    const vals = [pct(target, t("money.targetMargin")), pct(growth, t("money.growthPlanning")), pct(margin, t("money.marginPlanning"))];
     const bad = vals.find((v) => typeof v === "string");
     if (typeof bad === "string") return bad;
-    const [t, g, m] = vals as (number | undefined)[];
+    const [tm, g, m] = vals as (number | undefined)[];
     return {
       id: item?.id,
       name,
       started_on: started || undefined,
       manager: manager.trim() || undefined,
       planned,
-      target_margin_bp: t,
+      target_margin_bp: tm,
       growth_bp: g,
       plan_margin_bp: m,
       archived: false,
@@ -408,34 +417,35 @@ function LineForm({ item, onSave, done }: { item?: BusinessLineView; onSave: Cat
   };
   return (
     <FormShell build={build} onSave={onSave} done={done}>
-      <Field label="Business line">
+      <Field label={t("money.businessLine")}>
         <input className={input} value={name} required maxLength={80} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label={planned ? "Planned start" : "Started"}>
+      <Field label={planned ? t("money.plannedStart") : t("money.started")}>
         <input type="date" className={input} value={started} onChange={(e) => setStarted(e.target.value)} />
       </Field>
-      <Field label="Manager">
+      <Field label={t("money.manager")}>
         <input className={input} value={manager} maxLength={200} onChange={(e) => setManager(e.target.value)} />
       </Field>
       <label className="flex items-end gap-2 text-sm">
         <input type="checkbox" checked={planned} onChange={(e) => setPlanned(e.target.checked)} />
-        Planned, not started yet
+        {t("money.plannedNotStartedYet")}
       </label>
-      <Field label="Target margin">
+      <Field label={t("money.targetMargin")}>
         <input className={input} value={target} placeholder="25%" onChange={(e) => setTarget(e.target.value)} />
       </Field>
       <span />
-      <Field label="Growth a year for planning (blank: from actuals)">
-        <input className={input} value={growth} placeholder="From actuals" onChange={(e) => setGrowth(e.target.value)} />
+      <Field label={t("money.growthAYearFor")}>
+        <input className={input} value={growth} placeholder={t("money.fromActuals")} onChange={(e) => setGrowth(e.target.value)} />
       </Field>
-      <Field label="Margin for planning (blank: from actuals)">
-        <input className={input} value={margin} placeholder="From actuals" onChange={(e) => setMargin(e.target.value)} />
+      <Field label={t("money.marginForPlanningBlank")}>
+        <input className={input} value={margin} placeholder={t("money.fromActuals")} onChange={(e) => setMargin(e.target.value)} />
       </Field>
     </FormShell>
   );
 }
 
 function ProgramForm({ item, onSave, done }: { item?: ProgramView; onSave: CatalogActions["saveProgram"]; done: () => void }) {
+  const { t } = useT();
   const [name, setName] = useState(item?.name ?? "");
   const [kind, setKind] = useState(item?.kind ?? ProgramKindKey.Promotion);
   const [starts, setStarts] = useState(item?.starts_on ?? "");
@@ -444,9 +454,9 @@ function ProgramForm({ item, onSave, done }: { item?: ProgramView; onSave: Catal
   const [applies, setApplies] = useState(item?.applies_to ?? "");
   const [owner, setOwner] = useState(item?.owner_name ?? "");
   const build = (): ProgramView | string => {
-    const b = amount(budget, "Budget");
+    const b = amount(budget, t("money.budget"));
     if (typeof b === "string") return b;
-    if (starts && ends && ends < starts) return "A program can't end before it starts";
+    if (starts && ends && ends < starts) return t("money.err.endBeforeStart");
     return {
       id: item?.id,
       name,
@@ -461,32 +471,32 @@ function ProgramForm({ item, onSave, done }: { item?: ProgramView; onSave: Catal
   };
   return (
     <FormShell build={build} onSave={onSave} done={done}>
-      <Field label="Program">
+      <Field label={t("money.program")}>
         <input className={input} value={name} required maxLength={80} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Type">
+      <Field label={t("money.type")}>
         <select className={input} value={kind} onChange={(e) => setKind(e.target.value as ProgramKindKey)}>
           {(Object.keys(PROGRAM_KIND_LABEL) as ProgramKindKey[]).map((k) => (
             <option key={k} value={k}>
-              {PROGRAM_KIND_LABEL[k]}
+              {t(PROGRAM_KIND_LABEL[k])}
             </option>
           ))}
         </select>
       </Field>
-      <Field label="Budget">
+      <Field label={t("money.budget")}>
         <input className={input} value={budget} inputMode="decimal" onChange={(e) => setBudget(e.target.value)} />
       </Field>
-      <Field label="Starts">
+      <Field label={t("money.starts")}>
         <input type="date" className={input} value={starts} onChange={(e) => setStarts(e.target.value)} />
       </Field>
-      <Field label="Ends (blank: open or ongoing)">
+      <Field label={t("money.endsBlankOpenOr")}>
         <input type="date" className={input} value={ends} onChange={(e) => setEnds(e.target.value)} />
       </Field>
-      <Field label="Owner">
+      <Field label={t("money.owner")}>
         <input className={input} value={owner} maxLength={200} onChange={(e) => setOwner(e.target.value)} />
       </Field>
-      <Field label="Applies to" wide>
-        <input className={input} value={applies} maxLength={200} placeholder="First visit of a new customer" onChange={(e) => setApplies(e.target.value)} />
+      <Field label={t("money.appliesTo")} wide>
+        <input className={input} value={applies} maxLength={200} placeholder={t("money.firstVisitOfA")} onChange={(e) => setApplies(e.target.value)} />
       </Field>
     </FormShell>
   );

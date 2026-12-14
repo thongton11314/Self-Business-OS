@@ -7,7 +7,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ok, type Api } from "../api/organization";
 import type { AskScenarioDraft, LeverView } from "../bindings/organization/organization";
 import { button, primary } from "../books/style";
-import { useT } from "../i18n";
+import { getLang, translate, useT } from "../i18n";
 import { Facts, KINDS } from "../pages/WhatIf";
 import { putScenario } from "./drafts";
 
@@ -17,9 +17,9 @@ export function leverLine(l: LeverView, kindLabel: string): string {
   const v = Object.values(l)[1] as Record<string, unknown>;
   const name = (v.title ?? v.name) as string | undefined;
   if (name) parts.push(name);
-  parts.push(`month ${String(v.start_month)}`);
+  parts.push(translate(getLang(), "ask.sc.month", { n: String(v.start_month) }));
   const f = v.funding as { loan_cents: bigint; rate_bp: bigint; term_months: number } | undefined;
-  if (f && f.loan_cents > 0n) parts.push(`loan at ${(Number(f.rate_bp) / 100).toString()}% over ${f.term_months} months`);
+  if (f && f.loan_cents > 0n) parts.push(translate(getLang(), "ask.sc.loan", { rate: (Number(f.rate_bp) / 100).toString(), months: f.term_months }));
   return `${kindLabel}: ${parts.join(", ")}`;
 }
 
@@ -34,10 +34,10 @@ export function ScenarioDraftCard({ d, api }: { d: AskScenarioDraft; api: Pick<A
     void navigate({ to: "/plans", search: { tab: "whatif" } as never });
   };
   return (
-    <section aria-label={`What-if draft: ${d.draft.name}`} className="mt-2 space-y-2 rounded-lg border border-dashed border-teal-400 p-3">
+    <section aria-label={t("ask.sc.aria", { name: d.draft.name })} className="mt-2 space-y-2 rounded-lg border border-dashed border-teal-400 p-3">
       <div className="flex items-center gap-2">
         <h3 className="font-medium">{d.draft.name}</h3>
-        <span className="rounded bg-amber-100 px-2 text-xs text-amber-900 dark:bg-amber-900 dark:text-amber-100">{save.isSuccess ? "Saved" : "Draft, not saved"}</span>
+        <span className="rounded bg-amber-100 px-2 text-xs text-amber-900 dark:bg-amber-900 dark:text-amber-100">{save.isSuccess ? t("ask.sc.saved") : t("ask.sc.draft")}</span>
       </div>
       <ul className="list-disc pl-5 text-sm">
         {d.draft.levers.map((l, i) => (
@@ -45,13 +45,13 @@ export function ScenarioDraftCard({ d, api }: { d: AskScenarioDraft; api: Pick<A
         ))}
       </ul>
       <Facts o={d.outcome} />
-      <p className="text-xs text-slate-500">Reply to change it, for example “make it 7 years”. Nothing is saved until you press Save.</p>
+      <p className="text-xs text-slate-500">{t("ask.sc.hint")}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={primary} disabled={save.isPending || save.isSuccess} onClick={() => save.mutate()}>
-          {save.isSuccess ? "Saved" : "Save"}
+          {save.isSuccess ? t("ask.sc.saved") : t("ask.sc.save")}
         </button>
         <button type="button" className={button} onClick={openInWhatIf}>
-          Open in What-if
+          {t("ask.sc.open")}
         </button>
       </div>
       {save.isError && (

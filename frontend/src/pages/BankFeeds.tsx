@@ -5,6 +5,7 @@
 import { useState } from "react";
 import type { BankAccountView, BankFeedsView, FeedAccountView } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
+import { dateLocale, useT } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -23,10 +24,11 @@ export type FeedActions = {
 };
 
 function when(ns: bigint): string {
-  return new Date(Number(ns / 1_000_000n)).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return new Date(Number(ns / 1_000_000n)).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView; canOperate: boolean; actions: FeedActions }) {
+  const { t } = useT();
   const [choices, setChoices] = useState<FeedChoice[]>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -55,13 +57,10 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
   }
 
   return (
-    <section aria-label="Bank feeds">
-      <p className="text-sm text-slate-500">
-        A linked account brings its bank lines into the inbox by itself, 3 times a day, starting with the last 30 days. The owner connects SimpleFIN or Plaid on the Integrations page first; a new
-        connection starts reading after its 24-hour wait.
-      </p>
+    <section aria-label={t("bank.bankFeeds")}>
+      <p className="text-sm text-slate-500">{t("bank.feedsHelp")}</p>
       <p className="mt-2 text-sm">
-        {p.view.last_read_ns !== undefined ? `Last read ${when(p.view.last_read_ns)}.` : "Not read yet."}
+        {p.view.last_read_ns !== undefined ? t("bank.lastRead", { when: when(p.view.last_read_ns) }) : t("bank.notReadYet")}
         {p.view.last_error && (
           <span role="alert" className="ml-2 text-red-700 dark:text-red-400">
             {p.view.last_error}
@@ -69,7 +68,7 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
         )}
       </p>
       {p.view.notes.length > 0 && (
-        <ul aria-label="Messages from the bank feeds" className="mt-2 list-disc pl-5 text-sm text-amber-700 dark:text-amber-400">
+        <ul aria-label={t("bank.messagesFromTheBank")} className="mt-2 list-disc pl-5 text-sm text-amber-700 dark:text-amber-400">
           {p.view.notes.map((n) => (
             <li key={n}>{n}</li>
           ))}
@@ -82,7 +81,7 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
       )}
       {p.canOperate && choices === undefined && (
         <button type="button" className={`${primary} mt-3`} disabled={busy} onClick={load}>
-          {busy ? "Asking the bank feeds…" : "Link accounts from a bank feed"}
+          {busy ? t("bank.asking") : t("bank.linkFromFeed")}
         </button>
       )}
       <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
@@ -96,17 +95,17 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
                   <span className="font-medium">{a.name}</span>
                   {a.last4 && <span className="ml-1">··{a.last4}</span>}
                   <span className="ml-2 text-slate-500">
-                    {feed ? `${PROVIDER[feed.provider] ?? feed.provider}: ${feed.provider_name || feed.provider_account_id} · ${feed.lines_added} lines so far` : "File import only"}
+                    {feed ? t("bank.feedLine", { provider: PROVIDER[feed.provider] ?? feed.provider, name: feed.provider_name || feed.provider_account_id, n: feed.lines_added }) : t("bank.fileOnly")}
                   </span>
                 </span>
                 {p.canOperate && feed && (
-                  <button type="button" className={button} aria-label={`Stop the feed for ${a.name}`} onClick={() => run(() => p.actions.unlink(a.id))}>
-                    Stop feed
+                  <button type="button" className={button} aria-label={t("bank.stopFeedFor", { name: a.name })} onClick={() => run(() => p.actions.unlink(a.id))}>
+                    {t("bank.stopFeed")}
                   </button>
                 )}
                 {p.canOperate && !feed && choices !== undefined && (
                   <select
-                    aria-label={`Feed account for ${a.name}`}
+                    aria-label={t("bank.feedAccountFor", { name: a.name })}
                     className={input}
                     value=""
                     onChange={(e) => {
@@ -114,7 +113,7 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
                       if (pick) run(() => p.actions.link(a.id, pick));
                     }}
                   >
-                    <option value="">Pick an account…</option>
+                    <option value="">{t("bank.pickAnAccount")}</option>
                     {choices
                       .filter((c) => !taken.has(c.id))
                       .map((c) => (
@@ -127,7 +126,7 @@ export function BankFeeds(p: { accounts: BankAccountView[]; view: BankFeedsView;
               </li>
             );
           })}
-        {p.accounts.length === 0 && <li className="py-3 text-sm text-slate-500">Add a bank account first.</li>}
+        {p.accounts.length === 0 && <li className="py-3 text-sm text-slate-500">{t("bank.addABankAccount")}</li>}
       </ul>
     </section>
   );

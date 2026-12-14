@@ -29,9 +29,7 @@ function view(over: Partial<LoyaltyView> = {}): LoyaltyView {
       { period: 202612, new: 3, returning: 22 },
     ],
     at_risk_total: 1,
-    at_risk: [
-      { customer_id: 7n, first_name: "Anna", last_initial: "S", home_unit_id: 3n, last_visit: "2026-11-03", days_since: 40, usual_gap_days: 14, visits: 12, lifetime_cents: 72_000n },
-    ],
+    at_risk: [{ customer_id: 7n, first_name: "Anna", last_initial: "S", home_unit_id: 3n, last_visit: "2026-11-03", days_since: 40, usual_gap_days: 14, visits: 12, lifetime_cents: 72_000n }],
     ...over,
   };
 }
@@ -86,15 +84,29 @@ test("the panel shows measures and at-risk customers and exports the list", asyn
   fireEvent.click(screen.getByRole("button", { name: "Export list" }));
   await waitFor(() => expect(revoke).toHaveBeenCalled());
   expect(exportAtRisk).toHaveBeenCalledWith({ __kind__: "Unit", Unit: 3n });
-  expect(screen.getByText("As of 2026-12-13. Updated once a day.")).toBeInTheDocument();
+  expect(screen.getByText("As of 12/13/2026. Updated once a day.")).toBeInTheDocument();
 });
 
 test("a new location with no history and a person without access", async () => {
-  const empty = view({ live: true, repeat_base: 0, repeat_returned: 0, repeat_base_prior: 0, repeat_returned_prior: 0, customers_12m: 0, visits_12m: 0, orders_12m: 0, sales_12m_cents: 0n, customers_all: 0, lifetime_cents: 0n, months: [], at_risk_total: 0, at_risk: [] });
+  const empty = view({
+    live: true,
+    repeat_base: 0,
+    repeat_returned: 0,
+    repeat_base_prior: 0,
+    repeat_returned_prior: 0,
+    customers_12m: 0,
+    visits_12m: 0,
+    orders_12m: 0,
+    sales_12m_cents: 0n,
+    customers_all: 0,
+    lifetime_cents: 0n,
+    months: [],
+    at_risk_total: 0,
+    at_risk: [],
+  });
   const api = { customer_loyalty: async () => okr(empty), export_at_risk_customers: vi.fn() } as unknown as Api;
   render(wrap(<LoyaltyPanel api={api} scope={{ __kind__: "Organization", Organization: null }} />));
   expect(await screen.findByText("No one at risk.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Export list" })).toBeDisabled();
   expect(screen.getByText("Worked out just now.")).toBeInTheDocument();
-
 });

@@ -17,6 +17,7 @@ import { MonthPicker } from "./BooksPage";
 import { MonthEndVersions, SalesTaxReport } from "../reports/MonthEnd";
 import { useRoles } from "../shell/Shell";
 import { RoleKey } from "../bindings/organization/organization";
+import { useT, type MessageKey } from "../i18n";
 
 type View = StatementKind | "TrialBalance" | "SalesTax" | "MonthEnd";
 
@@ -37,6 +38,7 @@ export function linkFilters(search: string): { scope?: string; from?: number; to
 const isStatement = (v: View): v is StatementKind => (Object.values(StatementKind) as string[]).includes(v);
 
 export function ReportsPage() {
+  const { t } = useT();
   const { api, principal, files } = useAuth();
   const roles = useRoles();
   const canShare = [RoleKey.Accountant, RoleKey.Owner, RoleKey.Cpa].some((r) => roles.includes(r));
@@ -90,8 +92,8 @@ export function ReportsPage() {
     })),
   });
 
-  if (scopes.isLoading) return <p>Loading…</p>;
-  if (!scopes.data?.length) return <p>No reports to show for your access.</p>;
+  if (scopes.isLoading) return <p>{t("common.loading")}</p>;
+  if (!scopes.data?.length) return <p>{t("report.none")}</p>;
   const drillAccounts: AccountView[] = (drill?.refs ?? []).map((r) => ({
     id: r.account_id,
     legal_entity_id: r.legal_entity_id,
@@ -103,42 +105,42 @@ export function ReportsPage() {
   }));
 
   const views: View[] = [StatementKind.ProfitAndLoss, StatementKind.BalanceSheet, StatementKind.CashFlow, ...(company !== undefined ? (["TrialBalance", "SalesTax", "MonthEnd"] as const) : [])];
-  const VIEW_LABEL: Record<string, string> = { TrialBalance: "Trial balance", SalesTax: "Sales tax", MonthEnd: "Month-end and CPA package" };
+  const VIEW_LABEL: Record<string, MessageKey> = { TrialBalance: "report.view.trialBalance", SalesTax: "report.view.salesTax", MonthEnd: "report.view.monthEnd" };
   return (
     <section className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">Reports</h1>
-        <select aria-label="Place" className={input} value={key} onChange={(e) => (setPicked(e.target.value), setDrill(null))}>
+        <h1 className="text-2xl font-semibold">{t("report.title")}</h1>
+        <select aria-label={t("report.place")} className={input} value={key} onChange={(e) => (setPicked(e.target.value), setDrill(null))}>
           {scopes.data.map((s) => (
             <option key={scopeKey(s.scope)} value={scopeKey(s.scope)}>
-              {s.scope.__kind__ === "Organization" ? `${s.name} (all companies)` : s.name}
+              {s.scope.__kind__ === "Organization" ? t("report.allCompanies", { name: s.name }) : s.name}
             </option>
           ))}
         </select>
         <Link to="/plans" className={`${button} ml-auto`}>
-          Budgets
+          {t("report.budgets")}
         </Link>
         {[RoleKey.Owner, RoleKey.Admin, RoleKey.FinanceController, RoleKey.Cpa].some((r) => roles.includes(r)) && (
           <Link to="/admin/audit" className={button}>
-            Audit trail
+            {t("report.auditTrail")}
           </Link>
         )}
       </header>
-      <nav aria-label="Reports" className="flex flex-wrap gap-1">
+      <nav aria-label={t("report.title")} className="flex flex-wrap gap-1">
         {views.map((v) => (
           <button key={v} type="button" aria-pressed={view === v} className={`${button} ${view === v ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`} onClick={() => (setView(v), setDrill(null))}>
-            {VIEW_LABEL[v] ?? KIND_LABEL[v as StatementKind]}
+            {t(VIEW_LABEL[v] ?? KIND_LABEL[v as StatementKind])}
           </button>
         ))}
       </nav>
       {view !== "MonthEnd" && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          {view !== StatementKind.BalanceSheet && view !== "SalesTax" && <MonthPicker label="From" value={from} onChange={setFrom} />}
-          <MonthPicker label={view === StatementKind.BalanceSheet ? "As of" : view === "SalesTax" ? "Month" : "To"} value={to} onChange={setTo} />
+          {view !== StatementKind.BalanceSheet && view !== "SalesTax" && <MonthPicker label={t("report.from")} value={from} onChange={setFrom} />}
+          <MonthPicker label={view === StatementKind.BalanceSheet ? t("report.asOf") : view === "SalesTax" ? t("report.month") : t("report.to")} value={to} onChange={setTo} />
           {view === StatementKind.ProfitAndLoss && (
-            <select aria-label="Basis" className={input} value={basis} onChange={(e) => setBasis(e.target.value as BasisKey)}>
-              <option value={BasisKey.Accrual}>Accrual</option>
-              <option value={BasisKey.Cash}>Cash basis</option>
+            <select aria-label={t("report.basis")} className={input} value={basis} onChange={(e) => setBasis(e.target.value as BasisKey)}>
+              <option value={BasisKey.Accrual}>{t("report.accrual")}</option>
+              <option value={BasisKey.Cash}>{t("report.cashBasis")}</option>
             </select>
           )}
         </div>
@@ -153,15 +155,15 @@ export function ReportsPage() {
       {isStatement(view) && st.data && <Statement st={st.data} companyName={(id) => nodes.find((n) => n.id === id)?.name ?? `Company ${id}`} onDrill={(refs, label) => setDrill({ refs, label })} />}
       {view === "TrialBalance" && <TrialBalanceTab rows={tb.data ?? []} accounts={accounts.data ?? []} />}
       {drill && (
-        <aside aria-label="Lines behind the number" className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
+        <aside aria-label={t("report.linesBehindNumber")} className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-semibold">{drill.label}</h2>
             <button type="button" className={button} onClick={() => setDrill(null)}>
-              Close
+              {t("common.close")}
             </button>
           </div>
           <LedgerTab lines={drillLines.flatMap((q) => q.data ?? []).sort((a, b) => (a.line_id < b.line_id ? 1 : -1))} accounts={drillAccounts} units={nodes} hasMore={false} onMore={() => {}} />
-          {drillLines.some((q) => (q.data?.length ?? 0) >= 200) && <p className="mt-2 text-xs text-slate-500">Showing the latest 200 lines per account. Open Books, General ledger for the rest.</p>}
+          {drillLines.some((q) => (q.data?.length ?? 0) >= 200) && <p className="mt-2 text-xs text-slate-500">{t("report.latest200")}</p>}
         </aside>
       )}
     </section>

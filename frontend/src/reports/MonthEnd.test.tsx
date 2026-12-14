@@ -97,9 +97,7 @@ test("the CPA package is shared by a 7-day link made from both files", async () 
 
   fireEvent.click(screen.getByRole("button", { name: /Share by link/ }));
   expect(await screen.findByText(/Link made/)).toBeInTheDocument();
-  expect(create).toHaveBeenCalledWith(
-    expect.objectContaining({ legal_entity_id: 9n, label: "CPA package Nov 2026 v2", days: 7, file_ids: BigUint64Array.from([40n, 41n]) }),
-  );
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ legal_entity_id: 9n, label: "CPA package Nov 2026 v2", days: 7, file_ids: BigUint64Array.from([40n, 41n]) }));
   await waitFor(() => expect(api.request_file_upload).toHaveBeenCalledTimes(2));
 });
 
