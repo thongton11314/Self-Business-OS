@@ -4135,6 +4135,39 @@ fn company_budget(company_id: u64, year: u32) -> ApiResult<Vec<BudgetUnitTotalsV
     })
 }
 
+/// Budget versus actual for a company or one of its places, for a range of months.
+#[ic_cdk::query]
+fn budget_vs_actual(
+    company_id: u64,
+    unit_id: Option<u64>,
+    from_period: u32,
+    to_period: u32,
+) -> ApiResult<BudgetComparisonView> {
+    let co = id(company_id)?;
+    let unit = unit_id.map(id).transpose()?;
+    guard::query("budget_vs_actual", |c, ctx| {
+        bos_core::budget_actual::compare(c, ctx, co, unit, from_period, to_period).map(Into::into)
+    })
+}
+
+/// The owner's thresholds for over-budget alerts and location health.
+#[ic_cdk::update]
+fn set_budget_alert_settings(settings: BudgetAlertSettings) -> ApiResult<()> {
+    guard::update("set_budget_alert_settings", None, |c, ctx| {
+        bos_core::budget_actual::set_settings(c, ctx, settings.into())
+    })
+}
+
+/// The location manager's note on an over-budget month.
+#[ic_cdk::update]
+fn note_budget_overrun(unit_id: u64, account_id: u64, period: u32, note: String) -> ApiResult<()> {
+    let unit = id(unit_id)?;
+    let account = id(account_id)?;
+    guard::update("note_budget_overrun", Some(unit), |c, ctx| {
+        bos_core::budget_actual::add_note(c, ctx, unit, account, period, &note)
+    })
+}
+
 ic_cdk::export_candid!();
 
 #[cfg(test)]

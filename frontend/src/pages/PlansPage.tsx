@@ -13,6 +13,9 @@ import { fiscalYearStart, money, parseMoney, periodOfDate } from "../books/money
 import { button, input, primary } from "../books/style";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { useNodes } from "../shell/data";
+import { useRoles } from "../shell/Shell";
+import { RoleKey } from "../bindings/organization/organization";
+import { BudgetVsActual } from "./BudgetVsActual";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const UNIT_KINDS = [NodeKindKey.HeadOffice, NodeKindKey.HoldingOffice, NodeKindKey.Location];
@@ -275,7 +278,7 @@ export function VersionList({ list, selected, onPick, onStart, starting }: { lis
   );
 }
 
-export function PlansPage() {
+function BudgetsTab() {
   const { api, principal } = useAuth();
   const { t } = useT();
   const qc = useQueryClient();
@@ -319,11 +322,6 @@ export function PlansPage() {
 
   return (
     <div>
-      <h1>{t("plans.title")}</h1>
-      <nav className="mb-3 flex gap-3 text-sm">
-        <strong>{t("plans.tabBudgets")}</strong>
-        <Link to="/reports">{t("plans.toReports")}</Link>
-      </nav>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label>
           {t("plans.budgetFor")}{" "}
@@ -378,6 +376,67 @@ export function PlansPage() {
           <VersionList list={list} selected={selected} onPick={setPicked} onStart={() => start.mutate()} starting={start.isPending} />
         </div>
       )}
+    </div>
+  );
+}
+
+type Tab = "budgets" | "actual";
+
+/** Budget vs actual for a company or one place: the picker and the comparison. */
+function ActualTab() {
+  const { t } = useT();
+  const roles = useRoles();
+  const nodes = useNodes(true).data ?? [];
+  const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
+  const units = nodes.filter((n) => UNIT_KINDS.includes(n.kind) && !n.archived);
+  const [pick, setPick] = useState<string | undefined>();
+  const choice = pick ?? (companies[0] ? `c${companies[0].id}` : units[0] ? `u${units[0].id}` : undefined);
+  const unit = choice?.startsWith("u") ? units.find((u) => `u${u.id}` === choice) : undefined;
+  const company = unit ? unit.legal_entity_id : choice?.startsWith("c") ? BigInt(choice.slice(1)) : undefined;
+  const fy = nodes.find((n) => n.id === company)?.entity?.fiscal_year_start_month ?? 1;
+  return (
+    <div>
+      <label className="mb-3 block">
+        {t("bva.scope")}{" "}
+        <select className={input} value={choice ?? ""} onChange={(e) => setPick(e.target.value)}>
+          {companies.map((c) => (
+            <option key={`c${c.id}`} value={`c${c.id}`}>
+              {t("bva.allPlaces", { name: c.name })}
+            </option>
+          ))}
+          {units.map((u) => (
+            <option key={`u${u.id}`} value={`u${u.id}`}>
+              {u.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {company !== undefined && <BudgetVsActual key={choice} company={company} unit={unit?.id} fyStartMonth={fy} isOwner={roles.includes(RoleKey.Owner)} />}
+    </div>
+  );
+}
+
+export function PlansPage() {
+  const { t } = useT();
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "actual" ? "actual" : "budgets"));
+  const tabs: [Tab, MessageKey][] = [
+    ["budgets", "plans.tabBudgets"],
+    ["actual", "plans.tabActual"],
+  ];
+  return (
+    <div>
+      <h1>{t("plans.title")}</h1>
+      <nav aria-label={t("plans.title")} className="mb-3 flex flex-wrap gap-1 text-sm">
+        {tabs.map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={tab === k} className={`${button} ${tab === k ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`} onClick={() => setTab(k)}>
+            {t(label)}
+          </button>
+        ))}
+        <Link to="/reports" className="ml-auto self-center underline">
+          {t("plans.toReports")}
+        </Link>
+      </nav>
+      {tab === "budgets" ? <BudgetsTab /> : <ActualTab />}
     </div>
   );
 }

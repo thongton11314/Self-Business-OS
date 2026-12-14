@@ -112,7 +112,7 @@ How Release 1 step 3 (bank accounts and inbox #87, Square #90, point-of-sale fil
 | Finding the other side | A new line on another of your bank accounts with the opposite amount, posted within 5 days. Only accounts the person can file in are offered, closest date first (mockup board 26) |
 | Same company | One journal between the two bank accounts (source `bank_transfer`), dated the later of the two lines. Each line is filed against the other bank account |
 | Between companies | An intercompany pair (#297): the paying company debits 1400 Due from related companies, the receiving one credits 2450 Due to. Posted on matching, like any bank filing (the bank lines are the evidence); needs bank and posting rights in both companies |
-| Undo | Undoing either line reverses the journals and puts both lines back in the inbox (`bank_transfer` ties them, migration 64) |
+| Undo | Undoing either line reverses the journals and puts both lines back in the inbox (`bank_transfer` ties them, migration 65) |
 | One side only | "File as transfer in transit" files the line to 1095 Transfers in transit (counted as cash). When the other side arrives in the same company within 30 days, it is offered first ("filed in transit"); matching files it to 1095 too, so the account clears to zero, and ties the two so undoing either undoes both |
 | Imported files | The person who imported a file can't file its lines, transfers included (#211) |
 

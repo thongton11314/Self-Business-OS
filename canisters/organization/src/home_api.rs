@@ -27,6 +27,10 @@ pub fn arm() {
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::home::refresh_metrics(tx, crate::now_ns()))
         });
+        // Over-budget categories this month (#312), once per month each.
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::budget_actual::check(tx, crate::now_ns()))
+        });
         // The quarterly access review reminder (#289), once per due date.
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::access_review::remind(tx, crate::now_ns()))
@@ -80,6 +84,7 @@ pub enum AlertKindKey {
     LowCash,
     OverdueClient,
     UnusualSpend,
+    OverBudget,
     ApprovalWaiting,
     Security,
 }
@@ -208,6 +213,7 @@ impl From<h::Home> for HomeView {
                         h::AlertKind::LowCash => AlertKindKey::LowCash,
                         h::AlertKind::OverdueClient => AlertKindKey::OverdueClient,
                         h::AlertKind::UnusualSpend => AlertKindKey::UnusualSpend,
+                        h::AlertKind::OverBudget => AlertKindKey::OverBudget,
                         h::AlertKind::ApprovalWaiting => AlertKindKey::ApprovalWaiting,
                         h::AlertKind::Security => AlertKindKey::Security,
                     },

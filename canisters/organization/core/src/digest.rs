@@ -213,6 +213,21 @@ pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult
             ));
         }
     }
+    let overs = crate::budget_actual::current_overs(conn, ctx).unwrap_or_default();
+    if !overs.is_empty() {
+        text.push_str(&format!(
+            "\nOver budget this month:{}\n",
+            link(origin, "/plans")
+        ));
+        for o in &overs {
+            let note = if o.note.is_empty() {
+                String::new()
+            } else {
+                format!(". Note: {}", o.note)
+            };
+            text.push_str(&format!("- {}{note}\n", o.sentence()));
+        }
+    }
     if !h.alerts.is_empty() {
         text.push_str(&format!("\nTop alerts:{}\n", link(origin, "/home")));
         for a in h.alerts.iter().take(3) {
