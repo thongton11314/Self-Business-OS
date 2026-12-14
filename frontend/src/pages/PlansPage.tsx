@@ -17,6 +17,7 @@ import { useRoles } from "../shell/Shell";
 import { RoleKey } from "../bindings/organization/organization";
 import { BudgetVsActual } from "./BudgetVsActual";
 import { CashForecast } from "./CashForecast";
+import { WhatIf } from "./WhatIf";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const UNIT_KINDS = [NodeKindKey.HeadOffice, NodeKindKey.HoldingOffice, NodeKindKey.Location];
@@ -381,7 +382,7 @@ function BudgetsTab() {
   );
 }
 
-type Tab = "budgets" | "actual" | "forecast";
+type Tab = "budgets" | "actual" | "forecast" | "whatif";
 
 /** Budget vs actual for a company or one place: the picker and the comparison. */
 function ActualTab() {
@@ -448,12 +449,13 @@ export function PlansPage() {
   const { t } = useT();
   const [tab, setTab] = useState<Tab>(() => {
     const v = new URLSearchParams(window.location.search).get("tab");
-    return v === "actual" || v === "forecast" ? v : "budgets";
+    return v === "actual" || v === "forecast" || v === "whatif" ? v : "budgets";
   });
   const tabs: [Tab, MessageKey][] = [
     ["budgets", "plans.tabBudgets"],
     ["actual", "plans.tabActual"],
     ["forecast", "plans.tabForecast"],
+    ["whatif", "plans.tabWhatIf"],
   ];
   return (
     <div>
@@ -468,7 +470,7 @@ export function PlansPage() {
           {t("plans.toReports")}
         </Link>
       </nav>
-      {tab === "budgets" ? <BudgetsTab /> : tab === "actual" ? <ActualTab /> : <ForecastTab />}
+      {tab === "budgets" ? <BudgetsTab /> : tab === "actual" ? <ActualTab /> : tab === "forecast" ? <ForecastTab /> : <WhatIf />}
     </div>
   );
 }

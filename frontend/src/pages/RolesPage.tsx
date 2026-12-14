@@ -58,6 +58,7 @@ export const PERMISSION_LABEL: Record<string, [MessageKey, MessageKey | undefine
   "time.approve_overtime": ["perm.timeApproveOvertime", undefined],
   "budget.draft": ["perm.budgetDraft", undefined],
   "budget.approve": ["perm.budgetApprove", undefined],
+  "scenario.plan": ["perm.scenarioPlan", undefined],
 };
 
 /** A permission's [name, note] in the current language. */

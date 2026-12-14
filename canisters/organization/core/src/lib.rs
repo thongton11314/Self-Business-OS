@@ -74,6 +74,7 @@ pub mod retainers;
 pub mod roles;
 pub mod rule_suggestions;
 pub mod sales;
+pub mod scenarios;
 pub mod search;
 pub mod sensitive;
 pub mod setup;

@@ -30,3 +30,13 @@ Approved mockups: boards 31 to 36 ([0035](../decisions/0035-release-2-plans-over
 - **Range:** the mean monthly gap between actual and budgeted net over the last 12 full months with an approved budget, growing with the weeks ahead (gap × weeks × 7 / 30). It needs at least 3 such months; with fewer, the screen says there is no range yet.
 - **Floor:** the existing company cash floor (Home targets, owner). When the low case (or the expected line without a range) dips under it, Home shows an amber alert naming the week, and the Monday digest names the week and lists the bills due in it.
 - Read-only; nothing posts to the books.
+
+## What-if (#314, board 34)
+
+- **Current pace:** the average monthly revenue and expenses of the last three complete months, held flat for 36 months; cash today; the company cash floor; and, for the whole organization, existing loan payments as cash out (decision 0013: loans belong to the organization).
+- **Levers** (at most 12): hire by title (count, monthly cost and added sales each, start month, ramp), change prices (percent of current sales), open a location or launch a business line (upfront cost, sales and costs ramping up, paid with cash, a loan or a mix: amount, rate, term), run a promotion (sales change and cost for some months), lose a client (monthly sales). Month 1 is next month.
+- **Loans in a scenario:** a level monthly payment; interest is an expense, principal only cash.
+- **Results:** cash for 36 months against the pace, profit for year 1 and 3 years, lowest cash and its month against the floor, interest paid, loan still owed, and "pays for itself": the first month from which cash stays at or above the pace.
+- **Saved scenarios** (`scenario`, levers as JSON; at most 50 per company or organization) are compared against the current pace. Permission `scenario.plan` (Review kind): the owner and the finance controller, owner-only to change on the Roles screen. Audited: `scenario.save`, `scenario.delete`, `scenario.to_budget`.
+- **Start a budget from it:** a draft for a place and year (needs `budget.draft` there): last year's actuals at the place, with revenue scaled up by the scenario's monthly profit gain or expenses by its loss, against the pace, in whole dollars. It still needs the owner's approval. Deleting the scenario leaves the budget.
+- Scenarios never change the books.

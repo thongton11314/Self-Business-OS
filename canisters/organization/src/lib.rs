@@ -44,6 +44,7 @@ pub mod plaid_sync;
 pub mod pos_sync;
 pub mod report_versions_api;
 pub mod roles_api;
+pub mod scenarios_api;
 pub mod search_api;
 pub mod sensitive_api;
 pub mod shares_api;
@@ -75,6 +76,7 @@ use ops_api::*;
 use payroll_api::*;
 use people_api::*;
 use report_versions_api::*;
+use scenarios_api::*;
 use search_api::*;
 use sensitive_api::*;
 use shares_api::*;
@@ -4333,6 +4335,64 @@ fn cash_forecast(company_id: Option<u64>) -> ApiResult<CashForecastView> {
     let co = company_id.map(id).transpose()?;
     guard::query("cash_forecast", |c, ctx| {
         bos_core::cash_forecast::forecast(c, ctx, co).map(Into::into)
+    })
+}
+
+// ---- what-if scenarios (#314) ----
+
+/// Runs levers on the current pace for a company or the whole organization, without saving.
+#[ic_cdk::query]
+fn run_scenario(scope_id: u64, levers: Vec<LeverView>) -> ApiResult<ScenarioOutcomeView> {
+    let scope = id(scope_id)?;
+    let levers: Vec<bos_core::scenarios::Lever> = levers.into_iter().map(Into::into).collect();
+    guard::query("run_scenario", |c, ctx| {
+        bos_core::scenarios::run(c, ctx, scope, &levers).map(Into::into)
+    })
+}
+
+/// Saved scenarios for a scope, each with its outcome, to compare.
+#[ic_cdk::query]
+fn scenarios(scope_id: u64) -> ApiResult<Vec<SavedScenarioView>> {
+    let scope = id(scope_id)?;
+    guard::query("scenarios", |c, ctx| {
+        Ok(bos_core::scenarios::list(c, ctx, scope)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Saves a new scenario, or replaces one.
+#[ic_cdk::update]
+fn save_scenario(
+    scenario_id: Option<u64>,
+    scope_id: u64,
+    name: String,
+    levers: Vec<LeverView>,
+) -> ApiResult<u64> {
+    let scope = id(scope_id)?;
+    let sid = scenario_id.map(id).transpose()?;
+    let levers: Vec<bos_core::scenarios::Lever> = levers.into_iter().map(Into::into).collect();
+    guard::update("save_scenario", Some(scope), |c, ctx| {
+        bos_core::scenarios::save(c, ctx, sid, scope, &name, &levers).map(|i| i as u64)
+    })
+}
+
+#[ic_cdk::update]
+fn delete_scenario(scenario_id: u64) -> ApiResult<()> {
+    let sid = id(scenario_id)?;
+    guard::update("delete_scenario", None, |c, ctx| {
+        bos_core::scenarios::delete(c, ctx, sid)
+    })
+}
+
+/// Starts a draft budget for a place and year from a scenario.
+#[ic_cdk::update]
+fn budget_from_scenario(scenario_id: u64, unit_id: u64, year: u32) -> ApiResult<u64> {
+    let sid = id(scenario_id)?;
+    let unit = id(unit_id)?;
+    guard::update("budget_from_scenario", Some(unit), |c, ctx| {
+        bos_core::scenarios::to_budget(c, ctx, sid, unit, year).map(|i| i as u64)
     })
 }
 
