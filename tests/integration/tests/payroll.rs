@@ -130,6 +130,18 @@ fn owner_sets_a_schedule_and_approves_a_period() {
         update::<ApiResult<u64>>(&pic, id, owner, "approve_pay_period", (req.clone(),)).unwrap();
     // Twice is refused.
     assert!(update::<ApiResult<u64>>(&pic, id, owner, "approve_pay_period", (req,)).is_err());
+    // Time off (#275) can't change once the period is approved, and staff can't add it.
+    let off = AddTimeOffRequest {
+        company_id: company,
+        start: start.clone(),
+        person_id: 1,
+        kind: TimeOffKind::Vacation,
+        minutes: 480,
+        note: String::new(),
+    };
+    for who in [owner, staff] {
+        assert!(update::<ApiResult<u64>>(&pic, id, who, "add_time_off", (off.clone(),)).is_err());
+    }
 
     // An empty period exports a header-only file; staff can't export.
     let req = PayrollExportRequest {
@@ -285,4 +297,5 @@ fn owner_sets_a_schedule_and_approves_a_period() {
     )
     .unwrap();
     assert_eq!(dash.status, Some(PayPeriodStatus::Exported));
+    assert!(dash.time_off.is_empty());
 }

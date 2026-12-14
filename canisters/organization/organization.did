@@ -15,6 +15,15 @@ type AccountView = record {
   archived : bool;
   account_type : AccountTypeKey;
 };
+type AddTimeOffRequest = record {
+  kind : TimeOffKind;
+  note : text;
+  minutes : nat32;
+  // The first day of the pay period.
+  start : text;
+  person_id : nat64;
+  company_id : nat64;
+};
 type AgingRowView = record {
   client_name : text;
   over_60_cents : nat64;
@@ -1684,6 +1693,8 @@ type PayrollDashboardView = record {
   carried : vec PayLineView;
   company_id : nat64;
   waiting : vec PayWaitingView;
+  // Paid time off entered for the period (#275).
+  time_off : vec TimeOffView;
   approved_at_ns : opt nat64;
 };
 type PayrollDifference = variant {
@@ -2667,6 +2678,17 @@ type TimeEntryView = record {
   person_name : text;
   project : opt text;
 };
+type TimeOffKind = variant { Sick; Holiday; Vacation };
+type TimeOffView = record {
+  id : nat64;
+  kind : TimeOffKind;
+  note : text;
+  minutes : nat32;
+  created_by : text;
+  created_at_ns : nat64;
+  person_id : nat64;
+  person_name : text;
+};
 // A client or project for the time.
 type TimeTag = record { client_id : opt nat64; project : opt text };
 type TimesheetDetailView = record {
@@ -2761,6 +2783,8 @@ service : () -> {
   add_petty_cash_purchase : (PettyCashPurchaseInput) -> (Result);
   // Adds a reminder for the caller. Returns its id.
   add_reminder : (ReminderView) -> (Result);
+  // Adds paid time off to an open pay period (#275). The owner or HR.
+  add_time_off : (AddTimeOffRequest) -> (Result);
   // Approves a bank rule so it also files lines from imported files. Not by
   // whoever changed it last (#211).
   approve_bank_rule : (nat64) -> (Result_2);
@@ -3209,6 +3233,8 @@ service : () -> {
   remove_plaid_bank : (text) -> (Result_2);
   // Stops reading a location's point of sale; stored sales stay.
   remove_pos_connection : (nat64) -> (Result_2);
+  // Removes time off from an open pay period (#275). The owner or HR.
+  remove_time_off : (nat64, nat64) -> (Result_2);
   // Renames an account. Accountant.
   rename_account : (nat64, text) -> (Result_2);
   // Reopens a close so the day can be counted again.

@@ -3361,6 +3361,36 @@ fn set_payroll_provider_id(req: SetPayrollProviderIdRequest) -> ApiResult<()> {
     })
 }
 
+/// Adds paid time off to an open pay period (#275). The owner or HR.
+#[ic_cdk::update]
+fn add_time_off(req: AddTimeOffRequest) -> ApiResult<u64> {
+    let cid = id(req.company_id)?;
+    let pid = id(req.person_id)?;
+    let out = guard::update("add_time_off", Some(cid), |c, ctx| {
+        bos_core::payroll::add_time_off(
+            c,
+            ctx,
+            cid,
+            &req.start,
+            pid,
+            req.kind.into(),
+            i64::from(req.minutes),
+            &req.note,
+        )
+    })?;
+    Ok(out as u64)
+}
+
+/// Removes time off from an open pay period (#275). The owner or HR.
+#[ic_cdk::update]
+fn remove_time_off(company_id: u64, time_off_id: u64) -> ApiResult<()> {
+    let cid = id(company_id)?;
+    let tid = id(time_off_id)?;
+    guard::update("remove_time_off", Some(cid), |c, ctx| {
+        bos_core::payroll::remove_time_off(c, ctx, cid, tid)
+    })
+}
+
 /// The approved period as a CSV for the payroll provider, Gusto's layout or a
 /// neutral one (#260). The owner; each download is audited.
 #[ic_cdk::update]
