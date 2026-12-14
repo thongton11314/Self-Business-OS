@@ -1,8 +1,7 @@
 // Signed-in frame: loads access, enforces the session length for the person's
 // roles, keeps the scope, and renders the role-shaped menus.
 import { Outlet, useNavigate } from "@tanstack/react-router";
-import { OnboardingGate } from "../people/Hiring";
-import { Suspense, createContext, useContext, useEffect, useMemo, useState } from "react";
+import { Suspense, createContext, lazy, useContext, useEffect, useMemo, useState } from "react";
 import type { RoleKey } from "../bindings/organization/organization";
 import { useAuth } from "../auth/auth";
 import { DEFAULT_HOURS, PRIVILEGED_HOURS, readSession, sessionEndsAt, sessionHours, writeSession } from "../auth/session";
@@ -16,6 +15,9 @@ import { useQuery } from "@tanstack/react-query";
 import { ok } from "../api/organization";
 import { LanguageKey } from "../bindings/organization/organization";
 import { setLanguage, getLang, useT } from "../i18n";
+
+// Onboarding is for new hires only, so it loads on first use (#44).
+const OnboardingGate = lazy(() => import("../people/Hiring").then((m) => ({ default: m.OnboardingGate })));
 
 const RolesContext = createContext<readonly RoleKey[]>([]);
 export const useRoles = () => useContext(RolesContext);
@@ -86,7 +88,12 @@ export function Shell() {
 
   if (me.isPending) return <Centered>{t("shell.loading")}</Centered>;
   if (me.isError) return <Centered>{t("shell.accessError", { error: me.error.message })}</Centered>;
-  if (grants.length === 0) return <OnboardingGate fallback={<NoAccessPage />} />;
+  if (grants.length === 0)
+    return (
+      <Suspense fallback={<Centered>{t("shell.loading")}</Centered>}>
+        <OnboardingGate fallback={<NoAccessPage />} />
+      </Suspense>
+    );
   // Roles depend on the scope, so wait for the places before choosing menus or a landing page.
   if (nodes.isPending) return <Centered>{t("shell.loading")}</Centered>;
   if (nodes.isError) return <Centered>{t("shell.placesError", { error: nodes.error.message })}</Centered>;
