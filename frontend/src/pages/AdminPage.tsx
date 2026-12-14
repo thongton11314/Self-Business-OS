@@ -74,6 +74,7 @@ type AdminPath =
   | "/time"
   | "/admin/invitations"
   | "/admin/roles"
+  | "/admin/access-review"
   | "/admin/integrations"
   | "/admin/dashboards"
   | "/admin/audit"
@@ -93,6 +94,8 @@ export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: s
   if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: translate(getLang(), "admin.link.invitations") });
   // What each role can do (#246): owners and admins (org.manage).
   if (roles.some(isDelayed)) links.push({ to: "/admin/roles", label: translate(getLang(), "admin.link.roles") });
+  // The quarterly access review (#289): the owner only.
+  if (roles.includes(RoleKey.Owner)) links.push({ to: "/admin/access-review", label: translate(getLang(), "admin.link.accessReview") });
   if (roles.some(isDelayed))
     links.push(
       { to: "/admin/integrations", label: translate(getLang(), "admin.link.integrations") },

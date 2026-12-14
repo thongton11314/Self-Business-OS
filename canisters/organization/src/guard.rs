@@ -66,6 +66,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("reset_role", Access::Guarded),
     ("create_custom_role", Access::Guarded),
     ("delete_custom_role", Access::Guarded),
+    ("access_review", Access::Guarded),
+    ("finish_access_review", Access::Guarded),
     ("list_pending_grants", Access::Guarded),
     ("list_approval_limits", Access::Guarded),
     ("set_approval_limit", Access::Guarded),
