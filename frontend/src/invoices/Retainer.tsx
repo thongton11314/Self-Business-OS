@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { InvoiceStatus, RetainerAction, RetainerState, type ClientView, type RetainerInput, type RetainerView } from "../bindings/organization/organization";
 import { money, parseMoney } from "../books/money";
 import { button, input, primary } from "../books/style";
+import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
 
 export type RetainerActions = {
   load: (clientId: bigint) => Promise<RetainerView | undefined>;
@@ -11,32 +12,33 @@ export type RetainerActions = {
   setState: (clientId: bigint, a: RetainerAction) => Promise<unknown>;
 };
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
 export function monthLabel(ym: string): string {
   const [y, m] = ym.split("-").map(Number);
-  return `${MONTHS[m - 1] ?? ""} ${y}`;
+  return new Date(y, m - 1, 1).toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
 }
+
+const tr = (k: MessageKey, v?: Record<string, string>) => translate(getLang(), k, v);
 
 export function draftState(d: RetainerView["drafts"][number]): string {
   switch (d.status) {
     case InvoiceStatus.Draft:
-      return `Prepared ${d.prepared_on}`;
+      return tr("ret.prepared", { date: d.prepared_on });
     case InvoiceStatus.Sent:
-      return "Sent";
+      return tr("ret.sent");
     case InvoiceStatus.Paid:
-      return "Sent and paid";
+      return tr("ret.paid");
     default:
-      return "Void";
+      return tr("ret.void");
   }
 }
 
 export function RetainerPanel({ client, canEdit, actions, onClose }: { client: ClientView; canEdit: boolean; actions: RetainerActions; onClose: () => void }) {
+  const { t } = useT();
   const [view, setView] = useState<RetainerView>();
   const [loaded, setLoaded] = useState(false);
   const [amount, setAmount] = useState("");
   const [day, setDay] = useState("1");
-  const [description, setDescription] = useState("Monthly retainer");
+  const [description, setDescription] = useState(() => tr("ret.defaultLine"));
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [stamp, setStamp] = useState(0);
@@ -70,54 +72,56 @@ export function RetainerPanel({ client, canEdit, actions, onClose }: { client: C
   function submit(e: FormEvent) {
     e.preventDefault();
     const cents = parseMoney(amount);
-    if (cents === null || cents <= 0n) return setError("Enter the monthly amount.");
+    if (cents === null || cents <= 0n) return setError(t("ret.err.amount"));
     const d = Number(day);
-    if (!Number.isInteger(d) || d < 1 || d > 31) return setError("The day is 1 to 31.");
-    if (!description.trim()) return setError("Enter the line on the invoice.");
+    if (!Number.isInteger(d) || d < 1 || d > 31) return setError(t("ret.err.day"));
+    if (!description.trim()) return setError(t("ret.err.line"));
     run(() => actions.save(client.id, { amount_cents: cents, day: d, description: description.trim() }));
   }
   return (
-    <section aria-label={`Retainer for ${client.name}`} className="mt-2 space-y-2 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
+    <section aria-label={t("inv.retainerFor", { name: client.name })} className="mt-2 space-y-2 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold">Retainer for {client.name}</h3>
+        <h3 className="font-semibold">{t("inv.retainerFor", { name: client.name })}</h3>
         <button type="button" className={button} onClick={onClose}>
-          Close
+          {t("sites.close")}
         </button>
       </div>
       {view && (
         <p>
-          {view.state === RetainerState.Active && view.next_on && <>Next draft {view.next_on}. </>}
-          {view.state === RetainerState.Paused && <span className="text-amber-700 dark:text-amber-300">Paused. </span>}
-          {view.state === RetainerState.Stopped && <span className="text-amber-700 dark:text-amber-300">Stopped{view.stopped_reason ? `: ${view.stopped_reason}` : ""}. </span>}
+          {view.state === RetainerState.Active && view.next_on && <>{t("ret.nextDraft", { date: view.next_on })} </>}
+          {view.state === RetainerState.Paused && <span className="text-amber-700 dark:text-amber-300">{t("ret.paused")} </span>}
+          {view.state === RetainerState.Stopped && (
+            <span className="text-amber-700 dark:text-amber-300">{view.stopped_reason ? t("ret.stoppedWhy", { reason: view.stopped_reason }) : t("ret.stopped")} </span>
+          )}
           {canEdit && view.state === RetainerState.Active && (
             <button type="button" className={button} disabled={busy} onClick={() => run(() => actions.setState(client.id, RetainerAction.Pause))}>
-              Pause
+              {t("ret.pause")}
             </button>
           )}
           {canEdit && view.state === RetainerState.Paused && (
             <button type="button" className={button} disabled={busy} onClick={() => run(() => actions.setState(client.id, RetainerAction.Resume))}>
-              Resume
+              {t("ret.resume")}
             </button>
           )}
         </p>
       )}
       {loaded && canEdit && (
-        <form onSubmit={submit} className="grid gap-2 sm:grid-cols-3" aria-label="Retainer settings">
+        <form onSubmit={submit} className="grid gap-2 sm:grid-cols-3" aria-label={t("ret.settings")}>
           <label>
-            Monthly amount
+            {t("ret.amount")}
             <input className={`${input} block w-full`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           <label>
-            Prepare on day
+            {t("ret.day")}
             <input className={`${input} block w-full`} inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value)} />
           </label>
           <label>
-            Line on the invoice
+            {t("ret.line")}
             <input className={`${input} block w-full`} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} />
           </label>
           <div className="sm:col-span-3">
             <button type="submit" className={primary} disabled={busy}>
-              {view ? "Save retainer" : "Start retainer"}
+              {view ? t("ret.save") : t("ret.start")}
             </button>
           </div>
         </form>
@@ -128,12 +132,12 @@ export function RetainerPanel({ client, canEdit, actions, onClose }: { client: C
         </p>
       )}
       {view && view.drafts.length > 0 && (
-        <table className="w-full text-left" aria-label="Retainer drafts">
+        <table className="w-full text-left" aria-label={t("ret.drafts")}>
           <thead className="text-slate-500">
             <tr>
-              <th className="font-normal">Month</th>
-              <th className="text-right font-normal">Amount</th>
-              <th className="pl-3 font-normal">State</th>
+              <th className="font-normal">{t("ret.col.month")}</th>
+              <th className="text-right font-normal">{t("checks.col.amount")}</th>
+              <th className="pl-3 font-normal">{t("ret.col.state")}</th>
             </tr>
           </thead>
           <tbody>
@@ -147,10 +151,7 @@ export function RetainerPanel({ client, canEdit, actions, onClose }: { client: C
           </tbody>
         </table>
       )}
-      <p className="text-xs text-slate-500">
-        Drafts are never sent by themselves: whoever handles billing reviews and presses Send. Changing the client to another kind of billing or archiving the client stops the retainer. A 29th to 31st
-        falls on the last day of shorter months.
-      </p>
+      <p className="text-xs text-slate-500">{t("ret.note")}</p>
     </section>
   );
 }

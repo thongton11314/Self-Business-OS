@@ -5,6 +5,7 @@
 use crate::api::{ApiError, ApiResult, JournalLine, NewJournal};
 use crate::invoices_api::{InvoiceDraft, InvoiceLineInput};
 use crate::outcall::{self, Mode, Request};
+use crate::scenarios_api::{LeverView, ScenarioOutcomeView};
 use crate::{db, guard};
 use bos_core::assistant as a;
 use candid::CandidType;
@@ -18,6 +19,24 @@ const EXPECTED_MS: u64 = 30_000;
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct AskRequest {
     pub question: String,
+    /// A what-if draft from an earlier answer that this question follows up
+    /// (#332). Ask keeps no conversation, so the browser sends it back.
+    pub follow_up: Option<ScenarioDraftView>,
+}
+
+/// A what-if scenario Ask drafted (#332): not saved. The person saves it with
+/// `save_scenario` or opens it in What-if.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ScenarioDraftView {
+    pub scope_id: u64,
+    pub name: String,
+    pub levers: Vec<LeverView>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct AskScenarioDraft {
+    pub draft: ScenarioDraftView,
+    pub outcome: ScenarioOutcomeView,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -50,6 +69,8 @@ pub struct AskReply {
     pub links: Vec<AskLink>,
     /// Drafts to open on the normal forms (#106). Nothing here is saved.
     pub drafts: Vec<AskDraft>,
+    /// What-if drafts (#332), newest last. Nothing here is saved.
+    pub scenarios: Vec<AskScenarioDraft>,
 }
 
 /// A draft the assistant prepared; the person checks it on the form and saves.
@@ -66,10 +87,12 @@ pub struct InvoiceDraftFor {
     pub draft: InvoiceDraft,
 }
 
-impl From<a::Draft> for AskDraft {
-    fn from(d: a::Draft) -> Self {
+impl AskDraft {
+    /// The form drafts; what-if drafts travel in `AskReply::scenarios`.
+    fn from_core(d: a::Draft) -> Option<Self> {
         let u = |v: i64| v.max(0) as u64;
-        match d {
+        Some(match d {
+            a::Draft::Scenario(_) => return None,
             a::Draft::Journal(j) => AskDraft::Journal(NewJournal {
                 legal_entity_id: u(j.legal_entity_id),
                 entry_date: j.entry_date,
@@ -106,7 +129,7 @@ impl From<a::Draft> for AskDraft {
                         .collect(),
                 },
             }),
-        }
+        })
     }
 }
 
@@ -247,7 +270,26 @@ fn reply(outcome: AskOutcome, answer: String, red: &a::Redactor, found: Found) -
                 value: value.clone(),
             })
             .collect(),
-        drafts: found.drafts.into_iter().map(AskDraft::from).collect(),
+        scenarios: found
+            .drafts
+            .iter()
+            .filter_map(|d| match d {
+                a::Draft::Scenario(x) => Some(AskScenarioDraft {
+                    draft: ScenarioDraftView {
+                        scope_id: x.scope_id.max(0) as u64,
+                        name: x.name.clone(),
+                        levers: x.levers.iter().cloned().map(LeverView::from).collect(),
+                    },
+                    outcome: x.outcome.clone().into(),
+                }),
+                _ => None,
+            })
+            .collect(),
+        drafts: found
+            .drafts
+            .into_iter()
+            .filter_map(AskDraft::from_core)
+            .collect(),
         links: found
             .links
             .into_iter()
@@ -315,6 +357,13 @@ pub fn check_question(q: &str) -> ApiResult<String> {
         )));
     }
     Ok(question)
+}
+
+/// Puts a what-if draft the person is following up in front of the question.
+pub fn with_follow_up(question: &str, f: ScenarioDraftView) -> ApiResult<String> {
+    let levers: Vec<bos_core::scenarios::Lever> = f.levers.into_iter().map(Into::into).collect();
+    let scope = i64::try_from(f.scope_id).map_err(|_| ApiError::Invalid("scope".into()))?;
+    a::with_scenario(question, scope, &f.name, &levers).map_err(ApiError::from)
 }
 
 /// Answers one question with the caller's access, once `begin` (the limits and

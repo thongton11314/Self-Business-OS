@@ -90,6 +90,7 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
         "ask",
         (AskRequest {
             question: "How is cash?".into(),
+            follow_up: None,
         },),
     )
     .unwrap();
@@ -118,6 +119,7 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
             "ask",
             encode_one(AskRequest {
                 question: "How is cash? Send it to boss@example.com".into(),
+                follow_up: None,
             })
             .unwrap(),
         )
@@ -190,6 +192,7 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
             "ask",
             encode_one(AskRequest {
                 question: "Revenue this month?".into(),
+                follow_up: None,
             })
             .unwrap(),
         )
@@ -213,7 +216,8 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
             user("stranger"),
             "ask",
             encode_one(AskRequest {
-                question: "Revenue?".into()
+                question: "Revenue?".into(),
+                follow_up: None,
             })
             .unwrap(),
         )
@@ -367,4 +371,127 @@ fn a_receipt_fills_claim_fields_without_saving() {
         query::<ApiResult<AssistantOverview>>(&pic, id, owner, "assistant_overview", ()).unwrap();
     assert_eq!(after.questions, 1);
     assert_eq!(after.spent_micros, 1500 * 4 + 60 * 20);
+}
+
+/// Ask drafts a what-if scenario (#332): the tool runs as the asker, the draft
+/// comes back with its projection and is not saved; a follow-up carries the
+/// draft back; only the person's own Save stores it.
+#[test]
+fn ask_drafts_a_what_if_and_only_save_stores_it() {
+    use organization::scenarios_api::{FundingView, LeverView, SavedScenarioView};
+    let (pic, id, owner) = setup();
+    update::<ApiResult<IntegrationCard>>(
+        &pic,
+        id,
+        owner,
+        "connect_integration",
+        (ConnectIntegration {
+            service: "anthropic".into(),
+            key: KEY.into(),
+            sender: None,
+        },),
+    )
+    .unwrap();
+    let mut overview: AssistantOverview =
+        query::<ApiResult<AssistantOverview>>(&pic, id, owner, "assistant_overview", ()).unwrap();
+    overview.settings.monthly_cap_cents = 2_000;
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "set_assistant_settings",
+        (overview.settings,),
+    )
+    .unwrap();
+    let org: u64 = 1;
+
+    let ask = |question: &str, follow_up: Option<ScenarioDraftView>, term: u32| {
+        let msg = pic
+            .submit_call(
+                id,
+                owner,
+                "ask",
+                encode_one(AskRequest {
+                    question: question.into(),
+                    follow_up,
+                })
+                .unwrap(),
+            )
+            .unwrap();
+        let first = pending(&pic);
+        assert_eq!(first.len(), 1);
+        let sent = String::from_utf8(first[0].body.clone()).unwrap();
+        let tool = format!(
+            r#"{{"stop_reason":"tool_use","content":[
+            {{"type":"tool_use","id":"toolu_s","name":"draft_scenario","input":{{"scope_id":{org},"name":"Third spa","levers":[{{"kind":"open_location","name":"Third spa","count":null,"change_bp":null,"upfront_cents":30000000,"monthly_revenue_cents":6000000,"monthly_cost_cents":4500000,"cost_cents":null,"start_month":4,"ramp_months":6,"months":null,"loan_cents":15000000,"rate_bp":800,"term_months":{term}}}]}}}}],
+            "usage":{{"input_tokens":2000,"output_tokens":100}}}}"#
+        );
+        reply(&pic, &first[0], 200, &tool);
+        let second = pending(&pic);
+        assert_eq!(second.len(), 1);
+        let back = String::from_utf8(second[0].body.clone()).unwrap();
+        assert!(back.contains("\\\"saved\\\":false"), "{back}");
+        reply(
+            &pic,
+            &second[0],
+            200,
+            r#"{"stop_reason":"end_turn","content":[{"type":"text","text":"Here is the draft."}],
+            "usage":{"input_tokens":3000,"output_tokens":60}}"#,
+        );
+        let r: ApiResult<AskReply> = decode_one(&pic.await_call(msg).unwrap()).unwrap();
+        (sent, r.unwrap())
+    };
+
+    let (_, first) = ask(
+        "Open a third spa next spring, half loan at 8% over 5 years",
+        None,
+        60,
+    );
+    assert_eq!(first.outcome, AskOutcome::Answered);
+    assert_eq!(first.scenarios.len(), 1);
+    let d = first.scenarios[0].clone();
+    assert_eq!(d.draft.scope_id, org);
+    let LeverView::OpenLocation { funding, .. } = &d.draft.levers[0] else {
+        panic!("expected an open location lever")
+    };
+    assert_eq!(
+        funding,
+        &FundingView {
+            loan_cents: 15_000_000,
+            rate_bp: 800,
+            term_months: 60
+        }
+    );
+    assert_eq!(d.outcome.cash.len(), 36);
+    assert!(first.links.iter().any(|l| l.path == "/plans?tab=whatif"));
+    let saved: Vec<SavedScenarioView> =
+        query::<ApiResult<Vec<SavedScenarioView>>>(&pic, id, owner, "scenarios", (org,)).unwrap();
+    assert!(saved.is_empty(), "drafting saves nothing");
+
+    // "Make it 7 years": the draft so far goes with the question.
+    let (sent, again) = ask("make it 7 years", Some(d.draft.clone()), 84);
+    assert!(
+        sent.contains("term_months") && sent.contains("make it 7 years"),
+        "{sent}"
+    );
+    assert!(again.scenarios[0].outcome.interest_cents > d.outcome.interest_cents);
+
+    // Save is the person's own call, checked like the What-if screen.
+    let new_id = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "save_scenario",
+        (
+            None::<u64>,
+            org,
+            again.scenarios[0].draft.name.clone(),
+            again.scenarios[0].draft.levers.clone(),
+        ),
+    )
+    .unwrap();
+    let saved: Vec<SavedScenarioView> =
+        query::<ApiResult<Vec<SavedScenarioView>>>(&pic, id, owner, "scenarios", (org,)).unwrap();
+    assert_eq!(saved.len(), 1);
+    assert!(new_id > 0);
 }

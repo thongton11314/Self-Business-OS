@@ -61,6 +61,16 @@ The assistant prepares; a person saves. Nothing a draft tool returns is stored.
 
 `job_sites` reads the Locations map's own data (`locations_map::view`), so it sees exactly what the caller's map shows: client, site, next visit, this week, on the map or not, nearest place and distance. Street addresses stay out of the request. "Open this" goes to `/locations`.
 
+## What-if drafts (#332)
+
+Board 42 of the [Release 2 job sites, cycle top-up and Ask what-if canvas](https://claude.ai/artifact/Fy5oXcefvAhA2FKr1V59cU); decision [0039](../decisions/0039-release-2-job-sites-top-up-ask-what-if.md).
+
+- Tool `draft_scenario` maps a question to What-if levers (#314) in a flat, strict schema (fields a kind doesn't use are null) and runs `scenarios::run` as the asker, so it needs `scenario.plan` on the scope (owner, finance controller); others get "not allowed" and Ask says so. It saves nothing and is audited as `assistant.draft` with record `scenario`.
+- A lever missing an amount it needs ("open_location needs upfront_cents"), a loan without a rate or term, or a start outside the 36 months shown comes back as an error naming the field, so the model asks the person instead of guessing. The result gives `month_1` (YYYYMM, next month) so "next spring" becomes a month number.
+- Ask keeps no conversation. The reply carries the draft in `AskReply.scenarios` (a new record field, so Candid stays compatible; `AskDraft` is unchanged), and the next question sends it back in `AskRequest.follow_up`. The canister puts it in front of the question (`with_scenario`) and the model calls the tool again with the change ("make it 7 years").
+- The browser shows a draft card marked "Draft, not saved" with the levers and the What-if figures. Save calls `save_scenario` as the person (checked and audited as on the What-if tab); "Open in What-if" carries the levers to Plans, What-if, unsaved.
+- Code: `core/src/assistant/drafts.rs` (`draft_scenario`, `lever_from`, `lever_input`, `with_scenario`), `assistant_api.rs`, `frontend/src/assistant/ScenarioDraftCard.tsx`.
+
 ## Not in this change
 
 Voice input, photos in the Ask box (receipts are read on the claim form), and drafts of bills, claims or schedule changes from a question. The MCP connector (Release 2).

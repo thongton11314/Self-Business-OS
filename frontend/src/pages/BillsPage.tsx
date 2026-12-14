@@ -10,8 +10,10 @@ import { useRoles, useScope } from "../shell/Shell";
 import { input } from "../books/style";
 import { useState } from "react";
 import { companyFor, unitsOf } from "./BooksPage";
+import { useT } from "../i18n";
 
 export function BillsPage() {
+  const { t } = useT();
   const { api, principal, files } = useAuth();
   const roles = useRoles();
   const scope = useScope();
@@ -34,7 +36,7 @@ export function BillsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 print:hidden">
-        <h1 className="mr-auto text-2xl font-semibold">Bills and invoices</h1>
+        <h1 className="mr-auto text-2xl font-semibold">{t("bill.billsAndInvoices")}</h1>
         {companies.length > 1 && (
           <label className="text-sm">
             Company{" "}
@@ -49,13 +51,13 @@ export function BillsPage() {
         )}
       </div>
       {!api || !company ? (
-        <p className="text-slate-500">No company to show yet.</p>
+        <p className="text-slate-500">{t("bill.noCompanyToShow")}</p>
       ) : (
         <>
           <div role="tablist" className="flex gap-2 border-b border-slate-200 print:hidden dark:border-slate-800">
-            {(["bills", "invoices"] as const).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} className={`px-3 py-2 text-sm ${tab === t ? "border-b-2 border-teal-600 font-medium" : "text-slate-500"}`} onClick={() => setTab(t)}>
-                {t === "bills" ? "Bills to pay" : "Invoices"}
+            {(["bills", "invoices"] as const).map((x) => (
+              <button key={x} role="tab" aria-selected={tab === x} className={`px-3 py-2 text-sm ${tab === x ? "border-b-2 border-teal-600 font-medium" : "text-slate-500"}`} onClick={() => setTab(x)}>
+                {x === "bills" ? t("bill.tab.bills") : t("bill.invoices")}
               </button>
             ))}
           </div>

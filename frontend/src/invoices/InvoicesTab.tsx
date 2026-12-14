@@ -25,6 +25,7 @@ import { button, input, primary, table, th } from "../books/style";
 import { daysBetween, lineAmount, parseQty, qtyText } from "./math";
 import { RetainerPanel, type RetainerActions } from "./Retainer";
 import { JobSitesPanel, type JobSiteActions } from "./JobSites";
+import { dateLocale, formatDate, getLang, translate, useT, type MessageKey } from "../i18n";
 
 export type Rights = { work: boolean; approveCredits: boolean };
 
@@ -38,15 +39,15 @@ type Props = {
   rights: Rights;
 };
 
-const STATUS_LABEL: Record<InvoiceStatus, string> = {
-  [InvoiceStatus.Draft]: "Draft",
-  [InvoiceStatus.Sent]: "Sent",
-  [InvoiceStatus.Paid]: "Paid",
-  [InvoiceStatus.Void]: "Void",
+const STATUS_LABEL: Record<InvoiceStatus, MessageKey> = {
+  [InvoiceStatus.Draft]: "bill.status.draft",
+  [InvoiceStatus.Sent]: "bill.status.sent",
+  [InvoiceStatus.Paid]: "bill.status.paid",
+  [InvoiceStatus.Void]: "bill.status.void",
 };
 
 function errText(e: unknown): string {
-  return e instanceof ApiFailure ? e.message : "Couldn't reach Business OS. Try again.";
+  return e instanceof ApiFailure ? e.message : translate(getLang(), "bill.unreachable");
 }
 
 /** Overdue: sent, unpaid and past its due date. */
@@ -56,9 +57,10 @@ export function isOverdue(inv: InvoiceView, on: string): boolean {
 
 /** Link views the canister returns (#212). */
 const MAX_VIEWS = 20;
-const dateOf = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleDateString();
+const dateOf = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleDateString(dateLocale());
 
 export function InvoicesTab({ api, files, principal, company, units, rights }: Props) {
+  const { t } = useT();
   const qc = useQueryClient();
   const entity = company.id;
   const key = (k: string, ...rest: unknown[]) => [k, principal, String(entity), ...rest.map(String)];
@@ -99,12 +101,12 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
     <div className="space-y-6">
       {rights.approveCredits && waiting.length > 0 && <CreditApprovals api={api} items={waiting} onDone={refresh} />}
 
-      <section aria-label="Clients" className="print:hidden">
+      <section aria-label={t("bill.clients")} className="print:hidden">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Clients</h2>
+          <h2 className="text-lg font-semibold">{t("bill.clients")}</h2>
           {rights.work && (
             <button className={button} onClick={() => setEditingClient(blankClient(entity, units[0]?.id))}>
-              Add client
+              {t("bill.addClient")}
             </button>
           )}
         </div>
@@ -127,44 +129,44 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
                 {c.name}
                 {c.archived && <span className="ml-2 text-slate-500">(archived)</span>}
                 <span className="ml-2 text-slate-500">
-                  {c.email || "link only"} · net {c.terms_days}
+                  {c.email || t("bill.linkOnly")} · {t("bill.net", { n: c.terms_days })}
                 </span>
               </span>
               <span className="space-x-1">
                 {!c.archived && (c.billing_method === BillingMethod.Retainer || c.billing_method === BillingMethod.Mix) && (
-                  <button className={button} onClick={() => setRetainerFor(c)} aria-label={`Retainer for ${c.name}`}>
-                    Retainer
+                  <button className={button} onClick={() => setRetainerFor(c)} aria-label={t("inv.retainerFor", { name: c.name })}>
+                    {t("inv.retainer")}
                   </button>
                 )}
                 {!c.archived && (
-                  <button className={button} onClick={() => setSitesFor(c)} aria-label={`Job sites for ${c.name}`}>
-                    Job sites
+                  <button className={button} onClick={() => setSitesFor(c)} aria-label={t("inv.sitesFor", { name: c.name })}>
+                    {t("inv.jobSites")}
                   </button>
                 )}
                 {rights.work && (
                   <button className={button} onClick={() => setEditingClient(c)} aria-label={`Edit ${c.name}`}>
-                    Edit
+                    {t("bill.edit")}
                   </button>
                 )}
               </span>
             </li>
           ))}
-          {clients.data?.length === 0 && <li className="py-1 text-slate-500">No clients yet.</li>}
+          {clients.data?.length === 0 && <li className="py-1 text-slate-500">{t("bill.noClientsYet")}</li>}
         </ul>
         {retainerFor && <RetainerPanel key={String(retainerFor.id)} client={retainerFor} canEdit={rights.work} actions={retainerActions} onClose={() => setRetainerFor(undefined)} />}
         {sitesFor && <JobSitesPanel key={String(sitesFor.id)} client={sitesFor} canEdit={rights.work} actions={siteActions} onClose={() => setSitesFor(undefined)} />}
       </section>
 
-      <section aria-label="Invoices" className="print:hidden">
+      <section aria-label={t("bill.invoices")} className="print:hidden">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-lg font-semibold">Invoices</h2>
+          <h2 className="mr-auto text-lg font-semibold">{t("bill.invoices")}</h2>
           <label className="text-sm">
             Show{" "}
             <select className={input} value={status} onChange={(e) => setStatus(e.target.value as InvoiceStatus | "")}>
-              <option value="">All</option>
+              <option value="">{t("bill.all")}</option>
               {Object.values(InvoiceStatus).map((s) => (
                 <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
+                  {t(STATUS_LABEL[s])}
                 </option>
               ))}
             </select>
@@ -172,10 +174,10 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
           {rights.work && (
             <>
               <button className={button} disabled={!hourlyClients(clients.data ?? []).length} onClick={() => setFromTime(true)}>
-                From approved time
+                {t("bill.fromApprovedTime")}
               </button>
               <button className={primary} disabled={!clients.data?.some((c) => !c.archived)} onClick={() => setDrafting(true)}>
-                New invoice
+                {t("bill.newInvoice")}
               </button>
             </>
           )}
@@ -208,12 +210,12 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
         <table className={`${table} mt-2`}>
           <thead>
             <tr>
-              <th className={th}>Number</th>
-              <th className={th}>Client</th>
-              <th className={th}>Due</th>
-              <th className={th}>Status</th>
-              <th className={`${th} text-right`}>Total</th>
-              <th className={`${th} text-right`}>Owed</th>
+              <th className={th}>{t("bill.number")}</th>
+              <th className={th}>{t("bill.client")}</th>
+              <th className={th}>{t("bill.due")}</th>
+              <th className={th}>{t("bill.status")}</th>
+              <th className={`${th} text-right`}>{t("bill.total")}</th>
+              <th className={`${th} text-right`}>{t("bill.owed")}</th>
             </tr>
           </thead>
           <tbody>
@@ -225,13 +227,13 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
               >
                 <td className="py-1">
                   <button className="underline" onClick={() => setSelected(i.id)}>
-                    {i.number !== undefined ? `#${i.number}` : "Draft"}
+                    {i.number !== undefined ? `#${i.number}` : t("bill.status.draft")}
                   </button>
                 </td>
                 <td>{i.client_name}</td>
                 <td>{i.due_date ?? ""}</td>
                 <td>
-                  {STATUS_LABEL[i.status]}
+                  {t(STATUS_LABEL[i.status])}
                   {isOverdue(i, on) && <span className="ml-1 text-red-600">overdue</span>}
                 </td>
                 <td className="text-right tabular-nums">{money(i.total_cents)}</td>
@@ -241,7 +243,7 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
             {invoices.data?.length === 0 && (
               <tr>
                 <td colSpan={6} className="py-2 text-slate-500">
-                  No invoices yet.
+                  {t("bill.noInvoicesYet")}
                 </td>
               </tr>
             )}
@@ -251,13 +253,13 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
 
       {current && <InvoiceDetail api={api} files={files} inv={current} company={company} rights={rights} onChanged={refresh} />}
 
-      <section aria-label="Aging" className="print:hidden">
-        <h2 className="text-lg font-semibold">Who owes what</h2>
+      <section aria-label={t("bill.aging")} className="print:hidden">
+        <h2 className="text-lg font-semibold">{t("bill.whoOwesWhat")}</h2>
         <table className={`${table} mt-2`}>
           <thead>
             <tr>
-              <th className={th}>Client</th>
-              <th className={`${th} text-right`}>Not due</th>
+              <th className={th}>{t("bill.client")}</th>
+              <th className={`${th} text-right`}>{t("bill.notDue")}</th>
               <th className={`${th} text-right`}>1–30 days late</th>
               <th className={`${th} text-right`}>31–60</th>
               <th className={`${th} text-right`}>Over 60</th>
@@ -276,7 +278,7 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
             {aging.data?.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-2 text-slate-500">
-                  Nothing owed.
+                  {t("bill.nothingOwed")}
                 </td>
               </tr>
             )}
@@ -302,6 +304,7 @@ export function lastWeek(d = new Date()): [string, string] {
 }
 
 function FromTimeForm({ api, clients, onClose, onSaved }: { api: Api; clients: ClientView[]; onClose: () => void; onSaved: (id: bigint) => void }) {
+  const { t } = useT();
   const [week] = useState(lastWeek);
   const [client, setClient] = useState(String(clients[0]?.id ?? ""));
   const [from, setFrom] = useState(week[0]);
@@ -314,7 +317,7 @@ function FromTimeForm({ api, clients, onClose, onSaved }: { api: Api; clients: C
   });
   return (
     <form
-      aria-label="Invoice from approved time"
+      aria-label={t("bill.invoiceFromApprovedTime")}
       className="mt-2 flex flex-wrap items-end gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800"
       onSubmit={(e) => {
         e.preventDefault();
@@ -339,10 +342,10 @@ function FromTimeForm({ api, clients, onClose, onSaved }: { api: Api; clients: C
         To <input className={input} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
       </label>
       <button className={primary} disabled={make.isPending}>
-        Make draft
+        {t("bill.makeDraft")}
       </button>
       <button type="button" className={button} onClick={onClose}>
-        Cancel
+        {t("bill.cancel")}
       </button>
       {error && (
         <p role="alert" className="w-full text-sm text-red-600">
@@ -370,13 +373,14 @@ function blankClient(entity: bigint, unit: bigint | undefined): ClientView {
 }
 
 function ClientForm({ api, client, units, onClose, onSaved }: { api: Api; client: ClientView; units: NodeView[]; onClose: () => void; onSaved: () => void }) {
+  const { t } = useT();
   const [c, setC] = useState(client);
   const [rate, setRate] = useState(client.hourly_rate_cents ? money(client.hourly_rate_cents).replace("$", "") : "");
   const [error, setError] = useState<string>();
   const save = useMutation({
     mutationFn: async () => {
       const cents = parseMoney(rate);
-      if (cents === null) throw new Error("Enter the hourly rate in dollars, like 95 or 95.50.");
+      if (cents === null) throw new Error(t("bill.err.rate"));
       return ok(await api.save_client({ ...c, hourly_rate_cents: cents }));
     },
     onSuccess: onSaved,
@@ -392,40 +396,40 @@ function ClientForm({ api, client, units, onClose, onSaved }: { api: Api; client
       }}
     >
       <label className="text-sm">
-        Name
+        {t("bill.name")}
         <input className={`${input} block w-full`} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} required />
       </label>
       <label className="text-sm">
-        Billing email (blank: link only)
+        {t("bill.billingEmailBlankLink")}
         <input className={`${input} block w-full`} type="email" value={c.email} onChange={(e) => setC({ ...c, email: e.target.value })} />
       </label>
       <label className="text-sm">
-        Billing
+        {t("bill.billing")}
         <select className={`${input} block w-full`} value={c.billing_method} onChange={(e) => setC({ ...c, billing_method: e.target.value as BillingMethod })}>
-          <option value={BillingMethod.Fixed}>Fixed fee</option>
-          <option value={BillingMethod.Hourly}>Hourly</option>
-          <option value={BillingMethod.Retainer}>Retainer</option>
-          <option value={BillingMethod.Mix}>Mix</option>
+          <option value={BillingMethod.Fixed}>{t("bill.fixedFee")}</option>
+          <option value={BillingMethod.Hourly}>{t("bill.hourly")}</option>
+          <option value={BillingMethod.Retainer}>{t("bill.retainer")}</option>
+          <option value={BillingMethod.Mix}>{t("bill.mix")}</option>
         </select>
       </label>
       <label className="text-sm">
-        Hourly rate ($)
+        {t("bill.hourlyRate")}
         <input className={`${input} block w-full`} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
       </label>
       <label className="text-sm">
-        Terms (days)
+        {t("bill.termsDays")}
         <input className={`${input} block w-full`} type="number" min={0} max={365} value={c.terms_days} onChange={(e) => setC({ ...c, terms_days: Number(e.target.value) })} />
       </label>
       <label className="text-sm">
-        Send invoices as
+        {t("bill.sendInvoicesAs")}
         <select className={`${input} block w-full`} value={c.delivery} onChange={(e) => setC({ ...c, delivery: e.target.value as InvoiceDelivery })}>
-          <option value={InvoiceDelivery.Both}>Email with link</option>
-          <option value={InvoiceDelivery.Pdf}>PDF</option>
-          <option value={InvoiceDelivery.Link}>Private link only</option>
+          <option value={InvoiceDelivery.Both}>{t("bill.emailWithLink")}</option>
+          <option value={InvoiceDelivery.Pdf}>{t("bill.pdf")}</option>
+          <option value={InvoiceDelivery.Link}>{t("bill.privateLinkOnly")}</option>
         </select>
       </label>
       <label className="text-sm">
-        Revenue goes to
+        {t("bill.revenueGoesTo")}
         <select className={`${input} block w-full`} value={String(c.unit_id)} onChange={(e) => setC({ ...c, unit_id: BigInt(e.target.value) })}>
           {units.map((u) => (
             <option key={String(u.id)} value={String(u.id)}>
@@ -437,7 +441,7 @@ function ClientForm({ api, client, units, onClose, onSaved }: { api: Api; client
       {c.id !== 0n && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={c.archived} onChange={(e) => setC({ ...c, archived: e.target.checked })} />
-          Archived
+          {t("bill.archived")}
         </label>
       )}
       {error && (
@@ -447,10 +451,10 @@ function ClientForm({ api, client, units, onClose, onSaved }: { api: Api; client
       )}
       <div className="flex gap-2 sm:col-span-2">
         <button className={primary} disabled={save.isPending}>
-          Save client
+          {t("bill.saveClient")}
         </button>
         <button type="button" className={button} onClick={onClose}>
-          Cancel
+          {t("bill.cancel")}
         </button>
       </div>
     </form>
@@ -466,12 +470,12 @@ export function toInvoiceLines(lines: LineText[]): InvoiceLineInput[] | string {
     if (!l.description.trim() && !l.qty.trim() && !l.price.trim()) continue;
     const q = parseQty(l.qty);
     const p = parseMoney(l.price);
-    if (!l.description.trim()) return `Line ${n + 1}: add a description.`;
-    if (q === null) return `Line ${n + 1}: enter a quantity more than 0, like 1 or 1.5.`;
-    if (p === null) return `Line ${n + 1}: enter a price in dollars.`;
+    if (!l.description.trim()) return translate(getLang(), "bill.err.lineDescription", { n: n + 1 });
+    if (q === null) return translate(getLang(), "bill.err.lineQty", { n: n + 1 });
+    if (p === null) return translate(getLang(), "bill.err.linePrice", { n: n + 1 });
     out.push({ description: l.description.trim(), quantity_milli: q, unit_price_cents: p, account_id: undefined });
   }
-  return out.length ? out : "Add at least one line.";
+  return out.length ? out : translate(getLang(), "bill.err.oneLine");
 }
 
 function DraftForm({
@@ -490,6 +494,7 @@ function DraftForm({
   onClose: () => void;
   onSaved: (id: bigint) => void;
 }) {
+  const { t } = useT();
   const [client, setClient] = useState(String(existing?.client_id ?? initial?.client_id ?? clients[0]?.id ?? ""));
   const [memo, setMemo] = useState(existing?.memo ?? initial?.memo ?? "");
   const [lines, setLines] = useState<LineText[]>(
@@ -548,10 +553,10 @@ function DraftForm({
       <table className={table}>
         <thead>
           <tr>
-            <th className={th}>Description</th>
-            <th className={th}>Qty</th>
-            <th className={th}>Price ($)</th>
-            <th className={`${th} text-right`}>Amount</th>
+            <th className={th}>{t("bill.description")}</th>
+            <th className={th}>{t("bill.qty")}</th>
+            <th className={th}>{t("bill.price")}</th>
+            <th className={`${th} text-right`}>{t("bill.amount")}</th>
           </tr>
         </thead>
         <tbody>
@@ -577,7 +582,7 @@ function DraftForm({
       </table>
       <div className="flex items-center gap-2">
         <button type="button" className={button} onClick={() => setLines([...lines, { description: "", qty: "1", price: "" }])}>
-          Add line
+          {t("bill.addLine")}
         </button>
         <span className="ml-auto text-sm">Total {total !== null ? money(total) : "—"}</span>
       </div>
@@ -588,10 +593,10 @@ function DraftForm({
       )}
       <div className="flex gap-2">
         <button className={primary} disabled={save.isPending || total === null}>
-          Save draft
+          {t("bill.saveDraft")}
         </button>
         <button type="button" className={button} onClick={onClose}>
-          Cancel
+          {t("bill.cancel")}
         </button>
       </div>
     </form>
@@ -599,6 +604,7 @@ function DraftForm({
 }
 
 function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: Api; files?: (id: string) => FilesApi; inv: InvoiceView; company: NodeView; rights: Rights; onChanged: () => void }) {
+  const { t } = useT();
   const on = today();
   const [issue, setIssue] = useState(on);
   const [link, setLink] = useState<string>();
@@ -623,26 +629,27 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
   });
   const amount = (text: string) => {
     const c = parseMoney(text);
-    if (c === null || c === 0n) throw new Error("Enter an amount in dollars.");
+    if (c === null || c === 0n) throw new Error(t("bill.err.amount"));
     return c;
   };
   const origin = window.location.origin;
 
   return (
-    <section aria-label="Invoice" className="rounded-md border border-slate-200 p-4 print:border-0 print:p-0 dark:border-slate-800">
+    <section aria-label={t("bill.invoice")} className="rounded-md border border-slate-200 p-4 print:border-0 print:p-0 dark:border-slate-800">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm text-slate-500">{company.name}</p>
           <h2 className="text-xl font-semibold">
-            {inv.number !== undefined ? `Invoice ${inv.number}` : "Draft invoice"} · {inv.client_name}
+            {inv.number !== undefined ? t("bill.invoiceN", { n: inv.number }) : t("bill.draftInvoice")} · {inv.client_name}
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            {inv.issue_date && `Issued ${inv.issue_date}`} {inv.due_date && `· Due ${inv.due_date}`} · {STATUS_LABEL[inv.status]}
+            {inv.issue_date && t("bill.issued", { date: formatDate(getLang(), inv.issue_date) })} {inv.due_date && `· ${t("bill.dueOn", { date: formatDate(getLang(), inv.due_date) })}`} ·{" "}
+            {t(STATUS_LABEL[inv.status])}
           </p>
           {inv.memo && <p className="mt-1 text-sm">{inv.memo}</p>}
         </div>
         <button className={`${button} print:hidden`} onClick={() => window.print()}>
-          Print or save as PDF
+          {t("bill.printOrSaveAs")}
         </button>
       </header>
 
@@ -661,10 +668,10 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
         <table className={`${table} mt-3`}>
           <thead>
             <tr>
-              <th className={th}>Description</th>
-              <th className={`${th} text-right`}>Qty</th>
-              <th className={`${th} text-right`}>Price</th>
-              <th className={`${th} text-right`}>Amount</th>
+              <th className={th}>{t("bill.description")}</th>
+              <th className={`${th} text-right`}>{t("bill.qty")}</th>
+              <th className={`${th} text-right`}>{t("bill.price2")}</th>
+              <th className={`${th} text-right`}>{t("bill.amount")}</th>
             </tr>
           </thead>
           <tbody>
@@ -680,14 +687,14 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
           <tfoot className="font-medium">
             <tr>
               <td colSpan={3} className="pt-2 text-right">
-                Total
+                {t("bill.total")}
               </td>
               <td className="pt-2 text-right tabular-nums">{money(inv.total_cents)}</td>
             </tr>
             {inv.paid_cents > 0n && (
               <tr>
                 <td colSpan={3} className="text-right">
-                  Paid
+                  {t("bill.paid")}
                 </td>
                 <td className="text-right tabular-nums">{money(-inv.paid_cents)}</td>
               </tr>
@@ -695,14 +702,14 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
             {inv.credited_cents > 0n && (
               <tr>
                 <td colSpan={3} className="text-right">
-                  Credited
+                  {t("bill.credited")}
                 </td>
                 <td className="text-right tabular-nums">{money(-inv.credited_cents)}</td>
               </tr>
             )}
             <tr>
               <td colSpan={3} className="text-right">
-                Owed
+                {t("bill.owed")}
               </td>
               <td className="text-right tabular-nums">{money(inv.balance_cents)}</td>
             </tr>
@@ -714,13 +721,15 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
       {(inv.payments.length > 0 || inv.credits.length > 0) && (
         <ul className="mt-3 text-sm text-slate-600 print:hidden dark:text-slate-400">
           {inv.payments.map((p) => (
-            <li key={`p${p.id}`}>
-              Payment {money(p.amount_cents)} on {p.paid_on}
-            </li>
+            <li key={`p${p.id}`}>{t("bill.paymentOn", { amount: money(p.amount_cents), date: formatDate(getLang(), p.paid_on) })}</li>
           ))}
           {inv.credits.map((c) => (
             <li key={`c${c.id}`}>
-              Credit {money(c.amount_cents)}: {c.reason} ({c.status === CreditStatus.WaitingOwner ? "waiting for the owner" : c.status === CreditStatus.Applied ? "applied" : "declined"})
+              {t("bill.creditLine", {
+                amount: money(c.amount_cents),
+                reason: c.reason,
+                status: c.status === CreditStatus.WaitingOwner ? t("bill.credit.waiting") : c.status === CreditStatus.Applied ? t("bill.credit.applied") : t("bill.credit.declined"),
+              })}
             </li>
           ))}
         </ul>
@@ -740,14 +749,14 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
                   run.mutate(async () => {
                     const sent = ok(await api.send_invoice({ invoice_id: inv.id, issue_date: issue, app_origin: origin }));
                     setLink(sent.link);
-                    return sent.emailed ? `Sent invoice ${sent.number} and emailed the client.` : `Invoice ${sent.number} is ready. Send the client the private link below.`;
+                    return sent.emailed ? t("bill.sentEmailed", { n: sent.number }) : t("bill.sentLink", { n: sent.number });
                   })
                 }
               >
-                Send invoice
+                {t("bill.sendInvoice")}
               </button>
               <button className={button} onClick={() => setEditing(true)}>
-                Edit draft
+                {t("bill.editDraft")}
               </button>
               <button
                 className={button}
@@ -755,11 +764,11 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
                 onClick={() =>
                   run.mutate(async () => {
                     ok(await api.void_invoice_draft(inv.id));
-                    return "Draft voided.";
+                    return t("bill.done.voided");
                   })
                 }
               >
-                Void draft
+                {t("bill.voidDraft")}
               </button>
             </div>
           )}
@@ -779,7 +788,7 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
                       }),
                     );
                     setPayAmount("");
-                    return "Payment recorded.";
+                    return t("bill.done.payment");
                   });
                 }}
               >
@@ -790,7 +799,7 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
                   Received <input className={input} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
                 </label>
                 <button className={button} disabled={run.isPending}>
-                  Record payment
+                  {t("bill.recordPayment")}
                 </button>
               </form>
               <form
@@ -801,7 +810,7 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
                     const out = ok(await api.credit_invoice({ invoice_id: inv.id, amount_cents: amount(creditAmount), reason: creditReason, date: on }));
                     setCreditAmount("");
                     setCreditReason("");
-                    return out === CreditOutcome.Applied ? "Credit applied." : "Over $500: the owner was asked to approve it.";
+                    return out === CreditOutcome.Applied ? t("bill.done.credit") : t("bill.done.creditOwner");
                   });
                 }}
               >
@@ -812,7 +821,7 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
                   Reason <input className={`${input} w-full`} value={creditReason} onChange={(e) => setCreditReason(e.target.value)} />
                 </label>
                 <button className={button} disabled={run.isPending}>
-                  Apply credit
+                  {t("bill.applyCredit")}
                 </button>
               </form>
               {isOverdue(inv, on) && (
@@ -822,23 +831,22 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
                   onClick={() =>
                     run.mutate(async () => {
                       ok(await api.send_invoice_reminder(inv.id, on, origin));
-                      return "Reminder sent.";
+                      return t("bill.done.reminder");
                     })
                   }
                 >
-                  Send reminder
+                  {t("bill.sendReminder")}
                 </button>
               )}
             </>
           )}
           {(inv.status === InvoiceStatus.Sent || inv.status === InvoiceStatus.Paid) && (
-            <div className="space-y-1 text-sm" aria-label="Private link">
+            <div className="space-y-1 text-sm" aria-label={t("bill.privateLink")}>
               <p>
-                {inv.has_link ? "The client's private link is on" : "The private link is turned off"}
-                {inv.has_link && inv.link_ends_at_ns !== undefined && `, until ${dateOf(inv.link_ends_at_ns)}`}.{" "}
+                {inv.has_link ? (inv.link_ends_at_ns !== undefined ? t("bill.link.onUntil", { date: dateOf(inv.link_ends_at_ns) }) : t("bill.link.on")) : t("bill.link.off")}{" "}
                 {inv.link_views_ns.length === 0
-                  ? "Not opened yet."
-                  : `Opened ${inv.link_views_ns.length === MAX_VIEWS ? `${MAX_VIEWS}+` : inv.link_views_ns.length} times, last ${dateOf(inv.link_views_ns[0])}.`}
+                  ? t("bill.link.notOpened")
+                  : t("bill.link.opened", { n: inv.link_views_ns.length === MAX_VIEWS ? `${MAX_VIEWS}+` : inv.link_views_ns.length, date: dateOf(inv.link_views_ns[0]) })}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -847,11 +855,11 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
                   onClick={() =>
                     run.mutate(async () => {
                       setLink(ok(await api.replace_invoice_link(inv.id, origin)));
-                      return "New link made. The old one no longer works.";
+                      return t("bill.link.new");
                     })
                   }
                 >
-                  {inv.has_link ? "Replace link" : "Make a new link"}
+                  {inv.has_link ? t("bill.link.replace") : t("bill.link.make")}
                 </button>
                 {inv.has_link && (
                   <button
@@ -861,11 +869,11 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
                       run.mutate(async () => {
                         ok(await api.revoke_invoice_link(inv.id));
                         setLink(undefined);
-                        return "Link turned off.";
+                        return t("bill.link.turnedOff");
                       })
                     }
                   >
-                    Turn off link
+                    {t("bill.turnOffLink")}
                   </button>
                 )}
               </div>
@@ -877,7 +885,7 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
         <p className="mt-3 break-all text-sm print:hidden">
           Private link (shown once): <code>{link}</code>{" "}
           <button className={button} onClick={() => navigator.clipboard?.writeText(link)}>
-            Copy
+            {t("bill.copy")}
           </button>
         </p>
       )}
@@ -896,6 +904,7 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
 }
 
 function CreditApprovals({ api, items, onDone }: { api: Api; items: { inv: InvoiceView; credit: InvoiceView["credits"][number] }[]; onDone: () => void }) {
+  const { t } = useT();
   const [error, setError] = useState<string>();
   const decide = useMutation({
     mutationFn: async ({ id, approve }: { id: bigint; approve: boolean }) => ok(await api.decide_invoice_credit({ credit_id: id, approve, date: today() })),
@@ -906,19 +915,17 @@ function CreditApprovals({ api, items, onDone }: { api: Api; items: { inv: Invoi
     onError: (e) => setError(errText(e)),
   });
   return (
-    <section aria-label="Credits waiting for you" className="rounded-md border border-amber-300 bg-amber-50 p-3 print:hidden dark:border-amber-800 dark:bg-amber-950">
-      <h2 className="font-semibold">Credits waiting for you</h2>
+    <section aria-label={t("bill.creditsWaitingForYou")} className="rounded-md border border-amber-300 bg-amber-50 p-3 print:hidden dark:border-amber-800 dark:bg-amber-950">
+      <h2 className="font-semibold">{t("bill.creditsWaitingForYou")}</h2>
       <ul className="mt-2 space-y-1 text-sm">
         {items.map(({ inv, credit }) => (
           <li key={String(credit.id)} className="flex flex-wrap items-center gap-2">
-            <span className="mr-auto">
-              {money(credit.amount_cents)} on invoice {String(inv.number)} to {inv.client_name}: {credit.reason}
-            </span>
+            <span className="mr-auto">{t("bill.creditApproval", { amount: money(credit.amount_cents), n: String(inv.number), client: inv.client_name, reason: credit.reason })}</span>
             <button className={button} disabled={decide.isPending} onClick={() => decide.mutate({ id: credit.id, approve: true })}>
-              Approve
+              {t("bill.approve")}
             </button>
             <button className={button} disabled={decide.isPending} onClick={() => decide.mutate({ id: credit.id, approve: false })}>
-              Decline
+              {t("bill.decline")}
             </button>
           </li>
         ))}

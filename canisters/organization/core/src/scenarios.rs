@@ -422,6 +422,12 @@ fn this_period(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
     Ok(d[0..4].parse::<u32>().unwrap_or(0) * 100 + d[5..7].parse::<u32>().unwrap_or(0))
 }
 
+/// The month (YYYYMM) that is month 1 of a scenario: next month in the
+/// organization's time zone. Ask uses it to turn "next spring" into a month.
+pub fn first_month(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
+    Ok(next(this_period(conn, now_ns)?))
+}
+
 fn prev(p: u32) -> u32 {
     if p % 100 == 1 {
         (p / 100 - 1) * 100 + 12

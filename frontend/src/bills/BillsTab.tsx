@@ -22,20 +22,22 @@ import { money, parseMoney, today } from "../books/money";
 import { button, input, primary, table, th } from "../books/style";
 import { Comments } from "../search/Comments";
 import { RepeatingBills } from "./RepeatingBills";
+import { getLang, translate, useT, type MessageKey } from "../i18n";
 
 export type BillRights = { enter: boolean; approve: boolean; pay: boolean };
 
-const STATUS: Record<BillStatus, string> = {
-  [BillStatus.Draft]: "Draft",
-  [BillStatus.Submitted]: "Waiting for approval",
-  [BillStatus.Posted]: "Posted",
-  [BillStatus.Paid]: "Paid",
-  [BillStatus.Void]: "Void",
+const STATUS: Record<BillStatus, MessageKey> = {
+  [BillStatus.Draft]: "bill.status.draft",
+  [BillStatus.Submitted]: "bill.status.submitted",
+  [BillStatus.Posted]: "bill.status.posted",
+  [BillStatus.Paid]: "bill.status.paid",
+  [BillStatus.Void]: "bill.status.void",
 };
 
-const errText = (e: unknown) => (e instanceof ApiFailure ? e.message : "Couldn't reach Business OS. Try again.");
+const errText = (e: unknown) => (e instanceof ApiFailure ? e.message : translate(getLang(), "bill.unreachable"));
 
 export function BillsTab({ api, files, company, units, rights }: { api: Api; files?: (id: string) => FilesApi; company: NodeView; units: NodeView[]; rights: BillRights }) {
+  const { t } = useT();
   const qc = useQueryClient();
   const entity = company.id;
   const vendors = useQuery({
@@ -96,19 +98,23 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
       {rights.approve && (waiting.data?.length ?? 0) > 0 && (
         <section aria-labelledby="bills-waiting" className="space-y-2">
           <h2 id="bills-waiting" className="text-lg font-semibold">
-            Bills waiting for your approval
+            {t("bill.billsWaitingForYour")}
           </h2>
           {waiting.data!.map((b) => (
-            <article key={String(b.id)} aria-label={`Bill from ${b.vendor_name}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
+            <article
+              key={String(b.id)}
+              aria-label={t("bill.fromVendor", { name: b.vendor_name })}
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800"
+            >
               <span className="font-medium">{b.vendor_name}</span>
-              <span>{b.kind === BillKind.Credit ? `credit ${money(b.total_cents)}` : money(b.total_cents)}</span>
+              <span>{b.kind === BillKind.Credit ? t("bill.creditAmount", { amount: money(b.total_cents) }) : money(b.total_cents)}</span>
               <span>
                 {b.vendor_ref ? `#${b.vendor_ref} · ` : ""}
                 {b.bill_date} · {units.find((u) => u.id === b.unit_id)?.name ?? company.name}
               </span>
               {b.duplicate_of !== undefined && <span className="text-amber-700 dark:text-amber-300">Same invoice number as bill {String(b.duplicate_of)}</span>}
               <button className={primary} onClick={() => run(async () => ok(await api.approve_bill(b.id)))}>
-                Approve and post
+                {t("bill.approveAndPost")}
               </button>
             </article>
           ))}
@@ -135,7 +141,7 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
             />
           ) : (
             <button className={primary} onClick={() => setEntering(true)}>
-              Enter a bill
+              {t("bill.enterABill")}
             </button>
           )}
         </>
@@ -172,12 +178,13 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
 }
 
 function Vendors({ vendors, onSave }: { vendors: VendorView[]; onSave: (v: VendorView) => Promise<unknown> }) {
+  const { t } = useT();
   const [name, setName] = useState("");
   const [terms, setTerms] = useState("30");
   return (
     <section aria-labelledby="vendors" className="space-y-2">
       <h2 id="vendors" className="text-lg font-semibold">
-        Vendors
+        {t("bill.vendors")}
       </h2>
       <ul className="text-sm">
         {vendors.map((v) => (
@@ -188,11 +195,11 @@ function Vendors({ vendors, onSave }: { vendors: VendorView[]; onSave: (v: Vendo
       </ul>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">
-          New vendor
+          {t("bill.newVendor")}
           <input className={`${input} block`} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="text-sm">
-          Terms (days)
+          {t("bill.termsDays")}
           <input className={`${input} block w-20`} inputMode="numeric" value={terms} onChange={(e) => setTerms(e.target.value.replace(/\D/g, ""))} />
         </label>
         <button
@@ -208,7 +215,7 @@ function Vendors({ vendors, onSave }: { vendors: VendorView[]; onSave: (v: Vendo
             setName("");
           }}
         >
-          Add vendor
+          {t("bill.addVendor")}
         </button>
       </div>
     </section>
@@ -234,6 +241,7 @@ export function BillForm({
   onSave: (b: BillInputView, submit: boolean) => Promise<BillView>;
   onCancel: () => void;
 }) {
+  const { t } = useT();
   const [vendor, setVendor] = useState(vendors[0]?.id !== undefined ? String(vendors[0].id) : "");
   const [credit, setCredit] = useState(false);
   const [ref, setRef] = useState("");
@@ -249,12 +257,12 @@ export function BillForm({
 
   const save = async (submit: boolean) => {
     setError(undefined);
-    if (!vendor) return setError("Pick a vendor (add one above first).");
+    if (!vendor) return setError(t("bill.err.vendor"));
     const parsed = lines.map((l) => ({
       account: l.account,
       cents: parseMoney(l.amount),
     }));
-    if (parsed.some((l) => !l.account || l.cents === null || l.cents <= 0n)) return setError("Each line needs an account and an amount.");
+    if (parsed.some((l) => !l.account || l.cents === null || l.cents <= 0n)) return setError(t("bill.err.lines"));
     setBusy(true);
     try {
       const made = await onSave(
@@ -273,7 +281,7 @@ export function BillForm({
         },
         submit,
       );
-      if (made.duplicate_of !== undefined) setWarning(`Saved. Bill ${String(made.duplicate_of)} has the same vendor invoice number; check it isn't entered twice.`);
+      if (made.duplicate_of !== undefined) setWarning(t("bill.duplicate", { id: String(made.duplicate_of) }));
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -281,11 +289,11 @@ export function BillForm({
     }
   };
   return (
-    <form aria-label="Bill" className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800" onSubmit={(e) => e.preventDefault()}>
-      <h2 className="text-lg font-semibold">Enter a bill</h2>
+    <form aria-label={t("bill.bill")} className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800" onSubmit={(e) => e.preventDefault()}>
+      <h2 className="text-lg font-semibold">{t("bill.enterABill")}</h2>
       <div className="flex flex-wrap gap-3">
         <label className="text-sm">
-          Vendor
+          {t("bill.vendor")}
           <select className={`${input} block`} value={vendor} onChange={(e) => setVendor(e.target.value)}>
             {vendors.map((v) => (
               <option key={String(v.id)} value={String(v.id)}>
@@ -295,15 +303,15 @@ export function BillForm({
           </select>
         </label>
         <label className="text-sm">
-          Vendor invoice number
+          {t("bill.vendorInvoiceNumber")}
           <input className={`${input} block`} value={ref} maxLength={200} onChange={(e) => setRef(e.target.value)} />
         </label>
         <label className="text-sm">
-          Bill date
+          {t("bill.billDate")}
           <input className={`${input} block`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <label className="text-sm">
-          Location
+          {t("bill.location")}
           <select className={`${input} block`} value={unit} onChange={(e) => setUnit(e.target.value)}>
             {[company, ...units].map((u) => (
               <option key={String(u.id)} value={String(u.id)}>
@@ -313,13 +321,13 @@ export function BillForm({
           </select>
         </label>
         <label className="flex items-center gap-1 self-end text-sm">
-          <input type="checkbox" checked={credit} onChange={(e) => setCredit(e.target.checked)} /> Credit note
+          <input type="checkbox" checked={credit} onChange={(e) => setCredit(e.target.checked)} /> {t("bill.creditNote")}
         </label>
       </div>
       {lines.map((l, i) => (
         <div key={i} className="flex flex-wrap gap-2">
           <select className={input} aria-label={`Account ${i + 1}`} value={l.account} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, account: e.target.value } : x)))}>
-            <option value="">Account</option>
+            <option value="">{t("bill.account")}</option>
             {expenseAccounts.map((a) => (
               <option key={String(a.id)} value={String(a.id)}>
                 {a.code} {a.name}
@@ -328,7 +336,7 @@ export function BillForm({
           </select>
           <input
             className={input}
-            aria-label={`Amount ${i + 1}`}
+            aria-label={t("bill.amountN", { n: i + 1 })}
             inputMode="decimal"
             value={l.amount}
             onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))}
@@ -337,16 +345,16 @@ export function BillForm({
       ))}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <button type="button" className={button} onClick={() => setLines([...lines, { account: "", amount: "" }])}>
-          Add line
+          {t("bill.addLine")}
         </button>
-        <span>Total {money(total)}</span>
+        <span>{t("bill.totalAmount", { amount: money(total) })}</span>
         {upload && (
           <label>
             Attach the bill{" "}
             <input
               type="file"
               accept="image/*,application/pdf"
-              aria-label="Attach the bill"
+              aria-label={t("bill.attachTheBill")}
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 if (!f) return;
@@ -359,17 +367,17 @@ export function BillForm({
             />
           </label>
         )}
-        {fileId !== undefined && <span className="text-teal-700">Attached.</span>}
+        {fileId !== undefined && <span className="text-teal-700">{t("bill.attached")}</span>}
       </div>
       <div className="flex gap-2">
         <button type="button" className={primary} disabled={busy} onClick={() => save(true)}>
-          Save and send for approval
+          {t("bill.saveAndSendFor")}
         </button>
         <button type="button" className={button} disabled={busy} onClick={() => save(false)}>
-          Save draft
+          {t("bill.saveDraft")}
         </button>
         <button type="button" className={button} onClick={onCancel}>
-          Cancel
+          {t("bill.cancel")}
         </button>
       </div>
       {warning && (
@@ -404,6 +412,7 @@ export function BillList({
   /** The comments thread for a bill, when the screen offers one. */
   comments?: (id: bigint) => ReactNode;
 }) {
+  const { t } = useT();
   const [open, setOpen] = useState<bigint>();
   const payFrom = accounts.filter(
     (a) =>
@@ -420,19 +429,19 @@ export function BillList({
   return (
     <section aria-labelledby="bills" className="space-y-2">
       <h2 id="bills" className="text-lg font-semibold">
-        Bills
+        {t("bill.bills")}
       </h2>
       {bills.length === 0 ? (
-        <p className="text-sm text-slate-500">No bills yet.</p>
+        <p className="text-sm text-slate-500">{t("bill.noBillsYet")}</p>
       ) : (
         <table className={table}>
           <thead>
             <tr>
-              <th className={th}>Vendor</th>
-              <th className={th}>Due</th>
-              <th className={th}>Amount</th>
-              <th className={th}>Owed</th>
-              <th className={th}>Status</th>
+              <th className={th}>{t("bill.vendor")}</th>
+              <th className={th}>{t("bill.due")}</th>
+              <th className={th}>{t("bill.amount")}</th>
+              <th className={th}>{t("bill.owed")}</th>
+              <th className={th}>{t("bill.status")}</th>
               <th className={th} />
             </tr>
           </thead>
@@ -449,16 +458,16 @@ export function BillList({
                   <td>{b.due_date}</td>
                   <td>{money(b.total_cents)}</td>
                   <td>{money(b.total_cents - b.paid_cents)}</td>
-                  <td>{STATUS[b.status]}</td>
+                  <td>{t(STATUS[b.status])}</td>
                   <td className="space-x-1 text-right">
                     {rights.enter && b.status === BillStatus.Draft && (
                       <button className={button} onClick={() => onSubmit(b.id)}>
-                        Send for approval
+                        {t("bill.sendForApproval")}
                       </button>
                     )}
                     {rights.enter && (b.status === BillStatus.Draft || b.status === BillStatus.Submitted) && (
                       <button className={button} onClick={() => onVoid(b.id)}>
-                        Void
+                        {t("bill.void")}
                       </button>
                     )}
                     {rights.pay && b.status === BillStatus.Posted && (
@@ -472,12 +481,12 @@ export function BillList({
                           })
                         }
                       >
-                        {b.kind === BillKind.Credit ? "Record refund" : "Record payment"}
+                        {b.kind === BillKind.Credit ? t("bill.recordRefund") : t("bill.recordPayment")}
                       </button>
                     )}
                     {comments && (
                       <button className={button} aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? undefined : b.id)}>
-                        Comments
+                        {t("bill.comments")}
                       </button>
                     )}
                   </td>
@@ -497,11 +506,11 @@ export function BillList({
       {paying && (
         <div className="flex flex-wrap items-end gap-2 text-sm">
           <label>
-            Amount
-            <input className={`${input} block`} aria-label="Payment amount" value={paying.amount} onChange={(e) => setPaying({ ...paying, amount: e.target.value })} />
+            {t("bill.amount")}
+            <input className={`${input} block`} aria-label={t("bill.paymentAmount")} value={paying.amount} onChange={(e) => setPaying({ ...paying, amount: e.target.value })} />
           </label>
           <label>
-            From
+            {t("bill.from")}
             <select className={`${input} block`} value={paying.account} onChange={(e) => setPaying({ ...paying, account: e.target.value })}>
               {payFrom.map((a) => (
                 <option key={String(a.id)} value={String(a.id)}>
@@ -519,10 +528,10 @@ export function BillList({
               setPaying(undefined);
             }}
           >
-            Save payment
+            {t("bill.savePayment")}
           </button>
           <button className={button} onClick={() => setPaying(undefined)}>
-            Cancel
+            {t("bill.cancel")}
           </button>
         </div>
       )}
@@ -531,16 +540,17 @@ export function BillList({
 }
 
 function Aging({ rows }: { rows: BillAgingRow[] }) {
+  const { t } = useT();
   return (
     <section aria-labelledby="bill-aging" className="space-y-2">
       <h2 id="bill-aging" className="text-lg font-semibold">
-        What we owe, by age
+        {t("bill.whatWeOweBy")}
       </h2>
       <table className={table}>
         <thead>
           <tr>
-            <th className={th}>Vendor</th>
-            <th className={th}>Current</th>
+            <th className={th}>{t("bill.vendor")}</th>
+            <th className={th}>{t("bill.current")}</th>
             <th className={th}>1–30</th>
             <th className={th}>31–60</th>
             <th className={th}>61–90</th>

@@ -1,6 +1,6 @@
 # 0024. Staging deploys at most once an hour
 
-- Status: Accepted
+- Status: Superseded by [0041](0041-staging-deploys-once-per-phase.md)
 - Approved: 2026-12-13 by the owner, on the decision card in the project thread ("At most hourly"), for issue #156
 - Amends [0006](0006-ci-cd-and-releases.md) (staging row: "every merge deploys staging")
 
