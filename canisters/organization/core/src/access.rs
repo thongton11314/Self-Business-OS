@@ -981,6 +981,114 @@ pub fn validate_grant(conn: &Connection, input: &GrantInput, now_ns: u64) -> Cor
     Ok(())
 }
 
+/// A role change for someone already on the team (0048): the role, place and
+/// mode they move to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoleChange {
+    pub grant_id: i64,
+    pub role: Role,
+    /// The same place when empty.
+    pub node_id: Option<i64>,
+    pub mode: Mode,
+    pub custom_role_id: Option<i64>,
+}
+
+/// Changes someone's role (0048): gives the new role like any grant (Admin,
+/// HR and posting roles wait 24 hours, the owner hears about it) and ends the
+/// old grant at the moment the new one starts, so they never hold both. The
+/// caller needs the right to give both. Nobody changes their own role, and the
+/// owner role changes only by the handover. Returns the new grant's id.
+pub fn change_role(conn: &Connection, ctx: &Ctx, change: &RoleChange) -> CoreResult<i64> {
+    let old = conn
+        .query_row(
+            &format!(
+                "SELECT {GRANT_COLUMNS} WHERE id = ?1 AND revoked_at_ns IS NULL
+                   AND (valid_to_ns IS NULL OR valid_to_ns > ?2)"
+            ),
+            (change.grant_id, ctx.now_ns as i64),
+            row_to_grant,
+        )
+        .optional()?
+        .flatten()
+        .ok_or_else(|| CoreError::NotFound(format!("grant {}", change.grant_id)))?;
+    authorize(conn, ctx, cap::ACCESS_GRANT, old.node_id)?;
+    if old.principal == ctx.actor {
+        return Err(CoreError::Denied(
+            "you cannot change your own access".into(),
+        ));
+    }
+    if old.role == Role::Owner {
+        return Err(CoreError::Invalid(
+            "the owner role changes only by handing over ownership (Admin, Owner)".into(),
+        ));
+    }
+    check_delegation(conn, ctx, old.role, old.node_id)?;
+    let node_id = change.node_id.unwrap_or(old.node_id);
+    if change.role == old.role
+        && node_id == old.node_id
+        && change.mode == old.mode
+        && change.custom_role_id == old.custom_role_id
+    {
+        return Err(CoreError::Invalid("that is already their role".into()));
+    }
+    let new_id = grant(
+        conn,
+        ctx,
+        &GrantInput {
+            principal: old.principal.clone(),
+            role: change.role,
+            node_id,
+            mode: change.mode,
+            valid_from_ns: None,
+            valid_to_ns: old.valid_to_ns,
+            custom_role_id: change.custom_role_id,
+        },
+    )?;
+    let starts: i64 = conn.query_row(
+        "SELECT valid_from_ns FROM access_grant WHERE id = ?1",
+        [new_id],
+        |r| r.get(0),
+    )?;
+    conn.execute(
+        "UPDATE access_grant SET replaces_grant_id = ?2, replaced_valid_to_ns = ?3 WHERE id = ?1",
+        (new_id, old.id, old.valid_to_ns.map(|t| t as i64)),
+    )?;
+    conn.execute(
+        "UPDATE access_grant SET valid_to_ns = ?2 WHERE id = ?1",
+        (old.id, starts),
+    )?;
+    let digest = |g: &Grant| {
+        grant_digest(&GrantInput {
+            principal: g.principal.clone(),
+            role: g.role,
+            node_id: g.node_id,
+            mode: g.mode,
+            valid_from_ns: Some(g.valid_from_ns),
+            valid_to_ns: g.valid_to_ns,
+            custom_role_id: g.custom_role_id,
+        })
+    };
+    let after = GrantInput {
+        principal: old.principal.clone(),
+        role: change.role,
+        node_id,
+        mode: change.mode,
+        valid_from_ns: Some(starts as u64),
+        valid_to_ns: old.valid_to_ns,
+        custom_role_id: change.custom_role_id,
+    };
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("access.change_role")
+            .node(node_id)
+            .record(&format!("grant:{new_id}"))
+            .before(&digest(&old))
+            .after(&grant_digest(&after)),
+    )?;
+    Ok(new_id)
+}
+
 /// Ends a grant now. The caller needs the same right as to give it. The last
 /// owner grant can never be revoked, so the organization always has an owner.
 pub fn revoke(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
@@ -1021,6 +1129,16 @@ pub fn revoke(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
         "UPDATE access_grant SET revoked_at_ns = ?2, revoked_by = ?3 WHERE id = ?1",
         (grant_id, ctx.now_ns as i64, &ctx.actor),
     )?;
+    // Cancelling a role change before it starts puts the old role back (0048).
+    if g.valid_from_ns > ctx.now_ns {
+        conn.execute(
+            "UPDATE access_grant
+                SET valid_to_ns = (SELECT replaced_valid_to_ns FROM access_grant WHERE id = ?1)
+              WHERE id = (SELECT replaces_grant_id FROM access_grant WHERE id = ?1)
+                AND revoked_at_ns IS NULL",
+            [grant_id],
+        )?;
+    }
     audit::record(
         conn,
         ctx,
@@ -1722,5 +1840,105 @@ mod tests {
             None,
         );
         assert_eq!(denied(&s), 4);
+    }
+    fn staff_grant(s: &Sample) -> Grant {
+        active_grants(&s.conn, STAFF, NOW).unwrap().remove(0)
+    }
+
+    fn change(s: &Sample, by: &str, role: Role, node: Option<i64>, at: u64) -> CoreResult<i64> {
+        change_role(
+            &s.conn,
+            &Ctx {
+                actor: by.into(),
+                now_ns: at,
+            },
+            &RoleChange {
+                grant_id: staff_grant(s).id,
+                role,
+                node_id: node,
+                mode: Mode::Operate,
+                custom_role_id: None,
+            },
+        )
+    }
+
+    /// 0048: a role change replaces the role; the old grant ends as the new one starts.
+    #[test]
+    fn a_role_change_replaces_the_role() {
+        let s = sample();
+        let new_id = change(&s, OWNER, Role::LocationManager, None, NOW + 1).unwrap();
+        let now: Vec<_> = active_grants(&s.conn, STAFF, NOW + 2)
+            .unwrap()
+            .into_iter()
+            .map(|g| (g.id, g.role))
+            .collect();
+        assert_eq!(now, vec![(new_id, Role::LocationManager)]);
+        let audited: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_event WHERE action = 'access.change_role'
+                   AND before_digest IS NOT NULL AND after_digest IS NOT NULL",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(audited, 1);
+    }
+
+    /// 0048: moving up to Admin waits 24 hours; the person keeps their role
+    /// until then, and cancelling puts it back as it was.
+    #[test]
+    fn a_change_to_admin_waits_and_can_be_cancelled() {
+        let s = sample();
+        let old = staff_grant(&s);
+        let new_id = change(&s, OWNER, Role::Admin, Some(s.root), NOW + 1).unwrap();
+        let roles = |t| {
+            active_grants(&s.conn, STAFF, t)
+                .unwrap()
+                .into_iter()
+                .map(|g| g.role)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(roles(NOW + 2), vec![Role::Staff]);
+        assert_eq!(roles(NOW + 1 + HIGH_RISK_DELAY_NS), vec![Role::Admin]);
+        revoke(
+            &s.conn,
+            &Ctx {
+                actor: OWNER.into(),
+                now_ns: NOW + 3,
+            },
+            new_id,
+        )
+        .unwrap();
+        assert_eq!(roles(NOW + 2 * HIGH_RISK_DELAY_NS), vec![Role::Staff]);
+        assert_eq!(staff_grant(&s).valid_to_ns, old.valid_to_ns);
+    }
+
+    /// 0048: nobody changes their own role or the owner's, or gives what they couldn't.
+    #[test]
+    fn role_changes_keep_the_usual_limits() {
+        let s = sample();
+        assert!(change(&s, STAFF, Role::LocationManager, None, NOW + 1).is_err());
+        // A location manager can't make someone Admin.
+        assert!(change(&s, MANAGER, Role::Admin, Some(s.root), NOW + 1).is_err());
+        assert!(change(&s, OWNER, Role::Staff, None, NOW + 1)
+            .is_err_and(|e| matches!(e, CoreError::Invalid(m) if m.contains("already"))));
+        let owner = active_grants(&s.conn, OWNER, NOW).unwrap().remove(0);
+        let r = change_role(
+            &s.conn,
+            &Ctx {
+                actor: ADMIN.into(),
+                now_ns: NOW + 1,
+            },
+            &RoleChange {
+                grant_id: owner.id,
+                role: Role::Admin,
+                node_id: None,
+                mode: Mode::Operate,
+                custom_role_id: None,
+            },
+        );
+        assert!(r.is_err());
+        assert_eq!(staff_grant(&s).role, Role::Staff);
     }
 }

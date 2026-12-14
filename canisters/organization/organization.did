@@ -771,6 +771,18 @@ type CatalogsView = record {
   programs : vec ProgramView;
   job_titles : vec JobTitleView;
 };
+// A role change for someone already on the team (0048): the new role ends
+// the old grant when it starts.
+type ChangeRoleRequest = record {
+  // The same place when empty.
+  node_id : opt nat64;
+  mode : AccessMode;
+  role : RoleKey;
+  // A custom role copied from `role` (#242).
+  custom_role_id : opt nat64;
+  // The grant being replaced.
+  grant_id : nat64;
+};
 // What a check pays (#302): a bill, or an expense account for a unit.
 type CheckPays = variant {
   Bill : nat64;
@@ -3787,6 +3799,9 @@ service : () -> {
   cash_receipts : (nat64, text) -> (Result_26) query;
   // Files a new line to an account at a location; returns the journal.
   categorize_bank_line : (nat64, nat64, opt nat64, text) -> (Result_2);
+  // Changes someone's role (0048): the new role ends the old grant when it
+  // starts. Admin and HR changes wait 24 hours; cancel with revoke_access.
+  change_role : (ChangeRoleRequest) -> (Result_2);
   // Skips a guided setup step, marks it done by hand, or reopens it.
   change_setup_step : (SetupStepKey, SetupChange) -> (Result_6);
   // Checks every row of a spreadsheet of invites without sending or keeping
