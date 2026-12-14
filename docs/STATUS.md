@@ -138,11 +138,12 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-14 | Staging deploys once per phase: no automatic deploy on merge or timer; Claude dispatches Deploy staging when a feature group or milestone is on `main`, for urgent fixes and before a release (owner's choice, replaces hourly) | #351, [0041](decisions/0041-staging-deploys-once-per-phase.md); [hosting-runbook.md](hosting-runbook.md#staging-deploys-once-per-phase) |
 | 2026-12-14 | Hand over ownership (Admin, Owner; board 38): the owner offers the organization to someone with access and chooses to stay as Admin or leave; the new owner accepts within 7 days; both need an authenticator code; the Owner role moves 72 hours after acceptance and either can cancel until then; both are emailed at every step. Hosting control and the backup identity are separate. Migration 76 | #326 |
 | 2026-12-14 | Saved views and shared links on dashboards (board 39): save the dashboard and its filters under a name, private or shared by link (`/dashboards?view=<id>`); a view keeps filters, never numbers; whoever opens a link sees only what their own access allows, and a place they can't see is left out with a note; the saver or the owner deletes, and old links say the view is gone. At most 50 per person. Migration 77 | #327 |
+| 2026-12-14 | Deep links (#365): tabs on Bank, Sales, Bills and invoices, Books, Insights, Plans and Oversight live in the address (`?tab=`), so back and forward work and links open the tab; Home alerts and tasks carry a `path` from the canister (also in Ask's Home tool and the digest email) and open where they are acted on; bill tasks and mentions open the bill (`?bill=`) | #365 |
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Experience fixes from the 2026-12-14 review: deep links to tabs, alerts and tasks that open where you act (#365), plain empty states and one tab style (#366), Ask tools for approvals, bills, bank inbox, budgets and forecast (#367) | #365 to #367 | Follow 0037; no new mockups needed |
+| Experience fixes from the 2026-12-14 review: plain empty states and one tab style (#366), Ask tools for approvals, bills, bank inbox, budgets and forecast (#367) | #366, #367 | Follow 0037; no new mockups needed |
 | Menus, approving from Tasks, Ask side panel, owner profile and additions | #364 | Owner decision; P1 and P2 change approved boards, so mockups first |
 
 ## Blocked or open

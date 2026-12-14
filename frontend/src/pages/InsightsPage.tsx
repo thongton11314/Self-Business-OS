@@ -3,6 +3,7 @@
 // run-rate figures, revenue growth by location or business line, and return on
 // what was invested in each location and business line. Read-only; the
 // canister decides which places a person sees.
+import { useSluggedTabParam } from "../nav/tabs";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ok, type Api } from "../api/organization";
@@ -270,7 +271,7 @@ export function InsightsScreen({ api, principal }: { api: Pick<Api, "report_scop
   const { t } = useT();
   const scopes = useQuery({ queryKey: ["report_scopes", principal], queryFn: async () => ok(await api.report_scopes()) });
   const [picked, setPicked] = useState<string>();
-  const [tab, setTab] = useState<Tab>("Trends");
+  const [tab, setTab] = useSluggedTabParam<Tab>(TABS, "Trends");
   const key = picked ?? (scopes.data?.[0] ? scopeKey(scopes.data[0].scope) : undefined);
   const to = periodOfDate(new Date());
   const q = useQuery({

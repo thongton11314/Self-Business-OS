@@ -27,6 +27,7 @@ const claim: TaskView = {
   since_ns: 1n,
   due_date: "2026-12-15",
   late: true,
+  path: "/expenses",
 };
 const reminder: TaskView = { key: "task:2", kind: TaskKindKey.Reminder, id: 2n, title: "Order napkins", since_ns: 2n, due_date: "2026-12-20", late: false };
 
@@ -44,6 +45,14 @@ test("approvals link to where they are decided and reminders can be finished", a
   expect(screen.getAllByRole("button", { name: "Done" })).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(finish_task).toHaveBeenCalledWith(2n));
+});
+
+test("bills and mentions open the exact tab and record (#365)", async () => {
+  const bill: TaskView = { key: "bill:7", kind: TaskKindKey.Bill, id: 7n, title: "Bill from Acme", since_ns: 1n, late: false, path: "/bills?tab=bills&bill=7" };
+  const mention: TaskView = { key: "task:3", kind: TaskKindKey.Mention, id: 3n, title: "Ann mentioned you", since_ns: 1n, late: false, record: "directive:2", path: "/oversight?tab=directives" };
+  withRouter(<TaskList api={{ finish_task: vi.fn() } as never} tasks={[bill, mention]} />);
+  expect(await screen.findByRole("link", { name: bill.title })).toHaveAttribute("href", "/bills?tab=bills&bill=7");
+  expect(screen.getByRole("link", { name: mention.title })).toHaveAttribute("href", "/oversight?tab=directives");
 });
 
 test("an empty inbox says so", async () => {
