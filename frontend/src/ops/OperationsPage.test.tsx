@@ -6,6 +6,7 @@ import { HostingLevel, RecordTypeKey, RoleKey, type HostingView } from "../bindi
 import { FrozenBanner } from "../shell/Shell";
 import { Backups, downloadExport } from "./Backups";
 import { bytes, Operations, trillions } from "./OperationsPage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 function wrap(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -130,4 +131,15 @@ test("the owner adds their export key; others are told to wait for it", async ()
   await waitFor(() => expect(a.set_export_key).toHaveBeenCalledWith("age1abc"));
   wrap(<Backups api={api()} isOwner={false} />);
   expect(await screen.findByText("The owner hasn't added their export key yet.")).toBeInTheDocument();
+});
+
+test("in Vietnamese, operations read in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    wrap(<Operations api={api()} isOwner={false} />);
+    expect(await screen.findByText("Tình trạng máy chủ")).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });

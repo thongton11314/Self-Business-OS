@@ -24,29 +24,29 @@ import {
   type PersonView,
 } from "../bindings/organization/organization";
 import { button, input, primary } from "../books/style";
+import { ROLE_LABEL } from "../nav/roles";
+import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
 
 type HireApi = Pick<Api, "request_hire" | "hire_requests" | "approve_hire" | "reject_hire" | "move_hire_start">;
 type HrApi = Pick<Api, "hr_checklists" | "set_hr_task" | "record_last_day">;
 
-export const HIRE_ROLES: [RoleKey, string][] = [
-  [RoleKey.Staff, "Staff"],
-  [RoleKey.LocationManager, "Location manager"],
-  [RoleKey.HrManager, "HR manager"],
-  [RoleKey.Accountant, "Accountant"],
-  [RoleKey.FinanceController, "Finance controller"],
-];
+/** Roles a hire request can give. */
+export const HIRE_ROLES: RoleKey[] = [RoleKey.Staff, RoleKey.LocationManager, RoleKey.HrManager, RoleKey.Accountant, RoleKey.FinanceController];
 
-const STATUS: Record<HireStatus, string> = {
-  [HireStatus.Submitted]: "Waiting for approval",
-  [HireStatus.Approved]: "Approved",
-  [HireStatus.Rejected]: "Turned down",
-  [HireStatus.Cancelled]: "Cancelled",
+const STATUS: Record<HireStatus, MessageKey> = {
+  [HireStatus.Submitted]: "hire.status.submitted",
+  [HireStatus.Approved]: "hire.status.approved",
+  [HireStatus.Rejected]: "hire.status.rejected",
+  [HireStatus.Cancelled]: "hire.status.cancelled",
 };
+
+const whenText = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleString(dateLocale());
 
 /** Who approves, in words. */
 export function approverText(h: Pick<HireRequestView, "needs_owner" | "status">): string {
-  if (h.status !== HireStatus.Submitted) return STATUS[h.status];
-  return h.needs_owner ? "Waiting for the owner (pay outside the title's range)" : "Waiting for HR";
+  const lang = getLang();
+  if (h.status !== HireStatus.Submitted) return translate(lang, STATUS[h.status]);
+  return translate(lang, h.needs_owner ? "hire.waitOwner" : "hire.waitHr");
 }
 
 /** Dollars typed as "18.50" to cents; undefined when it isn't an amount. */
@@ -90,15 +90,16 @@ export function HiringScreen({
   const list = useQuery({ queryKey: key, queryFn: async () => ok(await api.hire_requests(company)), retry: false });
   const [asking, setAsking] = useState(false);
   const [issued, setIssued] = useState<HireApproved>();
+  const { t } = useT();
   const refresh = () => qc.invalidateQueries({ queryKey: key });
   if (list.isError) return null; // No people access at this company.
   const requests = list.data ?? [];
   return (
-    <section aria-label="Hiring" className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+    <section aria-label={t("hire.title")} className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-lg font-semibold">Hiring</h2>
+        <h2 className="mr-auto text-lg font-semibold">{t("hire.title")}</h2>
         {companies.length > 1 && (
-          <select aria-label="Company" className={input} value={String(company)} onChange={(e) => setCompany(BigInt(e.target.value))}>
+          <select aria-label={t("hire.company")} className={input} value={String(company)} onChange={(e) => setCompany(BigInt(e.target.value))}>
             {companies.map((c) => (
               <option key={String(c.id)} value={String(c.id)}>
                 {c.name}
@@ -108,7 +109,7 @@ export function HiringScreen({
         )}
         {!asking && (
           <button type="button" className={primary} onClick={() => setAsking(true)}>
-            Request a hire
+            {t("hire.request")}
           </button>
         )}
       </div>
@@ -127,12 +128,12 @@ export function HiringScreen({
       )}
       {issued && (
         <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-sm dark:bg-teal-950">
-          Approved. {issued.invite.emailed ? "The invite was emailed." : "Share this invite link now; it isn't shown again: "}
-          {!issued.invite.emailed && issued.invite.link && <code className="break-all">{issued.invite.link}</code>} Access starts {new Date(Number(issued.starts_at_ns / 1_000_000n)).toLocaleString()}.
+          {issued.invite.emailed ? t("hire.approvedEmailed") : t("hire.approvedShare")} {!issued.invite.emailed && issued.invite.link && <code className="break-all">{issued.invite.link}</code>}{" "}
+          {t("hire.accessStarts", { when: whenText(issued.starts_at_ns) })}
         </p>
       )}
       {requests.length === 0 ? (
-        <p className="text-sm text-slate-500">No hire requests yet.</p>
+        <p className="text-sm text-slate-500">{t("hire.none")}</p>
       ) : (
         <ul className="space-y-2">
           {requests.map((h) => (
@@ -183,6 +184,7 @@ function HireRow({
   const [date, setDate] = useState(h.start_date);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   const run = async (f: () => Promise<void>) => {
     setError(undefined);
     setBusy(true);
@@ -195,13 +197,11 @@ function HireRow({
     }
   };
   const place = nodes.find((n) => n.id === (h.location_id ?? h.company_id))?.name ?? "";
-  const title = titles.find((t) => t.id === h.job_title_id)?.name;
-  const role = HIRE_ROLES.find(([r]) => r === h.role)?.[1] ?? "";
+  const title = titles.find((x) => x.id === h.job_title_id)?.name;
+  const role = HIRE_ROLES.includes(h.role) ? ROLE_LABEL[h.role] : "";
   return (
-    <li className="rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800" aria-label={`Hire ${h.display_name}`}>
-      <p className="font-medium">
-        {h.display_name} · {title ?? role} at {place} · starts {h.start_date}
-      </p>
+    <li className="rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800" aria-label={t("hire.rowLabel", { name: h.display_name })}>
+      <p className="font-medium">{t("hire.rowLine", { name: h.display_name, job: title ?? role, place, date: h.start_date })}</p>
       <p className="text-slate-600 dark:text-slate-400">
         {approverText(h)}
         {h.note ? `: ${h.note}` : ""}
@@ -209,22 +209,22 @@ function HireRow({
       {h.status === HireStatus.Submitted && !mine && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" className={primary} disabled={busy} onClick={() => run(approve)}>
-            Approve and send the invite
+            {t("hire.approve")}
           </button>
-          <input aria-label="Reason to turn down" className={input} value={note} placeholder="Reason, to turn it down" onChange={(e) => setNote(e.target.value)} />
+          <input aria-label={t("hire.reasonLabel")} className={input} value={note} placeholder={t("hire.reasonPlaceholder")} onChange={(e) => setNote(e.target.value)} />
           <button type="button" className={button} disabled={busy || !note.trim()} onClick={() => run(() => reject(note))}>
-            Turn down
+            {t("hire.turnDown")}
           </button>
         </div>
       )}
       {h.status === HireStatus.Approved && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2">
-            Start date
+            {t("hire.startDate")}
             <input type="date" className={input} value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           <button type="button" className={button} disabled={busy || date === h.start_date} onClick={() => run(() => move(date))}>
-            Move start date
+            {t("hire.moveStart")}
           </button>
         </div>
       )}
@@ -260,11 +260,12 @@ export function HireForm({
   const [pay, setPay] = useState("");
   const [start, setStart] = useState("");
   const [error, setError] = useState<string>();
-  const t = titles.find((x) => String(x.id) === title);
+  const picked = titles.find((x) => String(x.id) === title);
+  const { t } = useT();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const cents = payCents(pay);
-    if (cents === undefined) return setError("Enter the pay in dollars, like 18.50.");
+    if (cents === undefined) return setError(t("hire.badPay"));
     setError(undefined);
     try {
       await onSave({
@@ -273,7 +274,7 @@ export function HireForm({
         person_id: undefined,
         display_name: name.trim(),
         email: email.trim() || undefined,
-        job_title_id: t?.id ?? undefined,
+        job_title_id: picked?.id ?? undefined,
         role,
         pay_type: payType,
         pay_cents: cents,
@@ -284,19 +285,19 @@ export function HireForm({
     }
   };
   return (
-    <form aria-label="Hire request" onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+    <form aria-label={t("hire.form")} onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
       <label className="text-sm">
-        Name
+        {t("hire.name")}
         <input className={input} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="text-sm">
-        Email for the invite (optional)
+        {t("hire.email")}
         <input className={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </label>
       <label className="text-sm">
-        Where
+        {t("hire.where")}
         <select className={input} value={place} onChange={(e) => setPlace(e.target.value)}>
-          <option value="">The company as a whole</option>
+          <option value="">{t("hire.wholeCompany")}</option>
           {places.map((p) => (
             <option key={String(p.id)} value={String(p.id)}>
               {p.name}
@@ -305,20 +306,20 @@ export function HireForm({
         </select>
       </label>
       <label className="text-sm">
-        Job title
+        {t("hire.jobTitle")}
         <select
           className={input}
           value={title}
           onChange={(e) => {
             setTitle(e.target.value);
-            const picked = titles.find((x) => String(x.id) === e.target.value);
-            if (picked) {
-              setPayType(picked.pay_type);
-              if (HIRE_ROLES.some(([r]) => r === picked.default_role)) setRole(picked.default_role);
+            const chosen = titles.find((x) => String(x.id) === e.target.value);
+            if (chosen) {
+              setPayType(chosen.pay_type);
+              if (HIRE_ROLES.includes(chosen.default_role)) setRole(chosen.default_role);
             }
           }}
         >
-          <option value="">No title</option>
+          <option value="">{t("hire.noTitle")}</option>
           {titles.map((x) => (
             <option key={String(x.id)} value={String(x.id)}>
               {x.name}
@@ -327,42 +328,42 @@ export function HireForm({
         </select>
       </label>
       <label className="text-sm">
-        App role
+        {t("hire.appRole")}
         <select className={input} value={role} onChange={(e) => setRole(e.target.value as RoleKey)}>
-          {HIRE_ROLES.map(([r, label]) => (
+          {HIRE_ROLES.map((r) => (
             <option key={r} value={r}>
-              {label}
+              {ROLE_LABEL[r]}
             </option>
           ))}
         </select>
       </label>
       <label className="text-sm">
-        Start date
+        {t("hire.startDate")}
         <input className={input} type="date" required value={start} onChange={(e) => setStart(e.target.value)} />
       </label>
       <label className="text-sm">
-        Pay ({payType === PayTypeKey.Hourly ? "per hour" : "per year"}, USD)
+        {payType === PayTypeKey.Hourly ? t("hire.payHourly") : t("hire.payYearly")}
         <input className={input} inputMode="decimal" required value={pay} onChange={(e) => setPay(e.target.value)} />
       </label>
       <label className="text-sm">
-        Pay type
+        {t("hire.payType")}
         <select className={input} value={payType} onChange={(e) => setPayType(e.target.value as PayTypeKey)}>
-          <option value={PayTypeKey.Hourly}>Hourly</option>
-          <option value={PayTypeKey.Salary}>Salary</option>
+          <option value={PayTypeKey.Hourly}>{t("people.pay.hourly")}</option>
+          <option value={PayTypeKey.Salary}>{t("people.pay.salary")}</option>
         </select>
       </label>
       <p className="text-xs text-slate-500 sm:col-span-2">
-        {t?.pay_min_cents !== undefined && t?.pay_max_cents !== undefined
-          ? `Within ${t.name}'s range ($${(Number(t.pay_min_cents) / 100).toFixed(2)} to $${(Number(t.pay_max_cents) / 100).toFixed(2)}) HR approves; above or below it, the owner does.`
-          : "Without a title's pay range, the owner approves."}{" "}
-        The pay is checked, not stored: give it to payroll directly.
+        {picked?.pay_min_cents !== undefined && picked?.pay_max_cents !== undefined
+          ? t("hire.withinRange", { title: picked.name, min: `$${(Number(picked.pay_min_cents) / 100).toFixed(2)}`, max: `$${(Number(picked.pay_max_cents) / 100).toFixed(2)}` })
+          : t("hire.noRange")}{" "}
+        {t("hire.notStored")}
       </p>
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" className={primary}>
-          Send for approval
+          {t("hire.send")}
         </button>
         <button type="button" className={button} onClick={cancel}>
-          Cancel
+          {t("hire.cancel")}
         </button>
       </div>
       {error && (
@@ -375,14 +376,15 @@ export function HireForm({
 }
 
 function TaskList({ tasks, onTick, canTick }: { tasks: readonly HrTaskView[]; onTick: (t: HrTaskView, done: boolean) => void; canTick: (t: HrTaskView) => boolean }) {
+  const { t } = useT();
   return (
     <ul className="space-y-1 text-sm">
-      {tasks.map((t) => (
-        <li key={String(t.id)}>
+      {tasks.map((x) => (
+        <li key={String(x.id)}>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={t.done} disabled={!canTick(t)} onChange={(e) => onTick(t, e.target.checked)} />
-            {t.item}
-            {t.by_new_hire && <span className="text-xs text-slate-500">(the new hire)</span>}
+            <input type="checkbox" checked={x.done} disabled={!canTick(x)} onChange={(e) => onTick(x, e.target.checked)} />
+            {x.item}
+            {x.by_new_hire && <span className="text-xs text-slate-500">{t("hire.byNewHire")}</span>}
           </label>
         </li>
       ))}
@@ -408,6 +410,7 @@ export function PersonHrScreen({ api, principal, person }: { api: HrApi; princip
   const [day, setDay] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string>();
+  const { t: tr } = useT();
   if (!lists.data) return null;
   const data: HrChecklists = lists.data;
   const on = data.tasks.filter((t) => t.kind === ChecklistKind.Onboarding);
@@ -423,35 +426,36 @@ export function PersonHrScreen({ api, principal, person }: { api: HrApi; princip
     }
   };
   return (
-    <section aria-label="Onboarding and offboarding" className="space-y-3">
+    <section aria-label={tr("hire.onOff")} className="space-y-3">
       {on.length > 0 && (
         <div>
-          <h3 className="font-medium">Onboarding</h3>
+          <h3 className="font-medium">{tr("hire.onboarding")}</h3>
           <TaskList tasks={on} canTick={() => true} onTick={(t, done) => tick.mutate({ t, done })} />
         </div>
       )}
       {data.last_day ? (
         <div>
-          <h3 className="font-medium">Last day {data.last_day.last_day}</h3>
+          <h3 className="font-medium">{tr("hire.lastDayTitle", { date: data.last_day.last_day })}</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            {data.last_day.reason ? `${data.last_day.reason}. ` : ""}Access ends {new Date(Number(data.last_day.access_ends_ns / 1_000_000n)).toLocaleString()}. The record stays, read-only.
+            {data.last_day.reason ? `${data.last_day.reason}. ` : ""}
+            {tr("hire.accessEnds", { when: whenText(data.last_day.access_ends_ns) })}
           </p>
           <TaskList tasks={off} canTick={() => true} onTick={(t, done) => tick.mutate({ t, done })} />
         </div>
       ) : (
-        <form aria-label="Record last day" onSubmit={record} className="flex flex-wrap items-end gap-2 text-sm">
+        <form aria-label={tr("hire.recordLastDay")} onSubmit={record} className="flex flex-wrap items-end gap-2 text-sm">
           <label>
-            Last day
+            {tr("hire.lastDay")}
             <input type="date" required className={input} value={day} onChange={(e) => setDay(e.target.value)} />
           </label>
           <label className="flex-1">
-            Reason
+            {tr("hire.reason")}
             <input required maxLength={300} className={input} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <button type="submit" className={button}>
-            Record last day
+            {tr("hire.recordLastDay")}
           </button>
-          <p className="w-full text-xs text-slate-500">Every access {person.display_name} has ends at midnight after the last day, local time.</p>
+          <p className="w-full text-xs text-slate-500">{tr("hire.accessEndsHelp", { name: person.display_name })}</p>
         </form>
       )}
       {(error || tick.error) && (
@@ -468,20 +472,19 @@ export function OnboardingScreen({ data, onTick, busy }: { data: MyOnboardingVie
   const starts = new Date(Number(data.starts_at_ns / 1_000_000n));
   const mine = data.tasks.filter((t) => t.by_new_hire);
   const others = data.tasks.filter((t) => !t.by_new_hire);
+  const { t } = useT();
   return (
     <main className="mx-auto max-w-xl space-y-4 p-6">
-      <h1 className="text-2xl font-semibold">Welcome, {data.display_name}</h1>
-      <p>
-        You start at {data.place} on {data.start_date}. The rest of the app opens {starts.toLocaleString()}. Until then, here's what to get ready.
-      </p>
+      <h1 className="text-2xl font-semibold">{t("hire.welcome", { name: data.display_name })}</h1>
+      <p>{t("hire.youStart", { place: data.place, date: data.start_date, when: starts.toLocaleString(dateLocale()) })}</p>
       <section>
-        <h2 className="font-medium">For you</h2>
+        <h2 className="font-medium">{t("hire.forYou")}</h2>
         <TaskList tasks={mine} canTick={() => !busy} onTick={onTick} />
-        <p className="mt-1 text-xs text-slate-500">Add your personal details on the Me page once it opens, or tick these when HR has them.</p>
+        <p className="mt-1 text-xs text-slate-500">{t("hire.forYouHelp")}</p>
       </section>
       {others.length > 0 && (
         <section>
-          <h2 className="font-medium">Your manager is getting ready</h2>
+          <h2 className="font-medium">{t("hire.managerReady")}</h2>
           <TaskList tasks={others} canTick={() => false} onTick={() => {}} />
         </section>
       )}

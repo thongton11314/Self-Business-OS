@@ -8,6 +8,7 @@ import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import type { AuditRowView, AuditSearch } from "../bindings/organization/organization";
 import { toCsv } from "./csv";
+import { dateLocale, useT } from "../i18n";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 const input = "rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900";
@@ -41,7 +42,7 @@ export function toQuery(f: Filters, before?: bigint, limit = 100): AuditSearch {
 }
 
 export function when(ns: bigint): string {
-  return new Date(Number(ns / 1_000_000n)).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+  return new Date(Number(ns / 1_000_000n)).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 const HEADER = ["When", "Who", "Principal", "Action", "Record", "Place", "Outcome", "Changed data"];
@@ -66,10 +67,11 @@ export async function exportCsv(api: Pick<Api, "audit_search">, f: Filters, max 
 
 export function AuditPage() {
   const { api } = useAuth();
+  const { t } = useT();
   return (
     <section className="max-w-5xl space-y-6">
-      <h1 className="text-2xl font-semibold">Audit trail</h1>
-      {api ? <AuditSearchView api={api} /> : <p className="text-slate-500">Loading…</p>}
+      <h1 className="text-2xl font-semibold">{t("audit.title")}</h1>
+      {api ? <AuditSearchView api={api} /> : <p className="text-slate-500">{t("audit.loading")}</p>}
     </section>
   );
 }
@@ -78,6 +80,8 @@ export function AuditSearchView({ api }: { api: Pick<Api, "audit_search"> }) {
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [exporting, setExporting] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const { t } = useT();
   const q = useInfiniteQuery({
     queryKey: ["audit", filters],
     initialPageParam: undefined as bigint | undefined,
@@ -89,7 +93,8 @@ export function AuditSearchView({ api }: { api: Pick<Api, "audit_search"> }) {
   const set = (k: keyof Filters) => (e: React.ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, [k]: k === "deniedOnly" ? e.target.checked : e.target.value });
 
   async function download() {
-    setExporting("Exporting…");
+    setExporting(t("audit.exporting"));
+    setBusy(true);
     try {
       const { csv, rows, capped } = await exportCsv(api, filters);
       const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -98,9 +103,11 @@ export function AuditSearchView({ api }: { api: Pick<Api, "audit_search"> }) {
       a.download = "audit-trail.csv";
       a.click();
       URL.revokeObjectURL(url);
-      setExporting(capped ? `Exported the newest ${rows} events. Narrow the dates for the rest.` : `Exported ${rows} events.`);
+      setExporting(capped ? t("audit.exportedCapped", { count: rows }) : t("audit.exported", { count: rows }));
     } catch (e) {
-      setExporting(`Export failed: ${(e as Error).message}`);
+      setExporting(t("audit.exportFailed", { error: (e as Error).message }));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -114,56 +121,52 @@ export function AuditSearchView({ api }: { api: Pick<Api, "audit_search"> }) {
         }}
       >
         <label className="text-sm">
-          Action starts with
+          {t("audit.actionStarts")}
           <input className={`${input} block w-full`} value={draft.action} onChange={set("action")} placeholder="bill." />
         </label>
         <label className="text-sm">
-          Person (principal)
+          {t("audit.person")}
           <input className={`${input} block w-full`} value={draft.actor} onChange={set("actor")} />
         </label>
         <label className="text-sm">
-          Record
+          {t("audit.record")}
           <input className={`${input} block w-full`} value={draft.record} onChange={set("record")} placeholder="bill:12" />
         </label>
         <label className="text-sm">
-          From
+          {t("audit.from")}
           <input type="date" className={`${input} block w-full`} value={draft.from} onChange={set("from")} />
         </label>
         <label className="text-sm">
-          To
+          {t("audit.to")}
           <input type="date" className={`${input} block w-full`} value={draft.to} onChange={set("to")} />
         </label>
         <label className="flex items-center gap-2 self-end text-sm">
           <input type="checkbox" checked={draft.deniedOnly} onChange={set("deniedOnly")} />
-          Refused actions only
+          {t("audit.refusedOnly")}
         </label>
         <div className="flex gap-2 sm:col-span-3">
           <button type="submit" className={button}>
-            Search
+            {t("audit.search")}
           </button>
-          <button type="button" className={button} onClick={download} disabled={exporting === "Exporting…"}>
-            Export CSV
+          <button type="button" className={button} onClick={download} disabled={busy}>
+            {t("audit.export")}
           </button>
           {exporting && <p className="self-center text-sm text-slate-500">{exporting}</p>}
         </div>
       </form>
-      {q.isLoading && <p className="text-slate-500">Loading…</p>}
-      {q.isError && (
-        <p className="text-slate-500">
-          {q.error.message.includes("audit.read") ? "The audit trail is for the owner, admins, the finance controller and the CPA." : `The search failed: ${q.error.message}`}
-        </p>
-      )}
-      {q.data && rows.length === 0 && <p className={card}>No events match.</p>}
+      {q.isLoading && <p className="text-slate-500">{t("audit.loading")}</p>}
+      {q.isError && <p className="text-slate-500">{q.error.message.includes("audit.read") ? t("audit.notAllowed") : t("audit.failed", { error: q.error.message })}</p>}
+      {q.data && rows.length === 0 && <p className={card}>{t("audit.none")}</p>}
       {rows.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="text-slate-500">
-                <th className="py-1 pr-3 font-medium">When</th>
-                <th className="py-1 pr-3 font-medium">Who</th>
-                <th className="py-1 pr-3 font-medium">Action</th>
-                <th className="py-1 pr-3 font-medium">Record</th>
-                <th className="py-1 pr-3 font-medium">Place</th>
+                <th className="py-1 pr-3 font-medium">{t("audit.col.when")}</th>
+                <th className="py-1 pr-3 font-medium">{t("audit.col.who")}</th>
+                <th className="py-1 pr-3 font-medium">{t("audit.col.action")}</th>
+                <th className="py-1 pr-3 font-medium">{t("audit.record")}</th>
+                <th className="py-1 pr-3 font-medium">{t("audit.col.place")}</th>
               </tr>
             </thead>
             <tbody>
@@ -175,17 +178,17 @@ export function AuditSearchView({ api }: { api: Pick<Api, "audit_search"> }) {
                   </td>
                   <td className="py-1 pr-3">
                     {r.action}
-                    {r.denied && <span className="ml-2 rounded bg-red-100 px-1 text-xs text-red-800 dark:bg-red-950 dark:text-red-200">refused</span>}
+                    {r.denied && <span className="ml-2 rounded bg-red-100 px-1 text-xs text-red-800 dark:bg-red-950 dark:text-red-200">{t("audit.refused")}</span>}
                   </td>
                   <td className="py-1 pr-3">{r.record ?? ""}</td>
-                  <td className="py-1 pr-3">{r.node_name ?? "Organization"}</td>
+                  <td className="py-1 pr-3">{r.node_name ?? t("audit.organization")}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           {q.hasNextPage && (
             <button type="button" className={`${button} mt-3`} disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
-              Load more
+              {t("audit.more")}
             </button>
           )}
         </div>

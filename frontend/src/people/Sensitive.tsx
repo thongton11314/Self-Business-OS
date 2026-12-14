@@ -8,6 +8,7 @@ import { ok, type Api } from "../api/organization";
 import type { NodeView, SealedView } from "../bindings/organization/organization";
 import { hrIdentity, personIdentity } from "./keys";
 import type { SensitiveFields, VaultApi } from "./vault";
+import { getLang, translate, translateCount, useT } from "../i18n";
 
 const input = "rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700";
@@ -30,7 +31,7 @@ export const realVault: Vault = {
 export function payText(f: SensitiveFields): string {
   if (f.pay_cents === undefined) return "—";
   const amount = (f.pay_cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
-  return `${amount} per ${f.pay_per ?? "hour"}`;
+  return translate(getLang(), f.pay_per === "year" ? "priv.perYear" : "priv.perHour", { amount });
 }
 
 /** Turns "25.50" into cents; undefined for blank or bad input. */
@@ -57,21 +58,18 @@ export function Sensitive({
   vault?: Vault;
 }) {
   const [show, setShow] = useState(false);
+  const { t } = useT();
   return (
     <section aria-labelledby="private" className="space-y-2 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
       <h2 id="private" className="text-lg font-semibold">
-        Private details
+        {t("priv.title")}
       </h2>
-      <p className="text-sm text-slate-600 dark:text-slate-400">
-        {mine
-          ? "Your pay, date of birth and home address. Only HR and you can read them; HR keeps them up to date."
-          : "Pay, date of birth and home address. Encrypted so only HR and the person can read them; each look is recorded."}
-      </p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{mine ? t("priv.mine") : t("priv.others")}</p>
       {show ? (
         <Details api={api} personId={personId} companies={companies} mine={mine} canEdit={canEdit} vault={vault} />
       ) : (
         <button type="button" className={button} onClick={() => setShow(true)}>
-          Show private details
+          {t("priv.show")}
         </button>
       )}
     </section>
@@ -80,11 +78,12 @@ export function Sensitive({
 
 function Details({ api, personId, companies, mine, canEdit, vault }: { api: SensitiveApi; personId: bigint; companies: readonly NodeView[]; mine: boolean; canEdit: boolean; vault: Vault }) {
   const sealed = useQuery({ queryKey: ["person_sensitive", String(personId)], queryFn: async () => ok(await api.person_sensitive(personId)), retry: false });
-  if (sealed.isLoading) return <p className="text-sm text-slate-500">Loading…</p>;
-  if (sealed.isError) return <p className="text-sm text-slate-500">These details couldn't load: {sealed.error.message}</p>;
+  const { t } = useT();
+  if (sealed.isLoading) return <p className="text-sm text-slate-500">{t("priv.loading")}</p>;
+  if (sealed.isError) return <p className="text-sm text-slate-500">{t("priv.loadFailed", { error: sealed.error.message })}</p>;
   const rows = sealed.data ?? [];
   const list = mine ? rows.map((r) => r.company_id) : companies.map((c) => c.id);
-  if (list.length === 0) return <p className="text-sm text-slate-500">Nothing recorded yet.</p>;
+  if (list.length === 0) return <p className="text-sm text-slate-500">{t("priv.nothing")}</p>;
   return (
     <ul className="space-y-3">
       {list.map((company) => (
@@ -93,7 +92,7 @@ function Details({ api, personId, companies, mine, canEdit, vault }: { api: Sens
             api={api}
             personId={personId}
             company={company}
-            companyName={companies.find((c) => c.id === company)?.name ?? "Company"}
+            companyName={companies.find((c) => c.id === company)?.name ?? t("priv.company")}
             row={rows.find((r) => r.company_id === company)}
             mine={mine}
             canEdit={canEdit}
@@ -148,26 +147,27 @@ function CompanyDetails({
     },
   });
   const canOpen = !!row && (mine || row.hr_can_open);
+  const { t } = useT();
   const f = opened.data;
   return (
     <div className="text-sm">
       <p className="font-medium">{companyName}</p>
-      {!row && <p className="text-slate-500">Nothing recorded yet.</p>}
-      {row && !canOpen && <p className="text-slate-500">Recorded and encrypted. Only HR and the person can read it.</p>}
-      {opened.isLoading && <p className="text-slate-500">Opening…</p>}
-      {opened.isError && <p className="text-red-700">Couldn't open: {opened.error.message}</p>}
+      {!row && <p className="text-slate-500">{t("priv.nothing")}</p>}
+      {row && !canOpen && <p className="text-slate-500">{t("priv.sealed")}</p>}
+      {opened.isLoading && <p className="text-slate-500">{t("priv.opening")}</p>}
+      {opened.isError && <p className="text-red-700">{t("priv.openFailed", { error: opened.error.message })}</p>}
       {f && !editing && (
         <dl className="mt-1 grid gap-2 sm:grid-cols-3">
           <div>
-            <dt className="text-slate-500">Pay</dt>
+            <dt className="text-slate-500">{t("priv.pay")}</dt>
             <dd>{payText(f)}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Date of birth</dt>
+            <dt className="text-slate-500">{t("priv.dob")}</dt>
             <dd>{f.date_of_birth ?? "—"}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Home address</dt>
+            <dt className="text-slate-500">{t("priv.home")}</dt>
             <dd className="whitespace-pre-line">{f.home_address ?? "—"}</dd>
           </div>
         </dl>
@@ -185,12 +185,12 @@ function CompanyDetails({
             })
           }
         >
-          {row ? "Change" : "Add"}
+          {row ? t("priv.change") : t("priv.add")}
         </button>
       )}
       {editing && (
         <form
-          aria-label={`Private details at ${companyName}`}
+          aria-label={t("priv.formAt", { company: companyName })}
           className="mt-2 grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
@@ -203,29 +203,29 @@ function CompanyDetails({
           }}
         >
           <label>
-            Pay
+            {t("priv.pay")}
             <span className="mt-1 flex gap-1">
-              <input aria-label="Pay amount" className={`${input} w-28`} inputMode="decimal" value={editing.pay} onChange={(e) => setEditing({ ...editing, pay: e.target.value })} />
-              <select aria-label="Pay per" className={input} value={editing.per} onChange={(e) => setEditing({ ...editing, per: e.target.value as "hour" | "year" })}>
-                <option value="hour">per hour</option>
-                <option value="year">per year</option>
+              <input aria-label={t("priv.payAmount")} className={`${input} w-28`} inputMode="decimal" value={editing.pay} onChange={(e) => setEditing({ ...editing, pay: e.target.value })} />
+              <select aria-label={t("priv.payPer")} className={input} value={editing.per} onChange={(e) => setEditing({ ...editing, per: e.target.value as "hour" | "year" })}>
+                <option value="hour">{t("priv.optHour")}</option>
+                <option value="year">{t("priv.optYear")}</option>
               </select>
             </span>
           </label>
           <label>
-            Date of birth
+            {t("priv.dob")}
             <input type="date" className={`${input} mt-1 block`} value={editing.dob} onChange={(e) => setEditing({ ...editing, dob: e.target.value })} />
           </label>
           <label className="sm:col-span-2">
-            Home address
+            {t("priv.home")}
             <textarea className={`${input} mt-1 block w-full`} rows={2} maxLength={300} value={editing.address} onChange={(e) => setEditing({ ...editing, address: e.target.value })} />
           </label>
           <div className="flex gap-2 sm:col-span-2">
             <button type="submit" className={button} disabled={save.isPending || (editing.pay.trim() !== "" && toCents(editing.pay) === undefined)}>
-              Save encrypted
+              {t("priv.save")}
             </button>
             <button type="button" className={button} onClick={() => setEditing(undefined)}>
-              Cancel
+              {t("priv.cancel")}
             </button>
           </div>
           {save.isError && <p className="text-red-700 sm:col-span-2">{save.error.message}</p>}
@@ -274,20 +274,19 @@ function HrKey({ api, company, vault }: { api: RotateApi; company: NodeView; vau
       ok(await api.rotate_hr_key(company.id));
       return resealAll(api, company.id, vault);
     },
-    onSuccess: (n) => setNote(`New key in use; ${n} record${n === 1 ? "" : "s"} re-encrypted.`),
+    onSuccess: (n) => setNote(translateCount(getLang(), "priv.rotated", n)),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["hr_key_version", String(company.id)] }),
   });
+  const { t } = useT();
   if (!version.data) return null;
   return (
-    <section aria-label={`HR key for ${company.name}`} className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
-      <span>
-        {company.name}: private details key, version {version.data}
-      </span>
+    <section aria-label={t("priv.keyFor", { company: company.name })} className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
+      <span>{t("priv.keyVersion", { company: company.name, version: version.data })}</span>
       <button type="button" className={button} disabled={rotate.isPending} onClick={() => rotate.mutate()}>
-        Start a new key
+        {t("priv.newKey")}
       </button>
-      <span className="text-xs text-slate-500">Use this when someone with HR access leaves. Records are re-encrypted here in your browser.</span>
-      {rotate.isPending && <span className="text-slate-500">Re-encrypting…</span>}
+      <span className="text-xs text-slate-500">{t("priv.newKeyHelp")}</span>
+      {rotate.isPending && <span className="text-slate-500">{t("priv.reencrypting")}</span>}
       {note && <span>{note}</span>}
       {rotate.isError && <span className="text-red-700">{rotate.error.message}</span>}
     </section>

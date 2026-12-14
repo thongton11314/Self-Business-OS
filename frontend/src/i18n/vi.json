@@ -2098,5 +2098,1669 @@
   "integ.disconnect": {
     "text": "Ngắt kết nối",
     "source": "da84790b"
+  },
+  "biz.unit.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "biz.unit.headOffice": {
+    "text": "Trụ sở chính",
+    "source": "3056b2e5"
+  },
+  "biz.unit.holdingOffice": {
+    "text": "Văn phòng công ty mẹ",
+    "source": "d0eff290"
+  },
+  "biz.add.location": {
+    "text": "Thêm địa điểm",
+    "source": "383023fb"
+  },
+  "biz.add.headOffice": {
+    "text": "Thêm trụ sở chính",
+    "source": "c80803ba"
+  },
+  "biz.add.holdingOffice": {
+    "text": "Thêm văn phòng công ty mẹ",
+    "source": "b881bc39"
+  },
+  "biz.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "biz.crumb": {
+    "text": "Quản trị › Thiết lập doanh nghiệp",
+    "source": "89ed99b9"
+  },
+  "biz.title": {
+    "text": "Thiết lập doanh nghiệp",
+    "source": "be038a82"
+  },
+  "biz.companies": {
+    "text": "Công ty",
+    "source": "58434b48"
+  },
+  "biz.companiesHelp": {
+    "text": "Mỗi pháp nhân, kèm năm tài chính và múi giờ. Các pháp nhân đã lưu trữ vẫn còn trên hồ sơ cũ.",
+    "source": "b169326b"
+  },
+  "biz.noCompanies": {
+    "text": "Chưa có công ty nào. Hãy thêm công ty đầu tiên bên dưới.",
+    "source": "4052cd56"
+  },
+  "biz.units": {
+    "text": "Văn phòng và địa điểm",
+    "source": "2c1c7293"
+  },
+  "biz.unitsHelp": {
+    "text": "Tạm thời hãy gõ địa chỉ; tìm kiếm trên bản đồ sẽ có sau.",
+    "source": "e47b4972"
+  },
+  "biz.companyFirst": {
+    "text": "Hãy thêm công ty trước.",
+    "source": "b4bdf5cc"
+  },
+  "biz.restore": {
+    "text": "Khôi phục",
+    "source": "0ff87f71"
+  },
+  "biz.archive": {
+    "text": "Lưu trữ",
+    "source": "73690b65"
+  },
+  "biz.archived": {
+    "text": "Đã lưu trữ",
+    "source": "af5c5293"
+  },
+  "biz.holding": {
+    "text": "Công ty mẹ",
+    "source": "c43b5237"
+  },
+  "biz.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "biz.fiscalStarts": {
+    "text": " · năm tài chính bắt đầu từ {month}",
+    "source": "52e9e634"
+  },
+  "biz.taxIdLine": {
+    "text": " · mã số thuế {id}",
+    "source": "be297cd5"
+  },
+  "biz.noAddress": {
+    "text": "Chưa có địa chỉ",
+    "source": "eb33c398"
+  },
+  "biz.editAddress": {
+    "text": "Sửa địa chỉ",
+    "source": "7a039871"
+  },
+  "biz.addressFor": {
+    "text": "Địa chỉ của {name}",
+    "source": "8b621029"
+  },
+  "biz.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "biz.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "biz.addCompanyTitle": {
+    "text": "Thêm công ty",
+    "source": "dcba285c"
+  },
+  "biz.legalName": {
+    "text": "Tên pháp lý",
+    "source": "2c0b8b9d"
+  },
+  "biz.type": {
+    "text": "Loại",
+    "source": "d155d06d"
+  },
+  "biz.taxId": {
+    "text": "Mã số thuế (không bắt buộc)",
+    "source": "483acf1e"
+  },
+  "biz.fiscalYear": {
+    "text": "Năm tài chính bắt đầu",
+    "source": "3f5fb625"
+  },
+  "biz.timeZone": {
+    "text": "Múi giờ",
+    "source": "e4db741a"
+  },
+  "biz.addCompany": {
+    "text": "Thêm công ty",
+    "source": "d301af03"
+  },
+  "biz.addUnitTitle": {
+    "text": "Thêm văn phòng hoặc địa điểm",
+    "source": "76d6f269"
+  },
+  "biz.kind": {
+    "text": "Loại",
+    "source": "3ff50c63"
+  },
+  "biz.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "biz.street": {
+    "text": "Địa chỉ",
+    "source": "652d7bb2"
+  },
+  "perm.timeRead": {
+    "text": "Xem giờ làm và bảng chấm công",
+    "source": "7200d641"
+  },
+  "perm.timeReadNote": {
+    "text": "Cho các địa điểm vai trò này phụ trách",
+    "source": "95aa486a"
+  },
+  "perm.timeManage": {
+    "text": "Sửa giờ làm",
+    "source": "9e15a8a1"
+  },
+  "perm.timeManageNote": {
+    "text": "Quên chấm công ra và nhãn",
+    "source": "c1d2303b"
+  },
+  "perm.timeApprove": {
+    "text": "Duyệt bảng chấm công",
+    "source": "b759f83b"
+  },
+  "perm.timeApproveNote": {
+    "text": "Cho các địa điểm vai trò này phụ trách",
+    "source": "95aa486a"
+  },
+  "perm.reportsRead": {
+    "text": "Xem báo cáo",
+    "source": "debd382b"
+  },
+  "perm.reportsReadNote": {
+    "text": "Số tổng, không gồm lương hay thông tin riêng tư",
+    "source": "0fa840f3"
+  },
+  "perm.salesRead": {
+    "text": "Xem doanh số",
+    "source": "ac40ef78"
+  },
+  "perm.salesReadNote": {
+    "text": "Từ hệ thống bán hàng",
+    "source": "50e0c568"
+  },
+  "perm.salesImport": {
+    "text": "Nhập doanh số",
+    "source": "18b99e2c"
+  },
+  "perm.salesImportNote": {
+    "text": "Tải lên tệp xuất từ hệ thống bán hàng",
+    "source": "7f001117"
+  },
+  "perm.customersRead": {
+    "text": "Xem khách hàng",
+    "source": "562d2b31"
+  },
+  "perm.customersReadNote": {
+    "text": "Tên và lượt ghé",
+    "source": "80ccdc46"
+  },
+  "perm.customersContact": {
+    "text": "Liên hệ khách hàng",
+    "source": "a37be762"
+  },
+  "perm.customersContactNote": {
+    "text": "Mở số điện thoại và email, có ghi nhật ký",
+    "source": "758bc7ce"
+  },
+  "perm.customersManage": {
+    "text": "Quản lý khách hàng",
+    "source": "eb4c3dc3"
+  },
+  "perm.customersManageNote": {
+    "text": "Sửa, gộp và xóa khi được yêu cầu",
+    "source": "b5bc51fb"
+  },
+  "perm.peopleRead": {
+    "text": "Xem danh sách nhân viên",
+    "source": "3a34fbe0"
+  },
+  "perm.peopleReadNote": {
+    "text": "Tên, công việc và địa điểm",
+    "source": "9756f93e"
+  },
+  "perm.peopleStaffing": {
+    "text": "Xếp lịch và bố trí nhân viên",
+    "source": "438b197a"
+  },
+  "perm.peopleStaffingNote": {
+    "text": "Ca làm và phân công",
+    "source": "af48fa6f"
+  },
+  "perm.filesShare": {
+    "text": "Chia sẻ tệp",
+    "source": "f9618637"
+  },
+  "perm.filesShareNote": {
+    "text": "Gửi liên kết tệp ra ngoài doanh nghiệp",
+    "source": "0f2e3e9c"
+  },
+  "perm.cashOperate": {
+    "text": "Quản lý ngăn kéo tiền",
+    "source": "31df81c9"
+  },
+  "perm.cashOperateNote": {
+    "text": "Mở, đếm và đóng",
+    "source": "675c6845"
+  },
+  "perm.orgTaxIdRead": {
+    "text": "Xem mã số thuế",
+    "source": "ab40046b"
+  },
+  "perm.orgTaxIdReadNote": {
+    "text": "Mã số thuế của chính doanh nghiệp",
+    "source": "881acaff"
+  },
+  "perm.accessRead": {
+    "text": "Xem ai có quyền truy cập",
+    "source": "50fb2bf2"
+  },
+  "perm.accessGrant": {
+    "text": "Cấp quyền truy cập",
+    "source": "f749343b"
+  },
+  "perm.auditRead": {
+    "text": "Đọc nhật ký kiểm tra",
+    "source": "d1b611bb"
+  },
+  "perm.ledgerRead": {
+    "text": "Xem sổ sách",
+    "source": "816196c5"
+  },
+  "perm.ledgerDraft": {
+    "text": "Soạn bút toán",
+    "source": "0a474df2"
+  },
+  "perm.ledgerPost": {
+    "text": "Ghi sổ",
+    "source": "22fddc39"
+  },
+  "perm.ledgerApprove": {
+    "text": "Duyệt bút toán",
+    "source": "fe828d30"
+  },
+  "perm.periodClose": {
+    "text": "Khóa sổ tháng",
+    "source": "88880016"
+  },
+  "perm.periodSignoff": {
+    "text": "Ký xác nhận tháng",
+    "source": "9c8f9c44"
+  },
+  "perm.bankRead": {
+    "text": "Xem tài khoản ngân hàng",
+    "source": "43265182"
+  },
+  "perm.bankOperate": {
+    "text": "Khớp và đối chiếu giao dịch ngân hàng",
+    "source": "c9816558"
+  },
+  "perm.claimsReview": {
+    "text": "Duyệt đề nghị hoàn chi",
+    "source": "aa3c2fef"
+  },
+  "perm.billsApprove": {
+    "text": "Duyệt hóa đơn phải trả",
+    "source": "c9ebd90c"
+  },
+  "perm.cashReview": {
+    "text": "Kiểm tra ngăn kéo tiền",
+    "source": "8e07dcfa"
+  },
+  "perm.peoplePersonalRead": {
+    "text": "Xem thông tin nhân sự riêng tư",
+    "source": "9916d2c9"
+  },
+  "perm.peoplePersonalReadNote": {
+    "text": "Lương, số giấy tờ, thông tin ngân hàng",
+    "source": "2687f3ca"
+  },
+  "perm.peopleManage": {
+    "text": "Tuyển dụng và thay đổi nhân viên",
+    "source": "af6e9391"
+  },
+  "perm.integrationsManage": {
+    "text": "Kết nối dịch vụ bên ngoài",
+    "source": "db2210ee"
+  },
+  "perm.integrationsManageNote": {
+    "text": "Square, ngân hàng, email",
+    "source": "92d4c58b"
+  },
+  "perm.salesConnect": {
+    "text": "Kết nối hệ thống bán hàng",
+    "source": "83392694"
+  },
+  "perm.invoiceCreditApprove": {
+    "text": "Duyệt giảm trừ hóa đơn",
+    "source": "306c42f7"
+  },
+  "perm.timeApproveOvertime": {
+    "text": "Duyệt làm thêm giờ",
+    "source": "7688dad5"
+  },
+  "roles.about.owner": {
+    "text": "Điều hành doanh nghiệp. Làm được mọi việc.",
+    "source": "3d35dd5a"
+  },
+  "roles.about.admin": {
+    "text": "Thiết lập ứng dụng và cấp quyền truy cập. Không có quyền về tiền.",
+    "source": "5d35ab31"
+  },
+  "roles.about.finance": {
+    "text": "Giám sát sổ sách và phê duyệt.",
+    "source": "675f0c8f"
+  },
+  "roles.about.accountant": {
+    "text": "Ghi sổ sách cho một công ty.",
+    "source": "7c0d00fb"
+  },
+  "roles.about.hr": {
+    "text": "Chăm lo nhân viên và thông tin của họ.",
+    "source": "f85be073"
+  },
+  "roles.about.lm": {
+    "text": "Điều hành hằng ngày một địa điểm.",
+    "source": "41a711e7"
+  },
+  "roles.about.staff": {
+    "text": "Chấm công, gửi đề nghị hoàn chi, xem lương của mình.",
+    "source": "f481dcc7"
+  },
+  "roles.about.cpa": {
+    "text": "Kế toán bên ngoài. Đọc sổ sách.",
+    "source": "9da888cc"
+  },
+  "roles.tag.fixed": {
+    "text": "Cố định",
+    "source": "5c2b3699"
+  },
+  "roles.tag.custom": {
+    "text": "Tự tạo",
+    "source": "9525b78e"
+  },
+  "roles.tag.waiting": {
+    "text": "Đang chờ",
+    "source": "c9450e48"
+  },
+  "roles.tag.changed": {
+    "text": "Đã đổi",
+    "source": "89c5203b"
+  },
+  "roles.tag.default": {
+    "text": "Mặc định",
+    "source": "19dc307e"
+  },
+  "roles.people.one": {
+    "text": "{count} người",
+    "source": "3e41d959"
+  },
+  "roles.people.other": {
+    "text": "{count} người",
+    "source": "a47a2f6f"
+  },
+  "roles.startsAt": {
+    "text": "\"{perm}\" cho {role} bắt đầu {when}.",
+    "source": "5340e5c3"
+  },
+  "roles.crumb": {
+    "text": "Quản trị › Tổ chức và quyền truy cập › Vai trò",
+    "source": "29d64c19"
+  },
+  "roles.title": {
+    "text": "Vai trò và quyền hạn",
+    "source": "c2389e47"
+  },
+  "roles.help": {
+    "text": "Thay đổi việc mỗi vai trò được làm. Các vai trò có sẵn giữ cài đặt mặc định, và bạn có thể đặt lại bất kỳ vai trò nào.",
+    "source": "64d2c5bc"
+  },
+  "roles.changesButton": {
+    "text": "Khác với mặc định ({count})",
+    "source": "d2b5e2f5"
+  },
+  "roles.newButton": {
+    "text": "+ Vai trò mới",
+    "source": "8e566bc8"
+  },
+  "roles.created": {
+    "text": "Đã tạo {name} từ {base}.",
+    "source": "23a51703"
+  },
+  "roles.nav": {
+    "text": "Vai trò",
+    "source": "3e77ce7e"
+  },
+  "roles.builtIn": {
+    "text": "Có sẵn",
+    "source": "be1d82a5"
+  },
+  "roles.yours": {
+    "text": "Vai trò của bạn",
+    "source": "a8a7e14f"
+  },
+  "roles.alreadyDefault": {
+    "text": "{name} đã khớp với mặc định.",
+    "source": "72492baf"
+  },
+  "roles.backToDefault": {
+    "text": "{name} đã trở về mặc định.",
+    "source": "5db1454e"
+  },
+  "roles.deleted": {
+    "text": "Đã xóa {name}.",
+    "source": "f36570a5"
+  },
+  "roles.waiting24": {
+    "text": "Chờ 24 giờ:",
+    "source": "7c440161"
+  },
+  "roles.bannerGave": {
+    "text": "chủ sở hữu đã cấp cho {role} quyền \"{perm}\". Bắt đầu {when}. Chủ sở hữu đã nhận email.",
+    "source": "03996c7e"
+  },
+  "roles.bannerTook": {
+    "text": "chủ sở hữu đã thu hồi của {role} quyền \"{perm}\". Bắt đầu {when}. Chủ sở hữu đã nhận email.",
+    "source": "f49baa62"
+  },
+  "roles.cancelChange": {
+    "text": "Hủy thay đổi",
+    "source": "227b5701"
+  },
+  "roles.newForm": {
+    "text": "Vai trò mới",
+    "source": "11f84087"
+  },
+  "roles.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "roles.copyFrom": {
+    "text": "Sao chép từ",
+    "source": "ae71a4d4"
+  },
+  "roles.create": {
+    "text": "Tạo vai trò",
+    "source": "b4d57cd3"
+  },
+  "roles.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "roles.newHelp": {
+    "text": "Vai trò mới bắt đầu với cài đặt mặc định của vai trò được sao chép. Ai được cấp và cấp ở đâu cũng theo vai trò đó.",
+    "source": "8301b2b3"
+  },
+  "roles.staffNever": {
+    "text": "Nhân viên không bao giờ được phê duyệt",
+    "source": "64016dd0"
+  },
+  "roles.waitingOn": {
+    "text": "Đang chờ: bật từ {when}",
+    "source": "9bff3d5f"
+  },
+  "roles.waitingOff": {
+    "text": "Đang chờ: tắt từ {when}",
+    "source": "ae4e7feb"
+  },
+  "roles.ownerOnly": {
+    "text": "Chỉ chủ sở hữu",
+    "source": "c0ca31f6"
+  },
+  "roles.copiedFrom": {
+    "text": "Sao chép từ {base}.",
+    "source": "b4771ff4"
+  },
+  "roles.copy": {
+    "text": "Sao chép thành vai trò mới",
+    "source": "865b2a2e"
+  },
+  "roles.delete": {
+    "text": "Xóa vai trò",
+    "source": "bdde90c6"
+  },
+  "roles.reset": {
+    "text": "Đặt lại mặc định",
+    "source": "0db9f7dc"
+  },
+  "roles.holders.one": {
+    "text": "{count} người đang giữ vai trò này. Hãy cấp cho họ vai trò khác (Quản trị, quyền truy cập) trước khi xóa.",
+    "source": "921df507"
+  },
+  "roles.holders.other": {
+    "text": "{count} người đang giữ vai trò này. Hãy cấp cho họ vai trò khác (Quản trị, quyền truy cập) trước khi xóa.",
+    "source": "58f61654"
+  },
+  "roles.fixedNote": {
+    "text": "Vai trò này không thể thay đổi. Chủ sở hữu và Quản trị viên luôn giữ quyền mặc định.",
+    "source": "bccfd2c9"
+  },
+  "roles.everyday": {
+    "text": "Hằng ngày",
+    "source": "7dda733e"
+  },
+  "roles.everydayHelp": {
+    "text": "Quản trị viên và chủ sở hữu có thể thay đổi các quyền này. Thay đổi có hiệu lực ngay.",
+    "source": "102c834f"
+  },
+  "roles.money": {
+    "text": "Tiền và thông tin riêng tư · chỉ chủ sở hữu",
+    "source": "54b14155"
+  },
+  "roles.moneyHelp": {
+    "text": "Chỉ chủ sở hữu được thay đổi các quyền này. Cấp quyền phải chờ 24 giờ, và chủ sở hữu nhận email. Thu hồi quyền có hiệu lực ngay.",
+    "source": "623d5f58"
+  },
+  "roles.always": {
+    "text": "Luôn áp dụng, cho mọi người",
+    "source": "65b471ad"
+  },
+  "roles.alwaysHelp": {
+    "text": "Không ai tự duyệt mục của chính mình. Nhân viên không bao giờ có quyền phê duyệt. Quyền riêng của chủ sở hữu luôn thuộc về chủ sở hữu. Hạn mức phê duyệt được đặt ở màn hình Hạn mức.",
+    "source": "d2196a9a"
+  },
+  "roles.on": {
+    "text": "Bật",
+    "source": "60e47df0"
+  },
+  "roles.off": {
+    "text": "Tắt",
+    "source": "0dc6b4aa"
+  },
+  "roles.changesTitle": {
+    "text": "Khác với mặc định",
+    "source": "2bc17e13"
+  },
+  "roles.changesHelp": {
+    "text": "Mọi thay đổi đều được lưu trong nhật ký kiểm tra, kèm người thực hiện và giá trị trước và sau.",
+    "source": "b4f112d6"
+  },
+  "roles.allDefault": {
+    "text": "Mọi vai trò đều khớp với mặc định.",
+    "source": "9f78fb73"
+  },
+  "roles.col.role": {
+    "text": "Vai trò",
+    "source": "902b7e39"
+  },
+  "roles.col.permission": {
+    "text": "Quyền",
+    "source": "9bc44a22"
+  },
+  "roles.col.default": {
+    "text": "Mặc định",
+    "source": "19dc307e"
+  },
+  "roles.col.now": {
+    "text": "Hiện tại",
+    "source": "8b3dc597"
+  },
+  "roles.col.action": {
+    "text": "Thao tác",
+    "source": "0a77a91f"
+  },
+  "roles.undoLabel": {
+    "text": "Hoàn tác {perm} cho {role}",
+    "source": "07fb14ec"
+  },
+  "roles.undo": {
+    "text": "Hoàn tác",
+    "source": "71fd4acf"
+  },
+  "roles.waitingUntil": {
+    "text": "Chờ đến {when}",
+    "source": "cd2e01d0"
+  },
+  "roles.cancelLabel": {
+    "text": "Hủy {perm} cho {role}",
+    "source": "7f7efbc0"
+  },
+  "roles.newCopied": {
+    "text": "Vai trò mới, sao chép từ {base}",
+    "source": "68a6d878"
+  },
+  "roles.changes.one": {
+    "text": "{count} thay đổi",
+    "source": "8502c0bc"
+  },
+  "roles.changes.other": {
+    "text": "{count} thay đổi",
+    "source": "325585dd"
+  },
+  "roles.openLabel": {
+    "text": "Mở {role}",
+    "source": "8f1f2fa7"
+  },
+  "roles.open": {
+    "text": "Mở",
+    "source": "538b10e9"
+  },
+  "roles.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "ops.level.ok": {
+    "text": "Ổn định",
+    "source": "b720efe2"
+  },
+  "ops.level.watch": {
+    "text": "Còn dưới 90 ngày cycles: hãy lên kế hoạch nạp thêm",
+    "source": "bf6ab823"
+  },
+  "ops.level.urgent": {
+    "text": "Còn dưới 30 ngày cycles: hãy nạp thêm ngay",
+    "source": "dd5fd046"
+  },
+  "ops.rec.financial": {
+    "text": "Hồ sơ tài chính",
+    "source": "c1f88b16"
+  },
+  "ops.rec.financialDetail": {
+    "text": "Sổ sách, hóa đơn phải trả, hóa đơn bán, giao dịch ngân hàng, biên lai và đề nghị hoàn chi",
+    "source": "613cb2ed"
+  },
+  "ops.rec.payroll": {
+    "text": "Hồ sơ lương",
+    "source": "6b760558"
+  },
+  "ops.rec.payrollDetail": {
+    "text": "Lương, bảng chấm công dùng để tính lương và biểu mẫu thuế",
+    "source": "1152b757"
+  },
+  "ops.rec.audit": {
+    "text": "Nhật ký kiểm tra",
+    "source": "34742914"
+  },
+  "ops.rec.auditDetail": {
+    "text": "Mọi thay đổi và thao tác bị từ chối",
+    "source": "bfa28985"
+  },
+  "ops.rec.customers": {
+    "text": "Hồ sơ khách hàng",
+    "source": "7b8ecd0b"
+  },
+  "ops.rec.customersDetail": {
+    "text": "Tên, lượt ghé và thông tin liên hệ",
+    "source": "609618fc"
+  },
+  "ops.rec.documents": {
+    "text": "Tài liệu khác",
+    "source": "e0a4896b"
+  },
+  "ops.rec.documentsDetail": {
+    "text": "Các tệp không phải biên lai hay sao kê",
+    "source": "8b3a466a"
+  },
+  "ops.title": {
+    "text": "Vận hành",
+    "source": "a78e754f"
+  },
+  "ops.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "ops.adminsOnly": {
+    "text": "Mục vận hành dành cho quản trị viên và chủ sở hữu.",
+    "source": "8afc0717"
+  },
+  "ops.hosting": {
+    "text": "Tình trạng máy chủ",
+    "source": "ba14d84d"
+  },
+  "ops.cycles": {
+    "text": "Số dư cycles",
+    "source": "64ea91d6"
+  },
+  "ops.burn": {
+    "text": "Tiêu hao mỗi ngày",
+    "source": "d4881445"
+  },
+  "ops.measuring": {
+    "text": "Đang đo (cần dữ liệu một ngày)",
+    "source": "59e63f49"
+  },
+  "ops.daysLeft": {
+    "text": "Số ngày còn lại",
+    "source": "dae78b6b"
+  },
+  "ops.notKnown": {
+    "text": "Chưa biết",
+    "source": "c815b1a3"
+  },
+  "ops.database": {
+    "text": "Cơ sở dữ liệu",
+    "source": "f09430d8"
+  },
+  "ops.stable": {
+    "text": "Bộ nhớ ổn định",
+    "source": "fe3d57ed"
+  },
+  "ops.heap": {
+    "text": "Bộ nhớ heap",
+    "source": "a69717ff"
+  },
+  "ops.hostingHelp": {
+    "text": "Đây là canister của tổ chức. Chủ sở hữu nạp thêm từ ứng dụng NNS; các bước có trong hướng dẫn vận hành máy chủ.",
+    "source": "fcf6aab0"
+  },
+  "ops.freeze": {
+    "text": "Đóng băng chỉ đọc",
+    "source": "a59f2f55"
+  },
+  "ops.frozen": {
+    "text": "Ứng dụng đang bị đóng băng. Mọi người vẫn xem được; không ai thay đổi được gì, và các tác vụ định kỳ tạm dừng.",
+    "source": "199aa81d"
+  },
+  "ops.frozenWhy": {
+    "text": "Ứng dụng đang bị đóng băng: {reason}. Mọi người vẫn xem được; không ai thay đổi được gì, và các tác vụ định kỳ tạm dừng.",
+    "source": "08b1570b"
+  },
+  "ops.freezeHelp": {
+    "text": "Dùng khi có sự cố: mọi người vẫn xem được, không ai thay đổi được gì, và các tác vụ định kỳ tạm dừng cho đến khi bạn gỡ bỏ.",
+    "source": "fb04783e"
+  },
+  "ops.reason": {
+    "text": "Lý do",
+    "source": "41314139"
+  },
+  "ops.reasonPlaceholder": {
+    "text": "Lý do (hiển thị cho mọi người)",
+    "source": "83d219af"
+  },
+  "ops.lift": {
+    "text": "Gỡ đóng băng",
+    "source": "f82a39a2"
+  },
+  "ops.freezeNow": {
+    "text": "Đóng băng ứng dụng",
+    "source": "856c41b2"
+  },
+  "ops.ownerFreeze": {
+    "text": "Chỉ chủ sở hữu mới đóng băng hoặc gỡ đóng băng được ứng dụng.",
+    "source": "688df04b"
+  },
+  "ops.retention": {
+    "text": "Thời gian lưu giữ",
+    "source": "f1db8c31"
+  },
+  "ops.retentionHelp": {
+    "text": "Thời gian lưu giữ mỗi loại hồ sơ. Hồ sơ tài chính và lương có mức tối thiểu 7 năm theo luật, không thể giảm.",
+    "source": "11599691"
+  },
+  "ops.atLeast.one": {
+    "text": "{detail}. Tối thiểu {count} năm.",
+    "source": "28aae9c2"
+  },
+  "ops.atLeast.other": {
+    "text": "{detail}. Tối thiểu {count} năm.",
+    "source": "9254034d"
+  },
+  "ops.yearsLabel": {
+    "text": "{label} số năm",
+    "source": "8154ebbd"
+  },
+  "ops.years": {
+    "text": "năm",
+    "source": "2166e5bd"
+  },
+  "ops.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "ops.sessions": {
+    "text": "Thời gian phiên đăng nhập",
+    "source": "6ed50405"
+  },
+  "ops.sessionsHelp": {
+    "text": "Thời gian một người giữ trạng thái đăng nhập, từ 1 đến 24 giờ. Người có nhiều vai trò sẽ nhận thời gian ngắn nhất. Phiên ngắn cho chủ sở hữu, quản trị viên và nhân sự giúp hạn chế thiệt hại khi bị lấy cắp đăng nhập. Thay đổi áp dụng từ lần đăng nhập tiếp theo của mỗi người.",
+    "source": "994c9510"
+  },
+  "ops.hours.one": {
+    "text": "{count} giờ",
+    "source": "8befa862"
+  },
+  "ops.hours.other": {
+    "text": "{count} giờ",
+    "source": "5b4592c3"
+  },
+  "backup.copying": {
+    "text": "Đang sao chép cơ sở dữ liệu…",
+    "source": "032b6862"
+  },
+  "backup.downloading": {
+    "text": "Đang tải {n}/{total}…",
+    "source": "cc4b316a"
+  },
+  "backup.saved": {
+    "text": "Đã lưu bản xuất mã hóa dung lượng {size}.",
+    "source": "84310d07"
+  },
+  "backup.title": {
+    "text": "Sao lưu",
+    "source": "2bddaf64"
+  },
+  "backup.help": {
+    "text": "Tải xuống toàn bộ cơ sở dữ liệu, được mã hóa bằng khóa công khai của chủ sở hữu. Chỉ khóa riêng của chủ sở hữu mở được, bằng công cụ age miễn phí. Mỗi lần triển khai cũng có một bản chụp.",
+    "source": "a9eaccc5"
+  },
+  "backup.last": {
+    "text": "Lần xuất gần nhất: {when}, {size}.",
+    "source": "248271c6"
+  },
+  "backup.lastBy": {
+    "text": "Lần xuất gần nhất: {when} bởi {name}, {size}.",
+    "source": "53b08e4c"
+  },
+  "backup.none": {
+    "text": "Chưa có bản xuất nào.",
+    "source": "4ba53ba0"
+  },
+  "backup.encryptedTo": {
+    "text": "Mã hóa cho {key}",
+    "source": "4beac7e7"
+  },
+  "backup.keyChanged": {
+    "text": "Khóa vừa được thay đổi. Các bản xuất dùng khóa này từ {when}; chủ sở hữu đã nhận email.",
+    "source": "3c75ca02"
+  },
+  "backup.addKey": {
+    "text": "Thêm khóa công khai age của bạn bên dưới để bật tính năng xuất.",
+    "source": "662fafd9"
+  },
+  "backup.noKey": {
+    "text": "Chủ sở hữu chưa thêm khóa xuất.",
+    "source": "a45bcccd"
+  },
+  "backup.keyLabel": {
+    "text": "Khóa công khai age",
+    "source": "ebbfb1b6"
+  },
+  "backup.replace": {
+    "text": "Thay khóa",
+    "source": "a606b990"
+  },
+  "backup.saveKey": {
+    "text": "Lưu khóa",
+    "source": "65b81707"
+  },
+  "backup.download": {
+    "text": "Tải bản xuất đã mã hóa",
+    "source": "189ccf19"
+  },
+  "backup.failed": {
+    "text": "Xuất dữ liệu thất bại: {error}",
+    "source": "ef4c5793"
+  },
+  "audit.title": {
+    "text": "Nhật ký kiểm tra",
+    "source": "34742914"
+  },
+  "audit.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "audit.exporting": {
+    "text": "Đang xuất…",
+    "source": "43967499"
+  },
+  "audit.exportedCapped": {
+    "text": "Đã xuất {count} sự kiện mới nhất. Hãy thu hẹp khoảng ngày để xuất phần còn lại.",
+    "source": "7455bd90"
+  },
+  "audit.exported": {
+    "text": "Đã xuất {count} sự kiện.",
+    "source": "7110e870"
+  },
+  "audit.exportFailed": {
+    "text": "Xuất thất bại: {error}",
+    "source": "4fc8387a"
+  },
+  "audit.actionStarts": {
+    "text": "Thao tác bắt đầu bằng",
+    "source": "c70d027c"
+  },
+  "audit.person": {
+    "text": "Người (principal)",
+    "source": "9d7ada79"
+  },
+  "audit.record": {
+    "text": "Bản ghi",
+    "source": "9f4565ec"
+  },
+  "audit.from": {
+    "text": "Từ ngày",
+    "source": "18743595"
+  },
+  "audit.to": {
+    "text": "Đến ngày",
+    "source": "41f59644"
+  },
+  "audit.refusedOnly": {
+    "text": "Chỉ thao tác bị từ chối",
+    "source": "3cf9a31a"
+  },
+  "audit.search": {
+    "text": "Tìm kiếm",
+    "source": "c646a2c9"
+  },
+  "audit.export": {
+    "text": "Xuất CSV",
+    "source": "1f58f993"
+  },
+  "audit.notAllowed": {
+    "text": "Nhật ký kiểm tra dành cho chủ sở hữu, quản trị viên, kiểm soát viên tài chính và kế toán viên công chứng.",
+    "source": "59bfcc7d"
+  },
+  "audit.failed": {
+    "text": "Tìm kiếm thất bại: {error}",
+    "source": "7b014615"
+  },
+  "audit.none": {
+    "text": "Không có sự kiện nào phù hợp.",
+    "source": "057a690c"
+  },
+  "audit.col.when": {
+    "text": "Thời điểm",
+    "source": "021e3a39"
+  },
+  "audit.col.who": {
+    "text": "Người thực hiện",
+    "source": "8d80552f"
+  },
+  "audit.col.action": {
+    "text": "Thao tác",
+    "source": "0a77a91f"
+  },
+  "audit.col.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "audit.refused": {
+    "text": "bị từ chối",
+    "source": "60acd1e3"
+  },
+  "audit.organization": {
+    "text": "Tổ chức",
+    "source": "1971e30a"
+  },
+  "audit.more": {
+    "text": "Tải thêm",
+    "source": "2b7b053e"
+  },
+  "people.pay.hourly": {
+    "text": "Theo giờ",
+    "source": "2900ce00"
+  },
+  "people.pay.salary": {
+    "text": "Lương cố định",
+    "source": "8b05cb63"
+  },
+  "people.archivedTitle": {
+    "text": "{title} (chức danh đã lưu trữ)",
+    "source": "16591a82"
+  },
+  "people.loading": {
+    "text": "Đang tải danh sách nhân viên…",
+    "source": "86fcde59"
+  },
+  "people.title": {
+    "text": "Nhân viên",
+    "source": "2329c92c"
+  },
+  "people.add": {
+    "text": "Thêm người",
+    "source": "226d51c9"
+  },
+  "people.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "people.everywhere": {
+    "text": "Mọi nơi tôi xem được",
+    "source": "051f7715"
+  },
+  "people.former": {
+    "text": "Hiện cả nhân viên cũ",
+    "source": "8187111b"
+  },
+  "people.nobody": {
+    "text": "Chưa có ai ở đây.",
+    "source": "a5b91988"
+  },
+  "people.col.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "people.col.title": {
+    "text": "Chức danh",
+    "source": "24d471a9"
+  },
+  "people.col.where": {
+    "text": "Nơi làm",
+    "source": "91dad0f8"
+  },
+  "people.col.manager": {
+    "text": "Quản lý",
+    "source": "edf9006c"
+  },
+  "people.col.started": {
+    "text": "Ngày bắt đầu",
+    "source": "97b5823e"
+  },
+  "people.col.payType": {
+    "text": "Hình thức trả lương",
+    "source": "efbea0b3"
+  },
+  "people.left": {
+    "text": "Nghỉ ngày {date}",
+    "source": "3b8b5190"
+  },
+  "people.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "people.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "people.wholeCompany": {
+    "text": "Toàn công ty",
+    "source": "a0546c5c"
+  },
+  "people.jobTitle": {
+    "text": "Chức danh",
+    "source": "fb1d97e2"
+  },
+  "people.noTitle": {
+    "text": "Không có chức danh",
+    "source": "5f86c1c8"
+  },
+  "people.manager": {
+    "text": "Quản lý",
+    "source": "edf9006c"
+  },
+  "people.noManager": {
+    "text": "Không có quản lý",
+    "source": "27643edd"
+  },
+  "people.startDate": {
+    "text": "Ngày bắt đầu",
+    "source": "9a3729e1"
+  },
+  "people.payType": {
+    "text": "Hình thức trả lương",
+    "source": "efbea0b3"
+  },
+  "people.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "people.workEmail": {
+    "text": "Email công việc",
+    "source": "b20abce8"
+  },
+  "people.workPhone": {
+    "text": "Điện thoại công việc",
+    "source": "7005e79c"
+  },
+  "people.addButton": {
+    "text": "Thêm",
+    "source": "9dc3aa14"
+  },
+  "people.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "people.back": {
+    "text": "Quay lại danh sách nhân viên",
+    "source": "22a799d9"
+  },
+  "people.signsIn": {
+    "text": "Đăng nhập",
+    "source": "31ca0214"
+  },
+  "people.yes": {
+    "text": "Có",
+    "source": "b3a43630"
+  },
+  "people.notLinked": {
+    "text": "Chưa liên kết",
+    "source": "39639ac5"
+  },
+  "people.legalName": {
+    "text": "Tên pháp lý",
+    "source": "2c0b8b9d"
+  },
+  "people.emergency": {
+    "text": "Liên hệ khẩn cấp",
+    "source": "ee5f7e66"
+  },
+  "people.jobs": {
+    "text": "Công việc",
+    "source": "4ae6a79d"
+  },
+  "people.since": {
+    "text": "từ {date}",
+    "source": "cb9503d7"
+  },
+  "people.reportsTo": {
+    "text": " · báo cáo cho {name}",
+    "source": "170f03ad"
+  },
+  "people.lastDayLine": {
+    "text": " · ngày làm cuối {date}",
+    "source": "8d2e029a"
+  },
+  "people.change": {
+    "text": "Thay đổi",
+    "source": "a1de2fdd"
+  },
+  "people.addJob": {
+    "text": "Thêm công việc",
+    "source": "8264b97c"
+  },
+  "people.changeJob": {
+    "text": "Thay đổi công việc",
+    "source": "e1519ffe"
+  },
+  "people.lastDay": {
+    "text": "Ngày làm cuối (kết thúc công việc)",
+    "source": "25b76568"
+  },
+  "people.saveJob": {
+    "text": "Lưu công việc",
+    "source": "0c709cfb"
+  },
+  "people.signInLink": {
+    "text": "Liên kết đăng nhập",
+    "source": "a0983018"
+  },
+  "people.signInId": {
+    "text": "Mã đăng nhập (từ màn hình Tôi của họ)",
+    "source": "46bd1766"
+  },
+  "people.saveSignIn": {
+    "text": "Lưu đăng nhập",
+    "source": "08390483"
+  },
+  "hire.status.submitted": {
+    "text": "Đang chờ duyệt",
+    "source": "92a54e06"
+  },
+  "hire.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "hire.status.rejected": {
+    "text": "Bị từ chối",
+    "source": "cb203fe1"
+  },
+  "hire.status.cancelled": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "hire.waitOwner": {
+    "text": "Đang chờ chủ sở hữu (mức lương ngoài khung của chức danh)",
+    "source": "5e55cb79"
+  },
+  "hire.waitHr": {
+    "text": "Đang chờ bộ phận nhân sự",
+    "source": "d3ba379f"
+  },
+  "hire.title": {
+    "text": "Tuyển dụng",
+    "source": "df2fb570"
+  },
+  "hire.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "hire.request": {
+    "text": "Đề nghị tuyển dụng",
+    "source": "3d4c7c85"
+  },
+  "hire.approvedEmailed": {
+    "text": "Đã duyệt. Lời mời đã được gửi qua email.",
+    "source": "a156a3c6"
+  },
+  "hire.approvedShare": {
+    "text": "Đã duyệt. Hãy chia sẻ liên kết mời này ngay; liên kết sẽ không hiện lại:",
+    "source": "6cd970c2"
+  },
+  "hire.accessStarts": {
+    "text": "Quyền truy cập bắt đầu {when}.",
+    "source": "fb307aba"
+  },
+  "hire.none": {
+    "text": "Chưa có đề nghị tuyển dụng nào.",
+    "source": "28708dce"
+  },
+  "hire.rowLabel": {
+    "text": "Tuyển {name}",
+    "source": "dfe13974"
+  },
+  "hire.rowLine": {
+    "text": "{name} · {job} tại {place} · bắt đầu {date}",
+    "source": "4a89bcce"
+  },
+  "hire.approve": {
+    "text": "Duyệt và gửi lời mời",
+    "source": "59f7e435"
+  },
+  "hire.reasonLabel": {
+    "text": "Lý do từ chối",
+    "source": "2e878e7f"
+  },
+  "hire.reasonPlaceholder": {
+    "text": "Lý do, để từ chối",
+    "source": "e20362b8"
+  },
+  "hire.turnDown": {
+    "text": "Từ chối",
+    "source": "d586ce56"
+  },
+  "hire.startDate": {
+    "text": "Ngày bắt đầu",
+    "source": "9a3729e1"
+  },
+  "hire.moveStart": {
+    "text": "Đổi ngày bắt đầu",
+    "source": "d6926204"
+  },
+  "hire.badPay": {
+    "text": "Nhập mức lương bằng đô la, ví dụ 18.50.",
+    "source": "43b31c9b"
+  },
+  "hire.form": {
+    "text": "Đề nghị tuyển dụng",
+    "source": "1a5aef52"
+  },
+  "hire.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "hire.email": {
+    "text": "Email nhận lời mời (không bắt buộc)",
+    "source": "9d1d55f3"
+  },
+  "hire.where": {
+    "text": "Nơi làm",
+    "source": "91dad0f8"
+  },
+  "hire.wholeCompany": {
+    "text": "Toàn công ty",
+    "source": "ca3f13d1"
+  },
+  "hire.jobTitle": {
+    "text": "Chức danh",
+    "source": "fb1d97e2"
+  },
+  "hire.noTitle": {
+    "text": "Không có chức danh",
+    "source": "5f86c1c8"
+  },
+  "hire.appRole": {
+    "text": "Vai trò trong ứng dụng",
+    "source": "15a0604c"
+  },
+  "hire.payHourly": {
+    "text": "Lương (theo giờ, USD)",
+    "source": "c9b568e1"
+  },
+  "hire.payYearly": {
+    "text": "Lương (theo năm, USD)",
+    "source": "a97a1d2a"
+  },
+  "hire.payType": {
+    "text": "Hình thức trả lương",
+    "source": "efbea0b3"
+  },
+  "hire.withinRange": {
+    "text": "Trong khung lương của {title} ({min} đến {max}) bộ phận nhân sự duyệt; cao hơn hoặc thấp hơn, chủ sở hữu duyệt.",
+    "source": "1f6ae927"
+  },
+  "hire.noRange": {
+    "text": "Khi chức danh không có khung lương, chủ sở hữu duyệt.",
+    "source": "ba075021"
+  },
+  "hire.notStored": {
+    "text": "Mức lương chỉ được kiểm tra, không được lưu: hãy gửi trực tiếp cho bộ phận lương.",
+    "source": "aa5e8343"
+  },
+  "hire.send": {
+    "text": "Gửi để duyệt",
+    "source": "5f6d1deb"
+  },
+  "hire.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "hire.byNewHire": {
+    "text": "(người mới)",
+    "source": "c3c09ae1"
+  },
+  "hire.onOff": {
+    "text": "Tiếp nhận và nghỉ việc",
+    "source": "4e9531f8"
+  },
+  "hire.onboarding": {
+    "text": "Tiếp nhận nhân viên mới",
+    "source": "f3963338"
+  },
+  "hire.lastDayTitle": {
+    "text": "Ngày làm cuối {date}",
+    "source": "1e9d4499"
+  },
+  "hire.accessEnds": {
+    "text": "Quyền truy cập kết thúc {when}. Hồ sơ vẫn được giữ, chỉ đọc.",
+    "source": "58ec9554"
+  },
+  "hire.recordLastDay": {
+    "text": "Ghi nhận ngày làm cuối",
+    "source": "00ea7d26"
+  },
+  "hire.lastDay": {
+    "text": "Ngày làm cuối",
+    "source": "96301ce7"
+  },
+  "hire.reason": {
+    "text": "Lý do",
+    "source": "41314139"
+  },
+  "hire.accessEndsHelp": {
+    "text": "Mọi quyền truy cập của {name} kết thúc lúc nửa đêm sau ngày làm cuối, theo giờ địa phương.",
+    "source": "0bdaab5d"
+  },
+  "hire.welcome": {
+    "text": "Chào mừng, {name}",
+    "source": "c7f550c6"
+  },
+  "hire.youStart": {
+    "text": "Bạn bắt đầu làm tại {place} vào ngày {date}. Các phần khác của ứng dụng mở lúc {when}. Trước đó, đây là những việc cần chuẩn bị.",
+    "source": "d663aa69"
+  },
+  "hire.forYou": {
+    "text": "Việc của bạn",
+    "source": "7d50e03b"
+  },
+  "hire.forYouHelp": {
+    "text": "Thêm thông tin cá nhân ở trang Tôi khi trang mở, hoặc đánh dấu các mục này khi bộ phận nhân sự đã có.",
+    "source": "5fabc6b8"
+  },
+  "hire.managerReady": {
+    "text": "Quản lý của bạn đang chuẩn bị",
+    "source": "bcbea8d8"
+  },
+  "priv.perHour": {
+    "text": "{amount} mỗi giờ",
+    "source": "a1c0f984"
+  },
+  "priv.perYear": {
+    "text": "{amount} mỗi năm",
+    "source": "6c40ef6b"
+  },
+  "priv.title": {
+    "text": "Thông tin riêng tư",
+    "source": "ea526332"
+  },
+  "priv.mine": {
+    "text": "Lương, ngày sinh và địa chỉ nhà của bạn. Chỉ bộ phận nhân sự và bạn đọc được; bộ phận nhân sự cập nhật các thông tin này.",
+    "source": "989d6d8f"
+  },
+  "priv.others": {
+    "text": "Lương, ngày sinh và địa chỉ nhà. Được mã hóa để chỉ bộ phận nhân sự và chính người đó đọc được; mỗi lần xem đều được ghi lại.",
+    "source": "21974831"
+  },
+  "priv.show": {
+    "text": "Hiện thông tin riêng tư",
+    "source": "462e42ad"
+  },
+  "priv.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "priv.loadFailed": {
+    "text": "Không tải được thông tin này: {error}",
+    "source": "f3f55daa"
+  },
+  "priv.nothing": {
+    "text": "Chưa có thông tin nào.",
+    "source": "08a4a136"
+  },
+  "priv.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "priv.sealed": {
+    "text": "Đã ghi nhận và mã hóa. Chỉ bộ phận nhân sự và chính người đó đọc được.",
+    "source": "f8ffb000"
+  },
+  "priv.opening": {
+    "text": "Đang mở…",
+    "source": "ae90c343"
+  },
+  "priv.openFailed": {
+    "text": "Không mở được: {error}",
+    "source": "1204296d"
+  },
+  "priv.pay": {
+    "text": "Lương",
+    "source": "c35b0729"
+  },
+  "priv.dob": {
+    "text": "Ngày sinh",
+    "source": "96156047"
+  },
+  "priv.home": {
+    "text": "Địa chỉ nhà",
+    "source": "6e73e322"
+  },
+  "priv.change": {
+    "text": "Thay đổi",
+    "source": "a1de2fdd"
+  },
+  "priv.add": {
+    "text": "Thêm",
+    "source": "9dc3aa14"
+  },
+  "priv.formAt": {
+    "text": "Thông tin riêng tư tại {company}",
+    "source": "635d84f0"
+  },
+  "priv.payAmount": {
+    "text": "Mức lương",
+    "source": "deb4f25f"
+  },
+  "priv.payPer": {
+    "text": "Lương tính theo",
+    "source": "144cbd7a"
+  },
+  "priv.optHour": {
+    "text": "mỗi giờ",
+    "source": "baaa0f22"
+  },
+  "priv.optYear": {
+    "text": "mỗi năm",
+    "source": "6b3c7b6d"
+  },
+  "priv.save": {
+    "text": "Lưu dạng mã hóa",
+    "source": "b5d7a298"
+  },
+  "priv.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "priv.rotated.one": {
+    "text": "Đang dùng khóa mới; đã mã hóa lại {count} hồ sơ.",
+    "source": "1bdaab13"
+  },
+  "priv.rotated.other": {
+    "text": "Đang dùng khóa mới; đã mã hóa lại {count} hồ sơ.",
+    "source": "8626843c"
+  },
+  "priv.keyFor": {
+    "text": "Khóa nhân sự của {company}",
+    "source": "8161cb20"
+  },
+  "priv.keyVersion": {
+    "text": "{company}: khóa thông tin riêng tư, phiên bản {version}",
+    "source": "f2f6d2ee"
+  },
+  "priv.newKey": {
+    "text": "Tạo khóa mới",
+    "source": "5ed0ed45"
+  },
+  "priv.newKeyHelp": {
+    "text": "Dùng khi có người có quyền nhân sự nghỉ việc. Hồ sơ được mã hóa lại ngay trong trình duyệt của bạn.",
+    "source": "662a9c40"
+  },
+  "priv.reencrypting": {
+    "text": "Đang mã hóa lại…",
+    "source": "7c478d4e"
+  },
+  "loc.title": {
+    "text": "Địa điểm",
+    "source": "251f13ef"
+  },
+  "loc.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "loc.error": {
+    "text": "Không tải được Địa điểm. Hãy thử lại sau giây lát.",
+    "source": "1e0e5c0a"
+  },
+  "loc.counts.one": {
+    "text": "{ok} ổn định · {count} cần chú ý",
+    "source": "d95c7d9a"
+  },
+  "loc.counts.other": {
+    "text": "{ok} ổn định · {count} cần chú ý",
+    "source": "871e6759"
+  },
+  "loc.needKey": {
+    "text": "Bản đồ sẽ hiện khi chủ sở hữu kết nối khóa Google Maps ở trang",
+    "source": "2ecf7074"
+  },
+  "loc.integrations": {
+    "text": "Kết nối",
+    "source": "e7fbaffa"
+  },
+  "loc.page": {
+    "text": ".",
+    "source": "fef11888"
+  },
+  "loc.clickWhere": {
+    "text": "Bấm vào vị trí của {name} trên bản đồ.",
+    "source": "76f7dbb8"
+  },
+  "loc.none": {
+    "text": "Chưa có văn phòng hay địa điểm nào bạn xem được.",
+    "source": "2c8c9962"
+  },
+  "loc.place": {
+    "text": "Đặt lên bản đồ",
+    "source": "bfd19b87"
+  },
+  "loc.move": {
+    "text": "Di chuyển ghim",
+    "source": "fdf318db"
+  },
+  "loc.details": {
+    "text": "Chi tiết {name}",
+    "source": "d40b945a"
+  },
+  "loc.onTrack": {
+    "text": "Ổn định",
+    "source": "6b6f80f7"
+  },
+  "loc.revenue": {
+    "text": "Doanh thu tháng này",
+    "source": "d8ea921b"
+  },
+  "loc.expenses": {
+    "text": "Chi phí",
+    "source": "e169cd1c"
+  },
+  "loc.margin": {
+    "text": "Biên lợi nhuận",
+    "source": "c4cc799b"
+  },
+  "loc.marginLine": {
+    "text": "{margin} (mục tiêu {target})",
+    "source": "76955310"
+  },
+  "loc.reports": {
+    "text": "Mở báo cáo địa điểm",
+    "source": "69d3904f"
+  },
+  "loc.places": {
+    "text": "{count} địa điểm",
+    "source": "3f80fcbc"
+  },
+  "loc.zoomIn": {
+    "text": "Phóng to",
+    "source": "a3583899"
+  },
+  "loc.zoomOut": {
+    "text": "Thu nhỏ",
+    "source": "8570fe3a"
+  },
+  "loc.contributors": {
+    "text": "và cộng đồng đóng góp",
+    "source": "4c124adb"
+  },
+  "loc.pickSuggestion": {
+    "text": "Chọn một gợi ý trong danh sách, hoặc bấm vào bản đồ.",
+    "source": "ddb8b626"
+  },
+  "loc.search": {
+    "text": "Tìm doanh nghiệp hoặc địa chỉ",
+    "source": "41f21cf2"
+  },
+  "loc.badPoint": {
+    "text": "Nhập vĩ độ, kinh độ, ví dụ 45.5152, -122.6784.",
+    "source": "bb7af75e"
+  },
+  "loc.typePoint": {
+    "text": "Hoặc nhập tọa độ",
+    "source": "ec128539"
+  },
+  "loc.setPin": {
+    "text": "Đặt ghim",
+    "source": "11b8f8d8"
+  },
+  "loc.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "loc.map": {
+    "text": "Bản đồ",
+    "source": "44a7f051"
+  },
+  "loc.google": {
+    "text": "Bản đồ Google",
+    "source": "6eaa4fdc"
+  },
+  "loc.open": {
+    "text": "Bản đồ mở (OpenStreetMap)",
+    "source": "f7b945c5"
+  },
+  "loc.off": {
+    "text": "Tắt: chỉ danh sách",
+    "source": "737536da"
   }
 }

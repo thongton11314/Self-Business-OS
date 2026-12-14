@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { ChecklistKind, HireStatus, NodeKindKey, PayTypeKey, RoleKey, type JobTitleView, type MyOnboardingView, type NodeView } from "../bindings/organization/organization";
 import { approverText, HireForm, OnboardingScreen, payCents, PersonHrScreen } from "./Hiring";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
@@ -94,4 +95,16 @@ test("a new hire sees only onboarding, and ticks their own items", () => {
   fireEvent.click(screen.getByLabelText(/Personal and tax details/));
   expect(onTick).toHaveBeenCalledWith(expect.objectContaining({ id: 1n }), true);
   expect((screen.getByLabelText(/Uniform/) as HTMLInputElement).disabled).toBe(true);
+});
+
+test("in Vietnamese, the hire form reads in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    render(<HireForm company={2n} nodes={nodes} titles={titles} onSave={async () => {}} cancel={() => {}} />);
+    expect(screen.getByRole("button", { name: "Gửi để duyệt" })).toBeInTheDocument();
+    expect(screen.getByText("Khi chức danh không có khung lương, chủ sở hữu duyệt.", { exact: false })).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });

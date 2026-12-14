@@ -8,6 +8,7 @@ import { AuditSearchView, exportCsv, toQuery } from "./AuditPage";
 import { Comments } from "./Comments";
 import { csvCell } from "./csv";
 import { Results, SearchView } from "./SearchPage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 function withRouter(ui: ReactNode) {
   const root = createRootRoute({ component: Outlet });
@@ -144,4 +145,17 @@ test("without people.read nobody can be named, but comments still work", async (
   withRouter(<Comments api={api} record="bill:4" />);
   expect(await screen.findByText("Paid by card")).toBeInTheDocument();
   expect(screen.queryByRole("combobox", { name: "Mention someone" })).not.toBeInTheDocument();
+});
+
+test("in Vietnamese, the audit search reads in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    const audit_search = vi.fn().mockResolvedValue(Ok({ rows: [], next: undefined }));
+    withRouter(<AuditSearchView api={{ audit_search }} />);
+    expect(await screen.findByText("Không có sự kiện nào phù hợp.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tìm kiếm" })).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });
