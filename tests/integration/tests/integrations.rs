@@ -77,13 +77,24 @@ fn email_connects_sends_by_timer_and_tests_plainly() {
         Err(ApiError::Denied(_))
     ));
 
-    // An alert address queues an email; nothing goes out before email is connected.
-    update::<ApiResult<()>>(
+    // Owner alerts go only to a confirmed email (#369).
+    assert!(matches!(
+        update::<ApiResult<()>>(
+            &pic,
+            id,
+            owner,
+            "set_owner_alert_address",
+            ("owner@example.com",),
+        ),
+        Err(ApiError::Invalid(_))
+    ));
+    // A confirmation link queues an email; nothing goes out before email is connected.
+    update::<ApiResult<u64>>(
         &pic,
         id,
         owner,
-        "set_owner_alert_address",
-        ("owner@example.com",),
+        "send_email_confirmation",
+        ("owner@example.com", TEST_APP_ORIGIN),
     )
     .unwrap();
     assert!(pending(&pic).is_empty());
@@ -105,8 +116,9 @@ fn email_connects_sends_by_timer_and_tests_plainly() {
     assert_eq!(card.key_last4.as_deref(), Some("9Q7Z"));
     assert_eq!(card.status, Some(IntegrationStatus::Untested));
 
-    // The timer sends the two owner alerts (address set, email connected).
+    // The timer sends the queued confirmation link.
     let mut sent = 0;
+    let mut link = None;
     loop {
         let reqs = pending(&pic);
         if reqs.is_empty() {
@@ -121,11 +133,29 @@ fn email_connects_sends_by_timer_and_tests_plainly() {
             assert!(header(&r, "idempotency-key").is_some_and(|k| k.contains("-email-")));
             let body = String::from_utf8(r.body.clone()).unwrap();
             assert!(body.contains("owner@example.com"));
+            if let Some(at) = body.find("/confirm-email#") {
+                link = Some(body[at + 15..at + 15 + 64].to_string());
+            }
             reply(&pic, &r, 200, &format!(r#"{{"id":"re_{sent}"}}"#));
             sent += 1;
         }
     }
-    assert_eq!(sent, 2);
+    assert_eq!(sent, 1);
+    // Opening the link confirms the address; then alerts can go there.
+    update::<ApiResult<String>>(&pic, id, owner, "confirm_email", (link.unwrap(),)).unwrap();
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        owner,
+        "set_owner_alert_address",
+        ("owner@example.com",),
+    )
+    .unwrap();
+    assert_eq!(
+        deliver_emails(&pic).len(),
+        1,
+        "the new alert address is told"
+    );
     let view = page(&pic, id, owner).unwrap();
     assert_eq!((view.emails_queued, view.emails_failed), (0, 0));
     assert_eq!(view.cards[0].status, Some(IntegrationStatus::Ok));
@@ -190,12 +220,12 @@ fn a_queued_email_without_a_connection_does_not_spin_the_timer() {
     };
     let idle = burn(50);
 
-    update::<ApiResult<()>>(
+    update::<ApiResult<u64>>(
         &pic,
         id,
         owner,
-        "set_owner_alert_address",
-        ("owner@example.com",),
+        "send_email_confirmation",
+        ("owner@example.com", TEST_APP_ORIGIN),
     )
     .unwrap();
     assert_eq!(page(&pic, id, owner).unwrap().emails_queued, 1);

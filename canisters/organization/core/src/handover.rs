@@ -12,9 +12,11 @@
 use crate::access::{self, Mode, Role};
 use crate::audit::{self, SYSTEM_ACTOR};
 use crate::mfa::{self, CODE_REQUIRED, SETUP_REQUIRED};
-use crate::{email, org, tasks, CoreError, CoreResult, Ctx};
+use crate::{email, email_confirm, org, tasks, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 
+/// Starts the error when a side of a handover has no confirmed email.
+pub const EMAIL_REQUIRED: &str = "confirmed email required";
 /// Wait between acceptance and the change.
 pub const WAIT_NS: u64 = 72 * 60 * 60 * 1_000_000_000;
 /// How long the new owner has to accept.
@@ -89,6 +91,8 @@ pub struct Candidate {
     pub principal: String,
     pub name: String,
     pub email: Option<String>,
+    /// Whether they have confirmed their work email (needed to take over).
+    pub email_confirmed: bool,
 }
 
 fn name_of(conn: &Connection, principal: &str) -> CoreResult<String> {
@@ -105,7 +109,12 @@ fn name_of(conn: &Connection, principal: &str) -> CoreResult<String> {
     }))
 }
 
+/// Where to email someone about a handover: their confirmed email, else their
+/// work email.
 fn email_of(conn: &Connection, principal: &str) -> CoreResult<Option<String>> {
+    if let Some(c) = email_confirm::confirmed_email(conn, principal)? {
+        return Ok(Some(c));
+    }
     Ok(conn
         .query_row(
             "SELECT work_email FROM person WHERE principal = ?1 AND work_email IS NOT NULL",
@@ -266,6 +275,7 @@ pub fn candidates(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Candidate>> {
         out.push(Candidate {
             name: name_of(conn, &p)?,
             email: email_of(conn, &p)?,
+            email_confirmed: email_confirm::confirmed_email(conn, &p)?.is_some(),
             principal: p,
         });
     }
@@ -304,6 +314,19 @@ pub fn start(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreRes
         return Err(CoreError::Invalid(
             "the new owner must already have access; invite them first".into(),
         ));
+    }
+    // Both sides need an email they have confirmed, so the owner can always be
+    // reached and alerts never go to an unproven address (decision 0042).
+    if email_confirm::confirmed_email(conn, &ctx.actor)?.is_none() {
+        return Err(CoreError::Invalid(format!(
+            "{EMAIL_REQUIRED}: confirm your own work email in Me first"
+        )));
+    }
+    if email_confirm::confirmed_email(conn, to)?.is_none() {
+        return Err(CoreError::Invalid(format!(
+            "{EMAIL_REQUIRED}: {} must confirm their work email in Me first",
+            name_of(conn, to)?
+        )));
     }
     let open: i64 = conn.query_row(
         "SELECT count(*) FROM ownership_handover WHERE status IN ('offered', 'accepted')",
@@ -371,6 +394,11 @@ pub fn accept(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Handover> {
         return Err(CoreError::Invalid(
             "this handover can't be accepted any more".into(),
         ));
+    }
+    if email_confirm::confirmed_email(conn, &ctx.actor)?.is_none() {
+        return Err(CoreError::Invalid(format!(
+            "{EMAIL_REQUIRED}: confirm your work email in Me first"
+        )));
     }
     require_code(conn, ctx)?;
     let effective = ctx.now_ns.saturating_add(WAIT_NS);
@@ -531,9 +559,9 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
             }
         ),
     )?;
-    // Owner alerts follow the new owner when their work email is known; either
-    // way they are asked to check where alerts go.
-    if let Some(addr) = email_of(conn, &h.to)? {
+    // Owner alerts follow the new owner to their confirmed email; either way
+    // they are asked to check where alerts go.
+    if let Some(addr) = email_confirm::confirmed_email(conn, &h.to)? {
         email::set_owner_address(conn, &addr)?;
     }
     tasks::assign(
@@ -573,6 +601,17 @@ mod tests {
         assert!(mfa::confirm(&s.conn, &at(who, later), &code(later)).unwrap());
     }
 
+    /// Gives the owner, admin and manager confirmed work emails.
+    fn emails(s: &Sample) {
+        for (who, addr) in [
+            (OWNER, "owner@example.com"),
+            (ADMIN, "admin@example.com"),
+            (MANAGER, "manager@example.com"),
+        ] {
+            email_confirm::confirm_for_test(&s.conn, who, addr);
+        }
+    }
+
     fn roles(s: &Sample, who: &str, now: u64) -> Vec<(Role, i64)> {
         let mut v: Vec<_> = access::active_grants(&s.conn, who, now)
             .unwrap()
@@ -588,6 +627,7 @@ mod tests {
     #[test]
     fn handover_waits_72_hours_then_moves_the_owner_role() {
         let s = sample();
+        emails(&s);
         confirmed(&s, OWNER, T0);
         let t1 = T0 + 60 * 1_000_000_000;
         let h = start(&s.conn, &at(OWNER, t1), ADMIN, KeepAs::Admin).unwrap();
@@ -639,6 +679,7 @@ mod tests {
     #[test]
     fn leaving_removes_all_of_the_old_owners_access() {
         let s = sample();
+        emails(&s);
         confirmed(&s, OWNER, T0);
         let h = start(
             &s.conn,
@@ -658,6 +699,7 @@ mod tests {
     #[test]
     fn both_steps_need_a_fresh_code() {
         let s = sample();
+        emails(&s);
         let e = start(&s.conn, &at(OWNER, T0), ADMIN, KeepAs::Admin).unwrap_err();
         assert!(
             matches!(&e, CoreError::Denied(m) if m.starts_with(SETUP_REQUIRED)),
@@ -688,6 +730,7 @@ mod tests {
     #[test]
     fn either_side_cancels_and_nothing_changes() {
         let s = sample();
+        emails(&s);
         confirmed(&s, OWNER, T0);
         let t = T0 + 60_000_000_000;
         let h = start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap();
@@ -711,6 +754,7 @@ mod tests {
     #[test]
     fn one_open_handover_only_owner_starts_and_offers_expire() {
         let s = sample();
+        emails(&s);
         confirmed(&s, OWNER, T0);
         confirmed(&s, ADMIN, T0);
         let t = T0 + 60_000_000_000;
@@ -746,5 +790,45 @@ mod tests {
             Status::Expired
         );
         assert!(current(&s.conn, &at(STAFF, t)).unwrap().is_none());
+    }
+
+    #[test]
+    fn both_sides_need_a_confirmed_email() {
+        let s = sample();
+        confirmed(&s, OWNER, T0);
+        let t = T0 + 60_000_000_000;
+        let e = start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap_err();
+        assert!(
+            matches!(&e, CoreError::Invalid(m) if m.starts_with(EMAIL_REQUIRED) && m.contains("your own")),
+            "{e:?}"
+        );
+        email_confirm::confirm_for_test(&s.conn, OWNER, "owner@example.com");
+        let e = start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap_err();
+        assert!(
+            matches!(&e, CoreError::Invalid(m) if m.starts_with(EMAIL_REQUIRED) && !m.contains("your own")),
+            "{e:?}"
+        );
+        // A work email in the directory isn't enough.
+        s.conn
+            .execute(
+                "INSERT INTO person (display_name, work_email, principal, updated_by, updated_at_ns)
+                 VALUES ('Ada', 'admin@example.com', ?1, 'test', 0)",
+                [ADMIN],
+            )
+            .unwrap();
+        assert!(start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).is_err());
+        email_confirm::confirm_for_test(&s.conn, ADMIN, "ada@example.com");
+        let h = start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap();
+        let to_ada: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM email_outbox WHERE to_addr = 'ada@example.com'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(to_ada, 1, "handover emails go to the confirmed address");
+        confirmed(&s, ADMIN, t);
+        accept(&s.conn, &at(ADMIN, t + 60_000_000_000), h.id).unwrap();
     }
 }

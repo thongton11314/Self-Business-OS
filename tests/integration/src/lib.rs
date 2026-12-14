@@ -186,3 +186,83 @@ pub fn call_query<R: serde::de::DeserializeOwned + CandidType>(
         .unwrap_or_else(|e| panic!("{method} rejected: {e:?}"));
     decode_one(&bytes).unwrap_or_else(|e| panic!("decode {method}: {e}"))
 }
+
+/// The app address used for links in tests (accepted by `valid_origin`).
+pub const TEST_APP_ORIGIN: &str = "https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io";
+
+/// Connects email (Resend, outcalls mocked) so links can be read from the
+/// emails the canister sends.
+pub fn connect_test_email(pic: &PocketIc, id: Principal, owner: Principal) {
+    use organization::api::*;
+    call_update::<ApiResult<IntegrationCard>>(
+        pic,
+        id,
+        owner,
+        "connect_integration",
+        (ConnectIntegration {
+            service: "resend".into(),
+            key: "re_IntegrationTestKey_9Q7Z".into(),
+            sender: Some("Business OS <hello@example.com>".into()),
+        },),
+    )
+    .expect("connect email");
+}
+
+/// Answers every pending email outcall with success and returns the bodies.
+pub fn deliver_emails(pic: &PocketIc) -> Vec<String> {
+    use pocket_ic::common::rest::{
+        CanisterHttpReply, CanisterHttpResponse, MockCanisterHttpResponse,
+    };
+    let mut bodies = Vec::new();
+    for _ in 0..20 {
+        pic.tick();
+        let reqs = pic.get_canister_http();
+        if reqs.is_empty() {
+            if bodies.is_empty() {
+                continue;
+            }
+            break;
+        }
+        for r in reqs {
+            bodies.push(String::from_utf8_lossy(&r.body).into_owned());
+            pic.mock_canister_http_response(MockCanisterHttpResponse {
+                subnet_id: r.subnet_id,
+                request_id: r.request_id,
+                response: CanisterHttpResponse::CanisterHttpReply(CanisterHttpReply {
+                    status: 200,
+                    headers: vec![],
+                    body: br#"{"id":"re_test"}"#.to_vec(),
+                }),
+                additional_responses: vec![],
+            });
+        }
+    }
+    bodies
+}
+
+/// Confirms `address` for `who` the way a person does (#369): asks for a link,
+/// reads the code from the email that went out, and opens it signed in as
+/// `who`. Email must be connected ([`connect_test_email`]).
+pub fn confirm_email_by_link(pic: &PocketIc, id: Principal, who: Principal, address: &str) {
+    use organization::api::ApiResult;
+    let _: u64 = call_update::<ApiResult<u64>>(
+        pic,
+        id,
+        who,
+        "send_email_confirmation",
+        (address, TEST_APP_ORIGIN),
+    )
+    .expect("send_email_confirmation");
+    let marker = "/confirm-email#";
+    let code = deliver_emails(pic)
+        .iter()
+        .rev()
+        .find_map(|b| {
+            b.find(marker)
+                .map(|at| b[at + marker.len()..at + marker.len() + 64].to_string())
+        })
+        .expect("a confirmation email went out");
+    let confirmed: String =
+        call_update::<ApiResult<String>>(pic, id, who, "confirm_email", (code,)).expect("confirm");
+    assert!(confirmed.eq_ignore_ascii_case(address));
+}

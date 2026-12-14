@@ -26,6 +26,7 @@ import {
   PlansPage,
   OversightPage,
   JoinPage,
+  ConfirmEmailPage,
   InsightsPage,
   MePage,
   MorePage,
@@ -53,6 +54,8 @@ const rootRoute = createRootRoute({ component: Outlet });
 
 const welcomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/welcome", component: WelcomePage });
 const joinRoute = createRoute({ getParentRoute: () => rootRoute, path: "/join", component: JoinPage });
+// Confirming your email from the link it sent (#369).
+const confirmEmailRoute = createRoute({ getParentRoute: () => rootRoute, path: "/confirm-email", component: ConfirmEmailPage });
 // A client opens their invoice from its private link, without signing in (#86).
 // Files shared by link: the visitor signs in, no account needed (#80).
 const shareLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: "/share", component: SharedFilesPage });
@@ -121,6 +124,7 @@ const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup",
 const routeTree = rootRoute.addChildren([
   welcomeRoute,
   joinRoute,
+  confirmEmailRoute,
   invoiceLinkRoute,
   shareLinkRoute,
   appRoute.addChildren([

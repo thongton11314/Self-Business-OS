@@ -190,6 +190,13 @@ pub const DATA_MAP: &[Field] = &[
         WithTheRecords,
     ),
     f(
+        "email_confirmation",
+        "address",
+        Contact,
+        "the person themselves; the confirmation link goes there",
+        WithTheRecords,
+    ),
+    f(
         "offboarding",
         "reason",
         FreeText,

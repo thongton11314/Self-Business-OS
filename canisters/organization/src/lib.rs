@@ -3008,6 +3008,40 @@ fn cancel_ownership_handover(handover_id: u64) -> ApiResult<HandoverView> {
     out
 }
 
+/// The caller's confirmed email and any link waiting (#369). Owners and anyone
+/// taking over ownership need a confirmed email (decision 0042).
+#[ic_cdk::query]
+fn my_email_status() -> ApiResult<MyEmailView> {
+    guard::query("my_email_status", |c, ctx| {
+        bos_core::email_confirm::status(c, ctx).map(Into::into)
+    })
+}
+
+/// Emails the caller a one-time link to confirm `address` as theirs. The code
+/// only travels by email. Returns when the link stops working (24 hours).
+#[ic_cdk::update]
+async fn send_email_confirmation(address: String, app_origin: String) -> ApiResult<u64> {
+    let random = random_code("send_email_confirmation").await?;
+    let out = guard::update("send_email_confirmation", None, |c, ctx| {
+        bos_core::email_confirm::send_link(c, ctx, &app_origin, &address, random)
+    });
+    mailer::kick();
+    out
+}
+
+/// Confirms the caller's email with the code from the link. Returns the
+/// address. Wrong codes are counted and slowed down, like invite links.
+#[ic_cdk::update]
+fn confirm_email(code: String) -> ApiResult<String> {
+    let out = guard::update("confirm_email", None, |c, ctx| {
+        bos_core::email_confirm::confirm(c, ctx, &code)
+    });
+    if matches!(out, Err(ApiError::Invalid(_))) {
+        guard::invite_failed();
+    }
+    out
+}
+
 /// Invites at a place and everything under it, newest first.
 #[ic_cdk::query]
 fn list_invites(node_id: u64) -> ApiResult<Vec<InviteView>> {

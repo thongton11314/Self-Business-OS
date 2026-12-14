@@ -45,6 +45,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0039](0039-release-2-job-sites-top-up-ask-what-if.md) | Release 2 job sites, automatic cycle top-up and Ask what-if: mockups 40 to 42 | 2026-12-14 | Accepted |
 | [0040](0040-staging-candid-break-allowance.md) | Staging may take an owner-approved Candid break until a set time (`build/staging-candid-break-until`); first use for budgets, regions and over-budget alerts (#346) | 2026-12-14 | Accepted |
 | [0041](0041-staging-deploys-once-per-phase.md) | Staging deploys once per phase, from the Deploy staging button, not on every merge (#351) | 2026-12-14 | Accepted |
+| [0042](0042-owners-only-by-handover-with-confirmed-email.md) | Owners only by handover; emails confirmed by a one-time link, required on both sides of a handover and for owner alerts (#369) | 2026-12-14 | Accepted |
 
 ## Adding or changing a decision
 
