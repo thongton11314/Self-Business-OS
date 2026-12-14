@@ -24,7 +24,7 @@ Pre-production review item S15; decisions [0014](../decisions/0014-b2c-customers
 | Place addresses | `node.address` | Everyone with access to the place | With the books |
 | Email sent by Business OS | `email_outbox.to_addr`; `.body_text`, `.body_html` | No screen | Address with the records; bodies removed once sent or given up |
 | Free text | `claim.vendor`, `.note`, `.decision_note`; `time_entry.note`; `timesheet.note`; `bank_line.description`; `invoice_line.description` | Whoever can see the record | With the books |
-| Internet Identity principals | `person.principal`, `access_grant.principal`, `audit_event.actor`, `claim.owner_principal`, `file.owner_principal` | Admins and the owner; the audit log for the owner, admins, finance controller and CPA | With the records |
+| Internet Identity principals | `person.principal`, `access_grant.principal`, `audit_event.actor`, `claim.owner_principal`, `file.owner_principal`, `signin_move.from_principal` and `.to_principal` (#376) | Admins and the owner; the audit log for the owner, admins, finance controller and CPA | With the records |
 | Receipts and documents | the files canister | Whoever can see the record they belong to | With the books |
 
 The audit trail never stores personal values: changed records are kept as SHA-256 digests, so the log proves what changed without holding the old name or phone number.
