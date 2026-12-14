@@ -17,6 +17,7 @@ import {
 } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 import { signed } from "./BankPage";
+import { useT, type MessageKey } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -50,6 +51,7 @@ export function centsOf(text: string): bigint | undefined {
 }
 
 export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; categories: AccountView[]; units: NodeView[]; actions: MatchActions; close: () => void }) {
+  const { t } = useT();
   const { line } = p.detail;
   const amount = line.amount_cents < 0n ? -line.amount_cents : line.amount_cents;
   const [error, setError] = useState<string>();
@@ -87,7 +89,7 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
   const splitTotal = parts.reduce((n, x) => n + x.amount_cents, 0n);
 
   return (
-    <section aria-label="Bank line" className="mt-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+    <section aria-label={t("bank.bankLine")} className="mt-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium">{line.description}</p>
@@ -96,7 +98,7 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
           </p>
         </div>
         <button type="button" className={button} onClick={p.close}>
-          Close
+          {t("bank.close")}
         </button>
       </div>
       {error && (
@@ -105,25 +107,25 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
         </p>
       )}
       {p.detail.matches.length > 0 && (
-        <ul aria-label="Matched to" className="mt-2 text-sm">
+        <ul aria-label={t("bank.matchedTo")} className="mt-2 text-sm">
           {p.detail.matches.map((m, i) => (
             <li key={i}>
               {m.label} · {dollars(m.amount_cents)}
-              {m.rule_id !== undefined && <span className="ml-2 rounded bg-slate-100 px-1 text-xs dark:bg-slate-800">By rule</span>}
+              {m.rule_id !== undefined && <span className="ml-2 rounded bg-slate-100 px-1 text-xs dark:bg-slate-800">{t("bank.byRule")}</span>}
             </li>
           ))}
         </ul>
       )}
       {!isNew && p.canOperate && (
         <button type="button" className={`${button} mt-2`} onClick={() => run(() => p.actions.undo(line.id))}>
-          Undo
+          {t("bank.undo")}
         </button>
       )}
       {isNew && p.canOperate && (
         <div className="mt-3 space-y-4">
           <div>
-            <h3 className="text-sm font-medium">Suggested</h3>
-            {p.detail.suggestions.length === 0 && <p className="text-sm text-slate-500">Nothing with this exact amount.</p>}
+            <h3 className="text-sm font-medium">{t("bank.suggested")}</h3>
+            {p.detail.suggestions.length === 0 && <p className="text-sm text-slate-500">{t("bank.nothingWithThisExact")}</p>}
             <ul className="mt-1 space-y-1">
               {p.detail.suggestions.map((c) => (
                 <li key={key(c)} className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -131,7 +133,7 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
                     {c.label} <span className="text-slate-500">· {c.date}</span>
                   </span>
                   <button type="button" className={primary} onClick={() => run(() => p.actions.match(line.id, [{ target: c.target, amount_cents: amount }]))}>
-                    Match
+                    {t("bank.match")}
                   </button>
                 </li>
               ))}
@@ -139,25 +141,21 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
           </div>
           {(p.actions.matchTransfer || p.actions.fileInTransit) && (
             <div>
-              <h3 className="text-sm font-medium">Transfer between your accounts</h3>
-              {transfers.length === 0 && (
-                <p className="text-sm text-slate-500">
-                  No line on your other accounts has the opposite amount within 5 days. If the other account isn't in Business OS yet, file this as a transfer in transit.
-                </p>
-              )}
+              <h3 className="text-sm font-medium">{t("bank.transfer.title")}</h3>
+              {transfers.length === 0 && <p className="text-sm text-slate-500">{t("bank.transfer.none")}</p>}
               <ul className="mt-1 space-y-1">
-                {transfers.map((t) => (
-                  <li key={t.line.id.toString()} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                {transfers.map((x) => (
+                  <li key={x.line.id.toString()} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span>
-                      {t.line.description}{" "}
+                      {x.line.description}{" "}
                       <span className="text-slate-500">
-                        · {t.bank_account_name} · {t.company_name} · {t.line.posted_on} · {signed(t.line.amount_cents)}
-                        {t.in_transit && " · filed in transit, matching clears it"}
+                        · {x.bank_account_name} · {x.company_name} · {x.line.posted_on} · {signed(x.line.amount_cents)}
+                        {x.in_transit && ` · ${t("bank.transfer.inTransit")}`}
                       </span>
                     </span>
                     {p.actions.matchTransfer && (
-                      <button type="button" className={primary} onClick={() => run(() => p.actions.matchTransfer!(line.id, t.line.id))}>
-                        Match as transfer
+                      <button type="button" className={primary} onClick={() => run(() => p.actions.matchTransfer!(line.id, x.line.id))}>
+                        {t("bank.transfer.match")}
                       </button>
                     )}
                   </li>
@@ -165,22 +163,22 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
               </ul>
               {p.actions.fileInTransit && (
                 <button type="button" className={`${button} mt-1`} onClick={() => run(() => p.actions.fileInTransit!(line.id))}>
-                  File as transfer in transit
+                  {t("bank.transfer.fileInTransit")}
                 </button>
               )}
             </div>
           )}
           {p.detail.open.length > 0 && (
             <details>
-              <summary className="cursor-pointer text-sm font-medium">Split across {line.amount_cents < 0n ? "bills" : "invoices or credits"}</summary>
+              <summary className="cursor-pointer text-sm font-medium">{line.amount_cents < 0n ? t("bank.splitBills") : t("bank.splitInvoices")}</summary>
               <ul className="mt-2 space-y-1">
                 {p.detail.open.map((c) => (
                   <li key={key(c)} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span>
-                      {c.label} <span className="text-slate-500">· {dollars(c.open_cents)} open</span>
+                      {c.label} <span className="text-slate-500">· {t("bank.openAmount", { amount: dollars(c.open_cents) })}</span>
                     </span>
                     <input
-                      aria-label={`Amount for ${c.label}`}
+                      aria-label={t("bank.amountFor", { label: c.label })}
                       className={`${input} w-28`}
                       inputMode="decimal"
                       value={split[key(c)] ?? ""}
@@ -189,11 +187,9 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-sm">
-                {dollars(splitTotal)} of {dollars(amount)}
-              </p>
+              <p className="mt-2 text-sm">{t("bank.splitOf", { total: dollars(splitTotal), amount: dollars(amount) })}</p>
               <button type="button" className={`${primary} mt-1`} disabled={splitTotal !== amount} onClick={() => run(() => p.actions.match(line.id, parts))}>
-                Match the split
+                {t("bank.matchTheSplit")}
               </button>
             </details>
           )}
@@ -205,9 +201,9 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
             }}
           >
             <label className="text-sm">
-              File to
-              <select aria-label="Account" className={`${input} ml-1`} value={account} onChange={(e) => setAccount(e.target.value)}>
-                <option value="">Pick an account…</option>
+              {t("bank.fileTo")}
+              <select aria-label={t("bank.account")} className={`${input} ml-1`} value={account} onChange={(e) => setAccount(e.target.value)}>
+                <option value="">{t("bank.pickAnAccount")}</option>
                 {p.categories.map((a) => (
                   <option key={a.id.toString()} value={a.id.toString()}>
                     {a.code} {a.name}
@@ -217,8 +213,8 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
             </label>
             <label className="text-sm">
               at
-              <select aria-label="Location" className={`${input} ml-1`} value={unit} onChange={(e) => setUnit(e.target.value)}>
-                <option value="">The account's location</option>
+              <select aria-label={t("bank.location")} className={`${input} ml-1`} value={unit} onChange={(e) => setUnit(e.target.value)}>
+                <option value="">{t("bank.theAccountSLocation")}</option>
                 {p.units.map((u) => (
                   <option key={u.id.toString()} value={u.id.toString()}>
                     {u.name}
@@ -226,13 +222,13 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
                 ))}
               </select>
             </label>
-            <input aria-label="Memo" placeholder="Memo (optional)" className={input} value={memo} onChange={(e) => setMemo(e.target.value)} />
+            <input aria-label={t("bank.memo")} placeholder={t("bank.memoOptional")} className={input} value={memo} onChange={(e) => setMemo(e.target.value)} />
             <button type="submit" className={button} disabled={!account}>
-              File it
+              {t("bank.fileIt")}
             </button>
           </form>
           <button type="button" className={button} onClick={() => run(() => p.actions.exclude(line.id))}>
-            Exclude from the books
+            {t("bank.excludeFromTheBooks")}
           </button>
         </div>
       )}
@@ -240,10 +236,10 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
   );
 }
 
-const DIRECTION_LABEL: Record<BankRuleDirection, string> = {
-  [BankRuleDirection.Out]: "Money out",
-  [BankRuleDirection.In]: "Money in",
-  [BankRuleDirection.Any]: "Either way",
+const DIRECTION_LABEL: Record<BankRuleDirection, MessageKey> = {
+  [BankRuleDirection.Out]: "bank.moneyOut",
+  [BankRuleDirection.In]: "bank.moneyIn",
+  [BankRuleDirection.Any]: "bank.eitherWay",
 };
 
 export function Rules(p: {
@@ -256,6 +252,7 @@ export function Rules(p: {
   canOperate: boolean;
   actions: MatchActions;
 }) {
+  const { t } = useT();
   const [contains, setContains] = useState("");
   const [direction, setDirection] = useState<BankRuleDirection>(BankRuleDirection.Out);
   const [account, setAccount] = useState("");
@@ -263,7 +260,7 @@ export function Rules(p: {
   const [bank, setBank] = useState("");
   const [error, setError] = useState<string>();
   const name = (id: bigint) => p.categories.find((a) => a.id === id);
-  const unitName = (id?: bigint) => (id === undefined ? "the bank account's location" : (p.units.find((u) => u.id === id)?.name ?? "an archived place"));
+  const unitName = (id?: bigint) => (id === undefined ? t("bank.theAccountsLocation") : (p.units.find((u) => u.id === id)?.name ?? t("bank.anArchivedPlace")));
 
   async function save(r: BankRuleView) {
     setError(undefined);
@@ -276,8 +273,8 @@ export function Rules(p: {
   }
 
   return (
-    <section aria-label="Bank rules">
-      <p className="text-sm text-slate-500">A rule files each new line whose description contains its text, as lines arrive. Lines it files show "By rule" and can be undone.</p>
+    <section aria-label={t("bank.bankRules")}>
+      <p className="text-sm text-slate-500">{t("bank.rulesIntro")}</p>
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           {error}
@@ -301,8 +298,14 @@ export function Rules(p: {
           return (
             <li key={r.id!.toString()} className={`flex flex-wrap items-center justify-between gap-2 py-2 text-sm ${r.archived ? "text-slate-500" : ""}`}>
               <span>
-                "{r.contains}" · {DIRECTION_LABEL[r.direction]} → {a ? `${a.code} ${a.name}` : "an account"} at {unitName(r.unit_id)} · {r.lines_matched.toString()} lines
-                {r.approved === false && !r.archived && <span className="ml-2 text-amber-700 dark:text-amber-400">Files imported lines once someone else approves it</span>}
+                {t("bank.ruleLine", {
+                  contains: r.contains,
+                  direction: t(DIRECTION_LABEL[r.direction]),
+                  account: a ? `${a.code} ${a.name}` : t("bank.anAccount"),
+                  place: unitName(r.unit_id),
+                  n: r.lines_matched.toString(),
+                })}
+                {r.approved === false && !r.archived && <span className="ml-2 text-amber-700 dark:text-amber-400">{t("bank.filesImportedLinesOnce")}</span>}
               </span>
               {p.canOperate && r.approved === false && !r.archived && p.actions.approveRule && (
                 <button
@@ -317,22 +320,22 @@ export function Rules(p: {
                     }
                   }}
                 >
-                  Approve
+                  {t("bank.approve")}
                 </button>
               )}
               {p.canOperate && (
                 <button type="button" className={button} onClick={() => save({ ...r, archived: !r.archived })}>
-                  {r.archived ? "Turn on" : "Turn off"}
+                  {r.archived ? t("bank.turnOn") : t("bank.turnOff")}
                 </button>
               )}
             </li>
           );
         })}
-        {p.rules.length === 0 && <li className="py-3 text-sm text-slate-500">No rules yet.</li>}
+        {p.rules.length === 0 && <li className="py-3 text-sm text-slate-500">{t("bank.noRulesYet")}</li>}
       </ul>
       {p.canOperate && (
         <form
-          aria-label="New rule"
+          aria-label={t("bank.newRule")}
           className="mt-3 flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
@@ -351,32 +354,32 @@ export function Rules(p: {
             });
           }}
         >
-          <input aria-label="Description contains" placeholder="Description contains, e.g. COMCAST" className={input} value={contains} onChange={(e) => setContains(e.target.value)} />
-          <select aria-label="Direction" className={input} value={direction} onChange={(e) => setDirection(e.target.value as BankRuleDirection)}>
+          <input aria-label={t("bank.descriptionContains")} placeholder={t("bank.descriptionContainsEG")} className={input} value={contains} onChange={(e) => setContains(e.target.value)} />
+          <select aria-label={t("bank.direction")} className={input} value={direction} onChange={(e) => setDirection(e.target.value as BankRuleDirection)}>
             {Object.entries(DIRECTION_LABEL).map(([k, v]) => (
               <option key={k} value={k}>
-                {v}
+                {t(v)}
               </option>
             ))}
           </select>
-          <select aria-label="Rule account" className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
-            <option value="">File to…</option>
+          <select aria-label={t("bank.ruleAccount")} className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
+            <option value="">{t("bank.fileTo2")}</option>
             {p.categories.map((a) => (
               <option key={a.id.toString()} value={a.id.toString()}>
                 {a.code} {a.name}
               </option>
             ))}
           </select>
-          <select aria-label="Rule location" className={input} value={unit} onChange={(e) => setUnit(e.target.value)}>
-            <option value="">The bank account's location</option>
+          <select aria-label={t("bank.ruleLocation")} className={input} value={unit} onChange={(e) => setUnit(e.target.value)}>
+            <option value="">{t("bank.theBankAccountS")}</option>
             {p.units.map((u) => (
               <option key={u.id.toString()} value={u.id.toString()}>
                 {u.name}
               </option>
             ))}
           </select>
-          <select aria-label="Rule bank account" className={input} value={bank} onChange={(e) => setBank(e.target.value)}>
-            <option value="">Every bank account</option>
+          <select aria-label={t("bank.ruleBankAccount")} className={input} value={bank} onChange={(e) => setBank(e.target.value)}>
+            <option value="">{t("bank.everyBankAccount")}</option>
             {p.accounts.map((a) => (
               <option key={a.id.toString()} value={a.id.toString()}>
                 {a.name}
@@ -384,7 +387,7 @@ export function Rules(p: {
             ))}
           </select>
           <button type="submit" className={primary} disabled={contains.trim().length < 3 || !account}>
-            Add rule
+            {t("bank.addRule")}
           </button>
         </form>
       )}
@@ -400,6 +403,7 @@ export function SuggestedRules(p: {
   accept: (s: BankRuleSuggestionView) => Promise<unknown>;
   dismiss: (s: BankRuleSuggestionView) => Promise<unknown>;
 }) {
+  const { t } = useT();
   const [error, setError] = useState<string>();
   async function run(f: () => Promise<unknown>) {
     setError(undefined);
@@ -410,9 +414,9 @@ export function SuggestedRules(p: {
     }
   }
   return (
-    <section aria-label="Suggested rules" className="mt-3 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
-      <h3 className="font-medium">Suggested rules</h3>
-      <p className="text-slate-500">You filed these the same way at least 3 times in 90 days.</p>
+    <section aria-label={t("bank.suggest.title")} className="mt-3 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
+      <h3 className="font-medium">{t("bank.suggest.title")}</h3>
+      <p className="text-slate-500">{t("bank.suggest.why")}</p>
       {error && (
         <p role="alert" className="mt-1 text-red-700 dark:text-red-400">
           {error}
@@ -422,24 +426,22 @@ export function SuggestedRules(p: {
         {p.suggestions.map((s) => (
           <li key={`${s.contains}|${s.direction}|${s.account_id}|${s.unit_id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span>
-              Description contains "{s.contains}", {DIRECTION_LABEL[s.direction]} → {p.accountName(s.account_id)} at {p.unitName(s.unit_id)}
-              <span className="ml-2 text-slate-500">
-                {s.lines} lines, last {s.last_on}
-              </span>
+              {t("bank.suggest.rule", { contains: s.contains, direction: t(DIRECTION_LABEL[s.direction]), account: p.accountName(s.account_id), place: p.unitName(s.unit_id) })}
+              <span className="ml-2 text-slate-500">{t("bank.suggest.seen", { n: s.lines, date: s.last_on })}</span>
             </span>
             <span className="space-x-1">
               <button type="button" className={primary} onClick={() => run(() => p.accept(s))}>
-                Create rule
+                {t("bank.suggest.create")}
               </button>
               <button type="button" className={button} onClick={() => run(() => p.dismiss(s))}>
-                Don't suggest again
+                {t("bank.suggest.dismiss")}
               </button>
             </span>
           </li>
         ))}
-        {p.suggestions.length === 0 && <li className="py-2 text-slate-500">No suggestions right now.</li>}
+        {p.suggestions.length === 0 && <li className="py-2 text-slate-500">{t("bank.suggest.none")}</li>}
       </ul>
-      <p className="mt-1 text-xs text-slate-500">A new rule waits for approval like any rule you write yourself. At most 10 suggestions show at once.</p>
+      <p className="mt-1 text-xs text-slate-500">{t("bank.suggest.note")}</p>
     </section>
   );
 }

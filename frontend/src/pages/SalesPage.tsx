@@ -27,6 +27,7 @@ import { CashDrawers, type CashActions } from "./CashDrawer";
 import { dollars } from "./AdminPage";
 import { CustomersSection } from "./CustomersSection";
 import { PosImport, type PosImportActions } from "./PosImport";
+import { getLang, translate, useT } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -45,6 +46,7 @@ export type SalesActions = {
 };
 
 export function SalesPage() {
+  const { t } = useT();
   const { api, principal, files } = useAuth();
   const qc = useQueryClient();
   const [day, setDay] = useState(today());
@@ -132,10 +134,9 @@ export function SalesPage() {
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Sales</h1>
+        <h1 className="text-2xl font-semibold">{t("sales.sales")}</h1>
         <label className="text-sm">
-          Day{" "}
-          <input type="date" className={input} value={day} max={today()} onChange={(e) => e.target.value && setDay(e.target.value)} />
+          Day <input type="date" className={input} value={day} max={today()} onChange={(e) => e.target.value && setDay(e.target.value)} />
         </label>
       </div>
       {days.error ? (
@@ -143,7 +144,7 @@ export function SalesPage() {
           {days.error.message}
         </p>
       ) : days.isLoading ? (
-        <p className="mt-3">Loading…</p>
+        <p className="mt-3">{t("sales.loading")}</p>
       ) : (
         <SalesScreen
           days={days.data ?? []}
@@ -180,13 +181,14 @@ export function SalesScreen(p: {
   /** The cash drawer tab (#92), when the caller runs or reviews drawers. */
   cash?: ReactNode;
 }) {
+  const { t } = useT();
   const [tab, setTab] = useState<"day" | "cash" | "customers" | "import" | "setup">("day");
   const canManage = p.items !== undefined;
-  const tabs: [typeof tab, string][] = [["day", "The day"]];
-  if (p.cash) tabs.push(["cash", "Cash drawer"]);
-  if (p.customers) tabs.push(["customers", "Customers"]);
-  if (p.fileImport) tabs.push(["import", "Import a file"]);
-  if (canManage) tabs.push(["setup", "Point of sale"]);
+  const tabs: [typeof tab, string][] = [["day", t("sales.tab.day")]];
+  if (p.cash) tabs.push(["cash", t("sales.tab.cash")]);
+  if (p.customers) tabs.push(["customers", t("sales.tab.customers")]);
+  if (p.fileImport) tabs.push(["import", t("bank.tab.import")]);
+  if (canManage) tabs.push(["setup", t("sales.pointOfSale")]);
   return (
     <div className="mt-4">
       {tabs.length > 1 && (
@@ -217,8 +219,8 @@ export function SalesScreen(p: {
 }
 
 function lineName(lines: BusinessLineView[], id: bigint | undefined): string {
-  if (id === undefined) return "Not tagged";
-  return lines.find((l) => l.id === id)?.name ?? `Line ${id}`;
+  if (id === undefined) return translate(getLang(), "sales.notTagged");
+  return lines.find((l) => l.id === id)?.name ?? translate(getLang(), "sales.lineN", { id: String(id) });
 }
 
 function Tile({ label, value }: { label: string; value: string }) {
@@ -231,6 +233,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 }
 
 function Day({ days, lines, connections }: { days: SalesDayView[]; lines: BusinessLineView[]; connections: PosConnectionsView | undefined }) {
+  const { t } = useT();
   const total = useMemo(() => {
     const sum = (f: (d: SalesDayView) => bigint) => days.reduce((n, d) => n + f(d), 0n);
     const visits = days.reduce((n, d) => n + d.visits, 0);
@@ -246,16 +249,17 @@ function Day({ days, lines, connections }: { days: SalesDayView[]; lines: Busine
   }, [days]);
   const byLine = useMemo(() => {
     const m = new Map<string, bigint>();
-    for (const d of days) for (const l of d.by_line) {
-      const k = l.business_line_id?.toString() ?? "";
-      m.set(k, (m.get(k) ?? 0n) + l.net_cents);
-    }
+    for (const d of days)
+      for (const l of d.by_line) {
+        const k = l.business_line_id?.toString() ?? "";
+        m.set(k, (m.get(k) ?? 0n) + l.net_cents);
+      }
     return [...m.entries()].sort((a, b) => Number(b[1] - a[1]));
   }, [days]);
   const lastRead = connections?.square_last_read_ns;
   const squareError = connections?.square_error;
   if (days.length === 0) {
-    return <p className="text-sm text-slate-500">No sales for this day yet. Sales show here once a location's point of sale is connected.</p>;
+    return <p className="text-sm text-slate-500">{t("sales.noSalesForThis")}</p>;
   }
   return (
     <div className="space-y-4">
@@ -265,25 +269,25 @@ function Day({ days, lines, connections }: { days: SalesDayView[]; lines: Busine
         </p>
       )}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <Tile label="Sales" value={dollars(total.sales)} />
-        <Tile label="Visits" value={String(total.visits)} />
-        <Tile label="New customers" value={String(total.newCustomers)} />
-        <Tile label="Average sale" value={dollars(total.average)} />
-        <Tile label="Card fees" value={dollars(total.fees)} />
-        <Tile label="Card deposit to expect" value={dollars(total.deposit)} />
+        <Tile label={t("sales.sales")} value={dollars(total.sales)} />
+        <Tile label={t("sales.visits")} value={String(total.visits)} />
+        <Tile label={t("sales.newCustomers")} value={String(total.newCustomers)} />
+        <Tile label={t("sales.averageSale")} value={dollars(total.average)} />
+        <Tile label={t("sales.cardFees")} value={dollars(total.fees)} />
+        <Tile label={t("sales.cardDepositToExpect")} value={dollars(total.deposit)} />
       </div>
-      <table className="w-full text-sm" aria-label="Sales by location">
+      <table className="w-full text-sm" aria-label={t("sales.salesByLocation")}>
         <thead>
           <tr className="text-left text-slate-500">
-            <th className="py-1">Location</th>
-            <th className="text-right">Sales</th>
-            <th className="text-right">Tax</th>
-            <th className="text-right">Tips</th>
-            <th className="text-right">Card</th>
-            <th className="text-right">Cash</th>
-            <th className="text-right">Refunds</th>
-            <th className="text-right">Visits</th>
-            <th className="pl-3">Books</th>
+            <th className="py-1">{t("sales.location")}</th>
+            <th className="text-right">{t("sales.sales")}</th>
+            <th className="text-right">{t("sales.tax")}</th>
+            <th className="text-right">{t("sales.tips")}</th>
+            <th className="text-right">{t("sales.card")}</th>
+            <th className="text-right">{t("sales.cash")}</th>
+            <th className="text-right">{t("sales.refunds")}</th>
+            <th className="text-right">{t("sales.visits")}</th>
+            <th className="pl-3">{t("sales.books")}</th>
           </tr>
         </thead>
         <tbody>
@@ -300,13 +304,13 @@ function Day({ days, lines, connections }: { days: SalesDayView[]; lines: Busine
                 {d.refund_count > 0 && <span className="text-slate-500"> ({d.refund_count})</span>}
               </td>
               <td className="text-right">{d.visits}</td>
-              <td className="pl-3">{d.journal_id !== undefined ? "Posted" : "Posts after the day closes"}</td>
+              <td className="pl-3">{d.journal_id !== undefined ? t("sales.posted") : t("sales.postsAfterClose")}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <section aria-label="Sales by business line">
-        <h2 className="text-sm font-medium">By business line</h2>
+      <section aria-label={t("sales.salesByBusinessLine")}>
+        <h2 className="text-sm font-medium">{t("sales.byBusinessLine")}</h2>
         <ul className="mt-1 text-sm">
           {byLine.map(([k, v]) => (
             <li key={k} className="flex justify-between border-t border-slate-100 py-1 dark:border-slate-800">
@@ -322,6 +326,7 @@ function Day({ days, lines, connections }: { days: SalesDayView[]; lines: Busine
 }
 
 function Setup(p: { connections: PosConnectionsView | undefined; units: NodeView[]; lines: BusinessLineView[]; items: PosItemView[]; actions: SalesActions }) {
+  const { t } = useT();
   const [square, setSquare] = useState<SquareLocationView[]>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -345,19 +350,19 @@ function Setup(p: { connections: PosConnectionsView | undefined; units: NodeView
           {error}
         </p>
       )}
-      <section aria-label="Point of sale by location">
+      <section aria-label={t("sales.pointOfSaleBy")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-slate-500">Each location reads its sales from Square, or from a file you import for any other point of sale. Connect Square in Integrations first.</p>
+          <p className="text-sm text-slate-500">{t("sales.eachLocationReadsIts")}</p>
           <button type="button" className={button} disabled={busy} onClick={() => run(async () => setSquare(await p.actions.squareLocations()))}>
-            Load Square locations
+            {t("sales.loadSquareLocations")}
           </button>
         </div>
         <table className="mt-2 w-full text-sm">
           <thead>
             <tr className="text-left text-slate-500">
-              <th className="py-1">Location</th>
-              <th>Point of sale</th>
-              <th>Last day posted</th>
+              <th className="py-1">{t("sales.location")}</th>
+              <th>{t("sales.pointOfSale")}</th>
+              <th>{t("sales.lastDayPosted")}</th>
             </tr>
           </thead>
           <tbody>
@@ -372,7 +377,7 @@ function Setup(p: { connections: PosConnectionsView | undefined; units: NodeView
                   <td className="py-1">{u.name}</td>
                   <td>
                     <select
-                      aria-label={`Point of sale for ${u.name}`}
+                      aria-label={t("sales.posFor", { name: u.name })}
                       className={input}
                       value={value}
                       disabled={busy}
@@ -390,8 +395,8 @@ function Setup(p: { connections: PosConnectionsView | undefined; units: NodeView
                         })
                       }
                     >
-                      <option value="">None</option>
-                      <option value="file">File import</option>
+                      <option value="">{t("sales.none")}</option>
+                      <option value="file">{t("sales.fileImport")}</option>
                       {options.map((o) => (
                         <option key={o.id} value={`square:${o.id}`}>
                           Square: {o.name}
@@ -406,24 +411,24 @@ function Setup(p: { connections: PosConnectionsView | undefined; units: NodeView
           </tbody>
         </table>
       </section>
-      <section aria-label="Menu items">
-        <h2 className="text-sm font-medium">Menu items and business lines</h2>
-        <p className="text-sm text-slate-500">Each item's sales count toward its business line from now on. Untagged items are listed first.</p>
+      <section aria-label={t("sales.menuItems")}>
+        <h2 className="text-sm font-medium">{t("sales.menuItemsAndBusiness")}</h2>
+        <p className="text-sm text-slate-500">{t("sales.eachItemSSales")}</p>
         {p.items.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">Items show here after the first sales are read.</p>
+          <p className="mt-2 text-sm text-slate-500">{t("sales.itemsShowHereAfter")}</p>
         ) : (
           <ul className="mt-2 text-sm">
             {p.items.map((i) => (
               <li key={i.item_key} className="flex items-center justify-between gap-2 border-t border-slate-100 py-1 dark:border-slate-800">
                 <span>{i.name}</span>
                 <select
-                  aria-label={`Business line for ${i.name}`}
+                  aria-label={t("sales.lineFor", { name: i.name })}
                   className={input}
                   value={i.business_line_id?.toString() ?? ""}
                   disabled={busy}
                   onChange={(e) => run(() => p.actions.setItemLine(i.item_key, e.target.value ? BigInt(e.target.value) : undefined))}
                 >
-                  <option value="">Not tagged</option>
+                  <option value="">{t("sales.notTagged")}</option>
                   {activeLines.map((l) => (
                     <option key={l.id?.toString()} value={l.id?.toString()}>
                       {l.name}

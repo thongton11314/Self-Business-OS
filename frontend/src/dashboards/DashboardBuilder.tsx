@@ -8,19 +8,21 @@ import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { PeriodLockKey, RoleKey, type DashboardView, type SlotView, type WidgetInfoView } from "../bindings/organization/organization";
 import { ROLE_LABEL } from "../nav/roles";
+import { useT } from "../i18n";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 export const MAX_WIDGETS = 24;
 
 export function DashboardBuilderPage() {
+  const { t } = useT();
   const { api, principal } = useAuth();
   const list = useQuery({ queryKey: ["dashboards", principal], enabled: !!api, queryFn: async () => ok(await api!.dashboards()), retry: false });
   const library = useQuery({ queryKey: ["dashboard_widgets"], enabled: !!api, queryFn: async () => ok(await api!.dashboard_widgets()) });
   const [editing, setEditing] = useState<DashboardView>();
   return (
     <section className="max-w-3xl space-y-4">
-      <h1 className="text-2xl font-semibold">Build dashboards</h1>
-      {list.isError && <p className="text-slate-500">Dashboards couldn't load.</p>}
+      <h1 className="text-2xl font-semibold">{t("ask.buildDashboards")}</h1>
+      {list.isError && <p className="text-slate-500">{t("ask.dashboardsCouldnTLoad")}</p>}
       {!editing && (
         <ul className={card + " divide-y divide-slate-200 dark:divide-slate-800"}>
           {(list.data ?? []).map((d) => (
@@ -31,7 +33,7 @@ export function DashboardBuilderPage() {
                   {d.id === 0n && <span className="ml-2 text-xs text-slate-500">template</span>}
                 </p>
                 <p className="text-xs text-slate-500">
-                  {d.roles.map((r) => ROLE_LABEL[r]).join(", ") || "No roles yet"} · {d.widgets.length} widgets
+                  {d.roles.map((r) => ROLE_LABEL[r]).join(", ") || t("dash.noRoles")} · {t("dash.widgetsN", { n: d.widgets.length })}
                 </p>
               </div>
               <button
@@ -39,13 +41,13 @@ export function DashboardBuilderPage() {
                 className="rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700"
                 onClick={() => setEditing(d.id === 0n ? { ...d, name: `${d.name} (copy)` } : d)}
               >
-                {d.id === 0n ? "Start from this" : "Edit"}
+                {d.id === 0n ? t("dash.startFrom") : t("money.edit")}
               </button>
             </li>
           ))}
           <li className="py-2">
             <button type="button" className="text-sm underline" onClick={() => setEditing({ id: 0n, name: "", roles: [], allow_personal: true, widgets: [] })}>
-              Start a blank dashboard
+              {t("ask.startABlankDashboard")}
             </button>
           </li>
         </ul>
@@ -56,6 +58,7 @@ export function DashboardBuilderPage() {
 }
 
 export function Editor({ api, start, library, onDone }: { api: Pick<Api, "save_dashboard" | "archive_dashboard">; start: DashboardView; library: readonly WidgetInfoView[]; onDone: () => void }) {
+  const { t } = useT();
   const qc = useQueryClient();
   const [d, setD] = useState<DashboardView>(start);
   const [msg, setMsg] = useState<string>();
@@ -85,7 +88,7 @@ export function Editor({ api, start, library, onDone }: { api: Pick<Api, "save_d
       }}
     >
       <label className="block text-sm">
-        Name
+        {t("ask.name")}
         <input
           className="mt-1 block w-full rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
           value={d.name}
@@ -94,7 +97,7 @@ export function Editor({ api, start, library, onDone }: { api: Pick<Api, "save_d
         />
       </label>
       <fieldset className="text-sm">
-        <legend className="font-medium">Shown to</legend>
+        <legend className="font-medium">{t("ask.shownTo")}</legend>
         <div className="mt-1 flex flex-wrap gap-3">
           {Object.values(RoleKey).map((r) => (
             <label key={r}>
@@ -103,16 +106,14 @@ export function Editor({ api, start, library, onDone }: { api: Pick<Api, "save_d
             </label>
           ))}
         </div>
-        <p className="mt-1 text-xs text-slate-500">Each person sees only the places their access reaches, so one dashboard can serve several roles.</p>
+        <p className="mt-1 text-xs text-slate-500">{t("ask.eachPersonSeesOnly")}</p>
       </fieldset>
       <label className="block text-sm">
         <input type="checkbox" className="mr-2" checked={d.allow_personal} onChange={(e) => setD({ ...d, allow_personal: e.target.checked })} />
-        People may hide or add widgets on their own view
+        {t("ask.peopleMayHideOr")}
       </label>
       <div>
-        <h2 className="text-sm font-medium">
-          Widgets ({d.widgets.length} of {MAX_WIDGETS})
-        </h2>
+        <h2 className="text-sm font-medium">{t("dash.widgetsOf", { n: d.widgets.length, max: MAX_WIDGETS })}</h2>
         <ol className="mt-1 divide-y divide-slate-200 text-sm dark:divide-slate-800">
           {d.widgets.map((w, i) => (
             <li key={w.widget} className="flex flex-wrap items-center justify-between gap-2 py-1.5" aria-label={title(w.widget)}>
@@ -120,17 +121,17 @@ export function Editor({ api, start, library, onDone }: { api: Pick<Api, "save_d
               <span className="flex flex-wrap items-center gap-2">
                 <label className="text-xs">
                   <input type="checkbox" className="mr-1" checked={w.wide} onChange={(e) => setSlot(i, { wide: e.target.checked })} />
-                  Wide
+                  {t("ask.wide")}
                 </label>
                 <select
-                  aria-label={`Period for ${title(w.widget)}`}
+                  aria-label={t("dash.periodFor", { title: title(w.widget) })}
                   className="rounded border border-slate-300 text-xs dark:border-slate-700 dark:bg-slate-900"
                   value={w.period_lock ?? ""}
                   onChange={(e) => setSlot(i, { period_lock: (e.target.value || undefined) as PeriodLockKey | undefined })}
                 >
-                  <option value="">Dashboard period</option>
-                  <option value={PeriodLockKey.ThisMonth}>Always this month</option>
-                  <option value={PeriodLockKey.LastMonth}>Always last month</option>
+                  <option value="">{t("ask.dashboardPeriod")}</option>
+                  <option value={PeriodLockKey.ThisMonth}>{t("ask.alwaysThisMonth")}</option>
+                  <option value={PeriodLockKey.LastMonth}>{t("ask.alwaysLastMonth")}</option>
                 </select>
                 <button type="button" className={btn} aria-label={`Move ${title(w.widget)} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                   ↑
@@ -139,7 +140,7 @@ export function Editor({ api, start, library, onDone }: { api: Pick<Api, "save_d
                   ↓
                 </button>
                 <button type="button" className={btn} aria-label={`Remove ${title(w.widget)}`} onClick={() => setD({ ...d, widgets: d.widgets.filter((_, j) => j !== i) })}>
-                  Remove
+                  {t("ask.remove")}
                 </button>
               </span>
             </li>
@@ -147,14 +148,14 @@ export function Editor({ api, start, library, onDone }: { api: Pick<Api, "save_d
         </ol>
         {free.length > 0 && (
           <label className="mt-2 block text-sm">
-            Add a widget
+            {t("ask.addAWidget")}
             <select
               className="ml-2 rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
               value=""
               disabled={full}
               onChange={(e) => e.target.value && setD({ ...d, widgets: [...d.widgets, { widget: e.target.value, wide: false }] })}
             >
-              <option value="">Choose…</option>
+              <option value="">{t("ask.choose")}</option>
               {free.map((w) => (
                 <option key={w.key} value={w.key}>
                   {w.title}
@@ -163,18 +164,18 @@ export function Editor({ api, start, library, onDone }: { api: Pick<Api, "save_d
             </select>
           </label>
         )}
-        {full && <p className="mt-1 text-xs text-amber-700">This dashboard is full. Split it into two to add more.</p>}
+        {full && <p className="mt-1 text-xs text-amber-700">{t("ask.thisDashboardIsFull")}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="rounded bg-slate-900 px-3 py-1 text-sm text-white disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900" disabled={!d.name.trim() || save.isPending}>
-          Save dashboard
+          {t("ask.saveDashboard")}
         </button>
         <button type="button" className="rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700" onClick={onDone}>
-          Cancel
+          {t("ask.cancel")}
         </button>
         {d.id > 0n && (
           <button type="button" className="ml-auto rounded border border-red-300 px-3 py-1 text-sm text-red-700" disabled={archive.isPending} onClick={() => archive.mutate()}>
-            Remove dashboard
+            {t("ask.removeDashboard")}
           </button>
         )}
       </div>

@@ -1,6 +1,9 @@
 import { csvCell } from "../search/csv";
 // Money and month helpers for the books screens. Amounts are integer cents (bigint).
 import { splitCsv } from "../pages/OwnerMoneySections";
+import { getLang, translate, type MessageKey, type Vars } from "../i18n";
+
+const tr = (key: MessageKey, vars?: Vars) => translate(getLang(), key, vars);
 import type { AccountView, JournalLine, NodeView } from "../bindings/organization/organization";
 
 /** "$1,234.56", or "($1,234.56)" for negatives when `parens` is set. */
@@ -22,8 +25,9 @@ export function parseMoney(text: string): bigint | null {
   return BigInt(m[1]) * 100n + BigInt((m[2] ?? "").padEnd(2, "0") || "0");
 }
 
-/** 202611 → "Nov 2026". */
+/** 202611 → "Nov 2026", or "11/2026" in Vietnamese. */
 export function periodLabel(p: number): string {
+  if (getLang() === "vi") return `${String(p % 100).padStart(2, "0")}/${Math.floor(p / 100)}`;
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${months[(p % 100) - 1]} ${Math.floor(p / 100)}`;
 }
@@ -85,10 +89,10 @@ export function checkDraft(lines: readonly DraftLine[]): DraftCheck {
     const d = parseMoney(l.debit);
     const c = parseMoney(l.credit);
     const n = i + 1;
-    if (d === null || c === null) problems.push(`Line ${n}: amounts are numbers like 125.50`);
-    else if (d > 0n === c > 0n) problems.push(`Line ${n}: enter a debit or a credit`);
-    if (!l.accountId) problems.push(`Line ${n}: pick an account`);
-    if (!l.unitId) problems.push(`Line ${n}: pick a location`);
+    if (d === null || c === null) problems.push(tr("books.err.lineNumbers", { n }));
+    else if (d > 0n === c > 0n) problems.push(tr("books.err.lineOne", { n }));
+    if (!l.accountId) problems.push(tr("books.err.lineAccount", { n }));
+    if (!l.unitId) problems.push(tr("books.err.lineLocation", { n }));
     debits += d ?? 0n;
     credits += c ?? 0n;
   });
@@ -123,12 +127,12 @@ export function readTrialBalanceCsv(text: string, accounts: readonly AccountView
   const lines: JournalLine[] = [];
   let debits = 0n;
   let credits = 0n;
-  if (rows.length === 0) return { lines, errors: ["The file is empty"], debits, credits };
+  if (rows.length === 0) return { lines, errors: [tr("books.err.empty")], debits, credits };
   const header = rows[0].map((h) => h.trim().toLowerCase());
   const col = (name: string) => header.indexOf(name);
   const [ai, li, di, ci] = [col("account"), col("location"), col("debit"), col("credit")];
   if ([ai, li, di, ci].some((i) => i < 0)) {
-    return { lines, errors: ["The first row must name the columns: account, location, debit, credit"], debits, credits };
+    return { lines, errors: [tr("books.err.header")], debits, credits };
   }
   const byCode = new Map(accounts.filter((a) => !a.archived).map((a) => [a.code, a]));
   const byName = new Map(units.filter((u) => !u.archived).map((u) => [u.name.trim().toLowerCase(), u]));
@@ -136,19 +140,19 @@ export function readTrialBalanceCsv(text: string, accounts: readonly AccountView
     const n = i + 2;
     const d = parseMoney(r[di] ?? "");
     const c = parseMoney(r[ci] ?? "");
-    if (d === null || c === null) return errors.push(`Row ${n}: amounts are numbers like 125.50`);
+    if (d === null || c === null) return errors.push(tr("books.err.rowNumbers", { n }));
     if (d === 0n && c === 0n) return;
-    if (d > 0n && c > 0n) return errors.push(`Row ${n}: a debit or a credit, not both`);
+    if (d > 0n && c > 0n) return errors.push(tr("books.err.rowBoth", { n }));
     const account = byCode.get((r[ai] ?? "").trim());
-    if (!account) return errors.push(`Row ${n}: no active account with code "${(r[ai] ?? "").trim()}"`);
+    if (!account) return errors.push(tr("books.err.rowAccount", { n, code: (r[ai] ?? "").trim() }));
     const unit = byName.get((r[li] ?? "").trim().toLowerCase());
-    if (!unit) return errors.push(`Row ${n}: no office or location named "${(r[li] ?? "").trim()}"`);
+    if (!unit) return errors.push(tr("books.err.rowLocation", { n, name: (r[li] ?? "").trim() }));
     lines.push({ account_id: account.id, unit_id: unit.id, debit_cents: d, credit_cents: c, memo: "" });
     debits += d;
     credits += c;
   });
-  if (!errors.length && debits !== credits) errors.push(`Debits and credits differ by ${money(debits - credits)}`);
-  if (!errors.length && lines.length < 2) errors.push("The file needs at least two amounts");
+  if (!errors.length && debits !== credits) errors.push(tr("books.err.differ", { amount: money(debits - credits) }));
+  if (!errors.length && lines.length < 2) errors.push(tr("books.err.twoAmounts"));
   return { lines, errors, debits, credits };
 }
 

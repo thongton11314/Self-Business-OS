@@ -1,20 +1,26 @@
 // Admin › Integrations: the Ask Business OS card (#105). Admins turn Ask on or off,
 // set questions per person per day and the roles it is off for; only an owner
 // sets the monthly spend limit and the model. Spend is estimated at list price.
+import { RoleKey } from "../bindings/organization/organization";
+import { ROLE_LABEL } from "../nav/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ok, type Api } from "../api/organization";
 import type { AssistantOverview, AssistantSettings } from "../bindings/organization/organization";
+import { getLang, translate, translateCount, useT, type MessageKey, type Vars } from "../i18n";
 
-export const ROLE_NAMES: Record<string, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  finance_controller: "Finance controller",
-  accountant: "Accountant",
-  hr_manager: "HR manager",
-  location_manager: "Location manager",
-  staff: "Staff",
-  cpa: "CPA",
+const tr = (key: MessageKey, vars?: Vars) => translate(getLang(), key, vars);
+
+/** The canister's role names, each shown in the current language. */
+export const ROLE_NAMES: Record<string, RoleKey> = {
+  owner: RoleKey.Owner,
+  admin: RoleKey.Admin,
+  finance_controller: RoleKey.FinanceController,
+  accountant: RoleKey.Accountant,
+  hr_manager: RoleKey.HrManager,
+  location_manager: RoleKey.LocationManager,
+  staff: RoleKey.Staff,
+  cpa: RoleKey.Cpa,
 };
 
 /** $12.34 from millionths of a dollar. */
@@ -24,10 +30,10 @@ export function dollarsFromMicros(micros: bigint): string {
 
 /** Plain usage line: "This month (2026-12): 14 questions, about $0.42 of $20.00." */
 export function usageText(o: AssistantOverview): string {
-  if (o.settings.monthly_cap_cents === 0n) return "Paused: the owner hasn't set a monthly spend limit yet.";
+  if (o.settings.monthly_cap_cents === 0n) return tr("ask.paused");
   const cap = `$${(Number(o.settings.monthly_cap_cents) / 100).toFixed(2)}`;
-  const q = o.questions === 1 ? "1 question" : `${o.questions} questions`;
-  return `This month (${o.month}): ${q}, about ${dollarsFromMicros(o.spent_micros)} of ${cap}.`;
+  const q = translateCount(getLang(), "ask.questions", o.questions);
+  return tr("ask.usage", { month: o.month, questions: q, spent: dollarsFromMicros(o.spent_micros), cap });
 }
 
 export function AskSettingsCard({ api, principal }: { api: Pick<Api, "assistant_overview" | "set_assistant_settings">; principal: string }) {
@@ -44,6 +50,7 @@ export function AskSettingsCard({ api, principal }: { api: Pick<Api, "assistant_
 }
 
 export function AskSettingsForm({ overview, saving, error, onSave }: { overview: AssistantOverview; saving: boolean; error?: string; onSave: (s: AssistantSettings) => void }) {
+  const { t } = useT();
   const s = overview.settings;
   const [enabled, setEnabled] = useState(s.enabled);
   const [daily, setDaily] = useState(String(s.daily_limit));
@@ -64,48 +71,48 @@ export function AskSettingsForm({ overview, saving, error, onSave }: { overview:
   const field = "mt-1 block w-full rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900";
   const price = (c: bigint) => `$${(Number(c) / 100).toFixed(2)}`;
   return (
-    <article className="mt-6 rounded-lg border border-slate-200 p-4 dark:border-slate-800" aria-label="Ask Business OS">
-      <h2 className="font-medium">Ask Business OS</h2>
+    <article className="mt-6 rounded-lg border border-slate-200 p-4 dark:border-slate-800" aria-label={t("ask.askBusinessOs")}>
+      <h2 className="font-medium">{t("ask.askBusinessOs")}</h2>
       <p className="mt-1 text-sm" data-testid="ask-usage">
-        {overview.connected ? usageText(overview) : "Connect the Anthropic card above to use Ask."}
+        {overview.connected ? usageText(overview) : t("ask.connect")}
       </p>
       <form onSubmit={submit} className="mt-3 space-y-3 text-sm">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-          Ask is on
+          {t("ask.askIsOn")}
         </label>
         <label className="block">
-          Questions per person per day
+          {t("ask.questionsPerPersonPer")}
           <input type="number" min={1} max={500} required value={daily} onChange={(e) => setDaily(e.target.value)} className={field} />
         </label>
         <label className="block">
-          Monthly spend limit (US dollars)
+          {t("ask.monthlySpendLimitUs")}
           <input type="number" min={0} max={10000} step="0.01" required disabled={!overview.can_set_cap} value={cap} onChange={(e) => setCap(e.target.value)} className={field} />
         </label>
         <label className="block">
-          Model
+          {t("ask.model")}
           <select disabled={!overview.can_set_cap} value={model} onChange={(e) => setModel(e.target.value)} className={field}>
             {overview.models.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.name} ({price(m.input_cents_per_million)} in, {price(m.output_cents_per_million)} out per million tokens)
+                {t("ask.modelPrice", { name: m.name, input: price(m.input_cents_per_million), output: price(m.output_cents_per_million) })}
               </option>
             ))}
           </select>
         </label>
-        {!overview.can_set_cap && <p className="text-xs text-slate-500">Only an owner changes the spend limit and the model.</p>}
+        {!overview.can_set_cap && <p className="text-xs text-slate-500">{t("ask.onlyAnOwnerChanges")}</p>}
         <fieldset>
-          <legend>Turned off for</legend>
+          <legend>{t("ask.turnedOffFor")}</legend>
           <div className="mt-1 flex flex-wrap gap-3">
-            {Object.entries(ROLE_NAMES).map(([k, name]) => (
+            {Object.entries(ROLE_NAMES).map(([k, role]) => (
               <label key={k} className="flex items-center gap-1">
                 <input type="checkbox" checked={off.includes(k)} onChange={() => toggle(k)} />
-                {name}
+                {ROLE_LABEL[role]}
               </label>
             ))}
           </div>
         </fieldset>
         <button type="submit" disabled={saving} className="rounded-md bg-slate-900 px-3 py-1.5 text-white dark:bg-slate-100 dark:text-slate-900">
-          {saving ? "Saving…" : "Save Ask settings"}
+          {saving ? t("cash.saving") : t("ask.save")}
         </button>
         {error && (
           <p role="alert" className="text-red-700 dark:text-red-400">
