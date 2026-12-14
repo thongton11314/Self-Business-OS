@@ -4,6 +4,8 @@
 - Approved: 2026-12-14 by the owner, in the project chat ("Sure, if this is the best recommendation do it, then there is no single point of failure"), for issue [#384](https://github.com/thongton11314/Self-Business-OS/issues/384)
 - Builds on [0043](0043-staff-sign-in-stays-internet-identity.md) and [0042](0042-owners-only-by-handover-with-confirmed-email.md). The rest of #384 (one-tap buttons, email-locked invites, the staff Today screen, time-off requests) still waits for the owner.
 
+The flow for everyday sign-in, a lost phone, a move off ICP and owner recovery is drawn in [sign-in-resilience.md](../design/sign-in-resilience.md).
+
 ## Decision
 
 - Sign-in on ICP doesn't change: people sign in with Internet Identity (Google, Apple, Microsoft or a passkey), and the app trusts only the Internet Identity principal. The owner stays on Internet Identity with passkeys.
