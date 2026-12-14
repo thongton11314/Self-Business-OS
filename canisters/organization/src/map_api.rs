@@ -54,7 +54,78 @@ pub struct MapView {
     pub provider: MapProviderKey,
     pub google_key: Option<String>,
     pub pins: Vec<MapPinView>,
+    /// Client job sites the viewer may see (#330).
+    pub sites: Vec<JobSiteView>,
     pub can_configure: bool,
+}
+
+/// A client job site (#330).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JobSiteView {
+    pub id: u64,
+    pub client_id: u64,
+    pub client_name: String,
+    pub name: String,
+    pub address: String,
+    pub lat_e6: Option<i64>,
+    pub lng_e6: Option<i64>,
+    /// YYYY-MM-DD.
+    pub next_visit_on: Option<String>,
+    pub next_visit_note: String,
+    /// The next visit is within the next 7 days.
+    pub this_week: bool,
+    /// The nearest placed office or location the viewer sees.
+    pub nearest_name: Option<String>,
+    pub nearest_m: Option<u64>,
+    pub can_edit: bool,
+}
+
+/// Adds (id 0) or changes a client job site.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JobSiteInput {
+    pub id: u64,
+    pub client_id: u64,
+    pub name: String,
+    pub address: String,
+    pub next_visit_on: Option<String>,
+    pub next_visit_note: String,
+}
+
+impl JobSiteInput {
+    pub fn to_core(&self) -> Result<bos_core::client_sites::SiteInput, crate::api::ApiError> {
+        Ok(bos_core::client_sites::SiteInput {
+            id: crate::api::id(self.id)?,
+            client_id: crate::api::id(self.client_id)?,
+            name: self.name.clone(),
+            address: self.address.clone(),
+            next_visit_on: self.next_visit_on.clone(),
+            next_visit_note: self.next_visit_note.clone(),
+        })
+    }
+}
+
+impl From<bos_core::client_sites::Site> for JobSiteView {
+    fn from(s: bos_core::client_sites::Site) -> Self {
+        let (nearest_name, nearest_m) = match s.nearest {
+            Some((n, d)) => (Some(n), Some(d.max(0) as u64)),
+            None => (None, None),
+        };
+        Self {
+            id: s.id as u64,
+            client_id: s.client_id as u64,
+            client_name: s.client_name,
+            name: s.name,
+            address: s.address,
+            lat_e6: s.lat_e6,
+            lng_e6: s.lng_e6,
+            next_visit_on: s.next_visit_on,
+            next_visit_note: s.next_visit_note,
+            this_week: s.this_week,
+            nearest_name,
+            nearest_m,
+            can_edit: s.can_edit,
+        }
+    }
 }
 
 impl From<m::MapView> for MapView {
@@ -63,6 +134,7 @@ impl From<m::MapView> for MapView {
             provider: v.provider.into(),
             google_key: v.google_key,
             can_configure: v.can_configure,
+            sites: v.sites.into_iter().map(Into::into).collect(),
             pins: v
                 .pins
                 .into_iter()

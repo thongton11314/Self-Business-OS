@@ -19,6 +19,7 @@ Pre-production review item S15; decisions [0014](../decisions/0014-b2c-customers
 | Hiring and offboarding | `hire_request.display_name`, `.email`, `.note`; `staff_invite.email`; `offboarding.reason` | HR, the requesting manager and the owner | With the staff records |
 | Business contacts | `client.name`, `.email`; `vendor.name`, `.email` | People with invoices or bills access at that company | With the books |
 | Company tax id (can be a sole owner's SSN) | `legal_entity.tax_id` | The owner and people allowed to read tax ids | With the books |
+| Client job sites (can be a sole client's home) | `client_site.address`, `.lat_e6`, `.lng_e6`, `.next_visit_note` | People who read that company's books, or time at the place | With the books |
 | Place addresses | `node.address` | Everyone with access to the place | With the books |
 | Email sent by Business OS | `email_outbox.to_addr`; `.body_text`, `.body_html` | No screen | Address with the records; bodies removed once sent or given up |
 | Free text | `claim.vendor`, `.note`, `.decision_note`; `time_entry.note`; `timesheet.note`; `bank_line.description`; `invoice_line.description` | Whoever can see the record | With the books |

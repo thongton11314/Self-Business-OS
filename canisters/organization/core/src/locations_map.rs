@@ -6,8 +6,8 @@
 //! Google map once the owner connects a browser key on the Integrations page;
 //! an admin can switch to the open map (OpenStreetMap) or turn the map off.
 //! With the map off, or Google chosen and no key, the browser loads no map
-//! script at all. No staff addresses are ever placed on the map: only offices
-//! and locations.
+//! script at all. No staff addresses are ever placed on the map: only offices,
+//! locations and client job sites (#330).
 
 use crate::access::{self, cap};
 use crate::home::{self, Health};
@@ -66,6 +66,8 @@ pub struct MapView {
     /// sees at least one place.
     pub google_key: Option<String>,
     pub pins: Vec<Pin>,
+    /// Client job sites the viewer may see (#330).
+    pub sites: Vec<crate::client_sites::Site>,
     /// The viewer may change the map setting.
     pub can_configure: bool,
 }
@@ -113,8 +115,13 @@ pub fn view(conn: &Connection, ctx: &Ctx) -> CoreResult<MapView> {
             can_edit: access::allows(conn, ctx, cap::ORG_MANAGE, p.unit_id),
         });
     }
+    let placed: Vec<(String, i64, i64)> = pins
+        .iter()
+        .filter_map(|p| Some((p.name.clone(), p.lat_e6?, p.lng_e6?)))
+        .collect();
+    let sites = crate::client_sites::for_map(conn, ctx, &placed)?;
     let provider = provider(conn)?;
-    let google_key = if provider == Provider::Google && !pins.is_empty() {
+    let google_key = if provider == Provider::Google && !(pins.is_empty() && sites.is_empty()) {
         integrations::secret_for(conn, ctx.now_ns, integrations::GOOGLE_MAPS.key)?.map(|(k, _)| k)
     } else {
         None
@@ -124,6 +131,7 @@ pub fn view(conn: &Connection, ctx: &Ctx) -> CoreResult<MapView> {
         provider,
         google_key,
         pins,
+        sites,
         can_configure,
     })
 }
