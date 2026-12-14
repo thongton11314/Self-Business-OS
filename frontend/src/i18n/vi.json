@@ -5534,5 +5534,129 @@
   "ov.loading": {
     "text": "Đang tải…",
     "source": "2e7e4ae3"
+  },
+  "bulk.how": {
+    "text": "Cách mời",
+    "source": "6332d237"
+  },
+  "bulk.tabOne": {
+    "text": "Một người",
+    "source": "a3b729f8"
+  },
+  "bulk.tabSheet": {
+    "text": "Từ bảng tính",
+    "source": "43301588"
+  },
+  "bulk.upload": {
+    "text": "Tải lên",
+    "source": "826f7f7c"
+  },
+  "bulk.uploadHelp": {
+    "text": "Một tệp CSV hoặc Excel có các cột Email, Role, Place, Mode và Ends (không bắt buộc). Tối đa {max} dòng. Không thể mời hàng loạt vai trò Quản trị và Chủ sở hữu.",
+    "source": "5b6824e3"
+  },
+  "bulk.choose": {
+    "text": "Chọn tệp",
+    "source": "659494af"
+  },
+  "bulk.template": {
+    "text": "Tải tệp mẫu",
+    "source": "7de6811c"
+  },
+  "bulk.tooBig": {
+    "text": "Tệp lớn hơn 20 MB sẽ bị từ chối.",
+    "source": "d239b36d"
+  },
+  "bulk.kind": {
+    "text": "Hãy chọn tệp CSV hoặc Excel (.xlsx).",
+    "source": "a17271b3"
+  },
+  "bulk.empty": {
+    "text": "Tệp không có dòng nào có email, vai trò hoặc địa điểm.",
+    "source": "57be3079"
+  },
+  "bulk.tooMany": {
+    "text": "Một tệp chứa tối đa {max} dòng; tệp này có {n}.",
+    "source": "3ed55cc1"
+  },
+  "bulk.checking": {
+    "text": "Đang kiểm tra từng dòng…",
+    "source": "062a9088"
+  },
+  "bulk.fileRows.one": {
+    "text": "{name} · {count} dòng",
+    "source": "35de94f6"
+  },
+  "bulk.fileRows.other": {
+    "text": "{name} · {count} dòng",
+    "source": "5263cd5f"
+  },
+  "bulk.summary": {
+    "text": "{ready} sẵn sàng, {fix} cần sửa",
+    "source": "fbf7c6c2"
+  },
+  "bulk.all": {
+    "text": "Tất cả các dòng",
+    "source": "eae27661"
+  },
+  "bulk.needFix.one": {
+    "text": "{count} dòng cần sửa",
+    "source": "8d0b41dd"
+  },
+  "bulk.needFix.other": {
+    "text": "{count} dòng cần sửa",
+    "source": "8189069c"
+  },
+  "bulk.line": {
+    "text": "Dòng",
+    "source": "9808f547"
+  },
+  "bulk.check": {
+    "text": "Kiểm tra",
+    "source": "592c8de7"
+  },
+  "bulk.ready": {
+    "text": "Sẵn sàng",
+    "source": "0bca3294"
+  },
+  "bulk.fixHelp": {
+    "text": "Hãy sửa dòng đó trong tệp rồi tải lên lại, hoặc bỏ qua nó. Chưa có gì được gửi cho đến khi bạn bấm Gửi.",
+    "source": "54017ad2"
+  },
+  "bulk.approval": {
+    "text": "Mỗi lời mời cần người thứ hai duyệt",
+    "source": "b16677a7"
+  },
+  "bulk.sending": {
+    "text": "Đang gửi…",
+    "source": "967aa5dd"
+  },
+  "bulk.send.one": {
+    "text": "Gửi {count} lời mời",
+    "source": "cb71cfbd"
+  },
+  "bulk.send.other": {
+    "text": "Gửi {count} lời mời",
+    "source": "122a214a"
+  },
+  "bulk.sendHelp": {
+    "text": "Mỗi dòng trở thành một lời mời riêng, theo cùng quy tắc như lời mời gửi tay. Lời mời được gửi qua email; mỗi liên kết dùng được một lần và hết hạn sau 7 ngày. Chủ sở hữu nhận email tóm tắt.",
+    "source": "02561397"
+  },
+  "bulk.sent.one": {
+    "text": "Đã gửi {count} lời mời.",
+    "source": "3462afd5"
+  },
+  "bulk.sent.other": {
+    "text": "Đã gửi {count} lời mời.",
+    "source": "aa0c1ef6"
+  },
+  "bulk.leftOut.one": {
+    "text": "Đã bỏ qua {count} dòng.",
+    "source": "17fadd88"
+  },
+  "bulk.leftOut.other": {
+    "text": "Đã bỏ qua {count} dòng.",
+    "source": "ff7656af"
   }
 }
