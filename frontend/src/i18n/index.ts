@@ -2,12 +2,15 @@
 // English lives in en.json and is the source; vi.json holds each Vietnamese
 // string with the hash of the English it was translated from, so a string whose
 // English changed falls back to English until it is translated again. The
-// Vietnamese catalog loads only when someone picks Tiếng Việt.
+// Vietnamese catalog loads only when someone picks Tiếng Việt. The English
+// catalog is its own chunk too, loaded once before the app first draws
+// (`loadEnglish` in main.tsx and the test setup), so the first page load
+// stays within its budget as screens add text.
 import { useCallback, useSyncExternalStore } from "react";
-import en from "./en.json";
 
+type English = typeof import("./en.json");
 export type Lang = "en" | "vi";
-export type MessageKey = keyof typeof en;
+export type MessageKey = keyof English;
 export type Vars = Record<string, string | number | bigint>;
 /** A translated catalog: key → Vietnamese text and the hash of its English source. */
 export type Translations = Record<string, { text: string; source: string }>;
@@ -17,6 +20,17 @@ const listeners = new Set<() => void>();
 let current: Lang | undefined;
 let vi: Translations | undefined;
 let viLoading: Promise<void> | undefined;
+let en = {} as English;
+let enLoading: Promise<void> | undefined;
+
+/** Loads the English catalog once; call before the first render. */
+export function loadEnglish(): Promise<void> {
+  enLoading ??= import("./en.json").then((m) => {
+    en = m.default as English;
+    notify();
+  });
+  return enLoading;
+}
 
 /** FNV-1a (32-bit) of the English text, as hex. The translation check uses the same. */
 export function sourceHash(text: string): string {

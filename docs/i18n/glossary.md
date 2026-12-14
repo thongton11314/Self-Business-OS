@@ -54,3 +54,7 @@ Keep "Business OS", "Internet Identity", "passkey", product names (Gusto, Square
 ## Formats (#269 Q3)
 
 Dates in Vietnamese order (13/12/2026). Money stays US dollars in US style ($1,234.56), as do hours and other numbers. Account names, exported file headers and the books keep their English names (#269 Q4).
+
+## Loading
+
+Both catalogs are separate chunks, so the first page load stays under its 250 KB budget as screens add text. `main.tsx` loads the English catalog (and the Vietnamese one when it is picked) before the app first draws; the test setup loads English before any test.
