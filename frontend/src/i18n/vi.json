@@ -1862,5 +1862,241 @@
   "invite.revoke": {
     "text": "Thu hồi",
     "source": "2219c453"
+  },
+  "integ.steps.resend.1": {
+    "text": "Tạo tài khoản miễn phí tại resend.com.",
+    "source": "e48b73b2"
+  },
+  "integ.steps.resend.2": {
+    "text": "Thêm tên miền của bạn ở mục Domains và thêm các bản ghi DNS được hiển thị. Chờ đến khi hiện Verified.",
+    "source": "c943a597"
+  },
+  "integ.steps.resend.3": {
+    "text": "Ở mục API Keys, tạo một khóa chỉ có quyền Sending.",
+    "source": "46a1d27b"
+  },
+  "integ.steps.resend.4": {
+    "text": "Dán khóa và địa chỉ người gửi vào đây, lưu lại, rồi bấm Kiểm tra kết nối.",
+    "source": "6f4d3132"
+  },
+  "integ.steps.square.1": {
+    "text": "Trong Square Developer Dashboard, tạo một ứng dụng trên tài khoản Square của doanh nghiệp.",
+    "source": "72892ef4"
+  },
+  "integ.steps.square.2": {
+    "text": "Mở Credentials, Production, và sao chép mã truy cập cá nhân (mã này đọc được đơn hàng và các địa điểm của bạn).",
+    "source": "56c8b42b"
+  },
+  "integ.steps.square.3": {
+    "text": "Dán vào đây, lưu lại, rồi bấm Kiểm tra kết nối: danh sách địa điểm Square của bạn sẽ hiện ra.",
+    "source": "3425124a"
+  },
+  "integ.steps.square.4": {
+    "text": "Ở màn hình Bán hàng, thẻ Điểm bán hàng, chọn địa điểm Square cho từng địa điểm.",
+    "source": "e1e1a793"
+  },
+  "integ.steps.googleMaps.1": {
+    "text": "Trong Google Cloud console, mở dự án Business OS và mục APIs and services của dự án.",
+    "source": "732fcd89"
+  },
+  "integ.steps.googleMaps.2": {
+    "text": "Tạo một khóa API. Ở Application restrictions chọn Websites và thêm địa chỉ của ứng dụng này; ở API restrictions chọn Maps JavaScript API, Places API (New) và Geocoding API.",
+    "source": "5ba7cb16"
+  },
+  "integ.steps.googleMaps.3": {
+    "text": "Ở mục Quotas, giới hạn mỗi API khoảng 300 yêu cầu một ngày để bản đồ luôn miễn phí.",
+    "source": "6e3dbccb"
+  },
+  "integ.steps.googleMaps.4": {
+    "text": "Dán khóa vào đây và lưu, rồi mở Địa điểm để xem bản đồ.",
+    "source": "1ff2d1c6"
+  },
+  "integ.steps.squareSandbox.1": {
+    "text": "Dùng để thử với dữ liệu thử nghiệm. Trong Square Developer Dashboard, mở Credentials, Sandbox của ứng dụng.",
+    "source": "6e98aa46"
+  },
+  "integ.steps.squareSandbox.2": {
+    "text": "Sao chép mã truy cập sandbox, dán vào đây, lưu lại, rồi bấm Kiểm tra kết nối.",
+    "source": "9400e628"
+  },
+  "integ.steps.squareSandbox.3": {
+    "text": "Mã này chỉ được dùng khi thẻ Square chính thức chưa kết nối.",
+    "source": "3e425db8"
+  },
+  "integ.steps.simplefin.1": {
+    "text": "Đăng ký tại beta-bridge.simplefin.org (khoảng $15 một năm) và kết nối ngân hàng của bạn ở đó.",
+    "source": "00a2cbf2"
+  },
+  "integ.steps.simplefin.2": {
+    "text": "Ở mục Apps, tạo một mã thiết lập mới và sao chép. Mã chỉ dùng được một lần.",
+    "source": "d5b90889"
+  },
+  "integ.steps.simplefin.3": {
+    "text": "Dán vào đây và lưu. Business OS đổi ngay mã này lấy một địa chỉ truy cập riêng và chỉ giữ địa chỉ đó.",
+    "source": "6dcaf730"
+  },
+  "integ.steps.simplefin.4": {
+    "text": "Kết nối ngân hàng chờ 24 giờ trước lần đọc đầu tiên. Sau đó, ở màn hình Ngân hàng, thẻ Nguồn dữ liệu ngân hàng, liên kết từng tài khoản.",
+    "source": "9fe296c3"
+  },
+  "integ.steps.plaid.1": {
+    "text": "Đăng ký tại dashboard.plaid.com. Gói Trial miễn phí dùng được tối đa 10 ngân hàng; yêu cầu Plaid mở Production đầy đủ sẽ bắt đầu tính phí, nên để việc đó cho chủ sở hữu.",
+    "source": "b7a2051f"
+  },
+  "integ.steps.plaid.2": {
+    "text": "Ở Developers, Keys, sao chép client id và Production secret.",
+    "source": "8e210445"
+  },
+  "integ.steps.plaid.3": {
+    "text": "Dán vào đây theo dạng client_id:secret và lưu. Khóa bắt đầu có hiệu lực sau 24 giờ.",
+    "source": "c5bd7aad"
+  },
+  "integ.steps.plaid.4": {
+    "text": "Sau đó kết nối từng ngân hàng bên dưới, và ở màn hình Ngân hàng, thẻ Nguồn dữ liệu ngân hàng, liên kết từng tài khoản.",
+    "source": "472a3843"
+  },
+  "integ.steps.plaidSandbox.1": {
+    "text": "Dùng để thử với ngân hàng thử nghiệm của Plaid. Trong Plaid dashboard, Developers, Keys, sao chép client id và Sandbox secret.",
+    "source": "a92f7959"
+  },
+  "integ.steps.plaidSandbox.2": {
+    "text": "Dán vào đây theo dạng client_id:secret, lưu lại, rồi bấm Kiểm tra kết nối.",
+    "source": "d23f7ea6"
+  },
+  "integ.steps.plaidSandbox.3": {
+    "text": "Kết nối một ngân hàng thử nghiệm bên dưới (user_good, pass_good). Chỉ được dùng khi thẻ Plaid chính thức chưa kết nối.",
+    "source": "eca1b410"
+  },
+  "integ.steps.anthropic.1": {
+    "text": "Dành cho Hỏi Business OS. Đăng nhập console.anthropic.com bằng tài khoản của doanh nghiệp và thêm phương thức thanh toán ở đó.",
+    "source": "29f6a120"
+  },
+  "integ.steps.anthropic.2": {
+    "text": "Ở mục API Keys, tạo một khóa riêng cho Business OS.",
+    "source": "0545c092"
+  },
+  "integ.steps.anthropic.3": {
+    "text": "Dán vào đây, lưu lại, rồi bấm Kiểm tra kết nối. Câu hỏi được gửi tới Anthropic sau khi đã thay thế tên và thông tin liên hệ.",
+    "source": "4ea6b149"
+  },
+  "integ.steps.anthropic.4": {
+    "text": "Sau đó đặt hạn mức chi tiêu hằng tháng trong thẻ Hỏi Business OS bên dưới: tính năng Hỏi sẽ tạm dừng cho đến khi bạn đặt.",
+    "source": "19f17b50"
+  },
+  "integ.notConnected": {
+    "text": "Chưa kết nối",
+    "source": "28a1effd"
+  },
+  "integ.keyEnding": {
+    "text": " · khóa kết thúc bằng {last4}",
+    "source": "db8f8620"
+  },
+  "integ.startsIn": {
+    "text": "Đã kết nối{key} · bắt đầu sau khoảng {hours} giờ (bạn có thể hủy bằng cách ngắt kết nối)",
+    "source": "b9558c68"
+  },
+  "integ.working": {
+    "text": "Đã kết nối{key} · đang hoạt động",
+    "source": "7d6bacc9"
+  },
+  "integ.problem": {
+    "text": "Đã kết nối{key} · có vấn đề: {detail}",
+    "source": "a0399d04"
+  },
+  "integ.lastTestFailed": {
+    "text": "lần kiểm tra gần nhất bị lỗi",
+    "source": "897c8b9d"
+  },
+  "integ.notTested": {
+    "text": "Đã kết nối{key} · chưa kiểm tra",
+    "source": "90ec20c6"
+  },
+  "integ.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "integ.title": {
+    "text": "Kết nối",
+    "source": "e7fbaffa"
+  },
+  "integ.help": {
+    "text": "Khóa chỉ nhập một lần và không bao giờ hiện lại. Mọi thay đổi đều được email cho chủ sở hữu.",
+    "source": "1511e2b9"
+  },
+  "integ.ownerAlerts": {
+    "text": "Cảnh báo cho chủ sở hữu",
+    "source": "601e5d6b"
+  },
+  "integ.alertEmail": {
+    "text": "Email nhận cảnh báo của chủ sở hữu",
+    "source": "9af81cda"
+  },
+  "integ.saveAddress": {
+    "text": "Lưu địa chỉ",
+    "source": "2ef37788"
+  },
+  "integ.sentTo": {
+    "text": "Gửi tới {address}",
+    "source": "e8f3cbb2"
+  },
+  "integ.noAddress": {
+    "text": "Chủ sở hữu chưa đặt địa chỉ nhận cảnh báo.",
+    "source": "b3bdabf3"
+  },
+  "integ.alertHelp": {
+    "text": "Thay đổi cài đặt, quản trị viên mới và kết nối mới đều được email tới đây ngay.",
+    "source": "2c5f6c9e"
+  },
+  "integ.off": {
+    "text": "Tắt",
+    "source": "0dc6b4aa"
+  },
+  "integ.badge.problem": {
+    "text": "Có vấn đề",
+    "source": "448c5c7c"
+  },
+  "integ.on": {
+    "text": "Bật",
+    "source": "60e47df0"
+  },
+  "integ.sendsAs": {
+    "text": "Gửi với tên {sender}",
+    "source": "4f7dd143"
+  },
+  "integ.emailQueue": {
+    "text": "{queued} đang chờ gửi · {failed} không gửi được",
+    "source": "ee23d1fd"
+  },
+  "integ.key": {
+    "text": "Khóa",
+    "source": "cd1ac90c"
+  },
+  "integ.sender": {
+    "text": "Người gửi",
+    "source": "e573f884"
+  },
+  "integ.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "integ.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "integ.working2": {
+    "text": "Đang xử lý…",
+    "source": "c08b976a"
+  },
+  "integ.test": {
+    "text": "Kiểm tra kết nối",
+    "source": "e0f3b6b7"
+  },
+  "integ.replace": {
+    "text": "Thay khóa",
+    "source": "a606b990"
+  },
+  "integ.disconnect": {
+    "text": "Ngắt kết nối",
+    "source": "da84790b"
   }
 }

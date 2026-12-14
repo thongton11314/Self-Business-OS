@@ -9,73 +9,37 @@ import { useRoles } from "../shell/Shell";
 import { AskSettingsCard } from "../assistant/AskSettings";
 import { FeedAccounts } from "./FeedAccounts";
 import { PlaidBanks } from "./PlaidBanks";
+import { getLang, translate, useT, type MessageKey } from "../i18n";
 
 /** Plain status line for a card. */
 export function statusText(card: IntegrationCard, nowMs = Date.now()): string {
-  if (!card.connected) return "Not connected";
-  const key = card.key_last4 ? ` · key ending ${card.key_last4}` : "";
+  const lang = getLang();
+  if (!card.connected) return translate(lang, "integ.notConnected");
+  const key = card.key_last4 ? translate(lang, "integ.keyEnding", { last4: card.key_last4 }) : "";
   if (card.starts_at_ns !== undefined) {
     const at = new Date(Number(card.starts_at_ns / 1_000_000n));
     const hours = Math.max(1, Math.round((at.getTime() - nowMs) / 3_600_000));
-    return `Connected${key} · starts in about ${hours} hours (you can cancel by disconnecting)`;
+    return translate(lang, "integ.startsIn", { key, hours });
   }
   switch (card.status) {
     case IntegrationStatus.Ok:
-      return `Connected${key} · working`;
+      return translate(lang, "integ.working", { key });
     case IntegrationStatus.Error:
-      return `Connected${key} · problem: ${card.status_detail ?? "the last test failed"}`;
+      return translate(lang, "integ.problem", { key, detail: card.status_detail ?? translate(lang, "integ.lastTestFailed") });
     default:
-      return `Connected${key} · not tested yet`;
+      return translate(lang, "integ.notTested", { key });
   }
 }
 
-const STEPS: Record<string, string[]> = {
-  resend: [
-    "Create a free account at resend.com.",
-    "Add your domain under Domains and add the DNS records it shows. Wait until it says Verified.",
-    "Under API Keys, create a key with Sending access only.",
-    "Paste the key and your sender address here, save, then press Test connection.",
-  ],
-  square: [
-    "In the Square Developer Dashboard, create an app on your business's Square account.",
-    "Open Credentials, Production, and copy the personal access token (it can read orders and your locations).",
-    "Paste it here, save, then press Test connection: it lists your Square locations.",
-    "On the Sales screen, Point of sale tab, pick each location's Square location.",
-  ],
-  "google-maps": [
-    "In the Google Cloud console, open your Business OS project and its APIs and services.",
-    "Create an API key. Under Application restrictions pick Websites and add this app's address; under API restrictions pick Maps JavaScript API, Places API (New) and Geocoding API.",
-    "Under Quotas, cap each of those APIs at about 300 requests a day so the map stays free.",
-    "Paste the key here and save, then open Locations to see the map.",
-  ],
-  "square-sandbox": [
-    "For trying things with test data. In the Square Developer Dashboard, open your app's Credentials, Sandbox.",
-    "Copy the sandbox access token, paste it here, save, then press Test connection.",
-    "It is used only while the live Square card isn't connected.",
-  ],
-  simplefin: [
-    "Sign up at beta-bridge.simplefin.org (about $15 a year) and connect your banks there.",
-    "Under Apps, create a new setup token and copy it. It works once.",
-    "Paste it here and save. Business OS trades it for a private access address at once and keeps only that.",
-    "Bank connections wait 24 hours before the first read. Then, on the Bank screen, Bank feeds tab, link each account.",
-  ],
-  plaid: [
-    "Sign up at dashboard.plaid.com. Its free Trial covers up to 10 banks; asking Plaid for full Production starts billing, so leave that to the owner.",
-    "Under Developers, Keys, copy the client id and the Production secret.",
-    "Paste them here as client_id:secret and save. The key starts after a 24-hour wait.",
-    "Then connect each bank below, and on the Bank screen, Bank feeds tab, link each account.",
-  ],
-  "plaid-sandbox": [
-    "For trying things with Plaid's test banks. In the Plaid dashboard, Developers, Keys, copy the client id and the Sandbox secret.",
-    "Paste them here as client_id:secret, save, then press Test connection.",
-    "Connect a test bank below (user_good, pass_good). It is used only while the live Plaid card isn't connected.",
-  ],
-  anthropic: [
-    "For Ask Business OS. Sign in at console.anthropic.com with the business's account and add a payment method there.",
-    "Under API Keys, create a key just for Business OS.",
-    "Paste it here, save, then press Test connection. Questions go to Anthropic with names and contact details replaced.",
-    "Then set a monthly spend limit in the Ask Business OS card below: Ask stays paused until you do.",
-  ],
+const STEPS: Record<string, MessageKey[]> = {
+  resend: ["integ.steps.resend.1", "integ.steps.resend.2", "integ.steps.resend.3", "integ.steps.resend.4"],
+  square: ["integ.steps.square.1", "integ.steps.square.2", "integ.steps.square.3", "integ.steps.square.4"],
+  "google-maps": ["integ.steps.googleMaps.1", "integ.steps.googleMaps.2", "integ.steps.googleMaps.3", "integ.steps.googleMaps.4"],
+  "square-sandbox": ["integ.steps.squareSandbox.1", "integ.steps.squareSandbox.2", "integ.steps.squareSandbox.3"],
+  simplefin: ["integ.steps.simplefin.1", "integ.steps.simplefin.2", "integ.steps.simplefin.3", "integ.steps.simplefin.4"],
+  plaid: ["integ.steps.plaid.1", "integ.steps.plaid.2", "integ.steps.plaid.3", "integ.steps.plaid.4"],
+  "plaid-sandbox": ["integ.steps.plaidSandbox.1", "integ.steps.plaidSandbox.2", "integ.steps.plaidSandbox.3"],
+  anthropic: ["integ.steps.anthropic.1", "integ.steps.anthropic.2", "integ.steps.anthropic.3", "integ.steps.anthropic.4"],
 };
 
 /** True when a Plaid card is connected and started, so banks can be connected. */
@@ -100,6 +64,7 @@ export function IntegrationsPage() {
   const roles = useRoles();
   const qc = useQueryClient();
   const key = ["integrations", principal];
+  const { t } = useT();
   const page = useQuery({
     queryKey: key,
     enabled: !!api,
@@ -124,11 +89,11 @@ export function IntegrationsPage() {
       await done();
     },
   };
-  if (page.isPending) return <p>Loading…</p>;
+  if (page.isPending) return <p>{t("integ.loading")}</p>;
   if (page.isError) {
     return (
       <section>
-        <h1 className="text-2xl font-semibold">Integrations</h1>
+        <h1 className="text-2xl font-semibold">{t("integ.title")}</h1>
         <p role="alert" className="mt-2 text-red-700 dark:text-red-400">
           {page.error.message}
         </p>
@@ -156,10 +121,11 @@ export function IntegrationsPage() {
 }
 
 export function IntegrationsScreen({ view, isOwner, actions }: { view: IntegrationsView; isOwner: boolean; actions: Actions }) {
+  const { t } = useT();
   return (
     <section className="max-w-2xl">
-      <h1 className="text-2xl font-semibold">Integrations</h1>
-      <p className="mt-1 text-slate-600 dark:text-slate-400">Keys are entered once and never shown again. Every change emails the owner.</p>
+      <h1 className="text-2xl font-semibold">{t("integ.title")}</h1>
+      <p className="mt-1 text-slate-600 dark:text-slate-400">{t("integ.help")}</p>
       <AlertAddress view={view} isOwner={isOwner} actions={actions} />
       <ul className="mt-6 space-y-4">
         {view.cards.map((c) => (
@@ -184,6 +150,7 @@ function useAction() {
 
 function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOwner: boolean; actions: Actions }) {
   const [address, setAddress] = useState(view.owner_alert_address ?? "");
+  const { t } = useT();
   const { run, busy, error } = useAction();
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -191,11 +158,11 @@ function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOw
   };
   return (
     <div className="mt-6 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
-      <h2 className="font-medium">Owner alerts</h2>
+      <h2 className="font-medium">{t("integ.ownerAlerts")}</h2>
       {isOwner ? (
         <form onSubmit={submit} className="mt-2 flex flex-wrap gap-2">
           <label className="sr-only" htmlFor="alert-address">
-            Owner alert email
+            {t("integ.alertEmail")}
           </label>
           <input
             id="alert-address"
@@ -207,13 +174,13 @@ function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOw
             className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900"
           />
           <button type="submit" disabled={busy} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white dark:bg-slate-100 dark:text-slate-900">
-            Save address
+            {t("integ.saveAddress")}
           </button>
         </form>
       ) : (
-        <p className="mt-1 text-sm">{view.owner_alert_address ? `Sent to ${view.owner_alert_address}` : "The owner hasn't set an alert address yet."}</p>
+        <p className="mt-1 text-sm">{view.owner_alert_address ? t("integ.sentTo", { address: view.owner_alert_address }) : t("integ.noAddress")}</p>
       )}
-      <p className="mt-2 text-xs text-slate-500">Settings changes, new admins and new connections are emailed here right away.</p>
+      <p className="mt-2 text-xs text-slate-500">{t("integ.alertHelp")}</p>
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           {error}
@@ -227,6 +194,7 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
   const [secret, setSecret] = useState("");
   const [sender, setSender] = useState(card.sender ?? "");
   const [editing, setEditing] = useState(!card.connected);
+  const { t } = useT();
   const { run, busy, error } = useAction();
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -250,29 +218,27 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
                 : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
           }`}
         >
-          {!card.connected ? "Off" : bad ? "Problem" : "On"}
+          {!card.connected ? t("integ.off") : bad ? t("integ.badge.problem") : t("integ.on")}
         </span>
       </div>
       <p className="mt-1 text-sm" data-testid={`status-${card.service}`}>
         {statusText(card)}
       </p>
-      {card.connected && card.sender && <p className="text-sm text-slate-500">Sends as {card.sender}</p>}
+      {card.connected && card.sender && <p className="text-sm text-slate-500">{t("integ.sendsAs", { sender: card.sender })}</p>}
       {card.service === "resend" && card.connected && (view.emails_queued > 0n || view.emails_failed > 0n) && (
-        <p className="text-sm text-slate-500">
-          {view.emails_queued.toString()} waiting to send · {view.emails_failed.toString()} could not be sent
-        </p>
+        <p className="text-sm text-slate-500">{t("integ.emailQueue", { queued: view.emails_queued.toString(), failed: view.emails_failed.toString() })}</p>
       )}
       {editing ? (
         <form onSubmit={save} className="mt-3 space-y-2">
           {STEPS[card.service] && (
             <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-400">
               {STEPS[card.service].map((s) => (
-                <li key={s}>{s}</li>
+                <li key={s}>{t(s)}</li>
               ))}
             </ol>
           )}
           <label className="block text-sm">
-            Key
+            {t("integ.key")}
             <input
               type="password"
               autoComplete="off"
@@ -285,7 +251,7 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
           </label>
           {card.needs_sender && (
             <label className="block text-sm">
-              Sender
+              {t("integ.sender")}
               <input
                 required
                 value={sender}
@@ -297,11 +263,11 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
           )}
           <div className="flex gap-2">
             <button type="submit" disabled={busy} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white dark:bg-slate-100 dark:text-slate-900">
-              Save
+              {t("integ.save")}
             </button>
             {card.connected && (
               <button type="button" onClick={() => setEditing(false)} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700">
-                Cancel
+                {t("integ.cancel")}
               </button>
             )}
           </div>
@@ -314,10 +280,10 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
             onClick={() => run(() => actions.test(card.service))}
             className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900"
           >
-            {busy ? "Working…" : "Test connection"}
+            {busy ? t("integ.working2") : t("integ.test")}
           </button>
           <button type="button" onClick={() => setEditing(true)} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700">
-            Replace key
+            {t("integ.replace")}
           </button>
           <button
             type="button"
@@ -325,7 +291,7 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
             onClick={() => run(() => actions.disconnect(card.service))}
             className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 dark:border-red-900 dark:text-red-400"
           >
-            Disconnect
+            {t("integ.disconnect")}
           </button>
         </div>
       )}
