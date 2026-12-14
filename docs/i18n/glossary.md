@@ -38,6 +38,12 @@ Keep "Business OS", "Internet Identity", "passkey", product names (Gusto, Square
 | Sales | Doanh thu | |
 | Booking | Đặt lịch | |
 | Ask | Hỏi | The assistant |
+| What-if | Giả định | Plans tab and Ask drafts |
+| Retainer | Phí trả trước | Monthly invoice drawn down by work |
+| Job site | Địa điểm làm việc | A client's site, not our location |
+| Between companies (intercompany) | Giữa các công ty | |
+| Check (paper) | Séc | |
+| Automatic top-up | Tự động nạp cycles | "cycles" stays in English |
 | Search | Tìm kiếm | |
 | Settings | Cài đặt | |
 | Sign in, sign out | Đăng nhập, đăng xuất | |

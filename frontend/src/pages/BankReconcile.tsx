@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { BankAccountView, BankReconciliationView } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 import { centsOf } from "./BankMatch";
+import { useT } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -34,6 +35,7 @@ function signedCents(text: string): bigint | undefined {
 }
 
 export function Reconcile(p: { accounts: BankAccountView[]; canPrepare: boolean; actions: ReconcileActions; me?: string }) {
+  const { t } = useT();
   const [account, setAccount] = useState(p.accounts[0]?.id.toString() ?? "");
   const [month, setMonth] = useState(lastMonth());
   const [view, setView] = useState<BankReconciliationView>();
@@ -60,16 +62,16 @@ export function Reconcile(p: { accounts: BankAccountView[]; canPrepare: boolean;
   const cents = signedCents(statement);
   const signed = view?.signed_off_by !== undefined;
   return (
-    <section aria-label="Reconcile">
+    <section aria-label={t("bank.reconcile")}>
       <div className="flex flex-wrap items-end gap-2">
-        <select aria-label="Bank account" className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
+        <select aria-label={t("bank.bankAccount")} className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
           {p.accounts.map((a) => (
             <option key={a.id.toString()} value={a.id.toString()}>
               {a.name}
             </option>
           ))}
         </select>
-        <input aria-label="Month" type="month" className={input} value={month} onChange={(e) => setMonth(e.target.value)} />
+        <input aria-label={t("bank.month")} type="month" className={input} value={month} onChange={(e) => setMonth(e.target.value)} />
       </div>
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
@@ -78,18 +80,18 @@ export function Reconcile(p: { accounts: BankAccountView[]; canPrepare: boolean;
       )}
       {view && (
         <dl className="mt-3 grid max-w-md grid-cols-2 gap-1 text-sm">
-          <dt className="text-slate-500">Books at month end</dt>
+          <dt className="text-slate-500">{t("bank.booksAtMonthEnd")}</dt>
           <dd className="tabular-nums">{dollars(view.book_end_cents)}</dd>
-          <dt className="text-slate-500">Lines to review</dt>
+          <dt className="text-slate-500">{t("bank.linesToReview")}</dt>
           <dd>{view.lines_to_review}</dd>
           {view.statement_end_cents !== undefined && (
             <>
-              <dt className="text-slate-500">Statement</dt>
+              <dt className="text-slate-500">{t("bank.statement")}</dt>
               <dd className="tabular-nums">{dollars(view.statement_end_cents)}</dd>
             </>
           )}
-          <dt className="text-slate-500">Status</dt>
-          <dd>{signed ? `Signed off by ${view.signed_off_by}` : view.prepared_by ? `Prepared by ${view.prepared_by}, waiting for sign-off` : "Not reconciled"}</dd>
+          <dt className="text-slate-500">{t("bank.status")}</dt>
+          <dd>{signed ? t("bank.rec.signed", { who: view.signed_off_by ?? "" }) : view.prepared_by ? t("bank.rec.prepared", { who: view.prepared_by }) : t("bank.rec.not")}</dd>
         </dl>
       )}
       {view && !signed && p.canPrepare && (
@@ -100,14 +102,21 @@ export function Reconcile(p: { accounts: BankAccountView[]; canPrepare: boolean;
             if (cents !== undefined) run(() => p.actions.prepare(BigInt(account), month, cents, fileId ?? null));
           }}
         >
-          <input aria-label="Statement ending balance" placeholder="Statement ending balance" inputMode="decimal" className={input} value={statement} onChange={(e) => setStatement(e.target.value)} />
+          <input
+            aria-label={t("bank.statementEndingBalance")}
+            placeholder={t("bank.statementEndingBalance")}
+            inputMode="decimal"
+            className={input}
+            value={statement}
+            onChange={(e) => setStatement(e.target.value)}
+          />
           {p.actions.upload && (
             <label className="text-sm">
               Statement file{" "}
               <input
                 type="file"
                 accept="image/*,application/pdf"
-                aria-label="Statement file"
+                aria-label={t("bank.statementFile")}
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f || !p.actions.upload) return;
@@ -121,13 +130,13 @@ export function Reconcile(p: { accounts: BankAccountView[]; canPrepare: boolean;
             </label>
           )}
           <button type="submit" className={primary} disabled={cents === undefined}>
-            Reconcile
+            {t("bank.reconcile")}
           </button>
         </form>
       )}
       {view && !signed && view.prepared_by !== undefined && view.prepared_by !== p.me && (
         <button type="button" className={`${button} mt-3`} onClick={() => run(() => p.actions.signOff(BigInt(account), month))}>
-          Sign off {month}
+          {t("bank.rec.signOff", { month })}
         </button>
       )}
     </section>

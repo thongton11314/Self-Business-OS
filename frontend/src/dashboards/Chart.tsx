@@ -6,10 +6,11 @@
 import { forwardRef } from "react";
 import type { WidgetDataView, WidgetRowView } from "../bindings/organization/organization";
 import { fmt } from "./format";
+import { getLang, translate, type MessageKey } from "../i18n";
 
 export const PALETTE = ["#0072B2", "#E69F00", "#009E73", "#CC79A7"];
 const STATUS = ["#94a3b8", "#16a34a", "#d97706", "#dc2626"];
-const STATUS_WORD = ["", "on track", "needs a look", "in trouble"];
+const STATUS_WORD: (MessageKey | "")[] = ["", "dash.status.onTrack", "dash.status.look", "dash.status.trouble"];
 
 export type Pick = (row: WidgetRowView) => void;
 
@@ -129,7 +130,7 @@ export function ListOrTiles({ w, onPick }: { w: WidgetDataView; onPick?: Pick })
             <button
               type="button"
               className="w-full rounded border border-slate-200 p-2 text-left text-sm dark:border-slate-800"
-              aria-label={`${r.label}, ${STATUS_WORD[r.status] ?? ""}`}
+              aria-label={`${r.label}, ${STATUS_WORD[r.status] ? translate(getLang(), STATUS_WORD[r.status] as MessageKey) : ""}`}
               onClick={() => onPick?.(r)}
             >
               <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: STATUS[r.status] ?? STATUS[0] }} />

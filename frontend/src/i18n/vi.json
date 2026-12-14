@@ -5658,5 +5658,4625 @@
   "bulk.leftOut.other": {
     "text": "Đã bỏ qua {count} dòng.",
     "source": "ff7656af"
+  },
+  "report.kind.pnl": {
+    "text": "Lãi lỗ",
+    "source": "3c3eb905"
+  },
+  "report.kind.balanceSheet": {
+    "text": "Bảng cân đối kế toán",
+    "source": "6281cdb4"
+  },
+  "report.kind.cashFlow": {
+    "text": "Lưu chuyển tiền tệ",
+    "source": "f65aa5c2"
+  },
+  "report.section.revenue": {
+    "text": "Doanh thu",
+    "source": "0004fb3b"
+  },
+  "report.section.expense": {
+    "text": "Chi phí",
+    "source": "e169cd1c"
+  },
+  "report.section.cashAdjustment": {
+    "text": "Điều chỉnh theo cơ sở tiền mặt",
+    "source": "5e6707c5"
+  },
+  "report.section.asset": {
+    "text": "Tài sản",
+    "source": "e869c758"
+  },
+  "report.section.liability": {
+    "text": "Nợ phải trả",
+    "source": "845eacb0"
+  },
+  "report.section.equity": {
+    "text": "Vốn chủ sở hữu",
+    "source": "a1958972"
+  },
+  "report.section.operating": {
+    "text": "Hoạt động kinh doanh",
+    "source": "cff41b79"
+  },
+  "report.section.investing": {
+    "text": "Hoạt động đầu tư",
+    "source": "a2513101"
+  },
+  "report.section.financing": {
+    "text": "Hoạt động tài chính",
+    "source": "cf256487"
+  },
+  "report.total.revenue": {
+    "text": "Tổng doanh thu",
+    "source": "b157012d"
+  },
+  "report.total.expenses": {
+    "text": "Tổng chi phí",
+    "source": "92ae6fea"
+  },
+  "report.total.netIncome": {
+    "text": "Lợi nhuận ròng",
+    "source": "0701a27b"
+  },
+  "report.total.assets": {
+    "text": "Tổng tài sản",
+    "source": "c30d3646"
+  },
+  "report.total.liabilities": {
+    "text": "Tổng nợ phải trả",
+    "source": "be75dc46"
+  },
+  "report.total.equity": {
+    "text": "Tổng vốn chủ sở hữu",
+    "source": "856d27dc"
+  },
+  "report.total.operating": {
+    "text": "Tiền thuần từ hoạt động kinh doanh",
+    "source": "1e230952"
+  },
+  "report.total.investing": {
+    "text": "Tiền thuần từ hoạt động đầu tư",
+    "source": "b304c64e"
+  },
+  "report.total.financing": {
+    "text": "Tiền thuần từ hoạt động tài chính",
+    "source": "0c3b0ec8"
+  },
+  "report.total.netChange": {
+    "text": "Thay đổi tiền thuần",
+    "source": "a6a2a82a"
+  },
+  "report.total.cashStart": {
+    "text": "Tiền đầu kỳ",
+    "source": "307b47e4"
+  },
+  "report.total.cashEnd": {
+    "text": "Tiền cuối kỳ",
+    "source": "02223b7d"
+  },
+  "report.asOfEnd": {
+    "text": "Tính đến cuối {period}",
+    "source": "88ce6e38"
+  },
+  "report.range": {
+    "text": "{from} đến {to}",
+    "source": "7385f2d1"
+  },
+  "report.cashBasisSuffix": {
+    "text": ", theo cơ sở tiền mặt",
+    "source": "e61b1930"
+  },
+  "report.nothingPosted": {
+    "text": "Không có bút toán nào trong các tháng này.",
+    "source": "c696d854"
+  },
+  "report.linesBehind": {
+    "text": "Các dòng của {name}",
+    "source": "ed57c99d"
+  },
+  "report.unbalanced": {
+    "text": "Tài sản không bằng nợ phải trả cộng vốn chủ sở hữu. Hãy báo kế toán.",
+    "source": "decd0dde"
+  },
+  "common.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "common.close": {
+    "text": "Đóng",
+    "source": "cd86acc3"
+  },
+  "report.none": {
+    "text": "Không có báo cáo nào trong phạm vi quyền của bạn.",
+    "source": "5e0d935f"
+  },
+  "report.view.trialBalance": {
+    "text": "Bảng cân đối thử",
+    "source": "1ad4bb8f"
+  },
+  "report.view.salesTax": {
+    "text": "Thuế bán hàng",
+    "source": "210445ea"
+  },
+  "report.view.monthEnd": {
+    "text": "Cuối tháng và hồ sơ cho CPA",
+    "source": "8d067782"
+  },
+  "report.title": {
+    "text": "Báo cáo",
+    "source": "769d4ae8"
+  },
+  "report.place": {
+    "text": "Nơi",
+    "source": "9ad2489c"
+  },
+  "report.allCompanies": {
+    "text": "{name} (tất cả công ty)",
+    "source": "6cfd2e53"
+  },
+  "report.auditTrail": {
+    "text": "Nhật ký kiểm tra",
+    "source": "34742914"
+  },
+  "report.from": {
+    "text": "Từ",
+    "source": "18743595"
+  },
+  "report.to": {
+    "text": "Đến",
+    "source": "41f59644"
+  },
+  "report.asOf": {
+    "text": "Tính đến",
+    "source": "fd96646a"
+  },
+  "report.month": {
+    "text": "Tháng",
+    "source": "a8761ba5"
+  },
+  "report.basis": {
+    "text": "Cơ sở",
+    "source": "e72f9e0d"
+  },
+  "report.accrual": {
+    "text": "Dồn tích",
+    "source": "86075faa"
+  },
+  "report.cashBasis": {
+    "text": "Cơ sở tiền mặt",
+    "source": "081ace14"
+  },
+  "report.linesBehindNumber": {
+    "text": "Các dòng tạo nên con số",
+    "source": "3e05c114"
+  },
+  "report.latest200": {
+    "text": "Đang hiện 200 dòng gần nhất mỗi tài khoản. Mở Sổ sách, Sổ cái để xem phần còn lại.",
+    "source": "9c44c3da"
+  },
+  "report.sheet.pnlYtd": {
+    "text": "Lãi lỗ, lũy kế từ đầu năm",
+    "source": "b9f4455f"
+  },
+  "tax.none": {
+    "text": "Tháng này không có doanh thu bán hàng tại quầy.",
+    "source": "cc358492"
+  },
+  "tax.state": {
+    "text": "Tiểu bang",
+    "source": "1deca496"
+  },
+  "tax.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "tax.netSales": {
+    "text": "Doanh thu thuần",
+    "source": "616f8e80"
+  },
+  "tax.collected": {
+    "text": "Thuế đã thu",
+    "source": "8b611e01"
+  },
+  "tax.stateTotal": {
+    "text": "Tổng tiểu bang",
+    "source": "a6bf8b4c"
+  },
+  "tax.noState": {
+    "text": "Chưa có tiểu bang",
+    "source": "aa981a53"
+  },
+  "tax.title": {
+    "text": "Thuế bán hàng đã thu, {period}",
+    "source": "27af7792"
+  },
+  "tax.note": {
+    "text": "Lấy từ dữ liệu bán hàng tại quầy. Tiểu bang lấy theo địa chỉ của từng địa điểm; việc nộp thuế vẫn do CPA làm.",
+    "source": "22f2b037"
+  },
+  "tax.collectedTitle": {
+    "text": "Thuế bán hàng đã thu",
+    "source": "64980d71"
+  },
+  "monthEnd.noFiles": {
+    "text": "Kho tệp chưa được thiết lập.",
+    "source": "ccf22e56"
+  },
+  "monthEnd.none": {
+    "text": "Chưa có tháng nào được ký duyệt. Một phiên bản được chốt khi khóa sổ tháng.",
+    "source": "c1b7d8a3"
+  },
+  "monthEnd.months": {
+    "text": "Các tháng đã ký duyệt",
+    "source": "70eb48e0"
+  },
+  "monthEnd.superseded": {
+    "text": "(đã thay thế)",
+    "source": "c28eebc6"
+  },
+  "monthEnd.heading": {
+    "text": "{company}: {period}, phiên bản {version}",
+    "source": "b63b7849"
+  },
+  "monthEnd.signedOffBy": {
+    "text": "Người ký duyệt",
+    "source": "03522e61"
+  },
+  "monthEnd.signedOffOn": {
+    "text": "ngày {date}.",
+    "source": "3acf3c5a"
+  },
+  "monthEnd.fingerprint": {
+    "text": "Mã kiểm tra",
+    "source": "1df4441b"
+  },
+  "monthEnd.downloadPdf": {
+    "text": "Tải PDF",
+    "source": "643bf50b"
+  },
+  "monthEnd.downloadExcel": {
+    "text": "Tải Excel",
+    "source": "da46a926"
+  },
+  "monthEnd.sharing": {
+    "text": "Đang chia sẻ…",
+    "source": "dc9af4cf"
+  },
+  "monthEnd.share": {
+    "text": "Chia sẻ bằng liên kết (7 ngày)",
+    "source": "82883f5a"
+  },
+  "monthEnd.linkMade": {
+    "text": "Đã tạo liên kết. Liên kết dùng được 7 ngày và chỉ hiện lần này:",
+    "source": "e89dff26"
+  },
+  "monthEnd.notWhole": {
+    "text": "Hồ sơ tải về không đầy đủ. Hãy thử lại.",
+    "source": "eb46933d"
+  },
+  "report.intercompanyMismatch": {
+    "text": "Số dư giữa các công ty lệch {amount}: số các công ty nói được nợ và số họ nói đang nợ không khớp. Phần chênh lệch nằm trong tổng hợp nhất cho đến khi được sửa.",
+    "source": "73effddf"
+  },
+  "report.col.line": {
+    "text": "Dòng",
+    "source": "9808f547"
+  },
+  "report.col.company": {
+    "text": "Công ty {id}",
+    "source": "ca172f4f"
+  },
+  "report.col.eliminations": {
+    "text": "Loại trừ",
+    "source": "77a931cb"
+  },
+  "report.col.combined": {
+    "text": "Hợp nhất",
+    "source": "0e5d01ca"
+  },
+  "report.eliminationsNote": {
+    "text": "Phần loại trừ bỏ đi các khoản các công ty nợ và tính phí lẫn nhau, để cột hợp nhất cho thấy cả nhóm như một doanh nghiệp.",
+    "source": "853af572"
+  },
+  "report.budgets": {
+    "text": "Ngân sách",
+    "source": "626c3fc1"
+  },
+  "insight.new": {
+    "text": "Mới",
+    "source": "8b242db1"
+  },
+  "insight.trend.none": {
+    "text": "Chưa có doanh thu trong khoảng thời gian này.",
+    "source": "fb9cbe06"
+  },
+  "insight.trend.total": {
+    "text": "Doanh thu trong {range} qua là {total}.",
+    "source": "adfb3be2"
+  },
+  "insight.trend.up": {
+    "text": "Doanh thu trong {range} qua là {total}, tăng {pct}% so với cùng kỳ năm trước.",
+    "source": "58fd514e"
+  },
+  "insight.trend.down": {
+    "text": "Doanh thu trong {range} qua là {total}, giảm {pct}% so với cùng kỳ năm trước.",
+    "source": "44eebf57"
+  },
+  "insight.trend.imported.one": {
+    "text": "Một tháng lấy từ dữ liệu các năm trước đã tải lên.",
+    "source": "08c4efd7"
+  },
+  "insight.trend.imported.other": {
+    "text": "{count} tháng lấy từ dữ liệu các năm trước đã tải lên.",
+    "source": "99b5efbe"
+  },
+  "insight.range.year": {
+    "text": "năm",
+    "source": "ae7f4d1c"
+  },
+  "insight.range.years": {
+    "text": "{n} năm",
+    "source": "f51b8161"
+  },
+  "insight.chart.thisPeriod": {
+    "text": "Kỳ này",
+    "source": "4f1f11ca"
+  },
+  "insight.chart.yearEarlier": {
+    "text": "Năm trước",
+    "source": "26487199"
+  },
+  "insight.chart.imported": {
+    "text": "Dữ liệu nhập",
+    "source": "d89d4365"
+  },
+  "insight.chart.invested": {
+    "text": "Đã đầu tư",
+    "source": "bbf81984"
+  },
+  "insight.chart.returned": {
+    "text": "Đã thu về",
+    "source": "23b63615"
+  },
+  "insight.payback.none": {
+    "text": "Chưa ghi nhận khoản đầu tư",
+    "source": "aaaef431"
+  },
+  "insight.payback.notYet": {
+    "text": "Chưa hoàn vốn",
+    "source": "458dd27c"
+  },
+  "insight.payback.month": {
+    "text": "Hoàn vốn vào tháng thứ {n}",
+    "source": "fedee21b"
+  },
+  "insight.tab.trends": {
+    "text": "Xu hướng",
+    "source": "88cb72d9"
+  },
+  "insight.tab.runRate": {
+    "text": "Tốc độ doanh thu",
+    "source": "e047abbc"
+  },
+  "insight.tab.roi": {
+    "text": "Chương trình và ROI",
+    "source": "7c64def7"
+  },
+  "insight.tab.loyalty": {
+    "text": "Khách hàng và mức độ quay lại",
+    "source": "54e51085"
+  },
+  "insight.kpi.revenue12": {
+    "text": "Doanh thu, 12 tháng qua",
+    "source": "acc65b59"
+  },
+  "insight.vsPrior12": {
+    "text": "{change} so với 12 tháng trước đó",
+    "source": "d03326c6"
+  },
+  "insight.kpi.profit12": {
+    "text": "Lợi nhuận, 12 tháng qua",
+    "source": "ce6d56dd"
+  },
+  "insight.noRevenue": {
+    "text": "Chưa có doanh thu",
+    "source": "de7d26f0"
+  },
+  "insight.margin": {
+    "text": "Biên lợi nhuận {pct}%",
+    "source": "b7497c7f"
+  },
+  "insight.marginUp": {
+    "text": "Biên lợi nhuận {pct}%, tăng {points} điểm",
+    "source": "064d265e"
+  },
+  "insight.marginDown": {
+    "text": "Biên lợi nhuận {pct}%, giảm {points} điểm",
+    "source": "f313d24f"
+  },
+  "insight.kpi.runRate": {
+    "text": "Doanh thu ước tính cả năm",
+    "source": "f3e731d7"
+  },
+  "insight.kpi.runRateShort": {
+    "text": "3 tháng gần nhất × 4",
+    "source": "00f363ca"
+  },
+  "insight.kpi.growth": {
+    "text": "Tăng trưởng mỗi năm",
+    "source": "91ca5066"
+  },
+  "insight.kpi.growthYears": {
+    "text": "Tăng trưởng mỗi năm, {n} năm",
+    "source": "8b4ef0ec"
+  },
+  "insight.needsTwoYears": {
+    "text": "Cần đủ hai năm",
+    "source": "f69d7b07"
+  },
+  "insight.compounded": {
+    "text": "Các năm đủ, tính kép",
+    "source": "f29cd232"
+  },
+  "insight.monthly": {
+    "text": "Doanh thu theo tháng",
+    "source": "9b6fed2a"
+  },
+  "insight.monthlyLast": {
+    "text": "Doanh thu theo tháng, {range} qua",
+    "source": "4862153b"
+  },
+  "insight.range": {
+    "text": "Khoảng thời gian",
+    "source": "a311e772"
+  },
+  "insight.yearsShort": {
+    "text": "{n} năm",
+    "source": "ad2698de"
+  },
+  "insight.importedNote": {
+    "text": "Các tháng trước khi bắt đầu dùng lấy từ dữ liệu các năm trước tải lên ở Quản trị. Chúng chỉ hiện trên biểu đồ và không bao giờ ghi vào sổ sách.",
+    "source": "4b8637f0"
+  },
+  "insight.yoy": {
+    "text": "So sánh theo năm",
+    "source": "9e9719ef"
+  },
+  "insight.noFullMonths": {
+    "text": "Chưa có tháng nào đủ dữ liệu.",
+    "source": "3696df0e"
+  },
+  "insight.measure": {
+    "text": "Chỉ số",
+    "source": "97619c7f"
+  },
+  "insight.monthsShort": {
+    "text": "({n} tháng)",
+    "source": "c52d6ffa"
+  },
+  "insight.row.revenue": {
+    "text": "Doanh thu",
+    "source": "0004fb3b"
+  },
+  "insight.row.profit": {
+    "text": "Lợi nhuận",
+    "source": "a3017967"
+  },
+  "insight.row.margin": {
+    "text": "Biên lợi nhuận",
+    "source": "6294217b"
+  },
+  "insight.row.labor": {
+    "text": "Chi phí nhân công trên doanh thu",
+    "source": "58c82609"
+  },
+  "insight.row.customers": {
+    "text": "Khách hàng đang hoạt động",
+    "source": "5a10d526"
+  },
+  "insight.row.staff": {
+    "text": "Nhân viên",
+    "source": "0d19a971"
+  },
+  "insight.growth": {
+    "text": "Tăng trưởng doanh thu",
+    "source": "10df8e82"
+  },
+  "insight.growthBy": {
+    "text": "Tăng trưởng doanh thu theo",
+    "source": "41ae790f"
+  },
+  "insight.splitBy": {
+    "text": "Chia theo",
+    "source": "d123ac88"
+  },
+  "insight.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "insight.businessLine": {
+    "text": "Mảng kinh doanh",
+    "source": "2c076f0b"
+  },
+  "insight.fastestUp": {
+    "text": "{name} tăng nhanh nhất, tăng {pct}%.",
+    "source": "0e4aa816"
+  },
+  "insight.fastestDown": {
+    "text": "{name} tăng nhanh nhất, giảm {pct}%.",
+    "source": "441f2247"
+  },
+  "insight.nothingToCompare": {
+    "text": "Chưa có gì để so sánh.",
+    "source": "dce5b4b4"
+  },
+  "insight.growthNote": {
+    "text": "Tăng trưởng so với cùng 12 tháng năm trước. Mới nghĩa là năm trước chưa có doanh thu.",
+    "source": "23c827d3"
+  },
+  "insight.runRateNote": {
+    "text": "Doanh thu 3 tháng đủ gần nhất × 4",
+    "source": "c22f8391"
+  },
+  "insight.kpi.profitRunRate": {
+    "text": "Lợi nhuận ước tính cả năm",
+    "source": "62e8409c"
+  },
+  "insight.profitRunRateNote": {
+    "text": "Lợi nhuận 3 tháng đủ gần nhất × 4",
+    "source": "4ec1d1f5"
+  },
+  "insight.kpi.revenueTrailing": {
+    "text": "Doanh thu, 12 tháng gần nhất",
+    "source": "3798c57d"
+  },
+  "insight.kpi.profitTrailing": {
+    "text": "Lợi nhuận, 12 tháng gần nhất",
+    "source": "f5587a21"
+  },
+  "insight.vs12Before": {
+    "text": "{change} so với 12 tháng trước đó",
+    "source": "8f505579"
+  },
+  "insight.kpi.cash": {
+    "text": "Tiền mặt",
+    "source": "16517cf2"
+  },
+  "insight.cashNote": {
+    "text": "Ngân hàng, két tiền và tiền đang chuyển vào cuối {period}",
+    "source": "ed1369d9"
+  },
+  "insight.kpi.loans": {
+    "text": "Khoản vay còn nợ",
+    "source": "21f77637"
+  },
+  "insight.loansNote": {
+    "text": "Các khoản vay đang mở trong Quản trị, Thiết lập doanh nghiệp",
+    "source": "c08ac1a5"
+  },
+  "insight.whatIfLater": {
+    "text": "Các kịch bản giả định (tuyển người, giá bán, địa điểm hoặc mảng kinh doanh mới, khoản vay) sẽ có ở Bản phát hành 2.",
+    "source": "d8a1ba81"
+  },
+  "insight.roi.none": {
+    "text": "Chưa có địa điểm hoặc mảng kinh doanh nào có hoạt động.",
+    "source": "7ed1ce93"
+  },
+  "insight.roi.title": {
+    "text": "Lợi nhuận trên vốn đầu tư",
+    "source": "73626b43"
+  },
+  "insight.roi.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "insight.roi.type": {
+    "text": "Loại",
+    "source": "d155d06d"
+  },
+  "insight.roi.invested": {
+    "text": "Đã đầu tư",
+    "source": "bc96d939"
+  },
+  "insight.roi.returned": {
+    "text": "Đã thu về",
+    "source": "56d8509e"
+  },
+  "insight.roi.payback": {
+    "text": "Hoàn vốn",
+    "source": "f30f5e86"
+  },
+  "insight.roi.since": {
+    "text": "Từ {period}",
+    "source": "11373c30"
+  },
+  "insight.roi.note": {
+    "text": "Đã đầu tư là thiết bị, nội thất và cải tạo mặt bằng mua cho địa điểm hoặc mảng kinh doanh. Đã thu về là lợi nhuận từ khi bắt đầu, gồm cả các tháng nhập từ dữ liệu cũ cho địa điểm.",
+    "source": "4514a65b"
+  },
+  "insight.roi.summary": {
+    "text": "Đã đầu tư {invested}, đã thu về {returned}. {payback}.",
+    "source": "4cdc751b"
+  },
+  "insight.roi.profitSince": {
+    "text": "Lợi nhuận {profit} từ {period}, chưa ghi nhận khoản đầu tư.",
+    "source": "946b30ee"
+  },
+  "insight.roi.profitStart": {
+    "text": "Lợi nhuận {profit} từ khi bắt đầu, chưa ghi nhận khoản đầu tư.",
+    "source": "96fe62f9"
+  },
+  "insight.roi.chart": {
+    "text": "Lũy kế đầu tư và thu về của {name}",
+    "source": "97ae9586"
+  },
+  "insight.none": {
+    "text": "Không có phân tích nào trong phạm vi quyền của bạn.",
+    "source": "aa8b36d1"
+  },
+  "insight.title": {
+    "text": "Phân tích",
+    "source": "602ef1e8"
+  },
+  "loyalty.repeat.needs": {
+    "text": "Cần dữ liệu lượt ghé từ 3 đến 6 tháng trước",
+    "source": "852238a0"
+  },
+  "loyalty.repeat.cameBack": {
+    "text": "{n} trên {of} người quay lại trong 90 ngày",
+    "source": "20ab5a85"
+  },
+  "loyalty.repeat.up": {
+    "text": "Tăng {points} điểm so với năm trước",
+    "source": "b8fee7be"
+  },
+  "loyalty.repeat.down": {
+    "text": "Giảm {points} điểm so với năm trước",
+    "source": "2a75f397"
+  },
+  "loyalty.mix.none": {
+    "text": "Không có lượt khách nào trong 12 tháng qua.",
+    "source": "5f0e3e02"
+  },
+  "loyalty.mix": {
+    "text": "Trong 12 tháng qua có {n} khách mới và {r} lượt khách quay lại theo tháng.",
+    "source": "5043b330"
+  },
+  "loyalty.returning": {
+    "text": "Quay lại",
+    "source": "cd4c9759"
+  },
+  "loyalty.new": {
+    "text": "Mới",
+    "source": "8b242db1"
+  },
+  "loyalty.live": {
+    "text": "Vừa tính xong.",
+    "source": "83ba4231"
+  },
+  "loyalty.asOf": {
+    "text": "Tính đến {date}. Cập nhật mỗi ngày một lần.",
+    "source": "19899235"
+  },
+  "loyalty.repeatRate": {
+    "text": "Tỷ lệ quay lại",
+    "source": "6a020f1c"
+  },
+  "loyalty.visitsPer": {
+    "text": "Số lượt ghé mỗi khách",
+    "source": "d70286f2"
+  },
+  "loyalty.customers12": {
+    "text": "{n} khách, 12 tháng qua",
+    "source": "b03d4ee8"
+  },
+  "loyalty.averageSale": {
+    "text": "Giá trị đơn trung bình",
+    "source": "e8277ac3"
+  },
+  "loyalty.sales12": {
+    "text": "{n} đơn, 12 tháng qua",
+    "source": "6706b8b1"
+  },
+  "loyalty.lifetime": {
+    "text": "Giá trị trọn đời",
+    "source": "b4286813"
+  },
+  "loyalty.lifetimeNote": {
+    "text": "Chi tiêu trung bình mỗi khách từ lần ghé đầu tiên",
+    "source": "6f280362"
+  },
+  "loyalty.mixTitle": {
+    "text": "Khách mới và khách quay lại",
+    "source": "bb65d50b"
+  },
+  "loyalty.atRisk": {
+    "text": "Khách có nguy cơ rời bỏ",
+    "source": "d47f2bb1"
+  },
+  "loyalty.atRiskCount": {
+    "text": "Khách có nguy cơ rời bỏ ({n})",
+    "source": "fe783afa"
+  },
+  "loyalty.exporting": {
+    "text": "Đang xuất…",
+    "source": "43967499"
+  },
+  "loyalty.export": {
+    "text": "Xuất danh sách",
+    "source": "ae650955"
+  },
+  "loyalty.atRiskNote": {
+    "text": "Khách quen đã quá hơn hai lần khoảng cách ghé thường lệ, trong vòng một năm qua. Tệp xuất có thông tin liên hệ và được ghi nhật ký.",
+    "source": "54b15d22"
+  },
+  "loyalty.noneAtRisk": {
+    "text": "Không có ai có nguy cơ rời bỏ.",
+    "source": "5588538c"
+  },
+  "loyalty.customer": {
+    "text": "Khách hàng",
+    "source": "09f3c039"
+  },
+  "loyalty.lastVisit": {
+    "text": "Lần ghé gần nhất",
+    "source": "474d90f6"
+  },
+  "loyalty.usually": {
+    "text": "Thường ghé mỗi",
+    "source": "682eaba5"
+  },
+  "loyalty.daysSince": {
+    "text": "Số ngày từ lần ghé",
+    "source": "df0b75f8"
+  },
+  "loyalty.visits": {
+    "text": "Lượt ghé",
+    "source": "6bd8e85d"
+  },
+  "loyalty.lifetimeSpend": {
+    "text": "Tổng chi tiêu",
+    "source": "58ed29f6"
+  },
+  "loyalty.days": {
+    "text": "{n} ngày",
+    "source": "64b9f5b6"
+  },
+  "loyalty.top": {
+    "text": "Đang hiện {n} khách chi tiêu nhiều nhất. Tệp xuất có đầy đủ.",
+    "source": "ca35999c"
+  },
+  "books.tab.accounts": {
+    "text": "Tài khoản",
+    "source": "3167e71d"
+  },
+  "books.tab.newEntry": {
+    "text": "Bút toán mới",
+    "source": "3c1c4f1d"
+  },
+  "books.tab.journals": {
+    "text": "Sổ nhật ký",
+    "source": "2e899571"
+  },
+  "books.tab.trialBalance": {
+    "text": "Bảng cân đối thử",
+    "source": "1ad4bb8f"
+  },
+  "books.tab.ledger": {
+    "text": "Sổ cái",
+    "source": "cce45f90"
+  },
+  "books.tab.periods": {
+    "text": "Kỳ kế toán",
+    "source": "157c54f5"
+  },
+  "books.tab.opening": {
+    "text": "Số dư đầu kỳ",
+    "source": "0e3dfb18"
+  },
+  "books.tab.share": {
+    "text": "Chia sẻ tệp",
+    "source": "f9618637"
+  },
+  "books.noCompany": {
+    "text": "Chưa có công ty nào. Thêm công ty ở Quản trị, Thiết lập doanh nghiệp.",
+    "source": "1b28dfc1"
+  },
+  "books.title": {
+    "text": "Sổ sách",
+    "source": "d9d036b1"
+  },
+  "books.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "books.sections": {
+    "text": "Các mục sổ sách",
+    "source": "63b2db1f"
+  },
+  "books.account": {
+    "text": "Tài khoản",
+    "source": "59f8a2fc"
+  },
+  "books.allAccounts": {
+    "text": "Tất cả tài khoản",
+    "source": "6d624270"
+  },
+  "books.wholeCompany": {
+    "text": "Toàn công ty",
+    "source": "0af39903"
+  },
+  "books.entriesByAccountant": {
+    "text": "Bút toán do kế toán của công ty lập.",
+    "source": "52b592b4"
+  },
+  "books.openingByAccountant": {
+    "text": "Số dư đầu kỳ do kế toán của công ty nhập.",
+    "source": "0a3cd9d6"
+  },
+  "books.shareBy": {
+    "text": "Tệp được chia sẻ bởi kế toán, chủ doanh nghiệp hoặc CPA.",
+    "source": "e6cd994d"
+  },
+  "books.chartOfAccounts": {
+    "text": "Hệ thống tài khoản",
+    "source": "87330d80"
+  },
+  "books.code": {
+    "text": "Mã",
+    "source": "795db914"
+  },
+  "books.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "books.type": {
+    "text": "Loại",
+    "source": "d155d06d"
+  },
+  "books.newName": {
+    "text": "Tên mới",
+    "source": "af4cad88"
+  },
+  "books.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "books.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "books.rename": {
+    "text": "Đổi tên",
+    "source": "c80631f3"
+  },
+  "books.addAccount": {
+    "text": "Thêm tài khoản",
+    "source": "5b8e0593"
+  },
+  "books.noJournalsYet": {
+    "text": "Chưa có bút toán nào.",
+    "source": "b1ab3bba"
+  },
+  "books.journals": {
+    "text": "Sổ nhật ký",
+    "source": "2e899571"
+  },
+  "books.date": {
+    "text": "Ngày",
+    "source": "3b527379"
+  },
+  "books.memo": {
+    "text": "Diễn giải",
+    "source": "06c84f63"
+  },
+  "books.total": {
+    "text": "Tổng",
+    "source": "ad066d9d"
+  },
+  "books.status": {
+    "text": "Trạng thái",
+    "source": "005ef20f"
+  },
+  "books.submit": {
+    "text": "Gửi duyệt",
+    "source": "4078e545"
+  },
+  "books.note": {
+    "text": "Ghi chú",
+    "source": "1440c15d"
+  },
+  "books.whyItGoesBack": {
+    "text": "Lý do trả lại",
+    "source": "f6a68327"
+  },
+  "books.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "books.reversalDate": {
+    "text": "Ngày đảo bút toán",
+    "source": "a58ba191"
+  },
+  "books.reverse": {
+    "text": "Đảo bút toán",
+    "source": "51fadaa5"
+  },
+  "books.olderJournals": {
+    "text": "Bút toán cũ hơn",
+    "source": "86c9f8d3"
+  },
+  "books.nothingPostedInThese": {
+    "text": "Không có bút toán nào trong các tháng này.",
+    "source": "c696d854"
+  },
+  "books.trialBalance": {
+    "text": "Bảng cân đối thử",
+    "source": "1ad4bb8f"
+  },
+  "books.debit": {
+    "text": "Nợ",
+    "source": "3d430c0d"
+  },
+  "books.credit": {
+    "text": "Có",
+    "source": "5e27c4a4"
+  },
+  "books.noPostedLinesFor": {
+    "text": "Không có dòng nào đã ghi sổ cho lựa chọn này.",
+    "source": "2b10d84c"
+  },
+  "books.generalLedger": {
+    "text": "Sổ cái",
+    "source": "cce45f90"
+  },
+  "books.journal": {
+    "text": "Bút toán",
+    "source": "2edb7f18"
+  },
+  "books.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "books.olderLines": {
+    "text": "Các dòng cũ hơn",
+    "source": "9605c6fe"
+  },
+  "books.months": {
+    "text": "Các tháng",
+    "source": "07edd1e2"
+  },
+  "books.closeChecklist": {
+    "text": "Danh sách kiểm tra khóa sổ",
+    "source": "3ad79093"
+  },
+  "books.notNeededBecause": {
+    "text": "Không cần vì…",
+    "source": "f1221dbf"
+  },
+  "books.notNeeded": {
+    "text": "Không cần",
+    "source": "0bf35ccf"
+  },
+  "books.undoSoftClose": {
+    "text": "Hủy khóa sổ tạm",
+    "source": "8b10b21d"
+  },
+  "books.reopen": {
+    "text": "Mở lại",
+    "source": "b41fb578"
+  },
+  "books.reasonToReopen": {
+    "text": "Lý do mở lại",
+    "source": "bfc65ad3"
+  },
+  "books.whyItNeedsReopening": {
+    "text": "Vì sao cần mở lại",
+    "source": "8b9a613c"
+  },
+  "books.reopenRequests": {
+    "text": "Yêu cầu mở lại",
+    "source": "2471c37e"
+  },
+  "books.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "books.decline": {
+    "text": "Từ chối",
+    "source": "58eaef39"
+  },
+  "books.openingBalances": {
+    "text": "Số dư đầu kỳ",
+    "source": "0e3dfb18"
+  },
+  "books.downloadTheTemplate": {
+    "text": "Tải mẫu",
+    "source": "7de6811c"
+  },
+  "books.balancesAsOf": {
+    "text": "Số dư tính đến",
+    "source": "5c0adad9"
+  },
+  "books.asOf": {
+    "text": "Tính đến",
+    "source": "fd96646a"
+  },
+  "books.trialBalanceFile": {
+    "text": "Tệp bảng cân đối thử",
+    "source": "9c690f1b"
+  },
+  "books.submitOpeningBalances": {
+    "text": "Gửi duyệt số dư đầu kỳ",
+    "source": "5440a3aa"
+  },
+  "books.submittedForApproval": {
+    "text": "Đã gửi duyệt.",
+    "source": "a5f50cbe"
+  },
+  "books.journalEntry": {
+    "text": "Bút toán",
+    "source": "abc29b2c"
+  },
+  "books.lineMemo": {
+    "text": "Diễn giải dòng",
+    "source": "64c044a3"
+  },
+  "books.account2": {
+    "text": "Tài khoản…",
+    "source": "7c35fd2e"
+  },
+  "books.location2": {
+    "text": "Địa điểm…",
+    "source": "5051b7a0"
+  },
+  "books.addLineAltL": {
+    "text": "Thêm dòng (Alt+L)",
+    "source": "a25eaed9"
+  },
+  "books.balanced": {
+    "text": "Đã cân",
+    "source": "c0cc603d"
+  },
+  "books.saveAndSubmitCtrl": {
+    "text": "Lưu và gửi duyệt (⌘/Ctrl+Enter)",
+    "source": "6a326a55"
+  },
+  "books.saveAsDraft": {
+    "text": "Lưu nháp",
+    "source": "89d4b13b"
+  },
+  "books.type.asset": {
+    "text": "Tài sản",
+    "source": "829f123b"
+  },
+  "books.type.liability": {
+    "text": "Nợ phải trả",
+    "source": "50e2f5e4"
+  },
+  "books.type.equity": {
+    "text": "Vốn chủ sở hữu",
+    "source": "a1958972"
+  },
+  "books.type.revenue": {
+    "text": "Doanh thu",
+    "source": "0004fb3b"
+  },
+  "books.type.expense": {
+    "text": "Chi phí",
+    "source": "5e9a9f87"
+  },
+  "books.status.draft": {
+    "text": "Nháp",
+    "source": "89eb712c"
+  },
+  "books.status.submitted": {
+    "text": "Chờ duyệt",
+    "source": "92a54e06"
+  },
+  "books.status.escalated": {
+    "text": "Chờ cấp duyệt cao hơn",
+    "source": "d1338bd0"
+  },
+  "books.status.posted": {
+    "text": "Đã ghi sổ",
+    "source": "66f999e6"
+  },
+  "books.status.rejected": {
+    "text": "Đã trả lại",
+    "source": "4acec77a"
+  },
+  "books.period.open": {
+    "text": "Đang mở",
+    "source": "538b10e9"
+  },
+  "books.period.softClosed": {
+    "text": "Khóa sổ tạm",
+    "source": "561aa823"
+  },
+  "books.period.closed": {
+    "text": "Đã khóa sổ",
+    "source": "3201cae5"
+  },
+  "books.item.drawers": {
+    "text": "Đã chốt két tiền",
+    "source": "1af8135f"
+  },
+  "books.item.bank": {
+    "text": "Đã đối chiếu ngân hàng",
+    "source": "ddc6bc39"
+  },
+  "books.item.documents": {
+    "text": "Đã duyệt chứng từ",
+    "source": "0c839ee0"
+  },
+  "books.notBank": {
+    "text": "Không phải tài khoản ngân hàng",
+    "source": "f614d76a"
+  },
+  "books.markBank": {
+    "text": "Đánh dấu là tài khoản ngân hàng",
+    "source": "ae333bc5"
+  },
+  "books.restore": {
+    "text": "Khôi phục",
+    "source": "0ff87f71"
+  },
+  "books.archive": {
+    "text": "Lưu trữ",
+    "source": "73690b65"
+  },
+  "books.hideArchived": {
+    "text": "Ẩn mục đã lưu trữ",
+    "source": "1ee69809"
+  },
+  "books.showArchived": {
+    "text": "Hiện mục đã lưu trữ ({n})",
+    "source": "7c18cd2d"
+  },
+  "books.bankOrCard": {
+    "text": "Tài khoản ngân hàng hoặc thẻ",
+    "source": "6f13bc69"
+  },
+  "books.archivedSuffix": {
+    "text": "(đã lưu trữ)",
+    "source": "54dfac60"
+  },
+  "books.bankOrCardShort": {
+    "text": "ngân hàng hoặc thẻ",
+    "source": "8aab1812"
+  },
+  "books.reverses": {
+    "text": "(đảo bút toán #{id})",
+    "source": "36c2b3e1"
+  },
+  "books.closeMonth": {
+    "text": "Khóa sổ {period}",
+    "source": "d90e5006"
+  },
+  "books.closedAt": {
+    "text": "Đã khóa sổ {when}",
+    "source": "de221ba3"
+  },
+  "books.waitingJournals": {
+    "text": "{n} bút toán trong tháng đang chờ duyệt. Chúng chặn việc khóa sổ tạm.",
+    "source": "cec3dd94"
+  },
+  "books.notNeededNote": {
+    "text": "Không cần: {note}",
+    "source": "08c1a479"
+  },
+  "books.done": {
+    "text": "Xong",
+    "source": "8dd31791"
+  },
+  "books.labelNote": {
+    "text": "Ghi chú {label}",
+    "source": "884fae3d"
+  },
+  "books.softCloseMonth": {
+    "text": "Khóa sổ tạm {period}",
+    "source": "d33fd2f8"
+  },
+  "books.itemsLeft": {
+    "text": "Còn {n} mục",
+    "source": "610474bb"
+  },
+  "books.reopen24": {
+    "text": "Mở lại (có hiệu lực sau 24 giờ)",
+    "source": "0af2d170"
+  },
+  "books.askReopen": {
+    "text": "Đề nghị chủ doanh nghiệp mở lại",
+    "source": "c91632a4"
+  },
+  "books.reopen.waiting": {
+    "text": "đang chờ chủ doanh nghiệp",
+    "source": "425bec53"
+  },
+  "books.reopen.approved": {
+    "text": "đã duyệt, mở lại lúc {when}",
+    "source": "b05210a4"
+  },
+  "books.reopen.done": {
+    "text": "đã mở lại",
+    "source": "ab7addd9"
+  },
+  "books.reopen.declined": {
+    "text": "đã từ chối",
+    "source": "07a87c47"
+  },
+  "books.reopen.cancelled": {
+    "text": "đã hủy",
+    "source": "845df81c"
+  },
+  "books.openingHelp": {
+    "text": "Số dư của bạn vào ngày trước khi bắt đầu ghi sổ ở đây, lấy từ CPA hoặc phần mềm kế toán cũ. Điền vào mẫu (mỗi dòng một tài khoản và địa điểm), lưu dưới dạng CSV rồi tải lên. Số liệu phải cân. Nó được gửi duyệt như mọi bút toán.",
+    "source": "431c4a86"
+  },
+  "books.line.account": {
+    "text": "Tài khoản dòng {n}",
+    "source": "935623f8"
+  },
+  "books.line.location": {
+    "text": "Địa điểm dòng {n}",
+    "source": "6bda83f2"
+  },
+  "books.line.debit": {
+    "text": "Nợ dòng {n}",
+    "source": "1ef70861"
+  },
+  "books.line.credit": {
+    "text": "Có dòng {n}",
+    "source": "64283820"
+  },
+  "books.line.memo": {
+    "text": "Diễn giải dòng {n}",
+    "source": "128e87a7"
+  },
+  "books.line.remove": {
+    "text": "Xóa dòng {n}",
+    "source": "9d493231"
+  },
+  "books.outOfBalance": {
+    "text": "Lệch {amount}",
+    "source": "2e2d5683"
+  },
+  "books.err.lineNumbers": {
+    "text": "Dòng {n}: số tiền phải là số, ví dụ 125.50",
+    "source": "8d72333a"
+  },
+  "books.err.lineOne": {
+    "text": "Dòng {n}: nhập số Nợ hoặc số Có",
+    "source": "e61adefb"
+  },
+  "books.err.lineAccount": {
+    "text": "Dòng {n}: chọn tài khoản",
+    "source": "f52fb030"
+  },
+  "books.err.lineLocation": {
+    "text": "Dòng {n}: chọn địa điểm",
+    "source": "2e156f26"
+  },
+  "books.err.empty": {
+    "text": "Tệp trống",
+    "source": "5fbec7d3"
+  },
+  "books.err.header": {
+    "text": "Dòng đầu tiên phải ghi tên các cột: account, location, debit, credit",
+    "source": "8ca323e7"
+  },
+  "books.err.rowNumbers": {
+    "text": "Dòng {n}: số tiền phải là số, ví dụ 125.50",
+    "source": "b7fda39e"
+  },
+  "books.err.rowBoth": {
+    "text": "Dòng {n}: chỉ Nợ hoặc Có, không cả hai",
+    "source": "18ab95c1"
+  },
+  "books.err.rowAccount": {
+    "text": "Dòng {n}: không có tài khoản đang dùng nào mã \"{code}\"",
+    "source": "a245c88b"
+  },
+  "books.err.rowLocation": {
+    "text": "Dòng {n}: không có văn phòng hay địa điểm nào tên \"{name}\"",
+    "source": "7c991992"
+  },
+  "books.err.differ": {
+    "text": "Tổng Nợ và Có lệch {amount}",
+    "source": "2cafd198"
+  },
+  "books.err.twoAmounts": {
+    "text": "Tệp cần ít nhất hai số tiền",
+    "source": "8272f4aa"
+  },
+  "books.withPartner": {
+    "text": "(giữa các công ty, với #{id})",
+    "source": "eb23a46f"
+  },
+  "books.betweenByAccountant": {
+    "text": "Bút toán giữa các công ty do kế toán lập.",
+    "source": "f5fb9319"
+  },
+  "books.betweenNeedsTwo": {
+    "text": "Bút toán giữa các công ty cần ít nhất hai công ty.",
+    "source": "c089367d"
+  },
+  "books.tab.between": {
+    "text": "Giữa các công ty",
+    "source": "e6161f10"
+  },
+  "bank.noCompanyYetAdd": {
+    "text": "Chưa có công ty. Thêm công ty ở Quản trị, Thiết lập doanh nghiệp.",
+    "source": "0a5d196f"
+  },
+  "bank.bank": {
+    "text": "Ngân hàng",
+    "source": "a274c5b7"
+  },
+  "bank.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "bank.addABankAccount": {
+    "text": "Hãy thêm tài khoản ngân hàng trước.",
+    "source": "ead34e5c"
+  },
+  "bank.bankInbox": {
+    "text": "Hộp dữ liệu ngân hàng",
+    "source": "9377c96b"
+  },
+  "bank.everyLineFromFiles": {
+    "text": "Mỗi dòng từ tệp và dữ liệu ngân hàng chỉ vào đây một lần, đã bỏ trùng. Chọn một dòng để khớp, ghi sổ hoặc loại bỏ.",
+    "source": "427a3732"
+  },
+  "bank.account": {
+    "text": "Tài khoản",
+    "source": "59f8a2fc"
+  },
+  "bank.allAccounts": {
+    "text": "Tất cả tài khoản",
+    "source": "6d624270"
+  },
+  "bank.noLinesYetImport": {
+    "text": "Chưa có dòng nào. Nhập tệp từ ngân hàng hoặc liên kết dữ liệu ngân hàng.",
+    "source": "5ee598ea"
+  },
+  "bank.bankAccounts": {
+    "text": "Tài khoản ngân hàng",
+    "source": "b480844d"
+  },
+  "bank.eachBankOrCard": {
+    "text": "Mỗi tài khoản ngân hàng hoặc thẻ thuộc về một địa điểm hoặc văn phòng. Chỉ lưu 4 số cuối của số tài khoản.",
+    "source": "d3a0019c"
+  },
+  "bank.archived": {
+    "text": "Đã lưu trữ",
+    "source": "af5c5293"
+  },
+  "bank.cancelChange": {
+    "text": "Hủy thay đổi",
+    "source": "227b5701"
+  },
+  "bank.noBankAccountsYet": {
+    "text": "Chưa có tài khoản ngân hàng nào.",
+    "source": "5f1d1e28"
+  },
+  "bank.newBankAccount": {
+    "text": "Tài khoản ngân hàng mới",
+    "source": "ec81d3ae"
+  },
+  "bank.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "bank.operatingChecking": {
+    "text": "Tài khoản thanh toán chính",
+    "source": "586c5888"
+  },
+  "bank.last4Digits": {
+    "text": "4 số cuối",
+    "source": "a8877129"
+  },
+  "bank.type": {
+    "text": "Loại",
+    "source": "d155d06d"
+  },
+  "bank.booksAccount": {
+    "text": "Tài khoản trong sổ sách",
+    "source": "9e3734c6"
+  },
+  "bank.locationOrOffice": {
+    "text": "Địa điểm hoặc văn phòng",
+    "source": "676bede9"
+  },
+  "bank.belongsThereFrom": {
+    "text": "Thuộc về đó từ ngày",
+    "source": "119b022b"
+  },
+  "bank.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "bank.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "bank.none": {
+    "text": "Không có",
+    "source": "304ff7fb"
+  },
+  "bank.importABankFile": {
+    "text": "Nhập tệp ngân hàng",
+    "source": "1e8a4b53"
+  },
+  "bank.intoAccount": {
+    "text": "Vào tài khoản",
+    "source": "72d5e5a8"
+  },
+  "bank.bankFileCsvOfx": {
+    "text": "Tệp ngân hàng (CSV, OFX hoặc Excel)",
+    "source": "2d3e68ed"
+  },
+  "bank.bankFile": {
+    "text": "Tệp ngân hàng",
+    "source": "41f81b73"
+  },
+  "bank.dateFormat": {
+    "text": "Định dạng ngày",
+    "source": "5ab57a44"
+  },
+  "bank.thisBankShowsMoney": {
+    "text": "Ngân hàng này ghi tiền ra là số dương",
+    "source": "85302416"
+  },
+  "bank.skippedLines": {
+    "text": "Các dòng bị bỏ qua",
+    "source": "3104fd4c"
+  },
+  "bank.preview": {
+    "text": "Xem trước",
+    "source": "fdda4cf7"
+  },
+  "bank.bankFeeds": {
+    "text": "Dữ liệu ngân hàng",
+    "source": "73e05492"
+  },
+  "bank.messagesFromTheBank": {
+    "text": "Thông báo từ dữ liệu ngân hàng",
+    "source": "447ad05b"
+  },
+  "bank.stopFeed": {
+    "text": "Dừng dữ liệu",
+    "source": "44b904eb"
+  },
+  "bank.pickAnAccount": {
+    "text": "Chọn tài khoản…",
+    "source": "f5081a56"
+  },
+  "bank.bankLine": {
+    "text": "Dòng ngân hàng",
+    "source": "e7f712d7"
+  },
+  "bank.close": {
+    "text": "Đóng",
+    "source": "cd86acc3"
+  },
+  "bank.matchedTo": {
+    "text": "Đã khớp với",
+    "source": "e1cce2f4"
+  },
+  "bank.byRule": {
+    "text": "Theo quy tắc",
+    "source": "b6ed1342"
+  },
+  "bank.undo": {
+    "text": "Hoàn tác",
+    "source": "71fd4acf"
+  },
+  "bank.suggested": {
+    "text": "Gợi ý",
+    "source": "3d18fdec"
+  },
+  "bank.nothingWithThisExact": {
+    "text": "Không có mục nào đúng số tiền này.",
+    "source": "8f056c6f"
+  },
+  "bank.match": {
+    "text": "Khớp",
+    "source": "52951b36"
+  },
+  "bank.matchTheSplit": {
+    "text": "Khớp phần chia",
+    "source": "b5ac4669"
+  },
+  "bank.fileTo": {
+    "text": "Ghi vào",
+    "source": "202e84c8"
+  },
+  "bank.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "bank.theAccountSLocation": {
+    "text": "Địa điểm của tài khoản",
+    "source": "2d53bb18"
+  },
+  "bank.memo": {
+    "text": "Diễn giải",
+    "source": "06c84f63"
+  },
+  "bank.memoOptional": {
+    "text": "Diễn giải (không bắt buộc)",
+    "source": "11f27a8e"
+  },
+  "bank.fileIt": {
+    "text": "Ghi sổ",
+    "source": "0536a90c"
+  },
+  "bank.excludeFromTheBooks": {
+    "text": "Loại khỏi sổ sách",
+    "source": "4efa2ade"
+  },
+  "bank.bankRules": {
+    "text": "Quy tắc ngân hàng",
+    "source": "9619ed50"
+  },
+  "bank.filesImportedLinesOnce": {
+    "text": "Tự ghi sổ các dòng đã nhập khi có người khác duyệt",
+    "source": "eec4e87e"
+  },
+  "bank.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "bank.noRulesYet": {
+    "text": "Chưa có quy tắc nào.",
+    "source": "368d6363"
+  },
+  "bank.newRule": {
+    "text": "Quy tắc mới",
+    "source": "35d2a9bd"
+  },
+  "bank.descriptionContains": {
+    "text": "Mô tả có chứa",
+    "source": "9bbcd852"
+  },
+  "bank.descriptionContainsEG": {
+    "text": "Mô tả có chứa, ví dụ COMCAST",
+    "source": "884940b6"
+  },
+  "bank.direction": {
+    "text": "Chiều tiền",
+    "source": "61fefc0a"
+  },
+  "bank.ruleAccount": {
+    "text": "Tài khoản của quy tắc",
+    "source": "20503158"
+  },
+  "bank.fileTo2": {
+    "text": "Ghi vào…",
+    "source": "976da2aa"
+  },
+  "bank.ruleLocation": {
+    "text": "Địa điểm của quy tắc",
+    "source": "66483bd2"
+  },
+  "bank.theBankAccountS": {
+    "text": "Địa điểm của tài khoản ngân hàng",
+    "source": "44cc5402"
+  },
+  "bank.ruleBankAccount": {
+    "text": "Tài khoản ngân hàng của quy tắc",
+    "source": "efc904c8"
+  },
+  "bank.everyBankAccount": {
+    "text": "Mọi tài khoản ngân hàng",
+    "source": "9894cd69"
+  },
+  "bank.addRule": {
+    "text": "Thêm quy tắc",
+    "source": "f5339922"
+  },
+  "bank.reconcile": {
+    "text": "Đối chiếu",
+    "source": "6b54cfd7"
+  },
+  "bank.bankAccount": {
+    "text": "Tài khoản ngân hàng",
+    "source": "fce08eec"
+  },
+  "bank.month": {
+    "text": "Tháng",
+    "source": "a8761ba5"
+  },
+  "bank.booksAtMonthEnd": {
+    "text": "Sổ sách cuối tháng",
+    "source": "e5f13cb1"
+  },
+  "bank.linesToReview": {
+    "text": "Dòng cần xem",
+    "source": "c14d28bf"
+  },
+  "bank.statement": {
+    "text": "Sao kê",
+    "source": "4ed43cb6"
+  },
+  "bank.status": {
+    "text": "Trạng thái",
+    "source": "005ef20f"
+  },
+  "bank.statementEndingBalance": {
+    "text": "Số dư cuối sao kê",
+    "source": "1bdf5739"
+  },
+  "bank.statementFile": {
+    "text": "Tệp sao kê",
+    "source": "905a3ee4"
+  },
+  "bank.banksConnectedThroughPlaid": {
+    "text": "Ngân hàng kết nối qua Plaid",
+    "source": "0f593870"
+  },
+  "bank.signInToEach": {
+    "text": "Đăng nhập từng ngân hàng trong cửa sổ của Plaid. Business OS chỉ giữ quyền chỉ đọc của Plaid, không bao giờ giữ mật khẩu ngân hàng của bạn. Ngân hàng thật mới kết nối bắt đầu đọc sau 24 giờ và chủ doanh nghiệp được báo qua email.",
+    "source": "acdb8480"
+  },
+  "bank.remove": {
+    "text": "Gỡ bỏ",
+    "source": "21a5901d"
+  },
+  "bank.noBanksYet": {
+    "text": "Chưa có ngân hàng nào.",
+    "source": "22837c83"
+  },
+  "bank.bankFeedAccounts": {
+    "text": "Tài khoản dữ liệu ngân hàng",
+    "source": "76495eeb"
+  },
+  "bank.giveEachAccountTo": {
+    "text": "Gán mỗi tài khoản cho công ty sở hữu nó. Chỉ kế toán của công ty đó thấy tài khoản trên màn hình Ngân hàng. Muốn chuyển tài khoản đã liên kết, hãy hủy liên kết trên màn hình Ngân hàng trước.",
+    "source": "1fda975f"
+  },
+  "bank.noCompanyYet": {
+    "text": "Chưa có công ty",
+    "source": "f2cae4a3"
+  },
+  "bank.noFeedAccountsYet": {
+    "text": "Chưa có tài khoản dữ liệu nào. Chúng xuất hiện sau thời gian chờ 24 giờ của SimpleFIN hoặc khi kết nối ngân hàng qua Plaid.",
+    "source": "09d14ad1"
+  },
+  "bank.loadingFeedAccounts": {
+    "text": "Đang tải tài khoản dữ liệu…",
+    "source": "b5094ad7"
+  },
+  "bank.kind.checking": {
+    "text": "Tài khoản thanh toán",
+    "source": "d47a32d1"
+  },
+  "bank.kind.savings": {
+    "text": "Tiết kiệm",
+    "source": "3edeeb10"
+  },
+  "bank.kind.card": {
+    "text": "Thẻ tín dụng",
+    "source": "b0460b42"
+  },
+  "bank.line.new": {
+    "text": "Cần xem",
+    "source": "efec5b50"
+  },
+  "bank.line.matched": {
+    "text": "Đã khớp",
+    "source": "9ad3fbb7"
+  },
+  "bank.line.filed": {
+    "text": "Đã ghi sổ",
+    "source": "de1d0d05"
+  },
+  "bank.line.excluded": {
+    "text": "Đã loại",
+    "source": "6a631cd7"
+  },
+  "bank.tab.inbox": {
+    "text": "Hộp dữ liệu",
+    "source": "880e46db"
+  },
+  "bank.tab.inboxCount": {
+    "text": "Hộp dữ liệu ({n})",
+    "source": "a7a7a104"
+  },
+  "bank.tab.import": {
+    "text": "Nhập tệp",
+    "source": "8f9d2ec3"
+  },
+  "bank.tab.rules": {
+    "text": "Quy tắc",
+    "source": "428b2d80"
+  },
+  "bank.tab.accounts": {
+    "text": "Tài khoản",
+    "source": "3167e71d"
+  },
+  "bank.col.date": {
+    "text": "Ngày",
+    "source": "3b527379"
+  },
+  "bank.col.description": {
+    "text": "Mô tả",
+    "source": "66de7a09"
+  },
+  "bank.col.amount": {
+    "text": "Số tiền",
+    "source": "244c9369"
+  },
+  "bank.col.amountOne": {
+    "text": "Số tiền (một cột)",
+    "source": "963690ee"
+  },
+  "bank.col.txId": {
+    "text": "Mã giao dịch",
+    "source": "df799c1c"
+  },
+  "bank.archivedPlace": {
+    "text": "Nơi đã lưu trữ",
+    "source": "df17ecf8"
+  },
+  "bank.anotherAccount": {
+    "text": "tài khoản khác",
+    "source": "54a0bd93"
+  },
+  "bank.err.last4": {
+    "text": "Chỉ nhập 4 số cuối.",
+    "source": "0d09f832"
+  },
+  "bank.err.pick": {
+    "text": "Chọn tài khoản sổ sách và địa điểm.",
+    "source": "e811652f"
+  },
+  "bank.err.noLines": {
+    "text": "Tệp không có dòng nào.",
+    "source": "ea47ff50"
+  },
+  "bank.columns": {
+    "text": "Các cột",
+    "source": "ea156fdc"
+  },
+  "bank.columnsSaved": {
+    "text": "Các cột (đã lưu cho ngân hàng này)",
+    "source": "f0084b59"
+  },
+  "bank.moneyOut": {
+    "text": "Tiền ra",
+    "source": "189b6977"
+  },
+  "bank.moneyIn": {
+    "text": "Tiền vào",
+    "source": "2aa515b6"
+  },
+  "bank.eitherWay": {
+    "text": "Cả hai chiều",
+    "source": "49be68cb"
+  },
+  "bank.ready": {
+    "text": "{n} dòng sẵn sàng. Các dòng đã có trong hộp dữ liệu sẽ được bỏ qua khi nhập.",
+    "source": "adae2c2c"
+  },
+  "bank.readySkipped": {
+    "text": "{n} dòng sẵn sàng, {bad} dòng bị bỏ qua. Các dòng đã có trong hộp dữ liệu sẽ được bỏ qua khi nhập.",
+    "source": "250b9b57"
+  },
+  "bank.lineReason": {
+    "text": "Dòng {n}: {reason}",
+    "source": "d5229965"
+  },
+  "bank.importing": {
+    "text": "Đang nhập…",
+    "source": "10a1e4e6"
+  },
+  "bank.importN": {
+    "text": "Nhập {n} dòng",
+    "source": "300e3747"
+  },
+  "bank.importDone": {
+    "text": "Xong: {n} dòng mới, {dup} dòng đã có trong hộp dữ liệu.",
+    "source": "6538152b"
+  },
+  "bank.importSent": {
+    "text": "Đã gửi {n} trên {of} phần…",
+    "source": "66b0a621"
+  },
+  "bank.pendingLedger": {
+    "text": "Ghi vào {account} từ {when} (đã email cho chủ doanh nghiệp)",
+    "source": "3a287e29"
+  },
+  "bank.feedsHelp": {
+    "text": "Tài khoản đã liên kết tự đưa các dòng ngân hàng vào hộp dữ liệu, 3 lần mỗi ngày, bắt đầu từ 30 ngày gần nhất. Chủ doanh nghiệp kết nối SimpleFIN hoặc Plaid ở trang Tích hợp trước; kết nối mới bắt đầu đọc sau thời gian chờ 24 giờ.",
+    "source": "27d22588"
+  },
+  "bank.lastRead": {
+    "text": "Đọc lần cuối {when}.",
+    "source": "18ec4871"
+  },
+  "bank.notReadYet": {
+    "text": "Chưa đọc lần nào.",
+    "source": "c7e020b2"
+  },
+  "bank.asking": {
+    "text": "Đang hỏi dữ liệu ngân hàng…",
+    "source": "c11ab306"
+  },
+  "bank.linkFromFeed": {
+    "text": "Liên kết tài khoản từ dữ liệu ngân hàng",
+    "source": "031b9844"
+  },
+  "bank.feedLine": {
+    "text": "{provider}: {name} · {n} dòng đến nay",
+    "source": "8c7b071e"
+  },
+  "bank.fileOnly": {
+    "text": "Chỉ nhập bằng tệp",
+    "source": "a72c4bd2"
+  },
+  "bank.stopFeedFor": {
+    "text": "Dừng dữ liệu cho {name}",
+    "source": "e84c4992"
+  },
+  "bank.feedAccountFor": {
+    "text": "Tài khoản dữ liệu cho {name}",
+    "source": "d1912a1e"
+  },
+  "bank.openAmount": {
+    "text": "còn {amount}",
+    "source": "9fa9e20f"
+  },
+  "bank.amountFor": {
+    "text": "Số tiền cho {label}",
+    "source": "df9287a2"
+  },
+  "bank.splitOf": {
+    "text": "{total} trên {amount}",
+    "source": "9b5fbefc"
+  },
+  "bank.theAccountsLocation": {
+    "text": "địa điểm của tài khoản ngân hàng",
+    "source": "7e665362"
+  },
+  "bank.anArchivedPlace": {
+    "text": "một nơi đã lưu trữ",
+    "source": "426f41a7"
+  },
+  "bank.anAccount": {
+    "text": "một tài khoản",
+    "source": "ec3e52dd"
+  },
+  "bank.ruleLine": {
+    "text": "\"{contains}\" · {direction} → {account} tại {place} · {n} dòng",
+    "source": "ec81c8ef"
+  },
+  "bank.turnOn": {
+    "text": "Bật",
+    "source": "65a0c5a7"
+  },
+  "bank.turnOff": {
+    "text": "Tắt",
+    "source": "cd03e04b"
+  },
+  "bank.rec.signed": {
+    "text": "Đã ký duyệt bởi {who}",
+    "source": "3f5d8687"
+  },
+  "bank.rec.prepared": {
+    "text": "Do {who} lập, đang chờ ký duyệt",
+    "source": "348a51a2"
+  },
+  "bank.rec.not": {
+    "text": "Chưa đối chiếu",
+    "source": "9be5a2ca"
+  },
+  "bank.rec.signOff": {
+    "text": "Ký duyệt {month}",
+    "source": "1d9a97c1"
+  },
+  "bank.plaid.noLoad": {
+    "text": "Không tải được Plaid Link",
+    "source": "7e9c1331"
+  },
+  "bank.plaid.couldNot": {
+    "text": "Không tải được Plaid Link; hãy kiểm tra kết nối rồi thử lại",
+    "source": "642513ef"
+  },
+  "bank.plaid.stopped": {
+    "text": "Plaid Link đã dừng",
+    "source": "661123ba"
+  },
+  "bank.testData": {
+    "text": "dữ liệu thử",
+    "source": "578fbe87"
+  },
+  "bank.noAccounts": {
+    "text": "Không có tài khoản",
+    "source": "3b499c46"
+  },
+  "bank.plaid.starts": {
+    "text": "Bắt đầu đọc {when} (gỡ bỏ để hủy).",
+    "source": "46319d8b"
+  },
+  "bank.plaid.readsOnce": {
+    "text": "Bắt đầu đọc khi có tài khoản được liên kết trên màn hình Ngân hàng.",
+    "source": "5c456e62"
+  },
+  "bank.working": {
+    "text": "Đang xử lý…",
+    "source": "c08b976a"
+  },
+  "bank.connect": {
+    "text": "Kết nối ngân hàng",
+    "source": "0963670c"
+  },
+  "bank.linked": {
+    "text": "đã liên kết",
+    "source": "7fce9580"
+  },
+  "bank.companyFor": {
+    "text": "Công ty của {label}",
+    "source": "ec3a638b"
+  },
+  "bank.tab.checks": {
+    "text": "Séc",
+    "source": "f522dffc"
+  },
+  "bank.transfer.title": {
+    "text": "Chuyển khoản giữa các tài khoản của bạn",
+    "source": "d88a4987"
+  },
+  "bank.transfer.none": {
+    "text": "Không có dòng nào ở các tài khoản khác của bạn có số tiền ngược lại trong vòng 5 ngày. Nếu tài khoản kia chưa có trong Business OS, hãy ghi đây là chuyển khoản đang chuyển.",
+    "source": "4da9927a"
+  },
+  "bank.transfer.inTransit": {
+    "text": "đã ghi là đang chuyển, khớp sẽ xóa",
+    "source": "8ad901ab"
+  },
+  "bank.transfer.match": {
+    "text": "Khớp là chuyển khoản",
+    "source": "78c24e31"
+  },
+  "bank.transfer.fileInTransit": {
+    "text": "Ghi là chuyển khoản đang chuyển",
+    "source": "ab495c94"
+  },
+  "bank.splitBills": {
+    "text": "Chia cho nhiều hóa đơn phải trả",
+    "source": "ea2edb7a"
+  },
+  "bank.splitInvoices": {
+    "text": "Chia cho nhiều hóa đơn bán hàng hoặc khoản ghi có",
+    "source": "0fef801f"
+  },
+  "bank.suggest.title": {
+    "text": "Quy tắc gợi ý",
+    "source": "4906798b"
+  },
+  "bank.suggest.why": {
+    "text": "Bạn đã ghi những dòng này giống nhau ít nhất 3 lần trong 90 ngày.",
+    "source": "22cfe205"
+  },
+  "bank.suggest.rule": {
+    "text": "Mô tả có \"{contains}\", {direction} → {account} tại {place}",
+    "source": "97482731"
+  },
+  "bank.suggest.seen": {
+    "text": "{n} dòng, gần nhất {date}",
+    "source": "8e53a5c4"
+  },
+  "bank.suggest.create": {
+    "text": "Tạo quy tắc",
+    "source": "c8a66e19"
+  },
+  "bank.suggest.dismiss": {
+    "text": "Đừng gợi ý nữa",
+    "source": "254fcf3b"
+  },
+  "bank.suggest.none": {
+    "text": "Hiện chưa có gợi ý.",
+    "source": "81d9b3a9"
+  },
+  "bank.suggest.note": {
+    "text": "Quy tắc mới chờ duyệt như mọi quy tắc bạn tự viết. Mỗi lần hiện tối đa 10 gợi ý.",
+    "source": "bcabc6f7"
+  },
+  "bank.rulesIntro": {
+    "text": "Quy tắc tự ghi mỗi dòng mới có mô tả chứa chữ của nó, ngay khi dòng về. Dòng được ghi sẽ hiện \"Theo quy tắc\" và có thể hoàn tác.",
+    "source": "db457ca4"
+  },
+  "checks.voidedOn": {
+    "text": "Đã hủy {date}",
+    "source": "1b867b6e"
+  },
+  "checks.voided": {
+    "text": "Đã hủy",
+    "source": "d4160a3e"
+  },
+  "checks.cleared": {
+    "text": "Đã thanh toán",
+    "source": "2c045413"
+  },
+  "checks.stale": {
+    "text": "Quá hạn, hơn 180 ngày",
+    "source": "cde5c6b6"
+  },
+  "checks.outstanding": {
+    "text": "Chưa thanh toán",
+    "source": "7567fb57"
+  },
+  "checks.account": {
+    "text": "Tài khoản",
+    "source": "59f8a2fc"
+  },
+  "checks.register": {
+    "text": "Sổ séc",
+    "source": "281ed440"
+  },
+  "checks.bankAccount": {
+    "text": "Tài khoản ngân hàng",
+    "source": "fce08eec"
+  },
+  "checks.add": {
+    "text": "+ Ghi một séc",
+    "source": "0cfadc28"
+  },
+  "checks.intro": {
+    "text": "Ghi séc sẽ ghi sổ khoản thanh toán ngay. Số séc không được trùng trong một tài khoản. Hủy séc sẽ đảo khoản thanh toán và mở lại hóa đơn phải trả.",
+    "source": "259bae1c"
+  },
+  "checks.outstandingSum": {
+    "text": "{n} séc chưa thanh toán, {amount} ngân hàng chưa trả.",
+    "source": "72c13cb2"
+  },
+  "checks.col.no": {
+    "text": "Số",
+    "source": "523d6bdc"
+  },
+  "checks.col.date": {
+    "text": "Ngày",
+    "source": "3b527379"
+  },
+  "checks.col.payee": {
+    "text": "Người nhận",
+    "source": "f56863d3"
+  },
+  "checks.col.for": {
+    "text": "Cho",
+    "source": "0f7e1b30"
+  },
+  "checks.col.amount": {
+    "text": "Số tiền",
+    "source": "244c9369"
+  },
+  "checks.col.status": {
+    "text": "Trạng thái",
+    "source": "005ef20f"
+  },
+  "checks.billNo": {
+    "text": "Hóa đơn phải trả #{id}",
+    "source": "133607ae"
+  },
+  "checks.voidNo": {
+    "text": "Hủy séc {n}",
+    "source": "d2948d5b"
+  },
+  "checks.void": {
+    "text": "Hủy",
+    "source": "c8e3517f"
+  },
+  "checks.none": {
+    "text": "Chưa có séc nào trong tài khoản này.",
+    "source": "23db4a61"
+  },
+  "checks.err.number": {
+    "text": "Nhập số séc.",
+    "source": "2ff25f13"
+  },
+  "checks.err.amount": {
+    "text": "Nhập số tiền.",
+    "source": "09fd0dac"
+  },
+  "checks.err.bill": {
+    "text": "Chọn hóa đơn phải trả mà séc này thanh toán.",
+    "source": "4c821a17"
+  },
+  "checks.err.account": {
+    "text": "Nhập người nhận, tài khoản và địa điểm.",
+    "source": "cd2eee07"
+  },
+  "checks.formLabel": {
+    "text": "Ghi một séc",
+    "source": "ebed433f"
+  },
+  "checks.number": {
+    "text": "Số séc",
+    "source": "8d146f20"
+  },
+  "checks.pays": {
+    "text": "Thanh toán",
+    "source": "e24c92ae"
+  },
+  "checks.paysBill": {
+    "text": "Một hóa đơn phải trả",
+    "source": "6c897ac1"
+  },
+  "checks.paysOther": {
+    "text": "Khoản khác",
+    "source": "67669d54"
+  },
+  "checks.bill": {
+    "text": "Hóa đơn phải trả",
+    "source": "24a8cf3c"
+  },
+  "checks.pickBill": {
+    "text": "Chọn hóa đơn phải trả",
+    "source": "9c070558"
+  },
+  "checks.billDue": {
+    "text": "{amount} đến hạn {date}",
+    "source": "8e15cab1"
+  },
+  "checks.place": {
+    "text": "Địa điểm hoặc văn phòng",
+    "source": "676bede9"
+  },
+  "checks.memo": {
+    "text": "Ghi chú",
+    "source": "06c84f63"
+  },
+  "checks.record": {
+    "text": "Ghi",
+    "source": "9f4565ec"
+  },
+  "checks.cancel": {
+    "text": "Hủy bỏ",
+    "source": "35afca3b"
+  },
+  "bill.billsAndInvoices": {
+    "text": "Hóa đơn",
+    "source": "d0e77660"
+  },
+  "bill.noCompanyToShow": {
+    "text": "Chưa có công ty nào.",
+    "source": "b7e9122d"
+  },
+  "bill.billsWaitingForYour": {
+    "text": "Hóa đơn phải trả đang chờ bạn duyệt",
+    "source": "64d31967"
+  },
+  "bill.approveAndPost": {
+    "text": "Duyệt và ghi sổ",
+    "source": "88081e17"
+  },
+  "bill.enterABill": {
+    "text": "Nhập hóa đơn phải trả",
+    "source": "e2fcd0df"
+  },
+  "bill.vendors": {
+    "text": "Nhà cung cấp",
+    "source": "1bed9a00"
+  },
+  "bill.newVendor": {
+    "text": "Nhà cung cấp mới",
+    "source": "787a3a01"
+  },
+  "bill.termsDays": {
+    "text": "Hạn thanh toán (ngày)",
+    "source": "48e9545a"
+  },
+  "bill.addVendor": {
+    "text": "Thêm nhà cung cấp",
+    "source": "cd01634a"
+  },
+  "bill.bill": {
+    "text": "Hóa đơn phải trả",
+    "source": "24a8cf3c"
+  },
+  "bill.vendor": {
+    "text": "Nhà cung cấp",
+    "source": "ddc43e73"
+  },
+  "bill.vendorInvoiceNumber": {
+    "text": "Số hóa đơn của nhà cung cấp",
+    "source": "c10d3b75"
+  },
+  "bill.billDate": {
+    "text": "Ngày hóa đơn",
+    "source": "06c1b8b0"
+  },
+  "bill.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "bill.account": {
+    "text": "Tài khoản",
+    "source": "59f8a2fc"
+  },
+  "bill.addLine": {
+    "text": "Thêm dòng",
+    "source": "eb338dde"
+  },
+  "bill.attachTheBill": {
+    "text": "Đính kèm hóa đơn",
+    "source": "39ad6f94"
+  },
+  "bill.attached": {
+    "text": "Đã đính kèm.",
+    "source": "e6993a21"
+  },
+  "bill.saveAndSendFor": {
+    "text": "Lưu và gửi duyệt",
+    "source": "381dcbc5"
+  },
+  "bill.saveDraft": {
+    "text": "Lưu nháp",
+    "source": "193e264b"
+  },
+  "bill.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "bill.bills": {
+    "text": "Hóa đơn phải trả",
+    "source": "04be595d"
+  },
+  "bill.noBillsYet": {
+    "text": "Chưa có hóa đơn phải trả nào.",
+    "source": "92c40a88"
+  },
+  "bill.due": {
+    "text": "Đến hạn",
+    "source": "4d37a6d5"
+  },
+  "bill.amount": {
+    "text": "Số tiền",
+    "source": "244c9369"
+  },
+  "bill.owed": {
+    "text": "Còn nợ",
+    "source": "1a6745aa"
+  },
+  "bill.status": {
+    "text": "Trạng thái",
+    "source": "005ef20f"
+  },
+  "bill.sendForApproval": {
+    "text": "Gửi duyệt",
+    "source": "5f6d1deb"
+  },
+  "bill.void": {
+    "text": "Hủy bỏ",
+    "source": "c8e3517f"
+  },
+  "bill.comments": {
+    "text": "Bình luận",
+    "source": "52582af7"
+  },
+  "bill.paymentAmount": {
+    "text": "Số tiền thanh toán",
+    "source": "429ebc67"
+  },
+  "bill.from": {
+    "text": "Từ",
+    "source": "18743595"
+  },
+  "bill.savePayment": {
+    "text": "Lưu khoản thanh toán",
+    "source": "f0360d86"
+  },
+  "bill.whatWeOweBy": {
+    "text": "Số tiền phải trả, theo tuổi nợ",
+    "source": "03169696"
+  },
+  "bill.current": {
+    "text": "Trong hạn",
+    "source": "b3d0c37a"
+  },
+  "bill.clients": {
+    "text": "Khách hàng",
+    "source": "a1751b37"
+  },
+  "bill.addClient": {
+    "text": "Thêm khách hàng",
+    "source": "d53111fb"
+  },
+  "bill.edit": {
+    "text": "Sửa",
+    "source": "c2c76cb1"
+  },
+  "bill.noClientsYet": {
+    "text": "Chưa có khách hàng nào.",
+    "source": "93e00746"
+  },
+  "bill.invoices": {
+    "text": "Hóa đơn bán hàng",
+    "source": "1a59b7f9"
+  },
+  "bill.all": {
+    "text": "Tất cả",
+    "source": "75afe364"
+  },
+  "bill.fromApprovedTime": {
+    "text": "Từ giờ làm đã duyệt",
+    "source": "852fe9e9"
+  },
+  "bill.newInvoice": {
+    "text": "Hóa đơn bán hàng mới",
+    "source": "65c2790a"
+  },
+  "bill.number": {
+    "text": "Số",
+    "source": "61e9eac0"
+  },
+  "bill.client": {
+    "text": "Khách hàng",
+    "source": "d5a6163e"
+  },
+  "bill.total": {
+    "text": "Tổng",
+    "source": "ad066d9d"
+  },
+  "bill.noInvoicesYet": {
+    "text": "Chưa có hóa đơn bán hàng nào.",
+    "source": "8088019e"
+  },
+  "bill.aging": {
+    "text": "Tuổi nợ",
+    "source": "b8f2552f"
+  },
+  "bill.whoOwesWhat": {
+    "text": "Ai đang nợ bao nhiêu",
+    "source": "54499283"
+  },
+  "bill.notDue": {
+    "text": "Chưa đến hạn",
+    "source": "4c78a0ac"
+  },
+  "bill.nothingOwed": {
+    "text": "Không có khoản nợ nào.",
+    "source": "bd8921d9"
+  },
+  "bill.invoiceFromApprovedTime": {
+    "text": "Lập hóa đơn từ giờ làm đã duyệt",
+    "source": "6839342c"
+  },
+  "bill.makeDraft": {
+    "text": "Tạo bản nháp",
+    "source": "f4cf8b94"
+  },
+  "bill.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "bill.billingEmailBlankLink": {
+    "text": "Email nhận hóa đơn (để trống: chỉ gửi liên kết)",
+    "source": "b99b7039"
+  },
+  "bill.billing": {
+    "text": "Cách tính phí",
+    "source": "6f58987c"
+  },
+  "bill.fixedFee": {
+    "text": "Phí cố định",
+    "source": "71cbdb79"
+  },
+  "bill.hourly": {
+    "text": "Theo giờ",
+    "source": "2900ce00"
+  },
+  "bill.retainer": {
+    "text": "Phí duy trì",
+    "source": "fc8b7eab"
+  },
+  "bill.mix": {
+    "text": "Kết hợp",
+    "source": "3c945c01"
+  },
+  "bill.hourlyRate": {
+    "text": "Giá theo giờ ($)",
+    "source": "adef1fb9"
+  },
+  "bill.sendInvoicesAs": {
+    "text": "Gửi hóa đơn dưới dạng",
+    "source": "2fd3e32f"
+  },
+  "bill.emailWithLink": {
+    "text": "Email kèm liên kết",
+    "source": "8c77f56f"
+  },
+  "bill.pdf": {
+    "text": "PDF",
+    "source": "ae047875"
+  },
+  "bill.privateLinkOnly": {
+    "text": "Chỉ liên kết riêng",
+    "source": "7c566696"
+  },
+  "bill.revenueGoesTo": {
+    "text": "Doanh thu ghi vào",
+    "source": "bd92612c"
+  },
+  "bill.archived": {
+    "text": "Đã lưu trữ",
+    "source": "af5c5293"
+  },
+  "bill.saveClient": {
+    "text": "Lưu khách hàng",
+    "source": "9e128957"
+  },
+  "bill.description": {
+    "text": "Mô tả",
+    "source": "66de7a09"
+  },
+  "bill.qty": {
+    "text": "SL",
+    "source": "5069a1b3"
+  },
+  "bill.price": {
+    "text": "Đơn giá ($)",
+    "source": "079022e1"
+  },
+  "bill.invoice": {
+    "text": "Hóa đơn bán hàng",
+    "source": "71ec87b0"
+  },
+  "bill.printOrSaveAs": {
+    "text": "In hoặc lưu thành PDF",
+    "source": "80a077b4"
+  },
+  "bill.price2": {
+    "text": "Đơn giá",
+    "source": "dd3ec7ca"
+  },
+  "bill.paid": {
+    "text": "Đã trả",
+    "source": "f5240e27"
+  },
+  "bill.credited": {
+    "text": "Đã giảm trừ",
+    "source": "a5958115"
+  },
+  "bill.sendInvoice": {
+    "text": "Gửi hóa đơn",
+    "source": "00f2f5d8"
+  },
+  "bill.editDraft": {
+    "text": "Sửa bản nháp",
+    "source": "bc50c32e"
+  },
+  "bill.voidDraft": {
+    "text": "Hủy bản nháp",
+    "source": "505908c4"
+  },
+  "bill.recordPayment": {
+    "text": "Ghi nhận thanh toán",
+    "source": "d4d7800a"
+  },
+  "bill.applyCredit": {
+    "text": "Áp dụng giảm trừ",
+    "source": "caac2768"
+  },
+  "bill.sendReminder": {
+    "text": "Gửi nhắc nhở",
+    "source": "a6c16557"
+  },
+  "bill.privateLink": {
+    "text": "Liên kết riêng",
+    "source": "72e5bf14"
+  },
+  "bill.turnOffLink": {
+    "text": "Tắt liên kết",
+    "source": "a2413c45"
+  },
+  "bill.copy": {
+    "text": "Sao chép",
+    "source": "658f3664"
+  },
+  "bill.creditsWaitingForYou": {
+    "text": "Khoản giảm trừ đang chờ bạn",
+    "source": "15a914f6"
+  },
+  "bill.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "bill.decline": {
+    "text": "Từ chối",
+    "source": "58eaef39"
+  },
+  "bill.thisInvoiceLinkIsn": {
+    "text": "Liên kết hóa đơn này không hợp lệ",
+    "source": "c3fe991d"
+  },
+  "bill.openTheWholeLink": {
+    "text": "Hãy mở đầy đủ liên kết trong email, hoặc đề nghị doanh nghiệp gửi lại.",
+    "source": "3aa2b3e7"
+  },
+  "bill.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "bill.paidAndCredited": {
+    "text": "Đã trả và giảm trừ",
+    "source": "8f9c1ebe"
+  },
+  "bill.tab.bills": {
+    "text": "Hóa đơn phải trả",
+    "source": "d662f2b0"
+  },
+  "bill.status.draft": {
+    "text": "Nháp",
+    "source": "89eb712c"
+  },
+  "bill.status.submitted": {
+    "text": "Chờ duyệt",
+    "source": "92a54e06"
+  },
+  "bill.status.posted": {
+    "text": "Đã ghi sổ",
+    "source": "66f999e6"
+  },
+  "bill.status.paid": {
+    "text": "Đã trả",
+    "source": "f5240e27"
+  },
+  "bill.status.void": {
+    "text": "Đã hủy",
+    "source": "c8e3517f"
+  },
+  "bill.status.sent": {
+    "text": "Đã gửi",
+    "source": "e28dfb9f"
+  },
+  "bill.unreachable": {
+    "text": "Không kết nối được Business OS. Hãy thử lại.",
+    "source": "6a5d1d97"
+  },
+  "bill.err.vendor": {
+    "text": "Chọn nhà cung cấp (thêm ở trên trước).",
+    "source": "8a25c80e"
+  },
+  "bill.err.lines": {
+    "text": "Mỗi dòng cần có tài khoản và số tiền.",
+    "source": "8ba1098d"
+  },
+  "bill.duplicate": {
+    "text": "Đã lưu. Hóa đơn {id} có cùng số hóa đơn của nhà cung cấp; hãy kiểm tra để không nhập hai lần.",
+    "source": "9f3c1a8f"
+  },
+  "bill.creditNote": {
+    "text": "Phiếu giảm trừ",
+    "source": "88beb758"
+  },
+  "bill.amountN": {
+    "text": "Số tiền {n}",
+    "source": "67504d05"
+  },
+  "bill.totalAmount": {
+    "text": "Tổng {amount}",
+    "source": "0e3dca9f"
+  },
+  "bill.recordRefund": {
+    "text": "Ghi nhận hoàn tiền",
+    "source": "6321d18e"
+  },
+  "bill.creditAmount": {
+    "text": "giảm trừ {amount}",
+    "source": "2b89744c"
+  },
+  "bill.linkOnly": {
+    "text": "chỉ liên kết",
+    "source": "6a83b8e5"
+  },
+  "bill.net": {
+    "text": "hạn {n} ngày",
+    "source": "ce1381e8"
+  },
+  "bill.err.rate": {
+    "text": "Nhập giá theo giờ bằng đô la, ví dụ 95 hoặc 95.50.",
+    "source": "3e46aa6e"
+  },
+  "bill.err.lineDescription": {
+    "text": "Dòng {n}: thêm mô tả.",
+    "source": "a99993f1"
+  },
+  "bill.err.lineQty": {
+    "text": "Dòng {n}: nhập số lượng lớn hơn 0, ví dụ 1 hoặc 1.5.",
+    "source": "a5d274a0"
+  },
+  "bill.err.linePrice": {
+    "text": "Dòng {n}: nhập đơn giá bằng đô la.",
+    "source": "9ce8ed59"
+  },
+  "bill.err.oneLine": {
+    "text": "Thêm ít nhất một dòng.",
+    "source": "b62314a4"
+  },
+  "bill.err.amount": {
+    "text": "Nhập số tiền bằng đô la.",
+    "source": "3711ff46"
+  },
+  "bill.invoiceN": {
+    "text": "Hóa đơn {n}",
+    "source": "ad366030"
+  },
+  "bill.draftInvoice": {
+    "text": "Hóa đơn nháp",
+    "source": "d70c3caf"
+  },
+  "bill.issued": {
+    "text": "Ngày lập {date}",
+    "source": "d85738f4"
+  },
+  "bill.dueOn": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "bill.paymentOn": {
+    "text": "Thanh toán {amount} ngày {date}",
+    "source": "1acdfa44"
+  },
+  "bill.creditLine": {
+    "text": "Giảm trừ {amount}: {reason} ({status})",
+    "source": "26fd36fb"
+  },
+  "bill.credit.waiting": {
+    "text": "chờ chủ doanh nghiệp",
+    "source": "425bec53"
+  },
+  "bill.credit.applied": {
+    "text": "đã áp dụng",
+    "source": "0b9aeaca"
+  },
+  "bill.credit.declined": {
+    "text": "đã từ chối",
+    "source": "07a87c47"
+  },
+  "bill.sentEmailed": {
+    "text": "Đã gửi hóa đơn {n} và email cho khách hàng.",
+    "source": "634311a4"
+  },
+  "bill.sentLink": {
+    "text": "Hóa đơn {n} đã sẵn sàng. Gửi cho khách hàng liên kết riêng bên dưới.",
+    "source": "45ecc8ca"
+  },
+  "bill.done.voided": {
+    "text": "Đã hủy bản nháp.",
+    "source": "0d96c09b"
+  },
+  "bill.done.payment": {
+    "text": "Đã ghi nhận thanh toán.",
+    "source": "8ad44e17"
+  },
+  "bill.done.credit": {
+    "text": "Đã áp dụng giảm trừ.",
+    "source": "01b0f22d"
+  },
+  "bill.done.creditOwner": {
+    "text": "Trên $500: đã đề nghị chủ doanh nghiệp duyệt.",
+    "source": "3db80306"
+  },
+  "bill.done.reminder": {
+    "text": "Đã gửi nhắc nhở.",
+    "source": "3feb788b"
+  },
+  "bill.link.on": {
+    "text": "Liên kết riêng của khách hàng đang bật.",
+    "source": "e6786f47"
+  },
+  "bill.link.onUntil": {
+    "text": "Liên kết riêng của khách hàng đang bật, đến {date}.",
+    "source": "3e9e5c17"
+  },
+  "bill.link.off": {
+    "text": "Liên kết riêng đã tắt.",
+    "source": "dfbaf908"
+  },
+  "bill.link.notOpened": {
+    "text": "Chưa được mở.",
+    "source": "fe24df29"
+  },
+  "bill.link.opened": {
+    "text": "Đã mở {n} lần, lần cuối {date}.",
+    "source": "317d57e8"
+  },
+  "bill.link.new": {
+    "text": "Đã tạo liên kết mới. Liên kết cũ không còn dùng được.",
+    "source": "04d385e8"
+  },
+  "bill.link.replace": {
+    "text": "Thay liên kết",
+    "source": "7551340d"
+  },
+  "bill.link.make": {
+    "text": "Tạo liên kết mới",
+    "source": "67684986"
+  },
+  "bill.link.turnedOff": {
+    "text": "Đã tắt liên kết.",
+    "source": "d73b691a"
+  },
+  "bill.creditApproval": {
+    "text": "{amount} trên hóa đơn {n} gửi {client}: {reason}",
+    "source": "c72d4139"
+  },
+  "bill.billedTo": {
+    "text": "Gửi đến {client}",
+    "source": "515200af"
+  },
+  "bill.paidInFull": {
+    "text": "Đã trả đủ",
+    "source": "3a3ca213"
+  },
+  "bill.amountDue": {
+    "text": "Số tiền phải trả",
+    "source": "0eb266e7"
+  },
+  "inv.retainerFor": {
+    "text": "Phí trả trước của {name}",
+    "source": "55205241"
+  },
+  "inv.retainer": {
+    "text": "Phí trả trước",
+    "source": "fc8b7eab"
+  },
+  "inv.sitesFor": {
+    "text": "Địa điểm làm việc của {name}",
+    "source": "bb46f598"
+  },
+  "inv.jobSites": {
+    "text": "Địa điểm làm việc",
+    "source": "ae5401f4"
+  },
+  "bill.fromVendor": {
+    "text": "Hóa đơn phải trả từ {name}",
+    "source": "bbdd09d9"
+  },
+  "sales.sales": {
+    "text": "Doanh thu",
+    "source": "2ed1f157"
+  },
+  "sales.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "sales.noSalesForThis": {
+    "text": "Chưa có doanh thu trong ngày này. Doanh thu hiện ở đây khi máy bán hàng của địa điểm được kết nối.",
+    "source": "61cba1a4"
+  },
+  "sales.visits": {
+    "text": "Lượt khách",
+    "source": "6bd8e85d"
+  },
+  "sales.newCustomers": {
+    "text": "Khách mới",
+    "source": "67c5531c"
+  },
+  "sales.averageSale": {
+    "text": "Giá trị đơn trung bình",
+    "source": "e8277ac3"
+  },
+  "sales.cardFees": {
+    "text": "Phí thẻ",
+    "source": "6bffa878"
+  },
+  "sales.cardDepositToExpect": {
+    "text": "Tiền thẻ sẽ về",
+    "source": "89915c33"
+  },
+  "sales.salesByLocation": {
+    "text": "Doanh thu theo địa điểm",
+    "source": "6679636b"
+  },
+  "sales.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "sales.tax": {
+    "text": "Thuế",
+    "source": "158381da"
+  },
+  "sales.tips": {
+    "text": "Tiền tip",
+    "source": "edd82e1b"
+  },
+  "sales.card": {
+    "text": "Thẻ",
+    "source": "0855387f"
+  },
+  "sales.cash": {
+    "text": "Tiền mặt",
+    "source": "16517cf2"
+  },
+  "sales.refunds": {
+    "text": "Hoàn tiền",
+    "source": "871ad5e4"
+  },
+  "sales.books": {
+    "text": "Sổ sách",
+    "source": "d9d036b1"
+  },
+  "sales.salesByBusinessLine": {
+    "text": "Doanh thu theo mảng kinh doanh",
+    "source": "e73a48a8"
+  },
+  "sales.byBusinessLine": {
+    "text": "Theo mảng kinh doanh",
+    "source": "1e3dc958"
+  },
+  "sales.pointOfSaleBy": {
+    "text": "Máy bán hàng theo địa điểm",
+    "source": "4fcfece9"
+  },
+  "sales.eachLocationReadsIts": {
+    "text": "Mỗi địa điểm đọc doanh thu từ Square, hoặc từ tệp bạn nhập cho máy bán hàng khác. Hãy kết nối Square ở mục Tích hợp trước.",
+    "source": "37d78c7d"
+  },
+  "sales.loadSquareLocations": {
+    "text": "Tải địa điểm Square",
+    "source": "c2108ad8"
+  },
+  "sales.pointOfSale": {
+    "text": "Máy bán hàng",
+    "source": "d79a32b1"
+  },
+  "sales.lastDayPosted": {
+    "text": "Ngày ghi sổ gần nhất",
+    "source": "7fbd9046"
+  },
+  "sales.none": {
+    "text": "Không có",
+    "source": "304ff7fb"
+  },
+  "sales.fileImport": {
+    "text": "Nhập bằng tệp",
+    "source": "2a971160"
+  },
+  "sales.menuItems": {
+    "text": "Món hàng",
+    "source": "f05dbdba"
+  },
+  "sales.menuItemsAndBusiness": {
+    "text": "Món hàng và mảng kinh doanh",
+    "source": "07786df8"
+  },
+  "sales.eachItemSSales": {
+    "text": "Từ nay doanh thu của mỗi món được tính vào mảng kinh doanh của nó. Món chưa gắn được liệt kê trước.",
+    "source": "cb7e196a"
+  },
+  "sales.itemsShowHereAfter": {
+    "text": "Món hàng hiện ở đây sau khi đọc được doanh thu đầu tiên.",
+    "source": "e49fe255"
+  },
+  "sales.notTagged": {
+    "text": "Chưa gắn",
+    "source": "296e99fa"
+  },
+  "sales.noCashDrawerYou": {
+    "text": "Không có két tiền nào bạn mở được ở đây.",
+    "source": "d1e5c101"
+  },
+  "sales.setUpACash": {
+    "text": "Thiết lập két tiền",
+    "source": "865998ef"
+  },
+  "sales.addDrawer": {
+    "text": "Thêm két",
+    "source": "3280e629"
+  },
+  "sales.thisDayIsnT": {
+    "text": "Ngày này chưa được chốt.",
+    "source": "c909b6b6"
+  },
+  "sales.cashTipsGoTo": {
+    "text": "Tiền tip tiền mặt thuộc về nhân viên, không bỏ vào két: mỗi người nhập tiền tip tiền mặt khi ra ca.",
+    "source": "945fcef8"
+  },
+  "sales.paidOutOfThe": {
+    "text": "Chi ra từ két hôm nay",
+    "source": "45d201fd"
+  },
+  "sales.none2": {
+    "text": "Không có.",
+    "source": "e2e3244f"
+  },
+  "sales.addAPaidOut": {
+    "text": "Thêm khoản chi",
+    "source": "dc15f882"
+  },
+  "sales.countTheCash": {
+    "text": "Đếm tiền mặt",
+    "source": "e02b1fba"
+  },
+  "sales.expectedAndCounted": {
+    "text": "Dự kiến và thực đếm",
+    "source": "5b8af25a"
+  },
+  "sales.nothingOverTheFloat": {
+    "text": "Không có tiền vượt quá tiền lẻ đầu ca để nộp.",
+    "source": "ec0d3de2"
+  },
+  "sales.reopenForARecount": {
+    "text": "Mở lại để đếm lại",
+    "source": "03d0a9c4"
+  },
+  "sales.theOwnerOrA": {
+    "text": "Chủ doanh nghiệp hoặc kiểm soát tài chính mới mở lại được ca đã chốt.",
+    "source": "d7d89170"
+  },
+  "sales.drawersToReview": {
+    "text": "Két cần xem lại",
+    "source": "c5b8157a"
+  },
+  "sales.yourNote": {
+    "text": "Ghi chú của bạn",
+    "source": "4ea5df9a"
+  },
+  "sales.acceptAndPost": {
+    "text": "Chấp nhận và ghi sổ",
+    "source": "faec72de"
+  },
+  "sales.tab.day": {
+    "text": "Trong ngày",
+    "source": "d7b73a2e"
+  },
+  "sales.tab.cash": {
+    "text": "Két tiền",
+    "source": "8f140857"
+  },
+  "sales.tab.customers": {
+    "text": "Khách hàng",
+    "source": "f4b7b47e"
+  },
+  "sales.lineN": {
+    "text": "Mảng {id}",
+    "source": "0036bcbe"
+  },
+  "sales.posFor": {
+    "text": "Máy bán hàng của {name}",
+    "source": "97310957"
+  },
+  "sales.lineFor": {
+    "text": "Mảng kinh doanh của {name}",
+    "source": "bd834121"
+  },
+  "cash.balanced": {
+    "text": "Khớp",
+    "source": "c0cc603d"
+  },
+  "cash.short": {
+    "text": "Thiếu",
+    "source": "5fdddd75"
+  },
+  "cash.over": {
+    "text": "Dư",
+    "source": "b224312f"
+  },
+  "cash.defaultName": {
+    "text": "Két quầy lễ tân",
+    "source": "b13aa62a"
+  },
+  "cash.err.float": {
+    "text": "Nhập tiền lẻ đầu ca bằng đô la.",
+    "source": "732dcb72"
+  },
+  "cash.err.amount": {
+    "text": "Nhập số tiền bằng đô la.",
+    "source": "6d59485c"
+  },
+  "cash.err.photo": {
+    "text": "Chụp ảnh biên lai.",
+    "source": "dc154a55"
+  },
+  "cash.err.account": {
+    "text": "Chọn khoản chi này dùng cho việc gì.",
+    "source": "1a85674d"
+  },
+  "cash.saving": {
+    "text": "Đang lưu…",
+    "source": "74119e7f"
+  },
+  "cash.savePaidOut": {
+    "text": "Lưu khoản chi",
+    "source": "6b97c05b"
+  },
+  "cash.err.counted": {
+    "text": "Nhập số tiền bạn đếm được, bằng đô la.",
+    "source": "7dcb7992"
+  },
+  "cash.submitting": {
+    "text": "Đang gửi…",
+    "source": "6468cd29"
+  },
+  "cash.submitCount": {
+    "text": "Gửi kết quả đếm",
+    "source": "f8bde646"
+  },
+  "cash.row.float": {
+    "text": "Tiền lẻ đầu ca",
+    "source": "9e6afcde"
+  },
+  "cash.row.sales": {
+    "text": "Doanh thu tiền mặt",
+    "source": "baa110c2"
+  },
+  "cash.row.refunds": {
+    "text": "Hoàn tiền mặt",
+    "source": "b788cb45"
+  },
+  "cash.row.paidOut": {
+    "text": "Đã chi ra",
+    "source": "1293209f"
+  },
+  "cash.row.expected": {
+    "text": "Dự kiến trong két",
+    "source": "6b71324d"
+  },
+  "cash.row.counted": {
+    "text": "Thực đếm",
+    "source": "f20f2405"
+  },
+  "cash.result.review": {
+    "text": "Lệch hơn $10. Chủ doanh nghiệp có một công việc để xem lại.",
+    "source": "563fef2b"
+  },
+  "cash.result.balanced": {
+    "text": "Khớp.",
+    "source": "94bb3de9"
+  },
+  "cash.result.reviewed": {
+    "text": "Chủ doanh nghiệp đã xem và ghi vào thừa thiếu tiền mặt.",
+    "source": "efda9246"
+  },
+  "cash.result.within": {
+    "text": "Trong mức cho phép $10. Đã ghi vào thừa thiếu tiền mặt.",
+    "source": "3bd16d46"
+  },
+  "cash.note": {
+    "text": "Ghi chú: {note}",
+    "source": "edb4a61f"
+  },
+  "cash.ownerNote": {
+    "text": "Ghi chú của chủ doanh nghiệp: {note}",
+    "source": "fb47c950"
+  },
+  "cash.step1": {
+    "text": "1. Đếm tiền mặt",
+    "source": "1d7c662d"
+  },
+  "cash.step2": {
+    "text": "2. So với số máy bán hàng ghi nhận",
+    "source": "b38b3f63"
+  },
+  "cash.step3": {
+    "text": "3. Cho tiền nộp ngân hàng vào túi",
+    "source": "b90ba603"
+  },
+  "cash.bag": {
+    "text": "Túi nộp tiền #{id}:",
+    "source": "02eee629"
+  },
+  "cash.bagLeaving": {
+    "text": ", để lại {float} tiền lẻ trong két.",
+    "source": "56d8df1f"
+  },
+  "cash.bagMatched": {
+    "text": "Đã khớp với ngân hàng.",
+    "source": "3a8be81d"
+  },
+  "cash.bagWaiting": {
+    "text": "Business OS sẽ khớp khi khoản nộp hiện trong ngân hàng, và nhắc bạn nếu sau 2 ngày vẫn chưa thấy.",
+    "source": "5dfcc23f"
+  },
+  "cash.countHelp": {
+    "text": "Đếm toàn bộ tiền trong két, kể cả {float} tiền lẻ đầu ca. Số dự kiến được ẩn cho đến khi bạn gửi, để việc đếm được trung thực.",
+    "source": "a71d9e1d"
+  },
+  "sales.posted": {
+    "text": "Đã ghi sổ",
+    "source": "66f999e6"
+  },
+  "sales.postsAfterClose": {
+    "text": "Ghi sổ sau khi chốt ngày",
+    "source": "93a11bd0"
+  },
+  "money.loadingCatalogs": {
+    "text": "Đang tải danh mục…",
+    "source": "f515b4e5"
+  },
+  "money.jobTitles": {
+    "text": "Chức danh",
+    "source": "e0959943"
+  },
+  "money.businessLines": {
+    "text": "Mảng kinh doanh",
+    "source": "c7b479e8"
+  },
+  "money.programs": {
+    "text": "Chương trình",
+    "source": "de9c06c8"
+  },
+  "money.archived": {
+    "text": "Đã lưu trữ",
+    "source": "af5c5293"
+  },
+  "money.edit": {
+    "text": "Sửa",
+    "source": "c2c76cb1"
+  },
+  "money.noneYet": {
+    "text": "Chưa có.",
+    "source": "786bc275"
+  },
+  "money.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "money.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "money.title": {
+    "text": "Chức danh",
+    "source": "24d471a9"
+  },
+  "money.payType": {
+    "text": "Kiểu trả lương",
+    "source": "efbea0b3"
+  },
+  "money.hourly": {
+    "text": "Theo giờ",
+    "source": "2900ce00"
+  },
+  "money.salary": {
+    "text": "Lương cố định",
+    "source": "8b05cb63"
+  },
+  "money.defaultAppRole": {
+    "text": "Vai trò mặc định trong ứng dụng",
+    "source": "906a64af"
+  },
+  "money.billable": {
+    "text": "Tính phí khách hàng",
+    "source": "f47bcdc4"
+  },
+  "money.pricePerHour": {
+    "text": "Giá bán mỗi giờ",
+    "source": "d4a71c51"
+  },
+  "money.costRatePerHour": {
+    "text": "Chi phí mỗi giờ",
+    "source": "28abc771"
+  },
+  "money.businessLine": {
+    "text": "Mảng kinh doanh",
+    "source": "2c076f0b"
+  },
+  "money.manager": {
+    "text": "Người quản lý",
+    "source": "edf9006c"
+  },
+  "money.plannedNotStartedYet": {
+    "text": "Dự kiến, chưa bắt đầu",
+    "source": "1ddc1e89"
+  },
+  "money.targetMargin": {
+    "text": "Biên lợi nhuận mục tiêu",
+    "source": "570b3ef6"
+  },
+  "money.growthAYearFor": {
+    "text": "Tăng trưởng mỗi năm để lập kế hoạch (để trống: theo số thực tế)",
+    "source": "71cacdec"
+  },
+  "money.fromActuals": {
+    "text": "Theo số thực tế",
+    "source": "86b458a2"
+  },
+  "money.marginForPlanningBlank": {
+    "text": "Biên lợi nhuận để lập kế hoạch (để trống: theo số thực tế)",
+    "source": "8bad3657"
+  },
+  "money.program": {
+    "text": "Chương trình",
+    "source": "c4253b6b"
+  },
+  "money.type": {
+    "text": "Loại",
+    "source": "d155d06d"
+  },
+  "money.budget": {
+    "text": "Ngân sách",
+    "source": "2715dda8"
+  },
+  "money.starts": {
+    "text": "Bắt đầu",
+    "source": "37463de4"
+  },
+  "money.endsBlankOpenOr": {
+    "text": "Kết thúc (để trống: chưa xác định hoặc liên tục)",
+    "source": "d62edcee"
+  },
+  "money.owner": {
+    "text": "Người phụ trách",
+    "source": "9b22be74"
+  },
+  "money.appliesTo": {
+    "text": "Áp dụng cho",
+    "source": "da031dc0"
+  },
+  "money.firstVisitOfA": {
+    "text": "Lần ghé đầu tiên của khách mới",
+    "source": "b531cdea"
+  },
+  "money.loadingLoans": {
+    "text": "Đang tải khoản vay…",
+    "source": "5102386a"
+  },
+  "money.loans": {
+    "text": "Khoản vay",
+    "source": "468a3d98"
+  },
+  "money.moneyYouOweToday": {
+    "text": "Số tiền bạn đang nợ hôm nay. Chỉ bạn xem và thay đổi được khoản vay.",
+    "source": "a6a5b1ee"
+  },
+  "money.changeRate": {
+    "text": "Đổi lãi suất",
+    "source": "0d31a72d"
+  },
+  "money.noLoansYet": {
+    "text": "Chưa có khoản vay nào.",
+    "source": "15aa345b"
+  },
+  "money.changeARateOr": {
+    "text": "Đổi lãi suất hoặc khoản trả kèm ngày bắt đầu, ví dụ khi lãi suất thả nổi thay đổi. Dự báo và kịch bản giả định tự dùng các khoản vay này. Business OS không bao giờ thực hiện thanh toán.",
+    "source": "d942bf88"
+  },
+  "money.loan": {
+    "text": "Khoản vay",
+    "source": "6eafab7b"
+  },
+  "money.lender": {
+    "text": "Bên cho vay",
+    "source": "6a983caf"
+  },
+  "money.balanceToday": {
+    "text": "Dư nợ hôm nay",
+    "source": "d7dd375a"
+  },
+  "money.creditLimitLinesOf": {
+    "text": "Hạn mức tín dụng (chỉ cho hạn mức tín dụng)",
+    "source": "e0c1e955"
+  },
+  "money.ends": {
+    "text": "Kết thúc",
+    "source": "fe231bbb"
+  },
+  "money.variableRate": {
+    "text": "Lãi suất thả nổi",
+    "source": "27d63ee5"
+  },
+  "money.paysFor": {
+    "text": "Dùng cho",
+    "source": "60dde339"
+  },
+  "money.sanJoseLocation": {
+    "text": "Địa điểm San Jose",
+    "source": "c2372f1b"
+  },
+  "money.rateAYear": {
+    "text": "Lãi suất năm",
+    "source": "c860b875"
+  },
+  "money.monthlyPayment": {
+    "text": "Trả hằng tháng",
+    "source": "9148c688"
+  },
+  "money.since": {
+    "text": "Từ ngày",
+    "source": "41a6f93d"
+  },
+  "money.interestOnly": {
+    "text": "Chỉ trả lãi",
+    "source": "8d842a03"
+  },
+  "money.startsOn": {
+    "text": "Bắt đầu từ",
+    "source": "0db38895"
+  },
+  "money.loadingPastYears": {
+    "text": "Đang tải dữ liệu các năm trước…",
+    "source": "12248e2f"
+  },
+  "money.pastYears": {
+    "text": "Các năm trước",
+    "source": "b4525f63"
+  },
+  "money.monthlyTotalsFromBefore": {
+    "text": "Tổng theo tháng từ trước khi dùng Business OS, để xu hướng hiện đủ 3 năm ngay từ ngày đầu. Chỉ bạn xem được.",
+    "source": "77c74076"
+  },
+  "money.oneRowPerMonth": {
+    "text": "Mỗi dòng một tháng và một địa điểm: doanh thu, nhân công, tiền thuê và chi phí khác. Số khách và số nhân viên không bắt buộc.",
+    "source": "b8237955"
+  },
+  "money.downloadTemplate": {
+    "text": "Tải mẫu",
+    "source": "bd390d29"
+  },
+  "money.fromACpaReport": {
+    "text": "Lấy từ báo cáo của CPA hoặc phần mềm kế toán cũ, lưu dưới dạng CSV (Excel: File, Save as, CSV).",
+    "source": "f2f48987"
+  },
+  "money.pastYearsFile": {
+    "text": "Tệp dữ liệu các năm trước",
+    "source": "448fa7bf"
+  },
+  "money.previewTotalsPerYear": {
+    "text": "Xem trước tổng theo năm và sửa chỗ nào trông chưa đúng trước khi lưu.",
+    "source": "e8ffdeb5"
+  },
+  "money.saveReplacingWhatS": {
+    "text": "Lưu, thay thế dữ liệu đã lưu",
+    "source": "cb361116"
+  },
+  "money.deleteAllPastYears": {
+    "text": "Xóa toàn bộ dữ liệu các năm trước",
+    "source": "b6cf27d9"
+  },
+  "money.noPastYearsSaved": {
+    "text": "Chưa lưu dữ liệu năm trước nào.",
+    "source": "8616ee2b"
+  },
+  "money.usedForChartsOnly": {
+    "text": "Chỉ dùng cho biểu đồ. Không bao giờ ghi vào sổ sách, và bạn có thể thay hoặc xóa bất cứ lúc nào.",
+    "source": "aef319d1"
+  },
+  "money.kind.promotion": {
+    "text": "Khuyến mãi",
+    "source": "3b80190a"
+  },
+  "money.kind.campaign": {
+    "text": "Chiến dịch",
+    "source": "a1cf2fd3"
+  },
+  "money.kind.launch": {
+    "text": "Ra mắt",
+    "source": "37cbb286"
+  },
+  "money.kind.newLocation": {
+    "text": "Địa điểm mới",
+    "source": "b61bf174"
+  },
+  "money.kind.hiringPush": {
+    "text": "Đợt tuyển dụng",
+    "source": "a6540474"
+  },
+  "money.kind.loyalty": {
+    "text": "Khách hàng thân thiết",
+    "source": "cea77cb1"
+  },
+  "money.kind.membership": {
+    "text": "Hội viên",
+    "source": "fb25e0f9"
+  },
+  "money.anHour": {
+    "text": "một giờ",
+    "source": "b33d2ce0"
+  },
+  "money.aYear": {
+    "text": "một năm",
+    "source": "e09e49d5"
+  },
+  "money.ongoing": {
+    "text": "Liên tục",
+    "source": "680df662"
+  },
+  "money.open": {
+    "text": "chưa xác định",
+    "source": "d35ec4c9"
+  },
+  "money.titlesNote": {
+    "text": "Tên gọi và mức lương của một người. Vai trò trong ứng dụng, tức những gì họ làm được trong Business OS, được đặt riêng.",
+    "source": "e707cc26"
+  },
+  "money.newTitle": {
+    "text": "Chức danh mới",
+    "source": "e4e0dbf3"
+  },
+  "money.payBand": {
+    "text": "Khung lương",
+    "source": "fa1a59fc"
+  },
+  "money.costRate": {
+    "text": "Chi phí mỗi giờ",
+    "source": "d93fc9ea"
+  },
+  "money.yes": {
+    "text": "Có",
+    "source": "b3a43630"
+  },
+  "money.no": {
+    "text": "Không",
+    "source": "61e6be1a"
+  },
+  "money.titlesFooter": {
+    "text": "Đổi giá bán hoặc chi phí của chức danh có hiệu lực từ ngày bạn đổi; doanh thu trước đó giữ giá cũ.",
+    "source": "730a21ed"
+  },
+  "money.linesNote": {
+    "text": "Doanh thu, chi phí và lợi nhuận của mỗi mảng lấy từ các thẻ được gắn tự động.",
+    "source": "2f8f91ec"
+  },
+  "money.newLine": {
+    "text": "Mảng kinh doanh mới",
+    "source": "1c3cbfcd"
+  },
+  "money.started": {
+    "text": "Bắt đầu",
+    "source": "97b5823e"
+  },
+  "money.growthPlanning": {
+    "text": "Tăng trưởng để lập kế hoạch",
+    "source": "da56816a"
+  },
+  "money.marginPlanning": {
+    "text": "Biên lợi nhuận để lập kế hoạch",
+    "source": "7061ec35"
+  },
+  "money.plannedName": {
+    "text": "{name} (dự kiến)",
+    "source": "edb8e5a1"
+  },
+  "money.plannedOn": {
+    "text": "Dự kiến {date}",
+    "source": "4ccb886f"
+  },
+  "money.settingYear": {
+    "text": "Bạn đặt: {pct} mỗi năm",
+    "source": "0e623521"
+  },
+  "money.setting": {
+    "text": "Bạn đặt: {pct}",
+    "source": "09578bb3"
+  },
+  "money.linesFooter": {
+    "text": "Tăng trưởng và biên lợi nhuận để lập kế hoạch lấy từ số thực tế 12 tháng gần nhất. Bạn có thể đặt lại bất kỳ số nào; Tốc độ doanh thu và kịch bản giả định dùng số bạn đặt.",
+    "source": "5144e50e"
+  },
+  "money.programsNote": {
+    "text": "Khuyến mãi, chiến dịch, ra mắt và ưu đãi khách hàng thân thiết. Doanh thu, hóa đơn và giờ làm trong thời gian và phạm vi của chương trình được tự động gắn vào chương trình.",
+    "source": "3cb4982c"
+  },
+  "money.newProgram": {
+    "text": "Chương trình mới",
+    "source": "34b4db75"
+  },
+  "money.dates": {
+    "text": "Thời gian",
+    "source": "6ccb18be"
+  },
+  "money.programsFooter": {
+    "text": "Chi phí và lợi nhuận của mỗi chương trình hiện ở Phân tích, Chương trình và ROI.",
+    "source": "5fdb91de"
+  },
+  "money.restoreName": {
+    "text": "Khôi phục {name}",
+    "source": "9ec594c2"
+  },
+  "money.archiveName": {
+    "text": "Lưu trữ {name}",
+    "source": "518c96ae"
+  },
+  "money.err.dollars": {
+    "text": "{what} phải là số tiền bằng đô la",
+    "source": "bdd6fdbc"
+  },
+  "money.err.percent": {
+    "text": "{what} phải là tỷ lệ phần trăm",
+    "source": "db4646d2"
+  },
+  "money.payFrom": {
+    "text": "Lương từ",
+    "source": "246fa687"
+  },
+  "money.payTo": {
+    "text": "Lương đến",
+    "source": "6f2dbdc6"
+  },
+  "money.err.endBeforeStart": {
+    "text": "Chương trình không thể kết thúc trước khi bắt đầu",
+    "source": "4c892db9"
+  },
+  "money.payFromHour": {
+    "text": "Lương từ (mỗi giờ)",
+    "source": "217b4b1b"
+  },
+  "money.payFromYear": {
+    "text": "Lương từ (mỗi năm)",
+    "source": "aeb1e722"
+  },
+  "money.payToHour": {
+    "text": "Lương đến (mỗi giờ)",
+    "source": "89c4bcb8"
+  },
+  "money.payToYear": {
+    "text": "Lương đến (mỗi năm)",
+    "source": "c7b4ee41"
+  },
+  "money.plannedStart": {
+    "text": "Dự kiến bắt đầu",
+    "source": "44e2f235"
+  },
+  "money.balanceOf": {
+    "text": "{balance} trên {limit}",
+    "source": "990347e9"
+  },
+  "money.rateVariable": {
+    "text": "{rate}, thả nổi",
+    "source": "604bf907"
+  },
+  "money.editName": {
+    "text": "Sửa {name}",
+    "source": "4688b082"
+  },
+  "money.changeRateFor": {
+    "text": "Đổi lãi suất cho {name}",
+    "source": "1bd6343b"
+  },
+  "money.err.rateDate": {
+    "text": "Chọn ngày lãi suất bắt đầu",
+    "source": "2087e511"
+  },
+  "money.err.rate": {
+    "text": "Lãi suất phải là tỷ lệ phần trăm",
+    "source": "4498b982"
+  },
+  "money.err.payment": {
+    "text": "Khoản trả phải là số tiền bằng đô la",
+    "source": "3c148a8e"
+  },
+  "money.err.balance": {
+    "text": "Dư nợ phải là số tiền bằng đô la",
+    "source": "780654b8"
+  },
+  "money.err.limit": {
+    "text": "Hạn mức tín dụng phải là số tiền bằng đô la",
+    "source": "0ca48564"
+  },
+  "money.err.empty": {
+    "text": "Tệp trống.",
+    "source": "b654d347"
+  },
+  "money.err.columns": {
+    "text": "Thiếu cột: {columns}. Hãy bắt đầu từ tệp mẫu.",
+    "source": "801b9940"
+  },
+  "money.row": {
+    "text": "Dòng {n}",
+    "source": "f0d5ffc7"
+  },
+  "money.err.month": {
+    "text": "{at}: tháng phải có dạng 2025-03",
+    "source": "b05fe722"
+  },
+  "money.err.location": {
+    "text": "{at}: không có địa điểm nào tên \"{name}\"",
+    "source": "7bdb5c5e"
+  },
+  "money.err.counts": {
+    "text": "{at}: số khách và số nhân viên phải là số nguyên",
+    "source": "8524839e"
+  },
+  "money.col.year": {
+    "text": "Năm",
+    "source": "155ee43c"
+  },
+  "money.col.months": {
+    "text": "Số tháng",
+    "source": "07edd1e2"
+  },
+  "money.col.labor": {
+    "text": "Nhân công",
+    "source": "a0e68da9"
+  },
+  "money.col.rent": {
+    "text": "Tiền thuê",
+    "source": "6d2c72ca"
+  },
+  "money.col.other": {
+    "text": "Chi phí khác",
+    "source": "20deb45f"
+  },
+  "money.savedMonths": {
+    "text": "Đã lưu {n} tháng · {from} đến {to}",
+    "source": "728b68dc"
+  },
+  "owner.fixRows": {
+    "text": "Sửa các dòng này rồi tải lên lại:",
+    "source": "d4384460"
+  },
+  "loc.show": {
+    "text": "Hiện trên bản đồ",
+    "source": "f51b5247"
+  },
+  "loc.ourLocations": {
+    "text": "Địa điểm của chúng ta",
+    "source": "13c572fd"
+  },
+  "loc.jobSites": {
+    "text": "Địa điểm làm việc của khách hàng",
+    "source": "3c7121ed"
+  },
+  "loc.thisWeek": {
+    "text": "Có lịch tuần này",
+    "source": "ad4862f8"
+  },
+  "loc.jobSitesList": {
+    "text": "Địa điểm làm việc ({count})",
+    "source": "366917e6"
+  },
+  "loc.noSites": {
+    "text": "Không có địa điểm làm việc nào khớp bộ lọc này.",
+    "source": "01c9a3f1"
+  },
+  "loc.nextVisit": {
+    "text": "Lần đến tiếp theo {date} {note}",
+    "source": "9caf1bd7"
+  },
+  "loc.noVisit": {
+    "text": "Chưa có lịch đến",
+    "source": "1ce62996"
+  },
+  "loc.nearest": {
+    "text": "gần nhất: {name} {distance}",
+    "source": "0656a00f"
+  },
+  "loc.addSite": {
+    "text": "Thêm địa điểm làm việc cho khách hàng",
+    "source": "0f5f95d6"
+  },
+  "loc.sitesNote": {
+    "text": "Địa điểm làm việc là một địa chỉ trong hồ sơ khách hàng. Chỉ ai xem được khách hàng đó mới thấy các địa điểm này. Không bao giờ theo dõi vị trí trực tiếp của bất kỳ ai.",
+    "source": "bdf66ca0"
+  },
+  "loc.siteLabel": {
+    "text": "{client}, địa điểm làm việc {name}",
+    "source": "9c29662b"
+  },
+  "sites.title": {
+    "text": "Địa điểm làm việc: {name}",
+    "source": "d34564d3"
+  },
+  "sites.close": {
+    "text": "Đóng",
+    "source": "cd86acc3"
+  },
+  "sites.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "sites.none": {
+    "text": "Chưa có địa điểm làm việc nào.",
+    "source": "bef711a3"
+  },
+  "sites.noVisit": {
+    "text": "Chưa đặt lịch đến",
+    "source": "d41de6cd"
+  },
+  "sites.notOnMap": {
+    "text": "chưa có trên bản đồ",
+    "source": "1e3ed5bc"
+  },
+  "sites.editName": {
+    "text": "Sửa {name}",
+    "source": "4688b082"
+  },
+  "sites.archiveName": {
+    "text": "Lưu trữ {name}",
+    "source": "518c96ae"
+  },
+  "sites.archive": {
+    "text": "Lưu trữ",
+    "source": "73690b65"
+  },
+  "sites.add": {
+    "text": "Thêm địa điểm làm việc",
+    "source": "0b5a59cf"
+  },
+  "sites.name": {
+    "text": "Tên địa điểm",
+    "source": "eed3b091"
+  },
+  "sites.address": {
+    "text": "Địa chỉ",
+    "source": "700560f3"
+  },
+  "sites.nextVisit": {
+    "text": "Lần đến tiếp theo",
+    "source": "9d0a50f3"
+  },
+  "sites.visitNote": {
+    "text": "Ghi chú lần đến",
+    "source": "a0dd9d60"
+  },
+  "sites.visitNoteEG": {
+    "text": "Dọn dẹp 9:00",
+    "source": "3aa8088d"
+  },
+  "sites.save": {
+    "text": "Lưu địa điểm",
+    "source": "bbe2e583"
+  },
+  "sites.placeOn": {
+    "text": "Đặt từng địa điểm trên",
+    "source": "c41c0bea"
+  },
+  "sites.mapLink": {
+    "text": "bản đồ địa điểm",
+    "source": "cbe91ac9"
+  },
+  "sites.whoSees": {
+    "text": "Chỉ ai xem được khách hàng này mới thấy các địa điểm của họ.",
+    "source": "05c51f69"
+  },
+  "ret.prepared": {
+    "text": "Đã soạn {date}",
+    "source": "ea78b198"
+  },
+  "ret.sent": {
+    "text": "Đã gửi",
+    "source": "e28dfb9f"
+  },
+  "ret.paid": {
+    "text": "Đã gửi và đã thanh toán",
+    "source": "078d3948"
+  },
+  "ret.void": {
+    "text": "Đã hủy",
+    "source": "c8e3517f"
+  },
+  "ret.defaultLine": {
+    "text": "Phí trả trước hằng tháng",
+    "source": "3675fdb4"
+  },
+  "ret.err.amount": {
+    "text": "Nhập số tiền hằng tháng.",
+    "source": "3dbaee45"
+  },
+  "ret.err.day": {
+    "text": "Ngày từ 1 đến 31.",
+    "source": "b1ef0910"
+  },
+  "ret.err.line": {
+    "text": "Nhập dòng trên hóa đơn bán hàng.",
+    "source": "557240b9"
+  },
+  "ret.nextDraft": {
+    "text": "Bản nháp tiếp theo {date}.",
+    "source": "e8cff1e1"
+  },
+  "ret.paused": {
+    "text": "Đang tạm dừng.",
+    "source": "7e2a031f"
+  },
+  "ret.stopped": {
+    "text": "Đã dừng.",
+    "source": "15558940"
+  },
+  "ret.stoppedWhy": {
+    "text": "Đã dừng: {reason}.",
+    "source": "e54bedde"
+  },
+  "ret.pause": {
+    "text": "Tạm dừng",
+    "source": "44f9bf2d"
+  },
+  "ret.resume": {
+    "text": "Tiếp tục",
+    "source": "454d1d8a"
+  },
+  "ret.settings": {
+    "text": "Cài đặt phí trả trước",
+    "source": "719087dc"
+  },
+  "ret.amount": {
+    "text": "Số tiền hằng tháng",
+    "source": "2a64922e"
+  },
+  "ret.day": {
+    "text": "Soạn vào ngày",
+    "source": "bb874583"
+  },
+  "ret.line": {
+    "text": "Dòng trên hóa đơn bán hàng",
+    "source": "91fa2004"
+  },
+  "ret.save": {
+    "text": "Lưu phí trả trước",
+    "source": "5df0cce6"
+  },
+  "ret.start": {
+    "text": "Bắt đầu phí trả trước",
+    "source": "50417cf3"
+  },
+  "ret.drafts": {
+    "text": "Bản nháp phí trả trước",
+    "source": "6e86d3b1"
+  },
+  "ret.col.month": {
+    "text": "Tháng",
+    "source": "a8761ba5"
+  },
+  "ret.col.state": {
+    "text": "Tình trạng",
+    "source": "1deca496"
+  },
+  "ret.note": {
+    "text": "Bản nháp không bao giờ tự gửi: người lo việc lập hóa đơn xem lại rồi bấm Gửi. Đổi khách hàng sang cách tính tiền khác hoặc lưu trữ khách hàng sẽ dừng phí trả trước. Ngày 29 đến 31 sẽ rơi vào ngày cuối của tháng ngắn hơn.",
+    "source": "5808a9e7"
+  },
+  "rep.week": {
+    "text": "Hằng tuần",
+    "source": "55f2e27d"
+  },
+  "rep.month": {
+    "text": "Hằng tháng",
+    "source": "a8761ba5"
+  },
+  "rep.quarter": {
+    "text": "Hằng quý",
+    "source": "8a6ba687"
+  },
+  "rep.year": {
+    "text": "Hằng năm",
+    "source": "155ee43c"
+  },
+  "rep.active": {
+    "text": "Đang chạy",
+    "source": "1f89134f"
+  },
+  "rep.paused": {
+    "text": "Tạm dừng",
+    "source": "de281feb"
+  },
+  "rep.stopped": {
+    "text": "Đã dừng",
+    "source": "863f19ee"
+  },
+  "rep.ended": {
+    "text": "Đã kết thúc",
+    "source": "ec2b41db"
+  },
+  "rep.weekOn": {
+    "text": "Hằng tuần, {day}",
+    "source": "6689910b"
+  },
+  "rep.monthOn": {
+    "text": "Hằng tháng, ngày {day}",
+    "source": "5c56dee3"
+  },
+  "rep.title": {
+    "text": "Hóa đơn phải trả định kỳ",
+    "source": "6157f248"
+  },
+  "rep.add": {
+    "text": "Lặp lại một hóa đơn phải trả",
+    "source": "af359502"
+  },
+  "rep.col.vendor": {
+    "text": "Nhà cung cấp",
+    "source": "ddc43e73"
+  },
+  "rep.col.every": {
+    "text": "Chu kỳ",
+    "source": "db4979a4"
+  },
+  "rep.col.next": {
+    "text": "Lần tới",
+    "source": "dce2da08"
+  },
+  "rep.pauseName": {
+    "text": "Tạm dừng {name}",
+    "source": "a1f67b46"
+  },
+  "rep.resumeName": {
+    "text": "Tiếp tục {name}",
+    "source": "dc177f93"
+  },
+  "rep.stopName": {
+    "text": "Dừng {name}",
+    "source": "f4c3824e"
+  },
+  "rep.stop": {
+    "text": "Dừng",
+    "source": "4b7f7705"
+  },
+  "rep.none": {
+    "text": "Chưa có hóa đơn phải trả định kỳ.",
+    "source": "0074a661"
+  },
+  "rep.note": {
+    "text": "Mỗi hóa đơn được nhập vào đúng ngày và chờ duyệt, không bao giờ tự ghi sổ. Ngày 29, 30 hoặc 31 rơi vào ngày cuối của tháng ngắn hơn. Nếu tháng đã khóa sổ, hóa đơn được ghi ngày mở đầu tiên.",
+    "source": "9d3e38a1"
+  },
+  "rep.err.pick": {
+    "text": "Chọn nhà cung cấp, tài khoản và địa điểm.",
+    "source": "1cb24ddc"
+  },
+  "rep.err.count": {
+    "text": "Nhập số lượng hóa đơn.",
+    "source": "561a4332"
+  },
+  "rep.err.end": {
+    "text": "Chọn ngày kết thúc.",
+    "source": "62c08670"
+  },
+  "rep.account": {
+    "text": "Tài khoản chi phí",
+    "source": "459714fc"
+  },
+  "rep.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "rep.howOften": {
+    "text": "Bao lâu một lần",
+    "source": "4366b0d9"
+  },
+  "rep.first": {
+    "text": "Ngày hóa đơn đầu tiên",
+    "source": "29767b0e"
+  },
+  "rep.ends": {
+    "text": "Kết thúc",
+    "source": "fe231bbb"
+  },
+  "rep.never": {
+    "text": "Không bao giờ",
+    "source": "b2ff2b29"
+  },
+  "rep.after": {
+    "text": "Sau một số hóa đơn",
+    "source": "ee2ab8a2"
+  },
+  "rep.count": {
+    "text": "Số hóa đơn",
+    "source": "08ea0307"
+  },
+  "rep.onDate": {
+    "text": "Vào một ngày",
+    "source": "c4e67a55"
+  },
+  "rep.endDate": {
+    "text": "Ngày kết thúc",
+    "source": "4408c3ca"
+  },
+  "rep.preview": {
+    "text": "Các hóa đơn tiếp theo: {dates}.",
+    "source": "535ec749"
+  },
+  "rep.save": {
+    "text": "Lưu lịch",
+    "source": "d728c705"
+  },
+  "ic.kind.cost": {
+    "text": "Một công ty trả một chi phí chung",
+    "source": "b609d883"
+  },
+  "ic.kind.loan": {
+    "text": "Một công ty cho công ty khác vay tiền",
+    "source": "cc3ff929"
+  },
+  "ic.err.both": {
+    "text": "Chọn cả hai công ty.",
+    "source": "470198d2"
+  },
+  "ic.err.different": {
+    "text": "Chọn hai công ty khác nhau.",
+    "source": "c8b7176e"
+  },
+  "ic.err.amount": {
+    "text": "Nhập số tiền.",
+    "source": "58d0fc8a"
+  },
+  "ic.err.dueFrom": {
+    "text": "{name} cần tài khoản {code} Phải thu các công ty liên quan.",
+    "source": "38d7da81"
+  },
+  "ic.err.dueTo": {
+    "text": "{name} cần tài khoản {code} Phải trả các công ty liên quan.",
+    "source": "457a0d96"
+  },
+  "ic.err.account": {
+    "text": "Chọn tài khoản ở mỗi công ty.",
+    "source": "32ff0a63"
+  },
+  "ic.err.location": {
+    "text": "Chọn địa điểm ở mỗi công ty.",
+    "source": "c0b03581"
+  },
+  "ic.saved": {
+    "text": "Cả hai bút toán đã được gửi duyệt.",
+    "source": "10a08c1a"
+  },
+  "ic.pickCompany": {
+    "text": "Công ty…",
+    "source": "79f7bd0e"
+  },
+  "ic.pickAccount": {
+    "text": "Tài khoản…",
+    "source": "7c35fd2e"
+  },
+  "ic.pickLocation": {
+    "text": "Địa điểm…",
+    "source": "5051b7a0"
+  },
+  "ic.form": {
+    "text": "Bút toán giữa các công ty",
+    "source": "fe4ba644"
+  },
+  "ic.whatHappened": {
+    "text": "Chuyện gì đã xảy ra",
+    "source": "b218d5b0"
+  },
+  "ic.lender": {
+    "text": "Công ty cho vay",
+    "source": "bcade913"
+  },
+  "ic.payer": {
+    "text": "Công ty đã trả",
+    "source": "986615b1"
+  },
+  "ic.borrower": {
+    "text": "Công ty đi vay",
+    "source": "8448cad3"
+  },
+  "ic.forCompany": {
+    "text": "Công ty được hưởng",
+    "source": "4bd3c2d3"
+  },
+  "ic.description": {
+    "text": "Mô tả",
+    "source": "66de7a09"
+  },
+  "ic.bankOf": {
+    "text": "Ngân hàng của {name}",
+    "source": "bc713842"
+  },
+  "ic.chargedTo": {
+    "text": "{name}: tài khoản đã ghi chi phí",
+    "source": "8349bacb"
+  },
+  "ic.expenseOf": {
+    "text": "{name}: tài khoản chi phí",
+    "source": "19e00f05"
+  },
+  "ic.locationIn": {
+    "text": "Địa điểm ở {name}",
+    "source": "7744db56"
+  },
+  "ic.submit": {
+    "text": "Gửi duyệt cả hai",
+    "source": "324b6e82"
+  },
+  "ic.whatPosts": {
+    "text": "Những gì sẽ được ghi sổ",
+    "source": "f4258be7"
+  },
+  "ic.postsBoth": {
+    "text": "Ghi sổ ở cả hai công ty cùng lúc",
+    "source": "8a38fcd3"
+  },
+  "ic.dueFrom": {
+    "text": "Phải thu các công ty liên quan",
+    "source": "55ee832b"
+  },
+  "ic.dueTo": {
+    "text": "Phải trả các công ty liên quan",
+    "source": "bce9502a"
+  },
+  "ic.dr": {
+    "text": "Nợ {amount}",
+    "source": "a6dce575"
+  },
+  "ic.cr": {
+    "text": "Có {amount}",
+    "source": "73980d30"
+  },
+  "ic.note": {
+    "text": "Một lần duyệt ghi sổ cả hai bút toán. Người duyệt cần quyền duyệt bút toán ở cả hai công ty, và hạn mức của mỗi công ty phải đủ cho phần của mình. Đảo một bút toán sẽ đảo cả hai. Tháng đã khóa sổ ở bất kỳ công ty nào sẽ chặn ngày đó.",
+    "source": "6a84d798"
+  },
+  "topup.title": {
+    "text": "Tự động nạp cycles",
+    "source": "e21cc0bb"
+  },
+  "topup.on": {
+    "text": "Bật",
+    "source": "60e47df0"
+  },
+  "topup.off": {
+    "text": "Tắt",
+    "source": "0dc6b4aa"
+  },
+  "topup.help": {
+    "text": "Khi số ngày còn lại xuống dưới ngưỡng, Business OS đổi ICP từ tài khoản nạp riêng của nó thành cycles cho ứng dụng này. Nó chỉ dùng tài khoản đó, không bao giờ dùng ví của bạn, và không bao giờ vượt quá hạn mức hằng tháng.",
+    "source": "8d83865b"
+  },
+  "topup.threshold": {
+    "text": "Nạp khi số ngày còn lại dưới",
+    "source": "8d34bb19"
+  },
+  "topup.amount": {
+    "text": "Mỗi lần nạp (ICP)",
+    "source": "62c157d8"
+  },
+  "topup.limit": {
+    "text": "Hạn mức hằng tháng (ICP)",
+    "source": "104e7a7e"
+  },
+  "topup.account": {
+    "text": "Tài khoản nạp (tài khoản ICP riêng của ứng dụng này)",
+    "source": "3ca3c502"
+  },
+  "topup.accountHelp": {
+    "text": "Gửi ICP đến principal này từ ví của bạn khi bạn muốn nạp tiền vào. Business OS không thể gửi ICP đi đâu khác: không cho bạn, không cho bất kỳ ai.",
+    "source": "1631bc56"
+  },
+  "topup.confirmNote": {
+    "text": "Khi lưu, ứng dụng sẽ hỏi mã từ ứng dụng xác thực của bạn, ghi vào nhật ký kiểm tra và gửi email cho bạn.",
+    "source": "11b1931a"
+  },
+  "topup.save": {
+    "text": "Lưu cài đặt",
+    "source": "5f69a665"
+  },
+  "topup.saved": {
+    "text": "Đã lưu.",
+    "source": "ae0ab8fe"
+  },
+  "topup.badNumber": {
+    "text": "Số ngày phải là số nguyên, và số tiền là số ICP có tối đa 8 chữ số thập phân.",
+    "source": "c9c2b4a6"
+  },
+  "topup.history": {
+    "text": "Lịch sử nạp",
+    "source": "07ef43a2"
+  },
+  "topup.spent": {
+    "text": "Tháng này: {amount} trên {limit}.",
+    "source": "bf9db31d"
+  },
+  "topup.none": {
+    "text": "Chưa có lần nạp nào.",
+    "source": "38393dd2"
+  },
+  "topup.alerts": {
+    "text": "Mỗi lần nạp, bỏ qua hoặc thất bại đều gửi email cho bạn. Cảnh báo ở mốc 90 và 30 ngày luôn bật.",
+    "source": "920a82d1"
+  },
+  "topup.kind.done": {
+    "text": "tự động",
+    "source": "3cdb7ee4"
+  },
+  "topup.kind.pending": {
+    "text": "đã gửi, đang chờ cycles",
+    "source": "231d1c60"
+  },
+  "topup.kind.skip": {
+    "text": "đã bỏ qua",
+    "source": "022ec9b7"
+  },
+  "topup.kind.fail": {
+    "text": "thất bại",
+    "source": "e0accfb4"
+  },
+  "ask.askBusinessOs": {
+    "text": "Hỏi Business OS",
+    "source": "3748f1ae"
+  },
+  "ask.questionsAndAnswers": {
+    "text": "Câu hỏi và trả lời",
+    "source": "29fea3bc"
+  },
+  "ask.workingItOut": {
+    "text": "Đang tìm câu trả lời…",
+    "source": "5a19e0a5"
+  },
+  "ask.yourQuestion": {
+    "text": "Câu hỏi của bạn",
+    "source": "a0bb761e"
+  },
+  "ask.askAboutMoneyPeople": {
+    "text": "Hỏi về tiền, con người, thời gian hoặc chứng từ",
+    "source": "3e616ff4"
+  },
+  "ask.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "ask.askIsOn": {
+    "text": "Hỏi đang bật",
+    "source": "07daee87"
+  },
+  "ask.questionsPerPersonPer": {
+    "text": "Số câu hỏi mỗi người mỗi ngày",
+    "source": "aa66dc1b"
+  },
+  "ask.monthlySpendLimitUs": {
+    "text": "Hạn mức chi mỗi tháng (đô la Mỹ)",
+    "source": "7f40df25"
+  },
+  "ask.model": {
+    "text": "Mô hình",
+    "source": "8285e8fa"
+  },
+  "ask.onlyAnOwnerChanges": {
+    "text": "Chỉ chủ doanh nghiệp đổi được hạn mức chi và mô hình.",
+    "source": "e649e83f"
+  },
+  "ask.turnedOffFor": {
+    "text": "Tắt cho",
+    "source": "f39da211"
+  },
+  "ask.buildDashboards": {
+    "text": "Tạo bảng điều khiển",
+    "source": "2cf4bd34"
+  },
+  "ask.dashboardsCouldnTLoad": {
+    "text": "Không tải được bảng điều khiển.",
+    "source": "b41a6d18"
+  },
+  "ask.startABlankDashboard": {
+    "text": "Tạo bảng điều khiển trống",
+    "source": "0c40ef5e"
+  },
+  "ask.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "ask.shownTo": {
+    "text": "Hiện cho",
+    "source": "6f574d77"
+  },
+  "ask.eachPersonSeesOnly": {
+    "text": "Mỗi người chỉ thấy những nơi trong phạm vi quyền của mình, nên một bảng điều khiển có thể dùng cho nhiều vai trò.",
+    "source": "5e2eafd7"
+  },
+  "ask.peopleMayHideOr": {
+    "text": "Mọi người có thể ẩn hoặc thêm tiện ích trên giao diện của riêng mình",
+    "source": "601e2d5e"
+  },
+  "ask.wide": {
+    "text": "Rộng",
+    "source": "77501a0a"
+  },
+  "ask.dashboardPeriod": {
+    "text": "Kỳ của bảng điều khiển",
+    "source": "170a6d98"
+  },
+  "ask.alwaysThisMonth": {
+    "text": "Luôn là tháng này",
+    "source": "d374bbb6"
+  },
+  "ask.alwaysLastMonth": {
+    "text": "Luôn là tháng trước",
+    "source": "6af0cf8a"
+  },
+  "ask.remove": {
+    "text": "Gỡ bỏ",
+    "source": "21a5901d"
+  },
+  "ask.addAWidget": {
+    "text": "Thêm tiện ích",
+    "source": "34415c25"
+  },
+  "ask.choose": {
+    "text": "Chọn…",
+    "source": "8718c132"
+  },
+  "ask.thisDashboardIsFull": {
+    "text": "Bảng điều khiển này đã đầy. Hãy tách thành hai để thêm.",
+    "source": "a59c0a9c"
+  },
+  "ask.saveDashboard": {
+    "text": "Lưu bảng điều khiển",
+    "source": "9e7ec79c"
+  },
+  "ask.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "ask.removeDashboard": {
+    "text": "Gỡ bảng điều khiển",
+    "source": "e2ebeea1"
+  },
+  "ask.dashboards": {
+    "text": "Bảng điều khiển",
+    "source": "4f961498"
+  },
+  "ask.dashboardsCouldnTLoad2": {
+    "text": "Không tải được bảng điều khiển. Hãy thử lại sau giây lát.",
+    "source": "86a5d8b5"
+  },
+  "ask.dashboard": {
+    "text": "Bảng điều khiển",
+    "source": "11f6d87b"
+  },
+  "ask.filters": {
+    "text": "Bộ lọc",
+    "source": "0b3aa6ec"
+  },
+  "ask.period": {
+    "text": "Kỳ",
+    "source": "87248424"
+  },
+  "ask.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "ask.all": {
+    "text": "Tất cả",
+    "source": "75afe364"
+  },
+  "ask.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "ask.oneClientClear": {
+    "text": "Một khách hàng · bỏ lọc",
+    "source": "e89d3f6a"
+  },
+  "ask.clearFilters": {
+    "text": "Bỏ bộ lọc",
+    "source": "240d53c9"
+  },
+  "ask.thisDashboardCouldnT": {
+    "text": "Không tải được bảng điều khiển này.",
+    "source": "6b1110e3"
+  },
+  "ask.csv": {
+    "text": "CSV",
+    "source": "7b21a23f"
+  },
+  "ask.png": {
+    "text": "PNG",
+    "source": "aceadefc"
+  },
+  "ask.changeMyView": {
+    "text": "Đổi giao diện của tôi",
+    "source": "34fab22a"
+  },
+  "ask.onlyYouSeeThese": {
+    "text": "Chỉ bạn thấy các thay đổi này. Phiên bản của quản trị viên vẫn là mặc định cho mọi người khác.",
+    "source": "b70ed754"
+  },
+  "ask.saveMyView": {
+    "text": "Lưu giao diện của tôi",
+    "source": "5ddae917"
+  },
+  "ask.search": {
+    "text": "Tìm kiếm",
+    "source": "c646a2c9"
+  },
+  "ask.searchEverything": {
+    "text": "Tìm mọi thứ",
+    "source": "e2b2a50e"
+  },
+  "ask.aNameAVendor": {
+    "text": "Tên, nhà cung cấp, số tiền như 1,250.00, tên tệp",
+    "source": "3a45c784"
+  },
+  "ask.searching": {
+    "text": "Đang tìm…",
+    "source": "2713de23"
+  },
+  "ask.nothingYouCanSee": {
+    "text": "Không có kết quả nào bạn xem được.",
+    "source": "9c255a59"
+  },
+  "ask.comments": {
+    "text": "Bình luận",
+    "source": "52582af7"
+  },
+  "ask.commentsCouldnTLoad": {
+    "text": "Không tải được bình luận.",
+    "source": "df416181"
+  },
+  "ask.noCommentsYet": {
+    "text": "Chưa có bình luận nào.",
+    "source": "ea48a91c"
+  },
+  "ask.newComment": {
+    "text": "Bình luận mới",
+    "source": "bf4ed1e4"
+  },
+  "ask.mentionSomeone": {
+    "text": "Nhắc đến ai đó",
+    "source": "6d23fa11"
+  },
+  "ask.comment": {
+    "text": "Bình luận",
+    "source": "984f9ffe"
+  },
+  "ask.example.lastMonth": {
+    "text": "Tháng trước chúng ta làm ăn thế nào?",
+    "source": "ac5d4db6"
+  },
+  "ask.example.waiting": {
+    "text": "Có gì đang chờ tôi duyệt?",
+    "source": "b4341749"
+  },
+  "ask.example.margin": {
+    "text": "Địa điểm nào có biên lợi nhuận tốt nhất năm nay?",
+    "source": "8e6d5d20"
+  },
+  "ask.help": {
+    "text": "Hỏi bằng lời thường. Câu trả lời chỉ dùng những gì quyền của bạn cho phép xem, và mọi màn hình vẫn dùng được khi không có Hỏi. Tên và thông tin liên hệ được ẩn khỏi dịch vụ AI và hiện lại ở đây.",
+    "source": "ee71d937"
+  },
+  "ask.asking": {
+    "text": "Đang hỏi…",
+    "source": "a49096d8"
+  },
+  "ask.ask": {
+    "text": "Hỏi",
+    "source": "7cfd61b2"
+  },
+  "ask.paused": {
+    "text": "Tạm dừng: chủ doanh nghiệp chưa đặt hạn mức chi mỗi tháng.",
+    "source": "a7acfc5b"
+  },
+  "ask.questions.one": {
+    "text": "1 câu hỏi",
+    "source": "ae0a54a8"
+  },
+  "ask.questions.other": {
+    "text": "{count} câu hỏi",
+    "source": "fcc4ad19"
+  },
+  "ask.usage": {
+    "text": "Tháng này ({month}): {questions}, khoảng {spent} trên {cap}.",
+    "source": "c500f1bd"
+  },
+  "ask.connect": {
+    "text": "Kết nối thẻ Anthropic ở trên để dùng Hỏi.",
+    "source": "799dd87e"
+  },
+  "ask.modelPrice": {
+    "text": "{name} ({input} đầu vào, {output} đầu ra mỗi triệu token)",
+    "source": "a49d9724"
+  },
+  "ask.save": {
+    "text": "Lưu cài đặt Hỏi",
+    "source": "dda9e356"
+  },
+  "dash.status.onTrack": {
+    "text": "đúng hướng",
+    "source": "8aeaddd7"
+  },
+  "dash.status.look": {
+    "text": "cần xem lại",
+    "source": "90ff1bac"
+  },
+  "dash.status.trouble": {
+    "text": "đang gặp vấn đề",
+    "source": "b4ce2eb1"
+  },
+  "dash.noRoles": {
+    "text": "Chưa có vai trò",
+    "source": "f762d8fd"
+  },
+  "dash.widgetsN": {
+    "text": "{n} tiện ích",
+    "source": "b2abc516"
+  },
+  "dash.startFrom": {
+    "text": "Bắt đầu từ mẫu này",
+    "source": "1d28c6e7"
+  },
+  "dash.widgetsOf": {
+    "text": "Tiện ích ({n} trên {max})",
+    "source": "22e2b40a"
+  },
+  "dash.periodFor": {
+    "text": "Kỳ cho {title}",
+    "source": "583099b7"
+  },
+  "dash.hideTable": {
+    "text": "Ẩn bảng",
+    "source": "34f455c9"
+  },
+  "dash.showTable": {
+    "text": "Hiện bảng",
+    "source": "12ffc2c8"
+  },
+  "search.kind.people": {
+    "text": "Nhân sự",
+    "source": "8390060e"
+  },
+  "search.kind.customers": {
+    "text": "Khách hàng",
+    "source": "f4b7b47e"
+  },
+  "search.kind.vendors": {
+    "text": "Nhà cung cấp",
+    "source": "1bed9a00"
+  },
+  "search.kind.clients": {
+    "text": "Khách hàng dịch vụ",
+    "source": "a1751b37"
+  },
+  "search.kind.bills": {
+    "text": "Hóa đơn phải trả",
+    "source": "04be595d"
+  },
+  "search.kind.invoices": {
+    "text": "Hóa đơn bán hàng",
+    "source": "1a59b7f9"
+  },
+  "search.kind.claims": {
+    "text": "Đề nghị thanh toán",
+    "source": "59daef34"
+  },
+  "search.kind.files": {
+    "text": "Tệp",
+    "source": "e71d1b30"
+  },
+  "comments.you": {
+    "text": "Bạn",
+    "source": "b5bdd13c"
+  },
+  "comments.remove": {
+    "text": "Gỡ {name}",
+    "source": "feab7316"
+  },
+  "comments.told.one": {
+    "text": "Đã báo cho {told} trên 1 người được nhắc tên.",
+    "source": "1db03aa6"
+  },
+  "comments.told.other": {
+    "text": "Đã báo cho {told} trên {count} người được nhắc tên.",
+    "source": "ed5d5bfc"
+  },
+  "ask.sc.month": {
+    "text": "tháng {n}",
+    "source": "d85011e1"
+  },
+  "ask.sc.loan": {
+    "text": "vay {rate}% trong {months} tháng",
+    "source": "7b00007d"
+  },
+  "ask.sc.aria": {
+    "text": "Bản nháp giả định: {name}",
+    "source": "442f4169"
+  },
+  "ask.sc.saved": {
+    "text": "Đã lưu",
+    "source": "8a6979e4"
+  },
+  "ask.sc.draft": {
+    "text": "Bản nháp, chưa lưu",
+    "source": "f1732c6e"
+  },
+  "ask.sc.hint": {
+    "text": "Trả lời để thay đổi, ví dụ “đổi thành 7 năm”. Chưa có gì được lưu cho đến khi bạn bấm Lưu.",
+    "source": "21f363f2"
+  },
+  "ask.sc.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "ask.sc.open": {
+    "text": "Mở trong Giả định",
+    "source": "e61d4606"
   }
 }

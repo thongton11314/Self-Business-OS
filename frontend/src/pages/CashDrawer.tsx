@@ -17,6 +17,7 @@ import {
 } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 import { centsOf } from "./BankMatch";
+import { getLang, translate, useT } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -42,7 +43,7 @@ function signed(c: bigint): string {
 }
 
 function offLabel(c: bigint): string {
-  return c === 0n ? "Balanced" : c < 0n ? "Short" : "Over";
+  return translate(getLang(), c === 0n ? "cash.balanced" : c < 0n ? "cash.short" : "cash.over");
 }
 
 /** The Cash drawer tab: one location's drawer, and closes waiting for review. */
@@ -53,6 +54,7 @@ export function CashDrawers(p: {
   toReview: CashCloseView[];
   actions: CashActions;
 }) {
+  const { t } = useT();
   const [picked, setPicked] = useState<bigint | undefined>(p.drawers[0]?.id);
   const drawer = p.drawers.find((d) => d.id === picked) ?? p.drawers[0];
   const free = p.units.filter((u) => !p.drawers.some((d) => d.unit_id === u.id));
@@ -73,25 +75,26 @@ export function CashDrawers(p: {
       )}
       {drawer && <DrawerDay key={drawer.id.toString()} drawer={drawer} actions={p.actions} />}
       {free.length > 0 && <NewDrawer units={free} actions={p.actions} />}
-      {!drawer && free.length === 0 && <p className="text-sm text-slate-500">No cash drawer you can open here.</p>}
+      {!drawer && free.length === 0 && <p className="text-sm text-slate-500">{t("sales.noCashDrawerYou")}</p>}
     </div>
   );
 }
 
 function NewDrawer({ units, actions }: { units: NodeView[]; actions: CashActions }) {
+  const { t } = useT();
   const [unit, setUnit] = useState(units[0]?.id.toString() ?? "");
-  const [name, setName] = useState("Front desk drawer");
+  const [name, setName] = useState(() => translate(getLang(), "cash.defaultName"));
   const [float, setFloat] = useState("200");
   const [error, setError] = useState<string>();
   return (
     <form
       className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800"
-      aria-label="Set up a cash drawer"
+      aria-label={t("sales.setUpACash")}
       onSubmit={async (e) => {
         e.preventDefault();
         setError(undefined);
         const cents = float.trim() === "0" ? 0n : centsOf(float);
-        if (cents === undefined) return setError("Enter the float in dollars.");
+        if (cents === undefined) return setError(t("cash.err.float"));
         try {
           await actions.saveDrawer({ unit_id: BigInt(unit), name, float_cents: cents });
         } catch (err) {
@@ -99,7 +102,7 @@ function NewDrawer({ units, actions }: { units: NodeView[]; actions: CashActions
         }
       }}
     >
-      <p className="w-full text-sm font-medium">Set up a cash drawer</p>
+      <p className="w-full text-sm font-medium">{t("sales.setUpACash")}</p>
       <label className="text-sm">
         Location{" "}
         <select className={input} value={unit} onChange={(e) => setUnit(e.target.value)}>
@@ -117,7 +120,7 @@ function NewDrawer({ units, actions }: { units: NodeView[]; actions: CashActions
         Float ($) <input className={`${input} w-24`} inputMode="decimal" value={float} onChange={(e) => setFloat(e.target.value)} />
       </label>
       <button type="submit" className={button}>
-        Add drawer
+        {t("sales.addDrawer")}
       </button>
       {error && (
         <p role="alert" className="w-full text-sm text-red-700">
@@ -162,6 +165,7 @@ function DrawerDay({ drawer, actions }: { drawer: CashDrawerView; actions: CashA
 }
 
 export function DayView({ view, actions, reload }: { view: CashDayView; actions: CashActions; reload: () => Promise<void> }) {
+  const { t } = useT();
   const close = view.close;
   return (
     <div className="space-y-3">
@@ -171,14 +175,15 @@ export function DayView({ view, actions, reload }: { view: CashDayView; actions:
       ) : view.can_close ? (
         <Count view={view} actions={actions} reload={reload} />
       ) : (
-        <p className="text-sm text-slate-500">This day isn't closed yet.</p>
+        <p className="text-sm text-slate-500">{t("sales.thisDayIsnT")}</p>
       )}
-      <p className="text-xs text-slate-500">Cash tips go to staff, not the drawer: each person enters their cash tips when they clock out.</p>
+      <p className="text-xs text-slate-500">{t("sales.cashTipsGoTo")}</p>
     </div>
   );
 }
 
 function PaidOuts({ view, actions, reload }: { view: CashDayView; actions: CashActions; reload: () => Promise<void> }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -202,9 +207,9 @@ function PaidOuts({ view, actions, reload }: { view: CashDayView; actions: CashA
   }
   return (
     <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-      <p className="text-sm font-medium">Paid out of the drawer today</p>
+      <p className="text-sm font-medium">{t("sales.paidOutOfThe")}</p>
       {view.paid_outs.length === 0 ? (
-        <p className="text-sm text-slate-500">None.</p>
+        <p className="text-sm text-slate-500">{t("sales.none2")}</p>
       ) : (
         <ul className="text-sm">
           {view.paid_outs.map((po) => (
@@ -217,20 +222,20 @@ function PaidOuts({ view, actions, reload }: { view: CashDayView; actions: CashA
       )}
       {canAdd && !open && (
         <button type="button" className={`${button} mt-2`} onClick={start}>
-          Add a paid-out
+          {t("sales.addAPaidOut")}
         </button>
       )}
       {open && (
         <form
-          aria-label="Add a paid-out"
+          aria-label={t("sales.addAPaidOut")}
           className="mt-2 flex flex-wrap items-end gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             setError(undefined);
             const cents = centsOf(amount);
-            if (cents === undefined) return setError("Enter the amount in dollars.");
-            if (!file) return setError("Take a photo of the receipt.");
-            if (!account) return setError("Pick what it was for.");
+            if (cents === undefined) return setError(t("cash.err.amount"));
+            if (!file) return setError(t("cash.err.photo"));
+            if (!account) return setError(t("cash.err.account"));
             setBusy(true);
             try {
               const receipt = await actions.upload!(file, view.drawer.unit_id);
@@ -267,7 +272,7 @@ function PaidOuts({ view, actions, reload }: { view: CashDayView; actions: CashA
             Receipt photo <input type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0])} />
           </label>
           <button type="submit" className={button} disabled={busy}>
-            {busy ? "Saving…" : "Save paid-out"}
+            {busy ? t("cash.saving") : t("cash.savePaidOut")}
           </button>
         </form>
       )}
@@ -281,19 +286,20 @@ function PaidOuts({ view, actions, reload }: { view: CashDayView; actions: CashA
 }
 
 function Count({ view, actions, reload }: { view: CashDayView; actions: CashActions; reload: () => Promise<void> }) {
+  const { t } = useT();
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   return (
     <form
-      aria-label="Count the cash"
+      aria-label={t("sales.countTheCash")}
       className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800"
       onSubmit={async (e) => {
         e.preventDefault();
         setError(undefined);
         const cents = counted.trim() === "0" ? 0n : centsOf(counted);
-        if (cents === undefined) return setError("Enter what you counted, in dollars.");
+        if (cents === undefined) return setError(t("cash.err.counted"));
         setBusy(true);
         try {
           await actions.close(view.drawer.id, view.day, cents, note);
@@ -305,10 +311,8 @@ function Count({ view, actions, reload }: { view: CashDayView; actions: CashActi
         }
       }}
     >
-      <p className="text-sm font-medium">1. Count the cash</p>
-      <p className="text-sm text-slate-600 dark:text-slate-300">
-        Count everything in the drawer, including the {dollars(view.drawer.float_cents)} float. The expected amount stays hidden until you submit, so the count is honest.
-      </p>
+      <p className="text-sm font-medium">{t("cash.step1")}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">{t("cash.countHelp", { float: dollars(view.drawer.float_cents) })}</p>
       <label className="block text-sm">
         Counted ($) <input className={`${input} w-32 text-lg`} inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} />
       </label>
@@ -316,7 +320,7 @@ function Count({ view, actions, reload }: { view: CashDayView; actions: CashActi
         Note (needed when more than $10 off) <input className={`${input} w-full`} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <button type="submit" className={primary} disabled={busy}>
-        {busy ? "Submitting…" : "Submit count"}
+        {busy ? t("cash.submitting") : t("cash.submitCount")}
       </button>
       {error && (
         <p role="alert" className="text-sm text-red-700">
@@ -328,20 +332,21 @@ function Count({ view, actions, reload }: { view: CashDayView; actions: CashActi
 }
 
 function Breakdown({ close }: { close: CashCloseView }) {
+  const { t } = useT();
   const off = close.difference_cents;
   const big = (off < 0n ? -off : off) > ALLOWANCE_CENTS;
   const rows: [string, string][] = [
-    ["Float at open", dollars(close.float_cents)],
-    ["Cash sales", dollars(close.cash_sales_cents)],
-    ...(close.cash_refunds_cents ? ([["Cash refunds", `−${dollars(close.cash_refunds_cents)}`]] as [string, string][]) : []),
-    ...(close.paid_out_cents ? ([["Paid out", `−${dollars(close.paid_out_cents)}`]] as [string, string][]) : []),
-    ["Expected in drawer", dollars(close.expected_cents)],
-    ["Counted", dollars(close.counted_cents)],
+    [t("cash.row.float"), dollars(close.float_cents)],
+    [t("cash.row.sales"), dollars(close.cash_sales_cents)],
+    ...(close.cash_refunds_cents ? ([[t("cash.row.refunds"), `−${dollars(close.cash_refunds_cents)}`]] as [string, string][]) : []),
+    ...(close.paid_out_cents ? ([[t("cash.row.paidOut"), `−${dollars(close.paid_out_cents)}`]] as [string, string][]) : []),
+    [t("cash.row.expected"), dollars(close.expected_cents)],
+    [t("cash.row.counted"), dollars(close.counted_cents)],
     [offLabel(off), signed(off)],
   ];
   return (
     <div>
-      <table className="w-full text-sm" aria-label="Expected and counted">
+      <table className="w-full text-sm" aria-label={t("sales.expectedAndCounted")}>
         <tbody>
           {rows.map(([k, v]) => (
             <tr key={k} className="border-b border-slate-100 dark:border-slate-800">
@@ -352,43 +357,35 @@ function Breakdown({ close }: { close: CashCloseView }) {
         </tbody>
       </table>
       <p className={`mt-2 rounded-md p-2 text-sm ${big ? "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "bg-teal-50 text-teal-900 dark:bg-teal-950 dark:text-teal-200"}`}>
-        {close.status === CashCloseStatus.Review
-          ? "More than $10 off. The owner has a task to review it."
-          : off === 0n
-            ? "Balanced."
-            : big
-              ? "Reviewed by the owner and posted to cash over and short."
-              : "Within the $10 allowance. Posted to cash over and short."}
+        {close.status === CashCloseStatus.Review ? t("cash.result.review") : off === 0n ? t("cash.result.balanced") : big ? t("cash.result.reviewed") : t("cash.result.within")}
       </p>
-      {close.note && <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Note: {close.note}</p>}
-      {close.review_note && <p className="text-sm text-slate-600 dark:text-slate-300">Owner's note: {close.review_note}</p>}
+      {close.note && <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t("cash.note", { note: close.note })}</p>}
+      {close.review_note && <p className="text-sm text-slate-600 dark:text-slate-300">{t("cash.ownerNote", { note: close.review_note })}</p>}
     </div>
   );
 }
 
 function Result({ close, actions, reload }: { close: CashCloseView; actions: CashActions; reload: () => Promise<void> }) {
+  const { t } = useT();
   const bag = close.bag;
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-        <p className="text-sm font-medium">2. Compare with what the point of sale recorded</p>
+        <p className="text-sm font-medium">{t("cash.step2")}</p>
         <Breakdown close={close} />
       </div>
       <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-        <p className="text-sm font-medium">3. Bag the deposit</p>
+        <p className="text-sm font-medium">{t("cash.step3")}</p>
         {bag ? (
           <>
             <p className="text-sm">
-              Deposit bag #{bag.id.toString()}: <strong>{dollars(bag.amount_cents)}</strong>, leaving the {dollars(close.float_cents)} float in the drawer.
+              {t("cash.bag", { id: bag.id.toString() })} <strong>{dollars(bag.amount_cents)}</strong>
+              {t("cash.bagLeaving", { float: dollars(close.float_cents) })}
             </p>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              {bag.deposited
-                ? "Matched in the bank."
-                : "Business OS matches it when the deposit shows in the bank, and reminds you if it isn't there within 2 days."}
-            </p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">{bag.deposited ? t("cash.bagMatched") : t("cash.bagWaiting")}</p>
           </>
         ) : (
-          <p className="text-sm text-slate-500">Nothing over the float to deposit.</p>
+          <p className="text-sm text-slate-500">{t("sales.nothingOverTheFloat")}</p>
         )}
       </div>
       <ReopenButton close={close} actions={actions} reload={reload} />
@@ -397,6 +394,7 @@ function Result({ close, actions, reload }: { close: CashCloseView; actions: Cas
 }
 
 function ReopenButton({ close, actions, reload }: { close: CashCloseView; actions: CashActions; reload: () => Promise<void> }) {
+  const { t } = useT();
   const [error, setError] = useState<string>();
   if (close.bag?.deposited) return null;
   return (
@@ -414,9 +412,9 @@ function ReopenButton({ close, actions, reload }: { close: CashCloseView; action
           }
         }}
       >
-        Reopen for a recount
+        {t("sales.reopenForARecount")}
       </button>
-      <span className="ml-2 text-xs text-slate-500">The owner or a finance controller reopens a close.</span>
+      <span className="ml-2 text-xs text-slate-500">{t("sales.theOwnerOrA")}</span>
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}
@@ -427,9 +425,10 @@ function ReopenButton({ close, actions, reload }: { close: CashCloseView; action
 }
 
 function Reviews({ closes, actions }: { closes: CashCloseView[]; actions: CashActions }) {
+  const { t } = useT();
   return (
     <div className="space-y-2 rounded-lg border border-amber-300 p-3 dark:border-amber-800">
-      <p className="text-sm font-medium">Drawers to review</p>
+      <p className="text-sm font-medium">{t("sales.drawersToReview")}</p>
       {closes.map((c) => (
         <ReviewOne key={c.id.toString()} close={c} actions={actions} />
       ))}
@@ -438,6 +437,7 @@ function Reviews({ closes, actions }: { closes: CashCloseView[]; actions: CashAc
 }
 
 function ReviewOne({ close, actions }: { close: CashCloseView; actions: CashActions }) {
+  const { t } = useT();
   const [note, setNote] = useState("");
   const [error, setError] = useState<string>();
   return (
@@ -447,7 +447,7 @@ function ReviewOne({ close, actions }: { close: CashCloseView; actions: CashActi
       </p>
       <Breakdown close={close} />
       <div className="mt-2 flex flex-wrap gap-2">
-        <input className={input} aria-label="Your note" placeholder="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
+        <input className={input} aria-label={t("sales.yourNote")} placeholder={t("sales.yourNote")} value={note} onChange={(e) => setNote(e.target.value)} />
         <button
           type="button"
           className={button}
@@ -460,7 +460,7 @@ function ReviewOne({ close, actions }: { close: CashCloseView; actions: CashActi
             }
           }}
         >
-          Accept and post
+          {t("sales.acceptAndPost")}
         </button>
         <button
           type="button"
@@ -474,7 +474,7 @@ function ReviewOne({ close, actions }: { close: CashCloseView; actions: CashActi
             }
           }}
         >
-          Reopen for a recount
+          {t("sales.reopenForARecount")}
         </button>
       </div>
       {error && (

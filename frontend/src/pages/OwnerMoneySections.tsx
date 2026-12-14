@@ -9,6 +9,9 @@ import { useAuth } from "../auth/auth";
 import { NodeKindKey, type LoanTermsView, type LoanView, type NodeView, type PastMonthRow, type PastYearsSummary } from "../bindings/organization/organization";
 import { dollars, parseDollars } from "./AdminPage";
 import { parsePercent, percent } from "./CatalogsSection";
+import { dateLocale, formatDate, getLang, translate, useT, type MessageKey, type Vars } from "../i18n";
+
+const tr = (key: MessageKey, vars?: Vars) => translate(getLang(), key, vars);
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -22,12 +25,12 @@ export function currentTerms(l: LoanView, today: string): LoanTermsView | undefi
 }
 
 export function balanceText(l: LoanView): string {
-  return l.credit_limit_cents !== undefined ? `${whole(l.balance_cents)} of ${whole(l.credit_limit_cents)}` : whole(l.balance_cents);
+  return l.credit_limit_cents !== undefined ? tr("money.balanceOf", { balance: whole(l.balance_cents), limit: whole(l.credit_limit_cents) }) : whole(l.balance_cents);
 }
 
 export function rateText(l: LoanView, t: LoanTermsView | undefined): string {
   if (!t) return "";
-  return `${percent(t.rate_bp)}${l.variable_rate ? ", variable" : ""}`;
+  return l.variable_rate ? tr("money.rateVariable", { rate: percent(t.rate_bp) }) : percent(t.rate_bp);
 }
 
 // ---- Loans ----
@@ -39,6 +42,7 @@ export type LoanActions = {
 };
 
 export function LoansSection() {
+  const { t } = useT();
   const { api, principal } = useAuth();
   const qc = useQueryClient();
   const key = ["loans", principal];
@@ -49,19 +53,20 @@ export function LoansSection() {
     setTerms: (id, t) => m.mutateAsync(async () => ok(await api!.set_loan_terms(id, t))),
     archive: (id, a) => m.mutateAsync(async () => ok(await api!.archive_loan(id, a))),
   };
-  if (q.isLoading) return <p>Loading loans…</p>;
+  if (q.isLoading) return <p>{t("money.loadingLoans")}</p>;
   if (q.error) return <p role="alert">{q.error.message}</p>;
   return <LoansScreen loans={q.data ?? []} actions={actions} />;
 }
 
 export function LoansScreen({ loans, actions, today = new Date().toISOString().slice(0, 10) }: { loans: LoanView[]; actions: LoanActions; today?: string }) {
+  const { t } = useT();
   const [open, setOpen] = useState<string>();
   return (
-    <section aria-label="Loans">
+    <section aria-label={t("money.loans")}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Loans</h2>
-          <p className="text-sm text-slate-500">Money you owe today. Only you see and change loans.</p>
+          <h2 className="text-lg font-semibold">{t("money.loans")}</h2>
+          <p className="text-sm text-slate-500">{t("money.moneyYouOweToday")}</p>
         </div>
         {open !== "new" && (
           <button type="button" className={button} onClick={() => setOpen("new")}>
@@ -78,9 +83,9 @@ export function LoansScreen({ loans, actions, today = new Date().toISOString().s
         <table className="w-full text-left text-sm">
           <thead className="text-slate-500">
             <tr>
-              {["Loan", "Lender", "Balance today", "Rate a year", "Monthly payment", "Ends", "Pays for", ""].map((h) => (
+              {(["money.loan", "money.lender", "money.balanceToday", "money.rateAYear", "money.monthlyPayment", "money.ends", "money.paysFor", ""] as const).map((h) => (
                 <th key={h} className="py-1 pr-3 font-normal">
-                  {h}
+                  {h && t(h)}
                 </th>
               ))}
             </tr>
@@ -88,7 +93,7 @@ export function LoansScreen({ loans, actions, today = new Date().toISOString().s
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
             {loans.map((l) => {
               const id = l.id!.toString();
-              const t = currentTerms(l, today);
+              const terms = currentTerms(l, today);
               if (open === id || open === `terms-${id}`)
                 return (
                   <tr key={id}>
@@ -105,22 +110,22 @@ export function LoansScreen({ loans, actions, today = new Date().toISOString().s
                 <tr key={id} className={l.archived ? "text-slate-500" : ""}>
                   <td className="py-2 pr-3">
                     {l.name}
-                    {l.archived && <span className="ml-2 text-xs">Archived</span>}
+                    {l.archived && <span className="ml-2 text-xs">{t("money.archived")}</span>}
                   </td>
                   <td className="py-2 pr-3">{l.lender}</td>
                   <td className="py-2 pr-3">{balanceText(l)}</td>
-                  <td className="py-2 pr-3">{rateText(l, t)}</td>
-                  <td className="py-2 pr-3">{t ? (t.payment_cents === undefined ? "Interest only" : whole(t.payment_cents)) : ""}</td>
-                  <td className="py-2 pr-3">{l.ends_on ?? ""}</td>
+                  <td className="py-2 pr-3">{rateText(l, terms)}</td>
+                  <td className="py-2 pr-3">{terms ? (terms.payment_cents === undefined ? t("money.interestOnly") : whole(terms.payment_cents)) : ""}</td>
+                  <td className="py-2 pr-3">{l.ends_on ? formatDate(getLang(), l.ends_on) : ""}</td>
                   <td className="py-2 pr-3">{l.pays_for}</td>
                   <td className="whitespace-nowrap py-2 text-right">
                     {!l.archived && (
                       <>
-                        <button type="button" className={`${button} mr-2`} aria-label={`Edit ${l.name}`} onClick={() => setOpen(id)}>
-                          Edit
+                        <button type="button" className={`${button} mr-2`} aria-label={t("money.editName", { name: l.name })} onClick={() => setOpen(id)}>
+                          {t("money.edit")}
                         </button>
-                        <button type="button" className={`${button} mr-2`} aria-label={`Change rate for ${l.name}`} onClick={() => setOpen(`terms-${id}`)}>
-                          Change rate
+                        <button type="button" className={`${button} mr-2`} aria-label={t("money.changeRateFor", { name: l.name })} onClick={() => setOpen(`terms-${id}`)}>
+                          {t("money.changeRate")}
                         </button>
                       </>
                     )}
@@ -134,16 +139,14 @@ export function LoansScreen({ loans, actions, today = new Date().toISOString().s
             {loans.length === 0 && (
               <tr>
                 <td colSpan={8} className="py-3 text-slate-500">
-                  No loans yet.
+                  {t("money.noLoansYet")}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-slate-500">
-        Change a rate or payment with a start date, for example when a variable rate moves. Forecasts and what-if scenarios use these loans automatically. Business OS never makes payments.
-      </p>
+      <p className="mt-2 text-xs text-slate-500">{t("money.changeARateOr")}</p>
     </section>
   );
 }
@@ -169,14 +172,15 @@ function useSubmit<T>(build: () => T | string, onSave: (t: T) => Promise<unknown
 }
 
 function Buttons({ busy, done, error }: { busy: boolean; done: () => void; error?: string }) {
+  const { t } = useT();
   return (
     <>
       <div className="flex items-end gap-2 sm:col-span-3">
         <button type="submit" className={primary} disabled={busy}>
-          Save
+          {t("money.save")}
         </button>
         <button type="button" className={button} onClick={done}>
-          Cancel
+          {t("money.cancel")}
         </button>
       </div>
       {error && (
@@ -191,15 +195,16 @@ function Buttons({ busy, done, error }: { busy: boolean; done: () => void; error
 const centsText = (c: bigint | undefined) => (c === undefined ? "" : (Number(c) / 100).toFixed(2).replace(/\.00$/, ""));
 
 function termsFrom(date: string, rate: string, payment: string, interestOnly: boolean): LoanTermsView | string {
-  if (!date) return "Pick the date the rate starts";
+  if (!date) return tr("money.err.rateDate");
   const r = parsePercent(rate);
-  if (r === null || r === undefined || r < 0) return "Rate must be a percentage";
+  if (r === null || r === undefined || r < 0) return tr("money.err.rate");
   const p = interestOnly ? undefined : parseDollars(payment);
-  if (p === null) return "Payment must be a dollar amount";
+  if (p === null) return tr("money.err.payment");
   return { effective_on: date, rate_bp: r, payment_cents: p };
 }
 
 function LoanForm({ item, onSave, done }: { item?: LoanView; onSave: LoanActions["save"]; done: () => void }) {
+  const { t } = useT();
   const [name, setName] = useState(item?.name ?? "");
   const [lender, setLender] = useState(item?.lender ?? "");
   const [balance, setBalance] = useState(centsText(item?.balance_cents));
@@ -213,9 +218,9 @@ function LoanForm({ item, onSave, done }: { item?: LoanView; onSave: LoanActions
   const [interestOnly, setInterestOnly] = useState(false);
   const build = (): LoanView | string => {
     const b = parseDollars(balance);
-    if (b === null || b === undefined) return "Balance must be a dollar amount";
+    if (b === null || b === undefined) return t("money.err.balance");
     const lim = parseDollars(limit);
-    if (lim === null) return "Credit limit must be a dollar amount";
+    if (lim === null) return t("money.err.limit");
     let terms = item?.terms ?? [];
     if (!item) {
       const t = termsFrom(from, rate, payment, interestOnly);
@@ -228,50 +233,50 @@ function LoanForm({ item, onSave, done }: { item?: LoanView; onSave: LoanActions
   return (
     <form onSubmit={submit} className="grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-3 dark:border-slate-800">
       <label className="grid gap-1 text-sm">
-        Loan
+        {t("money.loan")}
         <input className={input} value={name} required maxLength={120} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">
-        Lender
+        {t("money.lender")}
         <input className={input} value={lender} required maxLength={120} onChange={(e) => setLender(e.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">
-        Balance today
+        {t("money.balanceToday")}
         <input className={input} value={balance} required inputMode="decimal" onChange={(e) => setBalance(e.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">
-        Credit limit (lines of credit only)
+        {t("money.creditLimitLinesOf")}
         <input className={input} value={limit} inputMode="decimal" onChange={(e) => setLimit(e.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">
-        Ends
+        {t("money.ends")}
         <input type="date" className={input} value={ends} onChange={(e) => setEnds(e.target.value)} />
       </label>
       <label className="flex items-end gap-2 text-sm">
         <input type="checkbox" checked={variable} onChange={(e) => setVariable(e.target.checked)} />
-        Variable rate
+        {t("money.variableRate")}
       </label>
       <label className="grid gap-1 text-sm sm:col-span-3">
-        Pays for
-        <input className={input} value={paysFor} maxLength={120} placeholder="San Jose location" onChange={(e) => setPaysFor(e.target.value)} />
+        {t("money.paysFor")}
+        <input className={input} value={paysFor} maxLength={120} placeholder={t("money.sanJoseLocation")} onChange={(e) => setPaysFor(e.target.value)} />
       </label>
       {!item && (
         <>
           <label className="grid gap-1 text-sm">
-            Rate a year
+            {t("money.rateAYear")}
             <input className={input} value={rate} placeholder="7.5%" onChange={(e) => setRate(e.target.value)} />
           </label>
           <label className="grid gap-1 text-sm">
-            Monthly payment
+            {t("money.monthlyPayment")}
             <input className={input} value={payment} disabled={interestOnly} inputMode="decimal" onChange={(e) => setPayment(e.target.value)} />
           </label>
           <label className="grid gap-1 text-sm">
-            Since
+            {t("money.since")}
             <input type="date" className={input} value={from} onChange={(e) => setFrom(e.target.value)} />
           </label>
           <label className="flex items-center gap-2 text-sm sm:col-span-3">
             <input type="checkbox" checked={interestOnly} onChange={(e) => setInterestOnly(e.target.checked)} />
-            Interest only
+            {t("money.interestOnly")}
           </label>
         </>
       )}
@@ -281,6 +286,7 @@ function LoanForm({ item, onSave, done }: { item?: LoanView; onSave: LoanActions
 }
 
 function TermsForm({ loan, onSave, done }: { loan: LoanView; onSave: (t: LoanTermsView) => Promise<unknown>; done: () => void }) {
+  const { t } = useT();
   const last = loan.terms[loan.terms.length - 1];
   const [from, setFrom] = useState(new Date().toISOString().slice(0, 10));
   const [rate, setRate] = useState(last ? percent(last.rate_bp) : "");
@@ -291,20 +297,20 @@ function TermsForm({ loan, onSave, done }: { loan: LoanView; onSave: (t: LoanTer
     <form onSubmit={submit} className="grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-3 dark:border-slate-800">
       <p className="text-sm font-medium sm:col-span-3">New rate for {loan.name}</p>
       <label className="grid gap-1 text-sm">
-        Starts on
+        {t("money.startsOn")}
         <input type="date" className={input} value={from} onChange={(e) => setFrom(e.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">
-        Rate a year
+        {t("money.rateAYear")}
         <input className={input} value={rate} onChange={(e) => setRate(e.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">
-        Monthly payment
+        {t("money.monthlyPayment")}
         <input className={input} value={payment} disabled={interestOnly} inputMode="decimal" onChange={(e) => setPayment(e.target.value)} />
       </label>
       <label className="flex items-center gap-2 text-sm sm:col-span-3">
         <input type="checkbox" checked={interestOnly} onChange={(e) => setInterestOnly(e.target.checked)} />
-        Interest only
+        {t("money.interestOnly")}
       </label>
       <Buttons busy={busy} done={done} error={error} />
     </form>
@@ -376,23 +382,23 @@ export function parsePastYears(text: string, places: readonly NodeView[]): Parse
   const lines = splitCsv(text.replace(/^﻿/, ""));
   const errors: string[] = [];
   const rows: PastMonthRow[] = [];
-  if (lines.length === 0) return { rows, errors: ["The file is empty."] };
+  if (lines.length === 0) return { rows, errors: [tr("money.err.empty")] };
   const head = lines[0].map((h) => h.trim().toLowerCase());
   const col = (name: string) => head.indexOf(name);
   const missing = TEMPLATE_HEADER.slice(0, 6).filter((h) => col(h) < 0);
-  if (missing.length) return { rows, errors: [`Missing columns: ${missing.join(", ")}. Start from the template.`] };
+  if (missing.length) return { rows, errors: [tr("money.err.columns", { columns: missing.join(", ") })] };
   const byName = new Map(places.map((p) => [p.name.trim().toLowerCase(), p.id]));
   lines.slice(1).forEach((r, i) => {
-    const at = `Row ${i + 2}`;
+    const at = tr("money.row", { n: i + 2 });
     const get = (name: string) => (col(name) >= 0 ? (r[col(name)] ?? "").trim() : "");
     const m = /^(\d{4})-(\d{2})$/.exec(get("month"));
-    if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return errors.push(`${at}: month must look like 2025-03`);
+    if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return errors.push(tr("money.err.month", { at }));
     const node = byName.get(get("location").toLowerCase());
-    if (node === undefined) return errors.push(`${at}: no location named "${get("location")}"`);
+    if (node === undefined) return errors.push(tr("money.err.location", { at, name: get("location") }));
     const money: bigint[] = [];
     for (const name of ["revenue", "labor", "rent", "other_costs"]) {
       const v = parseDollars(get(name) || "0");
-      if (v === null || v === undefined) return errors.push(`${at}: ${name.replace("_", " ")} must be a dollar amount`);
+      if (v === null || v === undefined) return errors.push(tr("money.err.dollars", { what: `${at}: ${name.replace("_", " ")}` }));
       money.push(v);
     }
     const count = (name: string): bigint | undefined | null => {
@@ -402,7 +408,7 @@ export function parsePastYears(text: string, places: readonly NodeView[]): Parse
     };
     const customers = count("customers");
     const staff = count("staff");
-    if (customers === null || staff === null) return errors.push(`${at}: customer and staff counts are whole numbers`);
+    if (customers === null || staff === null) return errors.push(tr("money.err.counts", { at }));
     rows.push({
       period: Number(m[1]) * 100 + Number(m[2]),
       node_id: node,
@@ -449,16 +455,17 @@ export function previewTotals(rows: readonly PastMonthRow[]): PastYearsSummary {
   };
 }
 
-const monthText = (p?: number) => (p === undefined ? "" : new Date(Math.floor(p / 100), (p % 100) - 1, 1).toLocaleString("en-US", { month: "short", year: "numeric" }));
+const monthText = (p?: number) => (p === undefined ? "" : new Date(Math.floor(p / 100), (p % 100) - 1, 1).toLocaleString(dateLocale(), { month: "short", year: "numeric" }));
 
 function Totals({ s }: { s: PastYearsSummary }) {
+  const { t } = useT();
   return (
     <table className="mt-2 w-full text-left text-sm">
       <thead className="text-slate-500">
         <tr>
-          {["Year", "Months", "Revenue", "Labor", "Rent", "Other costs", "Profit"].map((h) => (
+          {(["money.col.year", "money.col.months", "insight.row.revenue", "money.col.labor", "money.col.rent", "money.col.other", "insight.row.profit"] as const).map((h) => (
             <th key={h} className="py-1 pr-3 font-normal">
-              {h}
+              {t(h)}
             </th>
           ))}
         </tr>
@@ -483,6 +490,7 @@ function Totals({ s }: { s: PastYearsSummary }) {
 export type PastYearActions = { replace: (rows: PastMonthRow[]) => Promise<unknown> };
 
 export function PastYearsSection({ nodes }: { nodes: readonly NodeView[] }) {
+  const { t } = useT();
   const { api, principal } = useAuth();
   const qc = useQueryClient();
   const key = ["past_years", principal];
@@ -491,12 +499,13 @@ export function PastYearsSection({ nodes }: { nodes: readonly NodeView[] }) {
     mutationFn: async (rows: PastMonthRow[]) => ok(await api!.replace_past_years(rows)),
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
-  if (q.isLoading) return <p>Loading past years…</p>;
+  if (q.isLoading) return <p>{t("money.loadingPastYears")}</p>;
   if (q.error) return <p role="alert">{q.error.message}</p>;
   return <PastYearsScreen saved={q.data!} places={pastYearPlaces(nodes)} actions={{ replace: (r) => m.mutateAsync(r) }} />;
 }
 
 export function PastYearsScreen({ saved, places, actions }: { saved: PastYearsSummary; places: readonly NodeView[]; actions: PastYearActions }) {
+  const { t } = useT();
   const [parsed, setParsed] = useState<ParsedPastYears>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -521,22 +530,22 @@ export function PastYearsScreen({ saved, places, actions }: { saved: PastYearsSu
     }
   };
   return (
-    <section aria-label="Past years">
-      <h2 className="text-lg font-semibold">Past years</h2>
-      <p className="text-sm text-slate-500">Monthly totals from before Business OS, so trends show up to 3 years from day one. Only you see them.</p>
+    <section aria-label={t("money.pastYears")}>
+      <h2 className="text-lg font-semibold">{t("money.pastYears")}</h2>
+      <p className="text-sm text-slate-500">{t("money.monthlyTotalsFromBefore")}</p>
       <ol className="mt-3 grid gap-3 sm:grid-cols-3">
         <li className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
           <p className="font-medium">1. Download the template</p>
-          <p className="text-slate-500">One row per month and location: revenue, labor, rent and other costs. Customer and staff counts optional.</p>
+          <p className="text-slate-500">{t("money.oneRowPerMonth")}</p>
           <button type="button" className={`${button} mt-2`} onClick={download} disabled={places.length === 0}>
-            Download template
+            {t("money.downloadTemplate")}
           </button>
         </li>
         <li className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
           <p className="font-medium">2. Upload it</p>
-          <p className="text-slate-500">From a CPA report or your old accounting app, saved as CSV (Excel: File, Save as, CSV).</p>
+          <p className="text-slate-500">{t("money.fromACpaReport")}</p>
           <label className="mt-2 block">
-            <span className="sr-only">Past years file</span>
+            <span className="sr-only">{t("money.pastYearsFile")}</span>
             <input
               type="file"
               accept=".csv,text/csv"
@@ -549,14 +558,14 @@ export function PastYearsScreen({ saved, places, actions }: { saved: PastYearsSu
         </li>
         <li className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
           <p className="font-medium">3. Check and save</p>
-          <p className="text-slate-500">Preview totals per year and fix anything that looks off before saving.</p>
+          <p className="text-slate-500">{t("money.previewTotalsPerYear")}</p>
         </li>
       </ol>
       {parsed && (
         <div className="mt-4 rounded-lg border border-slate-200 p-4 dark:border-slate-800" data-testid="past-years-preview">
           {parsed.errors.length > 0 ? (
             <>
-              <p className="font-medium text-red-700 dark:text-red-400">Fix these rows and upload again:</p>
+              <p className="font-medium text-red-700 dark:text-red-400">{t("owner.fixRows")}</p>
               <ul className="mt-1 list-disc pl-5 text-sm">
                 {parsed.errors.slice(0, 20).map((e) => (
                   <li key={e}>{e}</li>
@@ -569,10 +578,10 @@ export function PastYearsScreen({ saved, places, actions }: { saved: PastYearsSu
               <Totals s={previewTotals(parsed.rows)} />
               <div className="mt-3 flex gap-2">
                 <button type="button" className={primary} disabled={busy} onClick={() => run(parsed.rows)}>
-                  Save, replacing what's saved
+                  {t("money.saveReplacingWhatS")}
                 </button>
                 <button type="button" className={button} onClick={() => setParsed(undefined)}>
-                  Cancel
+                  {t("money.cancel")}
                 </button>
               </div>
             </>
@@ -587,18 +596,16 @@ export function PastYearsScreen({ saved, places, actions }: { saved: PastYearsSu
       <div className="mt-4 text-sm">
         {saved.months > 0 ? (
           <>
-            <p data-testid="past-years-saved">
-              {saved.months} months saved · {monthText(saved.first)} to {monthText(saved.last)}
-            </p>
+            <p data-testid="past-years-saved">{t("money.savedMonths", { n: saved.months, from: monthText(saved.first), to: monthText(saved.last) })}</p>
             <Totals s={saved} />
             <button type="button" className={`${button} mt-2`} disabled={busy} onClick={() => run([])}>
-              Delete all past years
+              {t("money.deleteAllPastYears")}
             </button>
           </>
         ) : (
-          <p className="text-slate-500">No past years saved.</p>
+          <p className="text-slate-500">{t("money.noPastYearsSaved")}</p>
         )}
-        <p className="mt-2 text-xs text-slate-500">Used for charts only. They are never posted to the books, and you can replace or delete them at any time.</p>
+        <p className="mt-2 text-xs text-slate-500">{t("money.usedForChartsOnly")}</p>
       </div>
     </section>
   );

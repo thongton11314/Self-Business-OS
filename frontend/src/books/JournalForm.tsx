@@ -5,6 +5,7 @@ import type { AccountView, JournalLine, NodeView } from "../bindings/organizatio
 import { blankLine, checkDraft, money, toJournalLines, today, type DraftLine } from "./money";
 import { button, input, primary } from "./style";
 import { PREPARED } from "../assistant/drafts";
+import { useT } from "../i18n";
 
 export type JournalDraft = { entryDate: string; memo: string; lines: JournalLine[]; submit: boolean };
 
@@ -22,12 +23,11 @@ export function JournalForm({
   /** A draft from Ask (#106), shown until saved. */
   initial?: { entry_date: string; memo: string; lines: readonly JournalLine[] };
 }) {
+  const { t } = useT();
   const firstUnit = units.length === 1 ? String(units[0].id) : "";
   const [date, setDate] = useState(initial?.entry_date ?? today());
   const [memo, setMemo] = useState(initial?.memo ?? "");
-  const [lines, setLines] = useState<DraftLine[]>(() =>
-    initial ? initial.lines.map(fromJournalLine) : [blankLine(firstUnit), blankLine(firstUnit)],
-  );
+  const [lines, setLines] = useState<DraftLine[]>(() => (initial ? initial.lines.map(fromJournalLine) : [blankLine(firstUnit), blankLine(firstUnit)]));
   const [prepared, setPrepared] = useState(!!initial);
   const [error, setError] = useState("");
   const check = checkDraft(lines);
@@ -65,7 +65,7 @@ export function JournalForm({
   useEffect(() => setError(""), [lines]);
 
   return (
-    <form aria-label="Journal entry" onKeyDown={onKey} onSubmit={(e) => (e.preventDefault(), void save(true))} className="space-y-3">
+    <form aria-label={t("books.journalEntry")} onKeyDown={onKey} onSubmit={(e) => (e.preventDefault(), void save(true))} className="space-y-3">
       {prepared && (
         <p role="note" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           {PREPARED}
@@ -73,22 +73,22 @@ export function JournalForm({
       )}
       <div className="flex flex-wrap gap-3">
         <label className="text-sm">
-          Date
+          {t("books.date")}
           <input type="date" className={`${input} ml-2`} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <label className="flex-1 text-sm">
-          Memo
+          {t("books.memo")}
           <input className={`${input} ml-2 w-2/3`} value={memo} maxLength={500} onChange={(e) => setMemo(e.target.value)} />
         </label>
       </div>
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-slate-500">
-            <th className="py-1">Account</th>
-            <th>Location</th>
-            <th className="text-right">Debit</th>
-            <th className="text-right">Credit</th>
-            <th>Line memo</th>
+            <th className="py-1">{t("books.account")}</th>
+            <th>{t("books.location")}</th>
+            <th className="text-right">{t("books.debit")}</th>
+            <th className="text-right">{t("books.credit")}</th>
+            <th>{t("books.lineMemo")}</th>
             <th />
           </tr>
         </thead>
@@ -98,12 +98,12 @@ export function JournalForm({
               <td className="py-1 pr-2">
                 <select
                   ref={i === 0 ? firstField : undefined}
-                  aria-label={`Line ${i + 1} account`}
+                  aria-label={t("books.line.account", { n: i + 1 })}
                   className={`${input} w-full`}
                   value={l.accountId}
                   onChange={(e) => set(i, { accountId: e.target.value })}
                 >
-                  <option value="">Account…</option>
+                  <option value="">{t("books.account2")}</option>
                   {active.map((a) => (
                     <option key={String(a.id)} value={String(a.id)}>
                       {a.code} {a.name}
@@ -112,8 +112,8 @@ export function JournalForm({
                 </select>
               </td>
               <td className="pr-2">
-                <select aria-label={`Line ${i + 1} location`} className={`${input} w-full`} value={l.unitId} onChange={(e) => set(i, { unitId: e.target.value })}>
-                  <option value="">Location…</option>
+                <select aria-label={t("books.line.location", { n: i + 1 })} className={`${input} w-full`} value={l.unitId} onChange={(e) => set(i, { unitId: e.target.value })}>
+                  <option value="">{t("books.location2")}</option>
                   {units.map((u) => (
                     <option key={String(u.id)} value={String(u.id)}>
                       {u.name}
@@ -122,17 +122,29 @@ export function JournalForm({
                 </select>
               </td>
               <td className="pr-2">
-                <input aria-label={`Line ${i + 1} debit`} inputMode="decimal" className={`${input} w-28 text-right`} value={l.debit} onChange={(e) => set(i, { debit: e.target.value })} />
+                <input
+                  aria-label={t("books.line.debit", { n: i + 1 })}
+                  inputMode="decimal"
+                  className={`${input} w-28 text-right`}
+                  value={l.debit}
+                  onChange={(e) => set(i, { debit: e.target.value })}
+                />
               </td>
               <td className="pr-2">
-                <input aria-label={`Line ${i + 1} credit`} inputMode="decimal" className={`${input} w-28 text-right`} value={l.credit} onChange={(e) => set(i, { credit: e.target.value })} />
+                <input
+                  aria-label={t("books.line.credit", { n: i + 1 })}
+                  inputMode="decimal"
+                  className={`${input} w-28 text-right`}
+                  value={l.credit}
+                  onChange={(e) => set(i, { credit: e.target.value })}
+                />
               </td>
               <td className="pr-2">
-                <input aria-label={`Line ${i + 1} memo`} className={`${input} w-full`} maxLength={200} value={l.memo} onChange={(e) => set(i, { memo: e.target.value })} />
+                <input aria-label={t("books.line.memo", { n: i + 1 })} className={`${input} w-full`} maxLength={200} value={l.memo} onChange={(e) => set(i, { memo: e.target.value })} />
               </td>
               <td>
                 {lines.length > 2 && (
-                  <button type="button" className={button} aria-label={`Remove line ${i + 1}`} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
+                  <button type="button" className={button} aria-label={t("books.line.remove", { n: i + 1 })} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
                     ×
                   </button>
                 )}
@@ -144,18 +156,24 @@ export function JournalForm({
           <tr className="font-medium">
             <td colSpan={2} className="py-2">
               <button type="button" className={button} onClick={addLine}>
-                Add line (Alt+L)
+                {t("books.addLineAltL")}
               </button>
             </td>
-            <td className="text-right" data-testid="debits">{money(check.debits)}</td>
-            <td className="text-right" data-testid="credits">{money(check.credits)}</td>
+            <td className="text-right" data-testid="debits">
+              {money(check.debits)}
+            </td>
+            <td className="text-right" data-testid="credits">
+              {money(check.credits)}
+            </td>
             <td colSpan={2} className="pl-3">
               {check.difference !== 0n ? (
                 <span role="status" className="text-amber-700 dark:text-amber-400">
-                  Out of balance by {money(check.difference < 0n ? -check.difference : check.difference)}
+                  {t("books.outOfBalance", { amount: money(check.difference < 0n ? -check.difference : check.difference) })}
                 </span>
               ) : check.debits > 0n ? (
-                <span role="status" className="text-teal-700 dark:text-teal-400">Balanced</span>
+                <span role="status" className="text-teal-700 dark:text-teal-400">
+                  {t("books.balanced")}
+                </span>
               ) : null}
             </td>
           </tr>
@@ -168,13 +186,17 @@ export function JournalForm({
           ))}
         </ul>
       )}
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
       <div className="flex gap-2">
         <button type="submit" className={primary} disabled={!check.ready || saving}>
-          Save and submit (⌘/Ctrl+Enter)
+          {t("books.saveAndSubmitCtrl")}
         </button>
         <button type="button" className={button} disabled={!check.ready || saving} onClick={() => void save(false)}>
-          Save as draft
+          {t("books.saveAsDraft")}
         </button>
       </div>
     </form>
