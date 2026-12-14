@@ -2855,5 +2855,10 @@
   "integ.domain.2": "Copy the DNS records Resend shows into your domain's settings where you bought it.",
   "integ.domain.3": "Wait until Resend says Verified (usually minutes, up to a day).",
   "integ.domain.4": "Create a new key with Sending access, then press Replace key here.",
-  "integ.domain.5": "Paste it and change the sender to your address, such as Business OS <hello@yourbusiness.com>, then press Test connection."
+  "integ.domain.5": "Paste it and change the sender to your address, such as Business OS <hello@yourbusiness.com>, then press Test connection.",
+  "integ.testing": "Testing…",
+  "integ.testOk": "✓ Connection OK. {detail}",
+  "integ.testFailed": "✗ Connection failed: {detail}",
+  "integ.saving": "Saving…",
+  "integ.alertSaved": "✓ Saved. Owner alerts go to {address}."
 }

@@ -11426,5 +11426,25 @@
   "integ.domain.5": {
     "text": "Dán khóa và đổi người gửi thành địa chỉ của bạn, ví dụ Business OS <hello@yourbusiness.com>, rồi nhấn Kiểm tra kết nối.",
     "source": "8b813197"
+  },
+  "integ.testing": {
+    "text": "Đang kiểm tra…",
+    "source": "50f728a7"
+  },
+  "integ.testOk": {
+    "text": "✓ Kết nối tốt. {detail}",
+    "source": "add971b9"
+  },
+  "integ.testFailed": {
+    "text": "✗ Kết nối thất bại: {detail}",
+    "source": "06b73236"
+  },
+  "integ.saving": {
+    "text": "Đang lưu…",
+    "source": "74119e7f"
+  },
+  "integ.alertSaved": {
+    "text": "✓ Đã lưu. Cảnh báo cho chủ sẽ gửi đến {address}.",
+    "source": "6869b8ee"
   }
 }

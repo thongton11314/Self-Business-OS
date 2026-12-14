@@ -54,7 +54,7 @@ export function plaidReady(view: IntegrationsView): boolean {
 
 type Actions = {
   connect: (req: ConnectIntegration) => Promise<unknown>;
-  test: (service: string) => Promise<unknown>;
+  test: (service: string) => Promise<IntegrationCard>;
   disconnect: (service: string) => Promise<unknown>;
   setAlertAddress: (address: string) => Promise<unknown>;
 };
@@ -77,8 +77,9 @@ export function IntegrationsPage() {
       await done();
     },
     test: async (s) => {
-      ok(await api!.test_integration(s));
+      const card = ok(await api!.test_integration(s));
       await done();
+      return card;
     },
     disconnect: async (s) => {
       ok(await api!.disconnect_integration(s));
@@ -152,9 +153,14 @@ function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOw
   const [address, setAddress] = useState(view.owner_alert_address ?? "");
   const { t } = useT();
   const { run, busy, error } = useAction();
+  const [saved, setSaved] = useState<string>();
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    run(() => actions.setAlertAddress(address));
+    setSaved(undefined);
+    run(async () => {
+      await actions.setAlertAddress(address);
+      setSaved(address.trim());
+    });
   };
   return (
     <div className="mt-6 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
@@ -173,14 +179,19 @@ function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOw
             placeholder="you@example.com"
             className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900"
           />
-          <button type="submit" disabled={busy} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white dark:bg-slate-100 dark:text-slate-900">
-            {t("integ.saveAddress")}
+          <button type="submit" disabled={busy} aria-busy={busy} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900">
+            {busy ? t("integ.saving") : t("integ.saveAddress")}
           </button>
         </form>
       ) : (
         <p className="mt-1 text-sm">{view.owner_alert_address ? t("integ.sentTo", { address: view.owner_alert_address }) : t("integ.noAddress")}</p>
       )}
       <p className="mt-2 text-xs text-slate-500">{t("integ.alertHelp")}</p>
+      {saved && !error && (
+        <p role="status" data-testid="alert-saved" className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">
+          {t("integ.alertSaved", { address: saved })}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           {error}
@@ -220,8 +231,27 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
   const [editing, setEditing] = useState(!card.connected);
   const { t } = useT();
   const { run, busy, error } = useAction();
+  // The last test's answer, shown by the button so a press always gives feedback.
+  const [tested, setTested] = useState<{ ok: boolean; detail: string }>();
+  const [testing, setTesting] = useState(false);
+  const test = () => {
+    setTested(undefined);
+    setTesting(true);
+    run(async () => {
+      try {
+        const res = await actions.test(card.service);
+        const good = res.status === IntegrationStatus.Ok;
+        setTested({ ok: good, detail: res.status_detail ?? "" });
+      } catch (e) {
+        setTested({ ok: false, detail: e instanceof Error ? e.message : String(e) });
+      } finally {
+        setTesting(false);
+      }
+    });
+  };
   const save = (e: FormEvent) => {
     e.preventDefault();
+    setTested(undefined);
     run(async () => {
       await actions.connect({ service: card.service, key: secret, sender: card.needs_sender ? sender : undefined });
       setSecret("");
@@ -304,10 +334,12 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
           <button
             type="button"
             disabled={busy || card.starts_at_ns !== undefined}
-            onClick={() => run(() => actions.test(card.service))}
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900"
+            onClick={test}
+            aria-busy={testing}
+            className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900"
           >
-            {busy ? t("integ.working2") : t("integ.test")}
+            {testing && <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />}
+            {testing ? t("integ.testing") : busy ? t("integ.working2") : t("integ.test")}
           </button>
           <button type="button" onClick={() => setEditing(true)} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700">
             {t("integ.replace")}
@@ -322,7 +354,16 @@ function ServiceCard({ card, view, actions }: { card: IntegrationCard; view: Int
           </button>
         </div>
       )}
-      {error && (
+      {tested && (
+        <p
+          role={tested.ok ? "status" : "alert"}
+          data-testid={`test-result-${card.service}`}
+          className={`mt-2 text-sm ${tested.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}
+        >
+          {tested.ok ? t("integ.testOk", { detail: tested.detail }) : t("integ.testFailed", { detail: tested.detail || t("integ.lastTestFailed") })}
+        </p>
+      )}
+      {error && !tested && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
