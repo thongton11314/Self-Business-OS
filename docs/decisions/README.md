@@ -36,6 +36,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0030](0030-adjustable-roles-after-release-1.md) | Admin-adjustable roles with protected defaults, right after Release 1; money and private permissions stay the owner's (#241) | 2026-12-13 | Accepted |
 | [0031](0031-payroll-manual-dashboard-and-file-export.md) | Payroll: manual dashboard and file export and import by default, works with any provider; Gusto or other APIs optional (#256) | 2026-12-13 | Accepted |
 | [0032](0032-customer-installs-deploy-like-production.md) | Customer installs are set up and deployed like production: owner-run script, explicit cycles, no CI key (#126) | 2026-12-13 | Accepted |
+| [0033](0033-vietnamese-interface-deferred.md) | Vietnamese interface deferred to the final product; the $10-capped translation key applies when it resumes (#269) | 2026-12-14 | Accepted |
 
 ## Adding or changing a decision
 

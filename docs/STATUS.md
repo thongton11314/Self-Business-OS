@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-13. Update this file in the same PR whenever something here changes. Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
+Last updated: 2026-12-14. Update this file in the same PR whenever something here changes. Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
 
 ## Phase
 
@@ -113,7 +113,6 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Issue | Notes |
 |---|---|---|
-| Release 3, Vietnamese interface (epic #13): screens moved to the catalog (#271, #272), emails in each person's language (#274), the translation Action (#273, waits on the owner's key answer in #269 Q1) | #271 to #274 | Base catalog and switch in (#270). #271 in except the Payroll screen: Home, Time and timesheets, Tasks, pay stubs, Expenses, petty cash, Admin (access, limits, digest, business setup, roles, operations and backups, audit), Invitations, Integrations, Team, hiring and onboarding, private details, Locations map, and role names everywhere. Payroll follows once the payroll follow-ups that edit it are merged. Until the Action exists, Vietnamese strings are added by hand in each PR |
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
 
@@ -121,6 +120,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 
 | What | Waiting on | Notes |
 |---|---|---|
+| Release 3, Vietnamese interface (epic #13): the rest of it | Owner deferred it to the final product ([0033](decisions/0033-vietnamese-interface-deferred.md)) | Kept: catalog and switch (#270) and every screen moved in #271 except Payroll. Paused: Payroll screen (#271), books screens (#272), the translation Action (#273; the $10-capped key applies when it resumes), emails in each language (#274). New screens put their English in `en.json`; Vietnamese for them is optional until then |
 | Offline backup key as a staging controller | Owner (#33) | Runbook step 2; staging has only the owner identity and the CI key. Must be done before production is created |
 | Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend. Creating them comes first (the sign-in origin, backups and monitoring in #31 need them); real data and staff wait until the must-fix items in #31 are done, including the automated security review (#48, [0018](decisions/0018-automated-security-review.md)) |
 | Production monitor key | Owner, after the production canisters exist | #40: create the read-only `monitor` identity, add it as a status viewer of each production canister and paste its PEM as the `ICP_MONITOR_PEM` repo secret ([runbook](hosting-runbook.md#cycles-monitoring)). Until then the daily production job skips |
