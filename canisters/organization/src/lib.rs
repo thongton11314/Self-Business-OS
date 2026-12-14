@@ -4168,6 +4168,15 @@ fn note_budget_overrun(unit_id: u64, account_id: u64, period: u32, note: String)
     })
 }
 
+/// The 13-week cash forecast for a company, or every company the caller sees.
+#[ic_cdk::query]
+fn cash_forecast(company_id: Option<u64>) -> ApiResult<CashForecastView> {
+    let co = company_id.map(id).transpose()?;
+    guard::query("cash_forecast", |c, ctx| {
+        bos_core::cash_forecast::forecast(c, ctx, co).map(Into::into)
+    })
+}
+
 ic_cdk::export_candid!();
 
 #[cfg(test)]

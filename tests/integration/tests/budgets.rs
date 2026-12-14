@@ -154,4 +154,17 @@ fn a_manager_drafts_and_the_owner_approves() {
     };
     assert!(update::<ApiResult<()>>(&pic, id, manager, "set_budget_alert_settings", (s,)).is_err());
     update::<ApiResult<()>>(&pic, id, owner, "set_budget_alert_settings", (s,)).unwrap();
+
+    // The cash forecast: 13 weeks with the approved budget filling them.
+    let f: CashForecastView =
+        query::<ApiResult<_>>(&pic, id, owner, "cash_forecast", (Some(company),)).unwrap();
+    assert_eq!(f.weeks.len(), 13);
+    assert!(query::<ApiResult<CashForecastView>>(
+        &pic,
+        id,
+        user("nobody"),
+        "cash_forecast",
+        (None::<u64>,)
+    )
+    .is_err());
 }

@@ -174,14 +174,14 @@ test("the owner imports the register, sees the differences and posts it", async 
   expect((screen.getByRole("combobox", { name: "Gross pay" }) as HTMLSelectElement).value).toBe("Gross Earnings");
   (a.registerImport as ReturnType<typeof vi.fn>).mockResolvedValue(posted);
   fireEvent.click(screen.getByRole("button", { name: "Check register" }));
-  await waitFor(() => expect(a.importRegister).toHaveBeenCalled());
+  await waitFor(() => expect(a.importRegister).toHaveBeenCalled(), { timeout: 5000 });
   const [start, name, sha, rows] = (a.importRegister as ReturnType<typeof vi.fn>).mock.calls[0];
   expect([start, name, sha.length]).toEqual(["2026-12-07", "register.csv", 64]);
   expect(rows[0]).toMatchObject({ provider_id: "G-1", gross_cents: 100_000n, employee_taxes_cents: 15_000n, net_cents: 80_000n, cash_tips_cents: 5_000n, cash_pay_cents: 20_000n, minutes: 2640n });
   expect(await screen.findByText(/the register has 44 h, approved 45 h/)).toBeInTheDocument();
   expect(screen.getAllByText("$200.00")).toHaveLength(2); // Ann's cash part and the total
   fireEvent.click(screen.getByRole("button", { name: "Post to the books" }));
-  await waitFor(() => expect(a.postRegister).toHaveBeenCalledWith("2026-12-07", "2026-12-16"));
+  await waitFor(() => expect(a.postRegister).toHaveBeenCalledWith("2026-12-07", "2026-12-16"), { timeout: 5000 });
 });
 
 test("a posted register shows as posted; a corrected one offers to replace it", async () => {

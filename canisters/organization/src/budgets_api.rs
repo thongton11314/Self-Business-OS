@@ -304,3 +304,61 @@ impl From<ba::Comparison> for BudgetComparisonView {
         }
     }
 }
+
+// ---- 13-week cash forecast (#313) ----
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ForecastWeekView {
+    /// The Monday that starts it (YYYY-MM-DD).
+    pub start: String,
+    pub known_in_cents: i64,
+    pub budget_in_cents: i64,
+    pub known_out_cents: i64,
+    pub budget_out_cents: i64,
+    pub cash_end_cents: i64,
+    pub low_end_cents: Option<i64>,
+    pub high_end_cents: Option<i64>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CashForecastView {
+    pub cash_today_cents: i64,
+    pub weeks: Vec<ForecastWeekView>,
+    /// False: no approved budget; known items only.
+    pub with_budget: bool,
+    /// Months of history behind the range (none below 3).
+    pub range_months: u32,
+    pub floor_cents: Option<i64>,
+    /// First week (0-based) whose low case is under the floor.
+    pub under_floor_week: Option<u32>,
+    pub lowest_cents: i64,
+    pub lowest_week: u32,
+}
+
+impl From<bos_core::cash_forecast::Forecast> for CashForecastView {
+    fn from(f: bos_core::cash_forecast::Forecast) -> Self {
+        Self {
+            cash_today_cents: f.cash_today_cents,
+            weeks: f
+                .weeks
+                .into_iter()
+                .map(|w| ForecastWeekView {
+                    start: w.start,
+                    known_in_cents: w.known_in_cents,
+                    budget_in_cents: w.budget_in_cents,
+                    known_out_cents: w.known_out_cents,
+                    budget_out_cents: w.budget_out_cents,
+                    cash_end_cents: w.cash_end_cents,
+                    low_end_cents: w.low_end_cents,
+                    high_end_cents: w.high_end_cents,
+                })
+                .collect(),
+            with_budget: f.with_budget,
+            range_months: f.range_months,
+            floor_cents: f.floor_cents,
+            under_floor_week: f.under_floor_week.map(|w| w as u32),
+            lowest_cents: f.lowest_cents,
+            lowest_week: f.lowest_week as u32,
+        }
+    }
+}
