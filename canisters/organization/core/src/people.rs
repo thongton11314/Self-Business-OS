@@ -827,17 +827,23 @@ fn email_changed(conn: &Connection, ctx: &Ctx, before: &Row, new: Option<&str>) 
         [before.id],
     )?;
     if let Some(old) = before.work_email.as_deref().filter(|e| !e.is_empty()) {
+        // In the person's language (#274).
+        let lang = before
+            .principal
+            .as_deref()
+            .map(|p| crate::mail_text::lang_of(conn, p))
+            .unwrap_or_default();
+        let nothing = crate::mail_text::t(lang, "work_email.nothing", &[]);
         crate::email::enqueue(
             conn,
             ctx,
             "work_email_changed",
             old,
-            "Your work email in Business OS was changed",
-            &format!(
-                "Someone changed the work email on your Business OS record to {}. Business OS \
-                 emails won't go there until you open Me and press Save. If you didn't expect \
-                 this, tell the owner.",
-                new.unwrap_or("nothing")
+            &crate::mail_text::t(lang, "work_email.subject", &[]),
+            &crate::mail_text::t(
+                lang,
+                "work_email.body",
+                &[("email", new.unwrap_or(&nothing))],
             ),
             None,
         )?;

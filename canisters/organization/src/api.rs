@@ -875,6 +875,8 @@ pub struct NewInvite {
     pub needs_approval: bool,
     /// The app's address for the link, for example https://<frontend>.icp0.io.
     pub app_origin: String,
+    /// The invitation email's language (#274); English when left out.
+    pub language: Option<crate::people_api::LanguageKey>,
 }
 
 #[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

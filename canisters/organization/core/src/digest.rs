@@ -10,6 +10,7 @@
 
 use crate::access::{self, cap, Role};
 use crate::home::{self, DueKind};
+use crate::mail_text;
 use crate::{audit, localtime, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -161,56 +162,76 @@ fn money(c: i64) -> String {
     crate::invoices::money(c)
 }
 
-/// The digest for one person: subject and plain text.
+/// The digest for one person: subject and plain text, in their language (#274).
 pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult<(String, String)> {
     let h = home::home(conn, ctx)?;
+    let lang = mail_text::lang_of(conn, &ctx.actor);
+    let tr = |key: &str, vars: &[(&str, &str)]| mail_text::t(lang, key, vars);
     let mut text = String::new();
     let subject = match &h.cash {
         Some(c) => {
             let change = c.week_ago_cents.filter(|w| *w != 0).map(|w| {
                 let bp = (c.total_cents - w) * 10_000 / w.abs();
-                format!(
-                    ", {} {}.{}% on last week",
-                    if bp >= 0 { "up" } else { "down" },
-                    bp.abs() / 100,
-                    (bp.abs() % 100) / 10
+                let pct = format!("{}.{}", bp.abs() / 100, (bp.abs() % 100) / 10);
+                tr(
+                    if bp >= 0 {
+                        "digest.change.up"
+                    } else {
+                        "digest.change.down"
+                    },
+                    &[("pct", &pct)],
                 )
             });
-            text.push_str(&format!(
-                "Cash now: {}{}.{}\n",
-                money(c.total_cents),
-                change.clone().unwrap_or_default(),
-                link(origin, "/home")
+            let change = change.unwrap_or_default();
+            let cash = money(c.total_cents);
+            text.push_str(&tr(
+                "digest.cash_now",
+                &[
+                    ("cash", &cash),
+                    ("change", &change),
+                    ("link", &link(origin, "/home")),
+                ],
             ));
-            format!(
-                "Your week: cash {}{}",
-                money(c.total_cents),
-                change.unwrap_or_default()
+            text.push('\n');
+            tr(
+                "digest.subject.cash",
+                &[("cash", &cash), ("change", &change)],
             )
         }
-        None => "Your week at a glance".to_string(),
+        None => tr("digest.subject.plain", &[]),
     };
     if !h.places.is_empty() {
-        text.push_str(&format!(
-            "\nThis month by location:{}\n",
-            link(origin, "/reports")
+        text.push('\n');
+        text.push_str(&tr(
+            "digest.by_location",
+            &[("link", &link(origin, "/reports"))],
         ));
+        text.push('\n');
         for p in &h.places {
-            let dot = match p.health {
-                home::Health::Green => "on track",
-                home::Health::Amber => "needs a look",
-                home::Health::Red => "in trouble",
-            };
-            text.push_str(&format!(
-                "- {}: revenue {}, expenses {} ({dot}{})\n",
-                p.name,
-                money(p.revenue_cents),
-                money(p.expense_cents),
-                p.reason
-                    .as_deref()
-                    .map(|r| format!(": {r}"))
-                    .unwrap_or_default()
+            let health = tr(
+                match p.health {
+                    home::Health::Green => "digest.health.green",
+                    home::Health::Amber => "digest.health.amber",
+                    home::Health::Red => "digest.health.red",
+                },
+                &[],
+            );
+            let reason = p
+                .reason
+                .as_deref()
+                .map(|r| format!(": {r}"))
+                .unwrap_or_default();
+            text.push_str(&tr(
+                "digest.place",
+                &[
+                    ("name", &p.name),
+                    ("revenue", &money(p.revenue_cents)),
+                    ("expenses", &money(p.expense_cents)),
+                    ("health", &health),
+                    ("reason", &reason),
+                ],
             ));
+            text.push('\n');
         }
     }
     for (id, name, _) in crate::home::companies(conn)? {
@@ -272,7 +293,9 @@ pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult
         }
     }
     if !h.alerts.is_empty() {
-        text.push_str(&format!("\nTop alerts:{}\n", link(origin, "/home")));
+        text.push('\n');
+        text.push_str(&tr("digest.alerts", &[("link", &link(origin, "/home"))]));
+        text.push('\n');
         for a in h.alerts.iter().take(3) {
             text.push_str(&format!("- {}\n", a.text));
         }
@@ -281,13 +304,25 @@ pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult
         let list: Vec<String> = h
             .needs_you
             .iter()
-            .map(|w| w.kind.words(w.count as usize))
+            .map(|w| {
+                let key = match w.kind {
+                    home::WaitingKind::Claims => "waiting.claims",
+                    home::WaitingKind::Timesheets => "waiting.timesheets",
+                    home::WaitingKind::Bills => "waiting.bills",
+                    home::WaitingKind::InvoiceCredits => "waiting.credits",
+                };
+                mail_text::tn(lang, key, w.count as usize)
+            })
             .collect();
-        text.push_str(&format!(
-            "\nWaiting for your approval: {}.{}\n",
-            list.join(", "),
-            link(origin, "/tasks")
+        text.push('\n');
+        text.push_str(&tr(
+            "digest.waiting",
+            &[
+                ("list", &list.join(", ")),
+                ("link", &link(origin, "/tasks")),
+            ],
         ));
+        text.push('\n');
     }
     let week_end = localtime::add_days(&h.today, 7).unwrap_or_default();
     let due: Vec<_> = h
@@ -296,28 +331,38 @@ pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult
         .filter(|d| d.overdue || d.due_date <= week_end)
         .collect();
     if !due.is_empty() {
-        text.push_str(&format!("\nDue this week:{}\n", link(origin, "/bills")));
+        text.push('\n');
+        text.push_str(&tr("digest.due", &[("link", &link(origin, "/bills"))]));
+        text.push('\n');
         for d in due.iter().take(10) {
-            let what = match d.kind {
-                DueKind::Bill => "Pay",
-                DueKind::Invoice => "Collect",
-            };
+            let day = mail_text::date(lang, &d.due_date);
             let when = if d.overdue {
-                format!("overdue since {}", d.due_date)
+                tr("digest.overdue", &[("date", &day)])
             } else {
-                format!("due {}", d.due_date)
+                tr("digest.due_on", &[("date", &day)])
             };
-            text.push_str(&format!(
-                "- {what} {} from {}, {when}\n",
-                money(d.amount_cents),
-                d.name
+            let key = match d.kind {
+                DueKind::Bill => "digest.due.pay",
+                DueKind::Invoice => "digest.due.collect",
+            };
+            text.push_str(&tr(
+                key,
+                &[
+                    ("amount", &money(d.amount_cents)),
+                    ("name", &d.name),
+                    ("when", &when),
+                ],
             ));
+            text.push('\n');
         }
     }
     if text.is_empty() {
-        text.push_str("Nothing needs you this week.\n");
+        text.push_str(&tr("digest.nothing", &[]));
+        text.push('\n');
     }
-    text.push_str("\nYou get this digest each week from Business OS. An admin can change the day and time in Admin.\n");
+    text.push('\n');
+    text.push_str(&tr("digest.footer", &[]));
+    text.push('\n');
     Ok((subject, text))
 }
 
@@ -432,6 +477,32 @@ mod tests {
         assert_eq!(to, vec!["owner@example.com", "mai@example.com"]);
         assert!(mail[0].1.starts_with("Your week"));
         assert!(mail[0].2.contains("This month by location"));
+    }
+
+    #[test]
+    fn a_vietnamese_speaker_gets_the_digest_in_vietnamese() {
+        let s = sample();
+        people(&s);
+        s.conn
+            .execute(
+                "INSERT INTO user_pref (principal, language, theme, updated_at_ns) VALUES (?1, 'vi', 'system', 0)",
+                [MANAGER],
+            )
+            .unwrap();
+        let monday = utc(2026, 12, 14, 13) + HOUR / 2;
+        assert_eq!(run(&s.conn, monday).unwrap(), 2);
+        let mail = queued(&s);
+        let (owner, mai) = (&mail[0], &mail[1]);
+        // English is unchanged; Vietnamese for the manager who chose it.
+        assert!(owner.1.starts_with("Your week") && owner.2.contains("This month by location"));
+        assert!(
+            mai.1.starts_with("Tuần của bạn") || mai.1 == "Tóm tắt tuần của bạn",
+            "{}",
+            mai.1
+        );
+        assert!(mai.2.contains("Tháng này theo địa điểm"), "{}", mai.2);
+        assert!(mai.2.contains("Bạn nhận bản tóm tắt này mỗi tuần"));
+        assert!(!mai.2.contains("This month by location"));
     }
 
     #[test]

@@ -61,6 +61,13 @@ Keep "Business OS", "Internet Identity", "passkey", product names (Gusto, Square
 
 Dates in Vietnamese order (13/12/2026). Money stays US dollars in US style ($1,234.56), as do hours and other numbers. Account names, exported file headers and the books keep their English names (#269 Q4).
 
+## Emails and error messages (#274)
+
+- **Emails** go out in the recipient's language: the language a signed-in person chose (`user_pref.language`), or the one picked on an invitation ("Email language", shown once an email is typed; English by default). The weekly digest, invitations, approval reminders and the "work email changed" notice are translated. Their text lives in the organization canister, in `canisters/organization/core/src/mail_text.rs` (key, English, Vietnamese), and a test checks that both languages keep the same `{placeholders}`. English text is unchanged.
+- In Vietnamese emails, dates read 13/12/2026 and money stays $1,234.56. Names, task titles, alert texts and location health reasons that other parts of the app write are passed through as they are (English for now).
+- **Error messages:** the canister still answers in English. The app shows "Not allowed", "Not found" and the generic error in the person's language, and translates the canister messages listed in `ERROR_KEYS` (`frontend/src/api/organization.ts`, keys `error.msg.*`). Any other message shows as the canister wrote it. To translate one more, add its exact English text to `ERROR_KEYS` with a new `error.msg.*` key.
+- Customer-facing emails (invoices) stay in English (#269 Q4 default).
+
 ## Loading
 
 Both catalogs are separate chunks, so the first page load stays under its 250 KB budget as screens add text. `main.tsx` loads the English catalog (and the Vietnamese one when it is picked) before the app first draws; the test setup loads English before any test.

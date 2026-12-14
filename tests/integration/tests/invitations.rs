@@ -90,8 +90,34 @@ fn invite(
             grant_valid_to_ns: None,
             needs_approval: false,
             app_origin: ORIGIN.into(),
+            language: None,
         },),
     )
+}
+
+/// #274: an invite can ask for its email in Vietnamese (the text itself is
+/// checked in the core tests).
+#[test]
+fn an_invite_can_be_emailed_in_vietnamese() {
+    let o = setup();
+    let issued: InviteIssued = update::<ApiResult<InviteIssued>>(
+        &o.pic,
+        o.id,
+        o.owner,
+        "create_invite",
+        (NewInvite {
+            email: Some("lan@example.com".into()),
+            role: RoleKey::Staff,
+            node_id: o.location,
+            mode: AccessMode::Operate,
+            grant_valid_to_ns: None,
+            needs_approval: false,
+            app_origin: ORIGIN.into(),
+            language: Some(organization::people_api::LanguageKey::Vietnamese),
+        },),
+    )
+    .unwrap();
+    assert!(issued.emailed);
 }
 
 fn redeem(o: &Org, who: Principal, code: &str) -> ApiResult<JoinedTeam> {

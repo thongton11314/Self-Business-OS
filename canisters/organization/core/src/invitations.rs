@@ -68,6 +68,8 @@ pub struct InviteInput {
     pub needs_approval: bool,
     /// The app's address, for the link (for example https://<frontend>.icp0.io).
     pub app_origin: String,
+    /// The invitation email's language (#274).
+    pub language: crate::mail_text::Lang,
 }
 
 /// An invite as the inviter's list shows it. Never the code.
@@ -131,6 +133,20 @@ pub fn role_label(r: Role) -> &'static str {
         Role::LocationManager => "Location manager",
         Role::Staff => "Staff",
         Role::Cpa => "CPA",
+    }
+}
+
+/// The role's name in the email catalog (`role.<Name>`).
+fn role_key_name(r: Role) -> &'static str {
+    match r {
+        Role::Owner => "Owner",
+        Role::Admin => "Admin",
+        Role::FinanceController => "FinanceController",
+        Role::Accountant => "Accountant",
+        Role::HrManager => "HrManager",
+        Role::LocationManager => "LocationManager",
+        Role::Staff => "Staff",
+        Role::Cpa => "Cpa",
     }
 }
 
@@ -224,11 +240,13 @@ fn issue(
     random: [u8; CODE_BYTES],
     origin: &str,
 ) -> CoreResult<Issued> {
-    let (email_to, role, node_id): (Option<String>, String, i64) = conn.query_row(
-        "SELECT email, role, node_id FROM staff_invite WHERE id = ?1",
-        [id],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-    )?;
+    let (email_to, role, node_id, language): (Option<String>, String, i64, String) = conn
+        .query_row(
+            "SELECT email, role, node_id, language FROM staff_invite WHERE id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )?;
+    let lang = crate::mail_text::Lang::from_key(&language);
     let role = Role::from_key(&role).ok_or_else(|| CoreError::Db("bad role".into()))?;
     let code = hex(&random);
     let link = format!("{origin}/join#{code}");
@@ -240,18 +258,23 @@ fn issue(
     let mut emailed = false;
     if let Some(to) = email_to {
         let (place, org) = names(conn, node_id)?;
-        let text = format!(
-            "You're invited to join {org} on Business OS as {} at {place}.\n\n\
-             Open this link on your phone or computer and sign in to accept:\n{link}\n\n\
-             The link works once and expires in 7 days. If you weren't expecting this, ignore this email.",
-            role_label(role)
+        let role_text = crate::mail_text::t(lang, &format!("role.{}", role_key_name(role)), &[]);
+        let text = crate::mail_text::t(
+            lang,
+            "invite.body",
+            &[
+                ("org", &org),
+                ("role", &role_text),
+                ("place", &place),
+                ("link", &link),
+            ],
         );
         let email_id = email::enqueue(
             conn,
             ctx,
             "invitation",
             &to,
-            &format!("You're invited to join {org}"),
+            &crate::mail_text::t(lang, "invite.subject", &[("org", &org)]),
             &text,
             None,
         )?;
@@ -320,8 +343,8 @@ pub fn create(
     let expires_at_ns = ctx.now_ns.saturating_add(INVITE_TTL_NS);
     conn.execute(
         "INSERT INTO staff_invite
-             (email, role, node_id, mode, grant_valid_to_ns, status, expires_at_ns, created_by, created_at_ns)
-         VALUES (?1, ?2, ?3, ?4, ?5, 'awaiting_approval', ?6, ?7, ?8)",
+             (email, role, node_id, mode, grant_valid_to_ns, status, expires_at_ns, created_by, created_at_ns, language)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'awaiting_approval', ?6, ?7, ?8, ?9)",
         (
             &email_to,
             input.role.key(),
@@ -331,6 +354,7 @@ pub fn create(
             expires_at_ns as i64,
             &ctx.actor,
             ctx.now_ns as i64,
+            input.language.key(),
         ),
     )?;
     let id = conn.last_insert_rowid();
@@ -821,6 +845,7 @@ mod tests {
             grant_valid_to_ns: None,
             needs_approval: false,
             app_origin: ORIGIN.into(),
+            language: Default::default(),
         }
     }
 
@@ -836,6 +861,42 @@ mod tests {
             .unwrap()
             .iter()
             .any(|g| g.role == role && g.node_id == node)
+    }
+
+    #[test]
+    fn an_invite_marked_vietnamese_is_emailed_in_vietnamese() {
+        let s = sample();
+        let mut i = input(&s, Role::Staff, s.location_1);
+        i.language = crate::mail_text::Lang::Vi;
+        create(&s.conn, &ctx(MANAGER), &i, [9; CODE_BYTES]).unwrap();
+        let (subject, body): (String, String) = s
+            .conn
+            .query_row(
+                "SELECT subject, body_text FROM email_outbox WHERE kind = 'invitation' ORDER BY id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert!(subject.starts_with("Bạn được mời tham gia"), "{subject}");
+        assert!(body.contains("với vai trò Nhân viên tại"), "{body}");
+        assert!(body.contains(&format!("{ORIGIN}/join#")));
+        // English stays as it was.
+        create(
+            &s.conn,
+            &ctx(MANAGER),
+            &input(&s, Role::Staff, s.location_1),
+            [8; CODE_BYTES],
+        )
+        .unwrap();
+        let subject: String = s
+            .conn
+            .query_row(
+                "SELECT subject FROM email_outbox WHERE kind = 'invitation' ORDER BY id DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(subject.starts_with("You're invited to join"));
     }
 
     /// Acceptance criterion: when redeemed, the grant starts and the code can

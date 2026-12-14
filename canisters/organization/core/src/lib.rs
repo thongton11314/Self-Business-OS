@@ -56,6 +56,7 @@ pub mod loans;
 pub mod localtime;
 pub mod locations_map;
 pub mod loyalty;
+pub mod mail_text;
 pub mod matching;
 pub mod metrics;
 pub mod mfa;
