@@ -4136,7 +4136,10 @@ fn review_petty_cash_count(entry_id: u64) -> ApiResult<()> {
 /// question leaves Business OS and put back in the browser. Audited (no words).
 #[ic_cdk::update]
 async fn ask(req: AskRequest) -> ApiResult<AskReply> {
-    let question = assistant_api::check_question(&req.question)?;
+    let mut question = assistant_api::check_question(&req.question)?;
+    if let Some(f) = req.follow_up {
+        question = assistant_api::with_follow_up(&question, f)?;
+    }
     let begin = guard::update("ask", None, bos_core::assistant::begin)?;
     assistant_api::answer(question, begin).await
 }

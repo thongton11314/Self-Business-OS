@@ -43,17 +43,7 @@ export function AskSettingsCard({ api, principal }: { api: Pick<Api, "assistant_
   return <AskSettingsForm overview={page.data} saving={save.isPending} error={save.error?.message} onSave={(s) => save.mutate(s)} />;
 }
 
-export function AskSettingsForm({
-  overview,
-  saving,
-  error,
-  onSave,
-}: {
-  overview: AssistantOverview;
-  saving: boolean;
-  error?: string;
-  onSave: (s: AssistantSettings) => void;
-}) {
+export function AskSettingsForm({ overview, saving, error, onSave }: { overview: AssistantOverview; saving: boolean; error?: string; onSave: (s: AssistantSettings) => void }) {
   const s = overview.settings;
   const [enabled, setEnabled] = useState(s.enabled);
   const [daily, setDaily] = useState(String(s.daily_limit));
@@ -90,17 +80,7 @@ export function AskSettingsForm({
         </label>
         <label className="block">
           Monthly spend limit (US dollars)
-          <input
-            type="number"
-            min={0}
-            max={10000}
-            step="0.01"
-            required
-            disabled={!overview.can_set_cap}
-            value={cap}
-            onChange={(e) => setCap(e.target.value)}
-            className={field}
-          />
+          <input type="number" min={0} max={10000} step="0.01" required disabled={!overview.can_set_cap} value={cap} onChange={(e) => setCap(e.target.value)} className={field} />
         </label>
         <label className="block">
           Model

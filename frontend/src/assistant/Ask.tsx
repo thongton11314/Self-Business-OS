@@ -8,9 +8,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { AskOutcome, type AskLink, type AskReply, type Placeholder } from "../bindings/organization/organization";
+import { AskOutcome, type AskLink, type AskReply, type Placeholder, type ScenarioDraftView } from "../bindings/organization/organization";
 import { button, input } from "../books/style";
-import { draftForLink, putDraft } from "./drafts";
+import { draftForLink, putDraft, putScenario } from "./drafts";
+import { ScenarioDraftCard } from "./ScenarioDraftCard";
 
 /** Puts personal details back where the canister left placeholders. */
 export function restore(text: string, placeholders: readonly Placeholder[]): string {
@@ -27,21 +28,31 @@ type Turn = { question: string; reply?: AskReply; error?: string };
 
 export const EXAMPLES = ["How did we do last month?", "What is waiting for my approval?", "Which location has the best margin this year?"];
 
-export function AskScreen({ api }: { api: Pick<Api, "ask"> }) {
+/** The newest what-if draft in the conversation: a follow-up changes it (#332). */
+export function lastScenario(turns: readonly { reply?: AskReply }[]): ScenarioDraftView | undefined {
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const s = turns[i].reply?.scenarios;
+    if (s && s.length > 0) return s[s.length - 1].draft;
+  }
+  return undefined;
+}
+
+export function AskScreen({ api }: { api: Pick<Api, "ask" | "save_scenario"> }) {
   const navigate = useNavigate();
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const m = useMutation({
-    mutationFn: async (q: string) => ok(await api.ask({ question: q })),
+    mutationFn: async ({ q, follow_up }: { q: string; follow_up?: ScenarioDraftView }) => ok(await api.ask({ question: q, follow_up })),
   });
   const submit = async (e?: FormEvent, text = question) => {
     e?.preventDefault();
     const q = text.trim();
     if (!q || m.isPending) return;
     setQuestion("");
+    const follow_up = lastScenario(turns);
     setTurns((t) => [...t, { question: q }]);
     try {
-      const reply = await m.mutateAsync(q);
+      const reply = await m.mutateAsync({ q, follow_up });
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, reply } : x)));
     } catch (err) {
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, error: err instanceof Error ? err.message : String(err) } : x)));
@@ -50,6 +61,8 @@ export function AskScreen({ api }: { api: Pick<Api, "ask"> }) {
   const open = (l: AskLink, reply: AskReply) => {
     const draft = draftForLink(l.path, reply.drafts);
     if (draft) putDraft(draft);
+    const scenario = reply.scenarios.at(-1);
+    if (scenario && l.path.startsWith("/plans")) putScenario(scenario.draft);
     const r = route(l.path);
     void navigate({ to: r.to, search: r.search as never });
   };
@@ -57,8 +70,7 @@ export function AskScreen({ api }: { api: Pick<Api, "ask"> }) {
     <section className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-2xl font-semibold">Ask Business OS</h1>
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Ask in plain words. Answers use only what your access lets you see, and every screen still works without Ask. Names and contact details are hidden from the
-        AI service and shown again here.
+        Ask in plain words. Answers use only what your access lets you see, and every screen still works without Ask. Names and contact details are hidden from the AI service and shown again here.
       </p>
       {turns.length === 0 && (
         <div className="flex flex-wrap gap-2">
@@ -80,8 +92,13 @@ export function AskScreen({ api }: { api: Pick<Api, "ask"> }) {
               </p>
             )}
             {t.reply && (
-              <div className={`max-w-[85%] rounded-xl border px-3 py-2 text-sm ${t.reply.outcome === AskOutcome.Answered ? "border-slate-200 dark:border-slate-800" : "border-amber-300 bg-amber-50 dark:bg-amber-950"}`}>
+              <div
+                className={`max-w-[85%] rounded-xl border px-3 py-2 text-sm ${t.reply.outcome === AskOutcome.Answered ? "border-slate-200 dark:border-slate-800" : "border-amber-300 bg-amber-50 dark:bg-amber-950"}`}
+              >
                 <p className="whitespace-pre-wrap">{restore(t.reply.answer, t.reply.placeholders)}</p>
+                {t.reply.scenarios.map((d, k) => (
+                  <ScenarioDraftCard key={k} d={d} api={api} />
+                ))}
                 {t.reply.links.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {t.reply.links.map((l) => (
