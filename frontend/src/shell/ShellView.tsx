@@ -2,7 +2,8 @@
 // bottom bar on phones, both shaped by role (decision 0016).
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { NodeKindKey, type RoleKey } from "../bindings/organization/organization";
+import { NodeKindKey } from "../bindings/organization/enums";
+import type { RoleKey } from "../bindings/organization/organization";
 import { desktopMenu, phoneBar } from "../nav/menus";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
