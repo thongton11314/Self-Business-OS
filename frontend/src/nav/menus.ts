@@ -4,7 +4,7 @@ import { RoleKey } from "../bindings/organization/enums";
 /** The release this build ships; items from later releases stay hidden. */
 export const CURRENT_RELEASE = 1;
 
-export type MenuId = "home" | "time" | "expenses" | "insights" | "locations" | "sales" | "booking" | "bank" | "books" | "bills" | "ask" | "tasks" | "reports" | "admin" | "me" | "more";
+export type MenuId = "home" | "today" | "time" | "expenses" | "insights" | "locations" | "sales" | "booking" | "bank" | "books" | "bills" | "ask" | "tasks" | "reports" | "admin" | "me" | "more";
 
 export interface MenuItem {
   id: MenuId;
@@ -17,6 +17,7 @@ export interface MenuItem {
 /** Every screen in the menus, in the order they appear. */
 export const ITEMS: readonly MenuItem[] = [
   { id: "home", label: "Home", path: "/home", release: 1 },
+  { id: "today", label: "Today", path: "/today", release: 1 },
   { id: "time", label: "Time", path: "/time", release: 1 },
   { id: "expenses", label: "Expenses", path: "/expenses", release: 1 },
   { id: "insights", label: "Insights", path: "/insights", release: 1 },
@@ -36,7 +37,8 @@ export const ITEMS: readonly MenuItem[] = [
 
 const MANAGER_DESKTOP: MenuId[] = ["home", "insights", "locations", "sales", "booking", "tasks", "reports", "admin"];
 const ACCOUNTING: MenuId[] = ["bank", "books", "bills"];
-const STAFF: MenuId[] = ["time", "expenses", "ask", "tasks", "me"];
+// Staff land on Today (decision 0046 Q3); their tasks show there, with a link to the full list.
+const STAFF: MenuId[] = ["today", "time", "expenses", "ask", "me"];
 const MANAGER_PHONE: MenuId[] = ["home", "tasks", "ask", "reports", "more"];
 
 /** Desktop menu items each role brings. A person with several roles gets the union. */

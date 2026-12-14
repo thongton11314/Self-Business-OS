@@ -13,13 +13,13 @@ const input = "min-h-11 rounded-md border border-slate-300 px-2 py-1 dark:border
 const button = "min-h-11 rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const primary = "min-h-12 rounded-xl bg-teal-600 px-4 font-semibold text-white hover:bg-teal-700 disabled:opacity-60";
 
-const KIND: Record<TimeOffRequestKind, MessageKey> = {
+export const KIND: Record<TimeOffRequestKind, MessageKey> = {
   [TimeOffRequestKind.Vacation]: "timeOff.kind.vacation",
   [TimeOffRequestKind.Sick]: "timeOff.kind.sick",
   [TimeOffRequestKind.Unpaid]: "timeOff.kind.unpaid",
 };
 
-const STATUS: Record<TimeOffRequestStatus, [MessageKey, string]> = {
+export const STATUS: Record<TimeOffRequestStatus, [MessageKey, string]> = {
   [TimeOffRequestStatus.Waiting]: ["timeOff.status.waiting", "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100"],
   [TimeOffRequestStatus.Approved]: ["timeOff.status.approved", "bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100"],
   [TimeOffRequestStatus.SentBack]: ["timeOff.status.sentBack", "bg-red-100 text-red-900 dark:bg-red-900 dark:text-red-100"],

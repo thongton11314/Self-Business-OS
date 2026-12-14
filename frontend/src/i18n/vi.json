@@ -55,6 +55,10 @@
     "text": "Trang chủ",
     "source": "52f50eae"
   },
+  "menu.today": {
+    "text": "Hôm nay",
+    "source": "e7c0775e"
+  },
   "menu.time": {
     "text": "Chấm công",
     "source": "dfe4e404"
@@ -650,6 +654,114 @@
   "timeOff.status.cancelled": {
     "text": "Đã hủy",
     "source": "a62b09bc"
+  },
+  "today.morning": {
+    "text": "Chào buổi sáng, {name}",
+    "source": "05910ca1"
+  },
+  "today.afternoon": {
+    "text": "Chào buổi chiều, {name}",
+    "source": "17c4e645"
+  },
+  "today.evening": {
+    "text": "Chào buổi tối, {name}",
+    "source": "0169b77d"
+  },
+  "today.queued": {
+    "text": "Một lần chấm công đang lưu trên điện thoại này. Sẽ gửi khi bạn có mạng lại.",
+    "source": "901d8eca"
+  },
+  "today.clock": {
+    "text": "Chấm công",
+    "source": "bb5f80fd"
+  },
+  "today.notClockedIn": {
+    "text": "Bạn chưa vào ca.",
+    "source": "0012deb5"
+  },
+  "today.onClock": {
+    "text": "Đang trong ca",
+    "source": "f08380e1"
+  },
+  "today.tipsOnTime": {
+    "text": "Thêm tiền tip hoặc ghi chú ở mục Giờ làm",
+    "source": "d3f05aa3"
+  },
+  "today.offline": {
+    "text": "Mất sóng? Vẫn dùng được. Sẽ gửi khi bạn có mạng lại.",
+    "source": "e3f44e18"
+  },
+  "today.weekTotal": {
+    "text": "{hours} trên {limit} giờ",
+    "source": "5c224426"
+  },
+  "today.weekChart": {
+    "text": "Giờ làm tuần này: {days}",
+    "source": "c0aaa68f"
+  },
+  "today.overtime": {
+    "text": "Tăng ca tính sau {limit} giờ.",
+    "source": "a5845cfd"
+  },
+  "today.payday": {
+    "text": "Ngày lĩnh lương tới",
+    "source": "604714b4"
+  },
+  "today.paydayNone": {
+    "text": "Ngày lĩnh lương sẽ hiện ở đây sau phiếu lương đầu tiên.",
+    "source": "bb013322"
+  },
+  "today.showEstimate": {
+    "text": "Xem số tiền ước tính",
+    "source": "69d64ebc"
+  },
+  "today.estimate": {
+    "text": "Khoảng {amount}",
+    "source": "836e41fe"
+  },
+  "today.noEstimate": {
+    "text": "Chưa ước tính được: mức lương của bạn chưa được nhập. Hãy hỏi bộ phận nhân sự.",
+    "source": "d4173b18"
+  },
+  "today.hide": {
+    "text": "Ẩn",
+    "source": "e10c7bcd"
+  },
+  "today.estimateNote": {
+    "text": "Khoảng chừng này trước thuế, tính theo giờ làm của bạn trong kỳ này đến nay. Phiếu lương có số tiền chính xác.",
+    "source": "05def66c"
+  },
+  "today.payStubs": {
+    "text": "Xem phiếu lương của tôi",
+    "source": "69d6e135"
+  },
+  "today.timeOff": {
+    "text": "Ngày nghỉ",
+    "source": "d062dfb1"
+  },
+  "today.timeOffNone": {
+    "text": "Không có ngày nghỉ sắp tới.",
+    "source": "f925a810"
+  },
+  "today.askTimeOff": {
+    "text": "Xin nghỉ",
+    "source": "35a30e4f"
+  },
+  "today.forYou": {
+    "text": "Việc của bạn",
+    "source": "7d50e03b"
+  },
+  "today.nothingForYou": {
+    "text": "Không có việc nào đang chờ bạn.",
+    "source": "9e011dcd"
+  },
+  "today.late": {
+    "text": "Trễ hạn",
+    "source": "03079941"
+  },
+  "today.allTasks": {
+    "text": "Xem tất cả công việc",
+    "source": "9a35cf81"
   },
   "timeOff.firstDay": {
     "text": "Ngày đầu",

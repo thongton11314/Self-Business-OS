@@ -5,21 +5,13 @@ const labels = (items: { label: string }[]) => items.map((i) => i.label);
 
 describe("role-shaped menus (decision 0016)", () => {
   test("staff get the self-service bottom bar", () => {
-    expect(labels(phoneBar([RoleKey.Staff]))).toEqual(["Time", "Expenses", "Ask", "Tasks", "Me"]);
-    expect(labels(desktopMenu([RoleKey.Staff]))).toEqual(["Time", "Expenses", "Ask", "Tasks", "Me"]);
-    expect(homePath([RoleKey.Staff])).toBe("/time");
+    expect(labels(phoneBar([RoleKey.Staff]))).toEqual(["Today", "Time", "Expenses", "Ask", "Me"]);
+    expect(labels(desktopMenu([RoleKey.Staff]))).toEqual(["Today", "Time", "Expenses", "Ask", "Me"]);
+    expect(homePath([RoleKey.Staff])).toBe("/today");
   });
 
   test("the owner's desktop menu, with Booking hidden until Release 2", () => {
-    expect(labels(desktopMenu([RoleKey.Owner]))).toEqual([
-      "Home",
-      "Insights",
-      "Locations",
-      "Sales",
-      "Tasks",
-      "Reports",
-      "Admin",
-    ]);
+    expect(labels(desktopMenu([RoleKey.Owner]))).toEqual(["Home", "Insights", "Locations", "Sales", "Tasks", "Reports", "Admin"]);
     expect(labels(desktopMenu([RoleKey.Owner], 2))).toContain("Booking");
   });
 
@@ -30,26 +22,8 @@ describe("role-shaped menus (decision 0016)", () => {
   });
 
   test("the accountant adds Bank, Books, and Bills and invoices", () => {
-    expect(labels(desktopMenu([RoleKey.Accountant]))).toEqual([
-      "Home",
-      "Bank",
-      "Books",
-      "Bills and invoices",
-      "Tasks",
-      "Reports",
-    ]);
-    expect(labels(desktopMenu([RoleKey.Owner, RoleKey.Accountant]))).toEqual([
-      "Home",
-      "Insights",
-      "Locations",
-      "Sales",
-      "Bank",
-      "Books",
-      "Bills and invoices",
-      "Tasks",
-      "Reports",
-      "Admin",
-    ]);
+    expect(labels(desktopMenu([RoleKey.Accountant]))).toEqual(["Home", "Bank", "Books", "Bills and invoices", "Tasks", "Reports"]);
+    expect(labels(desktopMenu([RoleKey.Owner, RoleKey.Accountant]))).toEqual(["Home", "Insights", "Locations", "Sales", "Bank", "Books", "Bills and invoices", "Tasks", "Reports", "Admin"]);
   });
 
   test("the CPA sees books and reports only", () => {

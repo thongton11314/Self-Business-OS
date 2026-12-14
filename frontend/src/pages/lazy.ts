@@ -27,6 +27,7 @@ export const InsightsPage = lazy(() => import("./InsightsPage").then((m) => ({ d
 export const MePage = lazy(() => import("./ScreenPages").then((m) => ({ default: m.MePage })));
 export const MorePage = lazy(() => import("./ScreenPages").then((m) => ({ default: m.MorePage })));
 export const PlaceholderPage = lazy(() => import("./ScreenPages").then((m) => ({ default: m.PlaceholderPage })));
+export const TodayPage = lazy(() => import("./TodayPage").then((m) => ({ default: m.TodayPage })));
 export const TasksPage = lazy(() => import("./TasksPage").then((m) => ({ default: m.TasksPage })));
 export const DashboardsPage = lazy(() => import("../dashboards/DashboardsPage").then((m) => ({ default: m.DashboardsPage })));
 export const LocationsPage = lazy(() => import("../map/LocationsPage").then((m) => ({ default: m.LocationsPage })));
