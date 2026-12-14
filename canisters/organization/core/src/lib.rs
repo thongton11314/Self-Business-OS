@@ -36,6 +36,7 @@ pub mod error;
 pub mod feed_accounts;
 pub mod feeds;
 pub mod files;
+pub mod groups;
 pub mod hiring;
 pub mod home;
 pub mod insights;

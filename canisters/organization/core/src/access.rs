@@ -528,9 +528,32 @@ pub fn ancestors(conn: &Connection, node_id: i64) -> CoreResult<Vec<i64>> {
          )
          SELECT id FROM up ORDER BY depth",
     )?;
-    let ids = stmt
+    let mut ids = stmt
         .query_map([node_id], |r| r.get(0))?
         .collect::<Result<Vec<i64>, _>>()?;
+    // A location in a region or district (#315) also sits under that group and
+    // the groups above it, after its own chain: oversee there reaches it, and
+    // "exact" (the first id) is still the place itself.
+    if ids.is_empty() {
+        return Ok(ids);
+    }
+    let mut group: Option<i64> = conn
+        .prepare_cached("SELECT group_id FROM group_member WHERE unit_id = ?1")?
+        .query_row([node_id], |r| r.get(0))
+        .optional()?;
+    while let Some(g) = group {
+        if ids.contains(&g) {
+            break;
+        }
+        ids.push(g);
+        group = conn
+            .prepare_cached(
+                "SELECT parent_id FROM node WHERE id = ?1 AND kind IN ('region', 'district')",
+            )?
+            .query_row([g], |r| r.get::<_, Option<i64>>(0))
+            .optional()?
+            .flatten();
+    }
     Ok(ids)
 }
 
@@ -906,6 +929,13 @@ pub fn validate_grant(conn: &Connection, input: &GrantInput, now_ns: u64) -> Cor
         (Role::LocationManager, Some(k)) if k != "location" => {
             return Err(CoreError::Invalid(
                 "a location manager is given at a location".into(),
+            ))
+        }
+        // Regions and districts group places for oversight only (#315): nobody
+        // operates there, so nothing can be posted or paid through one.
+        (_, Some("region" | "district")) if input.mode != Mode::Oversee => {
+            return Err(CoreError::Invalid(
+                "access on a region or district is oversee only".into(),
             ))
         }
         _ => {}
