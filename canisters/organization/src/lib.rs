@@ -1775,6 +1775,33 @@ fn create_journal(input: NewJournal) -> ApiResult<u64> {
     })
 }
 
+/// Creates an entry between two of your companies (#297): one journal in each,
+/// submitted for approval together. Needs journal drafting in both companies.
+#[ic_cdk::update]
+fn create_intercompany(input: NewIntercompany) -> ApiResult<IntercompanyIds> {
+    let half = |h: IntercompanyHalf| -> ApiResult<bos_core::intercompany::Half> {
+        Ok(bos_core::intercompany::Half {
+            legal_entity_id: id(h.legal_entity_id)?,
+            lines: h.lines.into_iter().map(line_in).collect::<Result<_, _>>()?,
+        })
+    };
+    let a = half(input.a)?;
+    let b = half(input.b)?;
+    let node = Some(a.legal_entity_id);
+    let input = bos_core::intercompany::IntercompanyInput {
+        entry_date: input.entry_date,
+        memo: input.memo,
+        a,
+        b,
+    };
+    guard::update("create_intercompany", node, |c, ctx| {
+        bos_core::intercompany::create(c, ctx, &input).map(|(a, b)| IntercompanyIds {
+            a: a as u64,
+            b: b as u64,
+        })
+    })
+}
+
 /// Submits your draft journal for approval.
 #[ic_cdk::update]
 fn submit_journal(journal_id: u64) -> ApiResult<()> {

@@ -282,3 +282,117 @@ fn corrections_are_reversals_and_the_books_survive_an_upgrade() {
     .unwrap();
     assert_eq!(page.iter().map(|v| v.id).collect::<Vec<_>>(), vec![kept, r]);
 }
+
+/// Company B with a location, and the accountant and controller there too.
+fn second_company(b: &Books) -> (u64, u64) {
+    let company = call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        owner(),
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company B".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let location = call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        owner(),
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "Location 3".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+    for (who, role, mode) in [
+        (accountant(), RoleKey::Accountant, AccessMode::Operate),
+        (
+            controller_role(),
+            RoleKey::FinanceController,
+            AccessMode::Oversee,
+        ),
+    ] {
+        call_update::<ApiResult<u64>>(
+            &b.pic,
+            b.id,
+            owner(),
+            "grant_access",
+            (GrantRequest {
+                custom_role_id: None,
+                principal: who,
+                role,
+                node_id: company,
+                mode,
+                valid_from_ns: None,
+                valid_to_ns: None,
+            },),
+        )
+        .unwrap();
+    }
+    (company, location)
+}
+
+#[test]
+fn an_entry_between_companies_posts_in_both_with_one_approval() {
+    let b = setup();
+    let (company_b, location_b) = second_company(&b);
+    let code = |entity: u64, c: &str| {
+        let accounts: Vec<AccountView> =
+            call_query::<ApiResult<_>>(&b.pic, b.id, accountant(), "list_accounts", (entity,))
+                .unwrap();
+        accounts.iter().find(|a| a.code == c).unwrap().id
+    };
+    let line = |account_id, unit_id, debit_cents, credit_cents| JournalLine {
+        account_id,
+        unit_id,
+        debit_cents,
+        credit_cents,
+        memo: String::new(),
+        business_line_id: None,
+        program_id: None,
+    };
+    let due_from = code(b.company, "1400");
+    let entry = NewIntercompany {
+        entry_date: "2026-11-15".into(),
+        memo: "B share of supplies".into(),
+        a: IntercompanyHalf {
+            legal_entity_id: b.company,
+            lines: vec![
+                line(due_from, b.location, 7_500, 0),
+                line(b.supplies, b.location, 0, 7_500),
+            ],
+        },
+        b: IntercompanyHalf {
+            legal_entity_id: company_b,
+            lines: vec![
+                line(code(company_b, "6200"), location_b, 7_500, 0),
+                line(code(company_b, "2450"), location_b, 0, 7_500),
+            ],
+        },
+    };
+    let ids: IntercompanyIds =
+        call_update::<ApiResult<_>>(&b.pic, b.id, accountant(), "create_intercompany", (entry,))
+            .unwrap();
+    let view = |j: u64| {
+        call_query::<ApiResult<JournalView>>(&b.pic, b.id, accountant(), "get_journal", (j,))
+            .unwrap()
+    };
+    assert_eq!(view(ids.a).partner_journal_id, Some(ids.b));
+    assert_eq!(
+        b.approve(controller_role(), ids.b, 7_500),
+        Ok(Approval::Posted)
+    );
+    assert_eq!(b.status(ids.a), JournalStatus::Posted);
+    assert_eq!(view(ids.b).status, JournalStatus::Posted);
+    assert_eq!(b.balance(due_from), 7_500);
+}

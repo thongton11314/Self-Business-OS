@@ -383,6 +383,8 @@ pub struct Journal {
     pub created_by: String,
     pub reverses_journal_id: Option<i64>,
     pub reversed_by_journal_id: Option<i64>,
+    /// The other company's half of an intercompany entry (#297).
+    pub partner_journal_id: Option<i64>,
     pub lines: Vec<LineInput>,
     /// Approvals, escalations and send-backs with their notes, oldest first.
     pub reviews: Vec<Review>,
@@ -835,30 +837,66 @@ pub fn approve_journal_checked(
         ));
     }
     let limit = approval_limit(conn, ctx, entity)?;
-    let within = limit.is_none_or(|l| total <= l);
-    let decision = if within { "approved" } else { "escalated" };
-    conn.execute(
-        "INSERT INTO journal_review (journal_id, reviewer, decision, note, at_ns)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
-        (id, &ctx.actor, decision, note.trim(), ctx.now_ns as i64),
-    )?;
-    if within {
-        post(conn, ctx, id)?;
-        Ok(ApprovalOutcome::Posted)
-    } else {
-        conn.execute(
-            "UPDATE journal SET status = 'escalated' WHERE id = ?1",
-            [id],
-        )?;
-        audit::record(
-            conn,
-            ctx,
-            &audit::Event::ok("ledger.escalate")
-                .node(entity)
-                .record(&format!("journal:{id}")),
-        )?;
-        Ok(ApprovalOutcome::Escalated)
+    let mut within = limit.is_none_or(|l| total <= l);
+    let mut pair = vec![(id, entity)];
+    // An intercompany entry (#297) is approved as one: the approver needs
+    // ledger.approve in both companies, and each company's limit must cover its
+    // own half (the stricter one decides).
+    if let Some(p) = partner_of(conn, id)? {
+        let (p_entity, p_status, p_total, p_maker, _) = load_head(conn, p)?;
+        access::authorize(conn, ctx, cap::LEDGER_APPROVE, p_entity)?;
+        require_legal_entity(conn, p_entity)?;
+        if p_maker == ctx.actor {
+            return Err(CoreError::Denied(
+                "you cannot approve your own entry".into(),
+            ));
+        }
+        if p_status != status {
+            return Err(CoreError::Invalid(
+                "the other company's half isn't waiting for the same approval".into(),
+            ));
+        }
+        let p_limit = approval_limit(conn, ctx, p_entity)?;
+        within &= p_limit.is_none_or(|l| p_total <= l);
+        pair.push((p, p_entity));
     }
+    let decision = if within { "approved" } else { "escalated" };
+    for &(j, e) in &pair {
+        conn.execute(
+            "INSERT INTO journal_review (journal_id, reviewer, decision, note, at_ns)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            (j, &ctx.actor, decision, note.trim(), ctx.now_ns as i64),
+        )?;
+        if within {
+            post(conn, ctx, j)?;
+        } else {
+            conn.execute("UPDATE journal SET status = 'escalated' WHERE id = ?1", [j])?;
+            audit::record(
+                conn,
+                ctx,
+                &audit::Event::ok("ledger.escalate")
+                    .node(e)
+                    .record(&format!("journal:{j}")),
+            )?;
+        }
+    }
+    Ok(if within {
+        ApprovalOutcome::Posted
+    } else {
+        ApprovalOutcome::Escalated
+    })
+}
+
+/// The other half of an intercompany entry, if this journal is one (#297).
+pub(crate) fn partner_of(conn: &Connection, id: i64) -> CoreResult<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT partner_journal_id FROM journal WHERE id = ?1",
+            [id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .flatten())
 }
 
 /// Sends a submitted journal back to its maker with a note. It stays visible as
@@ -875,19 +913,30 @@ pub fn reject_journal(conn: &Connection, ctx: &Ctx, id: i64, note: &str) -> Core
             "only submitted journals can be sent back".into(),
         ));
     }
-    conn.execute(
-        "INSERT INTO journal_review (journal_id, reviewer, decision, note, at_ns)
-         VALUES (?1, ?2, 'rejected', ?3, ?4)",
-        (id, &ctx.actor, note.trim(), ctx.now_ns as i64),
-    )?;
-    conn.execute("UPDATE journal SET status = 'rejected' WHERE id = ?1", [id])?;
-    audit::record(
-        conn,
-        ctx,
-        &audit::Event::ok("ledger.reject")
-            .node(entity)
-            .record(&format!("journal:{id}")),
-    )?;
+    let mut pair = vec![(id, entity)];
+    // Sending back one half of an intercompany entry sends back both (#297).
+    if let Some(p) = partner_of(conn, id)? {
+        let (p_entity, p_status, _, _, _) = load_head(conn, p)?;
+        access::authorize(conn, ctx, cap::LEDGER_APPROVE, p_entity)?;
+        if matches!(p_status, Status::Submitted | Status::Escalated) {
+            pair.push((p, p_entity));
+        }
+    }
+    for (j, e) in pair {
+        conn.execute(
+            "INSERT INTO journal_review (journal_id, reviewer, decision, note, at_ns)
+             VALUES (?1, ?2, 'rejected', ?3, ?4)",
+            (j, &ctx.actor, note.trim(), ctx.now_ns as i64),
+        )?;
+        conn.execute("UPDATE journal SET status = 'rejected' WHERE id = ?1", [j])?;
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok("ledger.reject")
+                .node(e)
+                .record(&format!("journal:{j}")),
+        )?;
+    }
     Ok(())
 }
 
@@ -954,6 +1003,36 @@ pub fn reverse_journal(
     entry_date: &str,
     memo: &str,
 ) -> CoreResult<i64> {
+    let rid = start_reversal(conn, ctx, id, entry_date, memo)?;
+    // Reversing one half of an intercompany entry reverses both (#297); the two
+    // reversals are themselves a pair and are approved together.
+    if let Some(p) = partner_of(conn, id)? {
+        let prid = start_reversal(conn, ctx, p, entry_date, memo)?;
+        link_partners(conn, rid, prid)?;
+    }
+    Ok(rid)
+}
+
+/// Ties two journals together as the halves of one intercompany entry.
+pub(crate) fn link_partners(conn: &Connection, a: i64, b: i64) -> CoreResult<()> {
+    conn.execute(
+        "UPDATE journal SET partner_journal_id = ?2 WHERE id = ?1",
+        (a, b),
+    )?;
+    conn.execute(
+        "UPDATE journal SET partner_journal_id = ?2 WHERE id = ?1",
+        (b, a),
+    )?;
+    Ok(())
+}
+
+fn start_reversal(
+    conn: &Connection,
+    ctx: &Ctx,
+    id: i64,
+    entry_date: &str,
+    memo: &str,
+) -> CoreResult<i64> {
     let original = get_journal_unchecked(conn, id)?;
     access::authorize(conn, ctx, cap::LEDGER_DRAFT, original.legal_entity_id)?;
     require_legal_entity(conn, original.legal_entity_id)?;
@@ -1014,6 +1093,11 @@ pub(crate) fn post_approved_reversal(
 ) -> CoreResult<i64> {
     let original = get_journal_unchecked(conn, id)?;
     require_legal_entity(conn, original.legal_entity_id)?;
+    if original.partner_journal_id.is_some() {
+        return Err(CoreError::Invalid(format!(
+            "journal {id} is half of an intercompany entry; reverse it from Books"
+        )));
+    }
     if original.status != Status::Posted
         || original.reversed_by_journal_id.is_some()
         || original.reverses_journal_id.is_some()
@@ -1047,7 +1131,7 @@ fn get_journal_unchecked(conn: &Connection, id: i64) -> CoreResult<Journal> {
     let mut j = conn
         .query_row(
             "SELECT id, legal_entity_id, entry_date, period, memo, status, total_cents,
-                    created_by, reverses_journal_id, reversed_by_journal_id
+                    created_by, reverses_journal_id, reversed_by_journal_id, partner_journal_id
              FROM journal WHERE id = ?1",
             [id],
             |r| {
@@ -1062,6 +1146,7 @@ fn get_journal_unchecked(conn: &Connection, id: i64) -> CoreResult<Journal> {
                     created_by: r.get(7)?,
                     reverses_journal_id: r.get(8)?,
                     reversed_by_journal_id: r.get(9)?,
+                    partner_journal_id: r.get(10)?,
                     lines: Vec::new(),
                     reviews: Vec::new(),
                 })

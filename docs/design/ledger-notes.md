@@ -47,3 +47,15 @@ How `bos_core::period` reads the design doc's "Month-end close" and module 10. C
 ## Subledger postings (#86)
 
 Invoices post at once through `ledger::post_subledger_journal` (needs `ledger.post`; sources `invoice`, `invoice_payment`, `invoice_credit`): the document carries its own controls, so there is no second approver. An owner-approved credit over $500 posts through `ledger::post_approved_journal`, crate-only, which skips the posting capability after the caller checked `invoice.credit_approve`. Both go through `insert_journal`, so closed months refuse them. See [invoices-notes.md](invoices-notes.md).
+
+## Intercompany entries (#297)
+
+| Topic | Rule |
+|---|---|
+| Shape | Two journals, one per company, each balanced on its own, linked by `partner_journal_id` (migration 61). Source `intercompany`, which a soft-closed month takes like manual entries |
+| Due accounts | The company that paid or lent debits 1400 Due from related companies; the other credits 2450 Due to related companies. The net through 1400 and 2450 in one half must offset the other exactly, and neither may be zero. Both codes sit outside the 1500 fixed-asset and 2500 loan ranges, so cash flow (operating) and ROI are unaffected |
+| Access | Drafting needs `ledger.draft` in both companies; approving needs `ledger.approve` in both. The maker can't approve either half |
+| Approval | Approving either half approves both. Each company's limit must cover its own half; if either is over, both escalate |
+| Send back and reverse | Sending back one half sends back both. Reversing one starts a reversal of both, linked as a new pair and approved together. Payroll's automatic reversal refuses an intercompany half |
+| Screen | Books, Between companies (mockup board 27): pick what happened (shared cost or loan), the two companies, amount, the account and location in each; the preview shows both entries. Journals list "(between companies, with #N)" |
+

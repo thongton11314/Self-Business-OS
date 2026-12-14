@@ -8,6 +8,7 @@ import { useAuth } from "../auth/auth";
 import { NodeKindKey, RecordKind, RoleKey, type CloseCheckState, type CloseItem, type NodeView } from "../bindings/organization/organization";
 import { AccountsTab, JournalsTab, LedgerTab, OpeningTab, PeriodDetail, PeriodsList, TrialBalanceTab } from "../books/BooksTabs";
 import { JournalForm } from "../books/JournalForm";
+import { IntercompanyForm } from "../books/IntercompanyForm";
 import { takeDraft } from "../assistant/drafts";
 import { Attachments } from "../shares/Attachments";
 import { ShareFilesTab } from "../shares/ShareFilesTab";
@@ -16,7 +17,7 @@ import { button, input } from "../books/style";
 import { useNodes } from "../shell/data";
 import { useRoles, useScope } from "../shell/Shell";
 
-export const TABS = ["Accounts", "New entry", "Journals", "Trial balance", "General ledger", "Periods", "Opening balances", "Share files"] as const;
+export const TABS = ["Accounts", "New entry", "Journals", "Trial balance", "General ledger", "Periods", "Opening balances", "Share files", "Between companies"] as const;
 export type Tab = (typeof TABS)[number];
 
 /** The company the screens work on: the scope's company, else the first one visible. */
@@ -74,6 +75,18 @@ export function BooksPage() {
   }, []);
 
   const on = !!api && entity !== undefined;
+  // Between companies (#297): the other company's accounts and locations.
+  const [icFrom, setIcFrom] = useState<bigint | undefined>();
+  const [icTo, setIcTo] = useState<bigint | undefined>();
+  const fromId = icFrom ?? entity;
+  const toId = icTo ?? companies.find((c) => c.id !== fromId)?.id;
+  const icAccounts = (id: bigint | undefined) => ({
+    queryKey: ["accounts", principal, String(id)],
+    enabled: !!api && id !== undefined && tab === "Between companies",
+    queryFn: async () => ok(await api!.list_accounts(id!)),
+  });
+  const fromAccounts = useQuery(icAccounts(fromId));
+  const toAccounts = useQuery(icAccounts(toId));
   const key = (k: string, ...rest: unknown[]) => [k, principal, String(entity), ...rest.map(String)];
   const accounts = useQuery({ queryKey: key("accounts"), enabled: on, queryFn: async () => ok(await api!.list_accounts(entity!)) });
   const journals = useInfiniteQuery({
@@ -198,6 +211,25 @@ export function BooksPage() {
           />
         ) : (
           <p className="text-sm text-slate-500">Journal entries are made by the company's accountant.</p>
+        ))}
+      {tab === "Between companies" &&
+        (canDraft && companies.length > 1 ? (
+          <IntercompanyForm
+            companies={companies}
+            from={fromId}
+            onFrom={setIcFrom}
+            to={toId}
+            onTo={setIcTo}
+            booksOf={(id) => {
+              const company = companies.find((c) => c.id === id);
+              const accts = id === fromId ? fromAccounts.data : id === toId ? toAccounts.data : undefined;
+              return company && accts ? { company, accounts: accts, units: unitsOf(nodes, id) } : undefined;
+            }}
+            saving={m.isPending}
+            onSave={(entry) => run(async () => ok(await api!.create_intercompany(entry)))}
+          />
+        ) : (
+          <p className="text-sm text-slate-500">{companies.length > 1 ? "Entries between companies are made by the accountant." : "Entries between companies need at least two companies."}</p>
         ))}
       {tab === "Journals" && (
         <JournalsTab
