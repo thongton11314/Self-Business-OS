@@ -49,6 +49,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0043](0043-staff-sign-in-stays-internet-identity.md) | Staff sign in with Internet Identity; invites by text and moving a lost sign-in | 2026-12-14 | Accepted |
 | [0044](0044-streamlined-menus-approvals-ask-profile-timeline.md) | Grouped menus, approving from Tasks, Ask side panel, My profile with picture, month in review, recent and pinned, team time timeline (#364); mockups 43 to 49 | 2026-12-14 | Accepted |
 | [0045](0045-identity-link-beside-internet-identity.md) | Keep a provider-neutral identity link beside each Internet Identity sign-in | 2026-12-14 | Accepted |
+| [0046](0046-staff-phone-one-tap-sign-in-and-today.md) | Staff phone: one-tap sign-in, email-locked invites, Today screen, time-off requests (#384); mockups 50 to 51 | 2026-12-14 | Accepted |
 
 ## Adding or changing a decision
 
