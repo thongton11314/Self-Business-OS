@@ -20,4 +20,7 @@ lto = true
 codegen-units = 1
 panic = "abort"
 debug = false
-strip = "debuginfo"
+# "symbols" also drops the Wasm name section (function names), about a
+# quarter of the organization canister, which keeps upgrades under their
+# cycle budget (#408, docs/hosting-incidents.md).
+strip = "symbols"

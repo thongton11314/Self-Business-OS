@@ -52,6 +52,15 @@ fn hire(s: &Sample, title: Option<i64>, pay: i64, start: &str) -> HireInput {
     }
 }
 
+/// A hire's link carries no email, so the first sign-in waits until someone
+/// who can give the role lets them in (#394).
+fn join(s: &Sample, invite: &invitations::Issued) -> invitations::Joined {
+    let code = invite.code.clone().unwrap();
+    let held = invitations::redeem(&s.conn, &at(NEWBIE, now()), &code).unwrap();
+    assert!(held.waiting);
+    invitations::let_in(&s.conn, &at(OWNER, now()), invite.id).unwrap()
+}
+
 fn grants_of(s: &Sample, who: &str, t: u64) -> usize {
     access::active_grants(&s.conn, who, t).unwrap().len()
 }
@@ -82,10 +91,9 @@ fn a_hire_within_range_is_approved_by_hr_and_starts_on_its_day() {
         localtime::to_rfc3339(ok.starts_at_ns),
         "2026-12-20T06:00:00Z"
     );
-    let code = ok.invite.code.clone().unwrap();
 
     // Signing in early: the grant exists but isn't in force; onboarding shows.
-    let joined = invitations::redeem(&s.conn, &at(NEWBIE, now()), &code).unwrap();
+    let joined = join(&s, &ok.invite);
     assert_eq!(joined.starts_at_ns, ok.starts_at_ns);
     assert_eq!(grants_of(&s, NEWBIE, now()), 0);
     assert!(has_current_or_future_grant(&s.conn, NEWBIE, now()).unwrap());
@@ -155,7 +163,7 @@ fn a_moved_start_date_moves_the_access() {
     )
     .unwrap();
     let ok = approve(&s.conn, &at(HR, now()), id, ORIGIN, [3; 32]).unwrap();
-    invitations::redeem(&s.conn, &at(NEWBIE, now()), &ok.invite.code.unwrap()).unwrap();
+    join(&s, &ok.invite);
     let new = move_start(&s.conn, &at(HR, now()), id, "2026-12-27").unwrap();
     assert_eq!(grants_of(&s, NEWBIE, ok.starts_at_ns), 0);
     assert_eq!(grants_of(&s, NEWBIE, new), 1);
@@ -172,7 +180,7 @@ fn a_last_day_ends_every_grant_at_local_midnight() {
     )
     .unwrap();
     let ok = approve(&s.conn, &at(HR, now()), id, ORIGIN, [4; 32]).unwrap();
-    invitations::redeem(&s.conn, &at(NEWBIE, now()), &ok.invite.code.unwrap()).unwrap();
+    join(&s, &ok.invite);
     assert_eq!(grants_of(&s, NEWBIE, now()), 1);
 
     assert!(record_last_day(
@@ -223,7 +231,7 @@ fn a_rehire_adds_a_job_to_the_same_person() {
     )
     .unwrap();
     let first = approve(&s.conn, &at(HR, now()), id, ORIGIN, [5; 32]).unwrap();
-    invitations::redeem(&s.conn, &at(NEWBIE, now()), &first.invite.code.unwrap()).unwrap();
+    join(&s, &first.invite);
     record_last_day(
         &s.conn,
         &at(MANAGER, now()),
@@ -261,7 +269,7 @@ fn a_last_day_ends_only_what_the_recorder_could_give() {
     )
     .unwrap();
     let ok = approve(&s.conn, &at(HR, now()), id, ORIGIN, [8; 32]).unwrap();
-    invitations::redeem(&s.conn, &at(NEWBIE, now()), &ok.invite.code.unwrap()).unwrap();
+    join(&s, &ok.invite);
     // The new hire also holds a company-wide role the manager can't give.
     crate::fixture::give(
         &s.conn,
@@ -306,7 +314,7 @@ fn a_last_day_finds_access_from_invites_too() {
     )
     .unwrap();
     let ok = approve(&s.conn, &at(HR, now()), id, ORIGIN, [9; 32]).unwrap();
-    invitations::redeem(&s.conn, &at(NEWBIE, now()), &ok.invite.code.unwrap()).unwrap();
+    join(&s, &ok.invite);
     // Unlink the record: the grant from the redeemed invite still ends (#197).
     s.conn
         .execute(

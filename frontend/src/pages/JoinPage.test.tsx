@@ -9,10 +9,10 @@ import { joinWay, takeJoinCode } from "./JoinPage";
 
 const CODE = "ab".repeat(32);
 
-function renderJoin(api: Partial<Api>, state: Auth["state"] = "signed-in") {
+function renderJoin(api: Partial<Api>, state: Auth["state"] = "signed-in", extra: Partial<Auth> = {}, hash = CODE) {
   sessionStorage.clear();
-  window.history.replaceState(null, "", `/join#${CODE}`);
-  const value: Auth = { state, principal: "aaaaa-aa", signIn: vi.fn(), signOut: vi.fn(), api: api as Api };
+  window.history.replaceState(null, "", `/join#${hash}`);
+  const value: Auth = { state, principal: "aaaaa-aa", signIn: vi.fn(), signOut: vi.fn(), api: api as Api, ...extra };
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AuthValueProvider value={value}>
@@ -68,4 +68,39 @@ test("an expired invite shows a clear message and nothing else", async () => {
   });
   expect(await screen.findByText("This invite can't be used")).toBeInTheDocument();
   expect(screen.getByRole("alert")).toHaveTextContent("This invite has expired");
+});
+
+test("the wrong account is asked to continue with the invited email's provider, then joins", async () => {
+  const replies = [
+    { __kind__: "Err" as const, Err: { __kind__: "Denied" as const, Denied: "this invite is for ne…@gmail.com; continue with the Google, Apple or Microsoft account for that email to accept it" } },
+    { __kind__: "Ok" as const, Ok: { role: RoleKey.Staff, node_id: 3n, place: "Location 1", organization: "Sample Org", starts_at_ns: 0n } },
+  ];
+  const redeem = vi.fn(async () => replies.shift()!);
+  const shareEmail = vi.fn(async () => undefined);
+  renderJoin({ redeem_invite: redeem as never }, "signed-in", { shareEmail }, `${CODE}.google`);
+  expect(await screen.findByText("Use the invited account")).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("This invite is for ne…@gmail.com");
+  const buttons = screen.getAllByRole("button", { name: /^Continue with/ });
+  expect(buttons[0]).toHaveTextContent("Continue with Google");
+  buttons[0].click();
+  expect(await screen.findByText("Welcome to Sample Org")).toBeInTheDocument();
+  expect(shareEmail).toHaveBeenCalledWith("google");
+  expect(redeem).toHaveBeenCalledTimes(2);
+});
+
+test("a link with no email says the inviter lets the person in", async () => {
+  const redeem = vi.fn(async () => ({
+    __kind__: "Ok" as const,
+    Ok: { role: RoleKey.Staff, node_id: 3n, place: "Location 1", organization: "Sample Org", starts_at_ns: 0n, waiting: true },
+  }));
+  renderJoin({ redeem_invite: redeem });
+  expect(await screen.findByText("You're almost in")).toBeInTheDocument();
+  expect(screen.getByText(/needs to let you in/)).toBeInTheDocument();
+});
+
+test("signed out on a join link: provider sign-in also shares the verified email", async () => {
+  const signIn = vi.fn(async () => undefined);
+  renderJoin({}, "signed-out", { signIn }, `${CODE}.google`);
+  (await screen.findByRole("button", { name: /Continue with Google/ })).click();
+  expect(signIn).toHaveBeenCalledWith("google", { shareEmail: true });
 });

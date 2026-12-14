@@ -43,7 +43,7 @@ const linkBtn = "min-h-11 px-2 font-semibold text-teal-700 hover:underline dark:
  * Sign-in (#393, decision 0046 Q1): one big button for the way this device used last
  * (or the one an invite points to), the other ways a tap away, and plain help.
  */
-export function SignInPage({ title, lead, suggested }: { title?: string; lead?: string; suggested?: SignInWay }) {
+export function SignInPage({ title, lead, suggested, shareEmail = false }: { title?: string; lead?: string; suggested?: SignInWay; shareEmail?: boolean }) {
   const { signIn, notice } = useAuth();
   const { t } = useT();
   const [error, setError] = useState<string>();
@@ -56,9 +56,7 @@ export function SignInPage({ title, lead, suggested }: { title?: string; lead?: 
     setBusy(true);
     setError(undefined);
     // signIn opens the sign-in window, so it runs straight from the tap.
-    signIn(way)
-      .catch(() => setError(t("signIn.failed")))
-      .finally(() => setBusy(false));
+    (shareEmail ? signIn(way, { shareEmail }) : signIn(way)).catch(() => setError(t("signIn.failed"))).finally(() => setBusy(false));
   };
 
   const hint =

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import qrcode from "qrcode-generator";
 import { useMemo, useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
+import { signInEnding } from "../auth/attributes";
 import { useAuth } from "../auth/auth";
 import { derivationOrigin } from "../config";
 import { InviteEmail, InviteStatus, LanguageKey, NodeKindKey, RoleKey, type InviteIssued, type InviteView, type NewInvite, type NodeView } from "../bindings/organization/organization";
@@ -38,12 +39,18 @@ const STATUS_LABEL: Record<InviteStatus, MessageKey> = {
   [InviteStatus.Expired]: "invite.status.expired",
 };
 
+const PROVIDER_NAME: Record<string, string> = { google: "Google", apple: "Apple", microsoft: "Microsoft" };
+
 export function inviteLine(i: InviteView, places: Map<bigint, string>): string {
   const lang = getLang();
   const who = i.email ?? translate(lang, "invite.qr");
   const where = places.get(i.node_id) ?? translate(lang, "invite.somePlace");
   let line = translate(lang, "invite.line", { who, role: roleLabel(i.role), place: where, status: translate(lang, STATUS_LABEL[i.status]) });
   if (i.email_state === InviteEmail.Failed) line += translate(lang, "invite.emailFailed");
+  // #394: who is waiting to be let in, and how the person who used it signed in.
+  if (i.status === InviteStatus.Open && i.joined_by) line += translate(lang, "invite.waitingToJoin", { ending: signInEnding(i.joined_by.toText()) });
+  const provider = i.joined_with && PROVIDER_NAME[i.joined_with];
+  if (provider && i.status === InviteStatus.Redeemed) line += translate(lang, "invite.joinedWith", { provider });
   return line;
 }
 
@@ -60,6 +67,8 @@ type Actions = {
   create: (req: NewInvite) => Promise<InviteIssued>;
   approve: (id: bigint) => Promise<InviteIssued>;
   revoke: (id: bigint) => Promise<unknown>;
+  /** Lets in the person who opened a link with no email (#394). */
+  letIn?: (id: bigint) => Promise<unknown>;
   bulk: BulkActions;
 };
 
@@ -92,6 +101,10 @@ export function InvitationsPage() {
     },
     revoke: async (id) => {
       ok(await api!.revoke_invite(id));
+      await refresh();
+    },
+    letIn: async (id) => {
+      ok(await api!.let_in_invite(id));
       await refresh();
     },
     bulk: {
@@ -362,10 +375,16 @@ function InviteRow({ invite, me, places, actions, onIssued }: { invite: InviteVi
   const { t } = useT();
   const canApprove = invite.status === InviteStatus.AwaitingApproval && invite.created_by.toText() !== me;
   const canRevoke = invite.status === InviteStatus.AwaitingApproval || invite.status === InviteStatus.Open;
+  const canLetIn = invite.status === InviteStatus.Open && !!invite.joined_by && invite.joined_by.toText() !== me && !!actions.letIn;
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
       <span>{inviteLine(invite, places)}</span>
       <span className="flex gap-2">
+        {canLetIn && (
+          <button type="button" disabled={busy} onClick={() => run(() => actions.letIn!(invite.id))} className="rounded-md bg-teal-600 px-2 py-1 font-semibold text-white hover:bg-teal-700">
+            {t("invite.letIn")}
+          </button>
+        )}
         {canApprove && (
           <button
             type="button"

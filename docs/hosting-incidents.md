@@ -17,8 +17,8 @@ From PocketIC (charges like a 13-node application subnet), 2026-12-13, `tests/in
 
 | What | Cycles | Notes |
 |---|---|---|
-| Upgrade, organization canister | ~14B (~$0.02) | 6.2 MB Wasm with SQLite; CI fails over 30B |
-| Upgrade, files / directory | ~2.2B / ~0.7B | |
+| Upgrade, organization canister | ~22B (~$0.03) | 10 MB Wasm with SQLite, measured 2026-12-14; CI fails over 30B. Cost follows Wasm size: it reached 30.3B at 13.6 MB before release builds dropped the name section (`strip = "symbols"`, #408) |
+| Upgrade, files / directory | ~1.7B / ~0.5B | |
 | Idle, organization canister | ~3.4B a day (~0.1T a month) | ~100 MB memory; grows with data |
 | Square read (replicated outcall) | ~38M per call | [outcalls-spike.md](design/outcalls-spike.md) |
 

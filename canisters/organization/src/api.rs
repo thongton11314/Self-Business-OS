@@ -951,6 +951,11 @@ pub struct InviteView {
     pub redeemed_by: Option<Principal>,
     pub redeemed_at_ns: Option<u64>,
     pub email_state: Option<InviteEmail>,
+    /// Opened a link with no email and waits to be let in (#394).
+    pub joined_by: Option<Principal>,
+    pub joined_at_ns: Option<u64>,
+    /// "google", "apple" or "microsoft": how the person who used it signed in.
+    pub joined_with: Option<String>,
 }
 
 fn principal(text: &str) -> Principal {
@@ -974,6 +979,9 @@ impl From<bos_core::invitations::Invite> for InviteView {
             approved_by: i.approved_by.as_deref().map(principal),
             redeemed_by: i.redeemed_by.as_deref().map(principal),
             redeemed_at_ns: i.redeemed_at_ns,
+            joined_by: i.joined_by.as_deref().map(principal),
+            joined_at_ns: i.joined_at_ns,
+            joined_with: i.joined_with.map(|p| p.key().to_string()),
             email_state: i.email_state.map(|e| match e {
                 EmailState::Queued => InviteEmail::Queued,
                 EmailState::Sent => InviteEmail::Sent,
@@ -992,6 +1000,48 @@ pub struct JoinedTeam {
     pub organization: String,
     /// Admin access starts 24 hours after it is given.
     pub starts_at_ns: u64,
+    /// True for a link with no email: a manager lets the person in first (#394).
+    pub waiting: Option<bool>,
+}
+
+/// What a verified provider sign-in recorded (#394): the provider and its
+/// verified email, kept beside the sign-in and never used to sign in.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct IdentityLinkView {
+    /// "google", "apple" or "microsoft".
+    pub provider: String,
+    pub email: String,
+    pub verified_at_ns: u64,
+    /// Earlier provider and email pairs, newest first.
+    pub history: Vec<PastIdentityLink>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PastIdentityLink {
+    pub provider: String,
+    pub email: String,
+    pub from_ns: u64,
+    pub until_ns: u64,
+}
+
+impl From<bos_core::identity_link::LinkView> for IdentityLinkView {
+    fn from(v: bos_core::identity_link::LinkView) -> Self {
+        Self {
+            provider: v.current.provider.key().into(),
+            email: v.current.email,
+            verified_at_ns: v.current.verified_at_ns,
+            history: v
+                .history
+                .into_iter()
+                .map(|p| PastIdentityLink {
+                    provider: p.provider.key().into(),
+                    email: p.email,
+                    from_ns: p.from_ns,
+                    until_ns: p.until_ns,
+                })
+                .collect(),
+        }
+    }
 }
 
 impl From<bos_core::invitations::Joined> for JoinedTeam {
@@ -1002,6 +1052,7 @@ impl From<bos_core::invitations::Joined> for JoinedTeam {
             place: j.place,
             organization: j.organization,
             starts_at_ns: j.starts_at_ns,
+            waiting: Some(j.waiting),
         }
     }
 }

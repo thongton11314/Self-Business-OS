@@ -6,6 +6,7 @@ use candid::{CandidType, Principal};
 use serde::Deserialize;
 
 pub mod api;
+pub mod attributes;
 pub mod bank_sync;
 pub mod metrics_api;
 mod stats;
@@ -3155,10 +3156,73 @@ fn redeem_invite(code: String) -> ApiResult<JoinedTeam> {
     let out = guard::invite("redeem_invite", |c, ctx| {
         bos_core::invitations::redeem(c, ctx, &code).map(Into::into)
     });
-    if matches!(out, Err(ApiError::Invalid(_))) {
-        guard::invite_failed();
+    match &out {
+        Err(ApiError::Invalid(_)) => guard::invite_failed(),
+        // The wrong account for an emailed invite: audited, not counted as a guess (#394).
+        Err(ApiError::Denied(m)) if m.starts_with(bos_core::invitations::WRONG_ACCOUNT) => {
+            guard::invite_refused(&code)
+        }
+        _ => {}
     }
     out
+}
+
+/// Lets in the person who opened an invite link with no email (#394): they
+/// get the role and place it offers. Not for the person themselves.
+#[ic_cdk::update]
+fn let_in_invite(invite_id: u64) -> ApiResult<JoinedTeam> {
+    let invite = id(invite_id)?;
+    guard::update("let_in_invite", None, |c, ctx| {
+        bos_core::invitations::let_in(c, ctx, invite).map(Into::into)
+    })
+}
+
+/// How a person in the directory signs in (#394): the provider and its
+/// verified email, with earlier ones. The person, HR or the owner.
+#[ic_cdk::query]
+fn person_identity_link(person_id: u64) -> ApiResult<Option<IdentityLinkView>> {
+    let person = id(person_id)?;
+    guard::query("person_identity_link", |c, ctx| {
+        Ok(bos_core::identity_link::for_person(c, ctx, person)?.map(Into::into))
+    })
+}
+
+thread_local! {
+    /// Nonces for Internet Identity attribute requests; an upgrade clears them.
+    static NONCES: std::cell::RefCell<attributes::Nonces> = std::cell::RefCell::default();
+}
+
+/// Starts a provider sign-in that shares its verified email (#394): a
+/// single-use nonce for the attribute request. Called before sign-in, so anyone.
+#[ic_cdk::update(name = "_internet_identity_sign_in_start")]
+async fn internet_identity_sign_in_start() -> ApiResult<Vec<u8>> {
+    guard::before_cost("_internet_identity_sign_in_start")?;
+    let nonce = random_bytes().await?.to_vec();
+    let now = guard::ctx().now_ns;
+    NONCES.with_borrow_mut(|n| n.issue(nonce.clone(), now));
+    Ok(nonce)
+}
+
+/// Finishes it: checks the bundle Internet Identity signed and attached to
+/// this call, and keeps the provider and verified email beside the caller's
+/// sign-in. Never changes what the caller may do.
+#[ic_cdk::update(name = "_internet_identity_sign_in_finish")]
+fn internet_identity_sign_in_finish() -> ApiResult<IdentityLinkView> {
+    let bundle = guard::attribute_bundle()?;
+    let now = guard::ctx().now_ns;
+    let origins = guard::app_origins();
+    let (provider, email) = NONCES
+        .with_borrow_mut(|n| attributes::verify(bundle.as_deref(), &origins, now, n))
+        .map_err(|r| ApiError::Invalid(r.message()))?;
+    guard::invite("_internet_identity_sign_in_finish", |c, ctx| {
+        bos_core::identity_link::record(c, ctx, provider, &email)?;
+        Ok(IdentityLinkView {
+            provider: provider.key().into(),
+            email: email.clone(),
+            verified_at_ns: ctx.now_ns,
+            history: Vec::new(),
+        })
+    })
 }
 
 // ---- Bank accounts and the bank inbox (#87) ----
@@ -4944,7 +5008,12 @@ mod tests {
                 continue;
             }
             let after_fn = rest.strip_prefix("async ").unwrap_or(rest);
-            let name = after_fn[3..].split('(').next().unwrap().trim();
+            let fn_name = after_fn[3..].split('(').next().unwrap().trim();
+            // `#[ic_cdk::update(name = "...")]` exports the method under that name.
+            let name = attr
+                .split_once("name = \"")
+                .and_then(|(_, n)| n.split('"').next())
+                .unwrap_or(fn_name);
             let body_end = rest.find("\n}\n").unwrap_or(rest.len());
             let body = &rest[..body_end];
             found += 1;
@@ -4952,6 +5021,7 @@ mod tests {
                 Some(guard::Access::Public) => {
                     body.contains("health_report()")
                         || body.contains(&format!("guard::public(\"{name}\""))
+                        || body.contains(&format!("guard::before_cost(\"{name}\""))
                 }
                 Some(guard::Access::Invite) => body.contains(&format!("guard::invite(\"{name}\"")),
                 Some(guard::Access::Controller) => {

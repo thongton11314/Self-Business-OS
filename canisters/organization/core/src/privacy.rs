@@ -391,6 +391,20 @@ pub const DATA_MAP: &[Field] = &[
         WithTheRecords,
     ),
     f(
+        "identity_link",
+        "email",
+        Contact,
+        "the person, HR and the owner; Internet Identity's verified email for the provider they signed in with, never used to sign in",
+        WithTheRecords,
+    ),
+    f(
+        "identity_link_history",
+        "email",
+        Contact,
+        "the person, HR and the owner; earlier verified emails of the same sign-in",
+        WithTheRecords,
+    ),
+    f(
         "time_off_request",
         "kind",
         Pay,
