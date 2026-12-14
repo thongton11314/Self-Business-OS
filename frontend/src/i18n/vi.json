@@ -595,6 +595,118 @@
     "text": "Không có gì đang chờ.",
     "source": "557e1271"
   },
+  "timeOff.title": {
+    "text": "Nghỉ phép",
+    "source": "d062dfb1"
+  },
+  "timeOff.none": {
+    "text": "Bạn chưa xin nghỉ ngày nào.",
+    "source": "f349476f"
+  },
+  "timeOff.ask": {
+    "text": "Xin nghỉ phép",
+    "source": "35a30e4f"
+  },
+  "timeOff.range": {
+    "text": "{first} đến {last}",
+    "source": "65d83c5c"
+  },
+  "timeOff.daysHours": {
+    "text": "{days} ngày trong tuần × {hours}",
+    "source": "3651d031"
+  },
+  "timeOff.reason": {
+    "text": "{name}: {reason}",
+    "source": "21f3dee2"
+  },
+  "timeOff.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "timeOff.kind.vacation": {
+    "text": "Nghỉ phép năm",
+    "source": "49ba8c2a"
+  },
+  "timeOff.kind.sick": {
+    "text": "Nghỉ ốm",
+    "source": "b458eda7"
+  },
+  "timeOff.kind.unpaid": {
+    "text": "Nghỉ không lương",
+    "source": "82f29798"
+  },
+  "timeOff.status.waiting": {
+    "text": "Đang chờ",
+    "source": "c9450e48"
+  },
+  "timeOff.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "timeOff.status.sentBack": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "timeOff.status.cancelled": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "timeOff.firstDay": {
+    "text": "Ngày đầu",
+    "source": "6714a87f"
+  },
+  "timeOff.lastDay": {
+    "text": "Ngày cuối",
+    "source": "96301ce7"
+  },
+  "timeOff.hoursPerDay": {
+    "text": "Số giờ mỗi ngày",
+    "source": "81be0a61"
+  },
+  "timeOff.type": {
+    "text": "Loại",
+    "source": "d155d06d"
+  },
+  "timeOff.note": {
+    "text": "Ghi chú cho quản lý (không bắt buộc)",
+    "source": "62ddbf01"
+  },
+  "timeOff.howItWorks": {
+    "text": "Quản lý của bạn sẽ duyệt. Sau đó yêu cầu hiện ở đây và được đưa vào bảng lương cho bạn. Chỉ tính ngày trong tuần; ngày nghỉ không lương thì không được trả lương.",
+    "source": "8c799732"
+  },
+  "timeOff.fillIn": {
+    "text": "Hãy chọn ngày đầu và số giờ mỗi ngày.",
+    "source": "a4dd6553"
+  },
+  "timeOff.send": {
+    "text": "Gửi cho quản lý",
+    "source": "892f5939"
+  },
+  "timeOff.toDecide": {
+    "text": "Nghỉ phép chờ duyệt",
+    "source": "b69f1773"
+  },
+  "timeOff.cardLabel": {
+    "text": "Nghỉ phép của {name} từ {first}",
+    "source": "500845ad"
+  },
+  "timeOff.reasonLabel": {
+    "text": "Lý do (cần khi trả lại)",
+    "source": "d54ccf34"
+  },
+  "timeOff.sayWhy": {
+    "text": "Hãy cho biết lý do trả lại.",
+    "source": "dba8ad65"
+  },
+  "timeOff.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "timeOff.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
   "timesheet.sayWhy": {
     "text": "Hãy ghi rõ cần sửa gì khi trả lại.",
     "source": "f1dafcb7"

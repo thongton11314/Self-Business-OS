@@ -391,6 +391,27 @@ pub const DATA_MAP: &[Field] = &[
         WithTheRecords,
     ),
     f(
+        "time_off_request",
+        "kind",
+        Pay,
+        "the person, their approvers, HR and the owner; sick time is health-adjacent",
+        WithTheRecords,
+    ),
+    f(
+        "time_off_request",
+        "note",
+        FreeText,
+        "the person, their approvers, HR and the owner; may mention health",
+        WithTheRecords,
+    ),
+    f(
+        "time_off_request",
+        "reason",
+        FreeText,
+        "the person, their approvers, HR and the owner",
+        WithTheRecords,
+    ),
+    f(
         "payroll_provider_id",
         "provider_id",
         Identity,
