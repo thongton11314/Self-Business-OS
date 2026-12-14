@@ -451,7 +451,7 @@ function PersonDetail({
         </div>
         <div>
           <dt className="text-slate-500">{t("people.signsIn")}</dt>
-          <dd>{person.principal ? t("people.yes") : t("people.notLinked")}</dd>
+          <dd>{person.principal ? person.personal ? <SignsInWith personId={person.id} /> : t("people.yes") : t("people.notLinked")}</dd>
         </div>
         {person.personal && (
           <>
@@ -523,6 +523,23 @@ function PersonDetail({
       {extra}
     </section>
   );
+}
+
+const PROVIDER_NAME: Record<string, string> = { google: "Google", apple: "Apple", microsoft: "Microsoft" };
+
+/** How the person signs in (#394): the provider and its verified email, for HR and the person. */
+export function SignsInWith({ personId }: { personId: bigint }) {
+  const { api, principal } = useAuth();
+  const { t } = useT();
+  const link = useQuery({
+    queryKey: ["person_identity_link", principal, String(personId)],
+    enabled: !!api,
+    retry: false,
+    queryFn: async () => ok(await api!.person_identity_link(personId)) ?? null,
+  });
+  const l = link.data;
+  if (!l) return <>{t("people.yes")}</>;
+  return <>{t("people.signsInWith", { provider: PROVIDER_NAME[l.provider] ?? l.provider, email: l.email })}</>;
 }
 
 /** Private details (#78), for HR to open and change; others see they exist. */

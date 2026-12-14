@@ -124,6 +124,14 @@ fn redeem(o: &Org, who: Principal, code: &str) -> ApiResult<JoinedTeam> {
     update(&o.pic, o.id, who, "redeem_invite", (code,))
 }
 
+/// Opens a link with no email; the inviter then lets the person in (#394).
+fn join(o: &Org, who: Principal, issued: &InviteIssued, by: Principal) -> JoinedTeam {
+    let held = redeem(o, who, issued.code.as_deref().unwrap()).unwrap();
+    assert_eq!(held.waiting, Some(true));
+    assert!(roles(o, who).is_empty(), "nothing until let in");
+    update::<ApiResult<JoinedTeam>>(&o.pic, o.id, by, "let_in_invite", (issued.id,)).unwrap()
+}
+
 fn roles(o: &Org, who: Principal) -> Vec<RoleKey> {
     match query::<ApiResult<Me>>(&o.pic, o.id, who, "whoami", ()) {
         Ok(me) => me.grants.into_iter().map(|g| g.role).collect(),
@@ -145,7 +153,7 @@ fn invites_are_redeemed_once_within_rights_and_expire() {
     )
     .unwrap();
     let manager = user("manager");
-    redeem(&o, manager, issued.code.as_deref().unwrap()).unwrap();
+    join(&o, manager, &issued, o.owner);
     assert_eq!(roles(&o, manager), vec![RoleKey::LocationManager]);
     assert!(matches!(
         invite(&o, manager, RoleKey::Admin, o.location, AccessMode::Operate),
@@ -154,13 +162,13 @@ fn invites_are_redeemed_once_within_rights_and_expire() {
 
     // Staff invite by QR code: redeemed once, the grant starts.
     let staff = invite(&o, manager, RoleKey::Staff, o.location, AccessMode::Operate).unwrap();
-    let code = staff.code.unwrap();
+    let code = staff.code.clone().unwrap();
     assert_eq!(
         staff.link.as_deref(),
         Some(format!("{ORIGIN}/join#{code}").as_str())
     );
     let newbie = user("newbie");
-    let joined = redeem(&o, newbie, &code).unwrap();
+    let joined = join(&o, newbie, &staff, manager);
     assert_eq!(
         (joined.role, joined.place.as_str()),
         (RoleKey::Staff, "Location 1")

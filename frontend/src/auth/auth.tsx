@@ -8,6 +8,7 @@ import { derivationOrigin } from "../config";
 import { forgetKeys } from "../people/keys";
 import { E2E, e2eClient, type SignInClient } from "./e2e";
 import { HOUR_MS, PRIVILEGED_HOURS, hoursToRequest, longerThanVerified, readSession, writeSession } from "./session";
+import { emailKeys, finish, isProvider, nonce, type Provider } from "./attributes";
 import { rememberWay, type SignInWay } from "./ways";
 
 export interface Auth {
@@ -20,7 +21,9 @@ export interface Auth {
   /** Shown on the sign-in screen, such as why the last session ended. */
   notice?: string;
   /** Signs in one way: a provider's one-tap button, or Internet Identity's own screen ("passkey", the default). */
-  signIn(way?: SignInWay): Promise<void>;
+  signIn(way?: SignInWay, opts?: { shareEmail?: boolean }): Promise<void>;
+  /** Shares the provider's verified email for the person already signed in (#394). */
+  shareEmail?(way: Provider): Promise<void>;
   signOut(notice?: string): Promise<void>;
 }
 
@@ -96,11 +99,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [client, load]);
 
   const signIn = useCallback(
-    async (way: SignInWay = "passkey") => {
+    async (way: SignInWay = "passkey", opts?: { shareEmail?: boolean }) => {
       const via = clients[way];
       const hours = hoursToRequest();
       // No await before this call: the browser only opens the sign-in window from the tap itself.
-      const identity = await via.signIn({ maxTimeToLive: BigInt(hours * HOUR_MS) * 1_000_000n });
+      const signedIn = via.signIn({ maxTimeToLive: BigInt(hours * HOUR_MS) * 1_000_000n });
+      // Joining with a provider also asks for its verified email, in the same window (#394).
+      const attributes = opts?.shareEmail && isProvider(way) && via.requestAttributes ? via.requestAttributes({ keys: emailKeys(way), nonce }).catch(() => undefined) : undefined;
+      const identity = await signedIn;
       active.current = via;
       rememberWay(way);
       const principal = identity.getPrincipal().toText();
@@ -114,9 +120,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       writeSession({ startedAtMs: Date.now(), hours, privileged: before?.privileged ?? true, principal });
+      const signed = await attributes;
+      // A refused bundle isn't fatal: redeeming an emailed invite then says what to do.
+      if (signed) await finish(identity, signed).catch(() => undefined);
       await load();
     },
     [clients, client, load],
+  );
+
+  const shareEmail = useCallback(
+    async (way: Provider) => {
+      const via = clients[way];
+      if (!via.requestAttributes) return;
+      // Straight from the tap, so the window may open.
+      const signed = await via.requestAttributes({ keys: emailKeys(way), nonce });
+      await finish(await active.current.getIdentity(), signed);
+    },
+    [clients],
   );
 
   const signOut = useCallback(
@@ -129,6 +149,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [client, load],
   );
 
-  const value = useMemo(() => ({ ...auth, signIn, signOut }), [auth, signIn, signOut]);
+  const value = useMemo(() => ({ ...auth, signIn, signOut, shareEmail }), [auth, signIn, signOut, shareEmail]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

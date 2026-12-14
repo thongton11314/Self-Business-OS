@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiFailure, ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import type { JoinedTeam } from "../bindings/organization/organization";
+import { isProvider, signInEnding, type Provider } from "../auth/attributes";
 import { isWay, type SignInWay } from "../auth/ways";
 import { roleLabel } from "../nav/roles-label";
 import { Centered, SignInPage } from "./SignInPage";
@@ -46,36 +47,88 @@ export function JoinPage() {
     );
   }
   if (auth.state !== "signed-in") {
-    return <SignInPage title="Join your team" lead="Sign in to accept your invite. It takes one tap." suggested={joinWay()} />;
+    return <SignInPage title="Join your team" lead="Sign in to accept your invite. It takes one tap." suggested={joinWay()} shareEmail />;
   }
   return <Redeem code={code} />;
 }
 
+/** The canister's refusal when the sign-in isn't the invited email's account (#394). */
+const WRONG_ACCOUNT = /^this invite is for /i;
+
+const PROVIDERS: readonly Provider[] = ["google", "apple", "microsoft"];
+const PROVIDER_NAME: Record<Provider, string> = { google: "Google", apple: "Apple", microsoft: "Microsoft" };
+
 function Redeem({ code }: { code: string }) {
-  const { api } = useAuth();
+  const { api, principal, shareEmail, signOut } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [joined, setJoined] = useState<JoinedTeam>();
   const [error, setError] = useState<string>();
-  const started = useRef(false);
+  const [wrongAccount, setWrongAccount] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const started = useRef(-1);
 
   useEffect(() => {
-    if (started.current || !api) return;
-    started.current = true;
+    if (started.current === attempt || !api) return;
+    started.current = attempt;
     (async () => {
       try {
         const j = ok(await api.redeem_invite(code));
         sessionStorage.removeItem(CODE_KEY);
+        setError(undefined);
         setJoined(j);
         await queryClient.invalidateQueries();
       } catch (e) {
-        const msg = e instanceof ApiFailure ? e.message : "Couldn't reach Business OS. Check your connection and open the link again.";
-        if (e instanceof ApiFailure) sessionStorage.removeItem(CODE_KEY);
+        const denied = e instanceof ApiFailure && e.error.__kind__ === "Denied" ? e.error.Denied : undefined;
+        const wrong = denied !== undefined && WRONG_ACCOUNT.test(denied);
+        const msg = wrong ? denied : e instanceof ApiFailure ? e.message : "Couldn't reach Business OS. Check your connection and open the link again.";
+        // The right account can still use it, so keep the code for another try.
+        if (e instanceof ApiFailure && !wrong) sessionStorage.removeItem(CODE_KEY);
+        setWrongAccount(wrong);
         setError(msg.charAt(0).toUpperCase() + msg.slice(1) + (msg.endsWith(".") ? "" : "."));
       }
     })();
-  }, [api, code, queryClient]);
+  }, [api, code, queryClient, attempt]);
 
+  if (error && wrongAccount) {
+    const suggested = joinWay();
+    const order = suggested && isProvider(suggested) ? [suggested, ...PROVIDERS.filter((p) => p !== suggested)] : PROVIDERS;
+    const share = (p: Provider) => {
+      if (!shareEmail) return;
+      setBusy(true);
+      // Straight from the tap, so the sign-in window may open.
+      shareEmail(p)
+        .then(() => setAttempt((a) => a + 1))
+        .catch(() => setError("Sharing your email didn't finish. Please try again."))
+        .finally(() => setBusy(false));
+    };
+    return (
+      <Centered>
+        <h1 className="text-2xl font-semibold">Use the invited account</h1>
+        <p role="alert" className="mt-3 text-slate-700 dark:text-slate-300">
+          {error}
+        </p>
+        <div className="mt-6 flex w-full flex-col gap-3">
+          {order.map((p) => (
+            <button
+              key={p}
+              type="button"
+              disabled={busy}
+              className="min-h-12 w-full rounded-xl border border-slate-300 px-4 font-semibold hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
+              onClick={() => share(p)}
+            >
+              Continue with {PROVIDER_NAME[p]}
+            </button>
+          ))}
+          <button type="button" disabled={busy} className="min-h-11 px-2 font-semibold text-teal-700 hover:underline dark:text-teal-300" onClick={() => void signOut()}>
+            Sign out and use another account
+          </button>
+        </div>
+        <p className="mt-4 text-sm text-slate-500">Nothing was changed. An Apple "Hide My Email" address won't match; use the account the invite was sent to.</p>
+      </Centered>
+    );
+  }
   if (error) {
     return (
       <Centered>
@@ -88,6 +141,22 @@ function Redeem({ code }: { code: string }) {
     );
   }
   if (!joined) return <Centered>Accepting your invite…</Centered>;
+  if (joined.waiting) {
+    return (
+      <Centered>
+        <h1 className="text-2xl font-semibold">You're almost in</h1>
+        <p className="mt-3">
+          The person who invited you to <strong>{joined.place}</strong> at {joined.organization} needs to let you in. They have a task for it.
+        </p>
+        {principal && (
+          <p className="mt-3">
+            If they ask, your sign-in ends in <strong className="font-mono">{signInEnding(principal)}</strong>.
+          </p>
+        )}
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">Once they do, open the app again and you're ready to go.</p>
+      </Centered>
+    );
+  }
   const startsMs = Number(joined.starts_at_ns / 1_000_000n);
   const later = startsMs > Date.now() + 60_000;
   return (

@@ -28,6 +28,7 @@ function show(held: RoleKey[], invites: InviteView[] = []) {
     create: vi.fn(async () => ({ id: 9n, status: InviteStatus.Open, code: "c".repeat(64), link: `https://x.icp0.io/join#${"c".repeat(64)}`, expires_at_ns: 0n, emailed: false })),
     approve: vi.fn(async () => ({ id: 1n, status: InviteStatus.Open, expires_at_ns: 0n, emailed: true, link: "https://x.icp0.io/join#abc" })),
     revoke: vi.fn(async () => {}),
+    letIn: vi.fn(async () => {}),
     bulk: { check: vi.fn(async () => []), send: vi.fn(async () => []) },
   };
   render(
@@ -112,4 +113,13 @@ test("the spreadsheet tab opens the upload and keeps its address", () => {
   expect(window.location.search).toContain("tab=spreadsheet");
   fireEvent.click(screen.getByRole("button", { name: "One person" }));
   expect(window.location.search).not.toContain("tab=");
+});
+
+test("someone waiting on a link with no email is let in, and a used invite says how they signed in", async () => {
+  const joiner = Principal.fromText("2vxsx-fae");
+  const actions = show([RoleKey.Owner], [invite({ id: 4n, joined_by: joiner }), invite({ id: 5n, status: InviteStatus.Redeemed, email: "c@example.com", joined_with: "google" })]);
+  expect(screen.getByText(/opened by the sign-in ending sxfae, waiting for you to let them in/)).toBeInTheDocument();
+  expect(screen.getByText(/joined with Google/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Let in" }));
+  await waitFor(() => expect(actions.letIn).toHaveBeenCalledWith(4n));
 });

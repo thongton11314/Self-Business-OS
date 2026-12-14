@@ -126,6 +126,9 @@ export type Api = Pick<
   | "send_bulk_invites"
   | "list_invites"
   | "redeem_invite"
+  | "let_in_invite"
+  | "person_identity_link"
+  | "_internet_identity_sign_in_finish"
   | "list_people"
   | "get_person"
   | "save_person"
@@ -385,7 +388,7 @@ export type Api = Pick<
 >;
 
 /** What a client holding an invoice's private link may call, without signing in. */
-export type PublicApi = Pick<Organization, "open_shared_invoice">;
+export type PublicApi = Pick<Organization, "open_shared_invoice" | "_internet_identity_sign_in_start">;
 
 // The generated client is most of the app's code, so it loads after sign-in,
 // not with the sign-in page (#359).

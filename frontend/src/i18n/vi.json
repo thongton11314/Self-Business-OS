@@ -2051,6 +2051,18 @@
     "text": " · không gửi được email",
     "source": "60a51911"
   },
+  "invite.waitingToJoin": {
+    "text": " · được mở bởi lần đăng nhập có đuôi {ending}, đang chờ bạn cho vào",
+    "source": "059aa9ba"
+  },
+  "invite.joinedWith": {
+    "text": " · tham gia bằng {provider}",
+    "source": "3168629a"
+  },
+  "invite.letIn": {
+    "text": "Cho vào",
+    "source": "fa9279d1"
+  },
   "invite.loading": {
     "text": "Đang tải…",
     "source": "2e7e4ae3"
@@ -3530,6 +3542,10 @@
   "people.yes": {
     "text": "Có",
     "source": "b3a43630"
+  },
+  "people.signsInWith": {
+    "text": "Có, bằng {provider} ({email})",
+    "source": "c603ab6a"
   },
   "people.notLinked": {
     "text": "Chưa liên kết",

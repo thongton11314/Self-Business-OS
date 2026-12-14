@@ -11,7 +11,7 @@ export const E2E = import.meta.env.VITE_E2E === "1";
 /** Seed of the test owner's key; `frontend/e2e/replica.mjs` makes that principal the owner. */
 export const E2E_SEED_HEX = "e2e-test-identity:0707070707070707070707070707070707070707070707070707070707070707";
 
-export type SignInClient = Pick<AuthClient, "ready" | "isAuthenticated" | "getIdentity" | "signIn" | "signOut" | "subscribe">;
+export type SignInClient = Pick<AuthClient, "ready" | "isAuthenticated" | "getIdentity" | "signIn" | "signOut" | "subscribe"> & Partial<Pick<AuthClient, "requestAttributes">>;
 
 async function identity(): Promise<Identity> {
   const { Ed25519KeyIdentity } = await import("@icp-sdk/core/identity");

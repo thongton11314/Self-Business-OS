@@ -19,7 +19,7 @@
 //! the email sent.
 
 use crate::access::{self, cap, GrantInput, Mode, Role, ANONYMOUS};
-use crate::{audit, email, CoreError, CoreResult, Ctx};
+use crate::{audit, email, email_confirm, identity_link, tasks, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 
@@ -92,6 +92,11 @@ pub struct Invite {
     pub redeemed_by: Option<String>,
     pub redeemed_at_ns: Option<u64>,
     pub email_state: Option<EmailState>,
+    /// Who opened a link with no email and waits to be let in (0046 Q2).
+    pub joined_by: Option<String>,
+    pub joined_at_ns: Option<u64>,
+    /// The provider the person who used it signed in with ("Joined with Google").
+    pub joined_with: Option<identity_link::Provider>,
 }
 
 /// What creating or approving an invite gives back: the code and link once, to
@@ -115,6 +120,8 @@ pub struct Joined {
     pub organization: String,
     pub grant_id: i64,
     pub starts_at_ns: u64,
+    /// Opened a link with no email: waits for a manager to let them in (0046 Q2).
+    pub waiting: bool,
 }
 
 fn hash(code: &str) -> [u8; 32] {
@@ -537,8 +544,9 @@ pub fn list(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreResult<Vec<Invite
          )
          SELECT i.id, i.email, i.role, i.node_id, i.mode, i.grant_valid_to_ns, i.status,
                 i.expires_at_ns, i.created_by, i.created_at_ns, i.approved_by, i.redeemed_by,
-                i.redeemed_at_ns, e.status
+                i.redeemed_at_ns, e.status, i.joined_by, i.joined_at_ns, l.provider
          FROM staff_invite i LEFT JOIN email_outbox e ON e.id = i.email_id
+         LEFT JOIN identity_link l ON l.principal = COALESCE(i.redeemed_by, i.joined_by)
          WHERE i.node_id IN (SELECT id FROM under)
          ORDER BY i.id DESC LIMIT 100",
     )?;
@@ -558,12 +566,32 @@ pub fn list(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreResult<Vec<Invite
             r.get::<_, Option<String>>(11)?,
             r.get::<_, Option<i64>>(12)?,
             r.get::<_, Option<String>>(13)?,
+            (
+                r.get::<_, Option<String>>(14)?,
+                r.get::<_, Option<i64>>(15)?,
+                r.get::<_, Option<String>>(16)?,
+            ),
         ))
     })?;
     let mut out = Vec::new();
     for row in rows {
-        let (id, email, role, node, mode, to, status, exp, by, at, appr, red_by, red_at, est) =
-            row?;
+        let (
+            id,
+            email,
+            role,
+            node,
+            mode,
+            to,
+            status,
+            exp,
+            by,
+            at,
+            appr,
+            red_by,
+            red_at,
+            est,
+            (joined_by, joined_at, with),
+        ) = row?;
         let (Some(role), Some(mode)) = (Role::from_key(&role), Mode::from_key(&mode)) else {
             continue;
         };
@@ -581,6 +609,9 @@ pub fn list(conn: &Connection, ctx: &Ctx, node_id: i64) -> CoreResult<Vec<Invite
             approved_by: appr,
             redeemed_by: red_by,
             redeemed_at_ns: red_at.map(|t| t as u64),
+            joined_by,
+            joined_at_ns: joined_at.map(|t| t as u64),
+            joined_with: with.as_deref().and_then(identity_link::Provider::from_key),
             email_state: est.as_deref().map(|s| match s {
                 "sent" => EmailState::Sent,
                 "failed" => EmailState::Failed,
@@ -734,6 +765,7 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
                 organization,
                 grant_id,
                 starts_at_ns: ctx.now_ns,
+                waiting: false,
             });
         }
         Status::Redeemed => {
@@ -759,14 +791,258 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
         }
         Status::Open => {}
     }
-    // The grant is given by the inviter (or approver), who must still hold the
-    // right to give it; the redeemer gains nothing they weren't offered.
+    let (invite_email, joined_by): (Option<String>, Option<String>) = conn.query_row(
+        "SELECT email, joined_by FROM staff_invite WHERE id = ?1",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let invite = Grantable {
+        id,
+        role,
+        node_id,
+        mode,
+        valid_to,
+        valid_from,
+        hire_person,
+        place,
+        organization,
+    };
+    match invite_email.filter(|e| !e.trim().is_empty()) {
+        // Only the sign-in whose verified email is the invited one may use it (0046 Q2).
+        Some(address) => check_email(conn, ctx, &address)?,
+        // A link with no email waits for a manager to let the person in (0046 Q2).
+        None => {
+            return hold(
+                conn,
+                ctx,
+                &invite,
+                &created_by,
+                approved_by.as_deref(),
+                joined_by.as_deref(),
+            )
+        }
+    }
     let giver = approved_by.unwrap_or(created_by);
+    give(conn, ctx, &ctx.actor, &giver, invite)
+}
+
+/// What an open invite turns into once someone may use it.
+struct Grantable {
+    id: i64,
+    role: Role,
+    node_id: i64,
+    mode: Mode,
+    valid_to: Option<i64>,
+    valid_from: Option<i64>,
+    hire_person: Option<i64>,
+    place: String,
+    organization: String,
+}
+
+/// How long a provider sign-in counts as fresh for accepting an invite.
+const LINK_FRESH_NS: u64 = HOUR_NS;
+
+/// "al…@gmail.com": enough for the invited person to know which account to use,
+/// without handing the whole address to someone holding a forwarded link.
+pub fn masked(address: &str) -> String {
+    match address.split_once('@') {
+        Some((local, domain)) => {
+            let shown: String = local.chars().take(2).collect();
+            format!("{shown}…@{domain}")
+        }
+        None => "…".into(),
+    }
+}
+
+/// Refuses unless the caller just signed in with a provider whose verified email
+/// is `address`. A match confirms the email for them (0042), with no link to open.
+fn check_email(conn: &Connection, ctx: &Ctx, address: &str) -> CoreResult<()> {
+    let link = identity_link::current(conn, &ctx.actor)?
+        .filter(|l| l.verified_at_ns.saturating_add(LINK_FRESH_NS) >= ctx.now_ns);
+    match link {
+        Some(l) if identity_link::same_email(&l.email, address) => {
+            if !email_confirm::is_confirmed(conn, &ctx.actor, address)? {
+                conn.execute(
+                    "INSERT INTO email_confirmation (principal, address, created_at_ns, expires_at_ns, confirmed_at_ns)
+                     VALUES (?1, ?2, ?3, ?3, ?3)",
+                    (&ctx.actor, address.trim(), ctx.now_ns as i64),
+                )?;
+            }
+            Ok(())
+        }
+        Some(_) => Err(CoreError::Denied(format!(
+            "{WRONG_ACCOUNT}{}; sign in with the account for that email, or ask the person who invited you to send it again",
+            masked(address)
+        ))),
+        None => Err(CoreError::Denied(format!(
+            "{WRONG_ACCOUNT}{}; continue with the Google, Apple or Microsoft account for that email to accept it",
+            masked(address)
+        ))),
+    }
+}
+
+/// The start of every refusal for the wrong account, so the canister can audit
+/// them after the refused call rolls back.
+pub const WRONG_ACCOUNT: &str = "this invite is for ";
+
+/// Records a refused redemption of the invite behind `code` (outside the
+/// refused call's transaction, which rolled back).
+pub fn record_refusal(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<()> {
+    let row: Option<(i64, i64)> = conn
+        .query_row(
+            "SELECT id, node_id FROM staff_invite WHERE code_sha256 = ?1",
+            [hash(code).as_slice()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    if let Some((id, node)) = row {
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::denied("invite.redeem")
+                .node(node)
+                .record(&format!("staff_invite:{id}")),
+        )?;
+    }
+    Ok(())
+}
+
+/// The first sign-in to open a link with no email is held until a manager lets
+/// them in: the inviter (or approver) gets a task. Opening it again says the same.
+fn hold(
+    conn: &Connection,
+    ctx: &Ctx,
+    inv: &Grantable,
+    created_by: &str,
+    approved_by: Option<&str>,
+    joined_by: Option<&str>,
+) -> CoreResult<Joined> {
+    let waiting = Joined {
+        role: inv.role,
+        node_id: inv.node_id,
+        place: inv.place.clone(),
+        organization: inv.organization.clone(),
+        grant_id: 0,
+        starts_at_ns: ctx.now_ns,
+        waiting: true,
+    };
+    match joined_by {
+        Some(who) if who == ctx.actor => return Ok(waiting),
+        Some(_) => {
+            return Err(CoreError::Invalid(
+                "this invite has already been used; ask the person who invited you for a new one"
+                    .into(),
+            ))
+        }
+        None => {}
+    }
+    if ctx.actor == created_by || Some(ctx.actor.as_str()) == approved_by {
+        return Err(CoreError::Invalid(
+            "you can't accept an invite you sent yourself".into(),
+        ));
+    }
+    conn.execute(
+        "UPDATE staff_invite SET joined_by = ?2, joined_at_ns = ?3 WHERE id = ?1",
+        (inv.id, &ctx.actor, ctx.now_ns as i64),
+    )?;
+    let manager = approved_by.unwrap_or(created_by);
+    tasks::assign(
+        conn,
+        &Ctx {
+            actor: audit::SYSTEM_ACTOR.into(),
+            now_ns: ctx.now_ns,
+        },
+        manager,
+        &format!(
+            "Let in the person who opened your {} invite",
+            role_label(inv.role)
+        ),
+        &format!("staff_invite:{}", inv.id),
+        Some(inv.node_id),
+        None,
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("invite.join_wait")
+            .node(inv.node_id)
+            .record(&format!("staff_invite:{}", inv.id)),
+    )?;
+    Ok(waiting)
+}
+
+/// Lets in the person who opened a link with no email (a manager with the right
+/// to give that role there, not the person themselves).
+pub fn let_in(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Joined> {
+    let row = load(conn, id, ctx.now_ns)?;
+    check_rights(conn, ctx, row.role, row.node_id)?;
+    let (joined_by, mode, valid_to, valid_from, hire_person): (Option<String>, String, Option<i64>, Option<i64>, Option<i64>) =
+        conn.query_row(
+            "SELECT joined_by, mode, grant_valid_to_ns, grant_valid_from_ns, person_id FROM staff_invite WHERE id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )?;
+    let Some(joiner) = joined_by else {
+        return Err(CoreError::Invalid(
+            "nobody has opened this invite yet".into(),
+        ));
+    };
+    if row.status != Status::Open {
+        return Err(CoreError::Invalid(
+            "this invite can no longer be used; send a new one".into(),
+        ));
+    }
+    if joiner == ctx.actor {
+        return Err(CoreError::Denied("someone else must let you in".into()));
+    }
+    let mode = Mode::from_key(&mode).ok_or_else(|| CoreError::Db("bad mode".into()))?;
+    let (place, organization) = names(conn, row.node_id)?;
+    let joined = give(
+        conn,
+        ctx,
+        &joiner,
+        &ctx.actor,
+        Grantable {
+            id,
+            role: row.role,
+            node_id: row.node_id,
+            mode,
+            valid_to,
+            valid_from,
+            hire_person,
+            place,
+            organization,
+        },
+    )?;
+    tasks::finish_record(conn, ctx, &format!("staff_invite:{id}"))?;
+    Ok(joined)
+}
+
+/// Gives `joiner` the grant an invite describes, from `giver`, who must still
+/// hold the right to give it; the joiner gains nothing they weren't offered.
+fn give(
+    conn: &Connection,
+    ctx: &Ctx,
+    joiner: &str,
+    giver: &str,
+    inv: Grantable,
+) -> CoreResult<Joined> {
+    let Grantable {
+        id,
+        role,
+        node_id,
+        mode,
+        valid_to,
+        valid_from,
+        hire_person,
+        place,
+        organization,
+    } = inv;
     let giver_ctx = Ctx {
-        actor: giver,
+        actor: giver.to_string(),
         now_ns: ctx.now_ns,
     };
-    let existing = access::active_grants(conn, &ctx.actor, ctx.now_ns)?
+    let existing = access::active_grants(conn, joiner, ctx.now_ns)?
         .into_iter()
         .find(|g| {
             g.role == role
@@ -779,7 +1055,7 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
         None => {
             let input = GrantInput {
                 custom_role_id: None,
-                principal: ctx.actor.clone(),
+                principal: joiner.to_string(),
                 role,
                 node_id,
                 mode,
@@ -813,20 +1089,20 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
     if let Some(person) = hire_person {
         let taken: bool = conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM person WHERE principal = ?1 AND id <> ?2)",
-            (&ctx.actor, person),
+            (joiner, person),
             |r| r.get(0),
         )?;
         if !taken {
             conn.execute(
                 "UPDATE person SET principal = ?2 WHERE id = ?1 AND (principal IS NULL OR principal = '')",
-                (person, &ctx.actor),
+                (person, joiner),
             )?;
         }
     }
     conn.execute(
         "UPDATE staff_invite SET status = 'redeemed', redeemed_by = ?2, redeemed_at_ns = ?3, grant_id = ?4
          WHERE id = ?1",
-        (id, &ctx.actor, ctx.now_ns as i64, grant_id),
+        (id, joiner, ctx.now_ns as i64, grant_id),
     )?;
     audit::record(
         conn,
@@ -843,6 +1119,7 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
         organization,
         grant_id,
         starts_at_ns,
+        waiting: false,
     })
 }
 
@@ -850,7 +1127,7 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
 mod tests {
 
     use super::*;
-    use crate::fixture::{ctx, sample, Sample, ADMIN, MANAGER, NOW, OWNER, STAFF};
+    use crate::fixture::{ctx, sample, Sample, ADMIN, MANAGER, NOW, OWNER, STAFF, STRANGER};
 
     #[test]
     fn sign_in_hint_names_only_certain_providers() {
@@ -864,6 +1141,17 @@ mod tests {
 
     const ORIGIN: &str = "https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io";
     const NEWBIE: &str = "newbie-principal";
+
+    /// `who` just signed in with Google as the invited address.
+    fn verified(s: &Sample, who: &str, at_ns: u64) {
+        identity_link::record(
+            &s.conn,
+            &at(who, at_ns),
+            identity_link::Provider::Google,
+            "New.Person@example.com",
+        )
+        .unwrap();
+    }
 
     fn input(s: &Sample, role: Role, node: i64) -> InviteInput {
         let _ = s;
@@ -945,6 +1233,7 @@ mod tests {
         assert_eq!(issued.link.unwrap(), format!("{ORIGIN}/join#{code}"));
         assert!(issued.emailed);
         assert!(is_open(&s.conn, NOW).unwrap());
+        verified(&s, NEWBIE, NOW + 5);
         let joined = redeem(&s.conn, &at(NEWBIE, NOW + 5), &code).unwrap();
         assert_eq!((joined.role, joined.node_id), (Role::Staff, s.location_1));
         assert!(has_role(&s, NEWBIE, Role::Staff, s.location_1, NOW + 5));
@@ -1096,6 +1385,7 @@ mod tests {
         ));
         let ok = approve(&s.conn, &ctx(OWNER), issued.id, [2; CODE_BYTES], ORIGIN).unwrap();
         assert!(ok.emailed);
+        verified(&s, NEWBIE, NOW + 1);
         redeem(&s.conn, &at(NEWBIE, NOW + 1), &ok.code.unwrap()).unwrap();
         assert!(has_role(&s, NEWBIE, Role::Accountant, s.company_a, NOW + 1));
     }
@@ -1154,6 +1444,8 @@ mod tests {
             .find(|g| g.principal == MANAGER)
             .unwrap();
         access::revoke(&s.conn, &ctx(OWNER), mgr_grant.id).unwrap();
+        verified(&s, NEWBIE, NOW + 1);
+        verified(&s, OWNER, NOW + 1);
         let r = redeem(
             &s.conn,
             &at(NEWBIE, NOW + 1),
@@ -1192,6 +1484,7 @@ mod tests {
         let r = redeem(&s.conn, &at(NEWBIE, NOW + 1), &code);
         assert!(matches!(r, Err(CoreError::Invalid(m)) if m.contains("too many")));
         // An hour later it works.
+        verified(&s, NEWBIE, NOW + HOUR_NS + 1);
         assert!(redeem(&s.conn, &at(NEWBIE, NOW + HOUR_NS + 1), &code).is_ok());
         assert!(matches!(
             redeem(&s.conn, &at(ANONYMOUS, NOW), &code),
@@ -1255,5 +1548,132 @@ mod tests {
         assert!(valid_origin("http://localhost:5173").is_ok());
         assert!(valid_origin("https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io").is_err());
         APP_ORIGINS.with(|a| *a.borrow_mut() = None);
+    }
+
+    fn staff_invite(s: &Sample, email: Option<&str>, seed: u8) -> Issued {
+        let mut i = input(s, Role::Staff, s.location_1);
+        i.email = email.map(str::to_string);
+        create(&s.conn, &ctx(MANAGER), &i, [seed; CODE_BYTES]).unwrap()
+    }
+
+    /// #394: the account whose verified email is the invited one joins, and
+    /// that confirms the email.
+    #[test]
+    fn the_invited_email_joins_and_is_confirmed() {
+        let s = sample();
+        let code = staff_invite(&s, Some("new.person@example.com"), 3)
+            .code
+            .unwrap();
+        verified(&s, NEWBIE, NOW + 1);
+        let joined = redeem(&s.conn, &at(NEWBIE, NOW + 2), &code).unwrap();
+        assert!(!joined.waiting);
+        assert!(has_role(&s, NEWBIE, Role::Staff, s.location_1, NOW + 2));
+        assert!(email_confirm::is_confirmed(&s.conn, NEWBIE, "new.person@example.com").unwrap());
+    }
+
+    /// #394: another account, or a sign-in with no verified email, is refused,
+    /// and the invite stays open for the right person.
+    #[test]
+    fn another_account_cannot_use_an_emailed_invite() {
+        let s = sample();
+        let code = staff_invite(&s, Some("new.person@example.com"), 3)
+            .code
+            .unwrap();
+        // A passkey sign-in: no verified email at all.
+        let r = redeem(&s.conn, &at(NEWBIE, NOW + 1), &code);
+        assert!(
+            matches!(&r, Err(CoreError::Denied(m)) if m.starts_with(WRONG_ACCOUNT) && m.contains("ne…@example.com") && m.contains("continue with"))
+        );
+        // Someone with a forwarded link and their own Google account.
+        identity_link::record(
+            &s.conn,
+            &at(STRANGER, NOW + 1),
+            identity_link::Provider::Google,
+            "stranger@gmail.com",
+        )
+        .unwrap();
+        let r = redeem(&s.conn, &at(STRANGER, NOW + 2), &code);
+        assert!(
+            matches!(&r, Err(CoreError::Denied(m)) if m.contains("ne…@example.com") && !m.contains("new.person"))
+        );
+        record_refusal(&s.conn, &at(STRANGER, NOW + 2), &code).unwrap();
+        let refused: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_event WHERE action = 'invite.redeem' AND outcome = 'denied' AND actor = ?1",
+                [STRANGER],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(refused, 1);
+        // A provider sign-in more than an hour old doesn't count.
+        verified(&s, NEWBIE, NOW + 3);
+        assert!(redeem(&s.conn, &at(NEWBIE, NOW + 3 + HOUR_NS + 1), &code).is_err());
+        assert!(is_open(&s.conn, NOW + 4).unwrap());
+        verified(&s, NEWBIE, NOW + 5);
+        redeem(&s.conn, &at(NEWBIE, NOW + 5), &code).unwrap();
+    }
+
+    /// #394: a link with no email holds the first person who opens it until a
+    /// manager lets them in; nobody else can use it meanwhile.
+    #[test]
+    fn a_link_with_no_email_waits_for_a_manager() {
+        let s = sample();
+        let issued = staff_invite(&s, None, 4);
+        let code = issued.code.unwrap();
+        let joined = redeem(&s.conn, &at(NEWBIE, NOW + 1), &code).unwrap();
+        assert!(joined.waiting);
+        assert!(!has_role(&s, NEWBIE, Role::Staff, s.location_1, NOW + 1));
+        // Opening it again says the same; someone else is refused.
+        assert!(
+            redeem(&s.conn, &at(NEWBIE, NOW + 2), &code)
+                .unwrap()
+                .waiting
+        );
+        assert!(
+            matches!(redeem(&s.conn, &at(STRANGER, NOW + 2), &code), Err(CoreError::Invalid(m)) if m.contains("already been used"))
+        );
+        // The manager has a task that opens the invitations screen.
+        let inbox = tasks::inbox(&s.conn, &at(MANAGER, NOW + 3)).unwrap();
+        let task = inbox
+            .iter()
+            .find(|t| t.record.as_deref() == Some(&format!("staff_invite:{}", issued.id)))
+            .expect("task");
+        assert_eq!(task.path().as_deref(), Some("/admin/invitations"));
+        // The person can't let themselves in; the manager can.
+        assert!(let_in(&s.conn, &at(NEWBIE, NOW + 3), issued.id).is_err());
+        let done = let_in(&s.conn, &at(MANAGER, NOW + 4), issued.id).unwrap();
+        assert!(!done.waiting);
+        assert!(has_role(&s, NEWBIE, Role::Staff, s.location_1, NOW + 4));
+        assert!(tasks::inbox(&s.conn, &at(MANAGER, NOW + 5))
+            .unwrap()
+            .iter()
+            .all(|t| t.record.as_deref() != Some(&format!("staff_invite:{}", issued.id))));
+        // Once in, opening the link again changes nothing.
+        let again = redeem(&s.conn, &at(NEWBIE, NOW + 6), &code).unwrap();
+        assert_eq!(again.grant_id, done.grant_id);
+        assert!(let_in(&s.conn, &at(MANAGER, NOW + 7), issued.id).is_err());
+    }
+
+    /// #394: the link never decides access; only the principal does.
+    #[test]
+    fn the_identity_link_never_gives_access() {
+        let s = sample();
+        identity_link::record(
+            &s.conn,
+            &at(STRANGER, NOW),
+            identity_link::Provider::Google,
+            "owner@example.com",
+        )
+        .unwrap();
+        assert!(access::active_grants(&s.conn, STRANGER, NOW + 1)
+            .unwrap()
+            .is_empty());
+        assert!(!access::allows(
+            &s.conn,
+            &at(STRANGER, NOW + 1),
+            cap::ACCESS_GRANT,
+            s.root
+        ));
     }
 }

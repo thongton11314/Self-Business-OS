@@ -108,7 +108,11 @@ fn a_hire_starts_on_its_day_and_a_last_day_ends_access() {
         local_midnight_ns(&start, TZ).unwrap()
     );
     let code = approved.invite.code.clone().unwrap();
-    update::<ApiResult<JoinedTeam>>(&pic, id, newbie, "redeem_invite", (code,)).unwrap();
+    let held = update::<ApiResult<JoinedTeam>>(&pic, id, newbie, "redeem_invite", (code,)).unwrap();
+    // A link with no email waits for a manager to let the person in (#394).
+    assert_eq!(held.waiting, Some(true));
+    update::<ApiResult<JoinedTeam>>(&pic, id, owner, "let_in_invite", (approved.invite.id,))
+        .unwrap();
 
     // Before the start date: onboarding only.
     let mine = query::<ApiResult<Option<MyOnboardingView>>>(&pic, id, newbie, "my_onboarding", ())
