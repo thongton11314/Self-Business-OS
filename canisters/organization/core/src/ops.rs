@@ -383,18 +383,33 @@ pub fn level(days_left: Option<u64>) -> Level {
 }
 
 /// Hosting health for admins and the owner.
-pub fn hosting(conn: &Connection, ctx: &Ctx, m: Measured) -> CoreResult<Hosting> {
-    may_manage(conn, ctx)?;
+fn samples(conn: &Connection) -> CoreResult<Vec<(u64, u128)>> {
     let mut stmt = conn.prepare_cached("SELECT at_ns, cycles FROM cycles_sample ORDER BY day")?;
-    let samples: Vec<(u64, u128)> = stmt
+    let rows = stmt
         .query_map([], |r| {
             Ok((r.get::<_, i64>(0)? as u64, r.get::<_, i64>(1)? as u128))
         })?
         .collect::<Result<_, _>>()?;
-    let burn = burn(&samples, ctx.now_ns, m.cycles);
+    Ok(rows)
+}
+
+/// Burn per day and days left at this balance, from the daily samples.
+pub fn outlook(
+    conn: &Connection,
+    now_ns: u64,
+    cycles: u128,
+) -> CoreResult<(Option<u128>, Option<u64>)> {
+    let burn = burn(&samples(conn)?, now_ns, cycles);
     let days_left = burn
         .filter(|b| *b > 0)
-        .map(|b| (m.cycles / b).min(u64::MAX as u128) as u64);
+        .map(|b| (cycles / b).min(u64::MAX as u128) as u64);
+    Ok((burn, days_left))
+}
+
+pub fn hosting(conn: &Connection, ctx: &Ctx, m: Measured) -> CoreResult<Hosting> {
+    may_manage(conn, ctx)?;
+    let samples = samples(conn)?;
+    let (burn, days_left) = outlook(conn, ctx.now_ns, m.cycles)?;
     Ok(Hosting {
         level: level(days_left),
         burn_per_day: burn,
