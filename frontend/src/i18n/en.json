@@ -418,5 +418,13 @@
   "admin.badAmount": "Enter an amount in dollars, or leave it empty for no limit.",
   "admin.save": "Save",
   "admin.suggested": "Suggested",
-  "admin.suggestedLower": "(suggested)"
+  "admin.suggestedLower": "(suggested)",
+  "digest.savedOn": "Saved. The next digest goes out {day} at {time}, each person's local time.",
+  "digest.savedOff": "Saved. The weekly digest is off.",
+  "digest.title": "Weekly digest",
+  "digest.help": "The owner and each location manager with a work email get one email a week: cash, revenue by location, top alerts, approvals waiting and what's due. Managers see only their location.",
+  "digest.send": "Send the weekly digest",
+  "digest.day": "Day",
+  "digest.time": "Time",
+  "digest.save": "Save schedule"
 }

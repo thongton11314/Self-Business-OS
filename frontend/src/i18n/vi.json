@@ -1678,5 +1678,37 @@
   "admin.suggestedLower": {
     "text": "(đề xuất)",
     "source": "1b31a661"
+  },
+  "digest.savedOn": {
+    "text": "Đã lưu. Bản tóm tắt tiếp theo sẽ gửi vào {day} lúc {time}, theo giờ địa phương của từng người.",
+    "source": "3611e12a"
+  },
+  "digest.savedOff": {
+    "text": "Đã lưu. Bản tóm tắt hằng tuần đã tắt.",
+    "source": "f93f20ed"
+  },
+  "digest.title": {
+    "text": "Bản tóm tắt hằng tuần",
+    "source": "59544a8a"
+  },
+  "digest.help": {
+    "text": "Chủ sở hữu và mỗi quản lý địa điểm có email công việc sẽ nhận một email mỗi tuần: tiền mặt, doanh thu theo địa điểm, cảnh báo chính, việc chờ duyệt và các khoản đến hạn. Quản lý chỉ thấy địa điểm của mình.",
+    "source": "3860c937"
+  },
+  "digest.send": {
+    "text": "Gửi bản tóm tắt hằng tuần",
+    "source": "be010d0d"
+  },
+  "digest.day": {
+    "text": "Ngày",
+    "source": "4954229d"
+  },
+  "digest.time": {
+    "text": "Giờ",
+    "source": "dfe4e404"
+  },
+  "digest.save": {
+    "text": "Lưu lịch gửi",
+    "source": "d728c705"
   }
 }

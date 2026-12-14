@@ -6,12 +6,16 @@ import { useState } from "react";
 import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import type { DigestSettingsView } from "../bindings/organization/organization";
+import { dateLocale, useT } from "../i18n";
 
-export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+/** Weekday 0 (Monday) to 6 in the current language; 1 Jan 2024 was a Monday. */
+export function dayName(i: number): string {
+  return new Date(2024, 0, 1 + i).toLocaleDateString(dateLocale(), { weekday: "long" });
+}
 
+/** "7:00 AM" in English, "07:00" in Vietnamese. */
 export function hourLabel(h: number): string {
-  const ampm = h < 12 ? "AM" : "PM";
-  return `${h % 12 === 0 ? 12 : h % 12}:00 ${ampm}`;
+  return new Date(2024, 0, 1, h).toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit" });
 }
 
 export function DigestSection() {
@@ -29,10 +33,11 @@ function DigestFields({ api, origin, initial }: { api: Pick<Api, "set_digest_set
   const qc = useQueryClient();
   const [s, setS] = useState<DigestSettingsView>(initial);
   const [msg, setMsg] = useState<string>();
+  const { t } = useT();
   const save = useMutation({
     mutationFn: async () => ok(await api.set_digest_settings(s, origin)),
     onSuccess: () => {
-      setMsg(s.enabled ? `Saved. The next digest goes out ${DAYS[s.weekday]} at ${hourLabel(s.hour)}, each person's local time.` : "Saved. The weekly digest is off.");
+      setMsg(s.enabled ? t("digest.savedOn", { day: dayName(s.weekday), time: hourLabel(s.hour) }) : t("digest.savedOff"));
       qc.invalidateQueries({ queryKey: ["digest_settings"] });
     },
     onError: (e) => setMsg((e as Error).message),
@@ -40,27 +45,25 @@ function DigestFields({ api, origin, initial }: { api: Pick<Api, "set_digest_set
   const sel = "ml-2 rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900";
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Weekly digest</h2>
-      <p className="text-sm text-slate-600 dark:text-slate-400">
-        The owner and each location manager with a work email get one email a week: cash, revenue by location, top alerts, approvals waiting and what's due. Managers see only their location.
-      </p>
+      <h2 className="text-lg font-semibold">{t("digest.title")}</h2>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{t("digest.help")}</p>
       <label className="block text-sm">
         <input type="checkbox" className="mr-2" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />
-        Send the weekly digest
+        {t("digest.send")}
       </label>
       <div className="flex flex-wrap gap-3 text-sm">
         <label>
-          Day
+          {t("digest.day")}
           <select className={sel} value={s.weekday} disabled={!s.enabled} onChange={(e) => setS({ ...s, weekday: Number(e.target.value) })}>
-            {DAYS.map((d, i) => (
-              <option key={d} value={i}>
-                {d}
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <option key={i} value={i}>
+                {dayName(i)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Time
+          {t("digest.time")}
           <select className={sel} value={s.hour} disabled={!s.enabled} onChange={(e) => setS({ ...s, hour: Number(e.target.value) })}>
             {Array.from({ length: 24 }, (_, h) => (
               <option key={h} value={h}>
@@ -71,7 +74,7 @@ function DigestFields({ api, origin, initial }: { api: Pick<Api, "set_digest_set
         </label>
       </div>
       <button type="button" className="rounded bg-slate-900 px-3 py-1 text-sm text-white dark:bg-slate-100 dark:text-slate-900" disabled={save.isPending} onClick={() => save.mutate()}>
-        Save schedule
+        {t("digest.save")}
       </button>
       {msg && <p className="text-sm">{msg}</p>}
     </section>
