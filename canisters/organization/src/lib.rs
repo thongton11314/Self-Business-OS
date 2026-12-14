@@ -27,6 +27,7 @@ pub mod directives_api;
 pub mod files_api;
 pub mod groups_api;
 pub mod guard;
+pub mod handover_api;
 pub mod hiring_api;
 pub mod home_api;
 #[cfg(test)]
@@ -73,6 +74,7 @@ use digest_api::*;
 use directives_api::*;
 use files_api::*;
 use groups_api::*;
+use handover_api::*;
 use home_api::*;
 use insights_api::*;
 use invoices_api::*;
@@ -2901,6 +2903,63 @@ fn revoke_invite(invite_id: u64) -> ApiResult<()> {
     guard::update("revoke_invite", None, |c, ctx| {
         bos_core::invitations::revoke(c, ctx, invite)
     })
+}
+
+/// The ownership handover you are part of: the open one, or else how the last
+/// one ended. The owner also sees an open one.
+#[ic_cdk::query]
+fn ownership_handover() -> ApiResult<Option<HandoverView>> {
+    guard::query("ownership_handover", |c, ctx| {
+        Ok(bos_core::handover::current(c, ctx)?.map(Into::into))
+    })
+}
+
+/// People the owner can hand the organization to: anyone else with access now.
+/// Owner only.
+#[ic_cdk::query]
+fn handover_candidates() -> ApiResult<Vec<HandoverCandidate>> {
+    guard::query("handover_candidates", |c, ctx| {
+        Ok(bos_core::handover::candidates(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// The owner offers the organization to someone with access, choosing whether
+/// they stay on as Admin or leave. Needs a freshly confirmed authenticator code.
+/// Both are emailed; the new owner has 7 days to accept.
+#[ic_cdk::update]
+fn start_ownership_handover(to: Principal, keep_as: HandoverKeepAs) -> ApiResult<HandoverView> {
+    let out = guard::update("start_ownership_handover", None, |c, ctx| {
+        bos_core::handover::start(c, ctx, &to.to_text(), keep_as.into()).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// The named new owner accepts, with a freshly confirmed authenticator code.
+/// The Owner role moves 72 hours later; either side can cancel until then.
+#[ic_cdk::update]
+fn accept_ownership_handover(handover_id: u64) -> ApiResult<HandoverView> {
+    let handover = id(handover_id)?;
+    let out = guard::update("accept_ownership_handover", None, |c, ctx| {
+        bos_core::handover::accept(c, ctx, handover).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Either person ends an open handover: the new owner declines, or either
+/// cancels before the wait ends. Nothing changes.
+#[ic_cdk::update]
+fn cancel_ownership_handover(handover_id: u64) -> ApiResult<HandoverView> {
+    let handover = id(handover_id)?;
+    let out = guard::update("cancel_ownership_handover", None, |c, ctx| {
+        bos_core::handover::cancel(c, ctx, handover).map(Into::into)
+    });
+    mailer::kick();
+    out
 }
 
 /// Invites at a place and everything under it, newest first.

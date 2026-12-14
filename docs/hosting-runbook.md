@@ -428,7 +428,7 @@ Do this only when the buyer asks to run the install themselves, for example afte
 
    Ask them to run `icp canister status <canister> -e <name> --identity <theirs>` on each canister to confirm it works.
 3. **Agree on cycles.** Whatever cycles are left in the canisters go with them. From now on, the buyer tops up, from the NNS app or `icp canister top-up`.
-4. **Check the app owner.** The Owner signed in inside the app is separate from the canister controllers. In-app ownership transfer, with its 72-hour wait, comes in Release 2. Until then, make sure the buyer's own person is the one who accepted the install's owner invite.
+4. **Check the app owner.** The Owner signed in inside the app is separate from the canister controllers. Hand the app's Owner role over in the app (Admin, Owner; #326): the current owner starts, the buyer accepts with an authenticator code, and it takes effect 72 hours later. Move the canister controllers separately, as above. For a fresh install, make sure the buyer's own person is the one who accepted the install's owner invite.
 5. **Remove your access, only once they ask:**
 
    ```bash

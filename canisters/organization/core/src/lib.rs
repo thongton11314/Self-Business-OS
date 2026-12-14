@@ -41,6 +41,7 @@ pub mod feed_accounts;
 pub mod feeds;
 pub mod files;
 pub mod groups;
+pub mod handover;
 pub mod hiring;
 pub mod home;
 pub mod insights;
