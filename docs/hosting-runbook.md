@@ -459,9 +459,20 @@ Never remove the `icp0.io` address's canister or change `derivationOrigin`: ever
 | Backup identity seed phrase | Paper, offline | Recovery controller | Only if exposed: create a new one, swap controllers |
 | `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging; the manual **Create staging owner invite** and **Add staging controller** workflows; the **Cycles monitor** (reads status only) | Anytime: step 3, then swap controllers |
 | `GH_PROJECT_KEY` | GitHub repo secret (Actions) | `Project board` workflow adds and moves cards on project 15. Classic token owned by the owner with only the `project` scope (fine-grained tokens can't reach a user-owned project). No code, secret or canister access | Before it expires: make a new classic token at github.com/settings/tokens/new with only `project` ticked, save it over the secret, then delete the old token |
+| `ANTHROPIC_TRANSLATE_KEY` | GitHub repo secret (Actions) | `Translate` workflow sends new and changed English interface strings, with the glossary, to Claude for Vietnamese (#273). Same-repo PRs only; never user data | See "Translation key" below |
 | `GITHUB_TOKEN` | Issued by GitHub per run | Draft and publish releases | Automatic |
 
 Rules: no keys in the repo (`.gitignore` blocks `*.pem`, `.env*` and seed files), no keys in chat, and production keys never touch CI.
+
+### Translation key (Owner, spends money, #273)
+
+Decision [0033](decisions/0033-vietnamese-interface-deferred.md): a Claude key with a $10 monthly spend cap.
+
+1. At console.anthropic.com, create a workspace named `business-os-translate`, set its monthly spend limit to $10, and create an API key in it.
+2. In GitHub: repo **Settings**, **Secrets and variables**, **Actions**, **New repository secret**, name `ANTHROPIC_TRANSLATE_KEY`, paste the key.
+3. From then on, a PR that adds or changes English text gets a commit with the Vietnamese. Without the key, the **Translate** check fails on those PRs and says the key is missing; the app shows English wherever Vietnamese is missing.
+
+Rotate: create a new key in the same workspace, save it over the secret, then delete the old key. Correct a term in `docs/i18n/glossary.md`; the strings that use it are retranslated when their English next changes.
 
 ### The repo is public ([0026](decisions/0026-public-repo.md))
 
