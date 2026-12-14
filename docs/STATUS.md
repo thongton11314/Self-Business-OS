@@ -127,6 +127,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | 2026-12-14 | Client job sites on the map (Locations, Clients; board 40): several sites per client with next visit, shown in orange beside our locations with chips (our locations, job sites, this week) and the nearest location; seen only by people who read the client's books or time; found by ⌘K search and Ask's `job_sites` tool. Migration 72 | #330; [invoices-notes.md](design/invoices-notes.md#client-job-sites-330), [0039](decisions/0039-release-2-job-sites-top-up-ask-what-if.md) |
 
 | 2026-12-14 | Release 2 access and sharing mockups approved (boards 37 to 39, [0038](decisions/0038-release-2-access-and-sharing.md)): bulk invitations, ownership handover (old owner chooses Admin or leave, authenticator code on both sides), saved views; standing rule that every feature is AI-ready and easy to reach ([0037](decisions/0037-ai-ready-and-easy-navigation.md)) | #328, #334 |
+| 2026-12-14 | Invite people from a spreadsheet (Admin, Invitations, From a spreadsheet; board 37): upload a CSV or Excel file of up to 200 rows, every row is checked first (nothing kept), then Send makes an ordinary invite per ready row with the usual rules and optional approval; Admin and Owner can't be bulk invited; the owner gets a summary | #325 |
 ## In progress
 
 | What | Issue | Notes |
@@ -134,7 +135,7 @@ Foundations are done, staging is live and **the Release 1 mockups are approved**
 | Sign-in and the app shell: Internet Identity, one-time owner invite, role-shaped menus, scope switcher, dark mode, phone bottom bar, add to home screen | #69 | Pages behind the menus are placeholders until their features ship |
 | Step 2, daily work: directory (#76), then clock in (#81), timesheets (#82), files (#79), expense claims (#83), bills (#84), claim approval (#85) | #76, #79, #81 to #85 | Built in the main thread, one PR per issue |
 | Release 2 Plans and oversight: budgets (#311), budget vs actual (#312), cash forecast (#313), what-if (#314), regions and districts (#315), directives (#316), periodic reviews (#317) | #311 to #317 | Mockups (boards 31 to 36) approved 2026-12-14 ([0035](decisions/0035-release-2-plans-oversight-mockups.md)); budgets (#311), budget vs actual (#312), the cash forecast (#313), what-if (#314) and regions and districts (#315) done, directives next |
-| Release 2 access and sharing: invite from a spreadsheet (#325), ownership handover (#326), saved views and shared links (#327) | #325 to #327 | Mockups approved 2026-12-14 ([0038](decisions/0038-release-2-access-and-sharing.md)); building next, migrations after #314 to #317 |
+| Release 2 access and sharing: invite from a spreadsheet (#325), ownership handover (#326), saved views and shared links (#327) | #325 to #327 | Mockups approved 2026-12-14 ([0038](decisions/0038-release-2-access-and-sharing.md)); invites from a spreadsheet (#325) done; handover and saved views next, migrations after #314 to #317 |
 
 ## Blocked or open
 
