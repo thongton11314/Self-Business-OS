@@ -9,6 +9,7 @@ import { useAuth } from "../auth/auth";
 import { HostingLevel, RecordTypeKey, RoleKey, type HostingView, type RetentionView, type SessionLengthView } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
 import { Backups } from "./Backups";
+import { TopUpCard } from "./TopUp";
 import { CodeRequirementsCard } from "../security/CodeRequirements";
 import { ROLE_LABEL } from "../nav/roles";
 import { useT, type MessageKey } from "../i18n";
@@ -73,6 +74,8 @@ type OpsApi = Pick<
   | "finish_export"
   | "code_requirements"
   | "set_code_requirement"
+  | "cycle_topup"
+  | "save_cycle_topup"
 >;
 
 export function Operations({ api, isOwner }: { api: OpsApi; isOwner: boolean }) {
@@ -84,6 +87,7 @@ export function Operations({ api, isOwner }: { api: OpsApi; isOwner: boolean }) 
   return (
     <>
       {hosting.data && <Hosting h={hosting.data} />}
+      {hosting.data && isOwner && <TopUpCard api={api} />}
       {hosting.data && <FreezeCard api={api} frozen={hosting.data.freeze.frozen} reason={hosting.data.freeze.reason} isOwner={isOwner} />}
       <Backups api={api} isOwner={isOwner} />
       {retention.data && <RetentionCard api={api} rows={retention.data} />}

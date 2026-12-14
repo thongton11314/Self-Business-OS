@@ -31,6 +31,7 @@ pub mod claims;
 pub mod client_sites;
 pub mod comments;
 pub mod customers;
+pub mod cycle_topup;
 pub mod dashboards;
 pub mod digest;
 pub mod directives;

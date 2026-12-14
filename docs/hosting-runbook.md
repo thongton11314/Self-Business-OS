@@ -206,6 +206,15 @@ icp canister top-up <canister> --amount 1t -e production --identity owner
 
 Admin, Operations shows the organization canister's cycles, burn per day (from one sample a day, ignoring top-ups), days left, database, stable memory and heap, with alerts at 90 and 30 days (#73). The files and directory canisters are still checked with the commands above.
 
+#### Automatic top-up of the organization canister (#331)
+
+Off until the owner turns it on in Admin, Operations, Automatic top-up (decision [0039](decisions/0039-release-2-job-sites-top-up-ask-what-if.md), board 41). Only the owner sees or changes it, and saving needs a code from the owner's authenticator app confirmed in the last 15 minutes.
+
+- **Funding.** The owner sends ICP from their wallet to the organization canister's principal (its default ICP ledger account), shown on the card. Claude never funds it, turns it on or tops up.
+- **When.** Every hour, if days left (from the daily samples) are below the owner's threshold and this month's top-ups plus one more stay within the monthly limit, the canister pays the per-top-up amount to the cycles minting canister (`rkp4c-7iaaa-aaaaa-aaaca-cai`) for its own cycles: `icrc1_transfer` on the ICP ledger (`ryjl3-tyaaa-aaaaa-aaaba-cai`) to the CMC's account with this canister's subaccount and the memo "TPUP", then `notify_top_up`. The code can pay no other account.
+- **Safety.** The transfer is recorded as pending with its block before the notify; a notify that fails or is still processing is retried next hour with the same block, so ICP is never paid twice or lost. A refund from the CMC closes the pending top-up. Each top-up, skip (limit reached, account too low, at most once a day) and failure is audited (`topup.*`) and emailed to the owner.
+- **Only the organization canister.** The files and directory canisters, and staging, are still topped up by hand as above.
+
 The organization canister also answers two health queries (#42). Both return aggregates only: no names, contact details or outside services' error text.
 
 - `metrics` (the owner, admins and controllers) returns:
