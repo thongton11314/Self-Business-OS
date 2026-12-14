@@ -1090,3 +1090,84 @@ fn petty_cash_is_topped_up_and_counted_by_the_accountant_only() {
     .unwrap();
     assert_eq!(funds.len(), 1);
 }
+
+#[test]
+fn a_transfer_between_two_accounts_matches_both_lines_and_undoes_both() {
+    let o = setup();
+    let checking = add_bank_account(&o);
+    let savings = call_update::<ApiResult<u64>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "save_bank_account",
+        (SaveBankAccount {
+            id: None,
+            legal_entity_id: o.company,
+            name: "Savings".into(),
+            institution: "Sample Bank".into(),
+            last4: "0920".into(),
+            kind: BankAccountKind::Savings,
+            ledger_account_id: ledger_code(&o, "1010"),
+            first_unit: Some(BankUnitFrom {
+                effective_on: "2026-01-01".into(),
+                unit_id: o.location,
+            }),
+        },),
+    )
+    .unwrap();
+    let row = |date: &str, cents: i64, d: &str| BankImportRow {
+        posted_on: date.into(),
+        amount_cents: cents,
+        description: d.into(),
+        provider_id: None,
+        occurrence: 1,
+    };
+    import(
+        &o,
+        savings,
+        7,
+        &[row("2026-12-12", -200_000, "TRANSFER TO CHK")],
+    );
+    import(
+        &o,
+        checking,
+        8,
+        &[row("2026-12-13", 200_000, "TRANSFER FROM SAV")],
+    );
+    let lines = inbox(&o);
+    let out = lines.iter().find(|l| l.amount_cents < 0).unwrap().id;
+    let inn = lines.iter().find(|l| l.amount_cents > 0).unwrap().id;
+    let c: Vec<TransferCandidateView> = call_query::<ApiResult<_>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
+        "bank_transfer_candidates",
+        (out,),
+    )
+    .unwrap();
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].line.id, inn);
+    // Whoever imported the files can't file them alone.
+    assert!(call_update::<ApiResult<Vec<u64>>>(
+        &o.pic,
+        o.id,
+        accountant(),
+        "match_bank_transfer",
+        (out, inn)
+    )
+    .is_err());
+    let journals = call_update::<ApiResult<Vec<u64>>>(
+        &o.pic,
+        o.id,
+        accountant_2(),
+        "match_bank_transfer",
+        (out, inn),
+    )
+    .unwrap();
+    assert_eq!(journals.len(), 1);
+    assert!(inbox(&o)
+        .iter()
+        .all(|l| l.status == BankLineStatus::Matched));
+    call_update::<ApiResult<()>>(&o.pic, o.id, accountant_2(), "undo_bank_line", (inn,)).unwrap();
+    assert!(inbox(&o).iter().all(|l| l.status == BankLineStatus::New));
+}

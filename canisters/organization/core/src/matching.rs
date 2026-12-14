@@ -825,6 +825,9 @@ pub fn undo(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<()> {
     if h.line.status == LineStatus::New {
         return Ok(());
     }
+    if let Some(other) = transfer_partner(conn, line_id)? {
+        return undo_transfer(conn, ctx, line_id, other);
+    }
     let matches = matches_of(conn, line_id)?;
     if matches
         .iter()
@@ -894,6 +897,295 @@ fn post_opposite(
         },
         "bank_undo",
     )
+}
+
+// ---- transfers between accounts (#296) ----
+
+/// Days apart the two sides of a transfer may be.
+const TRANSFER_DAYS: i64 = 5;
+const TRANSFERS_IN_TRANSIT: &str = "1095";
+
+/// A new line on another of your bank accounts that looks like the other side
+/// of a transfer: the opposite amount within 5 days.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TransferCandidate {
+    pub line: bank::BankLine,
+    pub bank_account_name: String,
+    pub legal_entity_id: i64,
+    pub company_name: String,
+}
+
+/// Other sides for a new line, closest date first. Only accounts the caller can
+/// file in are offered.
+pub fn transfer_candidates(
+    conn: &Connection,
+    ctx: &Ctx,
+    line_id: i64,
+) -> CoreResult<Vec<TransferCandidate>> {
+    let h = head(conn, line_id)?;
+    access::authorize(conn, ctx, cap::BANK_READ, h.entity)?;
+    if h.line.status != LineStatus::New {
+        return Ok(vec![]);
+    }
+    let mut stmt = conn.prepare_cached(
+        "SELECT l.id, a.name, a.legal_entity_id, n.name
+         FROM bank_line l JOIN bank_account a ON a.id = l.bank_account_id
+         JOIN node n ON n.id = a.legal_entity_id
+         WHERE l.status = 'new' AND l.amount_cents = ?1 AND l.bank_account_id != ?2
+           AND abs(julianday(l.posted_on) - julianday(?3)) <= ?4
+         ORDER BY abs(julianday(l.posted_on) - julianday(?3)), l.id
+         LIMIT 20",
+    )?;
+    let rows = stmt
+        .query_map(
+            rusqlite::params![
+                -h.line.amount_cents,
+                h.line.bank_account_id,
+                &h.line.posted_on,
+                TRANSFER_DAYS
+            ],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, String>(3)?,
+                ))
+            },
+        )?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut out = Vec::new();
+    for (id, name, entity, company) in rows {
+        if !access::allows(conn, ctx, cap::BANK_OPERATE, entity) {
+            continue;
+        }
+        out.push(TransferCandidate {
+            line: head(conn, id)?.line,
+            bank_account_name: name,
+            legal_entity_id: entity,
+            company_name: company,
+        });
+    }
+    Ok(out)
+}
+
+fn bank_line_input(acct: i64, unit: i64, debit: i64, credit: i64, memo: &str) -> LineInput {
+    LineInput {
+        account_id: acct,
+        unit_id: unit,
+        debit_cents: debit,
+        credit_cents: credit,
+        memo: memo.to_string(),
+        business_line_id: None,
+        program_id: None,
+    }
+}
+
+/// Matches two new lines as one transfer: money out of one of your accounts and
+/// the same amount into another within 5 days. Within one company it posts one
+/// journal between the two bank accounts; between companies it posts an
+/// intercompany pair (1400 Due from in the paying company, 2450 Due to in the
+/// receiving one). Needs filing rights in both companies. Returns the journals.
+pub fn match_transfer(
+    conn: &Connection,
+    ctx: &Ctx,
+    line_a: i64,
+    line_b: i64,
+) -> CoreResult<Vec<i64>> {
+    let (a, b) = (head(conn, line_a)?, head(conn, line_b)?);
+    for h in [&a, &b] {
+        operate(conn, ctx, h.entity)?;
+        require_new(conn, h)?;
+        require_second_hand(conn, ctx, h)?;
+    }
+    if a.line.bank_account_id == b.line.bank_account_id {
+        return Err(CoreError::Invalid(
+            "a transfer moves money between two different accounts".into(),
+        ));
+    }
+    if a.line.amount_cents + b.line.amount_cents != 0 || a.line.amount_cents == 0 {
+        return Err(CoreError::Invalid(
+            "a transfer is money out of one account and the same amount into the other".into(),
+        ));
+    }
+    if days_between(&a.line.posted_on, &b.line.posted_on)? > TRANSFER_DAYS {
+        return Err(CoreError::Invalid(format!(
+            "the two sides of a transfer are at most {TRANSFER_DAYS} days apart"
+        )));
+    }
+    let (out, inn) = if a.line.amount_cents < 0 {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    let amount = inn.line.amount_cents;
+    let (out_unit, in_unit) = (unit_for(conn, &out, None)?, unit_for(conn, &inn, None)?);
+    let name = |id: i64| bank::account(conn, id).map(|x| x.name);
+    let memo = format!(
+        "Transfer from {} to {}",
+        name(out.line.bank_account_id)?,
+        name(inn.line.bank_account_id)?
+    );
+    // The later of the two dates, so neither side posts before its money moved.
+    let date = std::cmp::max(&out.line.posted_on, &inn.line.posted_on).clone();
+    let journals = if out.entity == inn.entity {
+        let j = ledger::post_subledger_journal(
+            conn,
+            ctx,
+            &JournalInput {
+                legal_entity_id: out.entity,
+                entry_date: date,
+                memo: memo.clone(),
+                lines: vec![
+                    bank_line_input(inn.ledger_account, in_unit, amount, 0, &memo),
+                    bank_line_input(out.ledger_account, out_unit, 0, amount, &memo),
+                ],
+                submit: true,
+            },
+            "bank_transfer",
+        )?;
+        vec![j, j]
+    } else {
+        let due_from = account_code(conn, out.entity, crate::intercompany::DUE_FROM)?;
+        let due_to = account_code(conn, inn.entity, crate::intercompany::DUE_TO)?;
+        let half = |entity: i64, lines: Vec<LineInput>| JournalInput {
+            legal_entity_id: entity,
+            entry_date: date.clone(),
+            memo: memo.clone(),
+            lines,
+            submit: true,
+        };
+        let jo = ledger::post_subledger_journal(
+            conn,
+            ctx,
+            &half(
+                out.entity,
+                vec![
+                    bank_line_input(due_from, out_unit, amount, 0, &memo),
+                    bank_line_input(out.ledger_account, out_unit, 0, amount, &memo),
+                ],
+            ),
+            "bank_transfer",
+        )?;
+        let ji = ledger::post_subledger_journal(
+            conn,
+            ctx,
+            &half(
+                inn.entity,
+                vec![
+                    bank_line_input(inn.ledger_account, in_unit, amount, 0, &memo),
+                    bank_line_input(due_to, in_unit, 0, amount, &memo),
+                ],
+            ),
+            "bank_transfer",
+        )?;
+        ledger::link_partners(conn, jo, ji)?;
+        vec![jo, ji]
+    };
+    // Each line is filed against the account on the other side of its journal:
+    // the other bank account within a company, Due from or Due to between them.
+    let (out_other, in_other) = if out.entity == inn.entity {
+        (inn.ledger_account, out.ledger_account)
+    } else {
+        (
+            account_code(conn, out.entity, crate::intercompany::DUE_FROM)?,
+            account_code(conn, inn.entity, crate::intercompany::DUE_TO)?,
+        )
+    };
+    for (h, j, other) in [
+        (&out, journals[0], out_other),
+        (&inn, journals[1], in_other),
+    ] {
+        insert_match(
+            conn,
+            ctx,
+            h.line.id,
+            "category",
+            other,
+            None,
+            amount,
+            Some(j),
+            None,
+        )?;
+        set_status(conn, h.line.id, LineStatus::Matched)?;
+    }
+    conn.execute(
+        "INSERT INTO bank_transfer (out_line_id, in_line_id, created_by, created_at_ns)
+         VALUES (?1, ?2, ?3, ?4)",
+        (out.line.id, inn.line.id, &ctx.actor, ctx.now_ns as i64),
+    )?;
+    for h in [&out, &inn] {
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok("bank.transfer_matched")
+                .node(h.entity)
+                .record(&format!("bank_line:{}", h.line.id)),
+        )?;
+    }
+    let mut journals = journals;
+    journals.dedup();
+    Ok(journals)
+}
+
+/// Files a new line to 1095 Transfers in transit, for a transfer whose other
+/// side isn't in Business OS yet. When it arrives, file it to the same account
+/// and the balance clears.
+pub fn file_in_transit(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<i64> {
+    let entity = head(conn, line_id)?.entity;
+    let transit = account_code(conn, entity, TRANSFERS_IN_TRANSIT)?;
+    categorize(conn, ctx, line_id, transit, None, "Transfer in transit")
+}
+
+/// The other line of a matched transfer, if this line is one side.
+fn transfer_partner(conn: &Connection, line_id: i64) -> CoreResult<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT CASE WHEN out_line_id = ?1 THEN in_line_id ELSE out_line_id END
+             FROM bank_transfer WHERE out_line_id = ?1 OR in_line_id = ?1",
+            [line_id],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+/// Undoes both sides of a transfer: reverses its journals and puts both lines
+/// back in the inbox.
+fn undo_transfer(conn: &Connection, ctx: &Ctx, line_id: i64, other: i64) -> CoreResult<()> {
+    let (a, b) = (head(conn, line_id)?, head(conn, other)?);
+    let mut done = Vec::new();
+    for h in [&a, &b] {
+        access::authorize(conn, ctx, cap::BANK_OPERATE, h.entity)?;
+        access::authorize(conn, ctx, cap::LEDGER_POST, h.entity)?;
+        crate::reconcile::require_unlocked(conn, h.line.bank_account_id, &h.line.posted_on)?;
+    }
+    for h in [&a, &b] {
+        for m in matches_of(conn, h.line.id)? {
+            if let Some(j) = m.journal_id.filter(|j| !done.contains(j)) {
+                post_opposite(conn, ctx, h.entity, j, &h.line.posted_on, h.line.id)?;
+                done.push(j);
+            }
+        }
+        conn.execute(
+            "DELETE FROM bank_match WHERE bank_line_id = ?1",
+            [h.line.id],
+        )?;
+        set_status(conn, h.line.id, LineStatus::New)?;
+    }
+    conn.execute(
+        "DELETE FROM bank_transfer WHERE out_line_id IN (?1, ?2)",
+        (line_id, other),
+    )?;
+    for h in [&a, &b] {
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok("bank.transfer_undone")
+                .node(h.entity)
+                .record(&format!("bank_line:{}", h.line.id)),
+        )?;
+    }
+    Ok(())
 }
 
 // ---- rules ----
@@ -1845,5 +2137,181 @@ mod tests {
             ledger::set_bank_flag(&s.conn, &ctx(crate::fixture::OWNER), new, false).is_err(),
             "in use"
         );
+    }
+
+    // ---- transfers (#296) ----
+
+    fn account_in(s: &Sample, entity: i64, ledger_code: &str, name: &str, unit: i64) -> i64 {
+        bank::save_account(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            &AccountInput {
+                id: None,
+                legal_entity_id: entity,
+                name: name.into(),
+                institution: "Sample Bank".into(),
+                last4: "9999".into(),
+                kind: AccountKind::Checking,
+                ledger_account_id: account_code(&s.conn, entity, ledger_code).unwrap(),
+                first_unit: Some(UnitFrom {
+                    effective_on: "2026-01-01".into(),
+                    unit_id: unit,
+                }),
+            },
+        )
+        .unwrap()
+    }
+
+    fn net(s: &Sample, entity: i64, c: &str) -> i64 {
+        s.conn
+            .query_row(
+                "SELECT coalesce(sum(l.debit_cents - l.credit_cents), 0) FROM journal_line l
+                 JOIN journal j ON j.id = l.journal_id
+                 WHERE l.account_id = ?1 AND j.status = 'posted'",
+                [account_code(&s.conn, entity, c).unwrap()],
+                |r| r.get(0),
+            )
+            .unwrap()
+    }
+
+    fn status_of(s: &Sample, line: i64) -> LineStatus {
+        head(&s.conn, line).unwrap().line.status
+    }
+
+    #[test]
+    fn a_transfer_between_two_accounts_of_one_company_is_one_journal() {
+        let s = sample();
+        let op = bank_account(&s);
+        let sav = account_in(&s, s.company_a, "1010", "Savings", s.location_1);
+        let out = line(&s, sav, "2026-12-12", -200_000, "TRANSFER TO CHK");
+        let inn = line(&s, op, "2026-12-13", 200_000, "TRANSFER FROM SAV");
+        let far = line(&s, op, "2026-12-30", 200_000, "TRANSFER FROM SAV");
+        let c = transfer_candidates(&s.conn, &ctx(ACCOUNTANT), out).unwrap();
+        assert_eq!(
+            c.iter().map(|x| x.line.id).collect::<Vec<_>>(),
+            vec![inn],
+            "6+ days away is left out"
+        );
+        let js = match_transfer(&s.conn, &ctx(ACCOUNTANT), inn, out).unwrap();
+        assert_eq!(js.len(), 1);
+        assert_eq!(net(&s, s.company_a, "1000"), 200_000);
+        assert_eq!(net(&s, s.company_a, "1010"), -200_000);
+        assert_eq!(
+            (status_of(&s, out), status_of(&s, inn)),
+            (LineStatus::Matched, LineStatus::Matched)
+        );
+        assert!(
+            match_transfer(&s.conn, &ctx(ACCOUNTANT), out, far).is_err(),
+            "already matched"
+        );
+        // Undo from either side puts both back.
+        undo(&s.conn, &ctx(ACCOUNTANT), inn).unwrap();
+        assert_eq!(
+            (status_of(&s, out), status_of(&s, inn)),
+            (LineStatus::New, LineStatus::New)
+        );
+        assert_eq!(net(&s, s.company_a, "1000"), 0);
+        assert_eq!(ledger::imbalance_cents(&s.conn).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_transfer_between_companies_posts_due_from_and_due_to() {
+        use crate::access::{Mode, Role};
+        let s = sample();
+        crate::fixture::give(
+            &s.conn,
+            crate::fixture::ADMIN,
+            ACCOUNTANT,
+            Role::Accountant,
+            s.company_b,
+            Mode::Operate,
+        );
+        let a = bank_account(&s);
+        let b = account_in(&s, s.company_b, "1000", "B operating", s.location_3);
+        let out = line(&s, a, "2026-12-10", -500_000, "ONLINE TRANSFER");
+        let inn = line(&s, b, "2026-12-11", 500_000, "TRANSFER IN");
+        let c = transfer_candidates(&s.conn, &ctx(ACCOUNTANT), inn).unwrap();
+        assert_eq!(c[0].legal_entity_id, s.company_a);
+        let js = match_transfer(&s.conn, &ctx(ACCOUNTANT), out, inn).unwrap();
+        assert_eq!(js.len(), 2);
+        assert_eq!(ledger::partner_of(&s.conn, js[0]).unwrap(), Some(js[1]));
+        assert_eq!(net(&s, s.company_a, "1400"), 500_000);
+        assert_eq!(net(&s, s.company_b, "2450"), -500_000);
+        undo(&s.conn, &ctx(ACCOUNTANT), out).unwrap();
+        assert_eq!(net(&s, s.company_a, "1400"), 0);
+        assert_eq!(net(&s, s.company_b, "2450"), 0);
+        assert_eq!(status_of(&s, inn), LineStatus::New);
+    }
+
+    #[test]
+    fn a_transfer_needs_rights_in_both_companies_and_matching_amounts() {
+        let s = sample();
+        let a = bank_account(&s);
+        let sav = account_in(&s, s.company_a, "1010", "Savings", s.location_1);
+        let x = line(&s, a, "2026-12-10", -500_000, "OUT");
+        let y = line(&s, sav, "2026-12-10", 400_000, "IN");
+        assert!(match_transfer(&s.conn, &ctx(ACCOUNTANT), x, y).is_err());
+        let z = line(&s, a, "2026-12-10", 500_000, "IN SAME ACCOUNT");
+        assert!(match_transfer(&s.conn, &ctx(ACCOUNTANT), x, z).is_err());
+        // Company B's account: the accountant has no rights there.
+        let s2 = sample();
+        let a2 = bank_account(&s2);
+        crate::fixture::give(
+            &s2.conn,
+            crate::fixture::ADMIN,
+            crate::fixture::CONTROLLER,
+            crate::access::Role::Accountant,
+            s2.company_b,
+            crate::access::Mode::Operate,
+        );
+        let b2 = bank::save_account(
+            &s2.conn,
+            &ctx(crate::fixture::CONTROLLER),
+            &AccountInput {
+                id: None,
+                legal_entity_id: s2.company_b,
+                name: "B".into(),
+                institution: "Bank".into(),
+                last4: "1111".into(),
+                kind: AccountKind::Checking,
+                ledger_account_id: account_code(&s2.conn, s2.company_b, "1000").unwrap(),
+                first_unit: Some(UnitFrom {
+                    effective_on: "2026-01-01".into(),
+                    unit_id: s2.location_3,
+                }),
+            },
+        )
+        .unwrap();
+        let o = line(&s2, a2, "2026-12-10", -1_000, "OUT");
+        let i = bank::insert_line(
+            &s2.conn,
+            &ctx(crate::fixture::CONTROLLER),
+            b2,
+            &ImportRow {
+                posted_on: "2026-12-10".into(),
+                amount_cents: 1_000,
+                description: "IN".into(),
+                provider_id: None,
+                occurrence: 1,
+            },
+            Source::File,
+            None,
+        )
+        .map(|_| s2.conn.last_insert_rowid())
+        .unwrap();
+        assert!(transfer_candidates(&s2.conn, &ctx(ACCOUNTANT), o)
+            .unwrap()
+            .is_empty());
+        let e = match_transfer(&s2.conn, &ctx(ACCOUNTANT), o, i).unwrap_err();
+        assert!(matches!(e, CoreError::Denied(_)), "{e:?}");
+    }
+
+    #[test]
+    fn a_one_sided_transfer_waits_in_transit() {
+        let s = sample();
+        let a = bank_account(&s);
+        let l = line(&s, a, "2026-12-13", -120_000, "TRANSFER TO CHK 5512");
+        file_in_transit(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(net(&s, s.company_a, "1095"), 120_000);
     }
 }

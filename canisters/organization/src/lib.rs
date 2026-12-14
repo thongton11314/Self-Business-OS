@@ -2883,6 +2883,38 @@ fn categorize_bank_line(
     })
 }
 
+/// Lines on your other accounts that look like the other side of a transfer:
+/// the opposite amount within 5 days, closest first (#296).
+#[ic_cdk::query]
+fn bank_transfer_candidates(line_id: u64) -> ApiResult<Vec<TransferCandidateView>> {
+    let line = id(line_id)?;
+    guard::query("bank_transfer_candidates", |c, ctx| {
+        bos_core::matching::transfer_candidates(c, ctx, line)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Matches two new lines as one transfer between your accounts (#296). Within
+/// a company it posts one journal; between companies, Due from and Due to in
+/// each. Undoing either line undoes both. Returns the journals posted.
+#[ic_cdk::update]
+fn match_bank_transfer(line_id: u64, other_line_id: u64) -> ApiResult<Vec<u64>> {
+    let (a, b) = (id(line_id)?, id(other_line_id)?);
+    guard::update("match_bank_transfer", None, |c, ctx| {
+        bos_core::matching::match_transfer(c, ctx, a, b)
+            .map(|v| v.into_iter().map(|j| j as u64).collect())
+    })
+}
+
+/// Files a new line to 1095 Transfers in transit until its other side shows up.
+#[ic_cdk::update]
+fn file_bank_line_in_transit(line_id: u64) -> ApiResult<u64> {
+    let line = id(line_id)?;
+    guard::update("file_bank_line_in_transit", None, |c, ctx| {
+        bos_core::matching::file_in_transit(c, ctx, line).map(|j| j as u64)
+    })
+}
+
 /// Leaves a new line out of the books.
 #[ic_cdk::update]
 fn exclude_bank_line(line_id: u64) -> ApiResult<()> {

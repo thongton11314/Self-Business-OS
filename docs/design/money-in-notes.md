@@ -105,6 +105,17 @@ How Release 1 step 3 (bank accounts and inbox #87, Square #90, point-of-sale fil
 | Reconciliation | `bos_core::reconcile`, migration 35 (`bank_reconciliation`). Per bank account and month, on the Reconcile tab: the books' balance of the account's ledger account at month end and the lines still to review. The accountant (`bank.operate`) prepares it once every line in the month is reviewed and the books equal the statement's ending balance (a difference is shown in dollars), attaching the statement (PDF or photo, through the files module). Someone with `period.signoff` other than the preparer (the finance controller or the owner) signs it off, after a fresh check that nothing changed. From then on the month's lines are locked: no match, filing, undo, exclusion or new line in it (a file with a line there is refused; a feed skips it). |
 | Not yet | Suggested rules (Release 2); reopening a signed-off month (the owner reopens the period in the books for now); ticking "bank reconciled" on the close checklist by itself. |
 
+## Transfers between accounts and companies (#296)
+
+| Topic | Rule |
+|---|---|
+| Finding the other side | A new line on another of your bank accounts with the opposite amount, posted within 5 days. Only accounts the person can file in are offered, closest date first (mockup board 26) |
+| Same company | One journal between the two bank accounts (source `bank_transfer`), dated the later of the two lines. Each line is filed against the other bank account |
+| Between companies | An intercompany pair (#297): the paying company debits 1400 Due from related companies, the receiving one credits 2450 Due to. Posted on matching, like any bank filing (the bank lines are the evidence); needs bank and posting rights in both companies |
+| Undo | Undoing either line reverses the journals and puts both lines back in the inbox (`bank_transfer` ties them, migration 63) |
+| One side only | "File as transfer in transit" files the line to 1095 Transfers in transit (counted as cash). File the other side to the same account when it arrives and the balance clears |
+| Imported files | The person who imported a file can't file its lines, transfers included (#211) |
+
 ## Cash drawers (#92)
 
 Decision 0014 "Cash sales", mockup board 20 (close the cash drawer), Cash drawer tab on the Sales screen.
