@@ -527,3 +527,70 @@ fn a_repeating_bill_is_entered_by_the_timer_and_waits_for_approval() {
     )
     .is_err());
 }
+
+#[test]
+fn a_retainer_draft_is_prepared_on_its_day_and_never_sent() {
+    let b = setup();
+    let id = client(&b);
+    // A fixed-fee client has no retainer.
+    let input = RetainerInput {
+        amount_cents: 200_000,
+        description: "Monthly bookkeeping retainer".into(),
+        day: 1,
+    };
+    assert!(call_update::<ApiResult<()>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "set_client_retainer",
+        (id, input.clone())
+    )
+    .is_err());
+    let mut c = call_query::<ApiResult<Vec<ClientView>>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "list_clients",
+        (b.company,),
+    )
+    .unwrap()
+    .remove(0);
+    c.billing_method = BillingMethod::Retainer;
+    call_update::<ApiResult<u64>>(&b.pic, b.id, accountant(), "save_client", (c,)).unwrap();
+    // Noon in Chicago on 2027-01-01.
+    b.pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(
+        1_798_826_400_000_000_000,
+    ));
+    b.pic.tick();
+    call_update::<ApiResult<()>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "set_client_retainer",
+        (id, input),
+    )
+    .unwrap();
+    for _ in 0..3 {
+        b.pic.advance_time(std::time::Duration::from_secs(3_601));
+        b.pic.tick();
+    }
+    let r = call_query::<ApiResult<Option<RetainerView>>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "client_retainer",
+        (id,),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(r.drafts.len(), 1);
+    assert_eq!(
+        (
+            r.drafts[0].month.as_str(),
+            r.drafts[0].status,
+            r.drafts[0].total_cents
+        ),
+        ("2027-01", InvoiceStatus::Draft, 200_000)
+    );
+    assert_eq!(r.next_on.as_deref(), Some("2027-02-01"));
+}

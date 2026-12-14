@@ -2091,6 +2091,43 @@ fn save_client(client: ClientView) -> ApiResult<u64> {
     })
 }
 
+/// Sets or changes a retainer client's monthly draft invoice (#301). Drafts
+/// are prepared on the day and never sent without a person.
+#[ic_cdk::update]
+fn set_client_retainer(client_id: u64, input: RetainerInput) -> ApiResult<()> {
+    let client = id(client_id)?;
+    let input = input.to_core()?;
+    guard::update("set_client_retainer", None, |c, ctx| {
+        bos_core::retainers::set(c, ctx, client, &input)
+    })
+}
+
+/// A client's retainer and its recent drafts, if it has one.
+#[ic_cdk::query]
+fn client_retainer(client_id: u64) -> ApiResult<Option<RetainerView>> {
+    let client = id(client_id)?;
+    guard::query("client_retainer", |c, ctx| {
+        bos_core::retainers::get(c, ctx, client).map(|r| r.map(Into::into))
+    })
+}
+
+/// Pauses or resumes a retainer; resuming starts at the next date.
+#[ic_cdk::update]
+fn set_client_retainer_state(client_id: u64, action: RetainerAction) -> ApiResult<()> {
+    let client = id(client_id)?;
+    guard::update("set_client_retainer_state", None, |c, ctx| {
+        bos_core::retainers::set_state(
+            c,
+            ctx,
+            client,
+            match action {
+                RetainerAction::Pause => bos_core::retainers::Action::Pause,
+                RetainerAction::Resume => bos_core::retainers::Action::Resume,
+            },
+        )
+    })
+}
+
 /// A company's invoices, newest first, a page at a time.
 #[ic_cdk::query]
 fn list_invoices(req: InvoiceListRequest) -> ApiResult<Vec<InvoiceView>> {
@@ -3063,6 +3100,36 @@ fn sign_off_bank_reconciliation(
     let account = id(bank_account_id)?;
     guard::update("sign_off_bank_reconciliation", None, |c, ctx| {
         bos_core::reconcile::sign_off(c, ctx, account, &month).map(Into::into)
+    })
+}
+
+/// Rules offered because lines were filed the same way 3 times in 90 days (#303).
+#[ic_cdk::query]
+fn bank_rule_suggestions(legal_entity_id: u64) -> ApiResult<Vec<BankRuleSuggestionView>> {
+    let entity = id(legal_entity_id)?;
+    guard::query("bank_rule_suggestions", |c, ctx| {
+        bos_core::rule_suggestions::list(c, ctx, entity)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Saves a suggested rule as if typed; it waits for approval like any rule.
+#[ic_cdk::update]
+fn accept_bank_rule_suggestion(s: BankRuleSuggestionView) -> ApiResult<u64> {
+    let s = s.to_core()?;
+    let entity = Some(s.legal_entity_id);
+    guard::update("accept_bank_rule_suggestion", entity, |c, ctx| {
+        bos_core::rule_suggestions::accept(c, ctx, &s).map(|i| i as u64)
+    })
+}
+
+/// Hides a suggested rule for good.
+#[ic_cdk::update]
+fn dismiss_bank_rule_suggestion(s: BankRuleSuggestionView) -> ApiResult<()> {
+    let s = s.to_core()?;
+    let entity = Some(s.legal_entity_id);
+    guard::update("dismiss_bank_rule_suggestion", entity, |c, ctx| {
+        bos_core::rule_suggestions::dismiss(c, ctx, &s)
     })
 }
 

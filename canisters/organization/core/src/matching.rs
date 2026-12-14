@@ -107,14 +107,14 @@ impl Direction {
             Direction::Any => "any",
         }
     }
-    fn from_key(k: &str) -> Self {
+    pub(crate) fn from_key(k: &str) -> Self {
         match k {
             "in" => Direction::In,
             "out" => Direction::Out,
             _ => Direction::Any,
         }
     }
-    fn fits(self, amount: i64) -> bool {
+    pub(crate) fn fits(self, amount: i64) -> bool {
         match self {
             Direction::In => amount > 0,
             Direction::Out => amount < 0,

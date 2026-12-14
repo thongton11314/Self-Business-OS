@@ -131,6 +131,20 @@ Board 30 of the [Release 2 books and money canvas](https://claude.ai/artifact/NE
 | Data | Table `bank_check` (migration 66). No personal data beyond the payee name already on the bill or journal |
 | Audit | `bank.check_recorded`, `bank.check_voided` |
 
+## Suggested bank rules (#303)
+
+Board 30 of the [Release 2 books and money canvas](https://claude.ai/artifact/NE2zstg9QJMqn6p44JhUQa); decision [0036](../decisions/0036-release-2-books-and-money.md).
+
+| Topic | Rule |
+|---|---|
+| Where | Bank, Rules tab, "Suggested rules" above the rule list. Needs `bank.operate` |
+| When | At least 3 lines filed by hand (not by a rule) to the same account and place, in the same direction, within the last 90 days, whose descriptions start with the same words |
+| Leading words | Lowercased, up to the first word with a digit (store numbers, dates, references), at most two words, at least 4 letters, and found as typed in the description: "COMCAST CABLE 8774 12/03" gives "comcast cable" |
+| Covered | An active rule that already fits every one of those lines hides the suggestion |
+| Accept | Saves the rule as if typed (every bank account, that account and place), so it waits for a second person's approval before it files imported lines. Audit `bank.rule_suggested_accepted` |
+| Dismiss | Hidden for good (`bank_rule_dismissal`, migration 69). Audit `bank.rule_suggestion_dismissed` |
+| Shown | At most 10, newest line first. Worked out on each read; nothing leaves the canister |
+
 ## Cash drawers (#92)
 
 Decision 0014 "Cash sales", mockup board 20 (close the cash drawer), Cash drawer tab on the Sales screen.
