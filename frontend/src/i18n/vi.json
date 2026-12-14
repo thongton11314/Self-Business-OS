@@ -2250,5 +2250,505 @@
   "biz.street": {
     "text": "Địa chỉ",
     "source": "652d7bb2"
+  },
+  "perm.timeRead": {
+    "text": "Xem giờ làm và bảng chấm công",
+    "source": "7200d641"
+  },
+  "perm.timeReadNote": {
+    "text": "Cho các địa điểm vai trò này phụ trách",
+    "source": "95aa486a"
+  },
+  "perm.timeManage": {
+    "text": "Sửa giờ làm",
+    "source": "9e15a8a1"
+  },
+  "perm.timeManageNote": {
+    "text": "Quên chấm công ra và nhãn",
+    "source": "c1d2303b"
+  },
+  "perm.timeApprove": {
+    "text": "Duyệt bảng chấm công",
+    "source": "b759f83b"
+  },
+  "perm.timeApproveNote": {
+    "text": "Cho các địa điểm vai trò này phụ trách",
+    "source": "95aa486a"
+  },
+  "perm.reportsRead": {
+    "text": "Xem báo cáo",
+    "source": "debd382b"
+  },
+  "perm.reportsReadNote": {
+    "text": "Số tổng, không gồm lương hay thông tin riêng tư",
+    "source": "0fa840f3"
+  },
+  "perm.salesRead": {
+    "text": "Xem doanh số",
+    "source": "ac40ef78"
+  },
+  "perm.salesReadNote": {
+    "text": "Từ hệ thống bán hàng",
+    "source": "50e0c568"
+  },
+  "perm.salesImport": {
+    "text": "Nhập doanh số",
+    "source": "18b99e2c"
+  },
+  "perm.salesImportNote": {
+    "text": "Tải lên tệp xuất từ hệ thống bán hàng",
+    "source": "7f001117"
+  },
+  "perm.customersRead": {
+    "text": "Xem khách hàng",
+    "source": "562d2b31"
+  },
+  "perm.customersReadNote": {
+    "text": "Tên và lượt ghé",
+    "source": "80ccdc46"
+  },
+  "perm.customersContact": {
+    "text": "Liên hệ khách hàng",
+    "source": "a37be762"
+  },
+  "perm.customersContactNote": {
+    "text": "Mở số điện thoại và email, có ghi nhật ký",
+    "source": "758bc7ce"
+  },
+  "perm.customersManage": {
+    "text": "Quản lý khách hàng",
+    "source": "eb4c3dc3"
+  },
+  "perm.customersManageNote": {
+    "text": "Sửa, gộp và xóa khi được yêu cầu",
+    "source": "b5bc51fb"
+  },
+  "perm.peopleRead": {
+    "text": "Xem danh sách nhân viên",
+    "source": "3a34fbe0"
+  },
+  "perm.peopleReadNote": {
+    "text": "Tên, công việc và địa điểm",
+    "source": "9756f93e"
+  },
+  "perm.peopleStaffing": {
+    "text": "Xếp lịch và bố trí nhân viên",
+    "source": "438b197a"
+  },
+  "perm.peopleStaffingNote": {
+    "text": "Ca làm và phân công",
+    "source": "af48fa6f"
+  },
+  "perm.filesShare": {
+    "text": "Chia sẻ tệp",
+    "source": "f9618637"
+  },
+  "perm.filesShareNote": {
+    "text": "Gửi liên kết tệp ra ngoài doanh nghiệp",
+    "source": "0f2e3e9c"
+  },
+  "perm.cashOperate": {
+    "text": "Quản lý ngăn kéo tiền",
+    "source": "31df81c9"
+  },
+  "perm.cashOperateNote": {
+    "text": "Mở, đếm và đóng",
+    "source": "675c6845"
+  },
+  "perm.orgTaxIdRead": {
+    "text": "Xem mã số thuế",
+    "source": "ab40046b"
+  },
+  "perm.orgTaxIdReadNote": {
+    "text": "Mã số thuế của chính doanh nghiệp",
+    "source": "881acaff"
+  },
+  "perm.accessRead": {
+    "text": "Xem ai có quyền truy cập",
+    "source": "50fb2bf2"
+  },
+  "perm.accessGrant": {
+    "text": "Cấp quyền truy cập",
+    "source": "f749343b"
+  },
+  "perm.auditRead": {
+    "text": "Đọc nhật ký kiểm tra",
+    "source": "d1b611bb"
+  },
+  "perm.ledgerRead": {
+    "text": "Xem sổ sách",
+    "source": "816196c5"
+  },
+  "perm.ledgerDraft": {
+    "text": "Soạn bút toán",
+    "source": "0a474df2"
+  },
+  "perm.ledgerPost": {
+    "text": "Ghi sổ",
+    "source": "22fddc39"
+  },
+  "perm.ledgerApprove": {
+    "text": "Duyệt bút toán",
+    "source": "fe828d30"
+  },
+  "perm.periodClose": {
+    "text": "Khóa sổ tháng",
+    "source": "88880016"
+  },
+  "perm.periodSignoff": {
+    "text": "Ký xác nhận tháng",
+    "source": "9c8f9c44"
+  },
+  "perm.bankRead": {
+    "text": "Xem tài khoản ngân hàng",
+    "source": "43265182"
+  },
+  "perm.bankOperate": {
+    "text": "Khớp và đối chiếu giao dịch ngân hàng",
+    "source": "c9816558"
+  },
+  "perm.claimsReview": {
+    "text": "Duyệt đề nghị hoàn chi",
+    "source": "aa3c2fef"
+  },
+  "perm.billsApprove": {
+    "text": "Duyệt hóa đơn phải trả",
+    "source": "c9ebd90c"
+  },
+  "perm.cashReview": {
+    "text": "Kiểm tra ngăn kéo tiền",
+    "source": "8e07dcfa"
+  },
+  "perm.peoplePersonalRead": {
+    "text": "Xem thông tin nhân sự riêng tư",
+    "source": "9916d2c9"
+  },
+  "perm.peoplePersonalReadNote": {
+    "text": "Lương, số giấy tờ, thông tin ngân hàng",
+    "source": "2687f3ca"
+  },
+  "perm.peopleManage": {
+    "text": "Tuyển dụng và thay đổi nhân viên",
+    "source": "af6e9391"
+  },
+  "perm.integrationsManage": {
+    "text": "Kết nối dịch vụ bên ngoài",
+    "source": "db2210ee"
+  },
+  "perm.integrationsManageNote": {
+    "text": "Square, ngân hàng, email",
+    "source": "92d4c58b"
+  },
+  "perm.salesConnect": {
+    "text": "Kết nối hệ thống bán hàng",
+    "source": "83392694"
+  },
+  "perm.invoiceCreditApprove": {
+    "text": "Duyệt giảm trừ hóa đơn",
+    "source": "306c42f7"
+  },
+  "perm.timeApproveOvertime": {
+    "text": "Duyệt làm thêm giờ",
+    "source": "7688dad5"
+  },
+  "roles.about.owner": {
+    "text": "Điều hành doanh nghiệp. Làm được mọi việc.",
+    "source": "3d35dd5a"
+  },
+  "roles.about.admin": {
+    "text": "Thiết lập ứng dụng và cấp quyền truy cập. Không có quyền về tiền.",
+    "source": "5d35ab31"
+  },
+  "roles.about.finance": {
+    "text": "Giám sát sổ sách và phê duyệt.",
+    "source": "675f0c8f"
+  },
+  "roles.about.accountant": {
+    "text": "Ghi sổ sách cho một công ty.",
+    "source": "7c0d00fb"
+  },
+  "roles.about.hr": {
+    "text": "Chăm lo nhân viên và thông tin của họ.",
+    "source": "f85be073"
+  },
+  "roles.about.lm": {
+    "text": "Điều hành hằng ngày một địa điểm.",
+    "source": "41a711e7"
+  },
+  "roles.about.staff": {
+    "text": "Chấm công, gửi đề nghị hoàn chi, xem lương của mình.",
+    "source": "f481dcc7"
+  },
+  "roles.about.cpa": {
+    "text": "Kế toán bên ngoài. Đọc sổ sách.",
+    "source": "9da888cc"
+  },
+  "roles.tag.fixed": {
+    "text": "Cố định",
+    "source": "5c2b3699"
+  },
+  "roles.tag.custom": {
+    "text": "Tự tạo",
+    "source": "9525b78e"
+  },
+  "roles.tag.waiting": {
+    "text": "Đang chờ",
+    "source": "c9450e48"
+  },
+  "roles.tag.changed": {
+    "text": "Đã đổi",
+    "source": "89c5203b"
+  },
+  "roles.tag.default": {
+    "text": "Mặc định",
+    "source": "19dc307e"
+  },
+  "roles.people.one": {
+    "text": "{count} người",
+    "source": "3e41d959"
+  },
+  "roles.people.other": {
+    "text": "{count} người",
+    "source": "a47a2f6f"
+  },
+  "roles.startsAt": {
+    "text": "\"{perm}\" cho {role} bắt đầu {when}.",
+    "source": "5340e5c3"
+  },
+  "roles.crumb": {
+    "text": "Quản trị › Tổ chức và quyền truy cập › Vai trò",
+    "source": "29d64c19"
+  },
+  "roles.title": {
+    "text": "Vai trò và quyền hạn",
+    "source": "c2389e47"
+  },
+  "roles.help": {
+    "text": "Thay đổi việc mỗi vai trò được làm. Các vai trò có sẵn giữ cài đặt mặc định, và bạn có thể đặt lại bất kỳ vai trò nào.",
+    "source": "64d2c5bc"
+  },
+  "roles.changesButton": {
+    "text": "Khác với mặc định ({count})",
+    "source": "d2b5e2f5"
+  },
+  "roles.newButton": {
+    "text": "+ Vai trò mới",
+    "source": "8e566bc8"
+  },
+  "roles.created": {
+    "text": "Đã tạo {name} từ {base}.",
+    "source": "23a51703"
+  },
+  "roles.nav": {
+    "text": "Vai trò",
+    "source": "3e77ce7e"
+  },
+  "roles.builtIn": {
+    "text": "Có sẵn",
+    "source": "be1d82a5"
+  },
+  "roles.yours": {
+    "text": "Vai trò của bạn",
+    "source": "a8a7e14f"
+  },
+  "roles.alreadyDefault": {
+    "text": "{name} đã khớp với mặc định.",
+    "source": "72492baf"
+  },
+  "roles.backToDefault": {
+    "text": "{name} đã trở về mặc định.",
+    "source": "5db1454e"
+  },
+  "roles.deleted": {
+    "text": "Đã xóa {name}.",
+    "source": "f36570a5"
+  },
+  "roles.waiting24": {
+    "text": "Chờ 24 giờ:",
+    "source": "7c440161"
+  },
+  "roles.bannerGave": {
+    "text": "chủ sở hữu đã cấp cho {role} quyền \"{perm}\". Bắt đầu {when}. Chủ sở hữu đã nhận email.",
+    "source": "03996c7e"
+  },
+  "roles.bannerTook": {
+    "text": "chủ sở hữu đã thu hồi của {role} quyền \"{perm}\". Bắt đầu {when}. Chủ sở hữu đã nhận email.",
+    "source": "f49baa62"
+  },
+  "roles.cancelChange": {
+    "text": "Hủy thay đổi",
+    "source": "227b5701"
+  },
+  "roles.newForm": {
+    "text": "Vai trò mới",
+    "source": "11f84087"
+  },
+  "roles.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "roles.copyFrom": {
+    "text": "Sao chép từ",
+    "source": "ae71a4d4"
+  },
+  "roles.create": {
+    "text": "Tạo vai trò",
+    "source": "b4d57cd3"
+  },
+  "roles.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "roles.newHelp": {
+    "text": "Vai trò mới bắt đầu với cài đặt mặc định của vai trò được sao chép. Ai được cấp và cấp ở đâu cũng theo vai trò đó.",
+    "source": "8301b2b3"
+  },
+  "roles.staffNever": {
+    "text": "Nhân viên không bao giờ được phê duyệt",
+    "source": "64016dd0"
+  },
+  "roles.waitingOn": {
+    "text": "Đang chờ: bật từ {when}",
+    "source": "9bff3d5f"
+  },
+  "roles.waitingOff": {
+    "text": "Đang chờ: tắt từ {when}",
+    "source": "ae4e7feb"
+  },
+  "roles.ownerOnly": {
+    "text": "Chỉ chủ sở hữu",
+    "source": "c0ca31f6"
+  },
+  "roles.copiedFrom": {
+    "text": "Sao chép từ {base}.",
+    "source": "b4771ff4"
+  },
+  "roles.copy": {
+    "text": "Sao chép thành vai trò mới",
+    "source": "865b2a2e"
+  },
+  "roles.delete": {
+    "text": "Xóa vai trò",
+    "source": "bdde90c6"
+  },
+  "roles.reset": {
+    "text": "Đặt lại mặc định",
+    "source": "0db9f7dc"
+  },
+  "roles.holders.one": {
+    "text": "{count} người đang giữ vai trò này. Hãy cấp cho họ vai trò khác (Quản trị, quyền truy cập) trước khi xóa.",
+    "source": "921df507"
+  },
+  "roles.holders.other": {
+    "text": "{count} người đang giữ vai trò này. Hãy cấp cho họ vai trò khác (Quản trị, quyền truy cập) trước khi xóa.",
+    "source": "58f61654"
+  },
+  "roles.fixedNote": {
+    "text": "Vai trò này không thể thay đổi. Chủ sở hữu và Quản trị viên luôn giữ quyền mặc định.",
+    "source": "bccfd2c9"
+  },
+  "roles.everyday": {
+    "text": "Hằng ngày",
+    "source": "7dda733e"
+  },
+  "roles.everydayHelp": {
+    "text": "Quản trị viên và chủ sở hữu có thể thay đổi các quyền này. Thay đổi có hiệu lực ngay.",
+    "source": "102c834f"
+  },
+  "roles.money": {
+    "text": "Tiền và thông tin riêng tư · chỉ chủ sở hữu",
+    "source": "54b14155"
+  },
+  "roles.moneyHelp": {
+    "text": "Chỉ chủ sở hữu được thay đổi các quyền này. Cấp quyền phải chờ 24 giờ, và chủ sở hữu nhận email. Thu hồi quyền có hiệu lực ngay.",
+    "source": "623d5f58"
+  },
+  "roles.always": {
+    "text": "Luôn áp dụng, cho mọi người",
+    "source": "65b471ad"
+  },
+  "roles.alwaysHelp": {
+    "text": "Không ai tự duyệt mục của chính mình. Nhân viên không bao giờ có quyền phê duyệt. Quyền riêng của chủ sở hữu luôn thuộc về chủ sở hữu. Hạn mức phê duyệt được đặt ở màn hình Hạn mức.",
+    "source": "d2196a9a"
+  },
+  "roles.on": {
+    "text": "Bật",
+    "source": "60e47df0"
+  },
+  "roles.off": {
+    "text": "Tắt",
+    "source": "0dc6b4aa"
+  },
+  "roles.changesTitle": {
+    "text": "Khác với mặc định",
+    "source": "2bc17e13"
+  },
+  "roles.changesHelp": {
+    "text": "Mọi thay đổi đều được lưu trong nhật ký kiểm tra, kèm người thực hiện và giá trị trước và sau.",
+    "source": "b4f112d6"
+  },
+  "roles.allDefault": {
+    "text": "Mọi vai trò đều khớp với mặc định.",
+    "source": "9f78fb73"
+  },
+  "roles.col.role": {
+    "text": "Vai trò",
+    "source": "902b7e39"
+  },
+  "roles.col.permission": {
+    "text": "Quyền",
+    "source": "9bc44a22"
+  },
+  "roles.col.default": {
+    "text": "Mặc định",
+    "source": "19dc307e"
+  },
+  "roles.col.now": {
+    "text": "Hiện tại",
+    "source": "8b3dc597"
+  },
+  "roles.col.action": {
+    "text": "Thao tác",
+    "source": "0a77a91f"
+  },
+  "roles.undoLabel": {
+    "text": "Hoàn tác {perm} cho {role}",
+    "source": "07fb14ec"
+  },
+  "roles.undo": {
+    "text": "Hoàn tác",
+    "source": "71fd4acf"
+  },
+  "roles.waitingUntil": {
+    "text": "Chờ đến {when}",
+    "source": "cd2e01d0"
+  },
+  "roles.cancelLabel": {
+    "text": "Hủy {perm} cho {role}",
+    "source": "7f7efbc0"
+  },
+  "roles.newCopied": {
+    "text": "Vai trò mới, sao chép từ {base}",
+    "source": "68a6d878"
+  },
+  "roles.changes.one": {
+    "text": "{count} thay đổi",
+    "source": "8502c0bc"
+  },
+  "roles.changes.other": {
+    "text": "{count} thay đổi",
+    "source": "325585dd"
+  },
+  "roles.openLabel": {
+    "text": "Mở {role}",
+    "source": "8f1f2fa7"
+  },
+  "roles.open": {
+    "text": "Mở",
+    "source": "538b10e9"
+  },
+  "roles.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
   }
 }
