@@ -418,7 +418,7 @@ pub fn list_clients(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<Vec
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn load_client(conn: &Connection, id: i64) -> CoreResult<Client> {
+pub(crate) fn load_client(conn: &Connection, id: i64) -> CoreResult<Client> {
     conn.query_row(
         &format!("SELECT {CLIENT_COLUMNS} WHERE id = ?1"),
         [id],
