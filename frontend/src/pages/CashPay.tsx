@@ -9,17 +9,19 @@ import { useAuth } from "../auth/auth";
 import { CashReceiptStatus, PayMethod, type CashReceiptView, type PersonPayMethodView } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 import { shortDate } from "./PayrollPage";
+import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
 
 const button = "rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const input = "rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 export function methodText(m: PayMethod, cash: bigint): string {
-  if (m === PayMethod.Cash) return "Cash";
-  if (m === PayMethod.Split) return `${dollars(cash)} cash, rest by deposit`;
-  return "Direct deposit";
+  const lang = getLang();
+  if (m === PayMethod.Cash) return translate(lang, "cashpay.cash");
+  if (m === PayMethod.Split) return translate(lang, "cashpay.split", { amount: dollars(cash) });
+  return translate(lang, "cashpay.deposit");
 }
 
-const when = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const when = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleString(dateLocale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** Cents typed as "200" or "150.50"; undefined when not a positive amount up to $10,000. */
 export function cashCents(text: string): bigint | undefined {
@@ -30,6 +32,7 @@ export function cashCents(text: string): bigint | undefined {
 }
 
 function MethodRow({ m, onSet, onCancel }: { m: PersonPayMethodView; onSet: (method: PayMethod, cash: bigint) => Promise<unknown>; onCancel: () => Promise<unknown> }) {
+  const { t } = useT();
   const [editing, setEditing] = useState(false);
   const [method, setMethod] = useState<PayMethod>(m.method);
   const [cash, setCash] = useState(m.cash_cents > 0n ? (Number(m.cash_cents) / 100).toFixed(2) : "");
@@ -51,17 +54,17 @@ function MethodRow({ m, onSet, onCancel }: { m: PersonPayMethodView; onSet: (met
         <span>{methodText(m.method, m.cash_cents)}</span>
         {m.pending && (
           <span className="rounded bg-amber-100 px-1 text-xs text-amber-900">
-            Changes to {methodText(m.pending.method, m.pending.cash_cents).toLowerCase()} on {when(m.pending.effective_ns)}
+            {t("cashpay.changesTo", { method: methodText(m.pending.method, m.pending.cash_cents).toLowerCase(), when: when(m.pending.effective_ns) })}
           </span>
         )}
         {!editing && (
-          <button type="button" className={button} onClick={() => setEditing(true)} aria-label={`Change how ${m.person_name} is paid`}>
-            Change
+          <button type="button" className={button} onClick={() => setEditing(true)} aria-label={t("cashpay.changeFor", { name: m.person_name })}>
+            {t("cashpay.change")}
           </button>
         )}
         {m.pending && (
-          <button type="button" className={button} disabled={cancel.isPending} onClick={() => cancel.mutate()} aria-label={`Cancel the change for ${m.person_name}`}>
-            Cancel change
+          <button type="button" className={button} disabled={cancel.isPending} onClick={() => cancel.mutate()} aria-label={t("cashpay.cancelFor", { name: m.person_name })}>
+            {t("cashpay.cancel")}
           </button>
         )}
       </div>
@@ -74,24 +77,24 @@ function MethodRow({ m, onSet, onCancel }: { m: PersonPayMethodView; onSet: (met
           }}
         >
           <label className="flex flex-col">
-            Paid by
+            {t("cashpay.paidBy")}
             <select className={input} value={method} onChange={(e) => setMethod(e.target.value as PayMethod)}>
-              <option value={PayMethod.Deposit}>Direct deposit</option>
-              <option value={PayMethod.Cash}>Cash</option>
-              <option value={PayMethod.Split}>Split</option>
+              <option value={PayMethod.Deposit}>{t("cashpay.deposit")}</option>
+              <option value={PayMethod.Cash}>{t("cashpay.cash")}</option>
+              <option value={PayMethod.Split}>{t("cashpay.splitOption")}</option>
             </select>
           </label>
           {method === PayMethod.Split && (
             <label className="flex flex-col">
-              Cash each payroll ($)
+              {t("cashpay.cashEach")}
               <input className={`${input} w-28`} inputMode="decimal" value={cash} onChange={(e) => setCash(e.target.value)} />
             </label>
           )}
           <button type="submit" className={button} disabled={cents === undefined || save.isPending}>
-            Save
+            {t("cashpay.save")}
           </button>
           <button type="button" className={button} onClick={() => setEditing(false)}>
-            Close
+            {t("cashpay.close")}
           </button>
         </form>
       )}
@@ -114,11 +117,12 @@ export function PayMethodsScreen({
   onSet: (person: bigint, m: PayMethod, cash: bigint) => Promise<unknown>;
   onCancel: (person: bigint) => Promise<unknown>;
 }) {
+  const { t } = useT();
   return (
-    <section aria-label="How people are paid" className="space-y-2">
-      <h3 className="font-semibold">How people are paid</h3>
+    <section aria-label={t("cashpay.title")} className="space-y-2">
+      <h3 className="font-semibold">{t("cashpay.title")}</h3>
       {methods.length === 0 ? (
-        <p className="text-sm text-slate-500">No one works at this company yet.</p>
+        <p className="text-sm text-slate-500">{t("cashpay.noOne")}</p>
       ) : (
         <ul className="space-y-2">
           {methods.map((m) => (
@@ -126,10 +130,7 @@ export function PayMethodsScreen({
           ))}
         </ul>
       )}
-      <p className="text-xs text-slate-500">
-        Every dollar still runs through payroll, so taxes are withheld. A change applies after 24 hours and the person is told. The cash part is handed over from the location&apos;s safe and signed
-        for.
-      </p>
+      <p className="text-xs text-slate-500">{t("cashpay.help")}</p>
     </section>
   );
 }
@@ -162,10 +163,10 @@ export function PayMethods({ company }: { company: bigint }) {
   );
 }
 
-const STATUS_TEXT: Record<CashReceiptStatus, string> = {
-  [CashReceiptStatus.Pending]: "Waiting for a signature",
-  [CashReceiptStatus.Signed]: "Signed",
-  [CashReceiptStatus.Void]: "Void",
+const STATUS_TEXT: Record<CashReceiptStatus, MessageKey> = {
+  [CashReceiptStatus.Pending]: "cashpay.status.pending",
+  [CashReceiptStatus.Signed]: "cashpay.status.signed",
+  [CashReceiptStatus.Void]: "cashpay.status.void",
 };
 
 /** Receipts with an action per row: the person signs, or the owner records paper. */
@@ -180,6 +181,7 @@ export function CashReceiptList({
   onSign?: (id: bigint) => Promise<unknown>;
   onPaper?: (id: bigint) => Promise<unknown>;
 }) {
+  const { t } = useT();
   const [error, setError] = useState<string>();
   const act = useMutation({
     mutationFn: ({ id, paper }: { id: bigint; paper: boolean }) => (paper ? onPaper!(id) : onSign!(id)),
@@ -194,21 +196,21 @@ export function CashReceiptList({
             {showName && <span>{r.person_name}</span>}
             <span className="text-slate-500">
               {r.company_name}
-              {r.location_name ? `, ${r.location_name}` : ""} · paid {r.pay_date ? shortDate(r.pay_date) : "-"}
+              {r.location_name ? `, ${r.location_name}` : ""} · {t("cashpay.paid", { date: r.pay_date ? shortDate(r.pay_date) : "-" })}
             </span>
             <span className={r.status === CashReceiptStatus.Pending ? "text-amber-800" : "text-slate-500"}>
-              {STATUS_TEXT[r.status]}
-              {r.status === CashReceiptStatus.Signed && r.on_paper ? " on paper" : ""}
+              {t(STATUS_TEXT[r.status])}
+              {r.status === CashReceiptStatus.Signed && r.on_paper ? t("cashpay.onPaper") : ""}
               {r.status === CashReceiptStatus.Void && r.void_reason ? ` (${r.void_reason})` : ""}
             </span>
             {r.status === CashReceiptStatus.Pending && onSign && (
               <button type="button" className={button} disabled={act.isPending} onClick={() => act.mutate({ id: r.id, paper: false })}>
-                I received this cash
+                {t("cashpay.received")}
               </button>
             )}
             {r.status === CashReceiptStatus.Pending && onPaper && (
-              <button type="button" className={button} disabled={act.isPending} onClick={() => act.mutate({ id: r.id, paper: true })} aria-label={`${r.person_name} signed on paper`}>
-                Signed on paper
+              <button type="button" className={button} disabled={act.isPending} onClick={() => act.mutate({ id: r.id, paper: true })} aria-label={t("cashpay.paperFor", { name: r.person_name })}>
+                {t("cashpay.paper")}
               </button>
             )}
           </li>
@@ -225,6 +227,7 @@ export function CashReceiptList({
 
 /** "Cash pay" in My pay: only when the person has receipts. */
 export function MyCashReceipts() {
+  const { t } = useT();
   const { api, principal } = useAuth();
   const qc = useQueryClient();
   const key = ["my_cash_receipts", principal];
@@ -232,7 +235,7 @@ export function MyCashReceipts() {
   if (!q.data || q.data.length === 0) return null;
   return (
     <div className="space-y-1">
-      <h3 className="font-semibold">Cash pay</h3>
+      <h3 className="font-semibold">{t("cashpay.mine")}</h3>
       <CashReceiptList
         receipts={q.data}
         onSign={async (id) => {
@@ -240,13 +243,14 @@ export function MyCashReceipts() {
           await qc.invalidateQueries({ queryKey: key });
         }}
       />
-      <p className="text-xs text-slate-500">Sign only once you have the cash in hand.</p>
+      <p className="text-xs text-slate-500">{t("cashpay.signHelp")}</p>
     </div>
   );
 }
 
 /** A posted period's cash receipts, for the owner and HR. */
 export function PeriodCashReceipts({ company, start, canApprove }: { company: bigint; start: string; canApprove: boolean }) {
+  const { t, tn } = useT();
   const { api, principal } = useAuth();
   const qc = useQueryClient();
   const key = ["cash_receipts", principal, company.toString(), start];
@@ -254,9 +258,9 @@ export function PeriodCashReceipts({ company, start, canApprove }: { company: bi
   if (!q.data || q.data.length === 0) return null;
   const waiting = q.data.filter((r) => r.status === CashReceiptStatus.Pending).length;
   return (
-    <section aria-label="Cash pay receipts" className="space-y-1">
-      <h3 className="font-semibold">Cash pay receipts</h3>
-      <p className="text-sm">{waiting === 0 ? "Everyone has signed." : `${waiting} waiting for a signature.`}</p>
+    <section aria-label={t("cashpay.receipts")} className="space-y-1">
+      <h3 className="font-semibold">{t("cashpay.receipts")}</h3>
+      <p className="text-sm">{waiting === 0 ? t("cashpay.allSigned") : tn("cashpay.waiting", waiting)}</p>
       <CashReceiptList
         receipts={q.data}
         showName

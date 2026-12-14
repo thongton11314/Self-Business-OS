@@ -742,6 +742,17 @@ fn read_tools() -> Value {
             "description": "The person's Home screen: cash and its 4-week outlook, this month against last, what waits for their approval, alerts, the health of each place, what's coming up. Only the parts their access reaches.",
             "strict": true,
             "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+        },
+        {
+            "name": "job_sites",
+            "description": "Client job sites the person can see: client, site name, next visit date and note, whether it is this week, and the nearest office or location with the distance in metres. Street addresses are left out; the Locations map shows them.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {"this_week_only": {"type": "boolean", "description": "Only sites with a visit in the next 7 days."}},
+                "required": ["this_week_only"],
+                "additionalProperties": false
+            }
         }
     ])
 }
@@ -799,6 +810,7 @@ pub fn run_tool(
         "list_places" => list_places(conn, ctx),
         "financial_statement" => statement(conn, ctx, input),
         "home_summary" => home_summary(conn, ctx, red),
+        "job_sites" => job_sites(conn, ctx, input),
         "draft_journal" => draft_journal(conn, ctx, input),
         "draft_invoice" => draft_invoice(conn, ctx, input),
         _ => return error("there is no tool with that name"),
@@ -829,6 +841,37 @@ fn list_places(conn: &Connection, ctx: &Ctx) -> CoreResult<ToolOutput> {
         content: Value::Array(rows).to_string(),
         is_error: false,
         link: None,
+        draft: None,
+    })
+}
+
+/// Client job sites (#330) through the map's own read, nearest place included.
+fn job_sites(conn: &Connection, ctx: &Ctx, input: &Value) -> CoreResult<ToolOutput> {
+    let week = input["this_week_only"].as_bool().unwrap_or(false);
+    let rows: Vec<Value> = crate::locations_map::view(conn, ctx)?
+        .sites
+        .into_iter()
+        .filter(|s| !week || s.this_week)
+        .map(|s| {
+            json!({
+                "client": s.client_name,
+                "site": s.name,
+                "next_visit_on": s.next_visit_on,
+                "next_visit_note": s.next_visit_note,
+                "this_week": s.this_week,
+                "on_map": s.lat_e6.is_some(),
+                "nearest_place": s.nearest.as_ref().map(|n| n.0.clone()),
+                "nearest_m": s.nearest.as_ref().map(|n| n.1),
+            })
+        })
+        .collect();
+    Ok(ToolOutput {
+        content: Value::Array(rows).to_string(),
+        is_error: false,
+        link: Some(Link {
+            label: "Locations map".into(),
+            path: "/locations".into(),
+        }),
         draft: None,
     })
 }

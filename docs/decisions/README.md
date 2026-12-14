@@ -42,6 +42,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0036](0036-release-2-books-and-money.md) | Release 2 books and money: mockups 26 to 30 and their rules (intercompany, transfers, eliminations, repeating bills, retainers, checks, suggested rules) | 2026-12-14 | Accepted |
 | [0037](0037-ai-ready-and-easy-navigation.md) | Every feature is AI-ready (one guarded core function behind screen, endpoint and Ask) and easy to reach in the app (menu or link, real route, tasks link to where they are acted on) (#334) | 2026-12-14 | Accepted |
 | [0038](0038-release-2-access-and-sharing.md) | Release 2 access and sharing mockups (boards 37 to 39) approved; ownership handover: old owner chooses Admin or leave, authenticator code on both sides, app role only (#328) | 2026-12-14 | Accepted |
+| [0039](0039-release-2-job-sites-top-up-ask-what-if.md) | Release 2 job sites, automatic cycle top-up and Ask what-if: mockups 40 to 42 | 2026-12-14 | Accepted |
 
 ## Adding or changing a decision
 

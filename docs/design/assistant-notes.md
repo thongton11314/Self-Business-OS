@@ -57,6 +57,10 @@ The assistant prepares; a person saves. Nothing a draft tool returns is stored.
 - **Structured output.** The receipt call uses `output_config.format` with a JSON schema, so the reply is always valid JSON; an unreadable picture comes back as `unreadable: true` and the form says to fill it in by hand.
 - **Cost.** A receipt is one call and one Ask question against the daily and monthly limits: about 1,500 input tokens for a photo, roughly $0.01 at Claude Opus 5.5 list price. The outcall carries up to 1.4 MB of base64, the largest request this canister sends.
 
+## Job sites tool (#330)
+
+`job_sites` reads the Locations map's own data (`locations_map::view`), so it sees exactly what the caller's map shows: client, site, next visit, this week, on the map or not, nearest place and distance. Street addresses stay out of the request. "Open this" goes to `/locations`.
+
 ## Not in this change
 
 Voice input, photos in the Ask box (receipts are read on the claim form), and drafts of bills, claims or schedule changes from a question. The MCP connector (Release 2).
