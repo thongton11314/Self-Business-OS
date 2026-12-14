@@ -36,6 +36,7 @@ pub mod hiring;
 pub mod home;
 pub mod insights;
 pub mod integrations;
+pub mod intercompany;
 pub mod invitations;
 pub mod invite;
 pub mod invoices;

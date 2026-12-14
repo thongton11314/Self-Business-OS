@@ -17,7 +17,8 @@ use rusqlite::{Connection, OptionalExtension};
 pub const MAX_REASON: usize = 500;
 
 /// Journal sources a soft-closed month still takes: the accountant's own entries.
-const SOFT_CLOSE_SOURCES: &[&str] = &["manual", "opening"];
+/// Intercompany entries (#297) are the accountant's manual entries in two companies.
+const SOFT_CLOSE_SOURCES: &[&str] = &["manual", "opening", "intercompany"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {

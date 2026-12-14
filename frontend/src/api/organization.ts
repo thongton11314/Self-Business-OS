@@ -198,6 +198,7 @@ export type Api = Pick<
   | "archive_account"
   | "restore_account"
   | "create_journal"
+  | "create_intercompany"
   | "submit_journal"
   | "journal_for_review"
   | "approve_journal"

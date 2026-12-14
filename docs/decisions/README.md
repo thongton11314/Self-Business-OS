@@ -38,6 +38,8 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0032](0032-customer-installs-deploy-like-production.md) | Customer installs are set up and deployed like production: owner-run script, explicit cycles, no CI key (#126) | 2026-12-13 | Accepted |
 | [0033](0033-vietnamese-interface-deferred.md) | Vietnamese interface deferred to the final product; the $10-capped translation key applies when it resumes (#269) | 2026-12-14 | Accepted |
 | [0034](0034-pay-figures-readable.md) | Per-person pay figures stay readable in the canister and are in the data map; pay rates stay sealed (#291) | 2026-12-14 | Accepted |
+| [0035](0035-release-2-plans-oversight-mockups.md) | Release 2 Plans and oversight mockups (boards 31 to 36) approved; build issues #311 to #317 (#310) | 2026-12-14 | Accepted |
+| [0036](0036-release-2-books-and-money.md) | Release 2 books and money: mockups 26 to 30 and their rules (intercompany, transfers, eliminations, repeating bills, retainers, checks, suggested rules) | 2026-12-14 | Accepted |
 
 ## Adding or changing a decision
 
