@@ -21,7 +21,7 @@ export interface Vault {
   open: (vetKey: never, ct: Uint8Array) => SensitiveFields | Promise<SensitiveFields>;
 }
 // The vetKeys library loads only when private details are opened or saved.
-const realVault: Vault = {
+export const realVault: Vault = {
   seal: async (api, id, f) => (await import("./vault")).seal(api, id, f),
   key: async (api, target) => (await import("./vault")).key(api, target),
   open: async (vetKey, ct) => (await import("./vault")).open(vetKey, ct),

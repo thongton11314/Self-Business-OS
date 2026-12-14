@@ -333,6 +333,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("payroll_export_people", Access::Guarded),
     ("set_payroll_provider_id", Access::Guarded),
     ("add_time_off", Access::Guarded),
+    ("payroll_pay_details", Access::Guarded),
     ("remove_time_off", Access::Guarded),
     ("export_pay_period", Access::Guarded),
     ("mark_pay_period_submitted", Access::Guarded),

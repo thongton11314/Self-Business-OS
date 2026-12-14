@@ -374,6 +374,89 @@ pub struct AddTimeOffRequest {
     pub note: String,
 }
 
+// --- Pay details (#276, #277) ----------------------------------------------
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SealedCopyView {
+    pub hr_version: u32,
+    pub hr_ciphertext: Vec<u8>,
+    pub saved_at_ns: u64,
+    pub saved_on: String,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PersonPayDetailsView {
+    pub person_id: u64,
+    pub person_name: String,
+    pub pay_type: String,
+    pub copies: Vec<SealedCopyView>,
+    pub changed_in_period: bool,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobChangeKind {
+    Started,
+    Ended,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JobChangeView {
+    pub person_id: u64,
+    pub person_name: String,
+    pub kind: JobChangeKind,
+    pub date: String,
+    pub place_name: String,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PayDetailsView {
+    pub can_open: bool,
+    pub people: Vec<PersonPayDetailsView>,
+    pub job_changes: Vec<JobChangeView>,
+}
+
+impl From<p::PayDetails> for PayDetailsView {
+    fn from(d: p::PayDetails) -> Self {
+        PayDetailsView {
+            can_open: d.can_open,
+            people: d
+                .people
+                .into_iter()
+                .map(|x| PersonPayDetailsView {
+                    person_id: x.person_id as u64,
+                    person_name: x.person_name,
+                    pay_type: x.pay_type,
+                    copies: x
+                        .copies
+                        .into_iter()
+                        .map(|c| SealedCopyView {
+                            hr_version: c.hr_version,
+                            hr_ciphertext: c.hr_ciphertext,
+                            saved_at_ns: c.saved_at_ns,
+                            saved_on: c.saved_on,
+                        })
+                        .collect(),
+                    changed_in_period: x.changed_in_period,
+                })
+                .collect(),
+            job_changes: d
+                .job_changes
+                .into_iter()
+                .map(|j| JobChangeView {
+                    person_id: j.person_id as u64,
+                    person_name: j.person_name,
+                    kind: match j.kind {
+                        p::JobChangeKind::Started => JobChangeKind::Started,
+                        p::JobChangeKind::Ended => JobChangeKind::Ended,
+                    },
+                    date: j.date,
+                    place_name: j.place_name,
+                })
+                .collect(),
+        }
+    }
+}
+
 // --- Register import (#261) -------------------------------------------------
 
 use bos_core::payroll_register as reg;

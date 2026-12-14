@@ -3361,6 +3361,18 @@ fn set_payroll_provider_id(req: SetPayrollProviderIdRequest) -> ApiResult<()> {
     })
 }
 
+/// Pay changes and sealed pay for the people in a period (#276, #277): the
+/// owner and HR. Ciphertext only, opened in the browser; an update so each
+/// view is recorded.
+#[ic_cdk::update]
+fn payroll_pay_details(company_id: u64, start: String) -> ApiResult<PayDetailsView> {
+    let cid = id(company_id)?;
+    let out = guard::update("payroll_pay_details", Some(cid), |c, ctx| {
+        bos_core::payroll::pay_details(c, ctx, cid, &start)
+    })?;
+    Ok(out.into())
+}
+
 /// Adds paid time off to an open pay period (#275). The owner or HR.
 #[ic_cdk::update]
 fn add_time_off(req: AddTimeOffRequest) -> ApiResult<u64> {
