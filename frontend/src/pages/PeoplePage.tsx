@@ -11,15 +11,17 @@ import { useAuth } from "../auth/auth";
 import { NodeKindKey, PayTypeKey, type JobInputView, type JobTitleView, type JobView, type NodeView, type PersonInputView, type PersonView } from "../bindings/organization/organization";
 import { useNodes } from "../shell/data";
 import { HrKeys, Sensitive } from "../people/Sensitive";
+import { getLang, translate, useT } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
 
-export const PAY_LABEL: Record<PayTypeKey, string> = {
-  [PayTypeKey.Hourly]: "Hourly",
-  [PayTypeKey.Salary]: "Salary",
-};
+/** Pay type names in the current language (read when shown). */
+export const PAY_LABEL = Object.defineProperties({} as Record<PayTypeKey, string>, {
+  [PayTypeKey.Hourly]: { enumerable: true, get: () => translate(getLang(), "people.pay.hourly") },
+  [PayTypeKey.Salary]: { enumerable: true, get: () => translate(getLang(), "people.pay.salary") },
+});
 
 /** "" → undefined, so optional fields are left out. */
 export const opt = (s: string): string | undefined => (s.trim() === "" ? undefined : s.trim());
@@ -33,7 +35,7 @@ export function placeName(j: Pick<JobView, "company_id" | "location_id">, nodes:
 /** The title shown for a job, marking archived titles. */
 export function titleText(j: JobView): string {
   if (!j.job_title) return "";
-  return j.title_archived ? `${j.job_title} (archived title)` : j.job_title;
+  return j.title_archived ? translate(getLang(), "people.archivedTitle", { title: j.job_title }) : j.job_title;
 }
 
 /** People to show: current staff, or everyone when `former` is on, at `place` if set. */
@@ -59,6 +61,7 @@ export function PeoplePage() {
   const qc = useQueryClient();
   const people = useQuery({ queryKey: ["people", principal], enabled: !!api, queryFn: async () => ok(await api!.list_people(null)) });
   const nodes = useNodes(true);
+  const { t } = useT();
   const catalogs = useQuery({ queryKey: ["catalogs", principal], enabled: !!api, queryFn: async () => ok(await api!.list_catalogs()) });
   const m = useMutation({
     mutationFn: (f: () => Promise<unknown>) => f(),
@@ -69,16 +72,16 @@ export function PeoplePage() {
     saveJob: (j) => m.mutateAsync(async () => ok(await api!.save_job(j))),
     open: async (id) => ok(await api!.get_person(id)),
   };
-  if (people.isLoading || nodes.isLoading) return <p>Loading the team…</p>;
+  if (people.isLoading || nodes.isLoading) return <p>{t("people.loading")}</p>;
   if (people.error) return <p role="alert">{people.error.message}</p>;
   return (
     <>
       <PeopleScreen
         people={people.data ?? []}
         nodes={nodes.data ?? []}
-        titles={(catalogs.data?.job_titles ?? []).filter((t) => !t.archived)}
+        titles={(catalogs.data?.job_titles ?? []).filter((x) => !x.archived)}
         actions={actions}
-        hiring={<HiringPanel nodes={nodes.data ?? []} titles={(catalogs.data?.job_titles ?? []).filter((t) => !t.archived)} />}
+        hiring={<HiringPanel nodes={nodes.data ?? []} titles={(catalogs.data?.job_titles ?? []).filter((x) => !x.archived)} />}
         personExtra={(p) => <PersonHr person={p} />}
         privateDetails={(p) => (
           <>
@@ -117,6 +120,7 @@ export function PeopleScreen({
   privateDetails?: (p: PersonView) => ReactNode;
 }) {
   const [former, setFormer] = useState(false);
+  const { t } = useT();
   const [place, setPlace] = useState("");
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<PersonView | null>(null);
@@ -143,10 +147,10 @@ export function PeopleScreen({
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Team</h1>
+        <h1 className="text-2xl font-semibold">{t("people.title")}</h1>
         {canAdd && !adding && (
           <button type="button" className={primary} onClick={() => setAdding(true)}>
-            Add person
+            {t("people.add")}
           </button>
         )}
       </div>
@@ -166,9 +170,9 @@ export function PeopleScreen({
       )}
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2">
-          Place
+          {t("people.place")}
           <select className={input} value={place} onChange={(e) => setPlace(e.target.value)}>
-            <option value="">Everywhere I can see</option>
+            <option value="">{t("people.everywhere")}</option>
             {places.map((n) => (
               <option key={n.id.toString()} value={n.id.toString()}>
                 {n.name}
@@ -178,22 +182,22 @@ export function PeopleScreen({
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={former} onChange={(e) => setFormer(e.target.checked)} />
-          Show former staff
+          {t("people.former")}
         </label>
       </div>
       {shown.length === 0 ? (
-        <p className="text-slate-600 dark:text-slate-400">Nobody here yet.</p>
+        <p className="text-slate-600 dark:text-slate-400">{t("people.nobody")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-slate-500">
               <tr>
-                <th className="py-2">Name</th>
-                <th>Title</th>
-                <th>Where</th>
-                <th>Manager</th>
-                <th>Started</th>
-                <th>Pay type</th>
+                <th className="py-2">{t("people.col.name")}</th>
+                <th>{t("people.col.title")}</th>
+                <th>{t("people.col.where")}</th>
+                <th>{t("people.col.manager")}</th>
+                <th>{t("people.col.started")}</th>
+                <th>{t("people.col.payType")}</th>
               </tr>
             </thead>
             <tbody>
@@ -211,7 +215,7 @@ export function PeopleScreen({
                     <td>{placeName(j, nodes)}</td>
                     <td>{j.manager_name ?? ""}</td>
                     <td>{j.start_date}</td>
-                    <td>{j.current ? PAY_LABEL[j.pay_type] : `Left ${j.end_date}`}</td>
+                    <td>{j.current ? PAY_LABEL[j.pay_type] : t("people.left", { date: j.end_date ?? "" })}</td>
                   </tr>
                 )),
               )}
@@ -249,9 +253,10 @@ function JobFields({
 }) {
   const locations = nodes.filter((n) => n.legal_entity_id === job.company_id && n.kind !== NodeKindKey.LegalEntity && !n.archived);
   const num = (v: string) => (v === "" ? undefined : BigInt(v));
+  const { t } = useT();
   return (
     <>
-      <Field label="Company">
+      <Field label={t("people.company")}>
         <select className={input} value={job.company_id.toString()} onChange={(e) => set({ ...job, company_id: BigInt(e.target.value), location_id: undefined })}>
           {companies.map((c) => (
             <option key={c.id.toString()} value={c.id.toString()}>
@@ -260,9 +265,9 @@ function JobFields({
           ))}
         </select>
       </Field>
-      <Field label="Location">
+      <Field label={t("people.location")}>
         <select className={input} value={job.location_id?.toString() ?? ""} onChange={(e) => set({ ...job, location_id: num(e.target.value) })}>
-          <option value="">The whole company</option>
+          <option value="">{t("people.wholeCompany")}</option>
           {locations.map((l) => (
             <option key={l.id.toString()} value={l.id.toString()}>
               {l.name}
@@ -270,26 +275,26 @@ function JobFields({
           ))}
         </select>
       </Field>
-      <Field label="Job title">
+      <Field label={t("people.jobTitle")}>
         <select
           className={input}
           value={job.job_title_id?.toString() ?? ""}
           onChange={(e) => {
-            const t = titles.find((x) => x.id?.toString() === e.target.value);
-            set({ ...job, job_title_id: num(e.target.value), pay_type: t?.pay_type ?? job.pay_type });
+            const picked = titles.find((x) => x.id?.toString() === e.target.value);
+            set({ ...job, job_title_id: num(e.target.value), pay_type: picked?.pay_type ?? job.pay_type });
           }}
         >
-          <option value="">No title</option>
-          {titles.map((t) => (
-            <option key={t.id!.toString()} value={t.id!.toString()}>
-              {t.name}
+          <option value="">{t("people.noTitle")}</option>
+          {titles.map((x) => (
+            <option key={x.id!.toString()} value={x.id!.toString()}>
+              {x.name}
             </option>
           ))}
         </select>
       </Field>
-      <Field label="Manager">
+      <Field label={t("people.manager")}>
         <select className={input} value={job.manager_id?.toString() ?? ""} onChange={(e) => set({ ...job, manager_id: num(e.target.value) })}>
-          <option value="">No manager</option>
+          <option value="">{t("people.noManager")}</option>
           {managers.map((p) => (
             <option key={p.id.toString()} value={p.id.toString()}>
               {p.display_name}
@@ -297,13 +302,13 @@ function JobFields({
           ))}
         </select>
       </Field>
-      <Field label="Start date">
+      <Field label={t("people.startDate")}>
         <input type="date" className={input} required value={job.start_date} onChange={(e) => set({ ...job, start_date: e.target.value })} />
       </Field>
-      <Field label="Pay type">
+      <Field label={t("people.payType")}>
         <select className={input} value={job.pay_type} onChange={(e) => set({ ...job, pay_type: e.target.value as PayTypeKey })}>
-          <option value={PayTypeKey.Hourly}>Hourly</option>
-          <option value={PayTypeKey.Salary}>Salary</option>
+          <option value={PayTypeKey.Hourly}>{t("people.pay.hourly")}</option>
+          <option value={PayTypeKey.Salary}>{t("people.pay.salary")}</option>
         </select>
       </Field>
     </>
@@ -337,6 +342,7 @@ function PersonForm({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const { t } = useT();
   const [job, setJob] = useState<JobInputView>(newJob(companies[0].id));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -353,14 +359,14 @@ function PersonForm({
     }
   };
   return (
-    <form onSubmit={submit} aria-label="Add person" className="grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800">
-      <Field label="Name">
+    <form onSubmit={submit} aria-label={t("people.add")} className="grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800">
+      <Field label={t("people.name")}>
         <input className={input} required value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Work email">
+      <Field label={t("people.workEmail")}>
         <input type="email" className={input} value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-      <Field label="Work phone">
+      <Field label={t("people.workPhone")}>
         <input className={input} value={phone} onChange={(e) => setPhone(e.target.value)} />
       </Field>
       <JobFields job={job} set={setJob} companies={companies} nodes={nodes} titles={titles} managers={people} />
@@ -371,10 +377,10 @@ function PersonForm({
       )}
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" className={primary} disabled={busy}>
-          Add
+          {t("people.addButton")}
         </button>
         <button type="button" className={button} onClick={cancel}>
-          Cancel
+          {t("people.cancel")}
         </button>
       </div>
     </form>
@@ -405,6 +411,7 @@ function PersonDetail({
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
   const [editing, setEditing] = useState<JobInputView | null>(null);
   const [error, setError] = useState("");
+  const { t } = useT();
   const managers = people.filter((p) => p.id !== person.id);
   const run = async (f: () => Promise<unknown>) => {
     setError("");
@@ -430,30 +437,30 @@ function PersonDetail({
   return (
     <section className="max-w-3xl space-y-5">
       <button type="button" className={button} onClick={back}>
-        Back to the team
+        {t("people.back")}
       </button>
       <h1 className="text-2xl font-semibold">{person.display_name}</h1>
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-slate-500">Work email</dt>
+          <dt className="text-slate-500">{t("people.workEmail")}</dt>
           <dd>{person.work_email ?? "—"}</dd>
         </div>
         <div>
-          <dt className="text-slate-500">Work phone</dt>
+          <dt className="text-slate-500">{t("people.workPhone")}</dt>
           <dd>{person.work_phone ?? "—"}</dd>
         </div>
         <div>
-          <dt className="text-slate-500">Signs in</dt>
-          <dd>{person.principal ? "Yes" : "Not linked yet"}</dd>
+          <dt className="text-slate-500">{t("people.signsIn")}</dt>
+          <dd>{person.principal ? t("people.yes") : t("people.notLinked")}</dd>
         </div>
         {person.personal && (
           <>
             <div>
-              <dt className="text-slate-500">Legal name</dt>
+              <dt className="text-slate-500">{t("people.legalName")}</dt>
               <dd>{person.personal.legal_name ?? "—"}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Emergency contact</dt>
+              <dt className="text-slate-500">{t("people.emergency")}</dt>
               <dd>{[person.personal.emergency_name, person.personal.emergency_phone].filter(Boolean).join(", ") || "—"}</dd>
             </div>
           </>
@@ -461,18 +468,18 @@ function PersonDetail({
       </dl>
       {person.can_manage && <LinkForm person={person} onSave={(p) => run(() => actions.savePerson(p))} />}
       {privateDetails?.(person)}
-      <h2 className="text-lg font-semibold">Jobs</h2>
+      <h2 className="text-lg font-semibold">{t("people.jobs")}</h2>
       <ul className="space-y-2 text-sm">
         {person.jobs.map((j) => (
           <li key={j.id.toString()} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
             <span>
-              <strong>{titleText(j) || "No title"}</strong> · {placeName(j, nodes)} · {PAY_LABEL[j.pay_type]} · since {j.start_date}
-              {j.manager_name && ` · reports to ${j.manager_name}`}
-              {j.end_date && ` · last day ${j.end_date}`}
+              <strong>{titleText(j) || t("people.noTitle")}</strong> · {placeName(j, nodes)} · {PAY_LABEL[j.pay_type]} · {t("people.since", { date: j.start_date })}
+              {j.manager_name && t("people.reportsTo", { name: j.manager_name })}
+              {j.end_date && t("people.lastDayLine", { date: j.end_date })}
             </span>
             {person.can_manage && (
               <button type="button" className={button} onClick={() => setEditing(edit(j))}>
-                Change
+                {t("people.change")}
               </button>
             )}
           </li>
@@ -480,12 +487,12 @@ function PersonDetail({
       </ul>
       {person.can_manage && !editing && companies.length > 0 && (
         <button type="button" className={button} onClick={() => setEditing(newJob(companies[0].id, person.id))}>
-          Add a job
+          {t("people.addJob")}
         </button>
       )}
       {editing && (
         <form
-          aria-label={editing.id === undefined ? "Add a job" : "Change job"}
+          aria-label={editing.id === undefined ? t("people.addJob") : t("people.changeJob")}
           className="grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800"
           onSubmit={(e) => {
             e.preventDefault();
@@ -494,16 +501,16 @@ function PersonDetail({
         >
           <JobFields job={editing} set={setEditing} companies={companies} nodes={nodes} titles={titles} managers={managers} />
           {editing.id !== undefined && (
-            <Field label="Last day (ends the job)">
+            <Field label={t("people.lastDay")}>
               <input type="date" className={input} value={editing.end_date ?? ""} onChange={(e) => setEditing({ ...editing, end_date: opt(e.target.value) })} />
             </Field>
           )}
           <div className="flex gap-2 sm:col-span-2">
             <button type="submit" className={primary}>
-              Save job
+              {t("people.saveJob")}
             </button>
             <button type="button" className={button} onClick={() => setEditing(null)}>
-              Cancel
+              {t("people.cancel")}
             </button>
           </div>
         </form>
@@ -530,9 +537,10 @@ function PersonSensitive({ person, nodes }: { person: PersonView; nodes: readonl
 /** HR links the person's sign-in so they can see their own profile. */
 function LinkForm({ person, onSave }: { person: PersonView; onSave: (p: PersonInputView) => Promise<void> }) {
   const [principal, setPrincipal] = useState(person.principal ?? "");
+  const { t } = useT();
   return (
     <form
-      aria-label="Sign-in link"
+      aria-label={t("people.signInLink")}
       className="flex flex-wrap items-end gap-2"
       onSubmit={(e) => {
         e.preventDefault();
@@ -545,11 +553,11 @@ function LinkForm({ person, onSave }: { person: PersonView; onSave: (p: PersonIn
         });
       }}
     >
-      <Field label="Sign-in ID (from their Me screen)">
+      <Field label={t("people.signInId")}>
         <input className={`${input} w-80 font-mono text-xs`} value={principal} onChange={(e) => setPrincipal(e.target.value)} />
       </Field>
       <button type="submit" className={button}>
-        Save sign-in
+        {t("people.saveSignIn")}
       </button>
     </form>
   );

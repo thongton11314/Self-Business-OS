@@ -3098,5 +3098,201 @@
   "audit.more": {
     "text": "Tải thêm",
     "source": "2b7b053e"
+  },
+  "people.pay.hourly": {
+    "text": "Theo giờ",
+    "source": "2900ce00"
+  },
+  "people.pay.salary": {
+    "text": "Lương cố định",
+    "source": "8b05cb63"
+  },
+  "people.archivedTitle": {
+    "text": "{title} (chức danh đã lưu trữ)",
+    "source": "16591a82"
+  },
+  "people.loading": {
+    "text": "Đang tải danh sách nhân viên…",
+    "source": "86fcde59"
+  },
+  "people.title": {
+    "text": "Nhân viên",
+    "source": "2329c92c"
+  },
+  "people.add": {
+    "text": "Thêm người",
+    "source": "226d51c9"
+  },
+  "people.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "people.everywhere": {
+    "text": "Mọi nơi tôi xem được",
+    "source": "051f7715"
+  },
+  "people.former": {
+    "text": "Hiện cả nhân viên cũ",
+    "source": "8187111b"
+  },
+  "people.nobody": {
+    "text": "Chưa có ai ở đây.",
+    "source": "a5b91988"
+  },
+  "people.col.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "people.col.title": {
+    "text": "Chức danh",
+    "source": "24d471a9"
+  },
+  "people.col.where": {
+    "text": "Nơi làm",
+    "source": "91dad0f8"
+  },
+  "people.col.manager": {
+    "text": "Quản lý",
+    "source": "edf9006c"
+  },
+  "people.col.started": {
+    "text": "Ngày bắt đầu",
+    "source": "97b5823e"
+  },
+  "people.col.payType": {
+    "text": "Hình thức trả lương",
+    "source": "efbea0b3"
+  },
+  "people.left": {
+    "text": "Nghỉ ngày {date}",
+    "source": "3b8b5190"
+  },
+  "people.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "people.location": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "people.wholeCompany": {
+    "text": "Toàn công ty",
+    "source": "a0546c5c"
+  },
+  "people.jobTitle": {
+    "text": "Chức danh",
+    "source": "fb1d97e2"
+  },
+  "people.noTitle": {
+    "text": "Không có chức danh",
+    "source": "5f86c1c8"
+  },
+  "people.manager": {
+    "text": "Quản lý",
+    "source": "edf9006c"
+  },
+  "people.noManager": {
+    "text": "Không có quản lý",
+    "source": "27643edd"
+  },
+  "people.startDate": {
+    "text": "Ngày bắt đầu",
+    "source": "9a3729e1"
+  },
+  "people.payType": {
+    "text": "Hình thức trả lương",
+    "source": "efbea0b3"
+  },
+  "people.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "people.workEmail": {
+    "text": "Email công việc",
+    "source": "b20abce8"
+  },
+  "people.workPhone": {
+    "text": "Điện thoại công việc",
+    "source": "7005e79c"
+  },
+  "people.addButton": {
+    "text": "Thêm",
+    "source": "9dc3aa14"
+  },
+  "people.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "people.back": {
+    "text": "Quay lại danh sách nhân viên",
+    "source": "22a799d9"
+  },
+  "people.signsIn": {
+    "text": "Đăng nhập",
+    "source": "31ca0214"
+  },
+  "people.yes": {
+    "text": "Có",
+    "source": "b3a43630"
+  },
+  "people.notLinked": {
+    "text": "Chưa liên kết",
+    "source": "39639ac5"
+  },
+  "people.legalName": {
+    "text": "Tên pháp lý",
+    "source": "2c0b8b9d"
+  },
+  "people.emergency": {
+    "text": "Liên hệ khẩn cấp",
+    "source": "ee5f7e66"
+  },
+  "people.jobs": {
+    "text": "Công việc",
+    "source": "4ae6a79d"
+  },
+  "people.since": {
+    "text": "từ {date}",
+    "source": "cb9503d7"
+  },
+  "people.reportsTo": {
+    "text": " · báo cáo cho {name}",
+    "source": "170f03ad"
+  },
+  "people.lastDayLine": {
+    "text": " · ngày làm cuối {date}",
+    "source": "8d2e029a"
+  },
+  "people.change": {
+    "text": "Thay đổi",
+    "source": "a1de2fdd"
+  },
+  "people.addJob": {
+    "text": "Thêm công việc",
+    "source": "8264b97c"
+  },
+  "people.changeJob": {
+    "text": "Thay đổi công việc",
+    "source": "e1519ffe"
+  },
+  "people.lastDay": {
+    "text": "Ngày làm cuối (kết thúc công việc)",
+    "source": "25b76568"
+  },
+  "people.saveJob": {
+    "text": "Lưu công việc",
+    "source": "0c709cfb"
+  },
+  "people.signInLink": {
+    "text": "Liên kết đăng nhập",
+    "source": "a0983018"
+  },
+  "people.signInId": {
+    "text": "Mã đăng nhập (từ màn hình Tôi của họ)",
+    "source": "46bd1766"
+  },
+  "people.saveSignIn": {
+    "text": "Lưu đăng nhập",
+    "source": "08390483"
   }
 }
