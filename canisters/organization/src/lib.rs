@@ -490,6 +490,65 @@ fn finish_access_review(remove: Vec<u64>) -> ApiResult<roles_api::AccessReviewRe
     })
 }
 
+/// The caller's authenticator codes: set up, required, confirmed (#288).
+#[ic_cdk::query]
+fn my_code_status() -> ApiResult<roles_api::CodeStatusView> {
+    guard::query("my_code_status", |c, ctx| {
+        bos_core::mfa::status(c, ctx).map(Into::into)
+    })
+}
+
+/// Sets up the caller's authenticator app: the 20-byte secret the browser made
+/// and the first code the app shows. The secret is never returned.
+#[ic_cdk::update]
+fn finish_code_setup(secret: Vec<u8>, code: String) -> ApiResult<()> {
+    guard::update("finish_code_setup", None, |c, ctx| {
+        bos_core::mfa::enroll(c, ctx, &secret, &code)
+    })
+}
+
+/// Confirms a code; a right one covers high-risk changes for 15 minutes.
+/// Returns false for a wrong code.
+#[ic_cdk::update]
+fn confirm_code(code: String) -> ApiResult<bool> {
+    guard::update("confirm_code", None, |c, ctx| {
+        bos_core::mfa::confirm(c, ctx, &code)
+    })
+}
+
+/// Which roles require authenticator codes (the owner and admins).
+#[ic_cdk::query]
+fn code_requirements() -> ApiResult<roles_api::CodeRequirementsView> {
+    guard::query("code_requirements", |c, ctx| {
+        bos_core::mfa::requirements(c, ctx).map(Into::into)
+    })
+}
+
+/// Requires codes for a role at once, or stops requiring them after 24 hours.
+#[ic_cdk::update]
+fn set_code_requirement(role: RoleKey, required: bool) -> ApiResult<u64> {
+    guard::update("set_code_requirement", None, |c, ctx| {
+        bos_core::mfa::set_requirement(c, ctx, role.into(), required)
+    })
+}
+
+/// The same reset with the controller key, for a sole owner who lost their
+/// phone (hosting runbook).
+#[ic_cdk::update]
+fn reset_codes_by_controller(principal: String) -> ApiResult<()> {
+    guard::controller("reset_codes_by_controller", |c, ctx| {
+        bos_core::mfa::reset_by_controller(c, ctx, &principal)
+    })
+}
+
+/// Clears someone's authenticator after a lost phone (the owner only).
+#[ic_cdk::update]
+fn reset_codes(principal: String) -> ApiResult<()> {
+    guard::update("reset_codes", None, |c, ctx| {
+        bos_core::mfa::reset(c, ctx, &principal)
+    })
+}
+
 /// Grants in force at a place and everything under it.
 #[ic_cdk::query]
 fn list_grants(node_id: u64) -> ApiResult<Vec<GrantView>> {

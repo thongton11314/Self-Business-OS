@@ -12,7 +12,7 @@
 //! The owner sets targets per company or place (a place without one uses its
 //! company's) and a cash floor per company.
 
-use crate::access::{self, cap, Grant};
+use crate::access::{self, cap, Grant, Role};
 use crate::{audit, bills, claims, localtime, timesheet, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -684,6 +684,18 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                     text: "Access review due: check who can do what in Admin, Access review".into(),
                 });
             }
+            // Authenticator codes are off until turned on (#288); remind the
+            // owner while the Owner role doesn't require them.
+            if crate::ops::is_owner(conn, ctx)?
+                && !crate::mfa::required_roles(conn, ctx.now_ns)?.contains(&Role::Owner)
+            {
+                alerts.push(Alert {
+                    kind: AlertKind::Security,
+                    level: Health::Amber,
+                    node_id: None,
+                    text: "Authenticator codes are off: require them for Owner, Admin and HR in Admin, Operations".into(),
+                });
+            }
             if n > 0 {
                 alerts.push(Alert {
                     kind: AlertKind::Security,
@@ -961,7 +973,7 @@ pub fn refresh_metrics(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::access::{Mode, Role};
+    use crate::access::Mode;
     use crate::fixture::{give, sample, Sample, ACCOUNTANT, CONTROLLER, MANAGER, OWNER, STAFF};
     use crate::ledger::{JournalInput, LineInput};
 

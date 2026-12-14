@@ -235,6 +235,16 @@ icp canister call organization freeze_by_controller '(false, null)' -e productio
 
 Both are audited (`ops.freeze`, `ops.unfreeze`).
 
+### Locked out of authenticator codes (#288)
+
+If the owner loses the phone with their authenticator app, another owner resets their codes in Admin, Access review. A sole owner asks a controller, with the owner's principal (shown on Me):
+
+```bash
+icp canister call organization reset_codes_by_controller '("<owner principal>")' -e production --identity owner
+```
+
+The owner then sets up a new app on Me. The reset is audited (`mfa.reset`) and the owner is emailed.
+
 ### Encrypted export (backups)
 
 Exports are encrypted to the owner's [age](https://age-encryption.org) public key. Once, on the owner's computer: `age-keygen -o business-os-export-key.txt` prints the public key (`age1...`); paste it into Admin, Operations, Backups, and keep the key file offline with the backup identity. Admin, Operations, Download encrypted export saves `business-os-YYYY-MM-DD.db.age`; open it with `age -d -i business-os-export-key.txt business-os-YYYY-MM-DD.db.age > business-os.db` (a SQLite file). The canister copies the database once per export and seals it 1 MiB at a time as the browser downloads, so the plaintext never leaves ICP; the run's key is dropped when the download ends or after 24 hours. Exports keep working while the app is frozen. Very large databases (over a few GB) will need a stepwise copy; that is not needed yet.

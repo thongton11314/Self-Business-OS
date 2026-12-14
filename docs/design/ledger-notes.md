@@ -52,7 +52,7 @@ Invoices post at once through `ledger::post_subledger_journal` (needs `ledger.po
 
 | Topic | Rule |
 |---|---|
-| Shape | Two journals, one per company, each balanced on its own, linked by `partner_journal_id` (migration 61). Source `intercompany`, which a soft-closed month takes like manual entries |
+| Shape | Two journals, one per company, each balanced on its own, linked by `partner_journal_id` (migration 62). Source `intercompany`, which a soft-closed month takes like manual entries |
 | Due accounts | The company that paid or lent debits 1400 Due from related companies; the other credits 2450 Due to related companies. The net through 1400 and 2450 in one half must offset the other exactly, and neither may be zero. Both codes sit outside the 1500 fixed-asset and 2500 loan ranges, so cash flow (operating) and ROI are unaffected |
 | Access | Drafting needs `ledger.draft` in both companies; approving needs `ledger.approve` in both. The maker can't approve either half |
 | Approval | Approving either half approves both. Each company's limit must cover its own half; if either is over, both escalate |

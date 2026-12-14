@@ -239,3 +239,62 @@ impl From<bos_core::access_review::Page> for AccessReviewView {
         }
     }
 }
+
+/// The caller's authenticator codes (#288).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CodeStatusView {
+    pub enrolled: bool,
+    pub required: bool,
+    pub confirmed_until_ns: Option<u64>,
+    pub locked_until_ns: Option<u64>,
+}
+
+impl From<bos_core::mfa::Status> for CodeStatusView {
+    fn from(s: bos_core::mfa::Status) -> Self {
+        Self {
+            enrolled: s.enrolled,
+            required: s.required,
+            confirmed_until_ns: s.confirmed_until_ns,
+            locked_until_ns: s.locked_until_ns,
+        }
+    }
+}
+
+/// A turn-off of a role's code requirement waiting its 24 hours.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PendingCodeSettingView {
+    pub role: RoleKey,
+    pub effective_from_ns: u64,
+}
+
+/// Which roles require authenticator codes.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CodeRequirementsView {
+    pub required: Vec<RoleKey>,
+    pub pending_off: Vec<PendingCodeSettingView>,
+}
+
+impl
+    From<(
+        Vec<bos_core::access::Role>,
+        Vec<bos_core::mfa::PendingSetting>,
+    )> for CodeRequirementsView
+{
+    fn from(
+        (required, pending): (
+            Vec<bos_core::access::Role>,
+            Vec<bos_core::mfa::PendingSetting>,
+        ),
+    ) -> Self {
+        Self {
+            required: required.into_iter().map(Into::into).collect(),
+            pending_off: pending
+                .into_iter()
+                .map(|p| PendingCodeSettingView {
+                    role: p.role.into(),
+                    effective_from_ns: p.effective_from_ns,
+                })
+                .collect(),
+        }
+    }
+}

@@ -31,6 +31,6 @@ The design doc lists these as Release 2 books and money items (§7 Invoices, §8
 
 ## Consequences
 
-- `journal.partner_journal_id` ties the halves (migration 61). Subledgers that reverse journals on their own refuse an intercompany half.
+- `journal.partner_journal_id` ties the halves (migration 62). Subledgers that reverse journals on their own refuse an intercompany half.
 - "intercompany" is a journal source a soft-closed month still takes, like the accountant's manual entries.
 - Builds follow the order #297, #296, #298, #302, #299, #301, #303, one PR each.

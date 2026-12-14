@@ -10,7 +10,11 @@ import { dateLocale, useT } from "../i18n";
 
 const day = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleDateString(dateLocale(), { year: "numeric", month: "short", day: "numeric" });
 
-export type ReviewActions = { finish: (remove: bigint[]) => Promise<AccessReviewRecordView> };
+export type ReviewActions = {
+  finish: (remove: bigint[]) => Promise<AccessReviewRecordView>;
+  /** Clears someone's authenticator after a lost phone (#288). */
+  resetCodes?: (principal: string) => Promise<unknown>;
+};
 
 export function AccessReviewScreen({ data, now, actions, onDone }: { data: AccessReviewView; now: bigint; actions: ReviewActions; onDone: () => void }) {
   const { t } = useT();
@@ -23,6 +27,11 @@ export function AccessReviewScreen({ data, now, actions, onDone }: { data: Acces
       setRemove(new Set());
       onDone();
     },
+  });
+  const [resetDone, setResetDone] = useState<string | undefined>();
+  const reset = useMutation({
+    mutationFn: (principal: string) => actions.resetCodes!(principal),
+    onSuccess: (_, principal) => setResetDone(principal),
   });
   const toggle = (id: bigint, on: boolean) =>
     setRemove((s) => {
@@ -70,6 +79,11 @@ export function AccessReviewScreen({ data, now, actions, onDone }: { data: Acces
                   ) : (
                     t("review.yours")
                   )}
+                  {g.removable && actions.resetCodes && (
+                    <button type="button" className="ml-2 text-xs underline" disabled={reset.isPending} onClick={() => reset.mutate(g.principal)}>
+                      {resetDone === g.principal ? t("review.codesReset") : t("review.resetCodes")}
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -82,6 +96,7 @@ export function AccessReviewScreen({ data, now, actions, onDone }: { data: Acces
         </button>
       </p>
       {finish.isError && <p role="alert">{(finish.error as Error).message}</p>}
+      {reset.isError && <p role="alert">{(reset.error as Error).message}</p>}
       {saved && <p role="status">{t("review.saved", { kept: saved.kept, removed: saved.removed })}</p>}
       <h2>{t("review.history")}</h2>
       {data.history.length === 0 ? (
@@ -107,6 +122,9 @@ export function AccessReviewPage() {
   const data = useQuery({ queryKey: key, queryFn: async () => ok(await api!.access_review()), enabled: !!api });
   if (data.isPending) return <p>{t("review.loading")}</p>;
   if (data.isError) return <p role="alert">{(data.error as Error).message}</p>;
-  const actions: ReviewActions = { finish: async (remove) => ok(await api!.finish_access_review(BigUint64Array.from(remove))) };
+  const actions: ReviewActions = {
+    finish: async (remove) => ok(await api!.finish_access_review(BigUint64Array.from(remove))),
+    resetCodes: async (who) => ok(await api!.reset_codes(who)),
+  };
   return <AccessReviewScreen data={data.data} now={now} actions={actions} onDone={() => void qc.invalidateQueries({ queryKey: key })} />;
 }

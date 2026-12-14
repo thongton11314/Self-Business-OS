@@ -4,6 +4,7 @@ import { createActor, type ApiError, type Organization } from "../bindings/organ
 import { organizationCanisterId } from "../config";
 import { watchMaintenance } from "../shell/maintenance";
 import { E2E } from "../auth/e2e";
+import { announceCodeNeed, codeNeed } from "../security/codeEvents";
 
 export type Api = Pick<
   Organization,
@@ -53,6 +54,12 @@ export type Api = Pick<
   | "list_roles"
   | "access_review"
   | "finish_access_review"
+  | "my_code_status"
+  | "finish_code_setup"
+  | "confirm_code"
+  | "code_requirements"
+  | "set_code_requirement"
+  | "reset_codes"
   | "set_role_permission"
   | "cancel_role_change"
   | "reset_role"
@@ -343,5 +350,9 @@ export class ApiFailure extends Error {
 /** The value of a canister result, or throws ApiFailure. */
 export function ok<T>(r: Res<T>): T {
   if (r.__kind__ === "Ok") return r.Ok;
+  if (r.Err.__kind__ === "Denied") {
+    const need = codeNeed(r.Err.Denied);
+    if (need) announceCodeNeed(need);
+  }
   throw new ApiFailure(r.Err);
 }
