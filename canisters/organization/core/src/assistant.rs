@@ -813,6 +813,7 @@ pub fn run_tool(
         "job_sites" => job_sites(conn, ctx, input),
         "draft_journal" => draft_journal(conn, ctx, input),
         "draft_invoice" => draft_invoice(conn, ctx, input),
+        "draft_scenario" => draft_scenario(conn, ctx, input),
         _ => return error("there is no tool with that name"),
     };
     match out {

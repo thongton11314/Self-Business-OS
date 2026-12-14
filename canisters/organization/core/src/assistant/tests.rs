@@ -1,4 +1,5 @@
 use super::*;
+use crate::scenarios::Lever;
 use crate::fixture::{sample, Sample, ADMIN, MANAGER, OWNER, STAFF};
 
 /// 2026-12-13, noon in Chicago.
@@ -298,7 +299,7 @@ fn the_request_carries_no_key_and_no_personal_details() {
     let v: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(v["model"], DEFAULT_MODEL);
     assert_eq!(v["tool_choice"]["type"], "auto");
-    assert_eq!(v["tools"].as_array().unwrap().len(), 6);
+    assert_eq!(v["tools"].as_array().unwrap().len(), 7);
     assert!(v["messages"][0]["content"]
         .as_str()
         .unwrap()
@@ -507,6 +508,7 @@ fn no_tool_approves_posts_pays_or_sends() {
             "financial_statement",
             "home_summary",
             "job_sites",
+            "draft_scenario",
             "draft_journal",
             "draft_invoice"
         ]
@@ -685,4 +687,149 @@ fn a_hold_left_by_a_failed_call_expires() {
         begin(&s.conn, &later).unwrap(),
         Begin::Ready { .. }
     ));
+}
+
+// ------------------------------------------------------------ what-if (#332)
+
+fn spa(term: i64) -> Value {
+    json!({
+        "scope_id": null,
+        "name": "Third spa",
+        "levers": [{
+            "kind": "open_location", "name": "Third spa", "count": null, "change_bp": null,
+            "upfront_cents": 30_000_000, "monthly_revenue_cents": 6_000_000,
+            "monthly_cost_cents": 4_500_000, "cost_cents": null, "start_month": 4,
+            "ramp_months": 6, "months": null, "loan_cents": 15_000_000,
+            "rate_bp": 800, "term_months": term
+        }]
+    })
+}
+
+fn scenarios_saved(s: &Sample) -> i64 {
+    s.conn
+        .query_row("SELECT COUNT(*) FROM scenario", [], |r| r.get(0))
+        .unwrap()
+}
+
+#[test]
+fn a_scenario_draft_projects_with_the_loan_and_saves_nothing() {
+    let s = sample();
+    let mut red = Redactor::default();
+    let mut input = spa(60);
+    input["scope_id"] = json!(s.company_a);
+    let out = run_tool(&s.conn, &at(OWNER), &mut red, "draft_scenario", &input);
+    assert!(!out.is_error, "{}", out.content);
+    let Some(Draft::Scenario(d)) = out.draft else {
+        panic!("expected a scenario draft")
+    };
+    let Lever::OpenLocation {
+        funding,
+        start_month,
+        ..
+    } = &d.levers[0]
+    else {
+        panic!("expected an open location lever")
+    };
+    assert_eq!(
+        (
+            funding.loan_cents,
+            funding.rate_bp,
+            funding.term_months,
+            *start_month
+        ),
+        (15_000_000, 800, 60, 4)
+    );
+    assert_eq!(d.outcome.months.len(), crate::scenarios::MONTHS);
+    assert!(d.outcome.interest_cents > 0);
+    let v: Value = serde_json::from_str(&out.content).unwrap();
+    assert_eq!(v["saved"], false);
+    assert_eq!(v["month_1"], 202_701, "month 1 is next month");
+    assert_eq!(out.link.unwrap().path, "/plans?tab=whatif");
+    assert_eq!(scenarios_saved(&s), 0, "a draft is never saved");
+    let audited: i64 = s
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM audit_event WHERE action = 'assistant.draft'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(audited, 1);
+
+    // A follow-up ("make it 7 years") carries the draft so far; the model
+    // calls the tool again with the term changed.
+    let q = with_scenario("make it 7 years", d.scope_id, &d.name, &d.levers).unwrap();
+    assert!(
+        q.contains("\"term_months\":60") && q.ends_with("make it 7 years"),
+        "{q}"
+    );
+    let lever = lever_input(&d.levers[0]);
+    assert_eq!(lever_from(&lever).unwrap(), d.levers[0], "round trip");
+    input["levers"][0]["term_months"] = json!(84);
+    let longer = run_tool(&s.conn, &at(OWNER), &mut red, "draft_scenario", &input);
+    let Some(Draft::Scenario(d7)) = longer.draft else {
+        panic!("expected a scenario draft")
+    };
+    assert!(
+        d7.outcome.interest_cents > d.outcome.interest_cents,
+        "more years, more interest"
+    );
+    assert_eq!(scenarios_saved(&s), 0);
+}
+
+#[test]
+fn a_scenario_draft_asks_for_what_is_missing_and_stays_in_range() {
+    let s = sample();
+    let mut red = Redactor::default();
+    let mut input = spa(60);
+    input["scope_id"] = json!(s.company_a);
+    input["levers"][0]["upfront_cents"] = Value::Null;
+    let out = run_tool(&s.conn, &at(OWNER), &mut red, "draft_scenario", &input);
+    assert!(
+        out.is_error && out.content.contains("needs upfront_cents"),
+        "{}",
+        out.content
+    );
+
+    let mut late = spa(60);
+    late["scope_id"] = json!(s.company_a);
+    late["levers"][0]["start_month"] = json!(40);
+    let out = run_tool(&s.conn, &at(OWNER), &mut red, "draft_scenario", &late);
+    assert!(
+        out.is_error && out.content.contains("outside the 36 months"),
+        "{}",
+        out.content
+    );
+
+    let mut no_rate = spa(60);
+    no_rate["scope_id"] = json!(s.company_a);
+    no_rate["levers"][0]["rate_bp"] = Value::Null;
+    let out = run_tool(&s.conn, &at(OWNER), &mut red, "draft_scenario", &no_rate);
+    assert!(
+        out.is_error && out.content.contains("needs rate_bp"),
+        "{}",
+        out.content
+    );
+}
+
+#[test]
+fn only_people_who_plan_scenarios_get_a_draft() {
+    let s = sample();
+    let mut input = spa(60);
+    input["scope_id"] = json!(s.company_a);
+    for who in [MANAGER, STAFF, ACCOUNTANT] {
+        let out = run_tool(
+            &s.conn,
+            &at(who),
+            &mut Redactor::default(),
+            "draft_scenario",
+            &input,
+        );
+        assert!(
+            out.is_error && out.content.contains("not allowed"),
+            "{who}: {}",
+            out.content
+        );
+        assert!(out.draft.is_none());
+    }
 }
