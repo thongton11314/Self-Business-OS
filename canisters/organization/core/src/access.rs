@@ -269,6 +269,12 @@ pub mod cap {
         key: "budget.approve",
         kind: Review,
     };
+    /// Build, save and compare what-if scenarios (#314): the owner and the
+    /// finance controller. Scenarios never change the books.
+    pub const SCENARIO_PLAN: Cap = Cap {
+        key: "scenario.plan",
+        kind: Review,
+    };
 
     pub const ALL: &[Cap] = &[
         ORG_READ,
@@ -316,6 +322,7 @@ pub mod cap {
         PAYROLL_APPROVE,
         BUDGET_DRAFT,
         BUDGET_APPROVE,
+        SCENARIO_PLAN,
     ];
 }
 
@@ -410,6 +417,7 @@ impl Role {
                 CLAIMS_REVIEW,
                 BILLS_APPROVE,
                 CASH_REVIEW,
+                SCENARIO_PLAN,
             ],
             Role::Accountant => &[
                 ORG_READ,
