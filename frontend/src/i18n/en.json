@@ -2890,5 +2890,15 @@
   "menu.sub.setup": "Business setup",
   "menu.sub.integrations": "Integrations",
   "menu.sub.operations": "Operations",
-  "menu.sub.audit": "Audit trail"
+  "menu.sub.audit": "Audit trail",
+  "tasks.approve": "Approve",
+  "tasks.sendBack": "Send back",
+  "tasks.sendBackWhy": "Why are you sending it back?",
+  "tasks.sendBackConfirm": "Send back with this note",
+  "tasks.cancel": "Cancel",
+  "tasks.approved": "Approved: {title}",
+  "tasks.sentBack": "Sent back: {title}",
+  "tasks.undo": "Undo",
+  "tasks.decideFailed": "Couldn't save that, so it's back on the list. {error}",
+  "tasks.receipt": "Receipt"
 }

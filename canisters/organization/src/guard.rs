@@ -191,6 +191,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("home_targets", Access::Guarded),
     ("tasks", Access::Guarded),
     ("add_reminder", Access::Guarded),
+    ("decide_task", Access::Guarded),
     ("finish_task", Access::Guarded),
     ("dashboard_widgets", Access::Guarded),
     ("dashboards", Access::Guarded),

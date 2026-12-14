@@ -163,6 +163,7 @@ export type Api = Pick<
   | "tasks"
   | "add_reminder"
   | "finish_task"
+  | "decide_task"
   | "dashboard_widgets"
   | "dashboards"
   | "dashboard"

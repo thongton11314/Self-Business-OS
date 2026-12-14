@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { TaskKindKey, type TaskView } from "../bindings/organization/organization";
-import { AddReminder, dueLabel, TaskList } from "./TasksPage";
+import { AddReminder, dueLabel, TaskList, UNDO_MS } from "./TasksPage";
 import { loadVietnamese, setLanguage } from "../i18n";
 
 function withRouter(ui: ReactNode) {
@@ -106,4 +106,73 @@ test("in Vietnamese, an empty inbox says so in Vietnamese", async () => {
   } finally {
     setLanguage("en");
   }
+});
+
+describe("approve and send back from Tasks (#387)", () => {
+  const decided = () => vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  test("Approve hides the card, waits behind Undo, then saves through decide_task", async () => {
+    const decide_task = decided();
+    withRouter(<TaskList api={{ finish_task: vi.fn(), decide_task } as never} tasks={[claim]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect(screen.queryByRole("listitem", { name: claim.title })).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(`Approved: ${claim.title}`);
+    expect(decide_task).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(UNDO_MS + 10);
+    expect(decide_task).toHaveBeenCalledWith("claim:4", true, "");
+  });
+
+  test("Undo puts it back and nothing is saved", async () => {
+    const decide_task = decided();
+    withRouter(<TaskList api={{ finish_task: vi.fn(), decide_task } as never} tasks={[claim]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("listitem", { name: claim.title })).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(UNDO_MS + 10);
+    expect(decide_task).not.toHaveBeenCalled();
+  });
+
+  test("Send back needs a note", async () => {
+    const decide_task = decided();
+    withRouter(<TaskList api={{ finish_task: vi.fn(), decide_task } as never} tasks={[claim]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send back" }));
+    const send = screen.getByRole("button", { name: "Send back with this note" });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Why are you sending it back?"), { target: { value: "Receipt is cut off" } });
+    fireEvent.click(send);
+    expect(screen.getByRole("status")).toHaveTextContent("Sent back");
+    await vi.advanceTimersByTimeAsync(UNDO_MS + 10);
+    expect(decide_task).toHaveBeenCalledWith("claim:4", false, "Receipt is cut off");
+  });
+
+  test("a bill has Approve but no send-back (it's changed or voided on Bills)", async () => {
+    const bill: TaskView = { key: "bill:7", kind: TaskKindKey.Bill, id: 7n, title: "Bill from Acme", since_ns: 1n, late: false, path: "/bills?tab=bills&bill=7" };
+    withRouter(<TaskList api={{ finish_task: vi.fn(), decide_task: decided() } as never} tasks={[bill]} />);
+    expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send back" })).not.toBeInTheDocument();
+  });
+
+  test("a swipe right on a phone approves", async () => {
+    const decide_task = decided();
+    withRouter(<TaskList api={{ finish_task: vi.fn(), decide_task } as never} tasks={[claim]} />);
+    const row = await screen.findByRole("listitem", { name: claim.title });
+    const card = row.lastElementChild as HTMLElement;
+    fireEvent.pointerDown(card, { pointerType: "touch", clientX: 10 });
+    fireEvent.pointerMove(card, { pointerType: "touch", clientX: 150 });
+    fireEvent.pointerUp(card, { pointerType: "touch", clientX: 150 });
+    expect(screen.getByRole("status")).toHaveTextContent("Approved");
+    await vi.advanceTimersByTimeAsync(UNDO_MS + 10);
+    expect(decide_task).toHaveBeenCalledWith("claim:4", true, "");
+  });
+
+  test("a failed save brings the card back with a message", async () => {
+    const decide_task = vi.fn(async () => ({ __kind__: "Err" as const, Err: { Invalid: "over your limit" } }));
+    withRouter(<TaskList api={{ finish_task: vi.fn(), decide_task } as never} tasks={[claim]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await vi.advanceTimersByTimeAsync(UNDO_MS + 10);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save that");
+    expect(screen.getByRole("listitem", { name: claim.title })).toBeInTheDocument();
+  });
 });

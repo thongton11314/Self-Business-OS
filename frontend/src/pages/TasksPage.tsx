@@ -2,14 +2,19 @@
 // reminders and mentions, with due dates (design doc module 13, mockup board 2).
 // Approvals come from the approval queues under the caller's current grants, so
 // one decided by another approver leaves every inbox on the next load.
+// Approvals are decided right here (#387, boards 44 and 45): Approve, or Send
+// back with a note, through the same core rules as each item's own screen.
+// The decision waits a few seconds behind an Undo; on a phone, swipe right to
+// approve and left to send back.
 import { AppLink } from "../nav/AppLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { ok, type Api } from "../api/organization";
 import { useOptimisticSave } from "../api/optimistic";
 import { useAuth } from "../auth/auth";
 import { TaskKindKey, type TaskView } from "../bindings/organization/organization";
 import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
+import { downloadFile } from "../api/files";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 
@@ -30,8 +35,14 @@ export function dueLabel(date: string): string {
   return translate(getLang(), "tasks.due", { date: day.toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) });
 }
 
+const APPROVALS = new Set<TaskKindKey>([TaskKindKey.Claim, TaskKindKey.Timesheet, TaskKindKey.Bill, TaskKindKey.InvoiceCredit, TaskKindKey.Budget]);
+/** How long a decision waits behind its Undo before it is saved. */
+export const UNDO_MS = 5_000;
+/** How far a card is swiped before it counts. */
+const SWIPE_PX = 96;
+
 export function TasksPage() {
-  const { api, principal } = useAuth();
+  const { api, files, principal } = useAuth();
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.tasks()), retry: false });
   const { t } = useT();
   return (
@@ -39,64 +50,244 @@ export function TasksPage() {
       <h1 className="text-2xl font-semibold">{t("tasks.title")}</h1>
       {tasks.isLoading && <p className="text-slate-500">{t("tasks.loading")}</p>}
       {tasks.isError && <p className="text-slate-500">{t("tasks.loadError")}</p>}
-      {tasks.data && api && <TaskList api={api} tasks={tasks.data} />}
+      {tasks.data && api && <TaskList api={api} tasks={tasks.data} receipt={files ? async (fileId) => URL.createObjectURL(await downloadFile(api, files, fileId)) : undefined} />}
       {api && <AddReminder api={api} />}
     </section>
   );
 }
 
-export function TaskList({ api, tasks }: { api: Pick<Api, "finish_task">; tasks: readonly TaskView[] }) {
+type Held = { task: TaskView; approve: boolean; note: string };
+
+export function TaskList({ api, tasks, receipt }: { api: Pick<Api, "finish_task" | "decide_task">; tasks: readonly TaskView[]; receipt?: (fileId: bigint) => Promise<string> }) {
   // Done takes the task off the list at once; it comes back if the save fails (#44).
   const finish = useOptimisticSave<bigint, null, readonly TaskView[]>({
     queryKey: ["tasks"],
     save: async (id) => ok(await api.finish_task(id)),
     apply: (list, id) => list.filter((x) => x.id !== id),
   });
+  const decisions = useDecisions(api);
   const { t } = useT();
-  if (tasks.length === 0) return <p className={card}>{t("tasks.empty")}</p>;
-  const late = tasks.filter((x) => x.late).length;
+  const shown = tasks.filter((x) => !decisions.hidden.has(x.key));
+  const late = shown.filter((x) => x.late).length;
   return (
-    <div className={card}>
-      <p className="text-sm text-slate-600 dark:text-slate-400">
-        {t("tasks.open", { count: tasks.length })}
-        {late > 0 ? ` · ${t("tasks.lateCount", { count: late })}` : ""}
-      </p>
-      <ul className="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
-        {tasks.map((task) => {
-          const k = KIND[task.kind];
-          return (
-            <li key={task.key} aria-label={task.title} className="flex items-start justify-between gap-3 py-3">
-              <div>
-                <p className="text-xs uppercase tracking-wide text-slate-500">{t(k.label)}</p>
-                {task.path ? (
-                  // The canister names where each task is acted on (#365).
-                  <AppLink path={task.path} className="font-medium underline-offset-2 hover:underline">
-                    {task.title}
-                  </AppLink>
-                ) : (
-                  <p className="font-medium">{task.title}</p>
-                )}
-                {task.due_date && (
-                  <p className={task.late ? "text-sm font-medium text-red-700 dark:text-red-400" : "text-sm text-slate-500"}>
-                    {task.late ? t("tasks.late", { due: dueLabel(task.due_date) }) : dueLabel(task.due_date)}
-                  </p>
-                )}
-              </div>
-              {(task.kind === TaskKindKey.Reminder || task.kind === TaskKindKey.Mention) && (
-                <button type="button" className="rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700" disabled={finish.isPending} onClick={() => finish.mutate(task.id)}>
-                  {t("tasks.done")}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {finish.isError && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
-          {t("tasks.doneFailed", { error: String(finish.error.message) })}
+    <div className="space-y-3">
+      {decisions.last && (
+        <div role="status" className="flex items-center justify-between gap-3 rounded-lg bg-teal-50 px-4 py-2 text-sm font-medium text-teal-900 dark:bg-teal-950 dark:text-teal-100">
+          <span>{t(decisions.last.approve ? "tasks.approved" : "tasks.sentBack", { title: decisions.last.task.title })}</span>
+          <button type="button" className="min-h-11 rounded border border-teal-700 px-3 dark:border-teal-300" onClick={() => decisions.undo(decisions.last!.task.key)}>
+            {t("tasks.undo")}
+          </button>
+        </div>
+      )}
+      {decisions.error && (
+        <p role="alert" className="text-sm text-red-700">
+          {t("tasks.decideFailed", { error: decisions.error })}
+        </p>
+      )}
+      {shown.length === 0 ? (
+        <p className={card}>{t("tasks.empty")}</p>
+      ) : (
+        <div className={card}>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            {t("tasks.open", { count: shown.length })}
+            {late > 0 ? ` · ${t("tasks.lateCount", { count: late })}` : ""}
+          </p>
+          <ul className="mt-2 divide-y divide-slate-200 overflow-hidden dark:divide-slate-800">
+            {shown.map((task) =>
+              APPROVALS.has(task.kind) ? (
+                <ApprovalRow key={task.key} task={task} receipt={receipt} onDecide={(approve, note) => decisions.hold({ task, approve, note })} />
+              ) : (
+                <li key={task.key} aria-label={task.title} className="flex items-start justify-between gap-3 py-3">
+                  <TaskText task={task} />
+                  <button type="button" className="rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700" disabled={finish.isPending} onClick={() => finish.mutate(task.id)}>
+                    {t("tasks.done")}
+                  </button>
+                </li>
+              ),
+            )}
+          </ul>
+          {finish.isError && (
+            <p role="alert" className="mt-2 text-sm text-red-700">
+              {t("tasks.doneFailed", { error: String(finish.error.message) })}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TaskText({ task }: { task: TaskView }) {
+  const { t } = useT();
+  return (
+    <div className="min-w-0">
+      <p className="text-xs uppercase tracking-wide text-slate-500">{t(KIND[task.kind].label)}</p>
+      {task.path ? (
+        // The canister names where each task is acted on (#365).
+        <AppLink path={task.path} className="font-medium underline-offset-2 hover:underline">
+          {task.title}
+        </AppLink>
+      ) : (
+        <p className="font-medium">{task.title}</p>
+      )}
+      {task.due_date && (
+        <p className={task.late ? "text-sm font-medium text-red-700 dark:text-red-400" : "text-sm text-slate-500"}>
+          {task.late ? t("tasks.late", { due: dueLabel(task.due_date) }) : dueLabel(task.due_date)}
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Decisions wait UNDO_MS behind an Undo, then go to `decide_task`. Leaving the
+ * page saves any still waiting at once, so nothing decided is lost.
+ */
+export function useDecisions(api: Pick<Api, "decide_task">) {
+  const qc = useQueryClient();
+  const [held, setHeld] = useState<Held[]>([]);
+  const [error, setError] = useState<string>();
+  const timers = useRef(new Map<string, { h: Held; timer: ReturnType<typeof setTimeout> }>());
+  // The latest api and client, so leaving the page (not a re-render) saves what waits.
+  const latest = useRef({ api, qc });
+  useEffect(() => {
+    latest.current = { api, qc };
+  });
+  const save = async (h: Held) => {
+    timers.current.delete(h.task.key);
+    try {
+      ok(await latest.current.api.decide_task(h.task.key, h.approve, h.note));
+      await qc.invalidateQueries({ queryKey: ["tasks"] });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setHeld((list) => list.filter((x) => x.task.key !== h.task.key));
+    }
+  };
+  useEffect(() => {
+    const pending = timers.current;
+    const now = latest;
+    return () => {
+      for (const { h, timer } of pending.values()) {
+        clearTimeout(timer);
+        void now.current.api.decide_task(h.task.key, h.approve, h.note).then(() => now.current.qc.invalidateQueries({ queryKey: ["tasks"] }));
+      }
+      pending.clear();
+    };
+  }, []);
+  return {
+    hidden: new Set(held.map((h) => h.task.key)),
+    last: held.at(-1),
+    error,
+    hold(h: Held) {
+      setError(undefined);
+      setHeld((list) => [...list.filter((x) => x.task.key !== h.task.key), h]);
+      timers.current.set(h.task.key, { h, timer: setTimeout(() => void save(h), UNDO_MS) });
+    },
+    undo(key: string) {
+      const p = timers.current.get(key);
+      if (p) clearTimeout(p.timer);
+      timers.current.delete(key);
+      setHeld((list) => list.filter((x) => x.task.key !== key));
+    },
+  };
+}
+
+function ApprovalRow({ task, receipt, onDecide }: { task: TaskView; receipt?: (fileId: bigint) => Promise<string>; onDecide: (approve: boolean, note: string) => void }) {
+  const { t } = useT();
+  const [sending, setSending] = useState(false);
+  const [note, setNote] = useState("");
+  const [dx, setDx] = useState(0);
+  const start = useRef<number | null>(null);
+  // A bill is changed or voided on the Bills screen; it has no send-back.
+  const canSendBack = task.kind !== TaskKindKey.Bill;
+  const thumb = useQuery({
+    queryKey: ["task-receipt", task.file_id?.toString()],
+    enabled: !!receipt && task.file_id !== undefined,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: () => receipt!(task.file_id!),
+  });
+  const down = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" && !sending) start.current = e.clientX;
+  };
+  const move = (e: PointerEvent) => {
+    if (start.current !== null) setDx(Math.max(canSendBack ? -160 : 0, Math.min(160, e.clientX - start.current)));
+  };
+  const up = () => {
+    if (start.current === null) return;
+    start.current = null;
+    if (dx >= SWIPE_PX) onDecide(true, "");
+    else if (dx <= -SWIPE_PX && canSendBack) setSending(true);
+    setDx(0);
+  };
+  return (
+    <li aria-label={task.title} className="relative py-3">
+      {dx !== 0 && (
+        <span aria-hidden="true" className={"absolute inset-y-0 flex items-center px-4 text-sm font-semibold text-white " + (dx > 0 ? "left-0 bg-green-700" : "right-0 bg-orange-700")}>
+          {dx > 0 ? t("tasks.approve") : t("tasks.sendBack")}
+        </span>
+      )}
+      <div
+        className="relative flex touch-pan-y flex-wrap items-start gap-4 bg-white dark:bg-slate-950"
+        style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={() => {
+          start.current = null;
+          setDx(0);
+        }}
+      >
+        {task.file_id !== undefined && receipt && (
+          <div className="h-20 w-16 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
+            {thumb.data && <img src={thumb.data} alt={t("tasks.receipt")} className="h-full w-full object-cover" />}
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <TaskText task={task} />
+        </div>
+        {sending ? (
+          <form
+            className="flex w-full flex-col gap-2 sm:w-64"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (note.trim()) onDecide(false, note.trim());
+            }}
+          >
+            <label className="text-sm font-medium">
+              {t("tasks.sendBackWhy")}
+              <input
+                autoFocus
+                className="mt-1 block w-full rounded border border-slate-300 px-2 py-2 dark:border-slate-700 dark:bg-slate-900"
+                value={note}
+                maxLength={500}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+            <div className="flex gap-2">
+              <button type="submit" className="min-h-11 flex-1 rounded bg-orange-700 px-3 text-sm font-semibold text-white disabled:opacity-50" disabled={!note.trim()}>
+                {t("tasks.sendBackConfirm")}
+              </button>
+              <button type="button" className="min-h-11 rounded border border-slate-300 px-3 text-sm dark:border-slate-700" onClick={() => setSending(false)}>
+                {t("tasks.cancel")}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex w-full gap-2 sm:w-auto sm:flex-col">
+            <button type="button" className="min-h-11 flex-1 rounded bg-teal-700 px-4 text-sm font-semibold text-white" onClick={() => onDecide(true, "")}>
+              {t("tasks.approve")}
+            </button>
+            {canSendBack && (
+              <button type="button" className="min-h-11 flex-1 rounded border border-slate-300 px-4 text-sm dark:border-slate-700" onClick={() => setSending(true)}>
+                {t("tasks.sendBack")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </li>
   );
 }
 

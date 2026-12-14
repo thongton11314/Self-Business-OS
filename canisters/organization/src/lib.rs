@@ -1297,6 +1297,18 @@ fn add_reminder(reminder: ReminderView) -> ApiResult<u64> {
     })
 }
 
+/// Approves, or sends back with a note, an approval from the Tasks inbox by
+/// its key, such as `claim:12` (#387). Same rules as each item's own screen.
+#[ic_cdk::update]
+fn decide_task(key: String, approve: bool, note: String) -> ApiResult<()> {
+    if key.len() > 64 || note.len() > 1_000 {
+        return Err(ApiError::Invalid("too long".into()));
+    }
+    guard::update("decide_task", None, |c, ctx| {
+        bos_core::tasks::decide(c, ctx, &key, approve, &note)
+    })
+}
+
 /// Marks one of the caller's reminders or mentions done.
 #[ic_cdk::update]
 fn finish_task(task_id: u64) -> ApiResult<()> {

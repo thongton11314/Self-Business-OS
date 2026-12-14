@@ -13,7 +13,9 @@
 
 use crate::access::{self, cap};
 use crate::home::{allowed, business_days_between, companies, day_of_ns, org_time_zone, soft};
-use crate::{audit, bills, claims, localtime, timesheet, CoreError, CoreResult, Ctx};
+use crate::{
+    audit, bills, budgets, claims, invoices, localtime, timesheet, CoreError, CoreResult, Ctx,
+};
 use rusqlite::{Connection, OptionalExtension};
 
 /// An approval is late after this many business days.
@@ -74,6 +76,8 @@ pub struct Task {
     /// the chosen date for reminders.
     pub due_date: Option<String>,
     pub late: bool,
+    /// The receipt or bill file shown on the Tasks card (#387), for claims and bills.
+    pub file_id: Option<i64>,
 }
 
 impl Task {
@@ -164,20 +168,22 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
     let tz = org_time_zone(conn)?;
     let today = day_of_ns(ctx.now_ns, &tz);
     let mut out = Vec::new();
-    let mut push = |kind: Kind, id: i64, title: String, node: Option<i64>, since: u64| {
-        let arrived = day_of_ns(since, &tz);
-        out.push(Task {
-            key: format!("{}:{id}", kind.prefix()),
-            kind,
-            id,
-            title,
-            node_id: node,
-            record: None,
-            since_ns: since,
-            due_date: Some(date_of(add_business_days(arrived, LATE_BUSINESS_DAYS))),
-            late: business_days_between(arrived, today) >= LATE_BUSINESS_DAYS,
-        });
-    };
+    let mut push =
+        |kind: Kind, id: i64, title: String, node: Option<i64>, since: u64, file: Option<i64>| {
+            let arrived = day_of_ns(since, &tz);
+            out.push(Task {
+                key: format!("{}:{id}", kind.prefix()),
+                kind,
+                id,
+                title,
+                node_id: node,
+                record: None,
+                since_ns: since,
+                due_date: Some(date_of(add_business_days(arrived, LATE_BUSINESS_DAYS))),
+                late: business_days_between(arrived, today) >= LATE_BUSINESS_DAYS,
+                file_id: file,
+            });
+        };
     for c in soft(claims::to_review(conn, ctx))? {
         let at: Option<i64> = conn.query_row(
             "SELECT submitted_at_ns FROM claim WHERE id = ?1",
@@ -195,6 +201,7 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
             ),
             Some(c.location_id),
             at.unwrap_or(0) as u64,
+            c.file_id,
         );
     }
     for s in soft(timesheet::to_approve(conn, ctx))? {
@@ -212,6 +219,7 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
             ),
             Some(s.sheet.place_id),
             at as u64,
+            None,
         );
     }
     for (entity, _, _) in companies(conn)? {
@@ -232,6 +240,7 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
                 ),
                 Some(b.unit_id),
                 at as u64,
+                b.file_id,
             );
         }
         if allowed(conn, &grants, cap::INVOICE_CREDIT_APPROVE, entity)? {
@@ -261,6 +270,7 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
                     format!("Credit of {} on {on}", money(cents)),
                     Some(entity),
                     at as u64,
+                    None,
                 );
             }
         }
@@ -275,9 +285,49 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
             ),
             Some(b.unit_id),
             b.sent_at_ns,
+            None,
         );
     }
     Ok(out)
+}
+
+/// Approves, or sends back with a note, an approval from the Tasks inbox
+/// (#387). Each kind goes through the same core function as its own screen,
+/// so limits, "never your own", the 24-hour holds and the audit all apply.
+/// A bill has no send-back: it is changed or voided on the Bills screen.
+pub fn decide(
+    conn: &Connection,
+    ctx: &Ctx,
+    key: &str,
+    approve: bool,
+    note: &str,
+) -> CoreResult<()> {
+    signed_in(ctx)?;
+    let (prefix, id) = key
+        .split_once(':')
+        .and_then(|(p, id)| Some((p, id.parse::<i64>().ok()?)))
+        .ok_or_else(|| CoreError::Invalid("unknown task".into()))?;
+    let note = note.trim();
+    if !approve && note.is_empty() && prefix != "invoice_credit" {
+        return Err(CoreError::Invalid("say why you are sending it back".into()));
+    }
+    match (prefix, approve) {
+        ("claim", true) => claims::approve(conn, ctx, id).map(|_| ()),
+        ("claim", false) => claims::send_back(conn, ctx, id, note),
+        ("timesheet", a) => timesheet::decide(conn, ctx, id, a, note),
+        ("bill", true) => bills::approve(conn, ctx, id).map(|_| ()),
+        ("bill", false) => Err(CoreError::Invalid(
+            "a bill is changed or voided on the Bills screen".into(),
+        )),
+        ("invoice_credit", a) => {
+            let today = localtime::local_date(ctx.now_ns, &org_time_zone(conn)?);
+            invoices::decide_credit(conn, ctx, id, a, &today)
+        }
+        ("budget", a) => budgets::decide(conn, ctx, id, a, note),
+        _ => Err(CoreError::Invalid(
+            "this task has nothing to approve".into(),
+        )),
+    }
 }
 
 /// The caller's inbox: late first, then by due date, then oldest first.
@@ -306,6 +356,7 @@ pub fn inbox(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
             record: r.get(4)?,
             since_ns: r.get::<_, i64>(5)? as u64,
             late: due.as_deref().is_some_and(|d| d < today.as_str()),
+            file_id: None,
             due_date: due,
         })
     })?;
@@ -718,6 +769,49 @@ mod tests {
     }
 
     #[test]
+    fn approve_or_send_back_from_tasks_uses_the_screens_rules() {
+        // #387: the same core functions as Expenses, so never one's own.
+        let (s, _, id) = setup();
+        let key = format!("claim:{id}");
+        let mai = at(MAI, NOW);
+        assert!(matches!(
+            decide(&s.conn, &at(ANN, NOW), &key, true, ""),
+            Err(CoreError::Denied(_) | CoreError::Invalid(_) | CoreError::NotFound(_))
+        ));
+        assert!(matches!(
+            decide(&s.conn, &mai, &key, false, "  "),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            decide(&s.conn, &mai, "bill:1", false, "wrong amount"),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            decide(&s.conn, &mai, "reminder:1", true, ""),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(decide(&s.conn, &mai, "claim:x", true, "").is_err());
+        decide(&s.conn, &mai, &key, false, "Receipt is cut off").unwrap();
+        assert!(
+            !keys(&s, MAI, NOW).contains(&key),
+            "sent back leaves the inbox"
+        );
+        let status: String = s
+            .conn
+            .query_row("SELECT status FROM claim WHERE id = ?1", [id], |r| r.get(0))
+            .unwrap();
+        assert_ne!(status, "submitted");
+    }
+
+    #[test]
+    fn approving_from_tasks_approves_the_claim() {
+        let (s, _, id) = setup();
+        let key = format!("claim:{id}");
+        decide(&s.conn, &at(MAI, NOW), &key, true, "").unwrap();
+        assert!(!keys(&s, MAI, NOW).contains(&key));
+    }
+
+    #[test]
     fn approvals_follow_reassigned_grants() {
         let (s, mai, id) = setup();
         let key = format!("claim:{id}");
@@ -942,6 +1036,7 @@ mod path_tests {
             since_ns: 0,
             due_date: None,
             late: false,
+            file_id: None,
         }
     }
 
