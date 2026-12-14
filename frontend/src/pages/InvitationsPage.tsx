@@ -11,7 +11,8 @@ import { derivationOrigin } from "../config";
 import { InviteEmail, InviteStatus, LanguageKey, NodeKindKey, RoleKey, type InviteIssued, type InviteView, type NewInvite, type NodeView } from "../bindings/organization/organization";
 import { assignableRoles, modeFor, roleLabel } from "../nav/roles-label";
 import { useMe, useNodes } from "../shell/data";
-import { getLang, translate, useT, type MessageKey } from "../i18n";
+import { getLang, translate, useT, type Lang, type MessageKey } from "../i18n";
+import { LinkShare } from "./LinkShare";
 import { BulkInvites, type BulkActions } from "./BulkInvites";
 
 /** The app address the invite link points to. */
@@ -139,6 +140,12 @@ export function InvitationsScreen({
   const roles = assignableRoles(held);
   const places = useMemo(() => new Map(nodes.map((n) => [n.id, n.name])), [nodes]);
   const [issued, setIssued] = useState<InviteIssued>();
+  // The language chosen for the invite, for the text message (#375).
+  const [issuedLang, setIssuedLang] = useState<Lang>();
+  const showIssued = (i: InviteIssued, lang?: Lang) => {
+    setIssued(i);
+    setIssuedLang(lang);
+  };
   const [tab, setTab] = useState<"one" | "spreadsheet">(() => (new URLSearchParams(window.location.search).get("tab") === "spreadsheet" ? "spreadsheet" : "one"));
   const { t } = useT();
   const pickTab = (k: "one" | "spreadsheet") => {
@@ -170,9 +177,9 @@ export function InvitationsScreen({
       {tab === "spreadsheet" ? (
         <BulkInvites actions={actions.bulk} />
       ) : issued ? (
-        <Issued issued={issued} onDone={() => setIssued(undefined)} />
+        <Issued issued={issued} lang={issuedLang} onDone={() => setIssued(undefined)} />
       ) : (
-        <InviteForm roles={roles} nodes={nodes} onCreate={actions.create} onIssued={setIssued} />
+        <InviteForm roles={roles} nodes={nodes} onCreate={actions.create} onIssued={showIssued} />
       )}
       <h2 className="mt-8 font-medium">{t("invite.list")}</h2>
       <label className="mt-2 block text-sm">
@@ -192,7 +199,7 @@ export function InvitationsScreen({
       {listError && <p className="mt-2 text-sm text-slate-500">{listError}</p>}
       <ul className="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
         {(invites ?? []).map((i) => (
-          <InviteRow key={i.id.toString()} invite={i} me={me} places={places} actions={actions} onIssued={setIssued} />
+          <InviteRow key={i.id.toString()} invite={i} me={me} places={places} actions={actions} onIssued={showIssued} />
         ))}
         {invites?.length === 0 && <li className="py-3 text-sm text-slate-500">{t("invite.none")}</li>}
       </ul>
@@ -210,7 +217,7 @@ function useAction() {
   return { run, busy: m.isPending, error };
 }
 
-function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; nodes: readonly NodeView[]; onCreate: Actions["create"]; onIssued: (i: InviteIssued) => void }) {
+function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; nodes: readonly NodeView[]; onCreate: Actions["create"]; onIssued: (i: InviteIssued, lang?: Lang) => void }) {
   const [role, setRole] = useState<RoleKey>(roles[0]);
   const options = placesFor(role, nodes);
   const [node, setNode] = useState<string>("");
@@ -236,7 +243,7 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
         app_origin: appOrigin(),
         language,
       });
-      onIssued(issued);
+      onIssued(issued, language === LanguageKey.Vietnamese ? "vi" : "en");
     });
   };
   return (
@@ -299,7 +306,7 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
         <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} />
         {t("invite.askApproval")}
       </label>
-      {(role === RoleKey.Admin || role === RoleKey.Owner) && <p className="text-sm text-amber-800 dark:text-amber-300">{t("invite.delayed")}</p>}
+      {role === RoleKey.Admin && <p className="text-sm text-amber-800 dark:text-amber-300">{t("invite.delayed")}</p>}
       <button type="submit" disabled={busy || !nodeId} className="rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60">
         {busy ? t("invite.creating") : t("invite.create")}
       </button>
@@ -312,7 +319,7 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
   );
 }
 
-function Issued({ issued, onDone }: { issued: InviteIssued; onDone: () => void }) {
+function Issued({ issued, lang, onDone }: { issued: InviteIssued; lang?: Lang; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   const { t } = useT();
   return (
@@ -333,6 +340,7 @@ function Issued({ issued, onDone }: { issued: InviteIssued; onDone: () => void }
           >
             {copied ? t("invite.copied") : t("invite.copy")}
           </button>
+          <LinkShare link={issued.link} message="invite.smsBody" lang={lang} />
         </>
       ) : (
         <>

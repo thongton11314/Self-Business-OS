@@ -10998,5 +10998,21 @@
   "search.hint": {
     "text": "Tìm nhân viên, khách hàng, nhà cung cấp, khách hàng doanh nghiệp, hóa đơn, phiếu chi và tệp theo tên, số hoặc số tiền. Bạn chỉ thấy những gì quyền truy cập cho phép.",
     "source": "762cf8f9"
+  },
+  "share.phone": {
+    "text": "Số điện thoại của họ (không bắt buộc)",
+    "source": "f30c369f"
+  },
+  "share.text": {
+    "text": "Gửi bằng tin nhắn",
+    "source": "2649ec63"
+  },
+  "share.share": {
+    "text": "Chia sẻ",
+    "source": "4f856dd8"
+  },
+  "invite.smsBody": {
+    "text": "Bạn được mời tham gia nhóm trên Business OS. Hãy mở liên kết này trên điện thoại và đăng nhập bằng Google, Apple, Microsoft hoặc Face ID: {link}",
+    "source": "b3cd3855"
   }
 }
