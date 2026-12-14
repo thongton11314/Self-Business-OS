@@ -180,7 +180,7 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
         <td className="text-right">
           <span className="inline-flex flex-wrap justify-end gap-2">
             {!pendingRow && isOwner && api && g.role !== RoleKey.Owner && g.principal.toText() !== principal && (
-              <MoveSignIn api={api} principal={g.principal.toText()} name={names.get(g.principal.toText()) ?? g.principal.toText().slice(0, 11)} />
+              <MoveSignIn api={api} principal={g.principal.toText()} name={names.get(g.principal.toText())?.name ?? g.principal.toText().slice(0, 11)} />
             )}
             {g.principal.toText() !== principal && mayChange(g) && (
               <button type="button" className={button} disabled={revoke.isPending} onClick={() => revoke.mutate(group.map((x) => x.id))}>
