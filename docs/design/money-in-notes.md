@@ -116,6 +116,21 @@ How Release 1 step 3 (bank accounts and inbox #87, Square #90, point-of-sale fil
 | One side only | "File as transfer in transit" files the line to 1095 Transfers in transit (counted as cash). When the other side arrives in the same company within 30 days, it is offered first ("filed in transit"); matching files it to 1095 too, so the account clears to zero, and ties the two so undoing either undoes both |
 | Imported files | The person who imported a file can't file its lines, transfers included (#211) |
 
+## Check register (#302)
+
+Board 30 of the [Release 2 books and money canvas](https://claude.ai/artifact/NE2zstg9QJMqn6p44JhUQa); decision [0036](../decisions/0036-release-2-books-and-money.md).
+
+| Topic | Rule |
+|---|---|
+| Where | Bank, Checks tab: one register per bank account, newest number first |
+| Recording | Needs bank operate and post rights. A check that pays a bill records the bill payment from the bank account (payee is the vendor); otherwise it posts Dr the chosen account and place, Cr the bank, source `check`. Posting happens at once |
+| Numbers | Unique per bank account; a repeat is refused |
+| Clearing | The bank line suggests the outstanding check with the same amount (a number in the description ranks first). Matching links the line to the check's journal and posts nothing new; undoing the match makes it outstanding again |
+| Voiding | Only outstanding checks. Posts the mirror journal on the void date and, for a bill, removes the payment and reopens the bill. A cleared check can't be voided; a check that paid a claim bill can't either. A voided check is never suggested or matched |
+| Stale | Outstanding more than 180 days, in the organization's time zone; shown in amber |
+| Data | Table `bank_check` (migration 66). No personal data beyond the payee name already on the bill or journal |
+| Audit | `bank.check_recorded`, `bank.check_voided` |
+
 ## Cash drawers (#92)
 
 Decision 0014 "Cash sales", mockup board 20 (close the cash drawer), Cash drawer tab on the Sales screen.

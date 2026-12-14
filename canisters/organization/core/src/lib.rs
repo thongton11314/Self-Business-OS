@@ -24,6 +24,7 @@ pub mod cash;
 pub mod cash_forecast;
 pub mod catalogs;
 pub mod chart;
+pub mod checks;
 pub mod claims;
 pub mod comments;
 pub mod customers;

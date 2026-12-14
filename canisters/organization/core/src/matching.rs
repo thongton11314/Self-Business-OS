@@ -422,6 +422,7 @@ fn journal_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>>
            AND j.source NOT IN ('bank_deposit', 'bank_line', 'bank_rule', 'bank_undo')
            AND NOT EXISTS (SELECT 1 FROM bank_match m WHERE m.journal_id = j.id
                            OR (m.kind = 'journal' AND m.ref_id = j.id))
+           AND NOT EXISTS (SELECT 1 FROM bank_check c WHERE c.journal_id = j.id)
          GROUP BY j.id HAVING net = ?5
          ORDER BY j.entry_date",
     )?;
@@ -457,7 +458,44 @@ fn bag_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
     )
 }
 
+/// Outstanding paper checks (#302) for the line's amount on its bank account.
+/// A check whose number is in the line's description comes first.
+fn check_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
+    if h.line.amount_cents >= 0 {
+        return Ok(vec![]);
+    }
+    let checks = crate::checks::outstanding_for(
+        conn,
+        h.line.bank_account_id,
+        -h.line.amount_cents,
+        &h.line.posted_on,
+    )?;
+    let named = |n: i64| {
+        h.line
+            .description
+            .split(|c: char| !c.is_ascii_digit())
+            .any(|w| w.trim_start_matches('0') == n.to_string())
+    };
+    let mut out: Vec<(bool, Candidate)> = checks
+        .into_iter()
+        .map(|(journal, number, payee, issued_on)| {
+            (
+                named(number),
+                Candidate {
+                    target: Target::Journal(journal),
+                    label: format!("Check {number} to {payee}"),
+                    date: issued_on,
+                    open_cents: -h.line.amount_cents,
+                },
+            )
+        })
+        .collect();
+    out.sort_by_key(|(n, _)| !n);
+    Ok(out.into_iter().map(|(_, c)| c).collect())
+}
+
 fn suggestions(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
+    let checks = check_candidates(conn, h)?;
     let mut all = deposit_candidates(conn, h)?;
     all.extend(bag_candidates(conn, h)?);
     all.extend(journal_candidates(conn, h)?);
@@ -468,9 +506,9 @@ fn suggestions(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
         .map(|c| Ok((days_between(&c.date, &h.line.posted_on).unwrap_or(9_999), c)))
         .collect::<CoreResult<Vec<_>>>()?;
     keyed.sort_by_key(|(d, _)| *d);
-    Ok(keyed
+    Ok(checks
         .into_iter()
-        .map(|(_, c)| c)
+        .chain(keyed.into_iter().map(|(_, c)| c))
         .take(MAX_SUGGESTIONS)
         .collect())
 }
@@ -676,6 +714,11 @@ pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) ->
                 (*id, None, Some(journal))
             }
             Target::Journal(id) => {
+                if crate::checks::is_voided_check(conn, *id)? {
+                    return Err(CoreError::Invalid(
+                        "that check was voided; it can't clear".into(),
+                    ));
+                }
                 if parts.len() != 1 {
                     return Err(CoreError::Invalid(
                         "a journal matches one whole line".into(),

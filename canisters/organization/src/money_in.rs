@@ -952,3 +952,111 @@ impl From<bos_core::reconcile::Month> for BankReconciliationView {
         }
     }
 }
+
+/// What a check pays (#302): a bill, or an expense account for a unit.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum CheckPays {
+    Bill(u64),
+    Account { account_id: u64, unit_id: u64 },
+}
+
+impl From<bos_core::checks::Pays> for CheckPays {
+    fn from(p: bos_core::checks::Pays) -> Self {
+        match p {
+            bos_core::checks::Pays::Bill(b) => Self::Bill(b as u64),
+            bos_core::checks::Pays::Account {
+                account_id,
+                unit_id,
+            } => Self::Account {
+                account_id: account_id as u64,
+                unit_id: unit_id as u64,
+            },
+        }
+    }
+}
+
+/// A paper check to record. `payee` may be empty when it pays a bill.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NewBankCheck {
+    pub bank_account_id: u64,
+    pub number: u64,
+    pub issued_on: String,
+    pub payee: String,
+    pub amount_cents: u64,
+    pub memo: String,
+    pub pays: CheckPays,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BankCheckStatus {
+    Outstanding,
+    Cleared,
+    Voided,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankCheckView {
+    pub id: u64,
+    pub bank_account_id: u64,
+    pub number: u64,
+    pub issued_on: String,
+    pub payee: String,
+    pub amount_cents: u64,
+    pub memo: String,
+    pub pays: CheckPays,
+    pub journal_id: u64,
+    pub status: BankCheckStatus,
+    pub cleared_by_line: Option<u64>,
+    pub voided_on: Option<String>,
+    pub stale: bool,
+}
+
+impl From<bos_core::checks::Check> for BankCheckView {
+    fn from(c: bos_core::checks::Check) -> Self {
+        use bos_core::checks::CheckStatus as S;
+        Self {
+            id: c.id as u64,
+            bank_account_id: c.bank_account_id as u64,
+            number: c.number as u64,
+            issued_on: c.issued_on,
+            payee: c.payee,
+            amount_cents: c.amount_cents as u64,
+            memo: c.memo,
+            pays: c.pays.into(),
+            journal_id: c.journal_id as u64,
+            status: match c.status {
+                S::Outstanding => BankCheckStatus::Outstanding,
+                S::Cleared => BankCheckStatus::Cleared,
+                S::Voided => BankCheckStatus::Voided,
+            },
+            cleared_by_line: c.cleared_by_line.map(|l| l as u64),
+            voided_on: c.voided_on,
+            stale: c.stale,
+        }
+    }
+}
+
+impl NewBankCheck {
+    pub fn into_core(self) -> Result<bos_core::checks::CheckInput, ApiError> {
+        let big =
+            |v: u64| i64::try_from(v).map_err(|_| ApiError::Invalid("number too large".into()));
+        Ok(bos_core::checks::CheckInput {
+            bank_account_id: id(self.bank_account_id)?,
+            number: big(self.number)?,
+            issued_on: self.issued_on,
+            payee: self.payee,
+            amount_cents: big(self.amount_cents)?,
+            memo: self.memo,
+            pays: match self.pays {
+                CheckPays::Bill(b) => bos_core::checks::Pays::Bill(id(b)?),
+                CheckPays::Account {
+                    account_id,
+                    unit_id,
+                } => bos_core::checks::Pays::Account {
+                    account_id: id(account_id)?,
+                    unit_id: id(unit_id)?,
+                },
+            },
+        })
+    }
+}

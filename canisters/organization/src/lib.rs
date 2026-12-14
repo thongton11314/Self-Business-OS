@@ -2917,6 +2917,38 @@ fn file_bank_line_in_transit(line_id: u64) -> ApiResult<u64> {
     })
 }
 
+/// Records a paper check written on a bank account (#302). Paying a bill
+/// records the bill payment; otherwise it posts to the chosen account. The
+/// bank line that clears it later matches without posting again.
+#[ic_cdk::update]
+fn record_bank_check(input: NewBankCheck) -> ApiResult<u64> {
+    let input = input.into_core()?;
+    guard::update("record_bank_check", None, |c, ctx| {
+        bos_core::checks::record(c, ctx, &input).map(|i| i as u64)
+    })
+}
+
+/// The check register of one bank account, newest number first.
+#[ic_cdk::query]
+fn list_bank_checks(bank_account_id: u64) -> ApiResult<Vec<BankCheckView>> {
+    let acct = id(bank_account_id)?;
+    guard::query("list_bank_checks", |c, ctx| {
+        let today = bos_core::checks::today(c, ctx)?;
+        bos_core::checks::list(c, ctx, acct, &today)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Voids an outstanding check on `void_on` (YYYY-MM-DD): reverses its payment
+/// and reopens the bill it paid. Returns the reversing journal.
+#[ic_cdk::update]
+fn void_bank_check(check_id: u64, void_on: String) -> ApiResult<u64> {
+    let check = id(check_id)?;
+    guard::update("void_bank_check", None, |c, ctx| {
+        bos_core::checks::void(c, ctx, check, &void_on).map(|j| j as u64)
+    })
+}
+
 /// Leaves a new line out of the books.
 #[ic_cdk::update]
 fn exclude_bank_line(line_id: u64) -> ApiResult<()> {
