@@ -138,3 +138,42 @@ impl From<bos_core::email_confirm::EmailStatus> for MyEmailView {
         }
     }
 }
+
+/// A move of a lost sign-in the owner just started (#376).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SignInMoveStarted {
+    /// The one-time link, to text or show as a QR code.
+    pub link: String,
+    pub expires_at_ns: u64,
+    /// Where it was emailed, if anywhere.
+    pub emailed_to: Option<String>,
+}
+
+impl From<bos_core::signin_move::Started> for SignInMoveStarted {
+    fn from(s: bos_core::signin_move::Started) -> Self {
+        Self {
+            link: s.link,
+            expires_at_ns: s.expires_at_ns,
+            emailed_to: s.emailed_to,
+        }
+    }
+}
+
+/// What the new sign-in now has.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SignInMoved {
+    pub organization: String,
+    pub grants: u32,
+    /// Grants that wait 24 hours before they start (Admin).
+    pub waiting: u32,
+}
+
+impl From<bos_core::signin_move::Moved> for SignInMoved {
+    fn from(m: bos_core::signin_move::Moved) -> Self {
+        Self {
+            organization: m.organization,
+            grants: m.grants,
+            waiting: m.waiting,
+        }
+    }
+}

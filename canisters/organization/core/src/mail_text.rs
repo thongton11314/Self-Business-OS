@@ -125,6 +125,18 @@ const TEXT: &[(&str, &str, &str)] = &[
         "confirm.body",
         "Open this link, signed in to Business OS as yourself, to confirm this is your email:\n{link}\n\nThe link works once and expires in 24 hours. If you didn't ask for it, ignore this email.",
         "Mở liên kết này khi đang đăng nhập Business OS bằng tài khoản của bạn để xác nhận đây là email của bạn:\n{link}\n\nLiên kết chỉ dùng được một lần và hết hạn sau 24 giờ. Nếu bạn không yêu cầu, hãy bỏ qua email này.",
+    ),    // Moving a lost sign-in to a new device (#376).
+    ("move.subject", "Sign in to {org} on your new device", "Đăng nhập {org} trên thiết bị mới của bạn"),
+    (
+        "move.body",
+        "{by} set up a move of your Business OS access to a new device. On the new device, sign in to Business OS (Google, Apple, Microsoft or a passkey), then open this link:\n{link}\n\nThe link works once and expires in 24 hours. Your old sign-in stops working when you use it. If you didn't ask for this, tell {by} or your manager.",
+        "{by} đã chuẩn bị chuyển quyền truy cập Business OS của bạn sang thiết bị mới. Trên thiết bị mới, hãy đăng nhập Business OS (Google, Apple, Microsoft hoặc passkey), rồi mở liên kết này:\n{link}\n\nLiên kết chỉ dùng được một lần và hết hạn sau 24 giờ. Lần đăng nhập cũ sẽ ngừng hoạt động khi bạn dùng liên kết. Nếu bạn không yêu cầu, hãy báo cho {by} hoặc quản lý của bạn.",
+    ),
+    ("move.done.subject", "Your Business OS access moved to a new device", "Quyền truy cập Business OS của bạn đã chuyển sang thiết bị mới"),
+    (
+        "move.done.body",
+        "Your access to {org} now works only from your new sign-in. The old one no longer has access. Set up your authenticator app and confirm your email again on Me if you used them. If this wasn't you, tell the owner at once.",
+        "Quyền truy cập {org} của bạn giờ chỉ dùng được từ lần đăng nhập mới. Lần đăng nhập cũ không còn quyền truy cập. Nếu trước đây bạn dùng ứng dụng xác thực và email đã xác nhận, hãy thiết lập lại ở trang Tôi. Nếu không phải bạn, hãy báo ngay cho chủ sở hữu.",
     ),
 ];
 

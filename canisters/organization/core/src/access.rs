@@ -637,6 +637,25 @@ pub fn active_grants(conn: &Connection, principal: &str, now_ns: u64) -> CoreRes
     )
 }
 
+/// Grants `principal` holds now or that start later: not revoked, not ended.
+pub fn current_and_future_grants(
+    conn: &Connection,
+    principal: &str,
+    now_ns: u64,
+) -> CoreResult<Vec<Grant>> {
+    load_grants(
+        conn,
+        &format!(
+            "SELECT {GRANT_COLUMNS}
+             WHERE principal = ?1 AND revoked_at_ns IS NULL
+               AND (valid_to_ns IS NULL OR valid_to_ns > ?2)
+             ORDER BY id"
+        ),
+        (principal, now_ns as i64),
+        now_ns,
+    )
+}
+
 /// The central guard. Returns the grant that allows `cap` at `node_id` for the
 /// caller, or `Denied`. Every public method calls this (or a wrapper) first.
 pub fn authorize(conn: &Connection, ctx: &Ctx, c: Cap, node_id: i64) -> CoreResult<Grant> {
