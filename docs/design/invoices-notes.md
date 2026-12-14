@@ -49,7 +49,7 @@ Board 29 of the [Release 2 books and money canvas](https://claude.ai/artifact/NE
 
 ## Client job sites (#330)
 
-Board 40 of the [Release 2 job sites, cycle top-up and Ask what-if canvas](https://claude.ai/artifact/Fy5oXcefvAhA2FKr1V59cU); decision [0039](../decisions/0039-release-2-job-sites-top-up-ask-what-if.md). Code: `core/src/client_sites.rs`, table `client_site` (migration 70).
+Board 40 of the [Release 2 job sites, cycle top-up and Ask what-if canvas](https://claude.ai/artifact/Fy5oXcefvAhA2FKr1V59cU); decision [0039](../decisions/0039-release-2-job-sites-top-up-ask-what-if.md). Code: `core/src/client_sites.rs`, table `client_site` (migration 71).
 
 | Topic | Rule |
 |---|---|
