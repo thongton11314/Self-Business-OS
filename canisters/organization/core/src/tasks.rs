@@ -32,6 +32,7 @@ pub enum Kind {
     Timesheet,
     Bill,
     InvoiceCredit,
+    Budget,
     Reminder,
     Mention,
 }
@@ -47,6 +48,7 @@ impl Kind {
             Kind::Timesheet => "timesheet",
             Kind::Bill => "bill",
             Kind::InvoiceCredit => "invoice_credit",
+            Kind::Budget => "budget",
             Kind::Reminder | Kind::Mention => "task",
         }
     }
@@ -228,6 +230,18 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
                 );
             }
         }
+    }
+    for b in soft(crate::budgets::waiting(conn, ctx))? {
+        push(
+            Kind::Budget,
+            b.id,
+            format!(
+                "{} budget for {}, version {}",
+                b.year_label, b.unit_name, b.version
+            ),
+            Some(b.unit_id),
+            b.sent_at_ns,
+        );
     }
     Ok(out)
 }

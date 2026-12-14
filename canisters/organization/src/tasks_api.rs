@@ -39,6 +39,7 @@ pub enum TaskKindKey {
     Timesheet,
     Bill,
     InvoiceCredit,
+    Budget,
     Reminder,
     Mention,
 }
@@ -50,6 +51,7 @@ impl From<t::Kind> for TaskKindKey {
             t::Kind::Timesheet => TaskKindKey::Timesheet,
             t::Kind::Bill => TaskKindKey::Bill,
             t::Kind::InvoiceCredit => TaskKindKey::InvoiceCredit,
+            t::Kind::Budget => TaskKindKey::Budget,
             t::Kind::Reminder => TaskKindKey::Reminder,
             t::Kind::Mention => TaskKindKey::Mention,
         }

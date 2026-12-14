@@ -258,6 +258,18 @@ pub mod cap {
         kind: Review,
     };
 
+    /// Draft a budget for an office or location and everything under the
+    /// grant (#311): location managers and finance.
+    pub const BUDGET_DRAFT: Cap = Cap {
+        key: "budget.draft",
+        kind: Manage,
+    };
+    /// Approve or send back a budget (the owner).
+    pub const BUDGET_APPROVE: Cap = Cap {
+        key: "budget.approve",
+        kind: Review,
+    };
+
     pub const ALL: &[Cap] = &[
         ORG_READ,
         ORG_TAX_ID_READ,
@@ -302,6 +314,8 @@ pub mod cap {
         CASH_REVIEW,
         PAYROLL_READ,
         PAYROLL_APPROVE,
+        BUDGET_DRAFT,
+        BUDGET_APPROVE,
     ];
 }
 
@@ -412,6 +426,7 @@ impl Role {
                 BILLS_APPROVE,
                 FILES_SHARE,
                 SALES_IMPORT,
+                BUDGET_DRAFT,
             ],
             Role::HrManager => &[
                 ORG_READ,
@@ -441,6 +456,7 @@ impl Role {
                 CLAIMS_REVIEW,
                 BILLS_APPROVE,
                 CASH_OPERATE,
+                BUDGET_DRAFT,
             ],
             Role::Staff => &[ORG_READ, SELF_SERVICE, CUSTOMERS_READ],
             Role::Cpa => &[
