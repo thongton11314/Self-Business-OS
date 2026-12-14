@@ -1,6 +1,6 @@
 // The organization canister, with the signed-in person's identity.
 import type { Identity } from "@icp-sdk/core/agent";
-import { createActor, type ApiError, type Organization } from "../bindings/organization/organization";
+import type { ApiError, Organization } from "../bindings/organization/organization";
 import { organizationCanisterId } from "../config";
 import { watchMaintenance } from "../shell/maintenance";
 import { E2E } from "../auth/e2e";
@@ -376,17 +376,23 @@ export type Api = Pick<
 /** What a client holding an invoice's private link may call, without signing in. */
 export type PublicApi = Pick<Organization, "open_shared_invoice">;
 
-export function organizationApi(identity: Identity): Api {
+// The generated client is most of the app's code, so it loads after sign-in,
+// not with the sign-in page (#359).
+const bindings = () => import("../bindings/organization/organization");
+
+export async function organizationApi(identity: Identity): Promise<Api> {
   const id = organizationCanisterId();
   if (!id) throw new Error("The organization canister id is not configured.");
+  const { createActor } = await bindings();
   // A local replica (browser tests, #51) has its own root key; mainnet uses the built-in one.
   return watchMaintenance(createActor(id, { agentOptions: { identity, shouldFetchRootKey: E2E } }));
 }
 
 /** An anonymous connection, for pages opened from a private link (#86). */
-export function publicApi(): PublicApi {
+export async function publicApi(): Promise<PublicApi> {
   const id = organizationCanisterId();
   if (!id) throw new Error("The organization canister id is not configured.");
+  const { createActor } = await bindings();
   return watchMaintenance(createActor(id));
 }
 

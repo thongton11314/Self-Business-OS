@@ -1,26 +1,10 @@
 // Role-shaped menus (decision 0016). Pure functions, so every role's menu is unit tested.
-import { RoleKey } from "../bindings/organization/organization";
+import { RoleKey } from "../bindings/organization/enums";
 
 /** The release this build ships; items from later releases stay hidden. */
 export const CURRENT_RELEASE = 1;
 
-export type MenuId =
-  | "home"
-  | "time"
-  | "expenses"
-  | "insights"
-  | "locations"
-  | "sales"
-  | "booking"
-  | "bank"
-  | "books"
-  | "bills"
-  | "ask"
-  | "tasks"
-  | "reports"
-  | "admin"
-  | "me"
-  | "more";
+export type MenuId = "home" | "time" | "expenses" | "insights" | "locations" | "sales" | "booking" | "bank" | "books" | "bills" | "ask" | "tasks" | "reports" | "admin" | "me" | "more";
 
 export interface MenuItem {
   id: MenuId;
@@ -50,16 +34,7 @@ export const ITEMS: readonly MenuItem[] = [
   { id: "more", label: "More", path: "/more", release: 1 },
 ];
 
-const MANAGER_DESKTOP: MenuId[] = [
-  "home",
-  "insights",
-  "locations",
-  "sales",
-  "booking",
-  "tasks",
-  "reports",
-  "admin",
-];
+const MANAGER_DESKTOP: MenuId[] = ["home", "insights", "locations", "sales", "booking", "tasks", "reports", "admin"];
 const ACCOUNTING: MenuId[] = ["bank", "books", "bills"];
 const STAFF: MenuId[] = ["time", "expenses", "ask", "tasks", "me"];
 const MANAGER_PHONE: MenuId[] = ["home", "tasks", "ask", "reports", "more"];

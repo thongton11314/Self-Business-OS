@@ -5,7 +5,8 @@
 // fresh ticket, and the files canister says which chunks it already has.
 import type { Identity } from "@icp-sdk/core/agent";
 import { createActor, type Files } from "../bindings/files/files";
-import { FileKind, type FileTicket } from "../bindings/organization/organization";
+import { FileKind } from "../bindings/organization/enums";
+import type { FileTicket } from "../bindings/organization/organization";
 import { ok, type Api } from "./organization";
 import { watchMaintenance } from "../shell/maintenance";
 

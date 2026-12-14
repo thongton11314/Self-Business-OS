@@ -25,7 +25,7 @@ export function SharedInvoicePage({ api }: { api?: PublicApi }) {
     // Each open is recorded (#212): load once per visit.
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    queryFn: async () => ok(await (api ?? publicApi()).open_shared_invoice(code!)),
+    queryFn: async () => ok(await (api ?? (await publicApi())).open_shared_invoice(code!)),
   });
   if (!code || invoice.isError) {
     return (

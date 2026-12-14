@@ -2,7 +2,8 @@
 // (#288). On applies at once; off waits 24 hours and the owner is emailed.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ok, type Api } from "../api/organization";
-import { RoleKey, type CodeRequirementsView } from "../bindings/organization/organization";
+import { RoleKey } from "../bindings/organization/enums";
+import type { CodeRequirementsView } from "../bindings/organization/organization";
 import { ROLE_LABEL } from "../nav/roles";
 import { useT } from "../i18n";
 
