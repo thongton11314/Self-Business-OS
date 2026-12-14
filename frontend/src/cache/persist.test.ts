@@ -1,3 +1,4 @@
+import { Principal } from "@icp-sdk/core/principal";
 import { QueryClient } from "@tanstack/react-query";
 import { STORE_KEY, keepCopy, restoreCopy, wipeCopy } from "./persist";
 
@@ -74,4 +75,17 @@ test("a damaged copy is dropped", () => {
   sessionStorage.setItem(STORE_KEY, "{not json");
   expect(restoreCopy(client(), "alice", "r1")).toBe(false);
   expect(sessionStorage.getItem(STORE_KEY)).toBeNull();
+});
+
+test("sign-in IDs come back as principals, so restored screens can read them (#382)", () => {
+  const qc = client();
+  const stop = keepCopy(qc, "alice", "r1");
+  qc.setQueryData(["grants", "alice", "1"], [{ id: 1n, principal: Principal.fromText("aaaaa-aa") }]);
+  vi.advanceTimersByTime(1_500);
+  stop();
+  const fresh = client();
+  expect(restoreCopy(fresh, "alice", "r1")).toBe(true);
+  const [g] = fresh.getQueryData<{ id: bigint; principal: Principal }[]>(["grants", "alice", "1"])!;
+  expect(g.principal.toText()).toBe("aaaaa-aa");
+  expect(g.id).toBe(1n);
 });
