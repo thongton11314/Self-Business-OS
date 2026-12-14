@@ -243,3 +243,80 @@ impl From<d::View> for DashboardDataView {
         }
     }
 }
+
+// ---------------------------------------------------------------- saved views (#327)
+
+impl From<d::Which> for WhichView {
+    fn from(w: d::Which) -> Self {
+        match w {
+            d::Which::Saved(v) => WhichView::Saved(v as u64),
+            d::Which::Template(t) => WhichView::Template(t),
+        }
+    }
+}
+
+impl From<d::Filter> for DashboardFilterView {
+    fn from(f: d::Filter) -> Self {
+        Self {
+            period: f.period,
+            company_id: f.company_id.map(|v| v as u64),
+            location_id: f.location_id.map(|v| v as u64),
+            client_id: f.client_id.map(|v| v as u64),
+        }
+    }
+}
+
+/// A saved view: a dashboard and its filters under a name, never numbers.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SavedViewView {
+    pub id: u64,
+    pub name: String,
+    pub which: WhichView,
+    pub filter: DashboardFilterView,
+    /// Anyone in the organization with the link can open it.
+    pub shared: bool,
+    pub owner_name: String,
+    /// The caller saved it (and can delete it).
+    pub mine: bool,
+    pub created_at_ns: u64,
+}
+
+impl From<bos_core::saved_views::SavedView> for SavedViewView {
+    fn from(v: bos_core::saved_views::SavedView) -> Self {
+        Self {
+            id: v.id as u64,
+            name: v.name,
+            which: v.which.into(),
+            filter: v.filter.into(),
+            shared: v.shared,
+            owner_name: v.owner_name,
+            mine: v.mine,
+            created_at_ns: v.created_at_ns,
+        }
+    }
+}
+
+/// A view opened from its link.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct OpenedViewView {
+    pub view: SavedViewView,
+    /// A place in the filter was left out: the caller can't read it.
+    pub dropped: bool,
+}
+
+impl From<bos_core::saved_views::Opened> for OpenedViewView {
+    fn from(o: bos_core::saved_views::Opened) -> Self {
+        Self {
+            view: o.view.into(),
+            dropped: o.dropped,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NewSavedView {
+    pub which: WhichView,
+    pub name: String,
+    pub filter: DashboardFilterView,
+    pub shared: bool,
+}
