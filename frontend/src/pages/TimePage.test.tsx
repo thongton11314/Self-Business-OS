@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NodeKindKey, type MyTimeView, type NodeView, type TimeEntryView } from "../bindings/organization/organization";
 import { MyClockScreen, TeamNowScreen, hoursText, nsOf, type ClockActions } from "./TimePage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 const NOW = Date.UTC(2026, 11, 11, 18, 0);
 const nodes: NodeView[] = [
@@ -73,4 +74,15 @@ test("managers see forgotten clock-outs and fix them with a reason", async () =>
   expect(id).toBe(1n);
   expect(typeof end).toBe("bigint");
   expect(reason).toBe("Forgot to clock out");
+});
+
+test("in Vietnamese, the clock screen reads in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    render(<MyClockScreen my={{ in_directory: false, places: [], recent: [] }} nodes={nodes} actions={actions()} nowMs={NOW} />);
+    expect(screen.getByText(/Bạn có thể chấm công sau khi b/)).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });

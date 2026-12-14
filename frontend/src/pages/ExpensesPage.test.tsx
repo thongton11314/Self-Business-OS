@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { ClaimStatus, NodeKindKey, type ClaimView, type NodeView } from "../bindings/organization/organization";
 import { ClaimForm, MyClaims, ReviewClaims } from "./ExpensesPage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 const nodes: NodeView[] = [
   {
@@ -132,4 +133,15 @@ test("a final approval points to bills to pay, and the receipt shows on the card
   expect(openReceipt).toHaveBeenCalledWith(77n);
   fireEvent.click(screen.getByRole("button", { name: "Approve" }));
   expect(await screen.findByRole("status")).toHaveTextContent("bills to pay");
+});
+
+test("in Vietnamese, my claims read in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    render(<MyClaims claims={[claim({ status: ClaimStatus.SentBack, decision_note: "x" })]} nodes={nodes} onEdit={() => {}} onDelete={async () => {}} />);
+    expect(screen.getByRole("button", { name: "Sửa và gửi lại" })).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });

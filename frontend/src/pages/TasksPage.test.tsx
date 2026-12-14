@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { TaskKindKey, type TaskView } from "../bindings/organization/organization";
 import { AddReminder, dueLabel, TaskList } from "./TasksPage";
+import { loadVietnamese, setLanguage } from "../i18n";
 
 function withRouter(ui: ReactNode) {
   const root = createRootRoute({ component: Outlet });
@@ -85,4 +86,15 @@ test("given a task ticked done, when the save is in flight, then it is already g
   fail(new Error("The canister said no."));
   expect(await screen.findByRole("listitem", { name: reminder.title })).toBeInTheDocument();
   expect(screen.getByRole("alert")).toHaveTextContent("Couldn't mark it done, so it's back on the list. The canister said no.");
+});
+
+test("in Vietnamese, an empty inbox says so in Vietnamese", async () => {
+  await loadVietnamese();
+  setLanguage("vi");
+  try {
+    withRouter(<TaskList api={{} as never} tasks={[]} />);
+    expect(await screen.findByText(/Không có gì đang chờ/)).toBeInTheDocument();
+  } finally {
+    setLanguage("en");
+  }
 });
