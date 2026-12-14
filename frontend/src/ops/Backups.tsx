@@ -8,6 +8,7 @@ import { useState } from "react";
 import { ok, type Api } from "../api/organization";
 import type { ExportStarted } from "../bindings/organization/organization";
 import { bytes } from "./OperationsPage";
+import { dateLocale, useT } from "../i18n";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 const input = "rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900";
@@ -33,7 +34,7 @@ export async function downloadExport(api: Pick<Api, "export_chunk">, s: ExportSt
 }
 
 export function when(ns: bigint): string {
-  return new Date(Number(ns / 1_000_000n)).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+  return new Date(Number(ns / 1_000_000n)).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function Backups({ api, isOwner }: { api: BackupsApi; isOwner: boolean }) {
@@ -41,6 +42,7 @@ export function Backups({ api, isOwner }: { api: BackupsApi; isOwner: boolean })
   const status = useQuery({ queryKey: ["backups"], queryFn: async () => ok(await api.backups()), retry: false });
   const [key, setKey] = useState("");
   const [progress, setProgress] = useState<string>();
+  const { t } = useT();
   const setRecipient = useMutation({
     mutationFn: async () => ok(await api.set_export_key(key.trim())),
     onSuccess: () => {
@@ -50,10 +52,10 @@ export function Backups({ api, isOwner }: { api: BackupsApi; isOwner: boolean })
   });
   const exportNow = useMutation({
     mutationFn: async () => {
-      setProgress("Copying the database…");
+      setProgress(t("backup.copying"));
       const s = ok(await api.start_export());
       try {
-        const parts = await downloadExport(api, s, (n) => setProgress(`Downloading ${n} of ${s.run.chunks}…`));
+        const parts = await downloadExport(api, s, (n) => setProgress(t("backup.downloading", { n, total: s.run.chunks })));
         const url = URL.createObjectURL(new Blob(parts as BlobPart[], { type: "application/octet-stream" }));
         const a = document.createElement("a");
         a.href = url;
@@ -65,7 +67,7 @@ export function Backups({ api, isOwner }: { api: BackupsApi; isOwner: boolean })
       }
       return s;
     },
-    onSuccess: (s) => setProgress(`Saved an encrypted export of ${bytes(s.run.file_bytes)}.`),
+    onSuccess: (s) => setProgress(t("backup.saved", { size: bytes(s.run.file_bytes) })),
     onError: () => setProgress(undefined),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["backups"] }),
   });
@@ -76,25 +78,29 @@ export function Backups({ api, isOwner }: { api: BackupsApi; isOwner: boolean })
   return (
     <section aria-labelledby="backups" className={card}>
       <h2 id="backups" className="text-lg font-semibold">
-        Backups
+        {t("backup.title")}
       </h2>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-        Download the whole database, encrypted to the owner's public key. Only the owner's private key opens it, with the free age tool. A snapshot is also taken before every deploy.
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t("backup.help")}</p>
+      <p className="mt-2 text-sm">
+        {last
+          ? last.by_name
+            ? t("backup.lastBy", { when: when(last.started_at_ns), name: last.by_name, size: bytes(last.file_bytes) })
+            : t("backup.last", { when: when(last.started_at_ns), size: bytes(last.file_bytes) })
+          : t("backup.none")}
       </p>
-      <p className="mt-2 text-sm">{last ? `Last export: ${when(last.started_at_ns)}${last.by_name ? ` by ${last.by_name}` : ""}, ${bytes(last.file_bytes)}.` : "No export yet."}</p>
       {recipient ? (
         <>
-          <p className="mt-1 break-all text-xs text-slate-500">Encrypted to {recipient}</p>
-          {waiting && <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">The key was just changed. Exports use it from {when(activeFrom)}; the owner was emailed.</p>}
+          <p className="mt-1 break-all text-xs text-slate-500">{t("backup.encryptedTo", { key: recipient })}</p>
+          {waiting && <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">{t("backup.keyChanged", { when: when(activeFrom) })}</p>}
         </>
       ) : (
-        <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">{isOwner ? "Add your age public key below to turn exports on." : "The owner hasn't added their export key yet."}</p>
+        <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">{isOwner ? t("backup.addKey") : t("backup.noKey")}</p>
       )}
       {isOwner && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <input aria-label="Age public key" className={`${input} flex-1 font-mono text-xs`} placeholder="age1…" value={key} onChange={(e) => setKey(e.target.value)} />
+          <input aria-label={t("backup.keyLabel")} className={`${input} flex-1 font-mono text-xs`} placeholder="age1…" value={key} onChange={(e) => setKey(e.target.value)} />
           <button type="button" className={button} disabled={!key.trim().startsWith("age1") || setRecipient.isPending} onClick={() => setRecipient.mutate()}>
-            {recipient ? "Replace key" : "Save key"}
+            {recipient ? t("backup.replace") : t("backup.saveKey")}
           </button>
         </div>
       )}
@@ -102,12 +108,12 @@ export function Backups({ api, isOwner }: { api: BackupsApi; isOwner: boolean })
       {recipient && (
         <div className="mt-3 flex items-center gap-3">
           <button type="button" className={button} disabled={exportNow.isPending || waiting} onClick={() => exportNow.mutate()}>
-            Download encrypted export
+            {t("backup.download")}
           </button>
           {progress && <p className="text-sm text-slate-500">{progress}</p>}
         </div>
       )}
-      {exportNow.isError && <p className="mt-2 text-sm text-red-700">The export failed: {exportNow.error.message}</p>}
+      {exportNow.isError && <p className="mt-2 text-sm text-red-700">{t("backup.failed", { error: exportNow.error.message })}</p>}
     </section>
   );
 }

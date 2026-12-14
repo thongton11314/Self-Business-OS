@@ -2750,5 +2750,257 @@
   "roles.loading": {
     "text": "Đang tải…",
     "source": "2e7e4ae3"
+  },
+  "ops.level.ok": {
+    "text": "Ổn định",
+    "source": "b720efe2"
+  },
+  "ops.level.watch": {
+    "text": "Còn dưới 90 ngày cycles: hãy lên kế hoạch nạp thêm",
+    "source": "bf6ab823"
+  },
+  "ops.level.urgent": {
+    "text": "Còn dưới 30 ngày cycles: hãy nạp thêm ngay",
+    "source": "dd5fd046"
+  },
+  "ops.rec.financial": {
+    "text": "Hồ sơ tài chính",
+    "source": "c1f88b16"
+  },
+  "ops.rec.financialDetail": {
+    "text": "Sổ sách, hóa đơn phải trả, hóa đơn bán, giao dịch ngân hàng, biên lai và đề nghị hoàn chi",
+    "source": "613cb2ed"
+  },
+  "ops.rec.payroll": {
+    "text": "Hồ sơ lương",
+    "source": "6b760558"
+  },
+  "ops.rec.payrollDetail": {
+    "text": "Lương, bảng chấm công dùng để tính lương và biểu mẫu thuế",
+    "source": "1152b757"
+  },
+  "ops.rec.audit": {
+    "text": "Nhật ký kiểm tra",
+    "source": "34742914"
+  },
+  "ops.rec.auditDetail": {
+    "text": "Mọi thay đổi và thao tác bị từ chối",
+    "source": "bfa28985"
+  },
+  "ops.rec.customers": {
+    "text": "Hồ sơ khách hàng",
+    "source": "7b8ecd0b"
+  },
+  "ops.rec.customersDetail": {
+    "text": "Tên, lượt ghé và thông tin liên hệ",
+    "source": "609618fc"
+  },
+  "ops.rec.documents": {
+    "text": "Tài liệu khác",
+    "source": "e0a4896b"
+  },
+  "ops.rec.documentsDetail": {
+    "text": "Các tệp không phải biên lai hay sao kê",
+    "source": "8b3a466a"
+  },
+  "ops.title": {
+    "text": "Vận hành",
+    "source": "a78e754f"
+  },
+  "ops.loading": {
+    "text": "Đang tải…",
+    "source": "2e7e4ae3"
+  },
+  "ops.adminsOnly": {
+    "text": "Mục vận hành dành cho quản trị viên và chủ sở hữu.",
+    "source": "8afc0717"
+  },
+  "ops.hosting": {
+    "text": "Tình trạng máy chủ",
+    "source": "ba14d84d"
+  },
+  "ops.cycles": {
+    "text": "Số dư cycles",
+    "source": "64ea91d6"
+  },
+  "ops.burn": {
+    "text": "Tiêu hao mỗi ngày",
+    "source": "d4881445"
+  },
+  "ops.measuring": {
+    "text": "Đang đo (cần dữ liệu một ngày)",
+    "source": "59e63f49"
+  },
+  "ops.daysLeft": {
+    "text": "Số ngày còn lại",
+    "source": "dae78b6b"
+  },
+  "ops.notKnown": {
+    "text": "Chưa biết",
+    "source": "c815b1a3"
+  },
+  "ops.database": {
+    "text": "Cơ sở dữ liệu",
+    "source": "f09430d8"
+  },
+  "ops.stable": {
+    "text": "Bộ nhớ ổn định",
+    "source": "fe3d57ed"
+  },
+  "ops.heap": {
+    "text": "Bộ nhớ heap",
+    "source": "a69717ff"
+  },
+  "ops.hostingHelp": {
+    "text": "Đây là canister của tổ chức. Chủ sở hữu nạp thêm từ ứng dụng NNS; các bước có trong hướng dẫn vận hành máy chủ.",
+    "source": "fcf6aab0"
+  },
+  "ops.freeze": {
+    "text": "Đóng băng chỉ đọc",
+    "source": "a59f2f55"
+  },
+  "ops.frozen": {
+    "text": "Ứng dụng đang bị đóng băng. Mọi người vẫn xem được; không ai thay đổi được gì, và các tác vụ định kỳ tạm dừng.",
+    "source": "199aa81d"
+  },
+  "ops.frozenWhy": {
+    "text": "Ứng dụng đang bị đóng băng: {reason}. Mọi người vẫn xem được; không ai thay đổi được gì, và các tác vụ định kỳ tạm dừng.",
+    "source": "08b1570b"
+  },
+  "ops.freezeHelp": {
+    "text": "Dùng khi có sự cố: mọi người vẫn xem được, không ai thay đổi được gì, và các tác vụ định kỳ tạm dừng cho đến khi bạn gỡ bỏ.",
+    "source": "fb04783e"
+  },
+  "ops.reason": {
+    "text": "Lý do",
+    "source": "41314139"
+  },
+  "ops.reasonPlaceholder": {
+    "text": "Lý do (hiển thị cho mọi người)",
+    "source": "83d219af"
+  },
+  "ops.lift": {
+    "text": "Gỡ đóng băng",
+    "source": "f82a39a2"
+  },
+  "ops.freezeNow": {
+    "text": "Đóng băng ứng dụng",
+    "source": "856c41b2"
+  },
+  "ops.ownerFreeze": {
+    "text": "Chỉ chủ sở hữu mới đóng băng hoặc gỡ đóng băng được ứng dụng.",
+    "source": "688df04b"
+  },
+  "ops.retention": {
+    "text": "Thời gian lưu giữ",
+    "source": "f1db8c31"
+  },
+  "ops.retentionHelp": {
+    "text": "Thời gian lưu giữ mỗi loại hồ sơ. Hồ sơ tài chính và lương có mức tối thiểu 7 năm theo luật, không thể giảm.",
+    "source": "11599691"
+  },
+  "ops.atLeast.one": {
+    "text": "{detail}. Tối thiểu {count} năm.",
+    "source": "28aae9c2"
+  },
+  "ops.atLeast.other": {
+    "text": "{detail}. Tối thiểu {count} năm.",
+    "source": "9254034d"
+  },
+  "ops.yearsLabel": {
+    "text": "{label} số năm",
+    "source": "8154ebbd"
+  },
+  "ops.years": {
+    "text": "năm",
+    "source": "2166e5bd"
+  },
+  "ops.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "ops.sessions": {
+    "text": "Thời gian phiên đăng nhập",
+    "source": "6ed50405"
+  },
+  "ops.sessionsHelp": {
+    "text": "Thời gian một người giữ trạng thái đăng nhập, từ 1 đến 24 giờ. Người có nhiều vai trò sẽ nhận thời gian ngắn nhất. Phiên ngắn cho chủ sở hữu, quản trị viên và nhân sự giúp hạn chế thiệt hại khi bị lấy cắp đăng nhập. Thay đổi áp dụng từ lần đăng nhập tiếp theo của mỗi người.",
+    "source": "994c9510"
+  },
+  "ops.hours.one": {
+    "text": "{count} giờ",
+    "source": "8befa862"
+  },
+  "ops.hours.other": {
+    "text": "{count} giờ",
+    "source": "5b4592c3"
+  },
+  "backup.copying": {
+    "text": "Đang sao chép cơ sở dữ liệu…",
+    "source": "032b6862"
+  },
+  "backup.downloading": {
+    "text": "Đang tải {n}/{total}…",
+    "source": "cc4b316a"
+  },
+  "backup.saved": {
+    "text": "Đã lưu bản xuất mã hóa dung lượng {size}.",
+    "source": "84310d07"
+  },
+  "backup.title": {
+    "text": "Sao lưu",
+    "source": "2bddaf64"
+  },
+  "backup.help": {
+    "text": "Tải xuống toàn bộ cơ sở dữ liệu, được mã hóa bằng khóa công khai của chủ sở hữu. Chỉ khóa riêng của chủ sở hữu mở được, bằng công cụ age miễn phí. Mỗi lần triển khai cũng có một bản chụp.",
+    "source": "a9eaccc5"
+  },
+  "backup.last": {
+    "text": "Lần xuất gần nhất: {when}, {size}.",
+    "source": "248271c6"
+  },
+  "backup.lastBy": {
+    "text": "Lần xuất gần nhất: {when} bởi {name}, {size}.",
+    "source": "53b08e4c"
+  },
+  "backup.none": {
+    "text": "Chưa có bản xuất nào.",
+    "source": "4ba53ba0"
+  },
+  "backup.encryptedTo": {
+    "text": "Mã hóa cho {key}",
+    "source": "4beac7e7"
+  },
+  "backup.keyChanged": {
+    "text": "Khóa vừa được thay đổi. Các bản xuất dùng khóa này từ {when}; chủ sở hữu đã nhận email.",
+    "source": "3c75ca02"
+  },
+  "backup.addKey": {
+    "text": "Thêm khóa công khai age của bạn bên dưới để bật tính năng xuất.",
+    "source": "662fafd9"
+  },
+  "backup.noKey": {
+    "text": "Chủ sở hữu chưa thêm khóa xuất.",
+    "source": "a45bcccd"
+  },
+  "backup.keyLabel": {
+    "text": "Khóa công khai age",
+    "source": "ebbfb1b6"
+  },
+  "backup.replace": {
+    "text": "Thay khóa",
+    "source": "a606b990"
+  },
+  "backup.saveKey": {
+    "text": "Lưu khóa",
+    "source": "65b81707"
+  },
+  "backup.download": {
+    "text": "Tải bản xuất đã mã hóa",
+    "source": "189ccf19"
+  },
+  "backup.failed": {
+    "text": "Xuất dữ liệu thất bại: {error}",
+    "source": "ef4c5793"
   }
 }
