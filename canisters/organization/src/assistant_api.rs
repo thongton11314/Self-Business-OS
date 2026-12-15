@@ -634,15 +634,17 @@ pub struct MonthReviewOutcome {
 }
 
 /// Writes a version's review with one model call within the owner's Ask limits.
-pub async fn write_month_review(version: i64) -> ApiResult<MonthReviewOutcome> {
+/// Writes the review that `start` (taken through the guard by the endpoint)
+/// cleared to go ahead.
+pub async fn write_month_review(
+    version: i64,
+    start: bos_core::month_review::Start,
+) -> ApiResult<MonthReviewOutcome> {
     use bos_core::month_review as m;
     let note = |written: bool, message: &str| MonthReviewOutcome {
         written,
         message: message.into(),
     };
-    let start = guard::update("write_month_review", None, |c, ctx| {
-        m::start(c, ctx, version)
-    })?;
     let (model, key, slot, body) = match start {
         m::Start::Done => return Ok(note(false, "")),
         m::Start::Paused(why) => return Ok(note(false, &why)),

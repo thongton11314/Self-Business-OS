@@ -4575,7 +4575,11 @@ fn month_review_to_write() -> ApiResult<Option<u64>> {
 /// owner's Ask limits. A note instead when Ask can't go ahead.
 #[ic_cdk::update]
 async fn write_month_review(version_id: u64) -> ApiResult<assistant_api::MonthReviewOutcome> {
-    assistant_api::write_month_review(id(version_id)?).await
+    let version = id(version_id)?;
+    let start = guard::update("write_month_review", None, |c, ctx| {
+        bos_core::month_review::start(c, ctx, version)
+    })?;
+    assistant_api::write_month_review(version, start).await
 }
 
 /// The newest Month in review of each company whose books the caller reads.
