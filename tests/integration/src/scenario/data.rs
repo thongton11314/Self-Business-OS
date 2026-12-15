@@ -459,6 +459,19 @@ pub fn company_of_place(place: &str) -> &'static Company {
         .expect("place")
 }
 
+/// On staging nobody can sign as the owner, so a second accountant is the
+/// second person on the bank inbox there (#211). The local run has the owner do
+/// it (#435, decision 0054).
+pub const LIVE_SECOND_ACCOUNTANT: Person = Person {
+    slug: "hoa-bui",
+    name: "Hoa Bui",
+    role: RoleKey::Accountant,
+    companies: ALL,
+    place: None,
+    title: "Staff accountant",
+    pay_cents: 3_400,
+};
+
 pub fn person(slug: &str) -> &'static Person {
     PEOPLE.iter().find(|p| p.slug == slug).expect("person")
 }

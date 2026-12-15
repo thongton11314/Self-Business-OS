@@ -12,8 +12,10 @@
 //! - Bump [`SCENARIO_VERSION`] whenever the generated data changes, and update
 //!   `docs/scenario.md`.
 
+pub mod check;
 pub mod data;
 pub mod driver;
+pub mod net;
 
 use std::collections::BTreeMap;
 
@@ -179,6 +181,255 @@ pub fn load(d: &dyn Driver) -> Outcome {
     hire_everyone(d, &mut o, &origin, &day);
     setup_money(d, &mut o);
 
+    run_quarter(d, &mut o, &mut rng, &origin);
+    o
+}
+
+/// The staging run (#431) in the two stages the app's 24-hour waits divide it
+/// into. The owner grants the runner Admin a day before [`Stage::Setup`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    /// The runner adds the companies, places, titles and business lines, and
+    /// invites everyone.
+    Setup,
+    /// A day later, once the HR and posting roles have started: directory
+    /// records, vendors and banks, the quarter's dated records, and today's
+    /// clock-ins.
+    Quarter,
+}
+
+/// Runs one stage of the scenario on an organization the runner is Admin of,
+/// without moving the clock (see [`Driver::moves_clock`]).
+pub fn load_live(d: &dyn Driver, stage: Stage) -> Outcome {
+    let mut o = Outcome::default();
+    let origin = d.app_origin();
+    match stage {
+        Stage::Setup => {
+            o.root = root(d);
+            setup_business(d, &mut o);
+            invite_everyone(d, &mut o, &origin);
+        }
+        Stage::Quarter => {
+            find_places(d, &mut o);
+            add_records(d, &mut o);
+            setup_money(d, &mut o);
+            let mut rng = Rng::new(SEED);
+            run_quarter(d, &mut o, &mut rng, &origin);
+            work_today(d, &mut o);
+        }
+    }
+    o
+}
+
+fn root(d: &dyn Driver) -> u64 {
+    let nodes: Vec<NodeView> = ok("list_nodes", read(d, RUNNER, "list_nodes", ()));
+    nodes
+        .iter()
+        .find(|n| n.parent_id.is_none())
+        .expect("organization root")
+        .id
+}
+
+/// The companies and places the setup stage made, found by name.
+pub fn find_places(d: &dyn Driver, o: &mut Outcome) {
+    let nodes: Vec<NodeView> = ok("list_nodes", read(d, RUNNER, "list_nodes", ()));
+    o.root = nodes
+        .iter()
+        .find(|n| n.parent_id.is_none())
+        .expect("organization root")
+        .id;
+    for c in COMPANIES {
+        let company = nodes
+            .iter()
+            .find(|n| n.name == c.name && !n.archived && n.entity.is_some())
+            .unwrap_or_else(|| panic!("{} is not there; run the setup stage first", c.name));
+        o.companies.insert(c.key, company.id);
+        for p in c.places {
+            let place = nodes
+                .iter()
+                .find(|n| n.name == p.name && n.legal_entity_id == Some(company.id) && !n.archived)
+                .unwrap_or_else(|| panic!("{} is not there", p.name));
+            o.places.insert(p.key, place.id);
+        }
+    }
+}
+
+/// Everyone on staging, with the second accountant who stands in for the owner.
+pub fn live_people() -> Vec<&'static Person> {
+    PEOPLE
+        .iter()
+        .chain(std::iter::once(&LIVE_SECOND_ACCOUNTANT))
+        .collect()
+}
+
+/// Staging: the runner invites everyone, since only the owner may ask to hire
+/// managers and nobody can sign as the owner there. Staff and managers start at
+/// once; HR and posting roles start 24 hours later.
+fn invite_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str) {
+    for p in live_people().into_iter().filter(|p| p.slug != RUNNER) {
+        let node = match p.place {
+            Some(pl) => place_id(o, pl),
+            None => o.companies[p.companies[0]],
+        };
+        let issued: InviteIssued = ok(
+            &format!("admin invites {}", p.name),
+            call(
+                d,
+                RUNNER,
+                "create_invite",
+                (NewInvite {
+                    email: None,
+                    role: p.role,
+                    node_id: node,
+                    mode: mode_for(p.role),
+                    grant_valid_to_ns: valid_to(p.role),
+                    needs_approval: false,
+                    app_origin: origin.to_string(),
+                    language: None,
+                },),
+            ),
+        );
+        let joined: JoinedTeam = ok(
+            &format!("{} opens their invite", p.name),
+            call(
+                d,
+                p.slug,
+                "redeem_invite",
+                (issued.code.clone().expect("code"),),
+            ),
+        );
+        if joined.waiting == Some(true) {
+            ok::<JoinedTeam>(
+                &format!("admin lets {} in", p.name),
+                call(d, RUNNER, "let_in_invite", (issued.id,)),
+            );
+        }
+        for extra in p.companies.iter().skip(1) {
+            ok::<u64>(
+                &format!("admin gives {} the same role at another company", p.name),
+                call(
+                    d,
+                    RUNNER,
+                    "grant_access",
+                    (GrantRequest {
+                        custom_role_id: None,
+                        principal: d.principal(p.slug),
+                        role: p.role,
+                        node_id: o.companies[extra],
+                        mode: mode_for(p.role),
+                        valid_from_ns: None,
+                        valid_to_ns: valid_to(p.role),
+                    },),
+                ),
+            );
+        }
+        o.count("people joined", 1);
+    }
+}
+
+/// Staging, once HR has started: HR adds everyone's directory record with their
+/// job. Nobody links a record to their own sign-in and an Admin can't manage
+/// people, so HR's own record stays unlinked there until the owner links it.
+fn add_records(d: &dyn Driver, o: &mut Outcome) {
+    let titles = job_titles(d);
+    for p in live_people() {
+        let by = "linh-tran";
+        let link = (p.slug != by).then(|| d.principal(p.slug).to_text());
+        let (company, location) = match p.place {
+            Some(pl) => (company_of_place(pl).key, Some(place_id(o, pl))),
+            // The runner works for the holding company, filed under the first.
+            None => (p.companies.first().copied().unwrap_or("lotus"), None),
+        };
+        let pid: u64 = ok(
+            &format!("{by} adds {} to the directory", p.name),
+            call(
+                d,
+                by,
+                "save_person",
+                (PersonInputView {
+                    id: None,
+                    display_name: p.name.into(),
+                    work_email: Some(format!(
+                        "{}@lotuspetal.example.com",
+                        p.slug.replace('-', ".")
+                    )),
+                    work_phone: None,
+                    principal: link,
+                    personal: None,
+                    first_job: Some(JobInputView {
+                        id: None,
+                        person_id: 0,
+                        company_id: o.companies[company],
+                        location_id: location,
+                        job_title_id: titles.get(p.title).copied(),
+                        manager_id: None,
+                        start_date: "2026-08-25".into(),
+                        end_date: None,
+                        pay_type: PayTypeKey::Hourly,
+                        remote: None,
+                    }),
+                },),
+            ),
+        );
+        o.people.insert(p.slug, pid);
+    }
+}
+
+/// Staging: the bookkeepers' day is today, since clock times can't be dated.
+fn work_today(d: &dyn Driver, o: &mut Outcome) {
+    let mut rng = Rng::new(SEED ^ 0x7);
+    let company = o.companies["bluebonnet"];
+    let clients: Vec<ClientView> = ok("clients", read(d, "priya-nair", "list_clients", (company,)));
+    let hourly: Vec<u64> = clients
+        .iter()
+        .filter(|c| matches!(c.billing_method, BillingMethod::Hourly))
+        .map(|c| c.id)
+        .collect();
+    let staff = staff_at("houston");
+    for p in &staff {
+        let mine: MyTimeView = ok(
+            "my_time",
+            read(
+                d,
+                p.slug,
+                "my_time",
+                (
+                    d.now_ns() - 86_400_000_000_000,
+                    d.now_ns() + 86_400_000_000_000,
+                ),
+            ),
+        );
+        let job = mine.places[0].job_id;
+        ok::<u64>(
+            "bookkeeper clocks in",
+            call(d, p.slug, "clock_in", (job, None::<u64>)),
+        );
+    }
+    for p in &staff {
+        let client = *rng.pick(&hourly);
+        ok::<()>(
+            "bookkeeper clocks out with the client",
+            call(
+                d,
+                p.slug,
+                "clock_out",
+                (ClockOutRequest {
+                    tag: TimeTag {
+                        client_id: Some(client),
+                        project: Some("Monthly books".into()),
+                    },
+                    cash_tips_cents: 0,
+                    note: None,
+                    device_time_ns: None,
+                },),
+            ),
+        );
+        o.count("clock-ins", 1);
+    }
+}
+
+/// Opening capital, then September to November day by day.
+fn run_quarter(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, origin: &str) {
     // ---- Opening capital, the last day of August ---------------------------
     d.clock_to(at("2026-08-31", 10, 0));
     for c in COMPANIES {
@@ -241,12 +492,11 @@ pub fn load(d: &dyn Driver) -> Outcome {
     let mut books = Books::default();
     let mut date = FIRST_DAY.to_string();
     while date.as_str() <= END_DAY {
-        run_day(d, &mut o, &mut rng, &mut books, &date, &origin);
+        run_day(d, o, rng, &mut books, &date, origin);
         date = add_days(&date, 1);
     }
     d.clock_to(at(END_DAY, 23, 0));
     d.settle();
-    o
 }
 
 /// Account ids by code for a company.
@@ -714,8 +964,11 @@ fn run_day(
     let dom: u32 = date[8..10].parse().unwrap();
     let active = date <= LAST_DAY;
 
+    // Clock times can't be dated on the network: no past clock-ins there, so no
+    // timesheets or invoices from hours either (see `work_today`).
+    let live = !d.moves_clock();
     // 8:00 Monday: last week's timesheets are submitted and approved.
-    if dow == 0 && date > FIRST_DAY {
+    if dow == 0 && date > FIRST_DAY && !live {
         d.clock_to(at(date, 8, 0));
         timesheets(d, o, &add_days(date, -7));
     }
@@ -732,8 +985,9 @@ fn run_day(
                 "claim {claim}: {:?}",
                 v.status
             );
-            // The reimbursement posts on the day it is approved.
-            if date <= LAST_DAY {
+            // The reimbursement posts on the day it is approved (on the
+            // network, the day of the run).
+            if date <= LAST_DAY && !live {
                 o.expected
                     .entry(company)
                     .or_default()
@@ -752,13 +1006,17 @@ fn run_day(
         invoices_for_day(d, o, rng, b, date, dom, origin);
     }
     // 9:30 to 17:00 weekdays: the bookkeepers. day.
-    if active && dow < 5 {
+    if active && dow < 5 && !live {
         bookkeeping_day(d, o, rng, date);
     }
     // 17:30 the 3rd: last month's bank statement is imported and matched.
     // 17:45 the 5th: last month is closed.
     if dom == 3 && date > "2026-09-30" {
         d.clock_to(at(date, 17, 30));
+        if live {
+            // Card deposits match posted sales days: wait for the timer.
+            wait_for_sales_days(d, b, &add_days(date, -3));
+        }
         bank_month(d, o, b, &add_days(date, -3));
     }
     if dom == 5 && date > "2026-09-30" {
@@ -986,7 +1244,7 @@ fn invoices_for_day(
                 .push((company, add_days(date, after), total, Pay::Invoice(draft)));
             o.count("invoices", 1);
         };
-    if dom == 2 && date > "2026-09-30" {
+    if dom == 2 && date > "2026-09-30" && d.moves_clock() {
         let first = format!("{}-01", &add_days(date, -2)[0..7]);
         let last = add_days(date, -2);
         for c in CLIENTS.iter().filter(|c| c.hourly_cents > 0) {
@@ -1408,6 +1666,12 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
                 ),
             ),
         );
+        // Nobody signs as the owner on staging: the second accountant does it there.
+        let matcher = if d.moves_clock() {
+            OWNER
+        } else {
+            LIVE_SECOND_ACCOUNTANT.slug
+        };
         let e = o.expected.entry(c.key).or_default();
         for (i, (_, _, cents, pay)) in lines.iter().enumerate() {
             let tag = format!("{:05}", i + 1);
@@ -1424,10 +1688,10 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
                 },
             };
             ok::<()>(
-                &format!("owner matches a bank line ({pay:?})"),
+                &format!("{matcher} matches a bank line ({pay:?})"),
                 call(
                     d,
-                    OWNER,
+                    matcher,
                     "match_bank_line",
                     (
                         l.id,
@@ -1446,6 +1710,37 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
         }
         o.count("bank lines matched", lines.len() as u64);
     }
+}
+
+/// Waits (a timer period at a time, up to two hours) until every sales day
+/// whose card deposit lands in `last_day`'s month has posted.
+fn wait_for_sales_days(d: &dyn Driver, b: &Books, last_day: &str) {
+    let month = &last_day[0..7];
+    let mut days: Vec<(u64, String)> = b
+        .bank
+        .iter()
+        .filter(|(_, date, _, _)| &date[0..7] == month)
+        .filter_map(|(_, _, _, pay)| match pay {
+            Pay::Deposit { unit, day } => Some((*unit, day.clone())),
+            _ => None,
+        })
+        .collect();
+    for _ in 0..8 {
+        days.retain(|(unit, day)| {
+            let v: ApiResult<Vec<organization::money_in::SalesDayView>> = read(
+                d,
+                "morgan-ellis",
+                "list_sales_days",
+                (day.clone(), Some(*unit)),
+            );
+            !ok("sales day", v).iter().all(|s| s.journal_id.is_some())
+        });
+        if days.is_empty() {
+            return;
+        }
+        d.settle();
+    }
+    panic!("sales days still not posted after two hours: {days:?}");
 }
 
 /// SHA-256 of the statement as a CSV file, as the browser sends it.

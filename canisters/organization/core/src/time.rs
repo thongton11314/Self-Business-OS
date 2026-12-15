@@ -55,6 +55,16 @@ pub struct Entry {
     pub note: Option<String>,
     /// Still open 16 hours after clock-in.
     pub forgotten: bool,
+    /// How the clock-in was checked (#444).
+    pub check: crate::clock_check::Kind,
+    /// The first clock-in from a phone set up after an earlier one.
+    pub check_new_device: bool,
+    /// Why a clock-in at a checked place wasn't checked.
+    pub check_reason: Option<String>,
+    /// Clocked out automatically at the place's limit and not fixed yet (#460).
+    pub auto_closed: bool,
+    /// A clock-in photo is kept (for 30 days).
+    pub has_photo: bool,
 }
 
 impl Entry {
@@ -71,6 +81,8 @@ pub struct ClockPlace {
     pub job_title: Option<String>,
     /// A tag is required at clock-out for this job.
     pub tag_required: bool,
+    /// What this place asks for at clock-in (#444).
+    pub check: crate::clock_check::Mode,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,6 +91,8 @@ pub struct MyTime {
     pub in_directory: bool,
     pub places: Vec<ClockPlace>,
     pub open: Option<Entry>,
+    /// The credential ids of the caller's clock-in passkeys (#444).
+    pub passkeys: Vec<Vec<u8>>,
     /// The caller's entries that started in the asked range, newest first.
     pub recent: Vec<Entry>,
 }
@@ -189,6 +203,11 @@ fn me_required(conn: &Connection, ctx: &Ctx) -> CoreResult<(i64, String, Vec<Job
     })
 }
 
+/// The caller's person id, for checks tied to them (#444).
+pub(crate) fn caller_person(conn: &Connection, ctx: &Ctx) -> CoreResult<i64> {
+    Ok(me_required(conn, ctx)?.0)
+}
+
 fn tag_required(conn: &Connection, job: &Job) -> CoreResult<bool> {
     let n: i64 = conn.query_row(
         "SELECT count(*) FROM time_tag_rule
@@ -201,7 +220,8 @@ fn tag_required(conn: &Connection, job: &Job) -> CoreResult<bool> {
 
 pub(crate) const SELECT: &str = "SELECT e.id, e.person_id, p.display_name, e.job_id, e.place_id,
         e.started_at_ns, e.ended_at_ns, e.client_id, e.project, e.cash_tips_cents, e.offline,
-        e.note
+        e.note, e.check_kind, e.check_new_device, e.check_reason,
+        EXISTS (SELECT 1 FROM clock_photo cp WHERE cp.entry_id = e.id), e.auto_closed
      FROM time_entry e JOIN person p ON p.id = e.person_id";
 
 pub(crate) fn row(r: &rusqlite::Row<'_>, now_ns: u64) -> rusqlite::Result<Entry> {
@@ -221,10 +241,15 @@ pub(crate) fn row(r: &rusqlite::Row<'_>, now_ns: u64) -> rusqlite::Result<Entry>
         offline: r.get::<_, i64>(10)? != 0,
         note: r.get(11)?,
         forgotten: ended.is_none() && now_ns.saturating_sub(started) >= FORGOTTEN_AFTER_NS,
+        check: crate::clock_check::Kind::from_key(&r.get::<_, String>(12)?),
+        check_new_device: r.get::<_, i64>(13)? != 0,
+        check_reason: r.get(14)?,
+        has_photo: r.get::<_, i64>(15)? != 0,
+        auto_closed: r.get::<_, i64>(16)? != 0,
     })
 }
 
-fn entry(conn: &Connection, id: i64, now_ns: u64) -> CoreResult<Entry> {
+pub(crate) fn entry(conn: &Connection, id: i64, now_ns: u64) -> CoreResult<Entry> {
     conn.query_row(&format!("{SELECT} WHERE e.id = ?1"), [id], |r| {
         row(r, now_ns)
     })
@@ -263,7 +288,7 @@ pub(crate) fn invoice_of(conn: &Connection, id: i64) -> CoreResult<Option<i64>> 
         .flatten())
 }
 
-fn open_of(conn: &Connection, person: i64, now_ns: u64) -> CoreResult<Option<Entry>> {
+pub(crate) fn open_of(conn: &Connection, person: i64, now_ns: u64) -> CoreResult<Option<Entry>> {
     Ok(conn
         .query_row(
             &format!("{SELECT} WHERE e.person_id = ?1 AND e.ended_at_ns IS NULL"),
@@ -273,7 +298,7 @@ fn open_of(conn: &Connection, person: i64, now_ns: u64) -> CoreResult<Option<Ent
         .optional()?)
 }
 
-fn digest(e: &Entry) -> String {
+pub(crate) fn digest(e: &Entry) -> String {
     format!(
         "{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}",
         e.person_id,
@@ -285,10 +310,13 @@ fn digest(e: &Entry) -> String {
         e.cash_tips_cents,
         e.offline,
         e.note
-    )
+    ) + &match e.check {
+        crate::clock_check::Kind::None => String::new(),
+        k => format!("|{}|{}|{:?}", k.key(), e.check_new_device, e.check_reason),
+    }
 }
 
-fn event(
+pub(crate) fn event(
     conn: &Connection,
     ctx: &Ctx,
     action: &str,
@@ -339,6 +367,7 @@ pub fn my_time(conn: &Connection, ctx: &Ctx, from_ns: u64, to_ns: u64) -> CoreRe
             in_directory: false,
             places: Vec::new(),
             open: None,
+            passkeys: Vec::new(),
             recent: Vec::new(),
         });
     };
@@ -349,6 +378,7 @@ pub fn my_time(conn: &Connection, ctx: &Ctx, from_ns: u64, to_ns: u64) -> CoreRe
             place_id: j.place(),
             job_title: j.job_title.clone(),
             tag_required: tag_required(conn, j)?,
+            check: crate::clock_check::mode_at(conn, j.place())?,
         });
     }
     let mut stmt = conn.prepare_cached(&format!(
@@ -365,16 +395,32 @@ pub fn my_time(conn: &Connection, ctx: &Ctx, from_ns: u64, to_ns: u64) -> CoreRe
         in_directory: true,
         places,
         open: open_of(conn, person, ctx.now_ns)?,
+        passkeys: crate::clock_check::passkeys_of(conn, person)?,
         recent,
     })
 }
 
 /// Clocks the caller in for one of their current jobs. Returns the entry id.
+/// At a place that checks clock-ins this is marked "not checked" (#444).
 pub fn clock_in(
     conn: &Connection,
     ctx: &Ctx,
     job_id: i64,
     device_time_ns: Option<u64>,
+) -> CoreResult<i64> {
+    clock_in_checked(conn, ctx, job_id, device_time_ns, None, &[])
+}
+
+/// Clocks the caller in with the place's check (#444): a passkey answer, a photo,
+/// or the reason it was skipped. A missed check never blocks; it is recorded.
+/// `origins` are this install's app addresses (empty on a local replica).
+pub fn clock_in_checked(
+    conn: &Connection,
+    ctx: &Ctx,
+    job_id: i64,
+    device_time_ns: Option<u64>,
+    proof: Option<&crate::clock_check::Proof>,
+    origins: &[String],
 ) -> CoreResult<i64> {
     let (person, _, jobs) = me_required(conn, ctx)?;
     let job = jobs
@@ -427,7 +473,11 @@ pub fn clock_in(
         ],
     )?;
     let id = conn.last_insert_rowid();
+    let check =
+        crate::clock_check::outcome(conn, ctx, person, job.place(), offline, proof, origins)?;
+    crate::clock_check::record(conn, ctx, id, &check)?;
     crate::timesheet::new_time(conn, ctx, person, job.place(), at)?;
+    crate::time_fix::after_punch(conn, ctx, person, job.place(), at)?;
     event(
         conn,
         ctx,
@@ -516,6 +566,7 @@ pub fn clock_out(conn: &Connection, ctx: &Ctx, c: &ClockOut) -> CoreResult<()> {
         ],
     )?;
     let after = entry(conn, before.id, ctx.now_ns)?;
+    crate::time_fix::after_punch(conn, ctx, before.person_id, before.place_id, at)?;
     event(conn, ctx, "time.clock_out", Some(&before), &after)
 }
 
@@ -698,7 +749,7 @@ pub fn fix_entry(
     let note: String = note.chars().take(MAX_NOTE_LEN).collect();
     conn.execute(
         "UPDATE time_entry SET started_at_ns = ?1, ended_at_ns = ?2, note = ?3, updated_by = ?4,
-             updated_at_ns = ?5
+             updated_at_ns = ?5, auto_closed = 0
          WHERE id = ?6",
         rusqlite::params![
             started_at_ns as i64,
@@ -711,6 +762,93 @@ pub fn fix_entry(
     )?;
     let after = entry(conn, id, ctx.now_ns)?;
     event(conn, ctx, "time.fix", Some(&before), &after)
+}
+
+/// A manager adds a shift the person didn't clock, from an approved fix (#459):
+/// the same checks as fixing an entry (not your own, no overlap, the week not
+/// locked). `end` None leaves it open, when the person is still at work.
+pub(crate) fn add_missed(
+    conn: &Connection,
+    ctx: &Ctx,
+    person: i64,
+    job_id: i64,
+    start: u64,
+    end: Option<u64>,
+    reason: &str,
+) -> CoreResult<i64> {
+    let job = job_of(conn, job_id)?;
+    let owner: i64 = conn.query_row("SELECT person_id FROM job WHERE id = ?1", [job_id], |r| {
+        r.get(0)
+    })?;
+    if owner != person {
+        return Err(CoreError::Invalid("that job isn't theirs".into()));
+    }
+    access::authorize(conn, ctx, cap::TIME_MANAGE, job.place())?;
+    if people::current_jobs_of(conn, &ctx.actor, ctx.now_ns)?.is_some_and(|(me, _, _)| me == person)
+    {
+        return Err(CoreError::Denied(
+            "your own time is fixed by your manager".into(),
+        ));
+    }
+    if start > ctx.now_ns || end.is_some_and(|e| e > ctx.now_ns) {
+        return Err(CoreError::Invalid("times can't be in the future".into()));
+    }
+    if end.is_some_and(|e| e <= start) {
+        return Err(CoreError::Invalid(
+            "the clock-out is before the clock-in".into(),
+        ));
+    }
+    if end.is_none() && open_of(conn, person, ctx.now_ns)?.is_some() {
+        return Err(CoreError::Invalid("they are clocked in already".into()));
+    }
+    if crate::timesheet::locked(conn, person, job.place(), start)? {
+        return Err(CoreError::Invalid(
+            "that week's timesheet is submitted or approved; send it back or reopen it first"
+                .into(),
+        ));
+    }
+    let overlap: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM time_entry WHERE person_id = ?1
+                 AND started_at_ns < ?3 AND (ended_at_ns IS NULL OR ended_at_ns > ?2)",
+            rusqlite::params![person, start as i64, end.unwrap_or(u64::MAX >> 1) as i64],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if overlap.is_some() {
+        return Err(CoreError::Invalid(
+            "that overlaps another entry for the same person".into(),
+        ));
+    }
+    let note: String = format!("Added: {reason}")
+        .chars()
+        .take(MAX_NOTE_LEN)
+        .collect();
+    conn.execute(
+        "INSERT INTO time_entry (person_id, job_id, place_id, started_at_ns, ended_at_ns, note,
+             offline, created_by, updated_by, updated_at_ns)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?7, ?8)",
+        rusqlite::params![
+            person,
+            job.id,
+            job.place(),
+            start as i64,
+            end.map(|v| v as i64),
+            note,
+            &ctx.actor,
+            ctx.now_ns as i64
+        ],
+    )?;
+    let id = conn.last_insert_rowid();
+    crate::timesheet::new_time(conn, ctx, person, job.place(), start)?;
+    event(
+        conn,
+        ctx,
+        "time.add_missed",
+        None,
+        &entry(conn, id, ctx.now_ns)?,
+    )?;
+    Ok(id)
 }
 
 // ---------------------------------------------------------------- tag rules

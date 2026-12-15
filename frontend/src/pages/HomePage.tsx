@@ -35,6 +35,7 @@ import { useMe, useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
 import { MyPlaces } from "../nav/Pinned";
 import { MonthReviews } from "../reports/MonthReview";
+import { OnTheClock, WorkSwitch } from "../home/WorkSwitch";
 import { WorkStyleKey, stateName, useTeamByState, useWorkStyle } from "../setup/workStyle";
 import type { TeamView } from "../bindings/organization/organization";
 
@@ -55,12 +56,14 @@ export function HomePage() {
   const { t } = useT();
   return (
     <section className="max-w-3xl space-y-6">
+      <WorkSwitch side="business" />
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t("home.title")}</h1>
         <Link to="/dashboards" className="text-sm underline">
           {t("home.dashboards")}
         </Link>
       </div>
+      <OnTheClock />
       {manages && setup.data && <SetupCard steps={setup.data} />}
       <MyPlaces roles={roles} />
       {home.isLoading && <p className="text-slate-500">{t("home.loading")}</p>}

@@ -46,10 +46,11 @@ export async function shrinkImage(
   file: Blob,
   load: (b: Blob) => Promise<{ image: CanvasImageSource; width: number; height: number }> = loadImage,
   makeCanvas: () => Canvas = () => document.createElement("canvas"),
+  target = TARGET_IMAGE_BYTES,
 ): Promise<Blob> {
-  if (file.size <= TARGET_IMAGE_BYTES && file.type === "image/jpeg") return file;
+  if (file.size <= target && file.type === "image/jpeg") return file;
   const { image, width, height } = await load(file);
-  let scale = shrinkScale(file.size, width, height);
+  let scale = shrinkScale(file.size, width, height, target);
   for (let attempt = 0; attempt < 6; attempt++) {
     const canvas = makeCanvas();
     canvas.width = Math.max(1, Math.round(width * scale));
@@ -57,7 +58,7 @@ export async function shrinkImage(
     canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
     const quality = Math.max(0.5, 0.82 - attempt * 0.08);
     const out = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", quality));
-    if (out && out.size <= MAX_IMAGE_BYTES && (out.size <= TARGET_IMAGE_BYTES * 1.25 || attempt === 5)) return out;
+    if (out && out.size <= MAX_IMAGE_BYTES && (out.size <= target * 1.25 || attempt === 5)) return out;
     scale *= 0.8;
   }
   throw new Error("This photo could not be made small enough. Try a smaller one.");

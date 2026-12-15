@@ -3,6 +3,7 @@
 // week as bars, the next payday with an estimate that stays hidden until asked
 // for, coming time off, and what is waiting for them. Everything links to the
 // screen where it is done (decision 0037).
+import { ClockInButtons } from "../time/ClockInButtons";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
@@ -22,6 +23,10 @@ import type { SensitiveFields } from "../people/vault";
 import { AppLink } from "../nav/AppLink";
 import { useNodes } from "../shell/data";
 import { dateLocale, useT } from "../i18n";
+import { WorkSwitch } from "../home/WorkSwitch";
+import { UndoBar } from "../time/UndoBar";
+import { MyShifts, NearWork } from "../time/Schedule";
+import { ClockCheckMode } from "../bindings/organization/enums";
 import { clockText, hoursText as elapsedText, msOf, nsOf, useClock, type ClockActions } from "./TimePage";
 import { KIND, STATUS } from "./TimeOffScreens";
 import { minutesText, mondayOf } from "./TimesheetScreens";
@@ -109,6 +114,7 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
   const stubs = useQuery({ queryKey: ["my_pay_stubs", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_pay_stubs()), retry: false });
   const off = useQuery({ queryKey: ["my_time_off_requests", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_time_off_requests()) });
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.tasks()), retry: false });
+  const shifts = useQuery({ queryKey: ["my_schedule", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_schedule()), retry: false });
   const { actions, queued } = useClock();
 
   if (mine.isLoading || nodes.isLoading) return <p>{t("time.loading")}</p>;
@@ -118,6 +124,7 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
   const hello = hour < 12 ? "today.morning" : hour < 18 ? "today.afternoon" : "today.evening";
   return (
     <section className="mx-auto max-w-md space-y-4">
+      <WorkSwitch side="mine" />
       <header>
         <p className="text-sm text-slate-600 dark:text-slate-400">{dayText(today, { weekday: "long", month: "short", day: "numeric" })}</p>
         <h1 className="text-2xl font-semibold">{person ? t(hello, { name: person.display_name.split(" ")[0] }) : t("menu.today")}</h1>
@@ -126,6 +133,18 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
         <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           {t("today.queued")}
         </p>
+      )}
+      {shifts.data && <MyShifts data={shifts.data} nodes={nodes.data ?? []} nowMs={now} />}
+      {shifts.data && (
+        <NearWork
+          pins={shifts.data.pins}
+          clockedIn={!!mine.data!.open}
+          placeName={(id) => (nodes.data ?? []).find((n) => n.id === id)?.name ?? ""}
+          onClockIn={(place) => {
+            const p = mine.data!.places.find((x) => x.place_id === place);
+            return p && p.check === ClockCheckMode.Off ? () => void actions.clockIn(p.job_id) : undefined;
+          }}
+        />
       )}
       <ClockCard my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
       {inDir && week.data && <WeekCard week={week.data} nowMs={now} />}
@@ -162,8 +181,24 @@ export function ClockCard({ my, nodes, actions, nowMs }: { my: MyTimeView; nodes
   const openPlace = open && my.places.find((p) => p.job_id === open.job_id);
   // A place that wants a client or project tag: clock out on Time, where it is asked for.
   const needsTag = !!openPlace?.tag_required && !open?.project && !open?.client_id;
+  // Clocked out at the place's limit and not fixed yet (#460).
+  const autoOut = !open && my.recent.find((r) => r.auto_closed && r.ended_at_ns !== undefined);
   return (
     <div className={card} aria-label={t("today.clock")} role="region">
+      {actions.lastTap && actions.undo && <UndoBar tap={actions.lastTap} undo={actions.undo} />}
+      {autoOut && (
+        <div role="status" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <p>
+            {t("auto.banner", {
+              hours: Math.round(Number(autoOut.ended_at_ns! - autoOut.started_at_ns) / 3.6e12),
+              time: clockText(autoOut.ended_at_ns!, place(autoOut.place_id)?.time_zone),
+            })}
+          </p>
+          <AppLink path="/time" className="font-medium underline">
+            {t("auto.fix")}
+          </AppLink>
+        </div>
+      )}
       {open ? (
         <>
           <p className="text-sm text-slate-600 dark:text-slate-400">
@@ -190,11 +225,12 @@ export function ClockCard({ my, nodes, actions, nowMs }: { my: MyTimeView; nodes
         <>
           <p className="text-slate-600 dark:text-slate-400">{t("today.notClockedIn")}</p>
           {my.places.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t("time.noJob")}</p>}
-          {my.places.map((p) => (
-            <button key={p.job_id.toString()} type="button" className={big} disabled={busy} onClick={() => run(() => actions.clockIn(p.job_id))}>
-              {my.places.length === 1 ? t("time.clockIn") : t("time.clockInAt", { place: place(p.place_id)?.name ?? "" })}
-            </button>
-          ))}
+          <ClockInButtons my={my} placeName={(id) => place(id)?.name ?? ""} clockIn={actions.clockIn} busy={busy} run={run} big={big} />
+          {my.places.length > 0 && (
+            <AppLink path="/time" className={link}>
+              {t("today.fixTime")}
+            </AppLink>
+          )}
         </>
       )}
       {error && (

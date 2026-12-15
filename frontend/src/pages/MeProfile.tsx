@@ -2,6 +2,7 @@
 // their preferred name, phone, legal name and emergency contact, and language,
 // theme and display time zone. Never their job, which HR keeps.
 import { MyPay } from "./PayStubs";
+import { NearWorkSetting } from "../time/Schedule";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
@@ -73,6 +74,11 @@ export function MeProfile() {
     <>
       {me ? <PictureCard name={me.display_name} fileId={me.picture_file_id} onUpload={upload} onRemove={remove} /> : <JoinDirectory onJoin={join} />}
       <MeProfileScreen profile={q.data!} zones={zones.data ?? []} nodes={nodes.data ?? []} onSave={(u) => save.mutateAsync(u)} />
+      {me && me.jobs.length > 0 && (
+        <div className="mt-6 max-w-2xl">
+          <NearWorkSetting />
+        </div>
+      )}
       {me && (
         <div className="mt-6 max-w-2xl">
           <MyPay name={me.display_name} />

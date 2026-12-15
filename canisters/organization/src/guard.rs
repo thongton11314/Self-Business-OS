@@ -171,6 +171,26 @@ pub const METHODS: &[(&str, Access)] = &[
     ("my_onboarding", Access::NewHire),
     ("my_time", Access::Guarded),
     ("clock_in", Access::Guarded),
+    ("clock_in_checked", Access::Guarded),
+    ("clock_check_challenge", Access::Guarded),
+    ("add_clock_face_id", Access::Guarded),
+    ("clock_check_settings", Access::Guarded),
+    ("set_clock_check", Access::Guarded),
+    ("clock_photo", Access::Guarded),
+    ("clock_rules", Access::Guarded),
+    ("set_clock_rules", Access::Guarded),
+    ("undo_punch", Access::Guarded),
+    ("request_time_fix", Access::Guarded),
+    ("my_time_fixes", Access::Guarded),
+    ("schedule_week", Access::Guarded),
+    ("save_shift", Access::Guarded),
+    ("remove_shift", Access::Guarded),
+    ("copy_last_week", Access::Guarded),
+    ("publish_schedule", Access::Guarded),
+    ("my_schedule", Access::Guarded),
+    ("time_fixes_to_approve", Access::Guarded),
+    ("decide_time_fix", Access::Guarded),
+    ("cancel_time_fix", Access::Guarded),
     ("tag_time", Access::Guarded),
     ("clock_out", Access::Guarded),
     ("clocked_in", Access::Guarded),
@@ -524,6 +544,8 @@ pub const QUERIES: &[&str] = &[
     "claim_categories",
     "client_retainer",
     "client_sites",
+    "clock_check_settings",
+    "clock_rules",
     "clocked_in",
     "close_checklist",
     "code_requirements",
@@ -607,7 +629,9 @@ pub const QUERIES: &[&str] = &[
     "my_pay_stubs",
     "my_pins",
     "my_profile",
+    "my_schedule",
     "my_time",
+    "my_time_fixes",
     "my_time_off_requests",
     "my_timesheet_week",
     "open_saved_view",
@@ -633,6 +657,7 @@ pub const QUERIES: &[&str] = &[
     "sales_tax_report",
     "saved_views",
     "scenarios",
+    "schedule_week",
     "search_everything",
     "session_lengths",
     "setup_progress",
@@ -640,6 +665,7 @@ pub const QUERIES: &[&str] = &[
     "stale_sensitive",
     "statement",
     "team_by_state",
+    "time_fixes_to_approve",
     "time_off_requests_to_decide",
     "time_tag_rules",
     "time_timeline",
@@ -664,8 +690,8 @@ pub fn access_of(method: &str) -> Option<Access> {
 pub fn ctx() -> Ctx {
     #[cfg(target_arch = "wasm32")]
     {
-        // icp-cli may set the frontend's id after install: read it on every call (#193).
-        bos_core::invitations::set_app_origins(app_origins());
+        // The app addresses (#193) are read only when a link is checked
+        // (`set_app_origins_source` in init and post_upgrade), not on every call.
         Ctx {
             actor: ic_cdk::api::msg_caller().to_text(),
             now_ns: ic_cdk::api::time(),
@@ -1071,6 +1097,22 @@ pub fn app_origins() -> Vec<String> {
     {
         Vec::new()
     }
+}
+
+/// Where Face ID for clock-in may be set up and used (#444): this install's app
+/// addresses, plus `BOS_TEST_ORIGIN` when set. Only the local browser tests set
+/// it (`e2e_replica`, `http://localhost:4173`); real installs never do.
+pub fn passkey_origins() -> Vec<String> {
+    #[allow(unused_mut)]
+    let mut origins = app_origins();
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = "BOS_TEST_ORIGIN";
+        if ic_cdk::api::env_var_name_exists(name) {
+            origins.push(ic_cdk::api::env_var_value(name));
+        }
+    }
+    origins
 }
 
 /// A change only this organization's files canister may make (#79).

@@ -1,0 +1,55 @@
+# Manual only (#431): runs the real-world scenario (docs/scenario.md) on staging,
+# a stage at a time, as the scenario's own people (keys derived from the staging
+# deploy key; app sign-ins only, never controllers). It writes to the staging
+# organization and spends staging cycles (about 2 to 3.5T for the quarter), so
+# it runs only when the owner asks. Production keys never touch CI.
+#
+# 1. principal: prints the runner's sign-in ID. The owner gives it Admin at the
+#    organization in the app; that starts 24 hours later.
+# 2. setup: companies, places, titles, business lines, and everyone's invite.
+# 3. quarter (24 hours after setup, once HR and posting roles start): records,
+#    money, September to November, today's clock-ins, then the checks.
+name: Scenario on staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "Which stage to run"
+        required: true
+        type: choice
+        options:
+          - principal
+          - setup
+          - quarter
+
+permissions:
+  contents: read
+
+# Never alongside a staging deploy or drill.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  scenario:
+    name: Scenario ${{ inputs.stage }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: staging
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: false
+      - name: Install icp-cli
+        run: npm i -g @icp-sdk/icp-cli@1.10.0
+      - name: Run the stage
+        env:
+          ICP_STAGING_DEPLOYER_PEM: ${{ secrets.ICP_STAGING_DEPLOYER_PEM }}
+          DO_NOT_TRACK: "1"
+          STAGE: ${{ inputs.stage }}
+        run: scripts/staging-scenario.sh "$STAGE"

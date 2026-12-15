@@ -51,6 +51,7 @@ pub mod report_versions_api;
 pub mod reviews_api;
 pub mod roles_api;
 pub mod scenarios_api;
+pub mod schedule_api;
 pub mod search_api;
 pub mod sensitive_api;
 pub mod shares_api;
@@ -89,6 +90,7 @@ use people_api::*;
 use report_versions_api::*;
 use reviews_api::*;
 use scenarios_api::*;
+use schedule_api::*;
 use search_api::*;
 use sensitive_api::*;
 use shares_api::*;
@@ -176,11 +178,12 @@ fn init() {
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
     db::migrate(now_ns());
     stats::mark_started(now_ns());
-    bos_core::invitations::set_app_origins(guard::app_origins());
+    bos_core::invitations::set_app_origins_source(guard::app_origins);
     pos_sync::arm();
     home_api::arm();
     tasks_api::arm();
     digest_api::arm();
+    schedule_api::arm();
     bank_sync::arm();
     topup_api::arm();
     mailer::kick();
@@ -192,11 +195,12 @@ fn post_upgrade() {
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
     db::migrate(now_ns());
     stats::mark_started(now_ns());
-    bos_core::invitations::set_app_origins(guard::app_origins());
+    bos_core::invitations::set_app_origins_source(guard::app_origins);
     pos_sync::arm();
     home_api::arm();
     tasks_api::arm();
     digest_api::arm();
+    schedule_api::arm();
     bank_sync::arm();
     topup_api::arm();
     mailer::kick();
@@ -824,6 +828,202 @@ fn clock_in(job_id: u64, device_time_ns: Option<u64>) -> ApiResult<u64> {
     let job = id(job_id)?;
     guard::update("clock_in", None, |c, ctx| {
         bos_core::time::clock_in(c, ctx, job, device_time_ns).map(|v| v as u64)
+    })
+}
+
+/// Clocks the caller in with the place's check (#444): a Face ID answer, a photo
+/// or the reason it was skipped. A missed check never blocks; it is recorded.
+#[ic_cdk::update]
+fn clock_in_checked(req: ClockInRequest) -> ApiResult<u64> {
+    let job = id(req.job_id)?;
+    let proof = req.proof.as_ref().map(ClockProof::to_core);
+    let origins = guard::passkey_origins();
+    guard::update("clock_in_checked", None, |c, ctx| {
+        bos_core::time::clock_in_checked(c, ctx, job, req.device_time_ns, proof.as_ref(), &origins)
+            .map(|v| v as u64)
+    })
+}
+
+/// A one-time challenge for Face ID (#444): to set it up on this phone
+/// (`setup`) or to clock in. Good for five minutes.
+#[ic_cdk::update]
+async fn clock_check_challenge(setup: bool) -> ApiResult<Vec<u8>> {
+    let random = random_code("clock_check_challenge").await?;
+    guard::update("clock_check_challenge", None, |c, ctx| {
+        bos_core::clock_check::challenge(c, ctx, setup, random)
+    })
+}
+
+/// Keeps the Face ID passkey the caller just set up on their phone (#444).
+#[ic_cdk::update]
+fn add_clock_face_id(key: NewFaceId) -> ApiResult<()> {
+    let core = key.to_core();
+    let origins = guard::passkey_origins();
+    guard::update("add_clock_face_id", None, |c, ctx| {
+        bos_core::clock_check::register_mine(c, ctx, &core, &origins)
+    })
+}
+
+/// Places that check clock-ins, with what they ask for (#444).
+#[ic_cdk::query]
+fn clock_check_settings() -> ApiResult<Vec<ClockCheckSetting>> {
+    guard::query("clock_check_settings", |c, ctx| {
+        Ok(bos_core::clock_check::settings(c, ctx)?
+            .into_iter()
+            .map(|(p, m)| ClockCheckSetting {
+                place_id: p as u64,
+                mode: m.into(),
+            })
+            .collect())
+    })
+}
+
+/// Turns the clock-in check on or off at a place (owner or admin).
+#[ic_cdk::update]
+fn set_clock_check(place_id: u64, mode: ClockCheckMode) -> ApiResult<()> {
+    let place = id(place_id)?;
+    guard::update("set_clock_check", None, |c, ctx| {
+        bos_core::clock_check::set_mode(c, ctx, place, mode.into())
+    })
+}
+
+/// Every place's own clock rules (#459, #460).
+#[ic_cdk::query]
+fn clock_rules() -> ApiResult<Vec<ClockRulesView>> {
+    guard::query("clock_rules", |c, ctx| {
+        Ok(bos_core::time_fix::rule_settings(c, ctx)?
+            .into_iter()
+            .map(|(n, s)| ClockRulesView::from_core(n, s))
+            .collect())
+    })
+}
+
+/// Sets a place's clock rules (Owner or Global Admin there).
+#[ic_cdk::update]
+fn set_clock_rules(rules: ClockRulesView) -> ApiResult<()> {
+    let node = id(rules.node_id)?;
+    guard::update("set_clock_rules", None, |c, ctx| {
+        bos_core::time_fix::set_rules(c, ctx, node, &rules.to_core())
+    })
+}
+
+/// Takes back the caller's clock-in or clock-out from the last minute (#459).
+#[ic_cdk::update]
+fn undo_punch() -> ApiResult<UndoneKind> {
+    guard::update("undo_punch", None, |c, ctx| {
+        bos_core::time_fix::undo(c, ctx).map(Into::into)
+    })
+}
+
+/// Asks the caller's manager to fix their time (#459).
+#[ic_cdk::update]
+fn request_time_fix(input: TimeFixInput) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    guard::update("request_time_fix", None, |c, ctx| {
+        bos_core::time_fix::request(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// A place's week of shifts, Monday first, for planning (#461).
+#[ic_cdk::query]
+fn schedule_week(place_id: u64, date: String) -> ApiResult<ScheduleWeekView> {
+    let place = id(place_id)?;
+    guard::query("schedule_week", |c, ctx| {
+        Ok(bos_core::schedule::week(c, ctx, place, &date)?.into())
+    })
+}
+
+/// Adds or changes a shift; it stays a draft until the week is published.
+#[ic_cdk::update]
+fn save_shift(input: ShiftInputView) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    guard::update("save_shift", None, |c, ctx| {
+        bos_core::schedule::save(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// Takes a shift off the schedule.
+#[ic_cdk::update]
+fn remove_shift(shift_id: u64) -> ApiResult<()> {
+    let shift = id(shift_id)?;
+    guard::update("remove_shift", None, |c, ctx| {
+        bos_core::schedule::remove(c, ctx, shift)
+    })
+}
+
+/// Copies last week's shifts into the week of `date` as drafts.
+#[ic_cdk::update]
+fn copy_last_week(place_id: u64, date: String) -> ApiResult<u32> {
+    let place = id(place_id)?;
+    guard::update("copy_last_week", None, |c, ctx| {
+        bos_core::schedule::copy_last_week(c, ctx, place, &date)
+    })
+}
+
+/// Publishes the week's drafts and tells each person.
+#[ic_cdk::update]
+fn publish_schedule(place_id: u64, date: String) -> ApiResult<u32> {
+    let place = id(place_id)?;
+    guard::update("publish_schedule", None, |c, ctx| {
+        bos_core::schedule::publish(c, ctx, place, &date)
+    })
+}
+
+/// The caller's published shifts ahead.
+#[ic_cdk::query]
+fn my_schedule() -> ApiResult<MyScheduleView> {
+    guard::query("my_schedule", |c, ctx| {
+        Ok(bos_core::schedule::mine(c, ctx)?.into())
+    })
+}
+
+/// The caller's own time fixes from the last 30 days.
+#[ic_cdk::query]
+fn my_time_fixes() -> ApiResult<Vec<TimeFixView>> {
+    guard::query("my_time_fixes", |c, ctx| {
+        Ok(bos_core::time_fix::mine(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Time fixes waiting on the caller.
+#[ic_cdk::query]
+fn time_fixes_to_approve() -> ApiResult<Vec<TimeFixView>> {
+    guard::query("time_fixes_to_approve", |c, ctx| {
+        Ok(bos_core::time_fix::to_approve(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Approves a time fix, or sends it back with a note.
+#[ic_cdk::update]
+fn decide_time_fix(fix_id: u64, approve: bool, note: Option<String>) -> ApiResult<()> {
+    let fix = id(fix_id)?;
+    guard::update("decide_time_fix", None, |c, ctx| {
+        bos_core::time_fix::decide(c, ctx, fix, approve, note.as_deref())
+    })
+}
+
+/// The person takes back a time fix that is still waiting.
+#[ic_cdk::update]
+fn cancel_time_fix(fix_id: u64) -> ApiResult<()> {
+    let fix = id(fix_id)?;
+    guard::update("cancel_time_fix", None, |c, ctx| {
+        bos_core::time_fix::cancel(c, ctx, fix)
+    })
+}
+
+/// A clock-in photo, for the person or the managers of its place, HR and the
+/// owner. An update, so every view is audited.
+#[ic_cdk::update]
+fn clock_photo(entry_id: u64) -> ApiResult<Vec<u8>> {
+    let entry = id(entry_id)?;
+    guard::update("clock_photo", None, |c, ctx| {
+        bos_core::clock_check::photo(c, ctx, entry)
     })
 }
 
