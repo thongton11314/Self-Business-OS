@@ -153,7 +153,7 @@ gh pr create --fill
 
 You can also paste the IDs into chat. **Canister IDs are public**, and Claude can open the PR.
 
-Once those files are on `main`, deploy staging from Actions, **Deploy staging**, **Run workflow** (once per phase, [0041](decisions/0041-staging-deploys-once-per-phase.md)). The staging app is at `https://<frontend-canister-id>.icp0.io`.
+Once those files are on `main`, deploy staging from Actions, **Deploy staging**, **Run workflow** (big updates only, [0052](decisions/0052-staging-deploys-for-big-updates.md)). The staging app is at `https://<frontend-canister-id>.icp0.io`.
 
 ---
 
@@ -314,9 +314,9 @@ It checks the manifest, creates the drill canister on the confidential subnet wi
 
 `icp deploy` refuses an upgrade whose Candid interface would break existing clients, for example a new case in a variant that an existing method returns. CI compares each PR with `main` so such a change fails there first (#346). When the owner approves a break, `build/staging-candid-break-until` holds a UTC time (ISO 8601); until then `scripts/staging-deploy.sh` deploys with `--yes` and the run shows a warning. After it the check applies again. Changing the file needs the owner's review (CODEOWNERS). Production deploys don't read it.
 
-### Staging deploys: once per phase
+### Staging deploys: when the owner asks, or every 20 merges
 
-Decision [0041](decisions/0041-staging-deploys-once-per-phase.md) (it replaced hourly deploys, 0024). A merge to `main` doesn't deploy staging. When a phase is on `main` (a finished feature group or milestone), for an urgent fix, or before a release: Actions, **Deploy staging**, **Run workflow**, or `gh api -X POST repos/thongton11314/Self-Business-OS/actions/workflows/deploy-staging.yml/dispatches -f ref=main`. Each deploy reuses the build image CI cached. After it, the **Smoke test staging** job opens the live app in a phone and a desktop browser (sign-in screen and accessibility scan, nobody signs in) and fails the run if it breaks (#188). Run it yourself with `STAGING_URL=https://<frontend-id>.icp0.io npm run e2e:staging` in `frontend/`.
+Decision [0052](decisions/0052-staging-deploys-for-big-updates.md) (it replaced once per phase, 0041, and hourly, 0024). A merge to `main` doesn't deploy staging; CI on `main` validates it instead, on a local replica, with screenshots in the run's `screenshots-<sha>` artifact. Staging deploys by itself once 20 merges have landed on `main` since the last deploy (after CI on `main` passes). Otherwise it deploys only when the owner asks, normally for a big update; Claude never dispatches it on its own: Actions, **Deploy staging**, **Run workflow** with a reason, or `gh api -X POST repos/thongton11314/Self-Business-OS/actions/workflows/deploy-staging.yml/dispatches -f ref=main -f 'inputs[reason]=...'`. The run skips if staging deployed in the last 24 hours, unless **urgent** is ticked (`-f 'inputs[urgent]=true'`). Each deploy costs about 40 to 70B cycles on staging (measured 2026-12-15, [hosting-incidents.md](hosting-incidents.md)). Each deploy reuses the build image CI cached. After it, the **Smoke test staging** job opens the live app in a phone and a desktop browser (sign-in screen and accessibility scan, nobody signs in) and fails the run if it breaks (#188). Run it yourself with `STAGING_URL=https://<frontend-id>.icp0.io npm run e2e:staging` in `frontend/`.
 
 ### Cycles monitoring
 
