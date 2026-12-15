@@ -506,6 +506,83 @@ impl Role {
     }
 }
 
+/// Does grant `g` give `c` at the target with these ancestors (target first)?
+/// [`mode_covers`], plus one owner rule (#435, decision 0054): an owner's
+/// operating grant works the bank inbox (`bank.operate`) of every company below
+/// it, so in a company with one accountant the owner can be the second person
+/// on an imported statement (#211). Every other Operate capability stays exact.
+pub fn grant_covers(g: &Grant, c: Cap, ancestors_of_target: &[i64]) -> bool {
+    mode_covers(g.mode, c, g.node_id, ancestors_of_target)
+        || (g.role == Role::Owner
+            && g.mode == Mode::Operate
+            && c.key == cap::BANK_OPERATE.key
+            && ancestors_of_target.contains(&g.node_id))
+}
+
+thread_local! {
+    /// (owner, company) pairs whose bank-inbox step is running (#435).
+    static OWNER_BANK_STEP: std::cell::RefCell<Vec<(String, i64)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// While alive, the owner's bank-inbox step at one company may post the
+/// payment, deposit or category it files. Ends when dropped, so the owner never
+/// gets `ledger.post` in a company's books outside that step.
+#[must_use]
+pub struct BankStep(Option<(String, i64)>);
+
+impl Drop for BankStep {
+    fn drop(&mut self) {
+        if let Some(e) = self.0.take() {
+            OWNER_BANK_STEP.with(|s| {
+                let mut v = s.borrow_mut();
+                if let Some(i) = v.iter().rposition(|x| *x == e) {
+                    v.remove(i);
+                }
+            });
+        }
+    }
+}
+
+/// Authorizes a bank-inbox step that posts (match, categorize, transfer, rule)
+/// at `entity`: `bank.operate` and `ledger.post`. Accountants hold both. The
+/// owner holds `bank.operate` everywhere but oversees the books, so for them the
+/// posting is allowed only for the step's own entries, like an approval the
+/// owner already gave (`ledger::post_approved_journal`).
+pub fn bank_step(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<BankStep> {
+    authorize(conn, ctx, cap::BANK_OPERATE, entity)?;
+    match authorize(conn, ctx, cap::LEDGER_POST, entity) {
+        Ok(_) => Ok(BankStep(None)),
+        Err(e) => {
+            let anc = ancestors(conn, entity)?;
+            let owner = active_grants(conn, &ctx.actor, ctx.now_ns)?
+                .iter()
+                .any(|g| {
+                    g.role == Role::Owner && g.mode == Mode::Operate && anc.contains(&g.node_id)
+                });
+            if !owner {
+                return Err(e);
+            }
+            let entry = (ctx.actor.clone(), entity);
+            OWNER_BANK_STEP.with(|s| s.borrow_mut().push(entry.clone()));
+            Ok(BankStep(Some(entry)))
+        }
+    }
+}
+
+/// The owner's grant posts inside a running [`bank_step`] at the target's company.
+fn in_bank_step(actor: &str, g: &Grant, c: Cap, anc: &[i64]) -> bool {
+    g.role == Role::Owner
+        && g.mode == Mode::Operate
+        && (c.key == cap::LEDGER_POST.key || c.key == cap::LEDGER_DRAFT.key)
+        && anc.contains(&g.node_id)
+        && OWNER_BANK_STEP.with(|s| {
+            s.borrow()
+                .iter()
+                .any(|(a, e)| a == actor && anc.contains(e))
+        })
+}
+
 /// Does a grant of `mode` at `grant_node` give `cap` at `target`, given the
 /// target's ancestors (target first, root last)?
 pub fn mode_covers(mode: Mode, cap: Cap, grant_node: i64, ancestors_of_target: &[i64]) -> bool {
@@ -673,7 +750,7 @@ pub fn authorize(conn: &Connection, ctx: &Ctx, c: Cap, node_id: i64) -> CoreResu
     }
     active_grants(conn, &ctx.actor, ctx.now_ns)?
         .into_iter()
-        .find(|g| g.has(c) && mode_covers(g.mode, c, g.node_id, &anc))
+        .find(|g| g.has(c) && (grant_covers(g, c, &anc) || in_bank_step(&ctx.actor, g, c, &anc)))
         .ok_or_else(|| CoreError::Denied(format!("{} at node {node_id}", c.key)))
 }
 
@@ -683,7 +760,7 @@ pub fn grants_allow(grants: &[Grant], c: Cap, ancestors_of_target: &[i64]) -> bo
     !ancestors_of_target.is_empty()
         && grants
             .iter()
-            .any(|g| g.has(c) && mode_covers(g.mode, c, g.node_id, ancestors_of_target))
+            .any(|g| g.has(c) && grant_covers(g, c, ancestors_of_target))
 }
 
 /// True if the caller holds `cap` at `node_id` (no audit; for filtering lists).

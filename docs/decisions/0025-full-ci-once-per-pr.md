@@ -1,6 +1,6 @@
 # 0025. Full CI runs once per PR, when it is ready
 
-- Status: Accepted
+- Status: Accepted (post-merge CI on `main` amended by [0052](0052-staging-deploys-for-big-updates.md): Rust runs there again)
 - Approved: 2026-12-13 by the owner, on the decision card in the project thread ("Run full checks once, when ready", answered "Go ahead"), and "Follow number 3 then" for Benchmarks and Reproducible build on `main` only, for issue #164
 - Amends [0006](0006-ci-cd-and-releases.md) (CI runs on every PR and every push to `main`)
 

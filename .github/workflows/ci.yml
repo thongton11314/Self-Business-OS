@@ -7,9 +7,11 @@
 #     this workflow on the PR branch (and again on every later push while the
 #     label stays). Until then the required checks don't exist on the PR, so it
 #     can't merge. Each push before that gets the one quick job in ci-quick.yml.
-#   - On a push to main only Changes, Warm Rust cache, Benchmarks and Reproducible build run: the branch had
-#     to be up to date with main, so the squash commit's tree is the one the
-#     full checks already passed. Deploy staging waits for this run.
+#   - On a push to main (after each merge), Rust runs again: every PocketIC
+#     integration and upgrade test, then the browser tests on a local replica,
+#     with screenshots of every screen uploaded as an artifact. This validates
+#     main without deploying staging (decision 0052, #439); staging deploys only
+#     for big updates. Benchmarks and Reproducible build also run here.
 #   - Docs-only changes skip Rust, Benchmarks and Reproducible build (#139).
 # See docs/testing.md#ci-minutes.
 name: CI
@@ -65,7 +67,8 @@ jobs:
   rust:
     name: Rust
     needs: changes
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.changes.outputs.code != 'false' }}
+    # PRs (dispatch) and main after merge (push): post-merge validation, 0052.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,34 +119,23 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Browser tests on a local replica (Playwright, axe)
+        env:
+          # On main, keep a screenshot of every test for the owner to look at.
+          E2E_SCREENSHOTS: ${{ github.event_name == 'push' && '1' || '' }}
         run: |
           cargo build -p integration-tests --bin e2e_replica --locked
           cd frontend
           npm ci
           npx playwright install --with-deps chromium
           npm run e2e -- --trace off
-
-  warm-cache:
-    # PR branches can only read caches saved on main. Rust no longer runs on
-    # main, so this keeps a recent build there for Quick and Rust to start from.
-    name: Warm Rust cache
-    needs: changes
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.changes.outputs.code != 'false' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Upload screenshots
+        if: ${{ !cancelled() && (github.event_name == 'push' || failure()) }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          persist-credentials: false
-      - name: Install pinned toolchain (rust-toolchain.toml)
-        run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: rust
-      - name: Build what Quick and Rust compile
-        run: |
-          cargo clippy --workspace --all-targets --locked
-          cargo test --workspace --locked --no-run
+          name: screenshots-${{ github.sha }}
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   benchmarks:
     # Instruction counts on the year-three dataset (issue #38). Fails when a

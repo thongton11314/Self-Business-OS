@@ -16,6 +16,8 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:4173",
     trace: "off",
+    // CI on main sets E2E_SCREENSHOTS to keep one per test as an artifact (#439).
+    screenshot: process.env.E2E_SCREENSHOTS ? "on" : "only-on-failure",
     // The sandbox's preinstalled Chromium; CI installs its own with `playwright install`.
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },

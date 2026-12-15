@@ -34,7 +34,9 @@ function firstLine(child) {
 export default async function setup() {
   const owner = testOwner();
   // Own process groups, so teardown stops npx's children too.
-  const replica = spawn(replicaBin, [owner], { stdio: ["ignore", "pipe", "ignore"], detached: true });
+  // E2E_SCENARIO=1 opens the app on the real-world scenario (docs/scenario.md).
+  const args = process.env.E2E_SCENARIO === "1" ? [owner, "--scenario"] : [owner];
+  const replica = spawn(replicaBin, args, { stdio: ["ignore", "pipe", "ignore"], detached: true });
   const { gateway, organization } = JSON.parse(await firstLine(replica));
 
   execFileSync("npx", ["vite", "build", "--mode", "e2e", "--outDir", "dist-e2e"], {

@@ -9,8 +9,12 @@ test("pin a screen, open it from Home, unpin it", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: /Home|Good (morning|afternoon|evening)/ })).toBeVisible();
 
   await page.goto("/reports");
+  // The star turns on at once (optimistic); wait for the save itself, or the
+  // next page load can cancel it and Home has nothing pinned.
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/call"));
   await page.getByRole("button", { name: "Pin Reports" }).click();
   await expect(page.getByRole("button", { name: "Unpin Reports" })).toHaveAttribute("aria-pressed", "true");
+  await saved;
 
   await page.goto("/home");
   const pinned = page.getByRole("region", { name: "Pinned" });
