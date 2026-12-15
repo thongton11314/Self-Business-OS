@@ -130,11 +130,14 @@ pub fn admin_principals(conn: &Connection, now_ns: u64) -> CoreResult<Vec<String
 const COLUMNS: &str = "id, target_principal, by_principal, then_role, status, started_at_ns, \
      effective_at_ns, closed_at_ns";
 
+/// One `owner_removal` row as read, before names are looked up.
+type RemovalRow = (i64, String, String, String, String, i64, i64, Option<i64>);
+
 fn load(conn: &Connection, filter: &str, arg: i64) -> CoreResult<Vec<Removal>> {
     let mut s = conn.prepare(&format!(
         "SELECT {COLUMNS} FROM owner_removal WHERE {filter} ORDER BY id"
     ))?;
-    let rows: Vec<(i64, String, String, String, String, i64, i64, Option<i64>)> = s
+    let rows: Vec<RemovalRow> = s
         .query_map([arg], |r| {
             Ok((
                 r.get(0)?,
@@ -513,15 +516,14 @@ pub fn step_down_admin(conn: &Connection, ctx: &Ctx) -> CoreResult<u32> {
 
 /// The waiting removal for `target`, if any.
 pub fn waiting_for(conn: &Connection, target: &str) -> CoreResult<Option<Removal>> {
-    Ok(conn
-        .query_row(
-            "SELECT id FROM owner_removal WHERE status = 'waiting' AND target_principal = ?1",
-            [target],
-            |r| r.get::<_, i64>(0),
-        )
-        .optional()?
-        .map(|id| get(conn, id))
-        .transpose()?)
+    conn.query_row(
+        "SELECT id FROM owner_removal WHERE status = 'waiting' AND target_principal = ?1",
+        [target],
+        |r| r.get::<_, i64>(0),
+    )
+    .optional()?
+    .map(|id| get(conn, id))
+    .transpose()
 }
 
 #[cfg(test)]
