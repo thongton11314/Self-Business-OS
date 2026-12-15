@@ -4,11 +4,28 @@
 // forgotten for 16 hours flagged, and fix them with a reason. A phone that is
 // offline keeps the clock-in or clock-out and sends it with its own time later;
 // the canister flags those entries.
+import { UndoBar, type LastTap } from "../time/UndoBar";
+import { FixApprovals, FixTime } from "../time/FixTime";
+import { ClockRules } from "../time/ClockRules";
+import { SchedulePlanner } from "../time/Schedule";
+import { ClockInButtons } from "../time/ClockInButtons";
+import { CheckBadge } from "../time/CheckBadge";
+import { ClockCheckSettings } from "../time/ClockCheckSettings";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { RoleKey, TagRuleScope, type ClockOutRequest, type MyTimeView, type NodeView, type TagRuleView, type TimeEntryView, type TimeTag } from "../bindings/organization/organization";
+import {
+  RoleKey,
+  TagRuleScope,
+  type ClockOutRequest,
+  type ClockProof,
+  type MyTimeView,
+  type NodeView,
+  type TagRuleView,
+  type TimeEntryView,
+  type TimeTag,
+} from "../bindings/organization/organization";
 import { useMe, useNodes } from "../shell/data";
 import { dollars, parseDollars } from "./AdminPage";
 import { TimeOffSection } from "./TimeOffScreens";
@@ -73,9 +90,13 @@ function saveQueue(q: Queued[]) {
 export const isOffline = (e: unknown) => !navigator.onLine || e instanceof TypeError || /fetch|network/i.test(String((e as Error)?.message));
 
 export type ClockActions = {
-  clockIn: (jobId: bigint) => Promise<unknown>;
+  /** With the place's check (#444) when it asks for one. */
+  clockIn: (jobId: bigint, proof?: ClockProof) => Promise<unknown>;
   tag: (t: TimeTag) => Promise<unknown>;
   clockOut: (r: ClockOutRequest) => Promise<unknown>;
+  /** The last clock-in or clock-out tapped on this screen, for Undo (#459). */
+  lastTap?: LastTap;
+  undo?: () => Promise<unknown>;
 };
 
 export function TimePage() {
@@ -93,7 +114,10 @@ export function TimePage() {
   });
   const team = useQuery({ queryKey: ["clocked_in", principal], enabled: !!api && sees, queryFn: async () => ok(await api!.clocked_in()) });
   const rules = useQuery({ queryKey: ["time_tag_rules", principal], enabled: !!api && manages, queryFn: async () => ok(await api!.time_tag_rules()) });
+  const checks = useQuery({ queryKey: ["clock_check_settings", principal], enabled: !!api && manages, queryFn: async () => ok(await api!.clock_check_settings()) });
   const approves = [RoleKey.Owner, RoleKey.LocationManager].some((r) => roles.has(r));
+  const clockRules = useQuery({ queryKey: ["clock_rules", principal], enabled: !!api && manages, queryFn: async () => ok(await api!.clock_rules()) });
+  const fixes = useQuery({ queryKey: ["time_fixes_to_approve", principal], enabled: !!api && approves, queryFn: async () => ok(await api!.time_fixes_to_approve()) });
   const [weeksBack, setWeeksBack] = useState(0);
   const weekStart = mondayOf(now, weeksBack);
   const week = useQuery({
@@ -105,7 +129,8 @@ export function TimePage() {
   const toApprove = useQuery({ queryKey: ["timesheets_to_approve", principal], enabled: !!api && approves, queryFn: async () => ok(await api!.timesheets_to_approve()) });
   const { actions, queued, run } = useClock();
   const { t, tn } = useT();
-  const [tab, setTab] = useTabParam(["clock", "timeline"] as const, "clock");
+  const plans = sees || manages;
+  const [tab, setTab] = useTabParam(plans ? (["clock", "timeline", "schedule"] as const) : (["clock", "timeline"] as const), "clock");
   const scope = useScope();
 
   if (mine.isLoading || nodes.isLoading) return <p>{t("time.loading")}</p>;
@@ -120,28 +145,61 @@ export function TimePage() {
       )}
       <Tabs
         label={t("time.title")}
-        tabs={[
-          ["clock", t("timeline.clockTab")],
-          ["timeline", t("timeline.tab")],
-        ]}
+        tabs={[["clock", t("timeline.clockTab")], ["timeline", t("timeline.tab")], ...(plans ? [["schedule", t("schedule.tab")] as ["schedule", string]] : [])]}
         value={tab}
         onChange={setTab}
       />
       {tab === "timeline" && api && <TimelineTab api={api} nodes={(nodes.data ?? []).filter((n) => n.kind !== NodeKindKey.Organization)} scope={sees ? scope : undefined} />}
+      {tab === "schedule" && api && <SchedulePlanner api={api} nodes={nodes.data ?? []} />}
       {tab === "clock" && (
         <>
           <MyClockScreen my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
           {week.data && (
             <MyWeekScreen week={week.data} nodes={nodes.data ?? []} weeksBack={weeksBack} onWeek={setWeeksBack} onSubmit={() => run(async () => ok(await api!.submit_timesheet(weekStart)))} />
           )}
+          <FixTime my={mine.data!} nodes={nodes.data ?? []} />
           <TimeOffSection inDirectory={!!mine.data?.in_directory} />
           {approves && toApprove.data && (
             <ApproveScreen sheets={toApprove.data} nodes={nodes.data ?? []} onDecide={(id, approve, note) => run(async () => ok(await api!.decide_timesheet(id, approve, note)))} />
+          )}
+          {approves && fixes.data && (
+            <FixApprovals
+              fixes={fixes.data}
+              nodes={nodes.data ?? []}
+              onDecide={(id, approve, note) =>
+                run(async () => {
+                  ok(await api!.decide_time_fix(id, approve, note ?? null));
+                  await fixes.refetch();
+                })
+              }
+            />
           )}
           {sees && team.data && (
             <TeamNowScreen entries={team.data} nodes={nodes.data ?? []} nowMs={now} onFix={(id, start, end, reason) => run(async () => ok(await api!.fix_time_entry(id, start, end, reason)))} />
           )}
           {manages && rules.data && <TagRulesScreen rules={rules.data} nodes={nodes.data ?? []} onSet={(rule, required) => run(async () => ok(await api!.set_time_tag_rule(rule, required)))} />}
+          {manages && checks.data && (
+            <ClockCheckSettings
+              settings={checks.data}
+              nodes={nodes.data ?? []}
+              onSet={(place, mode) =>
+                run(async () => {
+                  ok(await api!.set_clock_check(place, mode));
+                  await checks.refetch();
+                })
+              }
+            />
+          )}
+          {manages && clockRules.data && (
+            <ClockRules
+              rules={clockRules.data}
+              nodes={nodes.data ?? []}
+              onSave={async (r) => {
+                ok(await api!.set_clock_rules(r));
+                await clockRules.refetch();
+              }}
+            />
+          )}
         </>
       )}
     </section>
@@ -156,6 +214,7 @@ export function useClock() {
   const refresh = () => qc.invalidateQueries({ predicate: (q) => ["my_time", "clocked_in", "time_tag_rules", "my_timesheet_week", "timesheets_to_approve"].includes(q.queryKey[0] as string) });
   const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
   const [queued, setQueued] = useState(queueOf(loadQueue(), principal).length);
+  const [lastTap, setLastTap] = useState<LastTap>();
 
   // Send anything kept while offline, oldest first, with the phone's times.
   useEffect(() => {
@@ -193,10 +252,12 @@ export function useClock() {
     setQueued(queueOf(q, principal).length);
   };
   const actions: ClockActions = {
-    clockIn: (jobId) =>
+    clockIn: (jobId, proof) =>
       m.mutateAsync(async () => {
         try {
-          ok(await api!.clock_in(jobId, null));
+          if (proof) ok(await api!.clock_in_checked({ job_id: jobId, proof }));
+          else ok(await api!.clock_in(jobId, null));
+          setLastTap({ kind: "in", atMs: Date.now() });
         } catch (e) {
           if (!isOffline(e)) throw e;
           keep({ kind: "in", jobId: jobId.toString(), atMs: Date.now() });
@@ -207,10 +268,17 @@ export function useClock() {
       m.mutateAsync(async () => {
         try {
           ok(await api!.clock_out(r));
+          setLastTap({ kind: "out", atMs: Date.now() });
         } catch (e) {
           if (!isOffline(e)) throw e;
           keep({ kind: "out", req: { tag: r.tag, note: r.note, tips: dollars(r.cash_tips_cents).replace(/[$,]/g, "") }, atMs: Date.now() });
         }
+      }),
+    lastTap,
+    undo: () =>
+      m.mutateAsync(async () => {
+        setLastTap(undefined);
+        ok(await api!.undo_punch());
       }),
   };
 
@@ -244,6 +312,7 @@ export function MyClockScreen({ my, nodes, actions, nowMs }: { my: MyTimeView; n
   const nameOf = (id: bigint) => placeOf(nodes, id)?.name ?? `#${id}`;
   return (
     <div className="space-y-6">
+      {actions.lastTap && actions.undo && <UndoBar tap={actions.lastTap} undo={actions.undo} />}
       {open ? (
         <div className="space-y-4 rounded-xl border border-teal-200 p-4 dark:border-teal-900">
           <p className="text-lg">
@@ -288,11 +357,7 @@ export function MyClockScreen({ my, nodes, actions, nowMs }: { my: MyTimeView; n
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           {my.places.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t("time.noJob")}</p>}
-          {my.places.map((p) => (
-            <button key={p.job_id.toString()} type="button" className={big} disabled={busy} onClick={() => run(() => actions.clockIn(p.job_id))}>
-              {my.places.length === 1 ? t("time.clockIn") : t("time.clockInAt", { place: nameOf(p.place_id) })}
-            </button>
-          ))}
+          <ClockInButtons my={my} placeName={nameOf} clockIn={actions.clockIn} busy={busy} run={run} big={big} />
         </div>
       )}
       {error && (
@@ -376,6 +441,7 @@ export function TeamNowScreen({
                 <strong>{e.person_name}</strong> · {placeOf(nodes, e.place_id)?.name} · {t("time.since", { time: clockText(e.started_at_ns, placeOf(nodes, e.place_id)?.time_zone) })} ·{" "}
                 {hoursText(e.started_at_ns, undefined, nowMs)}
                 {e.forgotten && <span className="ml-2 rounded bg-amber-100 px-1 text-amber-900 dark:bg-amber-900 dark:text-amber-100">{t("time.forgotBadge")}</span>}
+                <CheckBadge entryId={e.id} check={e.check} newDevice={e.check_new_device} reason={e.check_reason} hasPhoto={e.has_photo} />
               </span>
               <button
                 type="button"

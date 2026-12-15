@@ -51,6 +51,7 @@ pub mod report_versions_api;
 pub mod reviews_api;
 pub mod roles_api;
 pub mod scenarios_api;
+pub mod schedule_api;
 pub mod search_api;
 pub mod sensitive_api;
 pub mod shares_api;
@@ -89,6 +90,7 @@ use people_api::*;
 use report_versions_api::*;
 use reviews_api::*;
 use scenarios_api::*;
+use schedule_api::*;
 use search_api::*;
 use sensitive_api::*;
 use shares_api::*;
@@ -176,11 +178,12 @@ fn init() {
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
     db::migrate(now_ns());
     stats::mark_started(now_ns());
-    bos_core::invitations::set_app_origins(guard::app_origins());
+    bos_core::invitations::set_app_origins_source(guard::app_origins);
     pos_sync::arm();
     home_api::arm();
     tasks_api::arm();
     digest_api::arm();
+    schedule_api::arm();
     bank_sync::arm();
     topup_api::arm();
     mailer::kick();
@@ -192,11 +195,12 @@ fn post_upgrade() {
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
     db::migrate(now_ns());
     stats::mark_started(now_ns());
-    bos_core::invitations::set_app_origins(guard::app_origins());
+    bos_core::invitations::set_app_origins_source(guard::app_origins);
     pos_sync::arm();
     home_api::arm();
     tasks_api::arm();
     digest_api::arm();
+    schedule_api::arm();
     bank_sync::arm();
     topup_api::arm();
     mailer::kick();
@@ -213,6 +217,16 @@ fn health() -> Health {
 fn inspect_message() {
     let method = ic_cdk::api::msg_method_name();
     let caller = ic_cdk::api::msg_caller();
+    // A client's invoice link: only a code that opens a live invoice gets in
+    // (#454); the lookup reads only.
+    if method == "open_shared_invoice" {
+        let live = candid::decode_one::<String>(&ic_cdk::api::msg_arg_data())
+            .map(|code| db::with_conn(|c| bos_core::invoices::link_is_live(c, &code, now_ns())))
+            .unwrap_or(false);
+        if !live {
+            return;
+        }
+    }
     if guard::accept_message(
         &method,
         &caller.to_text(),
@@ -817,6 +831,202 @@ fn clock_in(job_id: u64, device_time_ns: Option<u64>) -> ApiResult<u64> {
     })
 }
 
+/// Clocks the caller in with the place's check (#444): a Face ID answer, a photo
+/// or the reason it was skipped. A missed check never blocks; it is recorded.
+#[ic_cdk::update]
+fn clock_in_checked(req: ClockInRequest) -> ApiResult<u64> {
+    let job = id(req.job_id)?;
+    let proof = req.proof.as_ref().map(ClockProof::to_core);
+    let origins = guard::passkey_origins();
+    guard::update("clock_in_checked", None, |c, ctx| {
+        bos_core::time::clock_in_checked(c, ctx, job, req.device_time_ns, proof.as_ref(), &origins)
+            .map(|v| v as u64)
+    })
+}
+
+/// A one-time challenge for Face ID (#444): to set it up on this phone
+/// (`setup`) or to clock in. Good for five minutes.
+#[ic_cdk::update]
+async fn clock_check_challenge(setup: bool) -> ApiResult<Vec<u8>> {
+    let random = random_code("clock_check_challenge").await?;
+    guard::update("clock_check_challenge", None, |c, ctx| {
+        bos_core::clock_check::challenge(c, ctx, setup, random)
+    })
+}
+
+/// Keeps the Face ID passkey the caller just set up on their phone (#444).
+#[ic_cdk::update]
+fn add_clock_face_id(key: NewFaceId) -> ApiResult<()> {
+    let core = key.to_core();
+    let origins = guard::passkey_origins();
+    guard::update("add_clock_face_id", None, |c, ctx| {
+        bos_core::clock_check::register_mine(c, ctx, &core, &origins)
+    })
+}
+
+/// Places that check clock-ins, with what they ask for (#444).
+#[ic_cdk::query]
+fn clock_check_settings() -> ApiResult<Vec<ClockCheckSetting>> {
+    guard::query("clock_check_settings", |c, ctx| {
+        Ok(bos_core::clock_check::settings(c, ctx)?
+            .into_iter()
+            .map(|(p, m)| ClockCheckSetting {
+                place_id: p as u64,
+                mode: m.into(),
+            })
+            .collect())
+    })
+}
+
+/// Turns the clock-in check on or off at a place (owner or admin).
+#[ic_cdk::update]
+fn set_clock_check(place_id: u64, mode: ClockCheckMode) -> ApiResult<()> {
+    let place = id(place_id)?;
+    guard::update("set_clock_check", None, |c, ctx| {
+        bos_core::clock_check::set_mode(c, ctx, place, mode.into())
+    })
+}
+
+/// Every place's own clock rules (#459, #460).
+#[ic_cdk::query]
+fn clock_rules() -> ApiResult<Vec<ClockRulesView>> {
+    guard::query("clock_rules", |c, ctx| {
+        Ok(bos_core::time_fix::rule_settings(c, ctx)?
+            .into_iter()
+            .map(|(n, s)| ClockRulesView::from_core(n, s))
+            .collect())
+    })
+}
+
+/// Sets a place's clock rules (Owner or Global Admin there).
+#[ic_cdk::update]
+fn set_clock_rules(rules: ClockRulesView) -> ApiResult<()> {
+    let node = id(rules.node_id)?;
+    guard::update("set_clock_rules", None, |c, ctx| {
+        bos_core::time_fix::set_rules(c, ctx, node, &rules.to_core())
+    })
+}
+
+/// Takes back the caller's clock-in or clock-out from the last minute (#459).
+#[ic_cdk::update]
+fn undo_punch() -> ApiResult<UndoneKind> {
+    guard::update("undo_punch", None, |c, ctx| {
+        bos_core::time_fix::undo(c, ctx).map(Into::into)
+    })
+}
+
+/// Asks the caller's manager to fix their time (#459).
+#[ic_cdk::update]
+fn request_time_fix(input: TimeFixInput) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    guard::update("request_time_fix", None, |c, ctx| {
+        bos_core::time_fix::request(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// A place's week of shifts, Monday first, for planning (#461).
+#[ic_cdk::query]
+fn schedule_week(place_id: u64, date: String) -> ApiResult<ScheduleWeekView> {
+    let place = id(place_id)?;
+    guard::query("schedule_week", |c, ctx| {
+        Ok(bos_core::schedule::week(c, ctx, place, &date)?.into())
+    })
+}
+
+/// Adds or changes a shift; it stays a draft until the week is published.
+#[ic_cdk::update]
+fn save_shift(input: ShiftInputView) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    guard::update("save_shift", None, |c, ctx| {
+        bos_core::schedule::save(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// Takes a shift off the schedule.
+#[ic_cdk::update]
+fn remove_shift(shift_id: u64) -> ApiResult<()> {
+    let shift = id(shift_id)?;
+    guard::update("remove_shift", None, |c, ctx| {
+        bos_core::schedule::remove(c, ctx, shift)
+    })
+}
+
+/// Copies last week's shifts into the week of `date` as drafts.
+#[ic_cdk::update]
+fn copy_last_week(place_id: u64, date: String) -> ApiResult<u32> {
+    let place = id(place_id)?;
+    guard::update("copy_last_week", None, |c, ctx| {
+        bos_core::schedule::copy_last_week(c, ctx, place, &date)
+    })
+}
+
+/// Publishes the week's drafts and tells each person.
+#[ic_cdk::update]
+fn publish_schedule(place_id: u64, date: String) -> ApiResult<u32> {
+    let place = id(place_id)?;
+    guard::update("publish_schedule", None, |c, ctx| {
+        bos_core::schedule::publish(c, ctx, place, &date)
+    })
+}
+
+/// The caller's published shifts ahead.
+#[ic_cdk::query]
+fn my_schedule() -> ApiResult<MyScheduleView> {
+    guard::query("my_schedule", |c, ctx| {
+        Ok(bos_core::schedule::mine(c, ctx)?.into())
+    })
+}
+
+/// The caller's own time fixes from the last 30 days.
+#[ic_cdk::query]
+fn my_time_fixes() -> ApiResult<Vec<TimeFixView>> {
+    guard::query("my_time_fixes", |c, ctx| {
+        Ok(bos_core::time_fix::mine(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Time fixes waiting on the caller.
+#[ic_cdk::query]
+fn time_fixes_to_approve() -> ApiResult<Vec<TimeFixView>> {
+    guard::query("time_fixes_to_approve", |c, ctx| {
+        Ok(bos_core::time_fix::to_approve(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Approves a time fix, or sends it back with a note.
+#[ic_cdk::update]
+fn decide_time_fix(fix_id: u64, approve: bool, note: Option<String>) -> ApiResult<()> {
+    let fix = id(fix_id)?;
+    guard::update("decide_time_fix", None, |c, ctx| {
+        bos_core::time_fix::decide(c, ctx, fix, approve, note.as_deref())
+    })
+}
+
+/// The person takes back a time fix that is still waiting.
+#[ic_cdk::update]
+fn cancel_time_fix(fix_id: u64) -> ApiResult<()> {
+    let fix = id(fix_id)?;
+    guard::update("cancel_time_fix", None, |c, ctx| {
+        bos_core::time_fix::cancel(c, ctx, fix)
+    })
+}
+
+/// A clock-in photo, for the person or the managers of its place, HR and the
+/// owner. An update, so every view is audited.
+#[ic_cdk::update]
+fn clock_photo(entry_id: u64) -> ApiResult<Vec<u8>> {
+    let entry = id(entry_id)?;
+    guard::update("clock_photo", None, |c, ctx| {
+        bos_core::clock_check::photo(c, ctx, entry)
+    })
+}
+
 /// Tags the caller's open entry to a client or project.
 #[ic_cdk::update]
 fn tag_time(tag: TimeTag) -> ApiResult<()> {
@@ -1102,9 +1312,11 @@ fn claim_categories(location_id: u64) -> ApiResult<Vec<ClaimCategoryView>> {
 
 /// Saves the caller's expense claim draft (new or one sent back); returns its id.
 #[ic_cdk::update]
-fn save_claim(claim: ClaimInputView) -> ApiResult<u64> {
+fn save_claim(claim: ClaimInputView, request_key: Option<String>) -> ApiResult<u64> {
+    let request = candid::encode_one(&claim).map_err(|_| ApiError::Internal)?;
     let core = claim.to_core()?;
-    guard::update("save_claim", None, |c, ctx| {
+    let key = request_key.as_deref();
+    guard::update_once("save_claim", None, key, &request, |c, ctx| {
         bos_core::claims::save(c, ctx, &core).map(|v| v as u64)
     })
 }
@@ -1203,9 +1415,11 @@ fn save_vendor(vendor: VendorView) -> ApiResult<u64> {
 /// Enters a draft bill or vendor credit note (accountants). The result flags a
 /// repeated vendor invoice number.
 #[ic_cdk::update]
-fn create_bill(bill: BillInputView) -> ApiResult<BillView> {
+fn create_bill(bill: BillInputView, request_key: Option<String>) -> ApiResult<BillView> {
+    let request = candid::encode_one(&bill).map_err(|_| ApiError::Internal)?;
     let core = bill.to_core()?;
-    guard::update("create_bill", Some(core.legal_entity_id), |c, ctx| {
+    let (node, key) = (Some(core.legal_entity_id), request_key.as_deref());
+    guard::update_once("create_bill", node, key, &request, |c, ctx| {
         bos_core::bills::create(c, ctx, &core).map(Into::into)
     })
 }
@@ -1255,12 +1469,16 @@ fn record_bill_payment(
     paid_on: String,
     amount_cents: u64,
     account_id: u64,
+    request_key: Option<String>,
 ) -> ApiResult<u64> {
+    let request = candid::encode_args((&bill_id, &paid_on, &amount_cents, &account_id))
+        .map_err(|_| ApiError::Internal)?;
     let bill_id = id(bill_id)?;
     let account = id(account_id)?;
     let amount = i64::try_from(amount_cents)
         .map_err(|_| ApiError::Invalid("the amount is too large".into()))?;
-    guard::update("record_bill_payment", None, |c, ctx| {
+    let key = request_key.as_deref();
+    guard::update_once("record_bill_payment", None, key, &request, |c, ctx| {
         bos_core::bills::record_payment(c, ctx, bill_id, &paid_on, amount, account)
             .map(|v| v as u64)
     })
@@ -2160,14 +2378,16 @@ fn restore_account(account_id: u64) -> ApiResult<()> {
 
 /// Creates a journal entry, as a draft or submitted for approval.
 #[ic_cdk::update]
-fn create_journal(input: NewJournal) -> ApiResult<u64> {
+fn create_journal(input: NewJournal, request_key: Option<String>) -> ApiResult<u64> {
+    let request = candid::encode_one(&input).map_err(|_| ApiError::Internal)?;
     let entity = id(input.legal_entity_id)?;
     let lines = input
         .lines
         .into_iter()
         .map(line_in)
         .collect::<Result<Vec<_>, _>>()?;
-    guard::update("create_journal", Some(entity), |c, ctx| {
+    let key = request_key.as_deref();
+    guard::update_once("create_journal", Some(entity), key, &request, |c, ctx| {
         ledger::create_journal(
             c,
             ctx,
@@ -2539,11 +2759,16 @@ async fn send_invoice(req: SendInvoiceRequest) -> ApiResult<SentInvoice> {
 
 /// Records a client payment (partial is fine) and posts it.
 #[ic_cdk::update]
-fn record_invoice_payment(req: InvoicePaymentRequest) -> ApiResult<u64> {
+fn record_invoice_payment(
+    req: InvoicePaymentRequest,
+    request_key: Option<String>,
+) -> ApiResult<u64> {
+    let request = candid::encode_one(&req).map_err(|_| ApiError::Internal)?;
     let invoice = id(req.invoice_id)?;
     let amount = req.amount()?;
     let deposit = req.deposit()?;
-    guard::update("record_invoice_payment", None, |c, ctx| {
+    let key = request_key.as_deref();
+    guard::update_once("record_invoice_payment", None, key, &request, |c, ctx| {
         bos_core::invoices::record_payment(c, ctx, invoice, &req.paid_on, amount, deposit)
             .map(|id| id as u64)
     })
@@ -3389,7 +3614,8 @@ fn person_identity_link(person_id: u64) -> ApiResult<Option<IdentityLinkView>> {
 }
 
 thread_local! {
-    /// Nonces for Internet Identity attribute requests; an upgrade clears them.
+    /// Signed nonces for Internet Identity attribute requests; an upgrade
+    /// clears the key and the used ones.
     static NONCES: std::cell::RefCell<attributes::Nonces> = std::cell::RefCell::default();
 }
 
@@ -3398,10 +3624,17 @@ thread_local! {
 #[ic_cdk::update(name = "_internet_identity_sign_in_start")]
 async fn internet_identity_sign_in_start() -> ApiResult<Vec<u8>> {
     guard::before_cost("_internet_identity_sign_in_start")?;
-    let nonce = random_bytes().await?.to_vec();
+    guard::count_open_call("_internet_identity_sign_in_start", &guard::ctx())?;
+    // The signing key is made once per upgrade; every later start is free of
+    // management-canister calls and keeps nothing (#454).
+    if !NONCES.with_borrow(|n| n.has_key()) {
+        let key = random_bytes().await?;
+        NONCES.with_borrow_mut(|n| n.set_key(key));
+    }
     let now = guard::ctx().now_ns;
-    NONCES.with_borrow_mut(|n| n.issue(nonce.clone(), now));
-    Ok(nonce)
+    NONCES
+        .with_borrow_mut(|n| n.issue(now))
+        .ok_or(ApiError::Internal)
 }
 
 /// Finishes it: checks the bundle Internet Identity signed and attached to
@@ -4513,9 +4746,11 @@ fn cash_drawer_day(drawer_id: u64, day: Option<String>) -> ApiResult<CashDayView
 
 /// Takes cash out of today's drawer for an expense, with a receipt photo.
 #[ic_cdk::update]
-fn add_cash_paid_out(input: CashPaidOutInput) -> ApiResult<u64> {
+fn add_cash_paid_out(input: CashPaidOutInput, request_key: Option<String>) -> ApiResult<u64> {
+    let request = candid::encode_one(&input).map_err(|_| ApiError::Internal)?;
     let p = input.to_core()?;
-    guard::update("add_cash_paid_out", None, |c, ctx| {
+    let key = request_key.as_deref();
+    guard::update_once("add_cash_paid_out", None, key, &request, |c, ctx| {
         bos_core::cash::add_paid_out(c, ctx, &p).map(|i| i as u64)
     })
 }
@@ -5205,6 +5440,28 @@ mod tests {
     /// Every method in the Candid file is listed in `guard::METHODS`, and every
     /// listed method exists: a new method can't ship without a declared guard.
     #[test]
+    fn the_query_list_matches_the_candid_file() {
+        let did = include_str!("../organization.did");
+        let service = &did[did.find("service :").expect("service")..];
+        let body: String = service
+            .lines()
+            .filter(|l| !l.trim().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let body = &body[body.find('{').expect("{") + 1..body.rfind('}').expect("}")];
+        let mut queries: Vec<&str> = body
+            .split(';')
+            .map(str::trim)
+            .filter(|d| d.ends_with("query"))
+            .filter_map(|d| d.split_once(" : ").map(|(n, _)| n.trim()))
+            .collect();
+        queries.sort_unstable();
+        let mut listed = guard::QUERIES.to_vec();
+        listed.sort_unstable();
+        assert_eq!(listed, queries, "update guard::QUERIES to match the .did");
+    }
+
+    #[test]
     fn every_candid_method_has_a_declared_guard() {
         let did = include_str!("../organization.did");
         let service = &did[did.find("service :").expect("service")..];
@@ -5281,6 +5538,7 @@ mod tests {
                 }
                 Some(guard::Access::Guarded | guard::Access::NewHire) => {
                     body.contains(&format!("guard::update(\"{name}\""))
+                        || body.contains(&format!("guard::update_once(\"{name}\""))
                         || body.contains(&format!("guard::query(\"{name}\""))
                 }
                 Some(guard::Access::FilesCanister) => {

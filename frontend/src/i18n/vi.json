@@ -59,6 +59,22 @@
     "text": "Hôm nay",
     "source": "e7c0775e"
   },
+  "work.switch": {
+    "text": "Kinh doanh hoặc công việc của tôi",
+    "source": "06ace3bb"
+  },
+  "work.business": {
+    "text": "Kinh doanh",
+    "source": "07dbaf6b"
+  },
+  "work.mine": {
+    "text": "Công việc của tôi",
+    "source": "cba08484"
+  },
+  "work.openMine": {
+    "text": "Mở Công việc của tôi để chấm công ra.",
+    "source": "a165f1ed"
+  },
   "menu.time": {
     "text": "Chấm công",
     "source": "dfe4e404"
@@ -466,6 +482,430 @@
   "time.clockIn": {
     "text": "Vào ca",
     "source": "1bc746ec"
+  },
+  "today.fixTime": {
+    "text": "Quên chấm công vào hoặc ra? Sửa giờ của tôi",
+    "source": "82d5306e"
+  },
+  "undo.clockedIn": {
+    "text": "Đã chấm công vào. Bấm nhầm?",
+    "source": "5750a631"
+  },
+  "undo.clockedOut": {
+    "text": "Đã chấm công ra. Bấm nhầm?",
+    "source": "2d80259e"
+  },
+  "undo.button": {
+    "text": "Hoàn tác · {seconds}",
+    "source": "608cce9f"
+  },
+  "fix.title": {
+    "text": "Sửa giờ của tôi",
+    "source": "9d2afbef"
+  },
+  "fix.body": {
+    "text": "Quên chấm công vào hoặc ra? Hãy cho quản lý biết chuyện gì đã xảy ra. Giờ của bạn sẽ thay đổi khi họ duyệt.",
+    "source": "282ba314"
+  },
+  "fix.which": {
+    "text": "Ca nào",
+    "source": "15855a76"
+  },
+  "fix.missedShift": {
+    "text": "Một ca tôi hoàn toàn không chấm công",
+    "source": "604a2435"
+  },
+  "fix.job": {
+    "text": "Nơi làm",
+    "source": "9ad2489c"
+  },
+  "fix.start": {
+    "text": "Giờ vào",
+    "source": "1c65d73c"
+  },
+  "fix.end": {
+    "text": "Giờ ra",
+    "source": "c00681dd"
+  },
+  "fix.endNote": {
+    "text": "Để trống nếu bạn vẫn đang làm.",
+    "source": "b862e81e"
+  },
+  "fix.reason": {
+    "text": "Chuyện gì đã xảy ra?",
+    "source": "ec18301d"
+  },
+  "fix.reasonNote": {
+    "text": "Bắt buộc, để quản lý biết lý do.",
+    "source": "5c68144a"
+  },
+  "fix.send": {
+    "text": "Gửi cho quản lý",
+    "source": "892f5939"
+  },
+  "fix.sent": {
+    "text": "Đã gửi. Quản lý sẽ xem.",
+    "source": "185f6202"
+  },
+  "fix.mine": {
+    "text": "Các yêu cầu sửa của tôi",
+    "source": "506ddc88"
+  },
+  "fix.status.Pending": {
+    "text": "Đang chờ",
+    "source": "c9450e48"
+  },
+  "fix.status.Approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "fix.status.SentBack": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "fix.status.Cancelled": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "fix.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "fix.toApprove": {
+    "text": "Yêu cầu sửa giờ cần duyệt",
+    "source": "abfdc625"
+  },
+  "fix.nothing": {
+    "text": "Không có gì đang chờ.",
+    "source": "557e1271"
+  },
+  "fix.was": {
+    "text": "Trước đây {times}",
+    "source": "dbe1c136"
+  },
+  "fix.asks": {
+    "text": "Đề nghị {times}",
+    "source": "1c966470"
+  },
+  "fix.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "fix.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "fix.backNote": {
+    "text": "Vì sao bạn trả lại?",
+    "source": "0002845b"
+  },
+  "fix.open": {
+    "text": "vẫn đang làm",
+    "source": "195de3b2"
+  },
+  "auto.badge": {
+    "text": "Tự động chấm công ra",
+    "source": "9110a7e9"
+  },
+  "auto.banner": {
+    "text": "Bạn đã được tự động chấm công ra sau {hours} giờ, lúc {time}. Nếu bạn về sớm hơn, hãy sửa giờ để lương được tính đúng.",
+    "source": "02043028"
+  },
+  "auto.fix": {
+    "text": "Sửa giờ tôi về",
+    "source": "30feb9ec"
+  },
+  "schedule.tab": {
+    "text": "Lịch làm",
+    "source": "a3f9baec"
+  },
+  "schedule.title": {
+    "text": "Lên lịch tuần",
+    "source": "38d1638f"
+  },
+  "schedule.help": {
+    "text": "Thêm ca rồi công bố để báo lịch tuần cho từng người. Lịch chỉ là kế hoạch: mọi người vẫn chấm công, và giờ làm tính theo chấm công. Ca đã công bố có nhắc nhở 10 phút trước khi bắt đầu và 5 phút sau khi kết thúc.",
+    "source": "38a379b3"
+  },
+  "schedule.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "schedule.prev": {
+    "text": "Tuần trước",
+    "source": "0b871beb"
+  },
+  "schedule.next": {
+    "text": "Tuần sau",
+    "source": "075f0f94"
+  },
+  "schedule.weekOf": {
+    "text": "Tuần từ {date}",
+    "source": "2a6da322"
+  },
+  "schedule.person": {
+    "text": "Người",
+    "source": "c36eeba0"
+  },
+  "schedule.day": {
+    "text": "Ngày",
+    "source": "4954229d"
+  },
+  "schedule.start": {
+    "text": "Bắt đầu",
+    "source": "37463de4"
+  },
+  "schedule.end": {
+    "text": "Kết thúc",
+    "source": "fe231bbb"
+  },
+  "schedule.add": {
+    "text": "Thêm ca",
+    "source": "9b4235e7"
+  },
+  "schedule.added": {
+    "text": "Đã thêm ca (bản nháp)",
+    "source": "f95635d3"
+  },
+  "schedule.badTime": {
+    "text": "Nhập giờ bắt đầu và kết thúc",
+    "source": "6573e96b"
+  },
+  "schedule.draft": {
+    "text": "(nháp, chưa công bố)",
+    "source": "5d5c474c"
+  },
+  "schedule.remove": {
+    "text": "Xóa ca của {name} ngày {day}",
+    "source": "6fef2201"
+  },
+  "schedule.removed": {
+    "text": "Đã xóa ca",
+    "source": "6a57fa5b"
+  },
+  "schedule.nobody": {
+    "text": "Chưa có ai làm ở địa điểm này.",
+    "source": "a944f7d4"
+  },
+  "schedule.copy": {
+    "text": "Chép tuần trước",
+    "source": "19cab9b8"
+  },
+  "schedule.copied": {
+    "text": "Đã chép {count} ca thành bản nháp",
+    "source": "14a54263"
+  },
+  "schedule.publish": {
+    "text": "Công bố cho nhóm ({count} mới)",
+    "source": "651cef47"
+  },
+  "schedule.published": {
+    "text": "Đã công bố {count} ca; đã báo cho từng người",
+    "source": "3fe40b90"
+  },
+  "schedule.mine": {
+    "text": "Ca của tôi",
+    "source": "247b12d0"
+  },
+  "schedule.now": {
+    "text": "Ca của bạn: {time} tại {place}",
+    "source": "2962c393"
+  },
+  "schedule.nextShift": {
+    "text": "Ca tới: {day}, {time} tại {place}",
+    "source": "cfd0ef1d"
+  },
+  "schedule.after": {
+    "text": "Sau đó: {day}, {time}",
+    "source": "392a753b"
+  },
+  "near.title": {
+    "text": "Nhắc tôi khi tôi đến chỗ làm",
+    "source": "fc224edf"
+  },
+  "near.help": {
+    "text": "Khi bạn mở Business OS gần chỗ làm và chưa chấm công vào, chúng tôi sẽ hỏi bạn có muốn chấm công không. Điện thoại tự kiểm tra khoảng cách; vị trí của bạn không bao giờ được gửi đi hay lưu lại. Chỉ hoạt động khi ứng dụng đang mở.",
+    "source": "fab6eae3"
+  },
+  "near.toggle": {
+    "text": "Hỏi tôi chấm công khi tôi ở chỗ làm",
+    "source": "47f83493"
+  },
+  "near.offer": {
+    "text": "Bạn đang ở {place}. Chấm công vào?",
+    "source": "d7eda5a2"
+  },
+  "near.below": {
+    "text": "Chấm công vào ở bên dưới.",
+    "source": "c7a2834d"
+  },
+  "near.notNow": {
+    "text": "Để sau",
+    "source": "2c3d6fce"
+  },
+  "rules.title": {
+    "text": "Quy tắc chấm công",
+    "source": "1bc79f18"
+  },
+  "rules.body": {
+    "text": "Số áp dụng cho cả tổ chức; mỗi nơi có thể có số riêng. Không ai bị chặn chấm công.",
+    "source": "093d4f19"
+  },
+  "rules.place": {
+    "text": "Nơi",
+    "source": "9ad2489c"
+  },
+  "rules.autoOut": {
+    "text": "Tự chấm công ra sau (giờ)",
+    "source": "41ba142c"
+  },
+  "rules.busy": {
+    "text": "Đánh dấu ngày có hơn (lần chấm vào và ra)",
+    "source": "e7bfc154"
+  },
+  "rules.fixDays": {
+    "text": "Nhân viên có thể sửa giờ bị thiếu tối đa (ngày trước)",
+    "source": "78365ce6"
+  },
+  "rules.default": {
+    "text": "Mặc định {n}",
+    "source": "8caa34ce"
+  },
+  "rules.save": {
+    "text": "Lưu quy tắc",
+    "source": "27d7db0f"
+  },
+  "rules.saved": {
+    "text": "Đã lưu",
+    "source": "8a6979e4"
+  },
+  "timeline.busy": {
+    "text": "{count} lần chấm vào và ra ngày {date}",
+    "source": "7df87cc8"
+  },
+  "clockCheck.setupTitle": {
+    "text": "Một bước nhanh trước khi chấm công",
+    "source": "df35878b"
+  },
+  "clockCheck.setupBody": {
+    "text": "{place} giờ kiểm tra đúng là bạn khi chấm công vào, để không ai chấm công thay người khác. Cài Face ID trên điện thoại này một lần. Sau đó, chấm công chỉ cần một chạm và một cái nhìn.",
+    "source": "0573bbd5"
+  },
+  "clockCheck.setupFace": {
+    "text": "Khuôn mặt của bạn chỉ ở trên điện thoại. Business OS không bao giờ thấy hay lưu nó.",
+    "source": "99256ed5"
+  },
+  "clockCheck.setupNothing": {
+    "text": "Không mật khẩu, không mã, không cần nhớ gì.",
+    "source": "762fe530"
+  },
+  "clockCheck.setupNewPhone": {
+    "text": "Điện thoại mới? Bạn cài lại trên đó, và quản lý sẽ thấy đó là điện thoại mới.",
+    "source": "8062246b"
+  },
+  "clockCheck.setupButton": {
+    "text": "Cài Face ID và chấm công vào",
+    "source": "3deda2c4"
+  },
+  "clockCheck.notNow": {
+    "text": "Để sau, chấm công không cần nó",
+    "source": "681ce1f8"
+  },
+  "clockCheck.stillPaid": {
+    "text": "Không có nó bạn vẫn được trả lương cho thời gian làm. Quản lý chỉ thấy \"chưa kiểm tra\" bên cạnh lần chấm công này.",
+    "source": "e1a9c06c"
+  },
+  "clockCheck.noFaceId": {
+    "text": "Điện thoại này không dùng được Face ID hay vân tay ở đây. Hãy chấm công, và quản lý sẽ thấy lần này chưa được kiểm tra.",
+    "source": "d8434f46"
+  },
+  "clockCheck.keyName": {
+    "text": "Chấm công",
+    "source": "b614576f"
+  },
+  "clockCheck.faceIdNote": {
+    "text": "Bạn sẽ xác nhận bằng Face ID hoặc vân tay.",
+    "source": "342dd529"
+  },
+  "clockCheck.photoNote": {
+    "text": "Chụp nhanh một ảnh bằng camera trước. Chỉ quản lý của bạn thấy, và ảnh bị xoá sau 30 ngày.",
+    "source": "e55d6658"
+  },
+  "clockCheck.noCamera": {
+    "text": "Camera không hoạt động? Chấm công không cần ảnh",
+    "source": "8a21a75f"
+  },
+  "clockCheck.photoInput": {
+    "text": "Ảnh chấm công",
+    "source": "4ada23bb"
+  },
+  "clockCheck.failed": {
+    "text": "Face ID không thành công. Thử lại, hoặc chấm công không cần nó và quản lý sẽ thấy lần này chưa được kiểm tra.",
+    "source": "fc6b44e2"
+  },
+  "clockCheck.tryAgain": {
+    "text": "Thử lại",
+    "source": "213e90fa"
+  },
+  "clockCheck.withoutIt": {
+    "text": "Chấm công không cần nó",
+    "source": "9e3fdc8d"
+  },
+  "clockCheck.badgeFaceId": {
+    "text": "✓ Face ID",
+    "source": "dbba31a8"
+  },
+  "clockCheck.badgeNewPhone": {
+    "text": "điện thoại mới",
+    "source": "247afa51"
+  },
+  "clockCheck.badgePhoto": {
+    "text": "✓ Ảnh",
+    "source": "822e0cee"
+  },
+  "clockCheck.badgePhotoGone": {
+    "text": "✓ Ảnh (đã xoá sau 30 ngày)",
+    "source": "1ca49646"
+  },
+  "clockCheck.badgeNotChecked": {
+    "text": "! Chưa kiểm tra: {reason}",
+    "source": "fa3d33d6"
+  },
+  "clockCheck.photoAlt": {
+    "text": "Ảnh chấm công",
+    "source": "4ada23bb"
+  },
+  "clockCheck.hidePhoto": {
+    "text": "Ẩn ảnh",
+    "source": "79744dc1"
+  },
+  "clockCheck.unchecked": {
+    "text": "{count} lần chấm công ở đây chưa được kiểm tra. Xem lý do, rồi sửa giờ nếu cần.",
+    "source": "6ba18e71"
+  },
+  "clockCheck.settingsTitle": {
+    "text": "Kiểm tra ai chấm công",
+    "source": "d751e3f9"
+  },
+  "clockCheck.settingsBody": {
+    "text": "Ngăn việc chấm công thay nhau. Việc chấm công không bao giờ bị chặn: lần kiểm tra bị bỏ qua chỉ được đánh dấu cho bạn. Các nơi bên dưới làm theo trừ khi có cài đặt riêng.",
+    "source": "ba69e071"
+  },
+  "clockCheck.modeOff": {
+    "text": "Tắt",
+    "source": "0dc6b4aa"
+  },
+  "clockCheck.modeFaceId": {
+    "text": "Face ID hoặc vân tay",
+    "source": "ccf0454e"
+  },
+  "clockCheck.modePhoto": {
+    "text": "Một tấm ảnh",
+    "source": "7a2827f8"
+  },
+  "clockCheck.settingsPrivacy": {
+    "text": "Face ID: không có gì về khuôn mặt rời khỏi điện thoại. Ảnh: chỉ quản lý nơi đó, nhân sự và chủ thấy, và bị xoá sau 30 ngày. Không so khớp khuôn mặt.",
+    "source": "24428f28"
   },
   "time.clockInAt": {
     "text": "Vào ca tại {place}",

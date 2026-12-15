@@ -171,6 +171,26 @@ pub const METHODS: &[(&str, Access)] = &[
     ("my_onboarding", Access::NewHire),
     ("my_time", Access::Guarded),
     ("clock_in", Access::Guarded),
+    ("clock_in_checked", Access::Guarded),
+    ("clock_check_challenge", Access::Guarded),
+    ("add_clock_face_id", Access::Guarded),
+    ("clock_check_settings", Access::Guarded),
+    ("set_clock_check", Access::Guarded),
+    ("clock_photo", Access::Guarded),
+    ("clock_rules", Access::Guarded),
+    ("set_clock_rules", Access::Guarded),
+    ("undo_punch", Access::Guarded),
+    ("request_time_fix", Access::Guarded),
+    ("my_time_fixes", Access::Guarded),
+    ("schedule_week", Access::Guarded),
+    ("save_shift", Access::Guarded),
+    ("remove_shift", Access::Guarded),
+    ("copy_last_week", Access::Guarded),
+    ("publish_schedule", Access::Guarded),
+    ("my_schedule", Access::Guarded),
+    ("time_fixes_to_approve", Access::Guarded),
+    ("decide_time_fix", Access::Guarded),
+    ("cancel_time_fix", Access::Guarded),
     ("tag_time", Access::Guarded),
     ("clock_out", Access::Guarded),
     ("clocked_in", Access::Guarded),
@@ -501,6 +521,163 @@ pub const BENCH_METHODS: &[(&str, Access)] = &[
 #[cfg(not(feature = "bench"))]
 pub const BENCH_METHODS: &[(&str, Access)] = &[];
 
+/// Query methods (#454). Called as an update by anyone but a controller,
+/// one is dropped in `inspect_message`: the reply is the same, the canister
+/// would pay for it. Must match the Candid file (test in lib.rs).
+pub const QUERIES: &[&str] = &[
+    "access_review",
+    "assistant_overview",
+    "audit_search",
+    "backups",
+    "bank_line_detail",
+    "bank_reconciliation",
+    "bank_rule_suggestions",
+    "bank_transfer_candidates",
+    "bill_aging",
+    "budget",
+    "budget_versions",
+    "budget_vs_actual",
+    "cash_closes_to_review",
+    "cash_drawer_day",
+    "cash_forecast",
+    "cash_receipts",
+    "claim_categories",
+    "client_retainer",
+    "client_sites",
+    "clock_check_settings",
+    "clock_rules",
+    "clocked_in",
+    "close_checklist",
+    "code_requirements",
+    "comments",
+    "company_budget",
+    "company_files",
+    "compare_group",
+    "customer_consent_history",
+    "customer_loyalty",
+    "cycle_topup",
+    "dashboard",
+    "dashboard_widgets",
+    "dashboards",
+    "digest_settings",
+    "directive_recipients",
+    "directives",
+    "export_chunk",
+    "export_chunk_by_controller",
+    "general_ledger",
+    "get_bill",
+    "get_claim",
+    "get_customer",
+    "get_invoice",
+    "get_journal",
+    "get_person",
+    "get_report_version",
+    "groups",
+    "handover_candidates",
+    "health",
+    "hire_requests",
+    "home_targets",
+    "hosting_health",
+    "hr_checklists",
+    "hr_key_version",
+    "insights",
+    "invariants",
+    "invoice_aging",
+    "list_accounts",
+    "list_approval_limits",
+    "list_attachments",
+    "list_bank_accounts",
+    "list_bank_checks",
+    "list_bank_feeds",
+    "list_bank_lines",
+    "list_bank_rules",
+    "list_bill_repeats",
+    "list_cash_drawers",
+    "list_catalogs",
+    "list_clients",
+    "list_customers",
+    "list_grants",
+    "list_integrations",
+    "list_invites",
+    "list_invoices",
+    "list_journals",
+    "list_loans",
+    "list_nodes",
+    "list_pending_grants",
+    "list_people",
+    "list_periods",
+    "list_petty_cash",
+    "list_plaid_accounts",
+    "list_plaid_banks",
+    "list_pos_connections",
+    "list_pos_items",
+    "list_report_versions",
+    "list_roles",
+    "list_sales_days",
+    "list_share_links",
+    "list_vendors",
+    "locations_map",
+    "metrics",
+    "month_review_to_write",
+    "month_reviews",
+    "my_cash_receipts",
+    "my_claims",
+    "my_code_status",
+    "my_email_status",
+    "my_files",
+    "my_onboarding",
+    "my_pay_stubs",
+    "my_pins",
+    "my_profile",
+    "my_schedule",
+    "my_time",
+    "my_time_fixes",
+    "my_time_off_requests",
+    "my_timesheet_week",
+    "open_saved_view",
+    "owners_overview",
+    "ownership_handover",
+    "past_years_summary",
+    "pay_methods",
+    "payroll_dashboard",
+    "payroll_export_people",
+    "payroll_overview",
+    "payroll_register_import",
+    "person_identity_link",
+    "petty_cash_fund",
+    "place_time",
+    "place_timesheets",
+    "pos_file_mapping",
+    "report_scopes",
+    "retention",
+    "review",
+    "review_template",
+    "reviews",
+    "run_scenario",
+    "sales_tax_report",
+    "saved_views",
+    "scenarios",
+    "schedule_week",
+    "search_everything",
+    "session_lengths",
+    "setup_progress",
+    "share_link_log",
+    "stale_sensitive",
+    "statement",
+    "team_by_state",
+    "time_fixes_to_approve",
+    "time_off_requests_to_decide",
+    "time_tag_rules",
+    "time_timeline",
+    "time_zones",
+    "trial_balance",
+    "view_shared_files",
+    "view_shared_invoice",
+    "waiting_budgets",
+    "whoami",
+    "work_style",
+];
+
 pub fn access_of(method: &str) -> Option<Access> {
     METHODS
         .iter()
@@ -513,8 +690,8 @@ pub fn access_of(method: &str) -> Option<Access> {
 pub fn ctx() -> Ctx {
     #[cfg(target_arch = "wasm32")]
     {
-        // icp-cli may set the frontend's id after install: read it on every call (#193).
-        bos_core::invitations::set_app_origins(app_origins());
+        // The app addresses (#193) are read only when a link is checked
+        // (`set_app_origins_source` in init and post_upgrade), not on every call.
         Ctx {
             actor: ic_cdk::api::msg_caller().to_text(),
             now_ns: ic_cdk::api::time(),
@@ -547,6 +724,15 @@ fn count_call(ctx: &Ctx) -> ApiResult<()> {
         return Ok(());
     }
     crate::call_limits::count(&ctx.actor, ctx.now_ns)
+}
+
+/// Counts an update by a caller who isn't signed in against the shared cap for
+/// `method` (#454). People are counted by [`count_call`] instead.
+pub fn count_open_call(method: &str, ctx: &Ctx) -> ApiResult<()> {
+    if !is_update_call() || is_person(&ctx.actor) {
+        return Ok(());
+    }
+    crate::call_limits::count_open(method, ctx.now_ns)
 }
 
 /// True for a principal a person signs in with (self-authenticating: Internet
@@ -673,6 +859,36 @@ pub fn update<R>(
     r
 }
 
+/// A guarded change that is safe to retry (#456): with a request key, the same
+/// person sending the same request again within 24 hours gets the first reply
+/// and nothing is saved twice. `request` is the call's arguments as Candid, so
+/// a different request under the same key is a new save. Without a key it is
+/// [`update`].
+pub fn update_once<R: candid::CandidType + serde::de::DeserializeOwned>(
+    method: &str,
+    node: Option<i64>,
+    key: Option<&str>,
+    request: &[u8],
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    use sha2::Digest;
+    let Some(key) = key else {
+        return update(method, node, f);
+    };
+    let digest = sha2::Sha256::digest(request).to_vec();
+    let lost = |_| bos_core::CoreError::Invalid("the saved reply could not be read".into());
+    update(method, node, |tx, ctx| {
+        let keys = bos_core::request_keys::replay(tx, ctx, key, method, &digest)?;
+        if let Some(reply) = keys {
+            return candid::decode_one(&reply).map_err(lost);
+        }
+        let r = f(tx, ctx)?;
+        let reply = candid::encode_one(&r).map_err(lost)?;
+        bos_core::request_keys::remember(tx, ctx, key, method, &digest, &reply)?;
+        Ok(r)
+    })
+}
+
 /// A guarded read. Queries can't store anything, so denied reads are refused but
 /// not audited; reads that must be logged (contact details, salaries) are updates.
 pub fn query<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {
@@ -722,6 +938,7 @@ pub fn invoice_link<R>(
     debug_assert_eq!(access_of(method), Some(Access::InvoiceLink), "{method}");
     let ctx = ctx();
     count_call(&ctx)?;
+    count_open_call(method, &ctx)?;
     refuse_if_frozen(method)?;
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
@@ -882,6 +1099,22 @@ pub fn app_origins() -> Vec<String> {
     }
 }
 
+/// Where Face ID for clock-in may be set up and used (#444): this install's app
+/// addresses, plus `BOS_TEST_ORIGIN` when set. Only the local browser tests set
+/// it (`e2e_replica`, `http://localhost:4173`); real installs never do.
+pub fn passkey_origins() -> Vec<String> {
+    #[allow(unused_mut)]
+    let mut origins = app_origins();
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = "BOS_TEST_ORIGIN";
+        if ic_cdk::api::env_var_name_exists(name) {
+            origins.push(ic_cdk::api::env_var_value(name));
+        }
+    }
+    origins
+}
+
 /// A change only this organization's files canister may make (#79).
 pub fn files<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {
     debug_assert_eq!(access_of(method), Some(Access::FilesCanister), "{method}");
@@ -904,13 +1137,28 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
     if !caller_is_controller && is_person(caller) && !crate::call_limits::admits(caller, now_ns) {
         return false;
     }
+    // A query called as an update returns the same reply but the canister
+    // pays for it (#454). `health` stays open: the deploy and monitor scripts
+    // call it that way.
+    if QUERIES.contains(&method) && method != "health" && !caller_is_controller {
+        return false;
+    }
     match access_of(method) {
         None => false,
+        // The sign-in start is the one open update: callers not signed in
+        // share a cap a minute (#454).
+        Some(Access::Public) if method == "_internet_identity_sign_in_start" => {
+            is_person(caller) || crate::call_limits::admits_open(method, now_ns)
+        }
         Some(Access::Public) => true,
         // Link holders sign in for downloads (#80); queries never get here.
         Some(Access::LinkHolder) => is_person(caller),
-        // The client has no account; the core reads a wrong code like a missing one.
-        Some(Access::InvoiceLink) => true,
+        // The client has no account; the core reads a wrong code like a missing
+        // one. Callers not signed in share a cap a minute (#454); `inspect_message`
+        // also drops codes that open nothing.
+        Some(Access::InvoiceLink) => {
+            is_person(caller) || crate::call_limits::admits_open(method, now_ns)
+        }
         Some(Access::Controller) => caller_is_controller,
         // Only while there is an invite to redeem.
         // Owner invite: only while one can be redeemed. Sign-in moves: while one

@@ -104,8 +104,18 @@ pub fn new_pic() -> PocketIc {
 
 /// Creates a canister controlled by `controller` and installs `wasm` into it.
 pub fn install(pic: &PocketIc, controller: Principal, wasm: Vec<u8>) -> Principal {
+    install_with_env(pic, controller, wasm, Vec::new())
+}
+
+/// [`install`] with more environment variables beside the frontend's id.
+pub fn install_with_env(
+    pic: &PocketIc,
+    controller: Principal,
+    wasm: Vec<u8>,
+    more: Vec<EnvironmentVariable>,
+) -> Principal {
     let settings = CanisterSettings {
-        environment_variables: Some(vec![frontend_env()]),
+        environment_variables: Some([vec![frontend_env()], more].concat()),
         ..CanisterSettings::default()
     };
     let id = pic.create_canister_with_settings(Some(controller), Some(settings));

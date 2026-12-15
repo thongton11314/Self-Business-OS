@@ -571,9 +571,35 @@ fn as_actor(actor: &str) -> Ctx {
     }
 }
 
+/// What a scenario needs to know about the dataset. Looked up before the
+/// instruction counter starts: finding the last journal alone costs ~53M
+/// instructions on the year-three dataset, which earlier runs counted in every
+/// scenario (the old `noop` row read ~0.1B, though a call's fixed cost is ~1 to 5M).
+pub struct Prepared {
+    shape: Shape,
+    last_journal: Option<i64>,
+}
+
+/// Looks up what [`run`] needs, outside the measured part.
+pub fn prepare(conn: &Connection) -> CoreResult<Prepared> {
+    let shape = shape(conn)?;
+    let last_journal: Option<i64> = conn
+        .query_row(
+            "SELECT MAX(id) FROM journal WHERE legal_entity_id = ?1",
+            [shape.companies[0].id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .flatten();
+    Ok(Prepared {
+        shape,
+        last_journal,
+    })
+}
+
 /// Runs one scenario. The canister wraps this with the instruction counter.
-pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
-    let s = shape(conn)?;
+pub fn run(conn: &Connection, plan: &Plan, prepared: &Prepared, name: &str) -> CoreResult<()> {
+    let s = &prepared.shape;
     let c = &s.companies[0];
     let first_period = 202_401;
     let last_period = {
@@ -582,14 +608,7 @@ pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
     };
     let last_year_from = (last_period / 100) * 100 + 1;
     let acct = as_actor(ACCOUNTANT);
-    let last_journal: Option<i64> = conn
-        .query_row(
-            "SELECT MAX(id) FROM journal WHERE legal_entity_id = ?1",
-            [c.id],
-            |r| r.get(0),
-        )
-        .optional()?
-        .flatten();
+    let last_journal = prepared.last_journal;
     let mid = last_journal.unwrap_or(1) / 2;
     match name {
         "noop" => {}
@@ -729,7 +748,7 @@ pub fn run(conn: &Connection, plan: &Plan, name: &str) -> CoreResult<()> {
             crate::audit::count(conn)?;
         }
         "create_journal" => {
-            let (j, _) = journal_input(plan, &s, plan.journals);
+            let (j, _) = journal_input(plan, s, plan.journals);
             ledger::create_journal(conn, &acct, &fix_company(j, c))?;
         }
         "approve_journal.posts" => {
@@ -866,7 +885,8 @@ mod tests {
         let plan = Plan::small(1);
         let mut conn = build(&plan);
         for (name, _) in SCENARIOS {
-            with_tx(&mut conn, |tx| run(tx, &plan, name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+            with_tx(&mut conn, |tx| run(tx, &plan, &prepare(tx)?, name))
+                .unwrap_or_else(|e| panic!("{name}: {e}"));
         }
     }
 

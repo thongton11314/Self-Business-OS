@@ -110,6 +110,12 @@ pub fn record_path(record: &str) -> Option<String> {
         "staff_invite" => "/admin/invitations".into(),
         "grant" => "/admin".into(),
         "time_off" => "/time?tab=time-off".into(),
+        "time_fix" => "/time".into(),
+        "busy_day" => "/time?tab=timeline".into(),
+        "still_working" => "/today".into(),
+        "auto_out" => "/time".into(),
+        "shift" => "/today".into(),
+        "schedule" => "/today".into(),
         _ => return None,
     })
 }

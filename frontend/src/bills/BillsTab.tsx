@@ -24,6 +24,7 @@ import { button, input, primary, table, th } from "../books/style";
 import { Comments } from "../search/Comments";
 import { RepeatingBills } from "./RepeatingBills";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
+import { withRequestKey } from "../api/requestKey";
 
 export type BillRights = { enter: boolean; approve: boolean; pay: boolean };
 
@@ -132,7 +133,7 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
               accounts={accounts.data ?? []}
               upload={files ? async (f) => (await uploadFile(api, files, f, entity, FileKind.Document)).fileId : undefined}
               onSave={async (b, submit) => {
-                const made = ok(await api.create_bill(b));
+                const made = ok(await withRequestKey("create_bill", [b], (k) => api.create_bill(b, k)));
                 if (submit) ok(await api.submit_bill(made.id));
                 setEntering(false);
                 await refresh();
@@ -154,7 +155,9 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
           rights={rights}
           onSubmit={(id) => run(async () => ok(await api.submit_bill(id)))}
           onVoid={(id) => run(async () => ok(await api.void_bill(id)))}
-          onPay={(id, date, cents, account) => run(async () => ok(await api.record_bill_payment(id, date, cents, account)))}
+          onPay={(id, date, cents, account) =>
+            run(async () => ok(await withRequestKey("record_bill_payment", [id, date, cents, account], (k) => api.record_bill_payment(id, date, cents, account, k))))
+          }
           comments={(id) => <Comments api={api} record={`bill:${id}`} />}
         />
       )}
@@ -432,6 +435,7 @@ export function BillList({
     amount: string;
     account: string;
   }>();
+  const [payBusy, setPayBusy] = useState(false);
   return (
     <section aria-labelledby="bills" className="space-y-2">
       <h2 id="bills" className="text-lg font-semibold">
@@ -531,11 +535,17 @@ export function BillList({
           </label>
           <button
             className={primary}
+            disabled={payBusy}
             onClick={async () => {
               const c = parseMoney(paying.amount);
               if (c === null || c <= 0n || !paying.account) return;
-              await onPay(paying.id, today(), c, BigInt(paying.account));
-              setPaying(undefined);
+              setPayBusy(true);
+              try {
+                await onPay(paying.id, today(), c, BigInt(paying.account));
+                setPaying(undefined);
+              } finally {
+                setPayBusy(false);
+              }
             }}
           >
             {t("bill.savePayment")}

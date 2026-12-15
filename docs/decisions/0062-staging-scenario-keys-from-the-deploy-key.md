@@ -1,4 +1,4 @@
-# 0058. Staging scenario keys come from the staging deploy key
+# 0062. Staging scenario keys come from the staging deploy key
 
 - Status: Proposed (accepted when the owner approves the PR that adds it)
 - Approved: pending. The owner asked on 2026-12-15 to "approve ahead base on your best recommendation" and to "deploy to staging and run the real-business" once development is finished; the recommendation was one revocable Admin key for the runner ([0053](0053-real-scenario-in-the-staging-organization.md) #4). This record settles where that key comes from. Tracked in #431.

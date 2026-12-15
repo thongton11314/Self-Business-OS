@@ -382,7 +382,7 @@ Only when the owner asks: it writes a quarter of made-up business into the stagi
 2. **setup**, a day later: companies, places, titles, business lines, everyone's invite.
 3. **quarter**, a day after that (3 to 4 hours): the quarter's records and the checks, then the invariants.
 
-It runs as the CI staging deploy key only to derive the scenario people's keys and to read the invariants ([0058](decisions/0058-staging-scenario-keys-from-the-deploy-key.md)); the people are app sign-ins, never controllers. To stop it for good, take the runner's Admin role away in the app. Rotating the deploy key changes every scenario person.
+It runs as the CI staging deploy key only to derive the scenario people's keys and to read the invariants ([0062](decisions/0062-staging-scenario-keys-from-the-deploy-key.md)); the people are app sign-ins, never controllers. To stop it for good, take the runner's Admin role away in the app. Rotating the deploy key changes every scenario person.
 
 ### Add a staging controller from GitHub (#124)
 
@@ -473,7 +473,7 @@ Never remove the `icp0.io` address's canister or change `derivationOrigin`: ever
 |---|---|---|---|
 | Owner identity (Internet Identity passkey) | Your device or passkey manager | Controls staging and production | Passkeys can be added and removed in id.ai |
 | Backup identity seed phrase | Paper, offline | Recovery controller | Only if exposed: create a new one, swap controllers |
-| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging; the manual **Create staging owner invite**, **Add staging controller** and **Scenario on staging** workflows (the last derives the scenario people's app keys from it, [0058](decisions/0058-staging-scenario-keys-from-the-deploy-key.md)); the **Cycles monitor** (reads status only) | Anytime: step 3, then swap controllers |
+| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging; the manual **Create staging owner invite**, **Add staging controller** and **Scenario on staging** workflows (the last derives the scenario people's app keys from it, [0062](decisions/0062-staging-scenario-keys-from-the-deploy-key.md)); the **Cycles monitor** (reads status only) | Anytime: step 3, then swap controllers |
 | `GH_PROJECT_KEY` | GitHub repo secret (Actions) | `Project board` workflow adds and moves cards on project 15. Classic token owned by the owner with only the `project` scope (fine-grained tokens can't reach a user-owned project). No code, secret or canister access | Before it expires: make a new classic token at github.com/settings/tokens/new with only `project` ticked, save it over the secret, then delete the old token |
 | `GITHUB_TOKEN` | Issued by GitHub per run | Draft and publish releases | Automatic |
 

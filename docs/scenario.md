@@ -72,7 +72,7 @@ The same scenario runs on staging from the manual **Scenario on staging** workfl
 2. Run stage **setup**: Avery adds the companies, places, titles and business lines and invites everyone. HR and posting roles given by an Admin start 24 hours later.
 3. Run stage **quarter** a day later (about 3 to 4 hours): directory records, vendors, clients and banks, then September to November, then today's clock-ins, then the checks above. The summary lists every check and the invariants; the run fails if any fails.
 
-Each person signs their own calls through icp-cli with a key derived from the staging deploy key ([0058](decisions/0058-staging-scenario-keys-from-the-deploy-key.md)), so the same people come back each stage and nothing is stored in between. The keys are app sign-ins only, never canister controllers; taking the runner's Admin role away in the app stops it.
+Each person signs their own calls through icp-cli with a key derived from the staging deploy key ([0062](decisions/0062-staging-scenario-keys-from-the-deploy-key.md)), so the same people come back each stage and nothing is stored in between. The keys are app sign-ins only, never canister controllers; taking the runner's Admin role away in the app stops it.
 
 The network can't move the clock, so the staging run differs from the local one (`Driver::moves_clock`):
 

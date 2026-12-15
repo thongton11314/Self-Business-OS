@@ -41,12 +41,19 @@ fn bench_seed(step: u32) -> ApiResult<u64> {
 }
 
 /// Runs one scenario and returns the instructions it used, including the
-/// transaction it runs in.
+/// call's guard and the transaction it runs in, but not the dataset lookups the
+/// benchmark itself needs (`bench::prepare`).
 #[ic_cdk::update]
 fn bench_run(name: String) -> ApiResult<u64> {
     let start = instructions();
-    guard::controller("bench_run", |c, _| bench::run(c, &PLAN, &name))?;
-    let total = instructions() - start;
+    let mut harness = 0;
+    guard::controller("bench_run", |c, _| {
+        let t = instructions();
+        let prepared = bench::prepare(c)?;
+        harness = instructions() - t;
+        bench::run(c, &PLAN, &prepared, &name)
+    })?;
+    let total = instructions() - start - harness;
     #[cfg(target_arch = "wasm32")]
     ic_cdk::println!("bench {name}: {total}");
     Ok(total)

@@ -38,6 +38,8 @@ export default async function setup() {
   const args = process.env.E2E_SCENARIO === "1" ? [owner, "--scenario"] : [owner];
   const replica = spawn(replicaBin, args, { stdio: ["ignore", "pipe", "ignore"], detached: true });
   const { gateway, organization } = JSON.parse(await firstLine(replica));
+  // Specs that set up their own records call the canister directly (clock-check.spec.ts).
+  process.env.E2E_ORGANIZATION = organization;
 
   execFileSync("npx", ["vite", "build", "--mode", "e2e", "--outDir", "dist-e2e"], {
     cwd: frontend,

@@ -4,7 +4,8 @@ import type { ComponentType } from "react";
 import { Crumbs, type CrumbParent } from "./nav/Crumbs";
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, type RouterHistory } from "@tanstack/react-router";
 import { useAuth } from "./auth/auth";
-import { ITEMS, CURRENT_RELEASE, homePath } from "./nav/menus";
+import { ITEMS, CURRENT_RELEASE, homePath, isStaffOnly } from "./nav/menus";
+import { lastSide } from "./home/WorkSwitch";
 import { Centered, SignInPage } from "./pages/SignInPage";
 import { Shell, useRoles, useScope } from "./shell/Shell";
 // Every screen loads on first visit (#44), so the first page load stays small.
@@ -80,7 +81,10 @@ function SignedIn() {
 const appRoute = createRoute({ getParentRoute: () => rootRoute, id: "app", component: SignedIn });
 
 function Landing() {
-  return <Navigate to={homePath(useRoles())} replace />;
+  const roles = useRoles();
+  // Someone who works shifts and used "My work" last opens there (#458).
+  const to = !isStaffOnly(roles) && roles.length > 0 && lastSide() === "mine" ? "/today" : homePath(roles);
+  return <Navigate to={to} replace />;
 }
 
 const indexRoute = createRoute({ getParentRoute: () => appRoute, path: "/", component: Landing });

@@ -29,6 +29,10 @@ const entry = {
   cash_tips_cents: 0n,
   offline: false,
   forgotten: false,
+  check: "NotAsked" as never,
+  check_new_device: false,
+  has_photo: false,
+  auto_closed: false,
 };
 
 test("weeks start on Monday", () => {

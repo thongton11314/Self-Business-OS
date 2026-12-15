@@ -27,6 +27,136 @@ pub struct TimeEntryView {
     pub note: Option<String>,
     /// Still clocked in 16 hours later.
     pub forgotten: bool,
+    /// How the clock-in was checked (#444).
+    pub check: ClockCheckKind,
+    /// The first clock-in from a phone set up after an earlier one.
+    pub check_new_device: bool,
+    /// Why a clock-in at a checked place wasn't checked.
+    pub check_reason: Option<String>,
+    /// A clock-in photo is kept (30 days).
+    pub has_photo: bool,
+    /// Clocked out automatically at the place's limit, not fixed yet (#460).
+    pub auto_closed: bool,
+}
+
+use bos_core::clock_check as cc;
+
+/// How a clock-in was checked (#444).
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClockCheckKind {
+    /// The place doesn't check.
+    NotAsked,
+    FaceId,
+    Photo,
+    NotChecked,
+}
+
+impl From<cc::Kind> for ClockCheckKind {
+    fn from(k: cc::Kind) -> Self {
+        match k {
+            cc::Kind::None => Self::NotAsked,
+            cc::Kind::Passkey => Self::FaceId,
+            cc::Kind::Photo => Self::Photo,
+            cc::Kind::Unchecked => Self::NotChecked,
+        }
+    }
+}
+
+/// What a place asks for at clock-in.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClockCheckMode {
+    Off,
+    FaceId,
+    Photo,
+}
+
+impl From<cc::Mode> for ClockCheckMode {
+    fn from(m: cc::Mode) -> Self {
+        match m {
+            cc::Mode::Off => Self::Off,
+            cc::Mode::Passkey => Self::FaceId,
+            cc::Mode::Photo => Self::Photo,
+        }
+    }
+}
+
+impl From<ClockCheckMode> for cc::Mode {
+    fn from(m: ClockCheckMode) -> Self {
+        match m {
+            ClockCheckMode::Off => Self::Off,
+            ClockCheckMode::FaceId => Self::Passkey,
+            ClockCheckMode::Photo => Self::Photo,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ClockCheckSetting {
+    pub place_id: u64,
+    pub mode: ClockCheckMode,
+}
+
+/// The phone's Face ID answer (WebAuthn assertion).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct FaceIdAnswer {
+    pub credential_id: Vec<u8>,
+    pub authenticator_data: Vec<u8>,
+    pub client_data_json: Vec<u8>,
+    pub signature: Vec<u8>,
+}
+
+/// What the phone sends with a clock-in at a place that checks.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum ClockProof {
+    FaceId(FaceIdAnswer),
+    /// A small front-camera photo (JPEG or WebP).
+    Photo(Vec<u8>),
+    /// Skipped, with the phone's reason ("no screen lock").
+    Skipped(String),
+}
+
+impl ClockProof {
+    pub fn to_core(&self) -> cc::Proof {
+        match self {
+            ClockProof::FaceId(a) => cc::Proof::Passkey(cc::Assertion {
+                credential_id: a.credential_id.clone(),
+                authenticator_data: a.authenticator_data.clone(),
+                client_data_json: a.client_data_json.clone(),
+                signature: a.signature.clone(),
+            }),
+            ClockProof::Photo(b) => cc::Proof::Photo(b.clone()),
+            ClockProof::Skipped(r) => cc::Proof::Skipped(r.clone()),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ClockInRequest {
+    pub job_id: u64,
+    /// The phone's clock, when it was offline.
+    pub device_time_ns: Option<u64>,
+    pub proof: Option<ClockProof>,
+}
+
+/// A Face ID passkey just set up on the phone (WebAuthn registration).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NewFaceId {
+    pub credential_id: Vec<u8>,
+    /// The browser's getPublicKey(): SubjectPublicKeyInfo DER (P-256).
+    pub public_key: Vec<u8>,
+    pub authenticator_data: Vec<u8>,
+    pub client_data_json: Vec<u8>,
+}
+
+impl NewFaceId {
+    pub fn to_core(&self) -> cc::NewPasskey {
+        cc::NewPasskey {
+            credential_id: self.credential_id.clone(),
+            public_key_spki: self.public_key.clone(),
+            authenticator_data: self.authenticator_data.clone(),
+            client_data_json: self.client_data_json.clone(),
+        }
+    }
 }
 
 impl From<t::Entry> for TimeEntryView {
@@ -45,6 +175,11 @@ impl From<t::Entry> for TimeEntryView {
             offline: e.offline,
             note: e.note,
             forgotten: e.forgotten,
+            check: e.check.into(),
+            check_new_device: e.check_new_device,
+            check_reason: e.check_reason,
+            has_photo: e.has_photo,
+            auto_closed: e.auto_closed,
         }
     }
 }
@@ -55,6 +190,8 @@ pub struct ClockPlaceView {
     pub place_id: u64,
     pub job_title: Option<String>,
     pub tag_required: bool,
+    /// What this place asks for at clock-in (#444).
+    pub check: ClockCheckMode,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -63,6 +200,8 @@ pub struct MyTimeView {
     pub in_directory: bool,
     pub places: Vec<ClockPlaceView>,
     pub open: Option<TimeEntryView>,
+    /// The credential ids of the caller's Face ID passkeys (#444).
+    pub passkeys: Vec<Vec<u8>>,
     pub recent: Vec<TimeEntryView>,
 }
 
@@ -78,9 +217,11 @@ impl From<t::MyTime> for MyTimeView {
                     place_id: p.place_id as u64,
                     job_title: p.job_title,
                     tag_required: p.tag_required,
+                    check: p.check.into(),
                 })
                 .collect(),
             open: m.open.map(Into::into),
+            passkeys: m.passkeys,
             recent: m.recent.into_iter().map(Into::into).collect(),
         }
     }
@@ -373,6 +514,13 @@ pub struct TimelineBarView {
     pub offline: bool,
     /// Who changed the times, when it wasn't the person.
     pub edited_by: Option<String>,
+    /// How the clock-in was checked (#444).
+    pub check: ClockCheckKind,
+    pub check_new_device: bool,
+    pub check_reason: Option<String>,
+    pub has_photo: bool,
+    /// Clocked out automatically at the place's limit, not fixed yet (#460).
+    pub auto_closed: bool,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -382,6 +530,14 @@ pub struct TimelineRowView {
     pub bars: Vec<TimelineBarView>,
     pub minutes: u64,
     pub overtime_minutes: u64,
+    /// Days with more clock-ins and outs than the place allows (#459).
+    pub busy_days: Vec<BusyDayView>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BusyDayView {
+    pub date: String,
+    pub punches: u32,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -407,6 +563,11 @@ impl From<bos_core::timeline::Timeline> for TimelineView {
                     person_name: r.person_name,
                     minutes: r.minutes,
                     overtime_minutes: r.overtime_minutes,
+                    busy_days: r
+                        .busy_days
+                        .into_iter()
+                        .map(|(date, punches)| BusyDayView { date, punches })
+                        .collect(),
                     bars: r
                         .bars
                         .into_iter()
@@ -418,10 +579,139 @@ impl From<bos_core::timeline::Timeline> for TimelineView {
                             forgotten: b.forgotten,
                             offline: b.offline,
                             edited_by: b.edited_by,
+                            check: b.check.into(),
+                            check_new_device: b.check_new_device,
+                            check_reason: b.check_reason,
+                            has_photo: b.has_photo,
+                            auto_closed: b.auto_closed,
                         })
                         .collect(),
                 })
                 .collect(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------- forgotten punches (#459)
+
+use bos_core::time_fix as tf;
+
+/// A place's own clock rules; an empty field follows the place above.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ClockRulesView {
+    pub node_id: u64,
+    /// Clock people out automatically after this many hours (4 to 24; default 12).
+    pub auto_out_hours: Option<u32>,
+    /// Flag a day with more clock-ins and outs than this (2 to 50; default 6).
+    pub busy_punches: Option<u32>,
+    /// Staff can ask to fix time this many days back (1 to 31; default 7).
+    pub fix_days: Option<u32>,
+}
+
+impl ClockRulesView {
+    pub fn to_core(&self) -> tf::RuleSetting {
+        tf::RuleSetting {
+            auto_out_hours: self.auto_out_hours,
+            busy_punches: self.busy_punches,
+            fix_days: self.fix_days,
+        }
+    }
+    pub fn from_core(node: i64, s: tf::RuleSetting) -> Self {
+        ClockRulesView {
+            node_id: node as u64,
+            auto_out_hours: s.auto_out_hours,
+            busy_punches: s.busy_punches,
+            fix_days: s.fix_days,
+        }
+    }
+}
+
+/// What Undo took back.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UndoneKind {
+    ClockIn,
+    ClockOut,
+}
+
+impl From<tf::Undone> for UndoneKind {
+    fn from(u: tf::Undone) -> Self {
+        match u {
+            tf::Undone::ClockIn => UndoneKind::ClockIn,
+            tf::Undone::ClockOut => UndoneKind::ClockOut,
+        }
+    }
+}
+
+/// A fix the caller asks for: new times on one of their entries, or a shift
+/// they didn't clock (`entry_id` empty, `job_id` set).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimeFixInput {
+    pub entry_id: Option<u64>,
+    pub job_id: Option<u64>,
+    pub start_ns: Option<u64>,
+    pub end_ns: Option<u64>,
+    pub reason: String,
+}
+
+impl TimeFixInput {
+    pub fn to_core(&self) -> Result<tf::FixInput, ApiError> {
+        Ok(tf::FixInput {
+            entry_id: self.entry_id.map(id).transpose()?,
+            job_id: self.job_id.map(id).transpose()?,
+            start_ns: self.start_ns,
+            end_ns: self.end_ns,
+            reason: self.reason.clone(),
+        })
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimeFixStatus {
+    Pending,
+    Approved,
+    SentBack,
+    Cancelled,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimeFixView {
+    pub id: u64,
+    pub person_id: u64,
+    pub person_name: String,
+    pub place_id: u64,
+    pub entry_id: Option<u64>,
+    /// The entry's times now, to show next to the asked-for ones.
+    pub was_start_ns: Option<u64>,
+    pub was_end_ns: Option<u64>,
+    pub start_ns: Option<u64>,
+    pub end_ns: Option<u64>,
+    pub reason: String,
+    pub status: TimeFixStatus,
+    pub note: Option<String>,
+    pub created_at_ns: u64,
+}
+
+impl From<tf::Fix> for TimeFixView {
+    fn from(f: tf::Fix) -> Self {
+        TimeFixView {
+            id: f.id as u64,
+            person_id: f.person_id as u64,
+            person_name: f.person_name,
+            place_id: f.place_id as u64,
+            entry_id: f.entry_id.map(|v| v as u64),
+            was_start_ns: f.was_start_ns,
+            was_end_ns: f.was_end_ns,
+            start_ns: f.start_ns,
+            end_ns: f.end_ns,
+            reason: f.reason,
+            status: match f.status {
+                tf::Status::Pending => TimeFixStatus::Pending,
+                tf::Status::Approved => TimeFixStatus::Approved,
+                tf::Status::SentBack => TimeFixStatus::SentBack,
+                tf::Status::Cancelled => TimeFixStatus::Cancelled,
+            },
+            note: f.note,
+            created_at_ns: f.created_at_ns,
         }
     }
 }

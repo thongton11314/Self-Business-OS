@@ -236,10 +236,24 @@ pub(crate) fn zone_of<'a>(
         .unwrap_or("UTC")
 }
 
-/// The zone of one person's time at one place, for a single lookup.
+/// The zone of one person's time at one place, for a single lookup. Reads
+/// only that person's jobs at the place (index `job_person`), in the same
+/// order as [`remote_zones`] backwards: clock in and out call this, and
+/// reading every job cost ~7M instructions per clock in at 500 people (#465).
 pub(crate) fn zone_for(conn: &Connection, person: i64, place: i64) -> CoreResult<String> {
-    if let Some(tz) = remote_zones(conn)?.remove(&(person, place)) {
-        return Ok(tz);
+    let latest: Option<(String, Option<String>)> = conn
+        .prepare_cached(
+            "SELECT work_mode, time_zone FROM job
+             WHERE person_id = ?1 AND COALESCE(location_id, company_id) = ?2
+             ORDER BY (end_date IS NULL) DESC, end_date DESC, start_date DESC, id DESC
+             LIMIT 1",
+        )?
+        .query_row([person, place], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    if let Some((mode, Some(tz))) = latest {
+        if mode == "remote" {
+            return Ok(tz);
+        }
     }
     Ok(conn
         .query_row("SELECT time_zone FROM node WHERE id = ?1", [place], |r| {
@@ -512,6 +526,92 @@ mod tests {
                 }),
             }),
         )
+    }
+
+    /// #465: the single lookup agrees with the full map for every person and
+    /// place, with ended, open, remote and on-site jobs mixed.
+    #[test]
+    fn one_persons_zone_matches_the_full_map() {
+        let s = sample();
+        let bo = hire(&s, "Bo", None, Some(("wa", None))).unwrap();
+        let cy = hire(&s, "Cy", Some(s.location_1), Some(("TX", None))).unwrap();
+        hire(&s, "Di", Some(s.location_1), None).unwrap();
+        let add = |person: i64,
+                   location: Option<i64>,
+                   start: &str,
+                   end: Option<&str>,
+                   tz: Option<&str>| {
+            s.conn
+                .execute(
+                    "INSERT INTO job (person_id, company_id, location_id, start_date, end_date,
+                         pay_type, updated_by, updated_at_ns, work_mode, work_state, time_zone)
+                     VALUES (?1, ?2, ?3, ?4, ?5, 'hourly', 'test', 0, ?6, ?7, ?8)",
+                    rusqlite::params![
+                        person,
+                        s.company_a,
+                        location,
+                        start,
+                        end,
+                        if tz.is_some() { "remote" } else { "onsite" },
+                        tz.map(|_| "OR"),
+                        tz
+                    ],
+                )
+                .unwrap();
+        };
+        // Bo: an older ended on-site job at the company; the open remote job wins.
+        add(bo, None, "2025-01-06", Some("2025-12-31"), None);
+        // Cy: the remote job ended, a new on-site one is open at the same place.
+        s.conn
+            .execute(
+                "UPDATE job SET end_date = '2026-06-30' WHERE person_id = ?1",
+                [cy],
+            )
+            .unwrap();
+        add(cy, Some(s.location_1), "2026-07-01", None, None);
+        // Two ended remote jobs at one place: the one that ended last wins.
+        add(
+            cy,
+            Some(s.location_2),
+            "2025-01-06",
+            Some("2025-03-31"),
+            Some("America/Denver"),
+        );
+        add(
+            cy,
+            Some(s.location_2),
+            "2025-04-01",
+            Some("2025-09-30"),
+            Some("America/Los_Angeles"),
+        );
+        let map = remote_zones(&s.conn).unwrap();
+        let keys: Vec<(i64, i64)> = s
+            .conn
+            .prepare("SELECT DISTINCT person_id, COALESCE(location_id, company_id) FROM job")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert!(keys.len() >= 4);
+        for (person, place) in keys {
+            let place_zone: String = s
+                .conn
+                .query_row("SELECT time_zone FROM node WHERE id = ?1", [place], |r| {
+                    r.get(0)
+                })
+                .unwrap();
+            let expected = map.get(&(person, place)).cloned().unwrap_or(place_zone);
+            assert_eq!(
+                zone_for(&s.conn, person, place).unwrap(),
+                expected,
+                "{person} at {place}"
+            );
+        }
+        assert_eq!(
+            zone_for(&s.conn, cy, s.location_2).unwrap(),
+            "America/Los_Angeles"
+        );
     }
 
     #[test]
