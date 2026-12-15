@@ -82,6 +82,7 @@ pub mod privacy;
 pub mod reconcile;
 pub mod report_versions;
 pub mod reports;
+pub mod request_keys;
 pub mod retainers;
 pub mod reviews;
 pub mod roles;

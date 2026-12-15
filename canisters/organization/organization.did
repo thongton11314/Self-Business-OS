@@ -3877,7 +3877,7 @@ service : () -> {
   // The quarterly access review (#289): every grant in force. The owner only.
   access_review : () -> (Result_4) query;
   // Takes cash out of today's drawer for an expense, with a receipt photo.
-  add_cash_paid_out : (CashPaidOutInput) -> (Result_2);
+  add_cash_paid_out : (CashPaidOutInput, opt text) -> (Result_2);
   // Keeps the Face ID passkey the caller just set up on their phone (#444).
   add_clock_face_id : (NewFaceId) -> (Result_5);
   // Adds a comment; each person named (People ids) who can read the record
@@ -4069,7 +4069,7 @@ service : () -> {
   create_account : (NewAccount) -> (Result_2);
   // Enters a draft bill or vendor credit note (accountants). The result flags a
   // repeated vendor invoice number.
-  create_bill : (BillInputView) -> (Result_47);
+  create_bill : (BillInputView, opt text) -> (Result_47);
   // Copies a built-in role (not Owner or Admin) into a new custom role.
   create_custom_role : (CreateCustomRoleRequest) -> (Result_2);
   // Adds a region (no parent) or a district under a region.
@@ -4083,7 +4083,7 @@ service : () -> {
   // Starts a draft invoice for a client. Returns its id.
   create_invoice : (InvoiceDraft) -> (Result_2);
   // Creates a journal entry, as a draft or submitted for approval.
-  create_journal : (NewJournal) -> (Result_2);
+  create_journal : (NewJournal, opt text) -> (Result_2);
   // Adds a company or holding company.
   create_legal_entity : (NewLegalEntity) -> (Result_2);
   // Creates a one-time owner invite, valid for 24 hours; an earlier unused one stops
@@ -4479,9 +4479,9 @@ service : () -> {
   // bank line that clears it later matches without posting again.
   record_bank_check : (NewBankCheck) -> (Result_2);
   // Records a payment (or a refund of a credit note) and posts it.
-  record_bill_payment : (nat64, text, nat64, nat64) -> (Result_2);
+  record_bill_payment : (nat64, text, nat64, nat64, opt text) -> (Result_2);
   // Records a client payment (partial is fine) and posts it.
-  record_invoice_payment : (InvoicePaymentRequest) -> (Result_2);
+  record_invoice_payment : (InvoicePaymentRequest, opt text) -> (Result_2);
   // Records someone's last day: every grant ends at local midnight after it,
   // their jobs end and the offboarding checklist opens. Records stay.
   record_last_day : (LastDayRequest) -> (Result_2);
@@ -4597,7 +4597,7 @@ service : () -> {
   // Adds a location's drawer, or changes its name and float.
   save_cash_drawer : (CashDrawerInput) -> (Result_2);
   // Saves the caller's expense claim draft (new or one sent back); returns its id.
-  save_claim : (ClaimInputView) -> (Result_2);
+  save_claim : (ClaimInputView, opt text) -> (Result_2);
   // Adds (`id` 0) or changes a business client. Returns its id.
   save_client : (ClientView) -> (Result_2);
   // Adds (id 0) or changes a client job site (#330).

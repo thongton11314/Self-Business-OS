@@ -840,6 +840,36 @@ pub fn update<R>(
     r
 }
 
+/// A guarded change that is safe to retry (#456): with a request key, the same
+/// person sending the same request again within 24 hours gets the first reply
+/// and nothing is saved twice. `request` is the call's arguments as Candid, so
+/// a different request under the same key is a new save. Without a key it is
+/// [`update`].
+pub fn update_once<R: candid::CandidType + serde::de::DeserializeOwned>(
+    method: &str,
+    node: Option<i64>,
+    key: Option<&str>,
+    request: &[u8],
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    use sha2::Digest;
+    let Some(key) = key else {
+        return update(method, node, f);
+    };
+    let digest = sha2::Sha256::digest(request).to_vec();
+    let lost = |_| bos_core::CoreError::Invalid("the saved reply could not be read".into());
+    update(method, node, |tx, ctx| {
+        let keys = bos_core::request_keys::replay(tx, ctx, key, method, &digest)?;
+        if let Some(reply) = keys {
+            return candid::decode_one(&reply).map_err(lost);
+        }
+        let r = f(tx, ctx)?;
+        let reply = candid::encode_one(&r).map_err(lost)?;
+        bos_core::request_keys::remember(tx, ctx, key, method, &digest, &reply)?;
+        Ok(r)
+    })
+}
+
 /// A guarded read. Queries can't store anything, so denied reads are refused but
 /// not audited; reads that must be logged (contact details, salaries) are updates.
 pub fn query<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {

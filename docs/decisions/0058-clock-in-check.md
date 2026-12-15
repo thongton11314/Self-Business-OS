@@ -32,4 +32,4 @@ Buddy punching costs hourly businesses real money, but blocking a clock-in costs
 - Face ID proves someone unlocked that phone, and the phone's passcode also counts. It's a deterrent, not proof of identity; the "new phone" flag and the photos cover the rest.
 - Face ID works only at this install's own addresses. A custom domain would need adding to the canister's app addresses first. The local browser tests use `BOS_TEST_ORIGIN`, which real installs never set.
 - Passkeys stay valid when someone gets a new sign-in link, because a phone's passkeys can sync through iCloud or Google.
-- Migration 90 adds the setting, passkeys, challenges, photos and the check on each time entry.
+- Migration 91 adds the setting, passkeys, challenges, photos and the check on each time entry.
