@@ -27,5 +27,5 @@ Real days have split shifts, breaks and errands, so a hard cap would block peopl
 
 ## Consequences
 
-- Migration 92 adds `clock_rule` and `time_fix`. Issues #459, #460, #461.
-- Web push for reminders is a separate owner decision before it's built.
+- Migration 92 adds `clock_rule` and `time_fix` (#459); migration 93 adds `time_entry.auto_closed` and `nudged_at_ns` for the automatic clock-out (#460), run by the hourly timer.
+- Web push for reminders is a separate owner decision before it is built ([#468](https://github.com/thongton11314/Self-Business-OS/issues/468)).

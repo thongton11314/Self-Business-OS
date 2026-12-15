@@ -166,9 +166,24 @@ export function ClockCard({ my, nodes, actions, nowMs }: { my: MyTimeView; nodes
   const openPlace = open && my.places.find((p) => p.job_id === open.job_id);
   // A place that wants a client or project tag: clock out on Time, where it is asked for.
   const needsTag = !!openPlace?.tag_required && !open?.project && !open?.client_id;
+  // Clocked out at the place's limit and not fixed yet (#460).
+  const autoOut = !open && my.recent.find((r) => r.auto_closed && r.ended_at_ns !== undefined);
   return (
     <div className={card} aria-label={t("today.clock")} role="region">
       {actions.lastTap && actions.undo && <UndoBar tap={actions.lastTap} undo={actions.undo} />}
+      {autoOut && (
+        <div role="status" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <p>
+            {t("auto.banner", {
+              hours: Math.round(Number(autoOut.ended_at_ns! - autoOut.started_at_ns) / 3.6e12),
+              time: clockText(autoOut.ended_at_ns!, place(autoOut.place_id)?.time_zone),
+            })}
+          </p>
+          <AppLink path="/time" className="font-medium underline">
+            {t("auto.fix")}
+          </AppLink>
+        </div>
+      )}
       {open ? (
         <>
           <p className="text-sm text-slate-600 dark:text-slate-400">

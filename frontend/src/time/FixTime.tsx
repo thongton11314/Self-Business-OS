@@ -41,10 +41,12 @@ export function FixTime({ my, nodes }: { my: MyTimeView; nodes: readonly NodeVie
   const { api, principal } = useAuth();
   const qc = useQueryClient();
   const fixes = useQuery({ queryKey: ["my_time_fixes", principal], enabled: !!api, queryFn: async () => ok(await api!.my_time_fixes()) });
-  const [which, setWhich] = useState("missed");
+  // A shift clocked out automatically (#460) is the one to fix first.
+  const auto = my.recent.find((r) => r.auto_closed);
+  const [which, setWhich] = useState(auto ? auto.id.toString() : "missed");
   const [job, setJob] = useState(my.places[0]?.job_id.toString() ?? "");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+  const [start, setStart] = useState(localOf(auto?.started_at_ns));
+  const [end, setEnd] = useState(localOf(auto?.ended_at_ns));
   const [reason, setReason] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -104,6 +106,7 @@ export function FixTime({ my, nodes }: { my: MyTimeView; nodes: readonly NodeVie
             {my.recent.map((r) => (
               <option key={r.id.toString()} value={r.id.toString()}>
                 {placeName(r.place_id)} · {span(r.started_at_ns, r.ended_at_ns, t("fix.open"))}
+                {r.auto_closed ? ` · ${t("auto.badge")}` : ""}
               </option>
             ))}
           </select>

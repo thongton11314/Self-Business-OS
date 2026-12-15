@@ -22,6 +22,7 @@ const bar = (from: number, to: number | undefined, extra: Partial<TimelineBarVie
   check: "NotAsked" as never,
   check_new_device: false,
   has_photo: false,
+  auto_closed: false,
   forgotten: false,
   offline: false,
   ...extra,
@@ -106,4 +107,9 @@ test("staff see their own row only, without place filters; export goes through t
   expect(api.time_timeline).toHaveBeenCalledWith(null, expect.any(BigInt), expect.any(BigInt));
   fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
   await waitFor(() => expect(csv).toHaveBeenCalled());
+});
+
+test("a shift clocked out automatically is flagged like a missed one", () => {
+  const b = bar(MON + 8 * H, MON + 20 * H, { auto_closed: true });
+  expect(flags(b)).toEqual({ tone: "missed", notes: ["auto"] });
 });

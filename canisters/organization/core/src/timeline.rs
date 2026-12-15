@@ -42,6 +42,8 @@ pub struct Bar {
     pub check_new_device: bool,
     pub check_reason: Option<String>,
     pub has_photo: bool,
+    /// Clocked out automatically at the limit, not fixed yet (#460).
+    pub auto_closed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,8 +138,8 @@ pub fn timeline(
             |r| {
                 Ok((
                     time::row(r, ctx.now_ns)?,
-                    r.get::<_, String>(16)?,
-                    r.get::<_, Option<String>>(17)?,
+                    r.get::<_, String>(17)?,
+                    r.get::<_, Option<String>>(18)?,
                 ))
             },
         )?
@@ -229,6 +231,7 @@ fn bar(e: &Entry, edited_by: Option<String>) -> Bar {
         check_new_device: e.check_new_device,
         check_reason: e.check_reason.clone(),
         has_photo: e.has_photo,
+        auto_closed: e.auto_closed,
     }
 }
 

@@ -27,6 +27,7 @@ const entry = (e: Partial<TimeEntryView> = {}): TimeEntryView => ({
   check: "NotAsked" as never,
   check_new_device: false,
   has_photo: false,
+  auto_closed: false,
   ...e,
 });
 const actions = (): ClockActions => ({ clockIn: vi.fn(async () => {}), tag: vi.fn(async () => {}), clockOut: vi.fn(async () => {}) });

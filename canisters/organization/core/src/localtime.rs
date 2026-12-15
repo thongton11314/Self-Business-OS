@@ -118,6 +118,15 @@ pub fn local_hour(utc_ns: u64, tz: &str) -> u32 {
     ((secs + offset_secs(tz, secs)).rem_euclid(SECS_PER_DAY) / 3600) as u32
 }
 
+/// The local clock time of a UTC instant, like "9:05 PM".
+pub fn local_time_hm(utc_ns: u64, tz: &str) -> String {
+    let secs = (utc_ns as i64).div_euclid(NS_PER_SEC);
+    let of_day = (secs + offset_secs(tz, secs)).rem_euclid(SECS_PER_DAY);
+    let (h, m) = (of_day / 3600, of_day % 3600 / 60);
+    let h12 = if h % 12 == 0 { 12 } else { h % 12 };
+    format!("{h12}:{m:02} {}", if h < 12 { "AM" } else { "PM" })
+}
+
 /// 0 = Monday ... 6 = Sunday, for a day number.
 pub fn weekday(day: i64) -> i64 {
     (day + 3).rem_euclid(7)

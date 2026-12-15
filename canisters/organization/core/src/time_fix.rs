@@ -727,5 +727,111 @@ pub(crate) fn after_punch(
     Ok(())
 }
 
+/// How long before the limit the person is asked "Still working?".
+pub const NUDGE_BEFORE_NS: u64 = 2 * NS_PER_HOUR;
+
+/// What one hourly run did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AutoOut {
+    pub nudged: u32,
+    pub closed: u32,
+}
+
+/// The hourly run (#460): a shift open 2 hours short of its place's limit gets a
+/// "Still working?" task, once; a shift open past the limit is clocked out at
+/// the limit, flagged until someone fixes it, and the person and the managers
+/// there are told. The time recorded is never more than the limit.
+pub fn auto_close(conn: &Connection, now_ns: u64) -> CoreResult<AutoOut> {
+    let ctx = Ctx::system(now_ns);
+    let mut stmt = conn.prepare_cached(
+        "SELECT e.id, e.person_id, e.place_id, e.started_at_ns, e.nudged_at_ns, p.principal,
+                p.display_name
+         FROM time_entry e JOIN person p ON p.id = e.person_id
+         WHERE e.ended_at_ns IS NULL AND e.started_at_ns <= ?1
+         ORDER BY e.id",
+    )?;
+    // Nothing is open less than the smallest limit (4 hours) minus the nudge.
+    let oldest = now_ns.saturating_sub(2 * NS_PER_HOUR) as i64;
+    let open = stmt
+        .query_map([oldest], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, i64>(3)? as u64,
+                r.get::<_, Option<i64>>(4)?.is_some(),
+                r.get::<_, Option<String>>(5)?,
+                r.get::<_, String>(6)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut done = AutoOut::default();
+    for (id, _person, place, started, nudged, principal, name) in open {
+        let limit = u64::from(rules_at(conn, place)?.auto_out_hours) * NS_PER_HOUR;
+        let end = started.saturating_add(limit);
+        if now_ns >= end {
+            let before = time::entry(conn, id, now_ns)?;
+            conn.execute(
+                "UPDATE time_entry SET ended_at_ns = ?1, auto_closed = 1, updated_by = ?2,
+                     updated_at_ns = ?3
+                 WHERE id = ?4 AND ended_at_ns IS NULL",
+                rusqlite::params![end as i64, &ctx.actor, now_ns as i64, id],
+            )?;
+            let after = time::entry(conn, id, now_ns)?;
+            time::event(conn, &ctx, "time.auto_clock_out", Some(&before), &after)?;
+            tasks::finish_record(conn, &ctx, &format!("still_working:{id}"))?;
+            let hours = limit / NS_PER_HOUR;
+            if let Some(who) = &principal {
+                tasks::assign(
+                    conn,
+                    &ctx,
+                    who,
+                    &format!("You were clocked out after {hours} hours: fix the time you left"),
+                    &format!("auto_out:{id}"),
+                    Some(place),
+                    None,
+                )?;
+            }
+            let title = format!("{name} was clocked out after {hours} hours: check the time");
+            for who in managers(conn, &ctx, place)? {
+                if Some(&who) != principal.as_ref() {
+                    tasks::assign(
+                        conn,
+                        &ctx,
+                        &who,
+                        &title,
+                        &format!("auto_out:{id}"),
+                        Some(place),
+                        None,
+                    )?;
+                }
+            }
+            done.closed += 1;
+        } else if !nudged && now_ns.saturating_add(NUDGE_BEFORE_NS) >= end {
+            conn.execute(
+                "UPDATE time_entry SET nudged_at_ns = ?1 WHERE id = ?2",
+                rusqlite::params![now_ns as i64, id],
+            )?;
+            if let Some(who) = &principal {
+                let tz = place_zone(conn, place)?;
+                tasks::assign(
+                    conn,
+                    &ctx,
+                    who,
+                    &format!(
+                        "Still working? You'll be clocked out at {} unless you clock out first",
+                        localtime::local_time_hm(end, &tz)
+                    ),
+                    &format!("still_working:{id}"),
+                    Some(place),
+                    None,
+                )?;
+            }
+            done.nudged += 1;
+        }
+    }
+    Ok(done)
+}
+
 #[cfg(test)]
 mod tests;

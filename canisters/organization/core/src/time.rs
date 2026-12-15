@@ -61,6 +61,8 @@ pub struct Entry {
     pub check_new_device: bool,
     /// Why a clock-in at a checked place wasn't checked.
     pub check_reason: Option<String>,
+    /// Clocked out automatically at the place's limit and not fixed yet (#460).
+    pub auto_closed: bool,
     /// A clock-in photo is kept (for 30 days).
     pub has_photo: bool,
 }
@@ -219,7 +221,7 @@ fn tag_required(conn: &Connection, job: &Job) -> CoreResult<bool> {
 pub(crate) const SELECT: &str = "SELECT e.id, e.person_id, p.display_name, e.job_id, e.place_id,
         e.started_at_ns, e.ended_at_ns, e.client_id, e.project, e.cash_tips_cents, e.offline,
         e.note, e.check_kind, e.check_new_device, e.check_reason,
-        EXISTS (SELECT 1 FROM clock_photo cp WHERE cp.entry_id = e.id)
+        EXISTS (SELECT 1 FROM clock_photo cp WHERE cp.entry_id = e.id), e.auto_closed
      FROM time_entry e JOIN person p ON p.id = e.person_id";
 
 pub(crate) fn row(r: &rusqlite::Row<'_>, now_ns: u64) -> rusqlite::Result<Entry> {
@@ -243,6 +245,7 @@ pub(crate) fn row(r: &rusqlite::Row<'_>, now_ns: u64) -> rusqlite::Result<Entry>
         check_new_device: r.get::<_, i64>(13)? != 0,
         check_reason: r.get(14)?,
         has_photo: r.get::<_, i64>(15)? != 0,
+        auto_closed: r.get::<_, i64>(16)? != 0,
     })
 }
 
@@ -746,7 +749,7 @@ pub fn fix_entry(
     let note: String = note.chars().take(MAX_NOTE_LEN).collect();
     conn.execute(
         "UPDATE time_entry SET started_at_ns = ?1, ended_at_ns = ?2, note = ?3, updated_by = ?4,
-             updated_at_ns = ?5
+             updated_at_ns = ?5, auto_closed = 0
          WHERE id = ?6",
         rusqlite::params![
             started_at_ns as i64,

@@ -603,6 +603,18 @@
     "text": "vẫn đang làm",
     "source": "195de3b2"
   },
+  "auto.badge": {
+    "text": "Tự động chấm công ra",
+    "source": "9110a7e9"
+  },
+  "auto.banner": {
+    "text": "Bạn đã được tự động chấm công ra sau {hours} giờ, lúc {time}. Nếu bạn về sớm hơn, hãy sửa giờ để lương được tính đúng.",
+    "source": "02043028"
+  },
+  "auto.fix": {
+    "text": "Sửa giờ tôi về",
+    "source": "30feb9ec"
+  },
   "rules.title": {
     "text": "Quy tắc chấm công",
     "source": "1bc79f18"
