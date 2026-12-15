@@ -4079,6 +4079,30 @@
     "text": "Tìm doanh nghiệp hoặc địa chỉ",
     "source": "41f21cf2"
   },
+  "loc.foundTitle": {
+    "text": "Tìm thấy trên Google",
+    "source": "8f411fd7"
+  },
+  "loc.foundName": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "loc.foundNow": {
+    "text": "Hiện tại: {name}",
+    "source": "a4f66aa4"
+  },
+  "loc.foundAddress": {
+    "text": "Địa chỉ",
+    "source": "652d7bb2"
+  },
+  "loc.foundSave": {
+    "text": "Lưu ghim, tên và địa chỉ",
+    "source": "3025ff41"
+  },
+  "loc.foundPinOnly": {
+    "text": "Chỉ ghim",
+    "source": "52d31236"
+  },
   "loc.badPoint": {
     "text": "Nhập vĩ độ, kinh độ, ví dụ 45.5152, -122.6784.",
     "source": "bb7af75e"

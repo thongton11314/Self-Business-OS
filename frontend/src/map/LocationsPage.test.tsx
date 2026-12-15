@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { HealthKey, MapProviderKey, type JobSiteView, type MapPinView, type MapView } from "../bindings/organization/organization";
 import { cluster, fitZoom, project, unproject } from "./geo";
-import { LocationsBody, ManualPin } from "./LocationsPage";
+import { LocationsBody, ManualPin, plainAddress } from "./LocationsPage";
 import { loadVietnamese, setLanguage } from "../i18n";
 
 function wrap(ui: ReactNode) {
@@ -145,4 +145,76 @@ test("with no job sites, the chips stay hidden", async () => {
   wrap(<LocationsBody api={{} as never} view={view(MapProviderKey.Off)} load={vi.fn()} />);
   await screen.findByRole("listitem", { name: "Portland, in trouble" });
   expect(screen.queryByRole("group", { name: "Show on map" })).toBeNull();
+});
+
+/** A stand-in for the Google Maps script: a map that does nothing and a search box whose pick we trigger. */
+function fakeGoogle(place: unknown) {
+  let picked: () => void = () => {};
+  const obj = () => ({ addListener: () => ({ remove() {} }), setMap() {}, fitBounds() {}, getZoom: () => 4, panTo() {}, setCenter() {}, setZoom() {}, extend() {}, isEmpty: () => true });
+  const g = {
+    maps: {
+      Map: function () {
+        return obj();
+      },
+      Marker: function () {
+        return obj();
+      },
+      LatLngBounds: function () {
+        return obj();
+      },
+      SymbolPath: { CIRCLE: 0 },
+      event: { trigger() {}, addListener: () => ({ remove() {} }) },
+      places: {
+        Autocomplete: function () {
+          return {
+            addListener: (_: string, f: () => void) => {
+              picked = f;
+            },
+            getPlace: () => place,
+          };
+        },
+      },
+    },
+  };
+  return { g, pick: () => picked() };
+}
+
+const found = { name: "The One Nail Bar", formatted_address: "123 Main St, Providence, RI 02903, USA", geometry: { location: { lat: () => 41.82, lng: () => -71.41 } } };
+
+test("picking a Google result offers its name and address, and Save sets the pin, name and address", async () => {
+  const { g, pick } = fakeGoogle(found);
+  const set_map_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  const update_node = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
+  fireEvent.click((await screen.findAllByRole("button", { name: "Place on map" }))[0]);
+  await screen.findByText("Search for the business or address");
+  await waitFor(() => pick());
+  const form = await screen.findByRole("form", { name: "Found on Google" });
+  expect(screen.getByLabelText(/^Name/)).toHaveValue("The One Nail Bar");
+  expect(screen.getByLabelText("Street address")).toHaveValue("123 Main St, Providence, RI 02903");
+  expect(form).toHaveTextContent("Now: Bend");
+  fireEvent.click(screen.getByRole("button", { name: "Save pin, name and address" }));
+  await waitFor(() => expect(update_node).toHaveBeenCalledWith(7n, { name: "The One Nail Bar", address: "123 Main St, Providence, RI 02903" }));
+  expect(set_map_pin).toHaveBeenCalledWith(7n, 41_820_000n, -71_410_000n, true);
+  await waitFor(() => expect(screen.queryByRole("form", { name: "Found on Google" })).toBeNull());
+});
+
+test("Pin only keeps the name and address, and an empty name can't be saved", async () => {
+  const { g, pick } = fakeGoogle(found);
+  const set_map_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  const update_node = vi.fn();
+  wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
+  fireEvent.click((await screen.findAllByRole("button", { name: "Place on map" }))[0]);
+  await screen.findByText("Search for the business or address");
+  await waitFor(() => pick());
+  fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: " " } });
+  expect(screen.getByRole("button", { name: "Save pin, name and address" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Pin only" }));
+  await waitFor(() => expect(set_map_pin).toHaveBeenCalledWith(7n, 41_820_000n, -71_410_000n, true));
+  expect(update_node).not.toHaveBeenCalled();
+});
+
+test("Google's country suffix is dropped from addresses", () => {
+  expect(plainAddress("1 A St, Bend, OR 97701, USA")).toBe("1 A St, Bend, OR 97701");
+  expect(plainAddress("1 A St, Bend, OR 97701")).toBe("1 A St, Bend, OR 97701");
 });
