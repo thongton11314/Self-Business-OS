@@ -432,6 +432,7 @@ export function BillList({
     amount: string;
     account: string;
   }>();
+  const [payBusy, setPayBusy] = useState(false);
   return (
     <section aria-labelledby="bills" className="space-y-2">
       <h2 id="bills" className="text-lg font-semibold">
@@ -531,11 +532,17 @@ export function BillList({
           </label>
           <button
             className={primary}
+            disabled={payBusy}
             onClick={async () => {
               const c = parseMoney(paying.amount);
               if (c === null || c <= 0n || !paying.account) return;
-              await onPay(paying.id, today(), c, BigInt(paying.account));
-              setPaying(undefined);
+              setPayBusy(true);
+              try {
+                await onPay(paying.id, today(), c, BigInt(paying.account));
+                setPaying(undefined);
+              } finally {
+                setPayBusy(false);
+              }
             }}
           >
             {t("bill.savePayment")}

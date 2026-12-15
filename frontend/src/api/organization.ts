@@ -3,6 +3,7 @@ import type { Identity } from "@icp-sdk/core/agent";
 import type { ApiError, Organization } from "../bindings/organization/organization";
 import { organizationCanisterId } from "../config";
 import { watchMaintenance } from "../shell/maintenance";
+import { onceInFlight } from "./inFlight";
 import { E2E } from "../auth/e2e";
 import { announceCodeNeed, codeNeed } from "../security/codeEvents";
 import { getLang, translate, type MessageKey } from "../i18n";
@@ -420,7 +421,7 @@ export async function organizationApi(identity: Identity): Promise<Api> {
   if (!id) throw new Error("The organization canister id is not configured.");
   const { createActor } = await bindings();
   // A local replica (browser tests, #51) has its own root key; mainnet uses the built-in one.
-  return watchMaintenance(createActor(id, { agentOptions: { identity, shouldFetchRootKey: E2E } }));
+  return watchMaintenance(onceInFlight(createActor(id, { agentOptions: { identity, shouldFetchRootKey: E2E } })));
 }
 
 /** An anonymous connection, for pages opened from a private link (#86). */
@@ -428,7 +429,7 @@ export async function publicApi(): Promise<PublicApi> {
   const id = organizationCanisterId();
   if (!id) throw new Error("The organization canister id is not configured.");
   const { createActor } = await bindings();
-  return watchMaintenance(createActor(id));
+  return watchMaintenance(onceInFlight(createActor(id)));
 }
 
 type Res<T> = { __kind__: "Ok"; Ok: T } | { __kind__: "Err"; Err: ApiError };
