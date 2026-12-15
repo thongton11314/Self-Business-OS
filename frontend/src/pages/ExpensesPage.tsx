@@ -15,6 +15,7 @@ import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/organ
 import { PettyCash, type PettyCashActions } from "./PettyCash";
 import { dollars, parseDollars } from "./AdminPage";
 import { useT, type MessageKey } from "../i18n";
+import { withRequestKey } from "../api/requestKey";
 
 const input = "w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -127,7 +128,7 @@ export function ExpensesPage() {
           readReceipt={(file, loc) => readReceipt(api!, file, loc)}
           onSave={(c, submit) =>
             m.mutateAsync(async () => {
-              const id = ok(await api!.save_claim(c));
+              const id = ok(await withRequestKey("save_claim", [c], (k) => api!.save_claim(c, k)));
               const done = submit ? ok(await api!.submit_claim(id)) : undefined;
               setEditing(undefined);
               return done;
