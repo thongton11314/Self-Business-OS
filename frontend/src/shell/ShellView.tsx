@@ -104,8 +104,10 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
             <ThemeToggle />
           </span>
           {avatar && (
-            <Link to="/me" aria-label={t("profile.myProfile")} title={t("profile.myProfile")} className="rounded-full p-0.5 hover:ring-2 hover:ring-teal-300">
-              {avatar}
+            <Link to="/me" title={t("profile.myProfile")} className="rounded-full p-0.5 hover:ring-2 hover:ring-teal-300">
+              {/* The initials are decoration; the link's name is the hidden text. */}
+              <span aria-hidden="true">{avatar}</span>
+              <span className="sr-only">{t("profile.myProfile")}</span>
             </Link>
           )}
           <button

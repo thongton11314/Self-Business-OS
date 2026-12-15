@@ -15,9 +15,10 @@
 use candid::Principal;
 use integration_tests::scenario::{self, driver::PicDriver};
 use integration_tests::{
-    built_wasm, call_update, install, new_pic, test_controller, TEST_APP_ORIGIN,
+    built_wasm, call_update, install_with_env, new_pic, test_controller, TEST_APP_ORIGIN,
 };
 use organization::api::{ApiResult, BootstrapRequest};
+use pocket_ic::EnvironmentVariable;
 
 fn main() {
     let all: Vec<String> = std::env::args().skip(1).collect();
@@ -40,7 +41,17 @@ fn main() {
         )));
     }
     let controller = test_controller();
-    let organization = install(&pic, controller, built_wasm("organization"));
+    // The browser tests run the app at localhost:4173 (frontend/e2e/replica.mjs);
+    // Face ID for clock-in (#444) works only at addresses the canister knows.
+    let organization = install_with_env(
+        &pic,
+        controller,
+        built_wasm("organization"),
+        vec![EnvironmentVariable {
+            name: "BOS_TEST_ORIGIN".into(),
+            value: "http://localhost:4173".into(),
+        }],
+    );
     call_update::<ApiResult<u64>>(
         &pic,
         organization,

@@ -814,6 +814,72 @@ fn clock_in(job_id: u64, device_time_ns: Option<u64>) -> ApiResult<u64> {
     })
 }
 
+/// Clocks the caller in with the place's check (#444): a Face ID answer, a photo
+/// or the reason it was skipped. A missed check never blocks; it is recorded.
+#[ic_cdk::update]
+fn clock_in_checked(req: ClockInRequest) -> ApiResult<u64> {
+    let job = id(req.job_id)?;
+    let proof = req.proof.as_ref().map(ClockProof::to_core);
+    let origins = guard::passkey_origins();
+    guard::update("clock_in_checked", None, |c, ctx| {
+        bos_core::time::clock_in_checked(c, ctx, job, req.device_time_ns, proof.as_ref(), &origins)
+            .map(|v| v as u64)
+    })
+}
+
+/// A one-time challenge for Face ID (#444): to set it up on this phone
+/// (`setup`) or to clock in. Good for five minutes.
+#[ic_cdk::update]
+async fn clock_check_challenge(setup: bool) -> ApiResult<Vec<u8>> {
+    let random = random_code("clock_check_challenge").await?;
+    guard::update("clock_check_challenge", None, |c, ctx| {
+        bos_core::clock_check::challenge(c, ctx, setup, random)
+    })
+}
+
+/// Keeps the Face ID passkey the caller just set up on their phone (#444).
+#[ic_cdk::update]
+fn add_clock_face_id(key: NewFaceId) -> ApiResult<()> {
+    let core = key.to_core();
+    let origins = guard::passkey_origins();
+    guard::update("add_clock_face_id", None, |c, ctx| {
+        bos_core::clock_check::register_mine(c, ctx, &core, &origins)
+    })
+}
+
+/// Places that check clock-ins, with what they ask for (#444).
+#[ic_cdk::query]
+fn clock_check_settings() -> ApiResult<Vec<ClockCheckSetting>> {
+    guard::query("clock_check_settings", |c, ctx| {
+        Ok(bos_core::clock_check::settings(c, ctx)?
+            .into_iter()
+            .map(|(p, m)| ClockCheckSetting {
+                place_id: p as u64,
+                mode: m.into(),
+            })
+            .collect())
+    })
+}
+
+/// Turns the clock-in check on or off at a place (owner or admin).
+#[ic_cdk::update]
+fn set_clock_check(place_id: u64, mode: ClockCheckMode) -> ApiResult<()> {
+    let place = id(place_id)?;
+    guard::update("set_clock_check", None, |c, ctx| {
+        bos_core::clock_check::set_mode(c, ctx, place, mode.into())
+    })
+}
+
+/// A clock-in photo, for the person or the managers of its place, HR and the
+/// owner. An update, so every view is audited.
+#[ic_cdk::update]
+fn clock_photo(entry_id: u64) -> ApiResult<Vec<u8>> {
+    let entry = id(entry_id)?;
+    guard::update("clock_photo", None, |c, ctx| {
+        bos_core::clock_check::photo(c, ctx, entry)
+    })
+}
+
 /// Tags the caller's open entry to a client or project.
 #[ic_cdk::update]
 fn tag_time(tag: TimeTag) -> ApiResult<()> {

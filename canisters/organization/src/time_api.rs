@@ -27,6 +27,134 @@ pub struct TimeEntryView {
     pub note: Option<String>,
     /// Still clocked in 16 hours later.
     pub forgotten: bool,
+    /// How the clock-in was checked (#444).
+    pub check: ClockCheckKind,
+    /// The first clock-in from a phone set up after an earlier one.
+    pub check_new_device: bool,
+    /// Why a clock-in at a checked place wasn't checked.
+    pub check_reason: Option<String>,
+    /// A clock-in photo is kept (30 days).
+    pub has_photo: bool,
+}
+
+use bos_core::clock_check as cc;
+
+/// How a clock-in was checked (#444).
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClockCheckKind {
+    /// The place doesn't check.
+    NotAsked,
+    FaceId,
+    Photo,
+    NotChecked,
+}
+
+impl From<cc::Kind> for ClockCheckKind {
+    fn from(k: cc::Kind) -> Self {
+        match k {
+            cc::Kind::None => Self::NotAsked,
+            cc::Kind::Passkey => Self::FaceId,
+            cc::Kind::Photo => Self::Photo,
+            cc::Kind::Unchecked => Self::NotChecked,
+        }
+    }
+}
+
+/// What a place asks for at clock-in.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClockCheckMode {
+    Off,
+    FaceId,
+    Photo,
+}
+
+impl From<cc::Mode> for ClockCheckMode {
+    fn from(m: cc::Mode) -> Self {
+        match m {
+            cc::Mode::Off => Self::Off,
+            cc::Mode::Passkey => Self::FaceId,
+            cc::Mode::Photo => Self::Photo,
+        }
+    }
+}
+
+impl From<ClockCheckMode> for cc::Mode {
+    fn from(m: ClockCheckMode) -> Self {
+        match m {
+            ClockCheckMode::Off => Self::Off,
+            ClockCheckMode::FaceId => Self::Passkey,
+            ClockCheckMode::Photo => Self::Photo,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ClockCheckSetting {
+    pub place_id: u64,
+    pub mode: ClockCheckMode,
+}
+
+/// The phone's Face ID answer (WebAuthn assertion).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct FaceIdAnswer {
+    pub credential_id: Vec<u8>,
+    pub authenticator_data: Vec<u8>,
+    pub client_data_json: Vec<u8>,
+    pub signature: Vec<u8>,
+}
+
+/// What the phone sends with a clock-in at a place that checks.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum ClockProof {
+    FaceId(FaceIdAnswer),
+    /// A small front-camera photo (JPEG or WebP).
+    Photo(Vec<u8>),
+    /// Skipped, with the phone's reason ("no screen lock").
+    Skipped(String),
+}
+
+impl ClockProof {
+    pub fn to_core(&self) -> cc::Proof {
+        match self {
+            ClockProof::FaceId(a) => cc::Proof::Passkey(cc::Assertion {
+                credential_id: a.credential_id.clone(),
+                authenticator_data: a.authenticator_data.clone(),
+                client_data_json: a.client_data_json.clone(),
+                signature: a.signature.clone(),
+            }),
+            ClockProof::Photo(b) => cc::Proof::Photo(b.clone()),
+            ClockProof::Skipped(r) => cc::Proof::Skipped(r.clone()),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ClockInRequest {
+    pub job_id: u64,
+    /// The phone's clock, when it was offline.
+    pub device_time_ns: Option<u64>,
+    pub proof: Option<ClockProof>,
+}
+
+/// A Face ID passkey just set up on the phone (WebAuthn registration).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NewFaceId {
+    pub credential_id: Vec<u8>,
+    /// The browser's getPublicKey(): SubjectPublicKeyInfo DER (P-256).
+    pub public_key: Vec<u8>,
+    pub authenticator_data: Vec<u8>,
+    pub client_data_json: Vec<u8>,
+}
+
+impl NewFaceId {
+    pub fn to_core(&self) -> cc::NewPasskey {
+        cc::NewPasskey {
+            credential_id: self.credential_id.clone(),
+            public_key_spki: self.public_key.clone(),
+            authenticator_data: self.authenticator_data.clone(),
+            client_data_json: self.client_data_json.clone(),
+        }
+    }
 }
 
 impl From<t::Entry> for TimeEntryView {
@@ -45,6 +173,10 @@ impl From<t::Entry> for TimeEntryView {
             offline: e.offline,
             note: e.note,
             forgotten: e.forgotten,
+            check: e.check.into(),
+            check_new_device: e.check_new_device,
+            check_reason: e.check_reason,
+            has_photo: e.has_photo,
         }
     }
 }
@@ -55,6 +187,8 @@ pub struct ClockPlaceView {
     pub place_id: u64,
     pub job_title: Option<String>,
     pub tag_required: bool,
+    /// What this place asks for at clock-in (#444).
+    pub check: ClockCheckMode,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -63,6 +197,8 @@ pub struct MyTimeView {
     pub in_directory: bool,
     pub places: Vec<ClockPlaceView>,
     pub open: Option<TimeEntryView>,
+    /// The credential ids of the caller's Face ID passkeys (#444).
+    pub passkeys: Vec<Vec<u8>>,
     pub recent: Vec<TimeEntryView>,
 }
 
@@ -78,9 +214,11 @@ impl From<t::MyTime> for MyTimeView {
                     place_id: p.place_id as u64,
                     job_title: p.job_title,
                     tag_required: p.tag_required,
+                    check: p.check.into(),
                 })
                 .collect(),
             open: m.open.map(Into::into),
+            passkeys: m.passkeys,
             recent: m.recent.into_iter().map(Into::into).collect(),
         }
     }
@@ -373,6 +511,11 @@ pub struct TimelineBarView {
     pub offline: bool,
     /// Who changed the times, when it wasn't the person.
     pub edited_by: Option<String>,
+    /// How the clock-in was checked (#444).
+    pub check: ClockCheckKind,
+    pub check_new_device: bool,
+    pub check_reason: Option<String>,
+    pub has_photo: bool,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -418,6 +561,10 @@ impl From<bos_core::timeline::Timeline> for TimelineView {
                             forgotten: b.forgotten,
                             offline: b.offline,
                             edited_by: b.edited_by,
+                            check: b.check.into(),
+                            check_new_device: b.check_new_device,
+                            check_reason: b.check_reason,
+                            has_photo: b.has_photo,
                         })
                         .collect(),
                 })

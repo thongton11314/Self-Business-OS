@@ -18,6 +18,8 @@ hkdf = "0.12"
 hmac = "0.12"
 bech32 = "0.11"
 sha1 = "0.10"
+# Clock-in check (#444): verifies the phone passkey's ES256 (P-256) signatures.
+p256 = { version = "0.13", default-features = false, features = ["ecdsa"] }
 
 [features]
 # Exposes `test_db()` to other crates' tests.
