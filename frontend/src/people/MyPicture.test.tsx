@@ -33,6 +33,7 @@ test("without a picture, initials show and Remove is hidden", async () => {
   const file = new File(["x"], "me.heic", { type: "image/heic" });
   fireEvent.change(screen.getByLabelText("Profile picture", { selector: "input" }), { target: { files: [file] } });
   await waitFor(() => expect(onUpload).toHaveBeenCalledWith(file));
+  expect(await screen.findByRole("status")).toHaveTextContent("Picture saved.");
 });
 
 test("a picture can be removed, and a failed upload says why", async () => {
@@ -49,4 +50,22 @@ test("the banner asks people with no directory record who they are", () => {
   wrap(<JoinBanner />);
   expect(screen.getByRole("note")).toHaveTextContent("Your team can't see who you are yet.");
   expect(screen.getByRole("link")).toHaveTextContent("Tell your team who you are");
+});
+
+test("the picture shows as a data: address the site's policy allows, and initials if it can't be shown (#424)", async () => {
+  vi.resetModules();
+  vi.doMock("../api/files", async (orig) => ({ ...(await orig<typeof import("../api/files")>()), downloadFile: async () => new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }) }));
+  const { Avatar } = await import("./Avatar");
+  const { AuthValueProvider: Provider } = await import("../auth/auth");
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Provider value={{ api: {}, files: () => ({}) } as never}>
+        <Avatar name="Thong Ton" fileId={7n} />
+      </Provider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(container.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/jpeg;base64,/));
+  fireEvent.error(container.querySelector("img")!);
+  expect(await screen.findByText("TT")).toBeInTheDocument();
+  vi.doUnmock("../api/files");
 });

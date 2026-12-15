@@ -2957,5 +2957,7 @@
   "monthReview.numbers": "See the numbers",
   "monthReview.section": "Month in review",
   "monthReview.writing": "Ask is writing the month in review…",
-  "monthReview.notWritten": "The month in review wasn't written: {why}"
+  "monthReview.notWritten": "The month in review wasn't written: {why}",
+  "profile.pictureSaved": "Picture saved.",
+  "profile.pictureRemoved": "Picture removed."
 }

@@ -61,11 +61,14 @@ export function PictureCard({ name, fileId, onUpload, onRemove }: { name: string
   const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const run = async (job: () => Promise<unknown>) => {
+  const [done, setDone] = useState("");
+  const run = async (job: () => Promise<unknown>, saved: string) => {
     setBusy(true);
     setError("");
+    setDone("");
     try {
       await job();
+      setDone(saved);
     } catch (err) {
       setError(err instanceof PictureError ? t(err.message === "unreadable" ? "profile.pictureUnreadable" : "profile.pictureTooBig") : (err as Error).message);
     } finally {
@@ -88,12 +91,12 @@ export function PictureCard({ name, fileId, onUpload, onRemove }: { name: string
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 e.target.value = "";
-                if (f) void run(() => onUpload(f));
+                if (f) void run(() => onUpload(f), t("profile.pictureSaved"));
               }}
             />
           </label>
           {fileId !== undefined && (
-            <button type="button" className={plain} disabled={busy} onClick={() => void run(onRemove)}>
+            <button type="button" className={plain} disabled={busy} onClick={() => void run(onRemove, t("profile.pictureRemoved"))}>
               {t("profile.removePicture")}
             </button>
           )}
@@ -102,6 +105,11 @@ export function PictureCard({ name, fileId, onUpload, onRemove }: { name: string
         {error && (
           <p role="alert" className="text-sm text-red-700 dark:text-red-300">
             {error}
+          </p>
+        )}
+        {done && !error && (
+          <p role="status" className="text-sm text-teal-700 dark:text-teal-300">
+            {done}
           </p>
         )}
       </div>

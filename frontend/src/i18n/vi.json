@@ -11834,5 +11834,13 @@
   "monthReview.notWritten": {
     "text": "Chưa viết được tổng kết tháng: {why}",
     "source": "2f5be9c2"
+  },
+  "profile.pictureSaved": {
+    "text": "Đã lưu ảnh.",
+    "source": "45213cf8"
+  },
+  "profile.pictureRemoved": {
+    "text": "Đã gỡ ảnh.",
+    "source": "18152a45"
   }
 }
