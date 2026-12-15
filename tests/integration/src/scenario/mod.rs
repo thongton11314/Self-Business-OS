@@ -1,0 +1,1495 @@
+//! A real-world scenario for Business OS (#430): one owner's three companies,
+//! six places and 24 people running three months of business (September to
+//! November 2026) through the app's public methods, each step made by the
+//! person who would make it in the app.
+//!
+//! - The cast lives in [`data`]; the day-by-day activity is generated from a
+//!   fixed seed, so every run makes the same records and totals.
+//! - [`load`] drives it through a [`driver::Driver`] (a local replica now; the
+//!   network for the staging check in #431) and returns what it expects the
+//!   books to show, worked out from its own data, for the checks in
+//!   `tests/scenario.rs`.
+//! - Bump [`SCENARIO_VERSION`] whenever the generated data changes, and update
+//!   `docs/scenario.md`.
+
+pub mod data;
+pub mod driver;
+
+use std::collections::BTreeMap;
+
+use bos_core::localtime;
+use organization::api::*;
+use organization::bills_api::*;
+use organization::books_api::*;
+use organization::claims_api::*;
+use organization::hiring_api::*;
+use organization::invoices_api::*;
+use organization::people_api::*;
+use organization::time_api::*;
+
+use data::*;
+use driver::{call, read, Driver};
+
+/// Version of the generated data. Bump it when the scenario changes.
+pub const SCENARIO_VERSION: u32 = 1;
+/// Seed of the day-by-day activity.
+pub const SEED: u64 = 0x0431_2026_0901;
+/// The organization's owner (the bootstrap identity, not a scenario key).
+pub const OWNER: &str = "owner";
+
+/// First and last day of activity.
+pub const FIRST_DAY: &str = "2026-09-01";
+pub const LAST_DAY: &str = "2026-11-30";
+/// Setup happens the week before.
+const SETUP_DAY: &str = "2026-08-24";
+/// The day the run ends, after November's month-end work.
+pub const END_DAY: &str = "2026-12-07";
+
+/// Capital each company starts with, posted as an owner contribution.
+const OPENING_CAPITAL_CENTS: u64 = 2_000_000;
+
+/// A small deterministic generator (SplitMix64), so the scenario needs no
+/// outside crate and is the same on every machine.
+pub struct Rng(u64);
+
+impl Rng {
+    pub fn new(seed: u64) -> Self {
+        Self(seed)
+    }
+    pub fn next_u64(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+    /// A whole number in `lo..=hi`.
+    pub fn range(&mut self, lo: u64, hi: u64) -> u64 {
+        lo + self.next_u64() % (hi - lo + 1)
+    }
+    /// True `pct` percent of the time.
+    pub fn chance(&mut self, pct: u64) -> bool {
+        self.next_u64() % 100 < pct
+    }
+    pub fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
+        &items[(self.next_u64() % items.len() as u64) as usize]
+    }
+}
+
+/// What the scenario expects a company's books to show at the end of November,
+/// as debit minus credit by account code.
+#[derive(Default, Clone, Debug, PartialEq, Eq)]
+pub struct Expected {
+    pub by_code: BTreeMap<&'static str, i64>,
+}
+
+impl Expected {
+    fn post(&mut self, debit: &'static str, credit: &'static str, cents: i64) {
+        *self.by_code.entry(debit).or_default() += cents;
+        *self.by_code.entry(credit).or_default() -= cents;
+    }
+}
+
+/// What a run made, for the checks and the report.
+#[derive(Default, Debug)]
+pub struct Outcome {
+    pub root: u64,
+    /// Company key to id.
+    pub companies: BTreeMap<&'static str, u64>,
+    /// Place key to id.
+    pub places: BTreeMap<&'static str, u64>,
+    /// Person slug to person id.
+    pub people: BTreeMap<&'static str, u64>,
+    /// Company key to its expected November-end balances.
+    pub expected: BTreeMap<&'static str, Expected>,
+    /// Counts of what was done, by kind, for the run report.
+    pub counts: BTreeMap<&'static str, u64>,
+}
+
+impl Outcome {
+    fn count(&mut self, what: &'static str, n: u64) {
+        *self.counts.entry(what).or_default() += n;
+    }
+}
+
+/// Unwraps an `ApiResult`, naming the step that failed.
+fn ok<T>(step: &str, r: ApiResult<T>) -> T {
+    r.unwrap_or_else(|e| panic!("scenario step failed: {step}: {e:?}"))
+}
+
+/// Local clock time on `date` at `hour:minute`, as UTC ns.
+pub fn at(date: &str, hour: u64, minute: u64) -> u64 {
+    let midnight = bos_core::hiring::local_midnight_ns(date, TZ).expect("date");
+    midnight + (hour * 3600 + minute * 60) * 1_000_000_000
+}
+
+fn day_of_week(date: &str) -> i64 {
+    // 0 = Monday ... 6 = Sunday.
+    localtime::weekday(localtime::day_number(date).expect("date"))
+}
+
+fn add_days(date: &str, n: i64) -> String {
+    localtime::add_days(date, n).expect("date")
+}
+
+fn period_of(date: &str) -> u32 {
+    date[0..4].parse::<u32>().unwrap() * 100 + date[5..7].parse::<u32>().unwrap()
+}
+
+/// The person's role covers this company (for picking who acts).
+fn place_id(o: &Outcome, key: &str) -> u64 {
+    o.places[key]
+}
+
+/// Runs the whole scenario. The organization must exist with `OWNER` as its owner.
+pub fn load(d: &dyn Driver) -> Outcome {
+    let mut o = Outcome::default();
+    let mut rng = Rng::new(SEED);
+    let origin = d.app_origin();
+
+    // ---- Week before: the owner adds the runner as Admin ------------------
+    d.clock_to(at(SETUP_DAY, 9, 0));
+    let nodes: Vec<NodeView> = ok("list_nodes", read(d, OWNER, "list_nodes", ()));
+    o.root = nodes
+        .iter()
+        .find(|n| n.parent_id.is_none())
+        .expect("organization root")
+        .id;
+    ok::<u64>(
+        "owner grants the runner Admin",
+        call(
+            d,
+            OWNER,
+            "grant_access",
+            (GrantRequest {
+                custom_role_id: None,
+                principal: d.principal(RUNNER),
+                role: RoleKey::Admin,
+                node_id: o.root,
+                mode: AccessMode::Operate,
+                valid_from_ns: None,
+                valid_to_ns: None,
+            },),
+        ),
+    );
+    // Admin grants start after 24 hours.
+    let day = add_days(SETUP_DAY, 1);
+    d.clock_to(at(&day, 10, 0));
+    setup_business(d, &mut o);
+    hire_everyone(d, &mut o, &origin, &day);
+    setup_money(d, &mut o);
+
+    // ---- Opening capital, the last day of August ---------------------------
+    d.clock_to(at("2026-08-31", 10, 0));
+    for c in COMPANIES {
+        let company = o.companies[c.key];
+        let accounts = accounts(d, company);
+        let jid: u64 = ok(
+            "accountant enters the owner's opening contribution",
+            call(
+                d,
+                "priya-nair",
+                "create_journal",
+                (NewJournal {
+                    legal_entity_id: company,
+                    entry_date: "2026-08-31".into(),
+                    memo: format!("Owner contribution to open {}", c.name),
+                    lines: vec![
+                        line(
+                            accounts["1000"],
+                            o.places[c.places[0].key],
+                            OPENING_CAPITAL_CENTS,
+                            0,
+                        ),
+                        line(
+                            accounts["3100"],
+                            o.places[c.places[0].key],
+                            0,
+                            OPENING_CAPITAL_CENTS,
+                        ),
+                    ],
+                    submit: true,
+                },),
+            ),
+        );
+        let approval: Approval = ok(
+            "finance controller approves the opening contribution",
+            call(
+                d,
+                "morgan-ellis",
+                "approve_journal",
+                (
+                    jid,
+                    OPENING_CAPITAL_CENTS,
+                    "Matches the transfer from the owner".to_string(),
+                ),
+            ),
+        );
+        assert_eq!(
+            approval,
+            Approval::Posted,
+            "within the controller's journal limit"
+        );
+        o.expected
+            .entry(c.key)
+            .or_default()
+            .post("1000", "3100", OPENING_CAPITAL_CENTS as i64);
+        o.count("journals", 1);
+    }
+
+    // ---- September to November, day by day ---------------------------------
+    let mut books = Books::default();
+    let mut date = FIRST_DAY.to_string();
+    while date.as_str() <= END_DAY {
+        run_day(d, &mut o, &mut rng, &mut books, &date, &origin);
+        date = add_days(&date, 1);
+    }
+    d.clock_to(at(END_DAY, 23, 0));
+    d.settle();
+    o
+}
+
+/// Account ids by code for a company.
+pub fn accounts(d: &dyn Driver, company: u64) -> BTreeMap<String, u64> {
+    let list: Vec<AccountView> = ok(
+        "list_accounts",
+        read(d, "priya-nair", "list_accounts", (company,)),
+    );
+    list.into_iter().map(|a| (a.code, a.id)).collect()
+}
+
+fn line(account: u64, unit: u64, debit: u64, credit: u64) -> JournalLine {
+    JournalLine {
+        account_id: account,
+        unit_id: unit,
+        debit_cents: debit,
+        credit_cents: credit,
+        memo: String::new(),
+        business_line_id: None,
+        program_id: None,
+    }
+}
+
+// ---- setup ------------------------------------------------------------------
+
+fn setup_business(d: &dyn Driver, o: &mut Outcome) {
+    let r = RUNNER;
+    for c in COMPANIES {
+        let id: u64 = ok(
+            "admin adds a company",
+            call(
+                d,
+                r,
+                "create_legal_entity",
+                (NewLegalEntity {
+                    name: c.name.into(),
+                    entity_type: EntityTypeKey::Company,
+                    tax_id: Some(c.tax_id.into()),
+                    fiscal_year_start_month: 1,
+                    basis: BasisKey::Accrual,
+                    time_zone: TZ.into(),
+                },),
+            ),
+        );
+        o.companies.insert(c.key, id);
+        for p in c.places {
+            let pid: u64 = ok(
+                "admin adds a location with its address",
+                call(
+                    d,
+                    r,
+                    "create_unit",
+                    (NewUnit {
+                        legal_entity_id: id,
+                        kind: NodeKindKey::Location,
+                        name: p.name.into(),
+                        time_zone: TZ.into(),
+                        address: Some(p.address.into()),
+                    },),
+                ),
+            );
+            o.places.insert(p.key, pid);
+        }
+    }
+    o.count("companies", COMPANIES.len() as u64);
+    o.count("locations", o.places.len() as u64);
+    for (name, min, max, billable, rate) in TITLES {
+        let role = PEOPLE
+            .iter()
+            .find(|p| p.title == *name)
+            .map_or(RoleKey::Staff, |p| p.role);
+        // Admin is given one person at a time, never by a title's default.
+        let role = if role == RoleKey::Admin {
+            RoleKey::Staff
+        } else {
+            role
+        };
+        ok::<u64>(
+            "admin adds a job title",
+            call(
+                d,
+                r,
+                "save_job_title",
+                (JobTitleView {
+                    id: None,
+                    name: (*name).into(),
+                    pay_type: PayTypeKey::Hourly,
+                    pay_min_cents: (*max > 0).then_some(*min),
+                    pay_max_cents: (*max > 0).then_some(*max),
+                    billable: *billable,
+                    bill_rate_cents: *rate,
+                    cost_rate_cents: None,
+                    default_role: role,
+                    archived: false,
+                },),
+            ),
+        );
+    }
+    let mut seen = Vec::new();
+    for c in COMPANIES {
+        for l in c.lines {
+            if seen.contains(l) {
+                continue;
+            }
+            seen.push(*l);
+            ok::<u64>(
+                "admin adds a business line",
+                call(
+                    d,
+                    r,
+                    "save_business_line",
+                    (BusinessLineView {
+                        id: None,
+                        name: (*l).into(),
+                        started_on: Some("2026-09-01".into()),
+                        manager: None,
+                        planned: false,
+                        target_margin_bp: Some(1_800),
+                        growth_bp: None,
+                        plan_margin_bp: None,
+                        archived: false,
+                    },),
+                ),
+            );
+        }
+    }
+}
+
+fn hire_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str, today: &str) {
+    let titles = job_titles(d);
+    // Leadership first (hired by the admin), then managers (hired by HR),
+    // then staff (asked for by their manager, approved by HR).
+    let waves: [(&[RoleKey], &str); 3] = [
+        (
+            &[
+                RoleKey::HrManager,
+                RoleKey::FinanceController,
+                RoleKey::Accountant,
+                RoleKey::Cpa,
+            ],
+            RUNNER,
+        ),
+        (&[RoleKey::LocationManager], "linh-tran"),
+        (&[RoleKey::Staff], ""),
+    ];
+    let mut clock_day = today.to_string();
+    let mut invited: Vec<&Person> = vec![person(RUNNER)];
+    for (roles, approver) in waves {
+        if approver == "linh-tran" {
+            // HR has started: records for the admin and the invited leadership.
+            for p in std::mem::take(&mut invited) {
+                let company = p.companies.first().copied().unwrap_or("lotus");
+                // Nobody links a record to their own sign-in, so the owner adds HR's.
+                let by = if p.slug == "linh-tran" {
+                    OWNER
+                } else {
+                    "linh-tran"
+                };
+                let pid: u64 = ok(
+                    &format!("{by} adds {} to the directory", p.name),
+                    call(
+                        d,
+                        by,
+                        "save_person",
+                        (PersonInputView {
+                            id: None,
+                            display_name: p.name.into(),
+                            work_email: Some(format!(
+                                "{}@lotuspetal.example.com",
+                                p.slug.replace('-', ".")
+                            )),
+                            work_phone: None,
+                            principal: Some(d.principal(p.slug).to_text()),
+                            personal: None,
+                            first_job: Some(JobInputView {
+                                id: None,
+                                person_id: 0,
+                                company_id: o.companies[company],
+                                location_id: None,
+                                job_title_id: titles.get(p.title).copied(),
+                                manager_id: None,
+                                start_date: "2026-08-25".into(),
+                                end_date: None,
+                                pay_type: PayTypeKey::Hourly,
+                            }),
+                        },),
+                    ),
+                );
+                o.people.insert(p.slug, pid);
+            }
+        }
+        let start = add_days(&clock_day, 1);
+        for p in PEOPLE.iter().filter(|p| roles.contains(&p.role)) {
+            let (company_key, place) = match p.place {
+                Some(pl) => (company_of_place(pl).key, Some(place_id(o, pl))),
+                None => (p.companies[0], None),
+            };
+            // Staff are asked for by their manager; the owner asks for the
+            // managers. HR approves both (never their own request).
+            let requester = match approver {
+                "" => manager_of(p.place.unwrap()),
+                "linh-tran" => OWNER,
+                other => other,
+            };
+            let approver = if approver.is_empty() {
+                "linh-tran"
+            } else {
+                approver
+            };
+            if approver == RUNNER {
+                // Leadership: the admin invites them; HR adds their records once HR has started.
+                let issued: InviteIssued = ok(
+                    &format!("admin invites {}", p.name),
+                    call(
+                        d,
+                        RUNNER,
+                        "create_invite",
+                        (NewInvite {
+                            email: None,
+                            role: p.role,
+                            node_id: o.companies[company_key],
+                            mode: mode_for(p.role),
+                            grant_valid_to_ns: valid_to(p.role),
+                            needs_approval: false,
+                            app_origin: origin.to_string(),
+                            language: None,
+                        },),
+                    ),
+                );
+                let joined: JoinedTeam = ok(
+                    &format!("{} opens their invite", p.name),
+                    call(
+                        d,
+                        p.slug,
+                        "redeem_invite",
+                        (issued.code.clone().expect("code"),),
+                    ),
+                );
+                if joined.waiting == Some(true) {
+                    ok::<JoinedTeam>(
+                        &format!("admin lets {} in", p.name),
+                        call(d, RUNNER, "let_in_invite", (issued.id,)),
+                    );
+                }
+                invited.push(p);
+            } else {
+                let hire: u64 = ok(
+                    &format!("{requester} asks to hire {}", p.name),
+                    call(
+                        d,
+                        requester,
+                        "request_hire",
+                        (HireRequestInput {
+                            company_id: o.companies[company_key],
+                            location_id: place,
+                            person_id: None,
+                            display_name: p.name.into(),
+                            email: None,
+                            job_title_id: titles.get(p.title).copied(),
+                            role: p.role,
+                            pay_type: PayTypeKey::Hourly,
+                            pay_cents: p.pay_cents,
+                            start_date: start.clone(),
+                        },),
+                    ),
+                );
+                let approved: HireApproved = ok(
+                    &format!("{approver} approves hiring {}", p.name),
+                    call(d, approver, "approve_hire", (hire, origin.to_string())),
+                );
+                let code = approved
+                    .invite
+                    .code
+                    .clone()
+                    .expect("a link invite has a code");
+                let joined: JoinedTeam = ok(
+                    &format!("{} opens their invite", p.name),
+                    call(d, p.slug, "redeem_invite", (code,)),
+                );
+                if joined.waiting == Some(true) {
+                    // HR may approve the hire but not give access: the admin lets
+                    // managers in, and each manager lets their own staff in.
+                    let gate = match p.role {
+                        RoleKey::Staff => manager_of(p.place.unwrap()),
+                        _ => RUNNER,
+                    };
+                    ok::<JoinedTeam>(
+                        &format!("{gate} lets {} in", p.name),
+                        call(d, gate, "let_in_invite", (approved.invite.id,)),
+                    );
+                }
+                o.people.insert(p.slug, approved.person_id);
+            }
+            o.count("people joined", 1);
+            // The same role at the other companies (one role, several places).
+            for extra in p.companies.iter().skip(1) {
+                ok::<u64>(
+                    &format!("admin gives {} the same role at another company", p.name),
+                    call(
+                        d,
+                        RUNNER,
+                        "grant_access",
+                        (GrantRequest {
+                            custom_role_id: None,
+                            principal: d.principal(p.slug),
+                            role: p.role,
+                            node_id: o.companies[extra],
+                            mode: mode_for(p.role),
+                            valid_from_ns: None,
+                            valid_to_ns: valid_to(p.role),
+                        },),
+                    ),
+                );
+            }
+        }
+        // Access starts at local midnight on the start date; posting and HR
+        // roles given by anyone but the owner wait 24 hours.
+        clock_day = add_days(&start, 1);
+        d.clock_to(at(&clock_day, 9, 0));
+    }
+}
+
+/// The outside CPA's access ends after tax season.
+fn valid_to(role: RoleKey) -> Option<u64> {
+    (role == RoleKey::Cpa).then(|| at("2027-04-30", 0, 0))
+}
+
+fn mode_for(role: RoleKey) -> AccessMode {
+    match role {
+        RoleKey::FinanceController | RoleKey::Cpa => AccessMode::Oversee,
+        _ => AccessMode::Operate,
+    }
+}
+
+/// Job title ids by name, read through the people directory's title list.
+fn job_titles(d: &dyn Driver) -> BTreeMap<String, u64> {
+    let cat: CatalogsView = ok("catalogs", read(d, RUNNER, "list_catalogs", ()));
+    cat.job_titles
+        .into_iter()
+        .filter_map(|t| t.id.map(|id| (t.name, id)))
+        .collect()
+}
+
+/// Vendors, clients, bank accounts, point-of-sale files.
+fn setup_money(d: &dyn Driver, o: &mut Outcome) {
+    let acct = "priya-nair";
+    for (company, name, email, terms) in VENDORS {
+        ok::<u64>(
+            "accountant adds a vendor",
+            call(
+                d,
+                acct,
+                "save_vendor",
+                (VendorView {
+                    id: None,
+                    legal_entity_id: o.companies[company],
+                    name: (*name).into(),
+                    email: Some((*email).into()),
+                    terms_days: *terms,
+                    archived: false,
+                },),
+            ),
+        );
+    }
+    for c in CLIENTS {
+        ok::<u64>(
+            "accountant adds a client",
+            call(
+                d,
+                acct,
+                "save_client",
+                (ClientView {
+                    id: 0,
+                    legal_entity_id: o.companies[c.company],
+                    name: c.name.into(),
+                    email: c.email.into(),
+                    billing_method: if c.hourly_cents > 0 {
+                        BillingMethod::Hourly
+                    } else {
+                        BillingMethod::Fixed
+                    },
+                    hourly_rate_cents: c.hourly_cents,
+                    terms_days: if c.hourly_cents > 0 { 15 } else { 30 },
+                    delivery: InvoiceDelivery::Link,
+                    unit_id: o.places[c.place],
+                    business_line_id: None,
+                    archived: false,
+                },),
+            ),
+        );
+    }
+    for c in COMPANIES {
+        let company = o.companies[c.key];
+        let accounts = accounts(d, company);
+        ok::<u64>(
+            "accountant adds the operating bank account",
+            call(
+                d,
+                acct,
+                "save_bank_account",
+                (SaveBankAccount {
+                    id: None,
+                    legal_entity_id: company,
+                    name: "Operating checking".into(),
+                    institution: "Lone Star Community Bank".into(),
+                    last4: format!("{:04}", 4310 + c.tax_id[9..].parse::<u32>().unwrap()),
+                    kind: BankAccountKind::Checking,
+                    ledger_account_id: accounts["1000"],
+                    first_unit: Some(BankUnitFrom {
+                        effective_on: "2026-08-01".into(),
+                        unit_id: o.places[c.places[0].key],
+                    }),
+                },),
+            ),
+        );
+        if c.sells != Sells::Services {
+            for p in c.places {
+                ok::<()>(
+                    "admin sets the location's point of sale to file uploads",
+                    call(
+                        d,
+                        RUNNER,
+                        "save_pos_connection",
+                        (SavePosConnection {
+                            unit_id: o.places[p.key],
+                            provider: PosProvider::File,
+                            square_location_id: None,
+                            default_business_line_id: None,
+                        },),
+                    ),
+                );
+            }
+        }
+    }
+}
+
+// ---- the daily round ----------------------------------------------------------
+
+/// Open items the scenario pays later and the bank lines it will import.
+#[derive(Default)]
+struct Books {
+    /// (company, date paid, amount, what it pays).
+    bank: Vec<(&'static str, String, i64, Pay)>,
+    /// Claims waiting for the manager: (claim id, manager, company, account, cents).
+    claims_waiting: Vec<(u64, &'static str, &'static str, &'static str, i64)>,
+}
+
+#[derive(Clone, Debug)]
+enum Pay {
+    Bill(u64),
+    Invoice(u64),
+    Deposit { unit: u64, day: String },
+}
+
+fn run_day(
+    d: &dyn Driver,
+    o: &mut Outcome,
+    rng: &mut Rng,
+    b: &mut Books,
+    date: &str,
+    origin: &str,
+) {
+    let dow = day_of_week(date);
+    let dom: u32 = date[8..10].parse().unwrap();
+    let active = date <= LAST_DAY;
+
+    // 8:00 Monday: last week's timesheets are submitted and approved.
+    if dow == 0 && date > FIRST_DAY {
+        d.clock_to(at(date, 8, 0));
+        timesheets(d, o, &add_days(date, -7));
+    }
+    // 8:30: managers approve yesterday's expense claims.
+    if !b.claims_waiting.is_empty() {
+        d.clock_to(at(date, 8, 30));
+        for (claim, manager, company, code, cents) in std::mem::take(&mut b.claims_waiting) {
+            let v: ClaimView = ok(
+                "manager approves an expense claim",
+                call(d, manager, "approve_claim", (claim,)),
+            );
+            assert!(
+                matches!(v.status, ClaimStatus::Approved),
+                "claim {claim}: {:?}",
+                v.status
+            );
+            // The reimbursement posts on the day it is approved.
+            if date <= LAST_DAY {
+                o.expected
+                    .entry(company)
+                    .or_default()
+                    .post(code, "2010", cents);
+            }
+            o.count("claims approved", 1);
+        }
+    }
+    // 9:00 the 1st: rent bills. 9:00 Mondays: supply orders. The 10th: power.
+    d.clock_to(at(date, 9, 0));
+    if active {
+        bills_for_day(d, o, rng, b, date, dow, dom);
+    }
+    // 9:15 the 2nd: client invoices for last month's hours; the 15th, wholesale.
+    if active || dom <= 2 {
+        invoices_for_day(d, o, rng, b, date, dom, origin);
+    }
+    // 9:30 to 17:00 weekdays: the bookkeepers. day.
+    if active && dow < 5 {
+        bookkeeping_day(d, o, rng, date);
+    }
+    // 17:30 the 3rd: last month's bank statement is imported and matched.
+    // 17:45 the 5th: last month is closed.
+    if dom == 3 && date > "2026-09-30" {
+        d.clock_to(at(date, 17, 30));
+        bank_month(d, o, b, &add_days(date, -3));
+    }
+    if dom == 5 && date > "2026-09-30" {
+        d.clock_to(at(date, 17, 45));
+        close_month(d, o, period_of(&add_days(date, -5)));
+    }
+    // 18:00: someone at a shop claims a small purchase now and then.
+    if active {
+        d.clock_to(at(date, 18, 0));
+        claims_for_day(d, o, rng, b, date);
+    }
+    // 21:30: each shop uploads its point-of-sale file for the day.
+    if active {
+        d.clock_to(at(date, 21, 30));
+        sales_for_day(d, o, rng, b, date);
+    }
+}
+
+fn bills_for_day(
+    d: &dyn Driver,
+    o: &mut Outcome,
+    rng: &mut Rng,
+    b: &mut Books,
+    date: &str,
+    dow: i64,
+    dom: u32,
+) {
+    let enter = |o: &mut Outcome,
+                 b: &mut Books,
+                 company: &'static str,
+                 place: &str,
+                 vendor: &str,
+                 vref: String,
+                 code: &'static str,
+                 cents: u64,
+                 pay_after: i64| {
+        let company_id = o.companies[company];
+        let accounts = accounts(d, company_id);
+        let vendors: Vec<VendorView> = ok(
+            "vendors",
+            read(d, "priya-nair", "list_vendors", (company_id,)),
+        );
+        let vendor_id = vendors
+            .iter()
+            .find(|v| v.name == vendor)
+            .and_then(|v| v.id)
+            .expect("vendor");
+        let bill: BillView = ok(
+            "accountant enters a vendor bill",
+            call(
+                d,
+                "priya-nair",
+                "create_bill",
+                (BillInputView {
+                    legal_entity_id: company_id,
+                    vendor_id,
+                    kind: BillKind::Bill,
+                    vendor_ref: Some(vref),
+                    bill_date: date.into(),
+                    due_date: None,
+                    unit_id: o.places[place],
+                    memo: None,
+                    file_id: None,
+                    lines: vec![BillLineView {
+                        account_id: accounts[code],
+                        amount_cents: cents,
+                        memo: None,
+                    }],
+                },),
+            ),
+        );
+        ok::<()>(
+            "accountant submits the bill",
+            call(d, "priya-nair", "submit_bill", (bill.id,)),
+        );
+        ok::<u64>(
+            "finance controller approves the bill",
+            call(d, "morgan-ellis", "approve_bill", (bill.id,)),
+        );
+        let e = o.expected.entry(company).or_default();
+        e.post(code, "2000", cents as i64);
+        b.bank.push((
+            company,
+            add_days(date, pay_after),
+            -(cents as i64),
+            Pay::Bill(bill.id),
+        ));
+        o.count("bills", 1);
+    };
+    for c in COMPANIES {
+        for p in c.places {
+            if dom == 1 {
+                let landlord = if c.sells == Sells::Services {
+                    "Gulf Coast Office Suites"
+                } else {
+                    "Prairie Commercial Properties"
+                };
+                enter(
+                    o,
+                    b,
+                    c.key,
+                    p.key,
+                    landlord,
+                    format!("RENT-{}-{}", p.key.to_uppercase(), &date[0..7]),
+                    "6100",
+                    p.rent_cents,
+                    0,
+                );
+            }
+            if dom == 10 && c.sells != Sells::Services {
+                let cents = rng.range(38_000, 96_000);
+                enter(
+                    o,
+                    b,
+                    c.key,
+                    p.key,
+                    "North Texas Power & Light",
+                    format!("NTPL-{}-{}", &date[0..7], p.key),
+                    "6110",
+                    cents,
+                    18,
+                );
+            }
+            if dow == 0 {
+                match c.sells {
+                    Sells::Salon => {
+                        let cents = rng.range(42_000, 118_000);
+                        enter(
+                            o,
+                            b,
+                            c.key,
+                            p.key,
+                            "Glossworks Salon Supply",
+                            format!("GW-{}-{}", date, p.key),
+                            "6200",
+                            cents,
+                            14,
+                        );
+                    }
+                    Sells::Bakery => {
+                        let flour = rng.range(65_000, 140_000);
+                        enter(
+                            o,
+                            b,
+                            c.key,
+                            p.key,
+                            "Lone Star Mills",
+                            format!("LSM-{}-{}", date, p.key),
+                            "5100",
+                            flour,
+                            14,
+                        );
+                        let dairy = rng.range(28_000, 61_000);
+                        enter(
+                            o,
+                            b,
+                            c.key,
+                            p.key,
+                            "Hill Country Dairy",
+                            format!("HCD-{}-{}", date, p.key),
+                            "5100",
+                            dairy,
+                            14,
+                        );
+                    }
+                    Sells::Services => {}
+                }
+            }
+            if dom == 15 && c.sells == Sells::Services {
+                enter(
+                    o,
+                    b,
+                    c.key,
+                    p.key,
+                    "LedgerCloud Software",
+                    format!("LC-{}", &date[0..7]),
+                    "6510",
+                    34_900,
+                    25,
+                );
+            }
+        }
+    }
+}
+
+fn invoices_for_day(
+    d: &dyn Driver,
+    o: &mut Outcome,
+    rng: &mut Rng,
+    b: &mut Books,
+    date: &str,
+    dom: u32,
+    origin: &str,
+) {
+    let acct = "priya-nair";
+    let send =
+        |o: &mut Outcome, b: &mut Books, rng: &mut Rng, company: &'static str, draft: u64| {
+            d.clock_to(at(date, 9, 15));
+            let sent: SentInvoice = ok(
+                "accountant sends an invoice",
+                call(
+                    d,
+                    acct,
+                    "send_invoice",
+                    (SendInvoiceRequest {
+                        invoice_id: draft,
+                        issue_date: date.into(),
+                        app_origin: origin.into(),
+                    },),
+                ),
+            );
+            let inv: InvoiceView = ok("get_invoice", read(d, acct, "get_invoice", (draft,)));
+            let total = inv.total_cents as i64;
+            // December's invoices (for November's hours) fall after the checked months.
+            if date <= LAST_DAY {
+                o.expected
+                    .entry(company)
+                    .or_default()
+                    .post("1100", "4000", total);
+            }
+            let _ = sent;
+            // Clients pay 12 to 20 days later.
+            let after = rng.range(12, 20) as i64;
+            b.bank
+                .push((company, add_days(date, after), total, Pay::Invoice(draft)));
+            o.count("invoices", 1);
+        };
+    if dom == 2 && date > "2026-09-30" {
+        let first = format!("{}-01", &add_days(date, -2)[0..7]);
+        let last = add_days(date, -2);
+        for c in CLIENTS.iter().filter(|c| c.hourly_cents > 0) {
+            let clients: Vec<ClientView> = ok(
+                "clients",
+                read(d, acct, "list_clients", (o.companies[c.company],)),
+            );
+            let client = clients
+                .iter()
+                .find(|x| x.name == c.name)
+                .expect("client")
+                .id;
+            let draft: u64 = ok(
+                "accountant drafts an invoice from approved hours",
+                call(
+                    d,
+                    acct,
+                    "draft_invoice_from_time",
+                    (client, first.clone(), last.clone()),
+                ),
+            );
+            send(o, b, rng, c.company, draft);
+        }
+    }
+    if dom == 15 {
+        let c = CLIENTS.iter().find(|c| c.hourly_cents == 0).unwrap();
+        let clients: Vec<ClientView> = ok(
+            "clients",
+            read(d, acct, "list_clients", (o.companies[c.company],)),
+        );
+        let client = clients
+            .iter()
+            .find(|x| x.name == c.name)
+            .expect("client")
+            .id;
+        let loaves = rng.range(380, 520);
+        let pastries = rng.range(600, 900);
+        let draft: u64 = ok(
+            "accountant drafts the wholesale invoice",
+            call(
+                d,
+                acct,
+                "create_invoice",
+                (InvoiceDraft {
+                    client_id: client,
+                    memo: format!("Wholesale bread and pastries, {}", &date[0..7]),
+                    lines: vec![
+                        InvoiceLineInput {
+                            description: "Country sourdough loaves".into(),
+                            quantity_milli: loaves * 1_000,
+                            unit_price_cents: 450,
+                            account_id: None,
+                        },
+                        InvoiceLineInput {
+                            description: "Croissants and kolaches".into(),
+                            quantity_milli: pastries * 1_000,
+                            unit_price_cents: 210,
+                            account_id: None,
+                        },
+                    ],
+                },),
+            ),
+        );
+        send(o, b, rng, c.company, draft);
+    }
+}
+
+/// Ethan and Sofia clock in at 9 and out at 5, with the client they worked for.
+fn bookkeeping_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, date: &str) {
+    let company = o.companies["bluebonnet"];
+    let clients: Vec<ClientView> = ok("clients", read(d, "priya-nair", "list_clients", (company,)));
+    let hourly: Vec<u64> = clients
+        .iter()
+        .filter(|c| matches!(c.billing_method, BillingMethod::Hourly))
+        .map(|c| c.id)
+        .collect();
+    let staff = staff_at("houston");
+    let start = 9 * 60 + 30 + rng.range(0, 20);
+    d.clock_to(at(date, start / 60, start % 60));
+    for p in &staff {
+        let mine: MyTimeView = ok(
+            "my_time",
+            read(
+                d,
+                p.slug,
+                "my_time",
+                (
+                    d.now_ns() - 86_400_000_000_000,
+                    d.now_ns() + 86_400_000_000_000,
+                ),
+            ),
+        );
+        let job = mine.places[0].job_id;
+        ok::<u64>(
+            "bookkeeper clocks in",
+            call(d, p.slug, "clock_in", (job, None::<u64>)),
+        );
+    }
+    let end = 17 * 60 + rng.range(0, 30);
+    d.clock_to(at(date, end / 60, end % 60));
+    for p in &staff {
+        let client = *rng.pick(&hourly);
+        ok::<()>(
+            "bookkeeper clocks out with the client",
+            call(
+                d,
+                p.slug,
+                "clock_out",
+                (ClockOutRequest {
+                    tag: TimeTag {
+                        client_id: Some(client),
+                        project: Some("Monthly books".into()),
+                    },
+                    cash_tips_cents: 0,
+                    note: None,
+                    device_time_ns: None,
+                },),
+            ),
+        );
+        o.count("clock-ins", 1);
+    }
+}
+
+/// Monday: staff submit the week that started `week`, managers approve.
+fn timesheets(d: &dyn Driver, o: &mut Outcome, week: &str) {
+    for p in staff_at("houston") {
+        let sheets: Vec<u64> = ok(
+            "bookkeeper submits the week's timesheet",
+            call(d, p.slug, "submit_timesheet", (week.to_string(),)),
+        );
+        for s in sheets {
+            ok::<()>(
+                "manager approves the timesheet",
+                call(
+                    d,
+                    manager_of("houston"),
+                    "decide_timesheet",
+                    (s, true, String::new()),
+                ),
+            );
+            o.count("timesheets approved", 1);
+        }
+    }
+}
+
+const CLAIM_VENDORS: &[(&str, &str)] = &[
+    ("H-E-B", "6200"),
+    ("Target", "6200"),
+    ("Walgreens", "6200"),
+    ("Office Depot", "6200"),
+    ("Chick-fil-A", "6610"),
+];
+
+fn claims_for_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Books, date: &str) {
+    for c in COMPANIES.iter().filter(|c| c.sells != Sells::Services) {
+        for p in c.places {
+            if !rng.chance(12) {
+                continue;
+            }
+            let who = *rng.pick(&staff_at(p.key));
+            let (vendor, code) = *rng.pick(CLAIM_VENDORS);
+            let cents = rng.range(1_200, 7_400); // under the $75 receipt rule
+            let accounts = accounts(d, o.companies[c.key]);
+            let id: u64 = ok(
+                "staff saves an expense claim",
+                call(
+                    d,
+                    who.slug,
+                    "save_claim",
+                    (ClaimInputView {
+                        id: None,
+                        location_id: o.places[p.key],
+                        spent_on: date.into(),
+                        vendor: vendor.into(),
+                        amount_cents: cents,
+                        account_id: accounts[code],
+                        client_id: None,
+                        note: Some("Ran out during the shift".into()),
+                        file_id: None,
+                    },),
+                ),
+            );
+            ok::<ClaimView>(
+                "staff submits the claim",
+                call(d, who.slug, "submit_claim", (id,)),
+            );
+            b.claims_waiting
+                .push((id, manager_of(p.key), c.key, code, cents as i64));
+            o.count("claims", 1);
+        }
+    }
+}
+
+const SALON_MENU: &[(&str, u64, u64)] = &[
+    ("Classic manicure", 2_500, 3_000),
+    ("Gel manicure", 4_000, 4_800),
+    ("Spa pedicure", 4_500, 5_500),
+    ("Full set acrylic", 5_500, 7_000),
+    ("Dip powder", 4_800, 5_500),
+    ("Eyebrow wax", 1_400, 1_800),
+    ("Hot stone massage, 60 min", 8_500, 9_500),
+];
+
+const BAKERY_MENU: &[(&str, u64, u64)] = &[
+    ("Latte", 475, 575),
+    ("Drip coffee", 275, 325),
+    ("Croissant", 375, 425),
+    ("Kolache", 300, 350),
+    ("Sourdough loaf", 800, 900),
+    ("Cinnamon roll", 450, 500),
+    ("Birthday cake, 8 inch", 3_800, 4_600),
+];
+
+fn sales_for_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Books, date: &str) {
+    let dow = day_of_week(date);
+    for c in COMPANIES.iter().filter(|c| c.sells != Sells::Services) {
+        for p in c.places {
+            let (menu, base, tax_bp, tip_pct): (&[(&str, u64, u64)], u64, u64, u64) = match c.sells
+            {
+                Sells::Salon => (SALON_MENU, 26, 0, 18),
+                _ => (BAKERY_MENU, 95, 825, 8),
+            };
+            // Weekends are busier; Sundays salons open short hours.
+            let busy = match dow {
+                5 => 140,
+                6 => {
+                    if c.sells == Sells::Salon {
+                        70
+                    } else {
+                        120
+                    }
+                }
+                _ => 100,
+            };
+            let count = base * busy / 100 + rng.range(0, base / 4);
+            let mut rows = Vec::new();
+            let (mut card, mut fees) = (0i64, 0i64);
+            let mut e = Expected::default();
+            for n in 0..count {
+                let items = if c.sells == Sells::Bakery {
+                    rng.range(1, 3)
+                } else {
+                    1
+                };
+                let tender = if rng.chance(78) {
+                    PosTender::Card
+                } else {
+                    PosTender::Cash
+                };
+                let mut net_total = 0i64;
+                let mut tax_total = 0i64;
+                let sale_id = format!("{}-{}-{:04}", p.key, date, n + 1);
+                let mut sale_rows = Vec::new();
+                for _ in 0..items {
+                    let (name, lo, hi) = *rng.pick(menu);
+                    let net = (rng.range(lo, hi) / 25 * 25) as i64;
+                    let tax = (net * tax_bp as i64 + 5_000) / 10_000;
+                    net_total += net;
+                    tax_total += tax;
+                    sale_rows.push((name, net, tax));
+                }
+                let tip = if tender == PosTender::Card && rng.chance(70) {
+                    net_total * tip_pct as i64 / 100
+                } else {
+                    0
+                };
+                let gross = net_total + tax_total + tip;
+                let fee = if tender == PosTender::Card {
+                    gross * 26 / 1_000 + 10
+                } else {
+                    0
+                };
+                for (i, (name, net, tax)) in sale_rows.into_iter().enumerate() {
+                    rows.push(PosFileRow {
+                        sale_id: sale_id.clone(),
+                        day: date.into(),
+                        item: name.into(),
+                        net_cents: net,
+                        tax_cents: tax,
+                        tip_cents: if i == 0 { tip } else { 0 },
+                        tender,
+                        fee_cents: if i == 0 { fee } else { 0 },
+                        refund_cents: 0,
+                    });
+                }
+                e.post(
+                    if tender == PosTender::Card {
+                        "1090"
+                    } else {
+                        "1050"
+                    },
+                    "4000",
+                    net_total,
+                );
+                e.post(
+                    if tender == PosTender::Card {
+                        "1090"
+                    } else {
+                        "1050"
+                    },
+                    "2200",
+                    tax_total,
+                );
+                e.post("1090", "2310", tip);
+                e.post("5200", "1090", fee);
+                if tender == PosTender::Card {
+                    card += gross;
+                    fees += fee;
+                }
+            }
+            let into = o.expected.entry(c.key).or_default();
+            for (code, v) in e.by_code {
+                *into.by_code.entry(code).or_default() += v;
+            }
+            let result: PosFileResult = ok(
+                "manager uploads the day's point-of-sale file",
+                call(
+                    d,
+                    manager_of(p.key),
+                    "import_pos_file",
+                    (o.places[p.key], rows),
+                ),
+            );
+            assert_eq!(result.sales_new as u64, count, "{} on {date}", p.name);
+            o.count("sales", count);
+            // The card processor deposits the day's card sales less fees in 2 days.
+            if card > 0 {
+                b.bank.push((
+                    c.key,
+                    add_days(date, 2),
+                    card - fees,
+                    Pay::Deposit {
+                        unit: o.places[p.key],
+                        day: date.into(),
+                    },
+                ));
+            }
+        }
+    }
+}
+
+/// The 3rd: Hoa uploads last month's statement for each company and Priya
+/// matches each line: a file's lines need a second person (#211), and only an
+/// accountant at the company works its bank inbox (the owner's organization
+/// grant doesn't reach a company's inbox; see docs/scenario.md).
+fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
+    let month = &last_day[0..7];
+    for c in COMPANIES {
+        let company = o.companies[c.key];
+        let lines: Vec<_> = b
+            .bank
+            .iter()
+            .filter(|(k, date, _, _)| *k == c.key && &date[0..7] == month)
+            .cloned()
+            .collect();
+        if lines.is_empty() {
+            continue;
+        }
+        let banks: Vec<BankAccountView> = ok(
+            "bank accounts",
+            read(d, "priya-nair", "list_bank_accounts", (company,)),
+        );
+        let bank = banks[0].id;
+        let mut rows: Vec<BankImportRow> = Vec::new();
+        for (i, (_, date, cents, pay)) in lines.iter().enumerate() {
+            let description = match pay {
+                Pay::Bill(_) => "ACH DEBIT VENDOR PAYMENT".to_string(),
+                Pay::Invoice(_) => "ACH CREDIT CLIENT PAYMENT".to_string(),
+                Pay::Deposit { .. } => "CARD SETTLEMENT DEPOSIT".to_string(),
+            };
+            rows.push(BankImportRow {
+                posted_on: date.clone(),
+                amount_cents: *cents,
+                description: format!("{description} {:05}", i + 1),
+                provider_id: None,
+                occurrence: 1,
+            });
+        }
+        let batches: Vec<&[BankImportRow]> = rows.chunks(400).collect();
+        let started: BankImportProgress = ok(
+            "second accountant starts the bank statement import",
+            call(
+                d,
+                "hoa-bui",
+                "start_bank_import",
+                (StartBankImport {
+                    bank_account_id: bank,
+                    file_name: format!("statement-{}-{month}.csv", c.key),
+                    file_digest: file_digest(&rows),
+                    total_batches: batches.len() as u32,
+                },),
+            ),
+        );
+        for (i, batch) in batches.iter().enumerate() {
+            ok::<BankImportProgress>(
+                "second accountant sends a batch",
+                call(
+                    d,
+                    "hoa-bui",
+                    "import_bank_batch",
+                    (started.import_id, i as u32, batch.to_vec()),
+                ),
+            );
+        }
+        // Match each new line to what it pays, oldest first.
+        let new: Vec<BankLineView> = ok(
+            "bank inbox",
+            read(
+                d,
+                "morgan-ellis",
+                "list_bank_lines",
+                (
+                    company,
+                    BankLineFilter {
+                        bank_account_id: Some(bank),
+                        status: Some(BankLineStatus::New),
+                        before_id: None,
+                        limit: 1_000,
+                    },
+                ),
+            ),
+        );
+        let e = o.expected.entry(c.key).or_default();
+        for (i, (_, _, cents, pay)) in lines.iter().enumerate() {
+            let tag = format!("{:05}", i + 1);
+            let l = new
+                .iter()
+                .find(|l| l.description.ends_with(&tag))
+                .expect("imported line");
+            let target = match pay {
+                Pay::Bill(id) => BankMatchTarget::Bill(*id),
+                Pay::Invoice(id) => BankMatchTarget::Invoice(*id),
+                Pay::Deposit { unit, day } => BankMatchTarget::SalesDeposit {
+                    unit_id: *unit,
+                    day: day.clone(),
+                },
+            };
+            ok::<()>(
+                &format!("accountant matches a bank line ({pay:?})"),
+                call(
+                    d,
+                    "priya-nair",
+                    "match_bank_line",
+                    (
+                        l.id,
+                        vec![BankMatchPart {
+                            target,
+                            amount_cents: cents.abs(),
+                        }],
+                    ),
+                ),
+            );
+            match pay {
+                Pay::Bill(_) => e.post("2000", "1000", -cents),
+                Pay::Invoice(_) => e.post("1000", "1100", *cents),
+                Pay::Deposit { .. } => e.post("1000", "1090", *cents),
+            }
+        }
+        o.count("bank lines matched", lines.len() as u64);
+    }
+}
+
+/// SHA-256 of the statement as a CSV file, as the browser sends it.
+fn file_digest(rows: &[BankImportRow]) -> Vec<u8> {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    for r in rows {
+        h.update(format!(
+            "{},{},{}\n",
+            r.posted_on, r.amount_cents, r.description
+        ));
+    }
+    h.finalize().to_vec()
+}
+
+fn close_month(d: &dyn Driver, o: &mut Outcome, period: u32) {
+    for c in COMPANIES {
+        let company = o.companies[c.key];
+        let list: Vec<CloseCheckView> = ok(
+            "close checklist",
+            read(d, "priya-nair", "close_checklist", (company, period)),
+        );
+        for item in list {
+            ok::<()>(
+                "accountant ticks the close checklist",
+                call(
+                    d,
+                    "priya-nair",
+                    "set_close_check",
+                    (SetCloseCheck {
+                        legal_entity_id: company,
+                        period,
+                        unit_id: item.unit_id,
+                        item: item.item,
+                        state: Some(CloseCheckState::Done),
+                        note: String::new(),
+                    },),
+                ),
+            );
+        }
+        ok::<()>(
+            "accountant soft-closes the month",
+            call(d, "priya-nair", "soft_close_period", (company, period)),
+        );
+        o.count("months closed", 1);
+    }
+}
