@@ -67,6 +67,24 @@ export function longerThanVerified(rec: SessionRecord | undefined, hours: number
   return hours > PRIVILEGED_HOURS && rec?.principal !== principal;
 }
 
+/** Shown on the sign-in screen when the last sign-in had to start over. */
+export const SOMEONE_ELSE = "This device was last used by someone else. Please sign in once more.";
+
+/**
+ * Records a finished sign-in. False when it asked for longer than 1 hour for a
+ * person this device hasn't seen: their roles aren't known yet, so the caller
+ * signs out and they start over at 1 hour.
+ */
+export function recordSignIn(principal: string, hours: number, store: Storage = localStorage): boolean {
+  const before = readSession(store);
+  if (longerThanVerified(before, hours, principal)) {
+    writeSession({ startedAtMs: Date.now(), hours: PRIVILEGED_HOURS, privileged: true }, store);
+    return false;
+  }
+  writeSession({ startedAtMs: Date.now(), hours, privileged: before?.privileged ?? true, principal }, store);
+  return true;
+}
+
 /** When this sign-in must end (ms since epoch): the hours asked for at sign-in,
  * cut to the length set for the person's roles (`allowed`, from the canister). */
 export function sessionEndsAt(rec: SessionRecord, roles: readonly RoleKey[], allowed?: number): number {

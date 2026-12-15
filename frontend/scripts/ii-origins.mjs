@@ -1,4 +1,5 @@
 // Writes this install's Internet Identity alternative origins file (#252, #37)
+// and its sign-in return pages (ii-auth-callbacks, #416)
 // into the build, for the environment icp-cli builds (ICP_CLI_ENVIRONMENT).
 //
 // The app signs everyone in under its own frontend canister's icp0.io address
@@ -43,6 +44,21 @@ export function originsFor(frontendId, domains) {
   return list;
 }
 
+/** The sign-in ways, each with its own return page (src/auth/ways.ts). */
+export const WAYS = ["google", "apple", "microsoft", "passkey"];
+
+/**
+ * The pages Internet Identity may send a phone back to after sign-in (#416):
+ * this install's own icp0.io return pages only. Internet Identity reads the
+ * list from the address a sign-in returns to and accepts only exact matches on
+ * that address, so other addresses keep the popup.
+ */
+export function callbacksFor(frontendId) {
+  if (!frontendId) return [];
+  if (!CANISTER_ID.test(frontendId)) throw new Error(`"${frontendId}" is not a canister id`);
+  return WAYS.map((w) => `https://${frontendId}.icp0.io/auth/${w}`);
+}
+
 /** Reads the environment's mapping and domains and writes the files into dist. */
 export function writeFiles(root, env, dist) {
   const mapping = join(root, ".icp/data/mappings", `${env}.ids.json`);
@@ -54,6 +70,7 @@ export function writeFiles(root, env, dist) {
   const dir = join(dist, ".well-known");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "ii-alternative-origins"), JSON.stringify({ alternativeOrigins: origins }) + "\n");
+  writeFileSync(join(dir, "ii-auth-callbacks"), JSON.stringify({ callbacks: callbacksFor(frontendId) }) + "\n");
   if (domains.length > 0) writeFileSync(join(dir, "ic-domains"), domains.join("\n") + "\n");
   return origins;
 }

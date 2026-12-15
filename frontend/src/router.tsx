@@ -28,6 +28,7 @@ import {
   PlansPage,
   OversightPage,
   JoinPage,
+  AuthReturnPage,
   ConfirmEmailPage,
   MoveSignInPage,
   InsightsPage,
@@ -58,6 +59,8 @@ const rootRoute = createRootRoute({ component: Outlet });
 
 const welcomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/welcome", component: WelcomePage });
 const joinRoute = createRoute({ getParentRoute: () => rootRoute, path: "/join", component: JoinPage });
+// A phone's sign-in goes to Internet Identity and comes back here (#416).
+const authReturnRoute = createRoute({ getParentRoute: () => rootRoute, path: "/auth/$way", component: () => <AuthReturnPage /> });
 // Confirming your email from the link it sent (#369).
 const confirmEmailRoute = createRoute({ getParentRoute: () => rootRoute, path: "/confirm-email", component: ConfirmEmailPage });
 // Getting your access back on a new device (#376).
@@ -146,6 +149,7 @@ function underAdmin(Page: ComponentType) {
 const routeTree = rootRoute.addChildren([
   welcomeRoute,
   joinRoute,
+  authReturnRoute,
   confirmEmailRoute,
   moveSignInRoute,
   invoiceLinkRoute,
