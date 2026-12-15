@@ -2858,11 +2858,12 @@ type Result_17 = variant { Ok : vec BankRuleSuggestionView; Err : ApiError };
 type Result_170 = variant { Ok : StatementView; Err : ApiError };
 type Result_171 = variant { Ok : vec TaskView; Err : ApiError };
 type Result_172 = variant { Ok : vec TagRuleView; Err : ApiError };
-type Result_173 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
-type Result_174 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_175 = variant { Ok : SharedFilesView; Err : ApiError };
-type Result_176 = variant { Ok : vec WaitingBudgetView; Err : ApiError };
-type Result_177 = variant { Ok : Me; Err : ApiError };
+type Result_173 = variant { Ok : TimelineView; Err : ApiError };
+type Result_174 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
+type Result_175 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_176 = variant { Ok : SharedFilesView; Err : ApiError };
+type Result_177 = variant { Ok : vec WaitingBudgetView; Err : ApiError };
+type Result_178 = variant { Ok : Me; Err : ApiError };
 type Result_18 = variant { Ok : vec TransferCandidateView; Err : ApiError };
 type Result_19 = variant { Ok : vec BillAgingRow; Err : ApiError };
 type Result_2 = variant { Ok : nat64; Err : ApiError };
@@ -3550,6 +3551,32 @@ type TimeOffView = record {
 };
 // A client or project for the time.
 type TimeTag = record { client_id : opt nat64; project : opt text };
+// One clock-in to clock-out bar on the timeline (#390).
+type TimelineBarView = record {
+  started_at_ns : nat64;
+  // Who changed the times, when it wasn't the person.
+  edited_by : opt text;
+  place_id : nat64;
+  forgotten : bool;
+  entry_id : nat64;
+  // None while still clocked in.
+  ended_at_ns : opt nat64;
+  offline : bool;
+};
+type TimelineRowView = record {
+  overtime_minutes : nat64;
+  bars : vec TimelineBarView;
+  minutes : nat64;
+  person_id : nat64;
+  person_name : text;
+};
+type TimelineView = record {
+  to_ns : nat64;
+  // The caller sees only their own row.
+  own_only : bool;
+  rows : vec TimelineRowView;
+  from_ns : nat64;
+};
 type TimesheetDetailView = record {
   entries : vec TimeEntryView;
   sheet : TimesheetView;
@@ -4585,15 +4612,21 @@ service : () -> {
   time_off_requests_to_decide : () -> (Result_131) query;
   // Where a tag is required at clock-out.
   time_tag_rules : () -> (Result_172) query;
+  // Who worked when (#390): each person's clock-in to clock-out bars at a place
+  // and below (or everywhere the caller reaches), up to 31 days. Without
+  // `time.read`, only the caller's own row.
+  time_timeline : (opt nat64, nat64, nat64) -> (Result_173) query;
+  // The timeline as a CSV file, cells guarded against formulas. Audited.
+  time_timeline_csv : (opt nat64, nat64, nat64) -> (Result_41);
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Sheets waiting for the caller's approval, with their entries. An update call
   // so the hours shown come back certified.
-  timesheets_to_approve : () -> (Result_173);
+  timesheets_to_approve : () -> (Result_174);
   // Records cash taken from a bank account into the fund.
   top_up_petty_cash : (PettyCashTopUpInput) -> (Result_2);
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_174) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_175) query;
   // Puts a line back in the inbox, reversing what its match posted.
   undo_bank_line : (nat64) -> (Result_6);
   // Takes back a soft close. Accountant.
@@ -4609,7 +4642,7 @@ service : () -> {
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_6);
   // The files behind a share link, for whoever holds it.
-  view_shared_files : (text) -> (Result_175) query;
+  view_shared_files : (text) -> (Result_176) query;
   // Replaced by `open_shared_invoice`, which records each view (#212). Kept so
   // a page loaded before the change gets a clear answer instead of a missing method.
   view_shared_invoice : (text) -> (Result_135) query;
@@ -4621,7 +4654,7 @@ service : () -> {
   // Voids a draft that was never sent.
   void_invoice_draft : (nat64) -> (Result_6);
   // Budgets waiting for the caller's approval.
-  waiting_budgets : () -> (Result_176) query;
+  waiting_budgets : () -> (Result_177) query;
   // Who you are and the access you have now.
-  whoami : () -> (Result_177) query;
+  whoami : () -> (Result_178) query;
 }

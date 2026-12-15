@@ -173,6 +173,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("clock_out", Access::Guarded),
     ("clocked_in", Access::Guarded),
     ("place_time", Access::Guarded),
+    ("time_timeline", Access::Guarded),
+    ("time_timeline_csv", Access::Guarded),
     ("fix_time_entry", Access::Guarded),
     ("time_tag_rules", Access::Guarded),
     ("set_time_tag_rule", Access::Guarded),

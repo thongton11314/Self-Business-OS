@@ -96,6 +96,7 @@ pub mod sync;
 pub mod tasks;
 pub mod time;
 pub mod time_off;
+pub mod timeline;
 pub mod timesheet;
 
 #[cfg(any(test, feature = "test-util"))]
