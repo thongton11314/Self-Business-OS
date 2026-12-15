@@ -120,6 +120,8 @@ test("entering a bill sends its lines and location for approval", async () => {
       vendor_ref: "INV-9",
       lines: [{ account_id: 60n, amount_cents: 12000n }],
     }),
+    // The request key for a safe retry (#456).
+    expect.any(String),
   );
 });
 
@@ -141,5 +143,5 @@ test("a posted bill takes a partial payment from the bank", async () => {
     target: { value: "50" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
-  await waitFor(() => expect(pay).toHaveBeenCalledWith(7n, expect.any(String), 5000n, 10n));
+  await waitFor(() => expect(pay).toHaveBeenCalledWith(7n, expect.any(String), 5000n, 10n, expect.any(String)));
 });
