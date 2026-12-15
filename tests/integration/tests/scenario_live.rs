@@ -76,7 +76,8 @@ fn the_staging_run_works_without_moving_the_clock() {
         "save_job_title",
         (JobTitleView {
             id: None,
-            name: data::TITLES[0].0.into(),
+            // Same name in another case, as on staging (names are unique ignoring case).
+            name: data::TITLES[0].0.to_uppercase(),
             pay_type: PayTypeKey::Hourly,
             pay_min_cents: None,
             pay_max_cents: None,
