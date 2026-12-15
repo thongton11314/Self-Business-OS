@@ -44,6 +44,7 @@ export type BusinessActions = {
   addCompany: (c: NewLegalEntity) => Promise<unknown>;
   addUnit: (u: NewUnit) => Promise<unknown>;
   setAddress: (id: bigint, address: string) => Promise<unknown>;
+  rename: (id: bigint, name: string) => Promise<unknown>;
   setArchived: (id: bigint, archived: boolean) => Promise<unknown>;
 };
 
@@ -63,6 +64,7 @@ export function BusinessSetupPage() {
     addCompany: (c) => m.mutateAsync(async () => ok(await api!.create_legal_entity(c))),
     addUnit: (u) => m.mutateAsync(async () => ok(await api!.create_unit(u))),
     setAddress: (id, address) => m.mutateAsync(async () => ok(await api!.update_node(id, { address }))),
+    rename: (id, name) => m.mutateAsync(async () => ok(await api!.update_node(id, { name: name.trim() }))),
     setArchived: (id, archived) => m.mutateAsync(async () => ok(await (archived ? api!.archive_node(id) : api!.restore_node(id)))),
   };
   if (nodes.isLoading) return <p>{t("biz.loading")}</p>;
@@ -96,6 +98,7 @@ export function BusinessSetupScreen({ nodes, zones, actions }: { nodes: readonly
       <div>
         <h1 className="text-2xl font-semibold">{t("biz.title")}</h1>
       </div>
+      {root && <OrganizationBlock root={root} actions={actions} />}
       <div>
         <h2 className="text-lg font-semibold">{t("biz.companies")}</h2>
         <p className="text-sm text-slate-500">{t("biz.companiesHelp")}</p>
@@ -120,6 +123,72 @@ export function BusinessSetupScreen({ nodes, zones, actions }: { nodes: readonly
   );
 }
 
+function OrganizationBlock({ root, actions }: { root: NodeView; actions: BusinessActions }) {
+  const [renaming, setRenaming] = useState(false);
+  const { t } = useT();
+  return (
+    <div data-testid="organization">
+      <h2 className="text-lg font-semibold">{t("biz.organization")}</h2>
+      <p className="text-sm text-slate-500">{t("biz.organizationHelp")}</p>
+      <div className="mt-3 flex items-start justify-between gap-3">
+        <p className="font-medium">{root.name}</p>
+        {!renaming && <RenameButton onClick={() => setRenaming(true)} />}
+      </div>
+      {renaming && <RenameForm node={root} actions={actions} onDone={() => setRenaming(false)} />}
+    </div>
+  );
+}
+
+function RenameButton({ onClick }: { onClick: () => void }) {
+  const { t } = useT();
+  return (
+    <button type="button" className={button} onClick={onClick}>
+      {t("biz.rename")}
+    </button>
+  );
+}
+
+/** Inline rename: the canister trims, checks 1 to 120 characters, and audits the change. */
+function RenameForm({ node, actions, onDone }: { node: NodeView; actions: BusinessActions; onDone: () => void }) {
+  const { t } = useT();
+  const [name, setName] = useState(node.name);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const save = async (ev: FormEvent) => {
+    ev.preventDefault();
+    if (name.trim() === node.name) return onDone();
+    setBusy(true);
+    try {
+      await actions.rename(node.id, name);
+      setError(undefined);
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={save} className="mt-2 flex flex-wrap gap-2">
+      <label className="sr-only" htmlFor={`name-${node.id}`}>
+        {t("biz.nameFor", { name: node.name })}
+      </label>
+      <input id={`name-${node.id}`} className={`${input} min-w-64 flex-1`} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+      <button type="submit" className={button} disabled={busy}>
+        {t("biz.save")}
+      </button>
+      <button type="button" className={button} onClick={onDone}>
+        {t("biz.cancel")}
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-sm text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
 function ArchiveButton({ node, actions }: { node: NodeView; actions: BusinessActions }) {
   const [busy, setBusy] = useState(false);
   const { t } = useT();
@@ -141,6 +210,7 @@ function ArchiveButton({ node, actions }: { node: NodeView; actions: BusinessAct
 function CompanyRow({ company, units, actions }: { company: NodeView; units: NodeView[]; actions: BusinessActions }) {
   const e = company.entity;
   const { t } = useT();
+  const [renaming, setRenaming] = useState(false);
   return (
     <li className="py-3" data-testid={`company-${company.id}`}>
       <div className="flex items-start justify-between gap-3">
@@ -156,8 +226,12 @@ function CompanyRow({ company, units, actions }: { company: NodeView; units: Nod
             {e?.tax_id && t("biz.taxIdLine", { id: e.tax_id })}
           </p>
         </div>
-        <ArchiveButton node={company} actions={actions} />
+        <div className="flex gap-2">
+          {!renaming && !company.archived && <RenameButton onClick={() => setRenaming(true)} />}
+          <ArchiveButton node={company} actions={actions} />
+        </div>
       </div>
+      {renaming && <RenameForm node={company} actions={actions} onDone={() => setRenaming(false)} />}
       {units.length > 0 && (
         <ul className="mt-2 space-y-2 border-l border-slate-200 pl-4 dark:border-slate-800">
           {units.map((u) => (
@@ -171,6 +245,7 @@ function CompanyRow({ company, units, actions }: { company: NodeView; units: Nod
 
 function UnitRow({ unit, actions }: { unit: NodeView; actions: BusinessActions }) {
   const [editing, setEditing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const { t } = useT();
   const [address, setAddress] = useState(unit.address ?? "");
   const [error, setError] = useState<string>();
@@ -195,7 +270,8 @@ function UnitRow({ unit, actions }: { unit: NodeView; actions: BusinessActions }
           {!editing && <p className="text-slate-500">{unit.address ?? t("biz.noAddress")}</p>}
         </div>
         <div className="flex gap-2">
-          {!editing && !unit.archived && (
+          {!editing && !renaming && !unit.archived && <RenameButton onClick={() => setRenaming(true)} />}
+          {!editing && !renaming && !unit.archived && (
             <button type="button" className={button} onClick={() => setEditing(true)}>
               {t("biz.editAddress")}
             </button>
@@ -203,6 +279,7 @@ function UnitRow({ unit, actions }: { unit: NodeView; actions: BusinessActions }
           <ArchiveButton node={unit} actions={actions} />
         </div>
       </div>
+      {renaming && <RenameForm node={unit} actions={actions} onDone={() => setRenaming(false)} />}
       {editing && (
         <form onSubmit={save} className="mt-2 flex flex-wrap gap-2">
           <label className="sr-only" htmlFor={`addr-${unit.id}`}>

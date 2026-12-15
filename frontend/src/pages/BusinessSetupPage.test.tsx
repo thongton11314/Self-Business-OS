@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BasisKey, EntityTypeKey, NodeKindKey, type NodeView } from "../bindings/organization/organization";
 import { BusinessSetupScreen, unitKindsFor, type BusinessActions } from "./BusinessSetupPage";
 import { loadVietnamese, setLanguage } from "../i18n";
@@ -32,6 +32,7 @@ function show(nodes: NodeView[]) {
     addUnit: vi.fn(async () => {}),
     setAddress: vi.fn(async () => {}),
     setArchived: vi.fn(async () => {}),
+    rename: vi.fn(async () => {}),
   };
   render(<BusinessSetupScreen nodes={nodes} zones={ZONES} actions={actions} />);
   return actions;
@@ -107,4 +108,46 @@ test("in Vietnamese, business setup reads in Vietnamese", async () => {
   } finally {
     setLanguage("en");
   }
+});
+
+test("renames the organization from its own block", async () => {
+  const a = show([org, company(2n)]);
+  const block = screen.getByTestId("organization");
+  expect(block).toHaveTextContent("Org");
+  fireEvent.click(within(block).getByRole("button", { name: "Rename" }));
+  fireEvent.change(screen.getByLabelText("New name for Org"), { target: { value: "The One Nail Bar" } });
+  fireEvent.click(within(block).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(a.rename).toHaveBeenCalledWith(1n, "The One Nail Bar"));
+  await waitFor(() => expect(screen.queryByLabelText("New name for Org")).not.toBeInTheDocument());
+});
+
+test("renames a company and a location; archived rows offer no rename", async () => {
+  const a = show([org, company(2n), location, company(3n, EntityTypeKey.Company, true)]);
+  fireEvent.click(within(screen.getByTestId("company-2")).getAllByRole("button", { name: "Rename" })[0]);
+  fireEvent.change(screen.getByLabelText("New name for Company 2"), { target: { value: "Company Two LLC" } });
+  fireEvent.submit(screen.getByLabelText("New name for Company 2").closest("form")!);
+  await waitFor(() => expect(a.rename).toHaveBeenCalledWith(2n, "Company Two LLC"));
+  fireEvent.click(within(screen.getByTestId("unit-10")).getByRole("button", { name: "Rename" }));
+  fireEvent.change(screen.getByLabelText("New name for Downtown"), { target: { value: "Pike Street" } });
+  fireEvent.submit(screen.getByLabelText("New name for Downtown").closest("form")!);
+  await waitFor(() => expect(a.rename).toHaveBeenCalledWith(10n, "Pike Street"));
+  expect(within(screen.getByTestId("company-3")).queryByRole("button", { name: "Rename" })).not.toBeInTheDocument();
+});
+
+test("a refused rename shows the reason and keeps the form open", async () => {
+  const a = show([org]);
+  (a.rename as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("a name of 1 to 120 characters is required"));
+  fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+  fireEvent.change(screen.getByLabelText("New name for Org"), { target: { value: "   " } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("1 to 120 characters");
+  expect(screen.getByLabelText("New name for Org")).toBeInTheDocument();
+});
+
+test("saving the same name closes the form without a call", async () => {
+  const a = show([org]);
+  fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByLabelText("New name for Org")).not.toBeInTheDocument());
+  expect(a.rename).not.toHaveBeenCalled();
 });

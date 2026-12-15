@@ -2483,6 +2483,22 @@
     "text": "Thiết lập doanh nghiệp",
     "source": "be038a82"
   },
+  "biz.organization": {
+    "text": "Tổ chức",
+    "source": "1971e30a"
+  },
+  "biz.organizationHelp": {
+    "text": "Tên mọi người thấy ở đầu ứng dụng. Đổi tên vẫn giữ mọi hồ sơ.",
+    "source": "74d0c6d5"
+  },
+  "biz.rename": {
+    "text": "Đổi tên",
+    "source": "c80631f3"
+  },
+  "biz.nameFor": {
+    "text": "Tên mới cho {name}",
+    "source": "ee4bcc74"
+  },
   "biz.companies": {
     "text": "Công ty",
     "source": "58434b48"

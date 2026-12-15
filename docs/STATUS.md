@@ -162,6 +162,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-14 | Who worked when (#390, board 48): a Timeline tab on Time with each person's clock-in to clock-out bars for a day, hours per day for a week, week totals, overtime over 40 hours, flags for missed clock-outs, manager edits (with who) and offline punches, place and name filters, and an audited CSV export with formula-safe cells. Staff see only their own row. The same read feeds a "Who worked today" dashboard widget and Ask's `who_worked_when` tool | #390 |
 | 2026-12-15 | Locations: picking a Google search result while placing an office or location offers Google's name and street address in a review card; Save sets the pin, name and address together, Pin only keeps today's behavior. Phone, website and hours left out by the owner's choice; no new Google fields, so still free | #419 |
 | 2026-12-14 | Recent and pinned (#391, board 49): a pin in the top bar keeps any screen or tab (up to 12, kept in the canister with the person's preferences, audited); Home and Search show Pinned, then the last few screens opened on this device. Screens the person's roles no longer open are hidden, and opening one still checks access. Migration 85 | #391 |
+| 2026-12-15 | Business setup: Owners and Admins rename the organization (new Organization block at the top), a company or an office or location in place, so a name change no longer means archiving and starting a new company. Uses the existing `update_node` (audited); archived rows have no Rename | #425 |
 
 ## In progress
 
