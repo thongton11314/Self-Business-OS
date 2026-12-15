@@ -59,6 +59,22 @@
     "text": "Hôm nay",
     "source": "e7c0775e"
   },
+  "work.switch": {
+    "text": "Kinh doanh hoặc công việc của tôi",
+    "source": "06ace3bb"
+  },
+  "work.business": {
+    "text": "Kinh doanh",
+    "source": "07dbaf6b"
+  },
+  "work.mine": {
+    "text": "Công việc của tôi",
+    "source": "cba08484"
+  },
+  "work.openMine": {
+    "text": "Mở Công việc của tôi để chấm công ra.",
+    "source": "a165f1ed"
+  },
   "menu.time": {
     "text": "Chấm công",
     "source": "dfe4e404"
