@@ -158,6 +158,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("update_my_profile", Access::NewHire),
     ("join_directory", Access::Guarded),
     ("set_my_picture", Access::Guarded),
+    ("my_pins", Access::Guarded),
+    ("set_pins", Access::Guarded),
     ("request_hire", Access::Guarded),
     ("hire_requests", Access::Guarded),
     ("approve_hire", Access::Guarded),

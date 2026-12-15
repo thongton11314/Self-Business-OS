@@ -33,6 +33,7 @@ import { useSetup } from "../setup/data";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
 import { useMe, useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
+import { MyPlaces } from "../nav/Pinned";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 
@@ -54,6 +55,7 @@ export function HomePage() {
         </Link>
       </div>
       {manages && setup.data && <SetupCard steps={setup.data} />}
+      <MyPlaces roles={roles} />
       {home.isLoading && <p className="text-slate-500">{t("home.loading")}</p>}
       {home.isError && <p className="text-slate-500">{t("home.error")}</p>}
       {home.data && <HomeBody home={home.data} roles={roles} />}

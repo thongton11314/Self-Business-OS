@@ -73,6 +73,7 @@ pub mod payroll_register;
 pub mod people;
 pub mod period;
 pub mod petty_cash;
+pub mod pins;
 pub mod plaid;
 pub mod privacy;
 pub mod reconcile;
