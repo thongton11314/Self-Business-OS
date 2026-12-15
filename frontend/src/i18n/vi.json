@@ -167,6 +167,10 @@
     "text": "Dùng khuôn mặt hoặc vân tay trên điện thoại",
     "source": "9337db6a"
   },
+  "signIn.passkeyLink": {
+    "text": "Tôi đã tham gia bằng khóa truy cập (passkey)",
+    "source": "8655419c"
+  },
   "signIn.wayNote.google": {
     "text": "Gmail hoặc tài khoản Google công ty",
     "source": "40dfad5e"
@@ -178,10 +182,6 @@
   "signIn.wayNote.microsoft": {
     "text": "Outlook, Hotmail hoặc tài khoản công ty",
     "source": "6be56a2c"
-  },
-  "signIn.wayNote.passkey": {
-    "text": "Nếu bạn tham gia không qua các cách trên",
-    "source": "2b8b2ad6"
   },
   "signIn.lastUsed": {
     "text": "Lần trước bạn đã dùng cách này trên thiết bị này.",
@@ -222,6 +222,10 @@
   "signIn.help.whichA": {
     "text": "Hãy thử tài khoản mà email mời được gửi đến.",
     "source": "04397add"
+  },
+  "signIn.noOtherAccount": {
+    "text": "Chỉ cần dùng nút của tài khoản mà lời mời được gửi đến. Bạn không cần tạo tài khoản ở nơi nào khác.",
+    "source": "8e345133"
   },
   "signIn.help.stuckQ": {
     "text": "Vẫn không được?",
@@ -266,6 +270,10 @@
   "me.signInId": {
     "text": "Mã đăng nhập",
     "source": "6127a675"
+  },
+  "me.technical": {
+    "text": "Chi tiết kỹ thuật",
+    "source": "1e6a213e"
   },
   "me.roles": {
     "text": "Vai trò",

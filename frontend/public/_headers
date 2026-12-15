@@ -37,3 +37,14 @@
   Content-Type: application/json
   Access-Control-Allow-Origin: *
   Cache-Control: no-store
+
+# Internet Identity shows this app's name and logo on its own sign-in screen
+# (#421) when it can read these two cross-origin. Public by design; nothing
+# personal or business-specific in either.
+/.well-known/ii-app-metadata
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/icon-512.png
+  Access-Control-Allow-Origin: *

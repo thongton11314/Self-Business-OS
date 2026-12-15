@@ -1,7 +1,7 @@
 import { Principal } from "@icp-sdk/core/principal";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Api } from "./api/organization";
 import { AuthValueProvider, type Auth } from "./auth/auth";
 import { AccessMode, LimitKindKey, NodeKindKey, RoleKey, type ApprovalLimitView, type GrantView, type GrantRequest, type SetApprovalLimit } from "./bindings/organization/organization";
@@ -70,7 +70,7 @@ const items = (nav: HTMLElement) =>
 
 test("signed out: the sign-in screen", async () => {
   renderApp({ state: "signed-out" });
-  expect(await screen.findByRole("button", { name: /Use my phone's face or fingerprint/ })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "I joined with a passkey" })).toBeInTheDocument();
 });
 
 test("a principal with no grant is denied", async () => {
@@ -213,4 +213,16 @@ test("the owner changes someone's role instead of a second invite, and sees anyo
   expect(within(form).getByText(/Starts in 24 hours\. They stay Staff/)).toBeInTheDocument();
   fireEvent.click(within(form).getByRole("button", { name: "Change role" }));
   await vi.waitFor(() => expect(change).toHaveBeenCalledWith(expect.objectContaining({ grant_id: 7n, role: RoleKey.Admin })));
+});
+
+test("staff find their sign-in ID under Technical details; the owner sees it plainly (#421)", async () => {
+  renderApp({ api: fakeApi([RoleKey.Staff]) }, "/me");
+  const summary = await screen.findByText("Technical details");
+  expect(summary.closest("details")).not.toHaveAttribute("open");
+  expect(screen.getByText("Sign-in ID").closest("details")).toBe(summary.closest("details"));
+  cleanup();
+  renderApp({ api: fakeApi([RoleKey.Owner]) }, "/me");
+  expect(await screen.findByText("Sign-in ID")).toBeInTheDocument();
+  expect(screen.getByText("Sign-in ID").closest("details")).toBeNull();
+  expect(screen.queryByText("Technical details")).toBeNull();
 });

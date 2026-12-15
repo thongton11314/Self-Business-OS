@@ -52,6 +52,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0046](0046-staff-phone-one-tap-sign-in-and-today.md) | Staff phone: one-tap sign-in, email-locked invites, Today screen, time-off requests (#384); mockups 50 to 51 | 2026-12-14 | Accepted |
 | [0047](0047-resend-default-email-company-domain-later.md) | Resend is the email provider: test sender first, company domain later (#398) | 2026-12-14 | Accepted |
 | [0048](0048-one-role-per-person.md) | One role per person: invites are for new people, roles change in Access (#407) | 2026-12-14 | Accepted |
+| [0049](0049-staff-never-see-icp.md) | Staff never see ICP: provider buttons first, passkey tucked away (#421) | 2026-12-14 | Accepted |
 
 ## Adding or changing a decision
 
