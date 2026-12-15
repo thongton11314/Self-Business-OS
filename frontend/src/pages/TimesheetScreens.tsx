@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { TimesheetStatus, type NodeView, type TimesheetDetailView, type TimesheetWeekView } from "../bindings/organization/organization";
 import { clockText, dayText } from "./TimePage";
-import { useT, type MessageKey } from "../i18n";
+import { longDate, useT, type MessageKey } from "../i18n";
 
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60";
@@ -70,7 +70,7 @@ export function MyWeekScreen({
     <section aria-labelledby="my-week" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="my-week" className="text-lg font-semibold">
-          {t("timesheet.myWeek", { date: week.week_start })}
+          {t("timesheet.myWeek", { date: longDate(week.week_start) })}
         </h2>
         <button className={button} onClick={() => onWeek(weeksBack + 1)}>
           {t("timesheet.earlier")}
@@ -169,9 +169,9 @@ function SheetCard({ d, nodes, onDecide }: { d: TimesheetDetailView; nodes: read
     }
   };
   return (
-    <article aria-label={t("timesheet.cardLabel", { name: s.person_name, date: s.week_start })} className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+    <article aria-label={t("timesheet.cardLabel", { name: s.person_name, date: longDate(s.week_start) })} className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
       <p className="font-medium">
-        {s.person_name} · {placeName(nodes, s.place_id)} · {t("timesheet.weekOf", { date: s.week_start })}
+        {s.person_name} · {placeName(nodes, s.place_id)} · {t("timesheet.weekOf", { date: longDate(s.week_start) })}
       </p>
       <p className="text-sm">
         {t("timesheet.here", { time: minutesText(s.minutes) })}

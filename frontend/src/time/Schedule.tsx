@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { MyScheduleView, NodeView, ShiftView } from "../bindings/organization/organization";
 import { NodeKindKey } from "../bindings/organization/enums";
 import { ok, type Api } from "../api/organization";
-import { useT } from "../i18n";
+import { longDate, useT } from "../i18n";
 
 const input = "min-h-11 rounded-md border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900";
 const button = "min-h-11 rounded-md border border-slate-300 px-4 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -114,7 +114,7 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
         <button type="button" className={button} onClick={() => setDate(addDays(w?.week_start ?? date, -7))}>
           {t("schedule.prev")}
         </button>
-        <span className="min-h-11 py-2 font-medium">{w ? t("schedule.weekOf", { date: w.week_start }) : ""}</span>
+        <span className="min-h-11 py-2 font-medium">{w ? t("schedule.weekOf", { date: longDate(w.week_start) }) : ""}</span>
         <button type="button" className={button} onClick={() => setDate(addDays(w?.week_start ?? date, 7))}>
           {t("schedule.next")}
         </button>
@@ -128,7 +128,7 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
         <>
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
-              <caption className="sr-only">{t("schedule.weekOf", { date: w.week_start })}</caption>
+              <caption className="sr-only">{t("schedule.weekOf", { date: longDate(w.week_start) })}</caption>
               <thead>
                 <tr>
                   <th scope="col" className="p-1 text-left">

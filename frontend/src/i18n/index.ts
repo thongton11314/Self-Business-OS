@@ -137,6 +137,14 @@ export function dateLocale(): string {
   return DATE_LOCALE[getLang()];
 }
 
+/** A calendar date the way screens show one: "Dec 14, 2026" (en), "14 thg 12, 2026" (vi).
+ * For dates the canister sends as "YYYY-MM-DD", such as the start of a week (#481). */
+export function longDate(isoDate: string, lang: Lang = getLang()): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (!y || !m || !d) return isoDate;
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(DATE_LOCALE[lang], { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
 /** Formats that follow the language: dates in the language's order; money and
  * numbers stay US style, since the business and its books are US (#269 Q3). */
 export function formatDate(lang: Lang, isoDate: string): string {

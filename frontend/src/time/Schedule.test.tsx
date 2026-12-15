@@ -51,7 +51,7 @@ test("a manager adds a shift, sees the draft and publishes the week", async () =
     remove_shift: vi.fn(),
   };
   render(<SchedulePlanner api={api as never} nodes={nodes} />, { wrapper });
-  expect(await screen.findByRole("table", { name: "Week of 2026-12-21" })).toBeInTheDocument();
+  expect(await screen.findByRole("table", { name: "Week of Dec 21, 2026" })).toBeInTheDocument();
   expect(screen.getByRole("row", { name: /Alex/ })).toHaveTextContent("9:00 AM – 5:00 PM (draft, not published)");
   fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "07:00" } });
   fireEvent.change(screen.getByLabelText("Ends"), { target: { value: "15:00" } });
