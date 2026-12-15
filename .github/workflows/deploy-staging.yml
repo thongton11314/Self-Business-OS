@@ -1,4 +1,4 @@
-# Deploys main to the staging copy on ICP (decision 0051, #439; supersedes 0041).
+# Deploys main to the staging copy on ICP (decision 0052, #439; supersedes 0041).
 # A deploy costs about 40 to 70B cycles on staging (organization upgrade plus the
 # frontend's asset upload). Every merge is validated by CI on main instead, on a
 # local replica. Staging deploys:

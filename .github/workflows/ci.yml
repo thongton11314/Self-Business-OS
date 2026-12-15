@@ -10,7 +10,7 @@
 #   - On a push to main (after each merge), Rust runs again: every PocketIC
 #     integration and upgrade test, then the browser tests on a local replica,
 #     with screenshots of every screen uploaded as an artifact. This validates
-#     main without deploying staging (decision 0051, #439); staging deploys only
+#     main without deploying staging (decision 0052, #439); staging deploys only
 #     for big updates. Benchmarks and Reproducible build also run here.
 #   - Docs-only changes skip Rust, Benchmarks and Reproducible build (#139).
 # See docs/testing.md#ci-minutes.
@@ -67,7 +67,7 @@ jobs:
   rust:
     name: Rust
     needs: changes
-    # PRs (dispatch) and main after merge (push): post-merge validation, 0051.
+    # PRs (dispatch) and main after merge (push): post-merge validation, 0052.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:

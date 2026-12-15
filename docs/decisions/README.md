@@ -44,7 +44,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0038](0038-release-2-access-and-sharing.md) | Release 2 access and sharing mockups (boards 37 to 39) approved; ownership handover: old owner chooses Admin or leave, authenticator code on both sides, app role only (#328) | 2026-12-14 | Accepted |
 | [0039](0039-release-2-job-sites-top-up-ask-what-if.md) | Release 2 job sites, automatic cycle top-up and Ask what-if: mockups 40 to 42 | 2026-12-14 | Accepted |
 | [0040](0040-staging-candid-break-allowance.md) | Staging may take an owner-approved Candid break until a set time (`build/staging-candid-break-until`); first use for budgets, regions and over-budget alerts (#346) | 2026-12-14 | Accepted |
-| [0041](0041-staging-deploys-once-per-phase.md) | Staging deploys once per phase, from the Deploy staging button, not on every merge (#351) | 2026-12-14 | Superseded by 0051 |
+| [0041](0041-staging-deploys-once-per-phase.md) | Staging deploys once per phase, from the Deploy staging button, not on every merge (#351) | 2026-12-14 | Superseded by 0052 |
 | [0042](0042-owners-only-by-handover-with-confirmed-email.md) | Owners only by handover; emails confirmed by a one-time link, required on both sides of a handover and for owner alerts (#369) | 2026-12-14 | Accepted |
 | [0043](0043-staff-sign-in-stays-internet-identity.md) | Staff sign in with Internet Identity; invites by text and moving a lost sign-in | 2026-12-14 | Accepted |
 | [0044](0044-streamlined-menus-approvals-ask-profile-timeline.md) | Grouped menus, approving from Tasks, Ask side panel, My profile with picture, month in review, recent and pinned, team time timeline (#364); mockups 43 to 49 | 2026-12-14 | Accepted |
@@ -54,7 +54,8 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0048](0048-one-role-per-person.md) | One role per person: invites are for new people, roles change in Access (#407) | 2026-12-14 | Accepted |
 | [0049](0049-staff-never-see-icp.md) | Staff never see ICP: provider buttons first, passkey tucked away (#421) | 2026-12-14 | Accepted |
 | [0050](0050-several-owners-and-stepping-down.md) | Several owners: co-owners through the handover with a 24-hour wait, any owner removes another or steps down after 24 hours, admins step down; at least one owner and one admin stay (#432) | 2026-12-15 | Accepted |
-| [0051](0051-staging-deploys-for-big-updates.md) | Staging deploys when the owner asks or every 20 merges; every merge is validated on a local replica in CI instead (#439) | 2026-12-15 | Accepted |
+| [0051](0051-admins-above-owners-for-access-and-setup.md) | Admins above owners for access and setup: Admins add and remove Admins and owners (24-hour waits), owners run money and people, settings hidden from owners while an Admin exists, owners act as Admins when there is none | 2026-12-15 | Accepted |
+| [0052](0052-staging-deploys-for-big-updates.md) | Staging deploys when the owner asks or every 20 merges; every merge is validated on a local replica in CI instead (#439) | 2026-12-15 | Accepted |
 
 ## Adding or changing a decision
 

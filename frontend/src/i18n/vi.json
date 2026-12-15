@@ -11168,8 +11168,8 @@
     "source": "4f442d87"
   },
   "owner.notOwner": {
-    "text": "Chỉ chủ sở hữu mới có thể trao hoặc chia sẻ tổ chức.",
-    "source": "0b213618"
+    "text": "Chỉ chủ sở hữu mới có thể trao tổ chức, và chỉ Quản trị viên mới thêm đồng sở hữu.",
+    "source": "aa231678"
   },
   "owner.whyTitle": {
     "text": "Vì sao 72 giờ",
@@ -11355,6 +11355,10 @@
     "text": "Đề nghị đồng sở hữu",
     "source": "fda41101"
   },
+  "owner.startCo": {
+    "text": "Thêm đồng sở hữu",
+    "source": "e69b0081"
+  },
   "owner.offerTitleCo": {
     "text": "{name} muốn bạn cùng sở hữu tổ chức",
     "source": "0bf9999e"
@@ -11388,8 +11392,8 @@
     "source": "24a8e4a4"
   },
   "owners.help": {
-    "text": "Chủ sở hữu có thể gỡ một chủ sở hữu khác hoặc tự rút lui; việc này chờ 24 giờ và bất kỳ chủ sở hữu nào khác cũng có thể hủy. Tổ chức luôn giữ ít nhất một chủ sở hữu, và Quản trị viên chỉ rút lui được khi còn một Quản trị viên khác.",
-    "source": "5db6d734"
+    "text": "Quản trị viên thêm và gỡ chủ sở hữu và các Quản trị viên khác; mỗi lần gỡ chờ 24 giờ và bất kỳ Quản trị viên nào khác cũng có thể hủy. Chủ sở hữu có thể tự rút lui. Tổ chức luôn giữ ít nhất một chủ sở hữu và một Quản trị viên. Khi chưa có Quản trị viên, chủ sở hữu tự làm việc này.",
+    "source": "8cbf9fb5"
   },
   "owners.owners": {
     "text": "Chủ sở hữu",

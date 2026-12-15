@@ -11,7 +11,7 @@ import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { AccessMode, LimitKindKey, NodeKindKey, RoleKey, type ApprovalLimitView, type GrantView, type NodeView } from "../bindings/organization/organization";
 import { ROLE_LABEL, assignableAt, assignableRoles, grantableAt, isDelayed, modesFor } from "../nav/roles";
-import { useMe, useNodes } from "../shell/data";
+import { settingsHiddenFor, useMe, useNodes, useOwners } from "../shell/data";
 import { rolesAt } from "../nav/scope";
 import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
 
@@ -84,8 +84,10 @@ type AdminPath =
   | "/admin/operations"
   | "/admin/payroll";
 
-export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: string }[] {
+export function adminLinks(roles: readonly RoleKey[], settingsHidden = false): { to: AdminPath; label: string }[] {
   const links: { to: AdminPath; label: string }[] = [];
+  // Technical settings an owner doesn't see while there is an Admin (0051).
+  const settings = roles.some(isDelayed) && !settingsHidden;
   // Owner and Admin manage the organization: business setup and the setup checklist.
   if (roles.some(isDelayed)) links.push({ to: "/admin/business", label: translate(getLang(), "admin.link.business") }, { to: "/setup", label: translate(getLang(), "admin.link.setup") });
   // The team directory: HR, location managers and admins (the canister filters who they see).
@@ -96,17 +98,14 @@ export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: s
   if (roles.some((r) => r === RoleKey.Owner || r === RoleKey.HrManager)) links.push({ to: "/admin/payroll", label: translate(getLang(), "admin.link.payroll") });
   if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: translate(getLang(), "admin.link.invitations") });
   // What each role can do (#246): owners and admins (org.manage).
-  if (roles.some(isDelayed)) links.push({ to: "/admin/roles", label: translate(getLang(), "admin.link.roles") });
+  if (settings) links.push({ to: "/admin/roles", label: translate(getLang(), "admin.link.roles") });
   // The quarterly access review (#289): the owner only.
   if (roles.includes(RoleKey.Owner)) links.push({ to: "/admin/access-review", label: translate(getLang(), "admin.link.accessReview") });
-  // Hand over ownership (#326): the owner only; the new owner arrives from their task.
-  if (roles.includes(RoleKey.Owner)) links.push({ to: "/admin/owner", label: translate(getLang(), "admin.link.owner") });
-  if (roles.some(isDelayed))
-    links.push(
-      { to: "/admin/integrations", label: translate(getLang(), "admin.link.integrations") },
-      { to: "/admin/dashboards", label: translate(getLang(), "admin.link.dashboards") },
-      { to: "/admin/operations", label: translate(getLang(), "admin.link.operations") },
-    );
+  // Owners and admins (#326, 0050, 0051): handovers, co-owners and removals; the new owner arrives from their task.
+  if (roles.some(isDelayed)) links.push({ to: "/admin/owner", label: translate(getLang(), "admin.link.owner") });
+  if (settings) links.push({ to: "/admin/integrations", label: translate(getLang(), "admin.link.integrations") });
+  if (roles.some(isDelayed)) links.push({ to: "/admin/dashboards", label: translate(getLang(), "admin.link.dashboards") });
+  if (settings) links.push({ to: "/admin/operations", label: translate(getLang(), "admin.link.operations") });
   // The audit trail: everyone who holds audit.read (the CPA also reaches it from Reports).
   if (roles.some((r) => isDelayed(r) || r === RoleKey.FinanceController)) links.push({ to: "/admin/audit", label: translate(getLang(), "admin.link.audit") });
   return links;
@@ -114,7 +113,8 @@ export function adminLinks(roles: readonly RoleKey[]): { to: AdminPath; label: s
 
 function AdminLinks({ roles }: { roles: readonly RoleKey[] }) {
   const { t } = useT();
-  const links = adminLinks(roles);
+  const owners = useOwners(roles.some(isDelayed));
+  const links = adminLinks(roles, settingsHiddenFor(roles, owners.data?.admins.length));
   if (links.length === 0) return null;
   return (
     <nav aria-label={t("admin.screens")} className="flex flex-wrap gap-3">

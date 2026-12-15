@@ -294,7 +294,7 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Moved> {
     }
     let mut waiting = 0;
     for g in &old {
-        let gid = access::grant(
+        let gid = access::grant_unchecked_admin(
             conn,
             &owner,
             &GrantInput {
@@ -315,7 +315,7 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Moved> {
         if from_ns as u64 > ctx.now_ns {
             waiting += 1;
         }
-        access::revoke(conn, &owner, g.id)?;
+        access::revoke_moved(conn, &owner, g.id)?;
     }
     conn.execute(
         "UPDATE person SET principal = ?2, updated_by = ?3, updated_at_ns = ?4 WHERE principal = ?1",

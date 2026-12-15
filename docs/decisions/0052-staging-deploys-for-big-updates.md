@@ -1,4 +1,4 @@
-# 0051. Staging deploys when the owner asks or every 20 merges; main is validated after every merge without deploying
+# 0052. Staging deploys when the owner asks or every 20 merges; main is validated after every merge without deploying
 
 - Status: Accepted
 - Approved: 2026-12-15 by the owner, in the project chat: "How about we only deploy to staging only major change, when we have big update" and "Is there any way that we can validate from after merge without deploying?" and "Ok let follow this, validate local then deploying to staging when I ask you, or on every 20 merge", for issue #439

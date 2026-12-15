@@ -2200,6 +2200,8 @@ type OwnerRemovalView = record {
   by_name : text;
   effective_at_ns : nat64;
   target : principal;
+  // True when it takes away Admin rather than Owner (decision 0051).
+  removes_admin : opt bool;
   closed_at_ns : opt nat64;
   target_name : text;
 };
@@ -3860,7 +3862,7 @@ service : () -> {
   budget_vs_actual : (nat64, opt nat64, nat32, nat32) -> (Result_22) query;
   // Cancels a bank account's waiting change of books account (#211).
   cancel_bank_ledger_change : (nat64) -> (Result_6);
-  // Cancels a waiting owner removal: any other owner, or whoever started it.
+  // Cancels a waiting removal: any other Admin, or whoever started it.
   cancel_owner_removal : (nat64) -> (Result_23);
   // Either person ends an open handover: the new owner declines, or either
   // cancels before the wait ends. Nothing changes.
@@ -4641,6 +4643,9 @@ service : () -> {
   soft_close_period : (nat64, nat32) -> (Result_6);
   // Records at a company still sealed to an older HR key.
   stale_sensitive : (nat64) -> (Result_150) query;
+  // An Admin removes another Admin after 24 hours (decision 0051). Needs a
+  // freshly confirmed authenticator code; another Admin must remain.
+  start_admin_removal : (principal) -> (Result_23);
   // Starts a file import, or returns the unfinished import of the same file so
   // only the missing batches are sent.
   start_bank_import : (StartBankImport) -> (Result_82);
@@ -4652,7 +4657,7 @@ service : () -> {
   // The same encrypted export for a canister controller: the owner's nightly
   // script (decision 0029 #3, #227). Same file, same key, same audit entries.
   start_export_by_controller : () -> (Result_173);
-  // An owner removes another owner, or steps down themselves, after 24 hours.
+  // An Admin removes an owner, or an owner steps down, after 24 hours (0051).
   // Needs a freshly confirmed authenticator code; another owner must remain.
   start_owner_removal : (principal, HandoverKeepAs) -> (Result_23);
   // The owner offers the organization to someone with access, choosing whether
