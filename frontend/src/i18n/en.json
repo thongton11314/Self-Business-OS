@@ -3037,5 +3037,6 @@
   "home.team.remoteIn": "Remote · {state}",
   "home.team.open": "See who works where",
   "pay.workState": "Works in {state}",
-  "pay.noWorkState": "No work state: add an address to their location, or mark their job Remote"
+  "pay.noWorkState": "No work state: add an address to their location, or mark their job Remote",
+  "workStyle.staysRemote": "People with a remote job keep it ({count} now). Change their jobs in People if they now work at a place."
 }

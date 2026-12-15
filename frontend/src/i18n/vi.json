@@ -12154,5 +12154,9 @@
   "pay.noWorkState": {
     "text": "Chưa có bang làm việc: thêm địa chỉ cho địa điểm của họ, hoặc đánh dấu công việc là Từ xa",
     "source": "b730413b"
+  },
+  "workStyle.staysRemote": {
+    "text": "Những người có công việc từ xa vẫn giữ nguyên ({count} người hiện tại). Đổi công việc của họ trong mục Nhân sự nếu họ nay làm việc tại một địa điểm.",
+    "source": "ffc8f4d3"
   }
 }

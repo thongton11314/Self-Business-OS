@@ -49,9 +49,12 @@ export function WorkStylePicker({
   busy = false,
   error,
   onSave,
+  remoteJobs = 0,
 }: {
   /** null until picked. */
   current: WorkStyleKey | null;
+  /** People with a remote job now: they stay remote if the business switches to places. */
+  remoteJobs?: number;
   busy?: boolean;
   error?: string;
   onSave: (s: WorkStyleKey) => Promise<unknown>;
@@ -95,6 +98,7 @@ export function WorkStylePicker({
           ))}
         </ul>
       </div>
+      {picked === WorkStyleKey.Places && remoteJobs > 0 && <p className="text-sm text-amber-700 dark:text-amber-400">{t("workStyle.staysRemote", { count: remoteJobs })}</p>}
       {error && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {error}
