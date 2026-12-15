@@ -78,7 +78,7 @@ pub struct HandoverView {
     pub effective_at_ns: Option<u64>,
     pub closed_at_ns: Option<u64>,
     /// True when the owner stays on and the new person becomes a co-owner
-    /// (decision 0049); `keep_as` is then not used.
+    /// (decision 0050); `keep_as` is then not used.
     pub co_owner: Option<bool>,
 }
 
@@ -185,7 +185,7 @@ impl From<bos_core::signin_move::Moved> for SignInMoved {
     }
 }
 
-/// An owner or admin (decision 0049).
+/// An owner or admin (decision 0050).
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct OwnerMember {
     pub principal: Principal,

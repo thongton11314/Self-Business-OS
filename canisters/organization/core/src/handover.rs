@@ -9,7 +9,7 @@
 //! canisters' hosting controllers and the backup identity are separate (hosting
 //! runbook), and no tokens or cycles move.
 //!
-//! Several owners (decision 0049): the owner can instead stay on as Owner, so
+//! Several owners (decision 0050): the owner can instead stay on as Owner, so
 //! the new person becomes a co-owner. Same codes and confirmed emails, but the
 //! wait after acceptance is 24 hours. Any owner can cancel an open handover,
 //! and every owner is emailed at each step.
@@ -24,7 +24,7 @@ use rusqlite::{Connection, OptionalExtension};
 pub const EMAIL_REQUIRED: &str = "confirmed email required";
 /// Wait between acceptance and the change.
 pub const WAIT_NS: u64 = 72 * 60 * 60 * 1_000_000_000;
-/// Wait between acceptance and a co-owner taking effect (decision 0049).
+/// Wait between acceptance and a co-owner taking effect (decision 0050).
 pub const CO_OWNER_WAIT_NS: u64 = 24 * 60 * 60 * 1_000_000_000;
 /// How long the new owner has to accept.
 pub const OFFER_NS: u64 = 7 * 24 * 60 * 60 * 1_000_000_000;
@@ -33,7 +33,7 @@ pub const OFFER_NS: u64 = 7 * 24 * 60 * 60 * 1_000_000_000;
 pub enum KeepAs {
     Admin,
     Leave,
-    /// Both stay owners: the new person becomes a co-owner (decision 0049).
+    /// Both stay owners: the new person becomes a co-owner (decision 0050).
     Owner,
 }
 
@@ -235,7 +235,7 @@ fn tell_both(
             }
         }
     }
-    // Every owner hears about it, so a co-owner can cancel (decision 0049).
+    // Every owner hears about it, so a co-owner can cancel (decision 0050).
     for who in crate::owners::owner_principals(conn, ctx.now_ns)? {
         if let Some(to) = email_confirm::confirmed_email(conn, &who)? {
             if !sent.contains(&to) {
@@ -634,7 +634,7 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
         ),
     )?;
     // Owner alerts follow the new sole owner to their confirmed email; a
-    // co-owner gets alerts at their own confirmed email anyway (0049). Either
+    // co-owner gets alerts at their own confirmed email anyway (0050). Either
     // way they are asked to check where alerts go.
     if h.keep_as != KeepAs::Owner {
         if let Some(addr) = email_confirm::confirmed_email(conn, &h.to)? {

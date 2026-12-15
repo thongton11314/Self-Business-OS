@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 
 test("the owner opens the timeline for a day and a week", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Use my phone's face or fingerprint/ }).click();
+  await page.getByRole("button", { name: "I joined with a passkey" }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Home|Good (morning|afternoon|evening)/ })).toBeVisible();
 
   await page.goto("/time?tab=timeline");

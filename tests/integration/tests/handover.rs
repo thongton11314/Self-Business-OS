@@ -157,7 +157,7 @@ fn ownership_moves_after_the_wait_with_codes_on_both_sides() {
     );
 }
 
-/// Several owners (decision 0049): a co-owner joins 24 hours after accepting,
+/// Several owners (decision 0050): a co-owner joins 24 hours after accepting,
 /// both stay owners, and an owner removes the other after 24 hours; the owner
 /// being removed can't cancel it, and the last owner can't leave.
 #[test]

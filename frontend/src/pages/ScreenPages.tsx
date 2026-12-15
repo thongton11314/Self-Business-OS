@@ -57,14 +57,19 @@ export function MorePage({ roles }: { roles: readonly RoleKey[] }) {
 export function MePage({ roles }: { roles: readonly RoleKey[] }) {
   const { principal, signOut } = useAuth();
   const { t } = useT();
+  // Staff never need the raw sign-in ID (#421): Owner and Admin see it, everyone
+  // else finds it under "Technical details" if a manager asks for it.
+  const seesId = roles.some((r) => r === "Owner" || r === "Admin");
   return (
     <section className="max-w-lg">
       <h1 className="text-2xl font-semibold">{t("me.title")}</h1>
       <dl className="mt-4 space-y-3 text-sm">
-        <div>
-          <dt className="text-slate-500">{t("me.signInId")}</dt>
-          <dd className="break-all font-mono text-xs">{principal}</dd>
-        </div>
+        {seesId && (
+          <div>
+            <dt className="text-slate-500">{t("me.signInId")}</dt>
+            <dd className="break-all font-mono text-xs">{principal}</dd>
+          </div>
+        )}
         <div>
           <dt className="text-slate-500">{t("me.roles")}</dt>
           <dd>{roles.map((r) => t(`role.${r}` as MessageKey)).join(", ")}</dd>
@@ -76,6 +81,13 @@ export function MePage({ roles }: { roles: readonly RoleKey[] }) {
           </dd>
         </div>
       </dl>
+      {!seesId && (
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer text-slate-500">{t("me.technical")}</summary>
+          <p className="mt-2 text-slate-500">{t("me.signInId")}</p>
+          <p className="break-all font-mono text-xs">{principal}</p>
+        </details>
+      )}
       <button type="button" className="mt-6 rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700" onClick={() => signOut()}>
         {t("shell.signOut")}
       </button>

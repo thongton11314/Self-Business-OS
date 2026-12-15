@@ -35,7 +35,7 @@ pub fn arm() {
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::handover::run_due(tx, crate::now_ns()))
         });
-        // Owner removals and step-downs whose 24-hour wait ended (decision 0049).
+        // Owner removals and step-downs whose 24-hour wait ended (decision 0050).
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::owners::run_due(tx, crate::now_ns()))
         });

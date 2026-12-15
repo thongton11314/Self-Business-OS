@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AuthValueProvider, type Auth } from "../auth/auth";
 import { lastWay, rememberWay } from "../auth/ways";
 import { SignInPage } from "./SignInPage";
@@ -17,7 +17,7 @@ beforeEach(() => localStorage.clear());
 
 test("a first visit lists every way, and each signs in that way", () => {
   const signIn = renderPage();
-  for (const name of ["Continue with Google", "Continue with Apple", "Continue with Microsoft", "Use my phone's face or fingerprint"]) {
+  for (const name of ["Continue with Google", "Continue with Apple", "Continue with Microsoft", "I joined with a passkey"]) {
     expect(screen.getByRole("button", { name: new RegExp(name) })).toBeInTheDocument();
   }
   fireEvent.click(screen.getByRole("button", { name: /Continue with Apple/ }));
@@ -42,6 +42,21 @@ test("an invite's provider wins over the last way and says why", () => {
   expect(screen.getByText("Your invite went to a Microsoft account.")).toBeInTheDocument();
 });
 
+test("a passkey is a small link, the big button only where it was used last, and never offered when joining (#421)", () => {
+  const signIn = renderPage();
+  expect(screen.queryByRole("button", { name: /face or fingerprint/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "I joined with a passkey" }));
+  expect(signIn).toHaveBeenCalledWith("passkey");
+  cleanup();
+  rememberWay("passkey");
+  renderPage();
+  expect(screen.getByRole("button", { name: "Use my phone's face or fingerprint" })).toBeInTheDocument();
+  cleanup();
+  renderPage({ shareEmail: true });
+  expect(screen.queryByRole("button", { name: /passkey|face or fingerprint/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /Continue with Google/ })).toBeInTheDocument();
+});
+
 test("a closed or failed sign-in says so and changes nothing", async () => {
   renderPage(
     {},
@@ -57,4 +72,15 @@ test("Can't sign in? explains the new-device link and that we never ask for code
   fireEvent.click(screen.getByRole("button", { name: "Can't sign in?" }));
   expect(screen.getByText(/new-device link/)).toBeInTheDocument();
   expect(screen.getByText(/never asks for a password/)).toBeInTheDocument();
+  expect(screen.getByText(/don't need to create an account anywhere else/)).toBeInTheDocument();
+});
+
+test("only the join screen says no other account is needed; plain sign-in stays short (#421)", () => {
+  renderPage({ shareEmail: true });
+  expect(screen.getByText(/don't need to create an account anywhere else/)).toBeInTheDocument();
+});
+
+test("plain sign-in doesn't repeat the join note", () => {
+  renderPage();
+  expect(screen.queryByText(/don't need to create an account anywhere else/)).toBeNull();
 });

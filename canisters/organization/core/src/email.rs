@@ -144,7 +144,7 @@ pub fn set_owner_address(conn: &Connection, addr: &str) -> CoreResult<Option<Str
 
 /// Queues an alert for the owner (every settings change, 0003 #9). Goes to the
 /// alert address the owner set and, when there are several owners, to each
-/// owner's confirmed email too, once per address (decision 0049). Returns the
+/// owner's confirmed email too, once per address (decision 0050). Returns the
 /// first email's id, or none when nobody can be reached.
 pub fn notify_owner(
     conn: &Connection,

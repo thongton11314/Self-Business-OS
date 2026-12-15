@@ -4,7 +4,7 @@
 // steps need a fresh authenticator code: the canister refuses with
 // "code-required:" and the shell asks for one, then the person presses again.
 //
-// Several owners (decision 0049): the owner can stay on as Owner, so the new
+// Several owners (decision 0050): the owner can stay on as Owner, so the new
 // person becomes a co-owner after 24 hours. The owners panel lists owners and
 // admins: an owner removes another owner or steps down after 24 hours (any
 // other owner can cancel), and an admin steps down at once; the last owner and
@@ -233,7 +233,7 @@ export type OwnersActions = {
   stepDownAdmin: () => Promise<number>;
 };
 
-/** Owners and admins, with removal, step-down and cancel (decision 0049). */
+/** Owners and admins, with removal, step-down and cancel (decision 0050). */
 export function OwnersPanel({ me, overview, now, actions }: { me: string; overview: OwnersView; now: bigint; actions: OwnersActions }) {
   const { t } = useT();
   const [thenRole, setThenRole] = useState<HandoverKeepAs>(HandoverKeepAs.Admin);

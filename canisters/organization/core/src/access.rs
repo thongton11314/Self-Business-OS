@@ -1109,7 +1109,7 @@ pub fn revoke(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
     }
     check_delegation(conn, ctx, g.role, g.node_id)?;
     // An owner leaves only by the 24-hour removal on Admin, Owner, which any
-    // other owner can cancel (decision 0049); never at once from here.
+    // other owner can cancel (decision 0050); never at once from here.
     if g.role == Role::Owner && g.valid_from_ns <= ctx.now_ns && g.valid_to_ns.is_none() {
         return Err(CoreError::Invalid(
             "remove an owner in Admin, Owner; it waits 24 hours".into(),
@@ -1530,7 +1530,7 @@ mod tests {
         let s = sample();
         let o2 = "owner-two";
         give(&s.conn, OWNER, o2, Role::Owner, s.root, Mode::Operate);
-        // Owners leave only by the 24-hour removal (decision 0049), never here.
+        // Owners leave only by the 24-hour removal (decision 0050), never here.
         for g in active_grants(&s.conn, OWNER, NOW).unwrap() {
             assert!(revoke(&s.conn, &ctx(o2), g.id).is_err());
         }

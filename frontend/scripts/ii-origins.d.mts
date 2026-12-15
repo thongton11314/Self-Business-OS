@@ -4,3 +4,4 @@ export function originsFor(frontendId: string | undefined, domains: string[]): s
 export function writeFiles(root: string, env: string, dist: string): string[];
 export const WAYS: string[];
 export function callbacksFor(frontendId: string | undefined): string[];
+export const APP_METADATA: { name: string; description: string; logo: string };

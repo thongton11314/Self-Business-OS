@@ -1,4 +1,4 @@
--- Several owners per organization (decision 0049). The handover gains a third
+-- Several owners per organization (decision 0050). The handover gains a third
 -- choice, 'owner': the current owner stays on as Owner and the new person
 -- becomes a co-owner after a 24-hour wait. Nothing references this table, so
 -- it is rebuilt to widen the keep_as check.
@@ -24,7 +24,7 @@ ALTER TABLE ownership_handover_new RENAME TO ownership_handover;
 CREATE UNIQUE INDEX ownership_handover_open ON ownership_handover ((1))
     WHERE status IN ('offered', 'accepted');
 
--- Removing an owner, or an owner stepping down (decision 0049). Any owner
+-- Removing an owner, or an owner stepping down (decision 0050). Any owner
 -- starts it with an authenticator code; it takes effect after 24 hours unless
 -- another owner (or whoever started it) cancels. The owner being removed by
 -- someone else can't cancel. The last owner is never removed.

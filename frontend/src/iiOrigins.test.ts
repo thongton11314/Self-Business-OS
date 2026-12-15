@@ -1,6 +1,6 @@
 // Each install's Internet Identity alternative origins (#252, #37): written by
 // frontend/scripts/ii-origins.mjs at build time, never another install's.
-import { MAX_ORIGINS, WAYS as SCRIPT_WAYS, callbacksFor, originsFor, parseDomains } from "../scripts/ii-origins.mjs";
+import { APP_METADATA, MAX_ORIGINS, WAYS as SCRIPT_WAYS, callbacksFor, originsFor, parseDomains } from "../scripts/ii-origins.mjs";
 import { WAYS } from "./auth/ways";
 import headersFile from "../public/_headers?raw";
 
@@ -48,4 +48,24 @@ test("the return-page list is JSON Internet Identity can read, never cached", ()
   expect(block).toMatch(/^\s+Content-Type: application\/json$/m);
   expect(block).toMatch(/^\s+Access-Control-Allow-Origin: \*$/m);
   expect(block).toMatch(/^\s+Cache-Control: no-store$/m);
+});
+
+test("Internet Identity shows our name and logo, within its limits (#421)", () => {
+  // One bad field makes Internet Identity ignore the whole file.
+  expect([...APP_METADATA.name].length).toBeLessThanOrEqual(40);
+  expect([...APP_METADATA.description].length).toBeLessThanOrEqual(120);
+  expect(APP_METADATA.description).not.toMatch(/ICP|Internet Computer|Internet Identity|principal|canister/i);
+  expect(APP_METADATA.logo).toMatch(/^\/[\w-]+\.png$/);
+  // The logo ships from public/, so it is on this same origin.
+  expect(Object.keys(import.meta.glob("../public/*.png"))).toContain(`../public${APP_METADATA.logo}`);
+});
+
+test("the app metadata and its logo are readable by Internet Identity", () => {
+  for (const path of ["/.well-known/ii-app-metadata", APP_METADATA.logo]) {
+    const block = headersFile.split(/\n(?=\S)/).find((b) => b.startsWith(path));
+    expect(block).toBeDefined();
+    expect(block).toMatch(/^\s+Access-Control-Allow-Origin: \*$/m);
+  }
+  const doc = headersFile.split(/\n(?=\S)/).find((b) => b.startsWith("/.well-known/ii-app-metadata"));
+  expect(doc).toMatch(/^\s+Content-Type: application\/json$/m);
 });

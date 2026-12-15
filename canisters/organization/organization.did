@@ -1291,7 +1291,7 @@ type HandoverView = record {
   to_name : text;
   from : principal;
   // True when the owner stays on and the new person becomes a co-owner
-  // (decision 0049); `keep_as` is then not used.
+  // (decision 0050); `keep_as` is then not used.
   co_owner : opt bool;
   // When the Owner role moves (72 hours after acceptance, 24 for a co-owner).
   effective_at_ns : opt nat64;
@@ -2183,7 +2183,7 @@ type OverseerView = record { "principal" : text; name : opt text; role : text };
 // A one-time owner invite: put `code` in the welcome link. Works once, until
 // `expires_at_ns`.
 type OwnerInvite = record { code : text; expires_at_ns : nat64 };
-// An owner or admin (decision 0049).
+// An owner or admin (decision 0050).
 type OwnerMember = record {
   "principal" : principal;
   name : text;
@@ -4290,7 +4290,7 @@ service : () -> {
   // The location manager's note on an over-budget month.
   note_budget_overrun : (nat64, nat64, nat32, text) -> (Result_6);
   // An owner offers to share ownership: `to` becomes a co-owner 24 hours after
-  // accepting, and the owner stays on (decision 0049). Same authenticator codes
+  // accepting, and the owner stays on (decision 0050). Same authenticator codes
   // and confirmed emails as a handover.
   offer_co_ownership : (principal) -> (Result_3);
   // Opens a customer's contact details. An update so the view is logged.
@@ -4304,7 +4304,7 @@ service : () -> {
   // update, so each view is recorded (time only). A replaced, revoked or expired
   // link reads like an unknown one (#212).
   open_shared_invoice : (text) -> (Result_139);
-  // Owners, admins and waiting owner removals (decision 0049). Owners and admins.
+  // Owners, admins and waiting owner removals (decision 0050). Owners and admins.
   owners_overview : () -> (Result_140) query;
   // The ownership handover you are part of: the open one, or else how the last
   // one ended. The owner also sees an open one.
@@ -4667,7 +4667,7 @@ service : () -> {
   // organization, from the running balances. Each line lists its accounts for
   // drill-down.
   statement : (StatementRequest) -> (Result_175) query;
-  // An Admin gives up Admin at once, as long as another Admin remains (0049).
+  // An Admin gives up Admin at once, as long as another Admin remains (0050).
   step_down_admin : () -> (Result_81);
   // Sends a draft bill for approval.
   submit_bill : (nat64) -> (Result_6);

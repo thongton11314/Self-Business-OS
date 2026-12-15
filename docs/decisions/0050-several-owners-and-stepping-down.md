@@ -1,4 +1,4 @@
-# 0049. Several owners and admins, with 24-hour co-owner changes and stepping down
+# 0050. Several owners and admins, with 24-hour co-owner changes and stepping down
 
 - Status: Accepted
 - Approved: 2026-12-15 by the owner, in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdKFgtzgnE4q1FLMg1cuQU5s): "let upgrade to multiple admin, and owner for tenants", the decision card "Approve this co-owner design, and pick who can remove an owner?" (option "Approve, any owner can remove"), then "Let do 24h waits is fine" and "if tenants admin and owner can give up their ownership as well, but require to have at least one left". Recorded in [#432](https://github.com/thongton11314/Self-Business-OS/issues/432)

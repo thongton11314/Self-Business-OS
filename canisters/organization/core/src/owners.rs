@@ -1,4 +1,4 @@
-//! Several owners and admins (decision 0049).
+//! Several owners and admins (decision 0050).
 //!
 //! Co-owners come in through the handover (`handover`, keep as Owner). This
 //! module lists the owners and admins and takes them off:
@@ -464,7 +464,7 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
     Ok(done)
 }
 
-/// An Admin gives up Admin at once (decision 0049), as long as another Admin
+/// An Admin gives up Admin at once (decision 0050), as long as another Admin
 /// remains. Owners step down with `start_removal` instead. Returns how many
 /// Admin grants ended.
 pub fn step_down_admin(conn: &Connection, ctx: &Ctx) -> CoreResult<u32> {

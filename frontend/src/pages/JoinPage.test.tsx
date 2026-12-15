@@ -46,6 +46,7 @@ test("a provider suffix on the link picks the sign-in button; anything else is i
 test("signed out: asks to sign in to accept", async () => {
   renderJoin({}, "signed-out");
   expect(await screen.findByText("Join your team")).toBeInTheDocument();
+  expect(screen.getByText(/You don't need to create an account anywhere else/)).toBeInTheDocument();
 });
 
 test("signed in: redeems and welcomes the person", async () => {

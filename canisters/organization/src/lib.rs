@@ -3165,7 +3165,7 @@ fn cancel_ownership_handover(handover_id: u64) -> ApiResult<HandoverView> {
 }
 
 /// An owner offers to share ownership: `to` becomes a co-owner 24 hours after
-/// accepting, and the owner stays on (decision 0049). Same authenticator codes
+/// accepting, and the owner stays on (decision 0050). Same authenticator codes
 /// and confirmed emails as a handover.
 #[ic_cdk::update]
 fn offer_co_ownership(to: Principal) -> ApiResult<HandoverView> {
@@ -3177,7 +3177,7 @@ fn offer_co_ownership(to: Principal) -> ApiResult<HandoverView> {
     out
 }
 
-/// Owners, admins and waiting owner removals (decision 0049). Owners and admins.
+/// Owners, admins and waiting owner removals (decision 0050). Owners and admins.
 #[ic_cdk::query]
 fn owners_overview() -> ApiResult<OwnersView> {
     guard::query("owners_overview", |c, ctx| {
@@ -3210,7 +3210,7 @@ fn cancel_owner_removal(removal_id: u64) -> ApiResult<OwnerRemovalView> {
     out
 }
 
-/// An Admin gives up Admin at once, as long as another Admin remains (0049).
+/// An Admin gives up Admin at once, as long as another Admin remains (0050).
 #[ic_cdk::update]
 fn step_down_admin() -> ApiResult<u32> {
     let out = guard::update("step_down_admin", None, |c, ctx| {
