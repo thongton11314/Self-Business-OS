@@ -29,3 +29,11 @@
   Content-Type: application/json
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache
+
+# The pages Internet Identity may send a phone back to after sign-in (#416):
+# JSON, readable cross-origin, never cached, so Internet Identity always checks
+# the current list.
+/.well-known/ii-auth-callbacks
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-store
