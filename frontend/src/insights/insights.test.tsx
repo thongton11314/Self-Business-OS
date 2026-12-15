@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { Api } from "../api/organization";
 import { InsightKind, type InsightMonth, type InsightsView, type RoiView } from "../bindings/organization/organization";
 import { InsightsScreen, Roi, Trends } from "../pages/InsightsPage";
-import { change, changeText, compounded, paybackText, roiPercent, short, trendOption, trendSentence, window } from "./figures";
+import { axisDollars, change, changeText, compounded, paybackText, roiPercent, short, trendOption, trendSentence, window } from "./figures";
 
 vi.mock("../charts/EChart", () => ({ EChart: ({ label }: { label: string }) => <div role="img" aria-label={label} /> }));
 
@@ -136,4 +136,13 @@ test("the screen loads the first place and switches tabs", async () => {
   fireEvent.click(screen.getByRole("tab", { name: "Run rate" }));
   expect(screen.getByText("Loans owed")).toBeInTheDocument();
   expect(insights).toHaveBeenCalledTimes(1);
+});
+
+test("chart axis ticks never repeat a label: cents below a dollar, fractions of k and M (#480)", () => {
+  const ticks = [0, 0.2, 0.4, 0.6, 0.8, 1];
+  expect(ticks.map(axisDollars)).toEqual(["$0", "$0.20", "$0.40", "$0.60", "$0.80", "$1"]);
+  expect(new Set(ticks.map(axisDollars)).size).toBe(ticks.length);
+  expect([10_000, 12_500, 15_000].map(axisDollars)).toEqual(["$10k", "$12.5k", "$15k"]);
+  expect(axisDollars(1_250_000)).toBe("$1.25M");
+  expect(axisDollars(-2_500)).toBe("-$2.5k");
 });

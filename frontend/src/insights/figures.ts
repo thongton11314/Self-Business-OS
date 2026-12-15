@@ -15,6 +15,15 @@ export function short(cents: bigint): string {
   return neg ? `-${t}` : t;
 }
 
+/** An axis tick in dollars: "$0", "$0.50", "$12.5k", "$1.25M". Unlike `short`, it keeps
+ * the step's fraction, so two ticks never read the same (#480). */
+export function axisDollars(v: number): string {
+  const d = Math.abs(v);
+  const trim = (n: number) => String(Number(n.toFixed(2)));
+  const t = d >= 1_000_000 ? `$${trim(d / 1_000_000)}M` : d >= 1000 ? `$${trim(d / 1000)}k` : Number.isInteger(d) ? `$${d}` : `$${d.toFixed(2)}`;
+  return v < 0 ? `-${t}` : t;
+}
+
 /** Percent change from `before` to `now`, or null when there was nothing before. */
 export function change(now: bigint, before: bigint): number | null {
   if (before <= 0n) return null;
@@ -97,7 +106,7 @@ export function trendOption(months: readonly InsightMonth[], years: number): ECh
     tooltip: { trigger: "axis", valueFormatter: (v: unknown) => `$${Math.round(Number(v)).toLocaleString()}` },
     legend: { top: 0, data: [tr("insight.chart.thisPeriod"), tr("insight.chart.yearEarlier")] },
     xAxis: { type: "category", data: labels },
-    yAxis: { type: "value", axisLabel: { formatter: (v: number) => short(BigInt(Math.round(v * 100))) } },
+    yAxis: { type: "value", minInterval: 1, axisLabel: { formatter: axisDollars } },
     series: [
       {
         name: tr("insight.chart.thisPeriod"),
@@ -128,7 +137,7 @@ export function roiOption(r: RoiView): EChartsCoreOption {
     tooltip: { trigger: "axis", valueFormatter: (v: unknown) => `$${Math.round(Number(v)).toLocaleString()}` },
     legend: { top: 0, data: [tr("insight.chart.invested"), tr("insight.chart.returned")] },
     xAxis: { type: "category", data: r.curve.map((p) => periodLabel(p.period)) },
-    yAxis: { type: "value", axisLabel: { formatter: (v: number) => short(BigInt(Math.round(v * 100))) } },
+    yAxis: { type: "value", minInterval: 1, axisLabel: { formatter: axisDollars } },
     series: [
       {
         name: tr("insight.chart.invested"),
