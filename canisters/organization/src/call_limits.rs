@@ -145,8 +145,58 @@ impl Counter {
     }
 }
 
+/// Calls a minute to each method open to callers who aren't signed in (the
+/// sign-in start and a client's invoice link, #454), all such callers together.
+/// Real use is a handful a minute; this only caps what a flood can cost.
+pub const OPEN_PER_MINUTE: u32 = 300;
+
+/// The message past the open-call limit.
+pub const BUSY: &str = "too many requests right now; try again in a minute";
+
+/// Counts per method for callers who aren't signed in (#454).
+#[derive(Default)]
+pub struct OpenCounter(BTreeMap<String, (u64, u32)>);
+
+impl OpenCounter {
+    fn in_minute(&self, method: &str, now: u64) -> u32 {
+        match self.0.get(method) {
+            Some((m, n)) if *m == now / MINUTE_NS => *n,
+            _ => 0,
+        }
+    }
+
+    /// The free filter: lets calls in until twice the limit.
+    pub fn admits(&self, method: &str, now: u64) -> bool {
+        self.in_minute(method, now) < OPEN_PER_MINUTE * 2
+    }
+
+    pub fn count(&mut self, method: &str, now: u64) -> Result<(), &'static str> {
+        let n = self.in_minute(method, now);
+        self.0
+            .insert(method.to_string(), (now / MINUTE_NS, n.saturating_add(1)));
+        if n >= OPEN_PER_MINUTE {
+            Err(BUSY)
+        } else {
+            Ok(())
+        }
+    }
+}
+
 thread_local! {
     static COUNTER: RefCell<Counter> = RefCell::default();
+    static OPEN: RefCell<OpenCounter> = RefCell::default();
+}
+
+/// See [`OpenCounter::admits`].
+pub fn admits_open(method: &str, now: u64) -> bool {
+    OPEN.with_borrow(|c| c.admits(method, now))
+}
+
+/// Counts a call to `method` by someone not signed in; refuses it past the
+/// limit.
+pub fn count_open(method: &str, now: u64) -> ApiResult<()> {
+    OPEN.with_borrow_mut(|c| c.count(method, now))
+        .map_err(|m| ApiError::Invalid(m.into()))
 }
 
 /// See [`Counter::admits`].
@@ -231,6 +281,23 @@ mod tests {
         }
         let _ = c.count("new", T0 + DAY_NS);
         assert_eq!(c.tracked(), 1);
+    }
+
+    #[test]
+    fn open_calls_are_capped_per_method_and_minute() {
+        let mut c = OpenCounter::default();
+        for _ in 0..OPEN_PER_MINUTE {
+            assert!(c.count("open_shared_invoice", T0).is_ok());
+        }
+        assert_eq!(c.count("open_shared_invoice", T0), Err(BUSY));
+        assert!(c.count("_internet_identity_sign_in_start", T0).is_ok());
+        assert!(c.admits("open_shared_invoice", T0));
+        for _ in 0..OPEN_PER_MINUTE {
+            let _ = c.count("open_shared_invoice", T0);
+        }
+        assert!(!c.admits("open_shared_invoice", T0));
+        assert!(c.admits("open_shared_invoice", T0 + MINUTE_NS));
+        assert!(c.count("open_shared_invoice", T0 + MINUTE_NS).is_ok());
     }
 
     #[test]

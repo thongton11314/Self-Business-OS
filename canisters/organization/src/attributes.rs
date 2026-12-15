@@ -15,6 +15,8 @@
 
 use bos_core::identity_link::Provider;
 use candid::{CandidType, Deserialize, Int, Nat};
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 use std::collections::BTreeMap;
 
 /// Internet Identity's backend canister, the only signer we trust.
@@ -22,7 +24,7 @@ pub const INTERNET_IDENTITY: &str = "rdmx6-jaaaa-aaaaa-aaadq-cai";
 
 /// How old a bundle may be.
 pub const MAX_AGE_NS: u64 = 5 * 60 * 1_000_000_000;
-/// Most nonces held at once; issuing past it drops the oldest.
+/// Most used nonces remembered at once; past it, finishing a sign-in waits.
 pub const MAX_NONCES: usize = 4096;
 
 /// The ICRC-3 `Value` tree Internet Identity signs bundles as.
@@ -53,40 +55,86 @@ const VERIFIED_EMAIL: [(Provider, &str); 3] = [
     ),
 ];
 
-/// Single-use nonces this canister issued, with when. They live on the heap:
-/// an upgrade clears them and a sign-in in flight starts again.
+/// Nonces this canister issued, checked without keeping a list of them (#454):
+/// each one is its issue time, a counter and a tag (HMAC-SHA256 under a key
+/// made once from the management canister's randomness). A flood of sign-in
+/// starts costs no randomness call and can't push a real sign-in out of a
+/// list. Used nonces are remembered until they expire, so each works once.
+/// The key and the used list live on the heap: an upgrade clears them and a
+/// sign-in in flight starts again.
 #[derive(Default)]
-pub struct Nonces(BTreeMap<Vec<u8>, u64>);
+pub struct Nonces {
+    key: Option<[u8; 32]>,
+    counter: u64,
+    used: BTreeMap<Vec<u8>, u64>,
+}
+
+/// Bytes in a nonce: issue time, counter, tag.
+pub const NONCE_LEN: usize = 32;
+const TAG_LEN: usize = 16;
+
+type HmacSha256 = Hmac<Sha256>;
 
 impl Nonces {
-    pub fn issue(&mut self, nonce: Vec<u8>, now: u64) {
-        self.prune(now);
-        if self.0.len() >= MAX_NONCES {
-            if let Some(oldest) = self
-                .0
-                .iter()
-                .min_by_key(|(_, at)| **at)
-                .map(|(n, _)| n.clone())
-            {
-                self.0.remove(&oldest);
-            }
-        }
-        self.0.insert(nonce, now);
+    /// Whether the key has been made (once per upgrade).
+    pub fn has_key(&self) -> bool {
+        self.key.is_some()
     }
 
-    /// Removes `nonce`; false when it was never issued, already used, or expired.
+    /// Sets the key once; later calls keep the first.
+    pub fn set_key(&mut self, key: [u8; 32]) {
+        self.key.get_or_insert(key);
+    }
+
+    fn mac(key: &[u8; 32], body: &[u8]) -> HmacSha256 {
+        let mut m = HmacSha256::new_from_slice(key).expect("any key length");
+        m.update(body);
+        m
+    }
+
+    /// A new nonce, or none before the key is made.
+    pub fn issue(&mut self, now: u64) -> Option<Vec<u8>> {
+        let key = self.key?;
+        self.counter = self.counter.wrapping_add(1);
+        let mut nonce = Vec::with_capacity(NONCE_LEN);
+        nonce.extend_from_slice(&now.to_be_bytes());
+        nonce.extend_from_slice(&self.counter.to_be_bytes());
+        let tag = Self::mac(&key, &nonce).finalize().into_bytes();
+        nonce.extend_from_slice(&tag[..TAG_LEN]);
+        Some(nonce)
+    }
+
+    /// Uses up `nonce`; false when this canister didn't issue it, it is over
+    /// five minutes old, or it was used already.
     pub fn consume(&mut self, nonce: &[u8], now: u64) -> bool {
-        self.prune(now);
-        self.0.remove(nonce).is_some()
-    }
-
-    fn prune(&mut self, now: u64) {
-        self.0.retain(|_, at| now.saturating_sub(*at) <= MAX_AGE_NS);
+        let Some(key) = self.key else {
+            return false;
+        };
+        if nonce.len() != NONCE_LEN {
+            return false;
+        }
+        let (body, tag) = nonce.split_at(NONCE_LEN - TAG_LEN);
+        if Self::mac(&key, body).verify_truncated_left(tag).is_err() {
+            return false;
+        }
+        let issued = u64::from_be_bytes(body[..8].try_into().expect("8 bytes"));
+        if issued > now || now - issued > MAX_AGE_NS {
+            return false;
+        }
+        self.used
+            .retain(|_, at| now.saturating_sub(*at) <= MAX_AGE_NS);
+        // Only real sign-ins get this far; past the cap, refuse rather than
+        // forget a used nonce.
+        if self.used.contains_key(nonce) || self.used.len() >= MAX_NONCES {
+            return false;
+        }
+        self.used.insert(nonce.to_vec(), issued);
+        true
     }
 
     #[cfg(test)]
-    fn len(&self) -> usize {
-        self.0.len()
+    fn used(&self) -> usize {
+        self.used.len()
     }
 }
 
@@ -212,10 +260,10 @@ mod tests {
 
     #[test]
     fn a_fresh_bundle_gives_the_provider_and_its_verified_email_once() {
-        let mut n = Nonces::default();
-        n.issue(b"n1".to_vec(), NOW - 2_000);
+        let mut n = keyed();
+        let n1 = n.issue(NOW - 2_000).unwrap();
         let b = good(
-            b"n1",
+            &n1,
             vec![(
                 "openid:https://login.microsoftonline.com/{tid}/v2.0:verified_email",
                 Value::Text("alex@outlook.com".into()),
@@ -234,8 +282,8 @@ mod tests {
 
     #[test]
     fn wrong_origin_old_bundles_and_unknown_nonces_are_refused() {
-        let mut n = Nonces::default();
-        n.issue(b"n1".to_vec(), NOW);
+        let mut n = keyed();
+        let n1 = n.issue(NOW).unwrap();
         let email = (
             "openid:https://accounts.google.com:verified_email",
             Value::Text("alex@gmail.com".into()),
@@ -249,7 +297,7 @@ mod tests {
                 "implicit:issued_at_timestamp_ns",
                 Value::Nat(Nat::from(NOW)),
             ),
-            ("implicit:nonce", Value::Blob(b"n1".to_vec())),
+            ("implicit:nonce", Value::Blob(n1.clone())),
             email.clone(),
         ]);
         assert_eq!(
@@ -262,7 +310,7 @@ mod tests {
                 "implicit:issued_at_timestamp_ns",
                 Value::Nat(Nat::from(NOW - MAX_AGE_NS - 1)),
             ),
-            ("implicit:nonce", Value::Blob(b"n1".to_vec())),
+            ("implicit:nonce", Value::Blob(n1.clone())),
             email.clone(),
         ]);
         assert_eq!(
@@ -272,7 +320,7 @@ mod tests {
         // Refusals before the nonce check leave it usable.
         assert_eq!(
             verify(
-                Some(&good(b"n1", vec![email.clone()])),
+                Some(&good(&n1, vec![email.clone()])),
                 &origins(),
                 NOW,
                 &mut n
@@ -293,13 +341,11 @@ mod tests {
 
     #[test]
     fn unverified_unscoped_or_doubled_emails_are_refused() {
-        let mut n = Nonces::default();
-        for k in [b"a", b"b", b"c"] {
-            n.issue(k.to_vec(), NOW);
-        }
+        let mut n = keyed();
+        let (a, b) = (n.issue(NOW).unwrap(), n.issue(NOW).unwrap());
         // The plain `email` key is whatever the person typed: never used.
         let typed = good(
-            b"a",
+            &a,
             vec![
                 (
                     "openid:https://accounts.google.com:email",
@@ -313,7 +359,7 @@ mod tests {
             Err(Refused::NoVerifiedEmail)
         );
         let two = good(
-            b"b",
+            &b,
             vec![
                 (
                     "openid:https://accounts.google.com:verified_email",
@@ -339,17 +385,45 @@ mod tests {
         );
     }
 
-    #[test]
-    fn nonces_expire_and_the_oldest_goes_first_at_capacity() {
+    fn keyed() -> Nonces {
         let mut n = Nonces::default();
-        n.issue(b"old".to_vec(), NOW - MAX_AGE_NS - 1);
-        assert!(!n.consume(b"old", NOW));
-        for i in 0..MAX_NONCES as u64 {
-            n.issue(i.to_be_bytes().to_vec(), NOW + i);
+        n.set_key([7; 32]);
+        n
+    }
+
+    #[test]
+    fn nonces_are_signed_single_use_and_expire_without_a_list() {
+        let mut n = Nonces::default();
+        // No key yet: nothing is issued or accepted.
+        assert_eq!(n.issue(NOW), None);
+        n.set_key([7; 32]);
+        n.set_key([9; 32]); // the first key stays
+                            // A flood of starts keeps nothing.
+        let first = n.issue(NOW).unwrap();
+        for i in 0..10_000 {
+            assert!(n.issue(NOW + i).is_some());
         }
-        n.issue(b"newest".to_vec(), NOW + MAX_NONCES as u64);
-        assert_eq!(n.len(), MAX_NONCES);
-        assert!(!n.consume(&0u64.to_be_bytes(), NOW + MAX_NONCES as u64));
-        assert!(n.consume(b"newest", NOW + MAX_NONCES as u64));
+        assert_eq!(n.used(), 0);
+        assert_eq!(first.len(), NONCE_LEN);
+        // The first one still works after the flood, once.
+        assert!(n.consume(&first, NOW + 1_000));
+        assert!(!n.consume(&first, NOW + 1_000));
+        // Too old, from the future, forged or cut short: refused.
+        let old = n.issue(NOW).unwrap();
+        assert!(!n.consume(&old, NOW + MAX_AGE_NS + 1));
+        let later = n.issue(NOW + 5_000).unwrap();
+        assert!(!n.consume(&later, NOW));
+        let mut forged = n.issue(NOW).unwrap();
+        forged[3] ^= 1;
+        assert!(!n.consume(&forged, NOW));
+        assert!(!n.consume(&first[..20], NOW));
+        // Another canister's key doesn't fit.
+        let mut other = Nonces::default();
+        other.set_key([8; 32]);
+        assert!(!n.consume(&other.issue(NOW).unwrap(), NOW));
+        // Used ones are forgotten once they would have expired anyway.
+        let next = n.issue(NOW + MAX_AGE_NS + 10).unwrap();
+        assert!(n.consume(&next, NOW + MAX_AGE_NS + 10));
+        assert_eq!(n.used(), 1);
     }
 }
