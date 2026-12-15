@@ -2,7 +2,9 @@
 // 3b): every office and location the viewer's grants reach, colored by health
 // with the reason, on a Google map (once the owner connects a key) or the open
 // map, with clusters when zoomed out and a side panel of the month's numbers.
-// Admins place pins by address search or by clicking the map. With the map off
+// Admins place pins by address search or by clicking the map. Picking a search
+// result for an office or location also offers its name and address (#419).
+// With the map off
 // or no key, no map script loads: the list still shows every place.
 // Client job sites (#330; board 40) show beside them in orange, with chips to
 // show our locations, client job sites, or only sites visited this week.
@@ -25,7 +27,9 @@ const pinLabel = (count: number, name: string, h: HealthKey) => (count > 1 ? tra
 
 type Placed = MapPinView & Point;
 type PlacedSite = JobSiteView & Point;
-type MapApi = Pick<Api, "locations_map" | "set_map_pin" | "set_map_provider" | "set_client_site_pin">;
+type MapApi = Pick<Api, "locations_map" | "set_map_pin" | "set_map_provider" | "set_client_site_pin" | "update_node">;
+/** A place picked from the Google search: where it is and what Google calls it. */
+export type Found = { at: Point; name: string; address: string };
 /** What is being placed: an office or location, or a client job site. */
 type Target = { kind: "node" | "site"; id: bigint; name: string };
 export const SITE_COLOR = "#c2410c";
@@ -62,6 +66,7 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
   const [showSites, setShowSites] = useState(true);
   const [weekOnly, setWeekOnly] = useState(false);
   const [site, setSite] = useState<bigint>();
+  const [found, setFound] = useState<Found>();
   const { t, tn } = useT();
   const qc = useQueryClient();
   const pin = useMutation({
@@ -71,7 +76,20 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
       ),
     onSuccess: () => {
       setPlacing(undefined);
+      setFound(undefined);
       return qc.invalidateQueries({ queryKey: ["locations_map"] });
+    },
+  });
+  // Pin first, then the name and address, so a refused rename still leaves the pin.
+  const fill = useMutation({
+    mutationFn: async (a: { id: bigint; at: Point; name: string; address: string }) => {
+      ok(await api.set_map_pin(a.id, toE6(a.at.lat), toE6(a.at.lng), true));
+      ok(await api.update_node(a.id, { name: a.name, address: a.address }));
+    },
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ["locations_map"] }), qc.invalidateQueries({ queryKey: ["nodes"] }), qc.invalidateQueries({ queryKey: ["setup"] })]),
+    onSuccess: () => {
+      setPlacing(undefined);
+      setFound(undefined);
     },
   });
   const pins = showLoc ? placed(view.pins) : [];
@@ -136,8 +154,20 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
         </div>
       </div>
       {placing !== undefined && view.provider === MapProviderKey.Google && view.google_key && (
-        <AddressSearch load={() => load(view.google_key!)} onFound={(at) => pin.mutate({ target: placing, at, search: true })} />
+        <AddressSearch load={() => load(view.google_key!)} onFound={(f) => (placing.kind === "node" ? setFound(f) : pin.mutate({ target: placing, at: f.at, search: true }))} />
       )}
+      {placing?.kind === "node" && found && (
+        <FoundReview
+          key={`${found.at.lat},${found.at.lng}`}
+          current={placing.name}
+          found={found}
+          busy={pin.isPending || fill.isPending}
+          onSave={(name, address) => fill.mutate({ id: placing.id, at: found.at, name, address })}
+          onPinOnly={() => pin.mutate({ target: placing, at: found.at, search: true })}
+          onCancel={() => setFound(undefined)}
+        />
+      )}
+      {fill.isError && <p className="text-sm text-red-700">{fill.error.message}</p>}
       {placing !== undefined && <ManualPin onSet={(at) => pin.mutate({ target: placing, at, search: false })} onCancel={() => setPlacing(undefined)} />}
       {pin.isError && <p className="text-sm text-red-700">{pin.error.message}</p>}
       {view.can_configure && <ProviderSetting api={api} current={view.provider} />}
@@ -406,7 +436,64 @@ function GoogleMapView({
   return <div ref={el} className="h-[400px] w-full rounded-lg" data-testid="google-map" />;
 }
 
-function AddressSearch({ load, onFound }: { load: () => Promise<Google>; onFound: (at: Point) => void }) {
+/** Google's US addresses end in ", USA"; the app's addresses don't. */
+export const plainAddress = (a: string) => a.trim().replace(/,\s*(USA|United States)$/, "");
+
+/** Shows what Google found for a place, to save with the pin or leave out (#419). */
+export function FoundReview({
+  current,
+  found,
+  busy,
+  onSave,
+  onPinOnly,
+  onCancel,
+}: {
+  current: string;
+  found: Found;
+  busy: boolean;
+  onSave: (name: string, address: string) => void;
+  onPinOnly: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useT();
+  const [name, setName] = useState(found.name.trim() || current);
+  const [address, setAddress] = useState(plainAddress(found.address));
+  const field = "mt-1 block w-full max-w-lg rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900";
+  return (
+    <form
+      className={card + " space-y-3 text-sm"}
+      aria-label={t("loc.foundTitle")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (name.trim()) onSave(name.trim(), address.trim());
+      }}
+    >
+      <h2 className="text-base font-semibold">{t("loc.foundTitle")}</h2>
+      <label className="block">
+        {t("loc.foundName")}
+        <input className={field} value={name} onChange={(e) => setName(e.target.value)} />
+        <span className="text-xs text-slate-500">{t("loc.foundNow", { name: current })}</span>
+      </label>
+      <label className="block">
+        {t("loc.foundAddress")}
+        <input className={field} value={address} onChange={(e) => setAddress(e.target.value)} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy || !name.trim()} className="rounded bg-teal-700 px-3 py-1 font-medium text-white disabled:opacity-50">
+          {t("loc.foundSave")}
+        </button>
+        <button type="button" disabled={busy} className="rounded border border-slate-300 px-3 py-1 dark:border-slate-700" onClick={onPinOnly}>
+          {t("loc.foundPinOnly")}
+        </button>
+        <button type="button" className="underline" onClick={onCancel}>
+          {t("loc.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function AddressSearch({ load, onFound }: { load: () => Promise<Google>; onFound: (f: Found) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string>();
   const { t } = useT();
@@ -416,8 +503,9 @@ function AddressSearch({ load, onFound }: { load: () => Promise<Google>; onFound
       if (!input.current) return;
       ac = new g.maps.places.Autocomplete(input.current, { componentRestrictions: { country: "us" }, fields: ["geometry", "name", "formatted_address"] });
       ac.addListener("place_changed", () => {
-        const loc = ac.getPlace()?.geometry?.location;
-        if (loc) onFound({ lat: loc.lat(), lng: loc.lng() });
+        const place = ac.getPlace();
+        const loc = place?.geometry?.location;
+        if (loc) onFound({ at: { lat: loc.lat(), lng: loc.lng() }, name: place.name ?? "", address: place.formatted_address ?? "" });
         else setMsg(translate(getLang(), "loc.pickSuggestion"));
       });
     });
