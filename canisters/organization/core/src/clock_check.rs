@@ -422,7 +422,7 @@ fn verify_sig(public_key: &[u8], auth: &[u8], client_json: &[u8], der: &[u8]) ->
     let Ok(sig) = Signature::from_der(der) else {
         return false;
     };
-    let sig = sig.normalize_s().unwrap_or(sig);
+    let sig = sig.normalize_s();
     let mut msg = auth.to_vec();
     msg.extend_from_slice(&Sha256::digest(client_json));
     key.verify(&msg, &sig).is_ok()
