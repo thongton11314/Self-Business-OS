@@ -1,6 +1,6 @@
 import en from "./en.json";
 import vi from "./vi.json";
-import { formatDate, formatMoney, loadVietnamese, sourceHash, translate, translateCount, type MessageKey, type Translations } from ".";
+import { formatDate, longDate, formatMoney, loadVietnamese, sourceHash, translate, translateCount, type MessageKey, type Translations } from ".";
 
 /** Keys built at run time from a prefix (menus by id, roles by key). */
 const DYNAMIC = ["menu.", "role."];
@@ -61,4 +61,10 @@ test("placeholders survive translation", () => {
     const got = [...v[k].text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
     expect([k, got]).toEqual([k, want]);
   }
+});
+
+test("week dates read like other dates, never 2026-12-14 (#481)", () => {
+  expect(longDate("2026-12-14", "en")).toBe("Dec 14, 2026");
+  expect(longDate("2026-12-14", "vi")).not.toContain("2026-12-14");
+  expect(longDate("not a date", "en")).toBe("not a date");
 });
