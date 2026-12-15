@@ -1,18 +1,21 @@
-//! Several owners and admins (decision 0050).
+//! Several owners and admins (decisions 0050 and 0051).
 //!
-//! Co-owners come in through the handover (`handover`, keep as Owner). This
-//! module lists the owners and admins and takes them off:
+//! Admins sit above owners for access and setup (0051): they add co-owners
+//! (through the handover, keep as Owner), remove owners and remove other
+//! Admins. Owners run money, people and approvals. While the organization has
+//! no Admin, owners act as Admins (`acts_as_admin`) so a business is never
+//! stuck.
 //!
-//! - Any owner removes another owner, or steps down themselves, with an
-//!   authenticator code. It takes effect after 24 hours. Until then any other
-//!   owner, or whoever started it, can cancel; an owner being removed by
-//!   someone else can't. Every owner is emailed at each step.
-//! - The last owner is never removed: a removal can't start, and doesn't take
-//!   effect, unless another owner would remain.
+//! - Removing an owner or an Admin needs an authenticator code and takes effect
+//!   after 24 hours. Until then any other Admin (or acting Admin), or whoever
+//!   started it, can cancel; the person being removed by someone else can't.
+//!   Owners and Admins are emailed at each step.
+//! - An owner steps down themselves the same way. The last owner is never
+//!   removed, and the last Admin is never removed by someone else.
 //! - An Admin steps down from Admin at once, as long as another Admin remains.
 //!
-//! Owner grants are never ended on the Access screen (`access::revoke`
-//! refuses them), so this 24-hour path is the only way an owner leaves.
+//! Started Owner and Admin grants are never ended on the Access screen
+//! (`access::revoke` refuses them), so this 24-hour path is the only way out.
 
 use crate::access::{self, Mode, Role};
 use crate::audit::{self, SYSTEM_ACTOR};
@@ -48,6 +51,28 @@ impl ThenRole {
     }
 }
 
+/// Which role a removal takes away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RemovedRole {
+    Owner,
+    Admin,
+}
+
+impl RemovedRole {
+    fn key(self) -> &'static str {
+        match self {
+            RemovedRole::Owner => "owner",
+            RemovedRole::Admin => "admin",
+        }
+    }
+    fn label(self) -> &'static str {
+        match self {
+            RemovedRole::Owner => "an owner",
+            RemovedRole::Admin => "an Admin",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RemovalStatus {
     Waiting,
@@ -73,6 +98,8 @@ pub struct Removal {
     pub target_name: String,
     pub by: String,
     pub by_name: String,
+    /// The role taken away.
+    pub role: RemovedRole,
     pub then_role: ThenRole,
     pub status: RemovalStatus,
     pub started_at_ns: u64,
@@ -127,11 +154,31 @@ pub fn admin_principals(conn: &Connection, now_ns: u64) -> CoreResult<Vec<String
     Ok(out)
 }
 
+/// Does `who` act as an Admin: they hold Admin, or they own the organization
+/// while it has no Admin (decision 0051)?
+pub fn acts_as_admin(conn: &Connection, who: &str, now_ns: u64) -> CoreResult<bool> {
+    let admins = admin_principals(conn, now_ns)?;
+    if admins.iter().any(|a| a == who) {
+        return Ok(true);
+    }
+    Ok(admins.is_empty() && is_owner(conn, who, now_ns)?)
+}
+
 const COLUMNS: &str = "id, target_principal, by_principal, then_role, status, started_at_ns, \
-     effective_at_ns, closed_at_ns";
+     effective_at_ns, closed_at_ns, role";
 
 /// One `owner_removal` row as read, before names are looked up.
-type RemovalRow = (i64, String, String, String, String, i64, i64, Option<i64>);
+type RemovalRow = (
+    i64,
+    String,
+    String,
+    String,
+    String,
+    i64,
+    i64,
+    Option<i64>,
+    String,
+);
 
 fn load(conn: &Connection, filter: &str, arg: i64) -> CoreResult<Vec<Removal>> {
     let mut s = conn.prepare(&format!(
@@ -148,17 +195,23 @@ fn load(conn: &Connection, filter: &str, arg: i64) -> CoreResult<Vec<Removal>> {
                 r.get(5)?,
                 r.get(6)?,
                 r.get(7)?,
+                r.get(8)?,
             ))
         })?
         .collect::<Result<_, _>>()?;
     let mut out = Vec::with_capacity(rows.len());
-    for (id, target, by, then, status, started, eff, closed) in rows {
+    for (id, target, by, then, status, started, eff, closed, role) in rows {
         out.push(Removal {
             id,
             target_name: name_of(conn, &target)?,
             by_name: name_of(conn, &by)?,
             target,
             by,
+            role: if role == "admin" {
+                RemovedRole::Admin
+            } else {
+                RemovedRole::Owner
+            },
             then_role: ThenRole::from_key(&then)
                 .ok_or_else(|| CoreError::Db("bad then_role".into()))?,
             status: RemovalStatus::from_key(&status)
@@ -206,8 +259,8 @@ pub fn overview(conn: &Connection, ctx: &Ctx) -> CoreResult<Overview> {
     })
 }
 
-/// Emails every owner (confirmed email), the owner alert address and the
-/// people in `also`, once each.
+/// Emails every owner and Admin (confirmed email), the owner alert address and
+/// the people in `also`, once each.
 fn tell_owners(
     conn: &Connection,
     ctx: &Ctx,
@@ -224,7 +277,9 @@ fn tell_owners(
             }
         }
     }
-    for who in owner_principals(conn, ctx.now_ns)? {
+    let mut everyone = owner_principals(conn, ctx.now_ns)?;
+    everyone.extend(admin_principals(conn, ctx.now_ns)?);
+    for who in everyone {
         if let Some(to) = email_confirm::confirmed_email(conn, &who)? {
             if !sent.contains(&to) {
                 email::enqueue(conn, ctx, "owner_change", &to, subject, text, None)?;
@@ -246,35 +301,50 @@ fn audit_step(conn: &Connection, ctx: &Ctx, action: &str, r: &Removal) -> CoreRe
         ctx,
         &audit::Event::ok(action)
             .record(&format!("owner_removal:{}", r.id))
-            .after(format!("{}|{}|{}", r.target, r.by, r.then_role.key()).as_bytes()),
+            .after(
+                format!(
+                    "{}|{}|{}|{}",
+                    r.target,
+                    r.by,
+                    r.role.key(),
+                    r.then_role.key()
+                )
+                .as_bytes(),
+            ),
     )?;
     Ok(())
 }
 
 /// Owners who would remain if `target` and everyone already waiting to be
 /// removed left.
-fn remaining_owners(conn: &Connection, target: &str, now_ns: u64) -> CoreResult<usize> {
+fn remaining(conn: &Connection, role: RemovedRole, target: &str, now_ns: u64) -> CoreResult<usize> {
     let leaving: Vec<String> = load(conn, "status = 'waiting' AND ?1 = ?1", 0)?
         .into_iter()
+        .filter(|r| r.role == role)
         .map(|r| r.target)
         .collect();
-    Ok(owner_principals(conn, now_ns)?
+    let holders = match role {
+        RemovedRole::Owner => owner_principals(conn, now_ns)?,
+        RemovedRole::Admin => admin_principals(conn, now_ns)?,
+    };
+    Ok(holders
         .into_iter()
         .filter(|p| p != target && !leaving.contains(p))
         .count())
 }
 
-/// An owner removes `target` (another owner, or themselves to step down) after
-/// 24 hours. Needs a freshly confirmed authenticator code, and another owner
-/// must remain.
+/// An Admin removes owner `target`, or an owner steps down, after 24 hours
+/// (decisions 0050, 0051). Needs a freshly confirmed authenticator code, and
+/// another owner must remain.
 pub fn start_removal(
     conn: &Connection,
     ctx: &Ctx,
     target: &str,
     then: ThenRole,
 ) -> CoreResult<Removal> {
-    if !is_owner(conn, &ctx.actor, ctx.now_ns)? {
-        return Err(CoreError::Denied("only an owner removes an owner".into()));
+    let stepping_down = target == ctx.actor && is_owner(conn, &ctx.actor, ctx.now_ns)?;
+    if !stepping_down && !acts_as_admin(conn, &ctx.actor, ctx.now_ns)? {
+        return Err(CoreError::Denied("only an Admin removes an owner".into()));
     }
     require_code(conn, ctx)?;
     if !is_owner(conn, target, ctx.now_ns)? {
@@ -283,30 +353,68 @@ pub fn start_removal(
             name_of(conn, target)?
         )));
     }
+    start(conn, ctx, RemovedRole::Owner, target, then)
+}
+
+/// An Admin removes another Admin after 24 hours (decision 0051). Needs a
+/// freshly confirmed authenticator code, and another Admin must remain. An
+/// Admin leaving themselves uses `step_down_admin`.
+pub fn start_admin_removal(conn: &Connection, ctx: &Ctx, target: &str) -> CoreResult<Removal> {
+    if !acts_as_admin(conn, &ctx.actor, ctx.now_ns)? {
+        return Err(CoreError::Denied("only an Admin removes an Admin".into()));
+    }
+    require_code(conn, ctx)?;
+    if target == ctx.actor {
+        return Err(CoreError::Invalid("step down as Admin instead".into()));
+    }
+    if !admin_principals(conn, ctx.now_ns)?
+        .iter()
+        .any(|a| a == target)
+    {
+        return Err(CoreError::Invalid(format!(
+            "{} isn't an Admin",
+            name_of(conn, target)?
+        )));
+    }
+    start(conn, ctx, RemovedRole::Admin, target, ThenRole::Leave)
+}
+
+fn start(
+    conn: &Connection,
+    ctx: &Ctx,
+    role: RemovedRole,
+    target: &str,
+    then: ThenRole,
+) -> CoreResult<Removal> {
     if !load(conn, "status = 'waiting' AND ?1 = ?1", 0)?
         .iter()
         .all(|r| r.target != target)
     {
         return Err(CoreError::Invalid(
-            "a removal is already waiting for this owner".into(),
+            "a removal is already waiting for this person".into(),
         ));
     }
-    if remaining_owners(conn, target, ctx.now_ns)? == 0 {
+    if remaining(conn, role, target, ctx.now_ns)? == 0 {
         return Err(CoreError::Invalid(
-            "the organization must keep an owner; add a co-owner first".into(),
+            match role {
+                RemovedRole::Owner => "the organization must keep an owner; add a co-owner first",
+                RemovedRole::Admin => "the organization must keep an Admin",
+            }
+            .into(),
         ));
     }
     let effective = ctx.now_ns.saturating_add(REMOVAL_WAIT_NS);
     conn.execute(
         "INSERT INTO owner_removal
-             (target_principal, by_principal, then_role, status, started_at_ns, effective_at_ns)
-         VALUES (?1, ?2, ?3, 'waiting', ?4, ?5)",
+             (target_principal, by_principal, then_role, status, started_at_ns, effective_at_ns, role)
+         VALUES (?1, ?2, ?3, 'waiting', ?4, ?5, ?6)",
         (
             target,
             &ctx.actor,
             then.key(),
             ctx.now_ns as i64,
             effective as i64,
+            role.key(),
         ),
     )?;
     let r = get(conn, conn.last_insert_rowid())?;
@@ -316,22 +424,23 @@ pub fn start_removal(
         ThenRole::Admin => "stays on as Admin",
         ThenRole::Leave => "leaves the organization",
     };
+    let what = role.label();
     let (subject, text) = if r.target == r.by {
         (
-            format!("{} is stepping down as an owner of {org}", r.target_name),
+            format!("{} is stepping down as {what} of {org}", r.target_name),
             format!(
-                "{} started stepping down as an owner of {org} on Business OS. In 24 hours they \
-                 stop being an owner and {afterwards}. They or any other owner can cancel until \
-                 then in Admin, Owner.",
+                "{} started stepping down as {what} of {org} on Business OS. In 24 hours they \
+                 stop being {what} and {afterwards}. They or any Admin can cancel until then in \
+                 Admin, Owner.",
                 r.target_name
             ),
         )
     } else {
         (
-            format!("{} is being removed as an owner of {org}", r.target_name),
+            format!("{} is being removed as {what} of {org}", r.target_name),
             format!(
-                "{} started removing {} as an owner of {org} on Business OS. In 24 hours {} stops \
-                 being an owner and {afterwards}. Any other owner can cancel until then in Admin, \
+                "{} started removing {} as {what} of {org} on Business OS. In 24 hours {} stops \
+                 being {what} and {afterwards}. Any other Admin can cancel until then in Admin, \
                  Owner. If you didn't expect this, cancel it now.",
                 r.by_name, r.target_name, r.target_name
             ),
@@ -341,12 +450,13 @@ pub fn start_removal(
     Ok(r)
 }
 
-/// Cancels a waiting removal. Any owner but the one being removed can, and so
-/// can whoever started it (so an owner can take back their own step-down).
+/// Cancels a waiting removal. Any Admin (or acting Admin) but the person being
+/// removed can, and so can whoever started it (so an owner can take back their
+/// own step-down).
 pub fn cancel_removal(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Removal> {
     let r = get(conn, id)?;
-    if !is_owner(conn, &ctx.actor, ctx.now_ns)? {
-        return Err(CoreError::Denied("only an owner cancels a removal".into()));
+    if r.by != ctx.actor && !acts_as_admin(conn, &ctx.actor, ctx.now_ns)? {
+        return Err(CoreError::Denied("only an Admin cancels a removal".into()));
     }
     if r.target == ctx.actor && r.by != ctx.actor {
         return Err(CoreError::Denied(
@@ -365,10 +475,11 @@ pub fn cancel_removal(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Remov
         conn,
         ctx,
         &[&r.target],
-        &format!("Owner removal at {org} cancelled"),
+        &format!("Removal at {org} cancelled"),
         &format!(
-            "{by} cancelled the removal of {} as an owner of {org}. Nothing has changed.",
-            r.target_name
+            "{by} cancelled the removal of {} as {} of {org}. Nothing has changed.",
+            r.target_name,
+            r.role.label()
         ),
     )?;
     Ok(r)
@@ -398,26 +509,35 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
     let mut done = 0;
     for r in due {
         let org = org_name(conn)?;
-        let others = owner_principals(conn, now_ns)?
-            .into_iter()
-            .filter(|p| *p != r.target)
-            .count();
-        let starter_ok = is_owner(conn, &r.by, now_ns)?;
-        if others == 0 || !starter_ok || !is_owner(conn, &r.target, now_ns)? {
+        let holders = match r.role {
+            RemovedRole::Owner => owner_principals(conn, now_ns)?,
+            RemovedRole::Admin => admin_principals(conn, now_ns)?,
+        };
+        let still_holds = holders.contains(&r.target);
+        let others = holders.into_iter().filter(|p| *p != r.target).count();
+        // Whoever started it must still have the right: an owner stepping down
+        // is still an owner, anyone else still acts as an Admin.
+        let starter_ok = if r.by == r.target {
+            still_holds
+        } else {
+            acts_as_admin(conn, &r.by, now_ns)?
+        };
+        if others == 0 || !starter_ok || !still_holds {
             close(conn, &ctx, &r, "cancelled", SYSTEM_ACTOR)?;
             audit_step(conn, &ctx, "org.owner.remove.cancelled", &r)?;
             tell_owners(
                 conn,
                 &ctx,
                 &[&r.target],
-                &format!("Owner removal at {org} cancelled"),
+                &format!("Removal at {org} cancelled"),
                 &format!(
-                    "The removal of {} as an owner of {org} was cancelled: {}. Nothing has changed.",
+                    "The removal of {} as {} of {org} was cancelled: {}. Nothing has changed.",
                     r.target_name,
+                    r.role.label(),
                     if others == 0 {
-                        "no other owner would remain"
+                        "nobody else would hold the role"
                     } else {
-                        "whoever started it is no longer an owner"
+                        "whoever started it no longer has the right"
                     }
                 ),
             )?;
@@ -428,11 +548,12 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
             conn,
             &ctx,
             &[&r.target],
-            &format!("{} is no longer an owner of {org}", r.target_name),
+            &format!("{} is no longer {} of {org}", r.target_name, r.role.label()),
             &format!(
-                "{} is no longer an owner of {org}{}. Hosting control and the backup identity are \
+                "{} is no longer {} of {org}{}. Hosting control and the backup identity are \
                  separate and move only by the hosting runbook.",
                 r.target_name,
+                r.role.label(),
                 match r.then_role {
                     ThenRole::Admin => " and stays on as Admin",
                     ThenRole::Leave => " and has left the organization",
@@ -444,7 +565,7 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
              WHERE principal = ?1 AND revoked_at_ns IS NULL",
             (&r.target, now_ns as i64, SYSTEM_ACTOR),
         )?;
-        if r.then_role == ThenRole::Admin {
+        if r.role == RemovedRole::Owner && r.then_role == ThenRole::Admin {
             conn.execute(
                 "INSERT INTO access_grant
                      (principal, role, node_id, mode, valid_from_ns, valid_to_ns, created_by, created_at_ns)
@@ -529,7 +650,7 @@ pub fn waiting_for(conn: &Connection, target: &str) -> CoreResult<Option<Removal
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixture::{sample, Sample, ADMIN, MANAGER, OWNER, STAFF};
+    use crate::fixture::{sample, Sample, ACCOUNTANT, ADMIN, MANAGER, OWNER, STAFF};
     use crate::handover::{self, KeepAs};
     use crate::mfa;
 
@@ -554,17 +675,25 @@ mod tests {
         assert!(mfa::confirm(&s.conn, &at(who, later), &code(later)).unwrap());
     }
 
-    /// Makes MANAGER a co-owner through the handover, returning the time after.
+    /// The Admin makes MANAGER a co-owner through the handover (0051),
+    /// returning the time after.
     fn co_owner(s: &Sample) -> u64 {
         for (who, addr) in [
             (OWNER, "owner@example.com"),
+            (ADMIN, "admin@example.com"),
             (MANAGER, "manager@example.com"),
         ] {
             email_confirm::confirm_for_test(&s.conn, who, addr);
         }
-        confirmed(s, OWNER, T0);
+        confirmed(s, ADMIN, T0);
         let t1 = T0 + 60_000_000_000;
-        let h = handover::start(&s.conn, &at(OWNER, t1), MANAGER, KeepAs::Owner).unwrap();
+        // Owners don't add co-owners while an Admin exists.
+        confirmed(s, OWNER, T0);
+        assert!(matches!(
+            handover::start(&s.conn, &at(OWNER, t1), MANAGER, KeepAs::Owner),
+            Err(CoreError::Denied(_))
+        ));
+        let h = handover::start(&s.conn, &at(ADMIN, t1), MANAGER, KeepAs::Owner).unwrap();
         confirmed(s, MANAGER, t1);
         let t2 = t1 + 60_000_000_000;
         let h = handover::accept(&s.conn, &at(MANAGER, t2), h.id).unwrap();
@@ -573,6 +702,18 @@ mod tests {
         let t3 = t2 + handover::CO_OWNER_WAIT_NS;
         assert_eq!(handover::run_due(&s.conn, t3).unwrap(), 1);
         t3
+    }
+
+    /// Adds a second Admin directly, as the fixture does.
+    fn second_admin(s: &Sample) {
+        s.conn
+            .execute(
+                "INSERT INTO access_grant
+                     (principal, role, node_id, mode, valid_from_ns, valid_to_ns, created_by, created_at_ns)
+                 VALUES (?1, 'admin', ?2, 'operate', 0, NULL, ?3, 0)",
+                (CO, s.root, ADMIN),
+            )
+            .unwrap();
     }
 
     #[test]
@@ -590,12 +731,14 @@ mod tests {
             .map(|g| g.role)
             .collect();
         assert_eq!(roles, vec![Role::Owner]);
+        // The Admin keeps their role.
+        assert!(acts_as_admin(&s.conn, ADMIN, t).unwrap());
         // An owner can't be offered ownership again.
-        confirmed(&s, OWNER, t);
+        confirmed(&s, ADMIN, t);
         assert!(matches!(
             handover::start(
                 &s.conn,
-                &at(OWNER, t + 60_000_000_000),
+                &at(ADMIN, t + 60_000_000_000),
                 MANAGER,
                 KeepAs::Owner
             ),
@@ -607,36 +750,73 @@ mod tests {
     }
 
     #[test]
-    fn any_owner_cancels_a_handover() {
+    fn owners_act_as_admins_only_while_there_is_no_admin() {
+        let s = sample();
+        assert!(!acts_as_admin(&s.conn, OWNER, T0).unwrap());
+        assert!(acts_as_admin(&s.conn, ADMIN, T0).unwrap());
+        s.conn
+            .execute(
+                "UPDATE access_grant SET revoked_at_ns = 1 WHERE role = 'admin'",
+                [],
+            )
+            .unwrap();
+        assert!(acts_as_admin(&s.conn, OWNER, T0).unwrap());
+        assert!(!acts_as_admin(&s.conn, STAFF, T0).unwrap());
+    }
+
+    #[test]
+    fn any_admin_cancels_a_handover() {
         let s = sample();
         let t = co_owner(&s);
-        email_confirm::confirm_for_test(&s.conn, ADMIN, "admin@example.com");
         confirmed(&s, OWNER, t);
         let h = handover::start(
             &s.conn,
             &at(OWNER, t + 60_000_000_000),
-            ADMIN,
+            MANAGER,
+            KeepAs::Leave,
+        );
+        assert!(h.is_err(), "MANAGER is already an owner");
+        email_confirm::confirm_for_test(&s.conn, STAFF, "staff@example.com");
+        let h = handover::start(
+            &s.conn,
+            &at(OWNER, t + 60_000_000_000),
+            STAFF,
             KeepAs::Leave,
         )
         .unwrap();
-        assert!(handover::cancel(&s.conn, &at(STAFF, t + HOUR), h.id).is_err());
-        let c = handover::cancel(&s.conn, &at(MANAGER, t + HOUR), h.id).unwrap();
+        assert!(handover::cancel(&s.conn, &at(ACCOUNTANT, t + HOUR), h.id).is_err());
+        let c = handover::cancel(&s.conn, &at(ADMIN, t + HOUR), h.id).unwrap();
         assert_eq!(c.status, handover::Status::Cancelled);
     }
 
     #[test]
-    fn an_owner_removes_another_after_24_hours_and_the_removed_cant_cancel() {
+    fn an_admin_removes_an_owner_after_24_hours_and_the_owner_cant_cancel() {
         let s = sample();
         let t = co_owner(&s);
+        // An owner doesn't remove another owner while an Admin exists.
         confirmed(&s, OWNER, t);
+        assert!(matches!(
+            start_removal(
+                &s.conn,
+                &at(OWNER, t + 60_000_000_000),
+                MANAGER,
+                ThenRole::Leave
+            ),
+            Err(CoreError::Denied(_))
+        ));
+        confirmed(&s, ADMIN, t);
         let t1 = t + 60_000_000_000;
-        let r = start_removal(&s.conn, &at(OWNER, t1), MANAGER, ThenRole::Leave).unwrap();
+        let r = start_removal(&s.conn, &at(ADMIN, t1), MANAGER, ThenRole::Leave).unwrap();
+        assert_eq!(r.role, RemovedRole::Owner);
         assert_eq!(r.effective_at_ns, t1 + REMOVAL_WAIT_NS);
         assert!(matches!(
             cancel_removal(&s.conn, &at(MANAGER, t1 + HOUR), r.id),
             Err(CoreError::Denied(_))
         ));
-        // Nothing changes during the wait.
+        assert!(matches!(
+            cancel_removal(&s.conn, &at(OWNER, t1 + HOUR), r.id),
+            Err(CoreError::Denied(_))
+        ));
         assert_eq!(run_due(&s.conn, t1 + 23 * HOUR).unwrap(), 0);
         assert!(is_owner(&s.conn, MANAGER, t1 + 23 * HOUR).unwrap());
         let t2 = t1 + REMOVAL_WAIT_NS;
@@ -673,19 +853,19 @@ mod tests {
     }
 
     #[test]
-    fn another_owner_cancels_a_removal() {
+    fn another_admin_or_the_starter_cancels_a_removal() {
         let s = sample();
         let t = co_owner(&s);
-        confirmed(&s, OWNER, t);
+        second_admin(&s);
+        confirmed(&s, ADMIN, t);
         let r = start_removal(
             &s.conn,
-            &at(OWNER, t + 60_000_000_000),
+            &at(ADMIN, t + 60_000_000_000),
             MANAGER,
             ThenRole::Leave,
         )
         .unwrap();
-        // The starter can take it back.
-        let c = cancel_removal(&s.conn, &at(OWNER, t + HOUR), r.id).unwrap();
+        let c = cancel_removal(&s.conn, &at(CO, t + HOUR), r.id).unwrap();
         assert_eq!(c.status, RemovalStatus::Cancelled);
         assert_eq!(run_due(&s.conn, t + 2 * REMOVAL_WAIT_NS).unwrap(), 0);
         assert!(is_owner(&s.conn, MANAGER, t + 2 * REMOVAL_WAIT_NS).unwrap());
@@ -737,19 +917,19 @@ mod tests {
     }
 
     #[test]
-    fn removal_needs_a_code_and_an_owner() {
+    fn removal_needs_a_code_and_an_admin() {
         let s = sample();
         let t = co_owner(&s);
         let late = t + HOUR;
         assert!(matches!(
-            start_removal(&s.conn, &at(OWNER, late), MANAGER, ThenRole::Leave),
+            start_removal(&s.conn, &at(ADMIN, late), MANAGER, ThenRole::Leave),
             Err(CoreError::Denied(_))
         ));
-        confirmed(&s, ADMIN, late);
+        confirmed(&s, ACCOUNTANT, late);
         assert!(matches!(
             start_removal(
                 &s.conn,
-                &at(ADMIN, late + 60_000_000_000),
+                &at(ACCOUNTANT, late + 60_000_000_000),
                 MANAGER,
                 ThenRole::Leave
             ),
@@ -758,12 +938,45 @@ mod tests {
     }
 
     #[test]
-    fn owner_grants_never_end_on_the_access_screen() {
+    fn owner_and_admin_grants_never_end_on_the_access_screen() {
         let s = sample();
         let t = co_owner(&s);
         let g = access::active_grants(&s.conn, MANAGER, t).unwrap()[0].id;
-        assert!(access::revoke(&s.conn, &at(OWNER, t), g).is_err());
+        assert!(access::revoke(&s.conn, &at(ADMIN, t), g).is_err());
         assert!(is_owner(&s.conn, MANAGER, t).unwrap());
+        second_admin(&s);
+        let a = access::active_grants(&s.conn, CO, t).unwrap()[0].id;
+        assert!(access::revoke(&s.conn, &at(ADMIN, t), a).is_err());
+    }
+
+    #[test]
+    fn an_admin_removes_another_admin_after_24_hours_but_never_the_last() {
+        let s = sample();
+        confirmed(&s, ADMIN, T0);
+        let t = T0 + 60_000_000_000;
+        // ADMIN is the only Admin: CO isn't one, and ADMIN can't remove themselves.
+        assert!(start_admin_removal(&s.conn, &at(ADMIN, t), CO).is_err());
+        assert!(start_admin_removal(&s.conn, &at(ADMIN, t), ADMIN).is_err());
+        second_admin(&s);
+        // Owners don't remove Admins while an Admin exists.
+        confirmed(&s, OWNER, T0);
+        assert!(matches!(
+            start_admin_removal(&s.conn, &at(OWNER, t), CO),
+            Err(CoreError::Denied(_))
+        ));
+        let r = start_admin_removal(&s.conn, &at(ADMIN, t), CO).unwrap();
+        assert_eq!(r.role, RemovedRole::Admin);
+        // CO can't cancel their own removal.
+        assert!(cancel_removal(&s.conn, &at(CO, t + HOUR), r.id).is_err());
+        let t2 = t + REMOVAL_WAIT_NS;
+        assert_eq!(run_due(&s.conn, t2).unwrap(), 1);
+        assert_eq!(
+            admin_principals(&s.conn, t2).unwrap(),
+            vec![ADMIN.to_string()]
+        );
+        assert!(access::active_grants(&s.conn, CO, t2).unwrap().is_empty());
+        // A step-down already waiting counts: the last Admin stays.
+        assert!(waiting_for(&s.conn, CO).unwrap().is_none());
     }
 
     #[test]
@@ -773,14 +986,7 @@ mod tests {
             step_down_admin(&s.conn, &at(ADMIN, T0)),
             Err(CoreError::Invalid(_))
         ));
-        s.conn
-            .execute(
-                "INSERT INTO access_grant
-                     (principal, role, node_id, mode, valid_from_ns, valid_to_ns, created_by, created_at_ns)
-                 VALUES (?1, 'admin', ?2, 'operate', 0, NULL, ?3, 0)",
-                (CO, s.root, OWNER),
-            )
-            .unwrap();
+        second_admin(&s);
         assert_eq!(step_down_admin(&s.conn, &at(ADMIN, T0)).unwrap(), 1);
         assert!(access::active_grants(&s.conn, ADMIN, T0)
             .unwrap()

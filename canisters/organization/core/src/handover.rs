@@ -17,7 +17,7 @@
 use crate::access::{self, Mode, Role};
 use crate::audit::{self, SYSTEM_ACTOR};
 use crate::mfa::{self, CODE_REQUIRED, SETUP_REQUIRED};
-use crate::{email, email_confirm, org, tasks, CoreError, CoreResult, Ctx};
+use crate::{email, email_confirm, org, owners, tasks, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 
 /// Starts the error when a side of a handover has no confirmed email.
@@ -276,9 +276,11 @@ fn audit_step(conn: &Connection, ctx: &Ctx, action: &str, h: &Handover) -> CoreR
 
 /// People the owner can hand over to: anyone else holding access now.
 pub fn candidates(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Candidate>> {
-    if !is_owner(conn, &ctx.actor, ctx.now_ns)? {
+    if !is_owner(conn, &ctx.actor, ctx.now_ns)?
+        && !owners::acts_as_admin(conn, &ctx.actor, ctx.now_ns)?
+    {
         return Err(CoreError::Denied(
-            "only an owner hands over or shares ownership".into(),
+            "only an owner hands over ownership, and an Admin adds a co-owner".into(),
         ));
     }
     let mut s = conn.prepare(
@@ -309,7 +311,10 @@ pub fn candidates(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Candidate>> {
 pub fn current(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<Handover>> {
     let mine = |h: &Handover| h.from == ctx.actor || h.to == ctx.actor;
     if let Some(h) = load_where(conn, "status IN ('offered', 'accepted') AND ?1 = ?1", 0)? {
-        if mine(&h) || is_owner(conn, &ctx.actor, ctx.now_ns)? {
+        if mine(&h)
+            || is_owner(conn, &ctx.actor, ctx.now_ns)?
+            || owners::acts_as_admin(conn, &ctx.actor, ctx.now_ns)?
+        {
             return Ok(Some(h));
         }
         return Ok(None);
@@ -333,9 +338,15 @@ fn wait_hours(keep_as: KeepAs) -> u64 {
 
 /// The owner offers the organization to `to`, who must hold access now.
 pub fn start(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreResult<Handover> {
-    if !is_owner(conn, &ctx.actor, ctx.now_ns)? {
+    let allowed = if keep_as == KeepAs::Owner {
+        // Admins add co-owners (decision 0051).
+        owners::acts_as_admin(conn, &ctx.actor, ctx.now_ns)?
+    } else {
+        is_owner(conn, &ctx.actor, ctx.now_ns)?
+    };
+    if !allowed {
         return Err(CoreError::Denied(
-            "only an owner hands over or shares ownership".into(),
+            "only an owner hands over ownership, and an Admin adds a co-owner".into(),
         ));
     }
     require_code(conn, ctx)?;
@@ -431,7 +442,7 @@ pub fn start(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreRes
             match keep_as {
                 KeepAs::Admin => "stays on as Admin",
                 KeepAs::Leave => "leaves the organization",
-                KeepAs::Owner => "stays on as Owner, alongside the new co-owner",
+                KeepAs::Owner => "keeps their own role; the current owners stay owners",
             }
         ),
     )?;
@@ -485,7 +496,11 @@ pub fn accept(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Handover> {
 /// either cancels before the wait ends.
 pub fn cancel(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Handover> {
     let h = get(conn, id)?;
-    if h.from != ctx.actor && h.to != ctx.actor && !is_owner(conn, &ctx.actor, ctx.now_ns)? {
+    if h.from != ctx.actor
+        && h.to != ctx.actor
+        && !is_owner(conn, &ctx.actor, ctx.now_ns)?
+        && !owners::acts_as_admin(conn, &ctx.actor, ctx.now_ns)?
+    {
         return Err(CoreError::Denied(
             "only an owner or the person named can cancel a handover".into(),
         ));
@@ -557,7 +572,12 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
         return Ok(0);
     };
     let org = org_name(conn)?;
-    if !is_owner(conn, &h.from, now_ns)? {
+    let from_ok = if h.keep_as == KeepAs::Owner {
+        owners::acts_as_admin(conn, &h.from, now_ns)?
+    } else {
+        is_owner(conn, &h.from, now_ns)?
+    };
+    if !from_ok {
         conn.execute(
             "UPDATE ownership_handover SET status = 'cancelled', closed_at_ns = ?2, closed_by = ?3
              WHERE id = ?1",
@@ -570,7 +590,7 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
             &h,
             &format!("Ownership handover of {org} cancelled"),
             &format!(
-                "{} is no longer the owner, so the handover was cancelled.",
+                "{} no longer has the right to make this change, so it was cancelled.",
                 h.from_name
             ),
         )?;
@@ -629,7 +649,7 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
             match h.keep_as {
                 KeepAs::Admin => format!(" and {} is Admin", h.from_name),
                 KeepAs::Leave => format!(" and {} has left", h.from_name),
-                KeepAs::Owner => format!(" alongside {}", h.from_name),
+                KeepAs::Owner => " alongside the other owners".to_string(),
             }
         ),
     )?;
@@ -861,7 +881,9 @@ mod tests {
         assert!(accept(&s.conn, &at(ADMIN, t + OFFER_NS), h.id).is_err());
         let c = candidates(&s.conn, &ctx(OWNER)).unwrap();
         assert!(c.iter().any(|c| c.principal == ADMIN) && c.iter().all(|c| c.principal != OWNER));
-        assert!(candidates(&s.conn, &ctx(ADMIN)).is_err());
+        // Admins see candidates too: they add co-owners (0051); staff don't.
+        assert!(candidates(&s.conn, &ctx(ADMIN)).is_ok());
+        assert!(candidates(&s.conn, &ctx(STAFF)).is_err());
         assert_eq!(
             current(&s.conn, &at(ADMIN, t)).unwrap().unwrap().status,
             Status::Expired

@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { NodeKindKey } from "../bindings/organization/enums";
 import type { RoleKey } from "../bindings/organization/organization";
-import { menuGroups, phoneBar } from "../nav/menus";
+import { menuGroups, phoneBar, type SubId } from "../nav/menus";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { useT, type MessageKey } from "../i18n";
@@ -24,6 +24,8 @@ export interface ShellViewProps {
   avatar?: ReactNode;
   /** Pin this screen (#391). */
   pin?: ReactNode;
+  /** Menu items to leave out: technical settings for an owner while there is an Admin (0051). */
+  hide?: readonly SubId[];
   children: ReactNode;
 }
 
@@ -51,8 +53,8 @@ const KIND_LABEL: Record<NodeKindKey, MessageKey> = {
   [NodeKindKey.Location]: "scope.kind.Location",
 };
 
-export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, pin, children }: ShellViewProps) {
-  const groups = menuGroups(roles);
+export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, pin, hide, children }: ShellViewProps) {
+  const groups = menuGroups(roles, undefined, hide);
   const bar = phoneBar(roles);
   const { t } = useT();
   const label = (id: string) => t(`menu.${id}` as MessageKey);
