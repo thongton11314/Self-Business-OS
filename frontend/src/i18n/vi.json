@@ -2491,6 +2491,22 @@
     "text": "Thiết lập doanh nghiệp",
     "source": "be038a82"
   },
+  "biz.organization": {
+    "text": "Tổ chức",
+    "source": "1971e30a"
+  },
+  "biz.organizationHelp": {
+    "text": "Tên mọi người thấy ở đầu ứng dụng. Đổi tên vẫn giữ mọi hồ sơ.",
+    "source": "74d0c6d5"
+  },
+  "biz.rename": {
+    "text": "Đổi tên",
+    "source": "c80631f3"
+  },
+  "biz.nameFor": {
+    "text": "Tên mới cho {name}",
+    "source": "ee4bcc74"
+  },
   "biz.companies": {
     "text": "Công ty",
     "source": "58434b48"
@@ -11798,5 +11814,61 @@
   "timeline.legendEdited": {
     "text": "quản lý đã sửa",
     "source": "519fa22d"
+  },
+  "pins.pin": {
+    "text": "Ghim {name}",
+    "source": "cd632b41"
+  },
+  "pins.unpin": {
+    "text": "Bỏ ghim {name}",
+    "source": "3f25cbf2"
+  },
+  "pins.pinned": {
+    "text": "Đã ghim",
+    "source": "6d0ba1af"
+  },
+  "pins.recent": {
+    "text": "Gần đây",
+    "source": "50e888fe"
+  },
+  "monthReview.title": {
+    "text": "Tổng kết {month}",
+    "source": "2ed33c56"
+  },
+  "monthReview.byline": {
+    "text": "{company}, do Ask viết từ sổ sách đã chốt",
+    "source": "cb8f46c6"
+  },
+  "monthReview.pdf": {
+    "text": "Tải PDF",
+    "source": "643bf50b"
+  },
+  "monthReview.numbers": {
+    "text": "Xem số liệu",
+    "source": "910f2b8d"
+  },
+  "monthReview.section": {
+    "text": "Tổng kết tháng",
+    "source": "7d17db90"
+  },
+  "monthReview.writing": {
+    "text": "Ask đang viết tổng kết tháng…",
+    "source": "f7a08bf8"
+  },
+  "monthReview.notWritten": {
+    "text": "Chưa viết được tổng kết tháng: {why}",
+    "source": "2f5be9c2"
+  },
+  "profile.pictureSaved": {
+    "text": "Đã lưu ảnh.",
+    "source": "45213cf8"
+  },
+  "profile.pictureRemoved": {
+    "text": "Đã gỡ ảnh.",
+    "source": "18152a45"
+  },
+  "shell.menu": {
+    "text": "Menu",
+    "source": "00c6075a"
   }
 }

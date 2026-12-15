@@ -8,6 +8,8 @@ import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { HitKindKey, type SearchHit } from "../bindings/organization/organization";
 import { useT, type MessageKey } from "../i18n";
+import { MyPlaces } from "../nav/Pinned";
+import { useRoles } from "../shell/Shell";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 const input = "rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900";
@@ -27,9 +29,12 @@ export const KINDS: { kind: HitKindKey; label: MessageKey; to?: Path }[] = [
 export function SearchPage() {
   const { t } = useT();
   const { api } = useAuth();
+  const roles = useRoles();
   return (
     <section className="max-w-3xl space-y-6">
       <h1 className="text-2xl font-semibold">{t("ask.search")}</h1>
+      {/* Pinned and recent screens come first (#391). */}
+      <MyPlaces roles={roles} />
       {api ? <SearchView api={api} /> : <p className="text-slate-500">{t("ask.loading")}</p>}
     </section>
   );

@@ -1,7 +1,9 @@
 // Signed-in frame: loads access, enforces the session length for the person's
 // roles, keeps the scope, and renders the role-shaped menus.
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Avatar } from "../people/Avatar";
+import { PinButton, usePins } from "../nav/Pinned";
+import { addressOf, recordVisit, titleOf } from "../nav/pins";
 import { Suspense, createContext, useContext, useEffect, useMemo, useState } from "react";
 import { AskPanel, OnboardingGate } from "../pages/lazy";
 import type { RoleKey } from "../bindings/organization/organization";
@@ -88,6 +90,17 @@ export function Shell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate]);
 
+  // Recent and pinned screens (#391): remember where the person goes.
+  const loc = useRouterState({ select: (s) => s.location });
+  const address = addressOf(loc.pathname, loc.searchStr ?? "");
+  const title = titleOf(address, roles, t);
+  const here = title ? { path: address, title } : undefined;
+  useEffect(() => {
+    if (here) recordVisit(principal, here);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [principal, here?.path, here?.title]);
+  const pins = usePins();
+
   if (me.isPending) return <Centered>{t("shell.loading")}</Centered>;
   if (me.isError) return <Centered>{t("shell.accessError", { error: me.error.message })}</Centered>;
   if (grants.length === 0)
@@ -122,6 +135,7 @@ export function Shell() {
             )
           }
           avatar={<Avatar name={profile.data?.person?.display_name ?? ""} fileId={profile.data?.person?.picture_file_id} size="md" />}
+          pin={<PinButton place={here} pins={pins.pins} onChange={pins.set} />}
         >
           {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
           {profile.data && !profile.data.person && <JoinBanner />}

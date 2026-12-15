@@ -14,7 +14,7 @@ import { useOptimisticSave } from "../api/optimistic";
 import { useAuth } from "../auth/auth";
 import { TaskKindKey, type TaskView } from "../bindings/organization/organization";
 import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
-import { downloadFile } from "../api/files";
+import { blobToDataUrl, downloadFile } from "../api/files";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 
@@ -50,7 +50,7 @@ export function TasksPage() {
       <h1 className="text-2xl font-semibold">{t("tasks.title")}</h1>
       {tasks.isLoading && <p className="text-slate-500">{t("tasks.loading")}</p>}
       {tasks.isError && <p className="text-slate-500">{t("tasks.loadError")}</p>}
-      {tasks.data && api && <TaskList api={api} tasks={tasks.data} receipt={files ? async (fileId) => URL.createObjectURL(await downloadFile(api, files, fileId)) : undefined} />}
+      {tasks.data && api && <TaskList api={api} tasks={tasks.data} receipt={files ? async (fileId) => blobToDataUrl(await downloadFile(api, files, fileId)) : undefined} />}
       {api && <AddReminder api={api} />}
     </section>
   );

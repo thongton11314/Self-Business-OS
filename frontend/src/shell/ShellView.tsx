@@ -22,6 +22,8 @@ export interface ShellViewProps {
   askPanel?: ReactNode;
   /** The signed-in person's face, linking to My profile (#389). */
   avatar?: ReactNode;
+  /** Pin this screen (#391). */
+  pin?: ReactNode;
   children: ReactNode;
 }
 
@@ -49,22 +51,22 @@ const KIND_LABEL: Record<NodeKindKey, MessageKey> = {
   [NodeKindKey.Location]: "scope.kind.Location",
 };
 
-export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, children }: ShellViewProps) {
+export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, pin, children }: ShellViewProps) {
   const groups = menuGroups(roles);
   const bar = phoneBar(roles);
   const { t } = useT();
   const label = (id: string) => t(`menu.${id}` as MessageKey);
   return (
     <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
+      <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-slate-200 bg-white/90 px-4 py-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
         <Logo />
         <span className="hidden font-semibold sm:inline">{t("app.name")}</span>
         {scopes.length > 0 && (
-          <label className="ml-2 flex items-center gap-2 text-sm">
+          <label className="flex min-w-0 items-center gap-2 text-sm sm:ml-2">
             <span className="sr-only">{t("shell.scope")}</span>
             <select
               aria-label={t("shell.scope")}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+              className="w-full max-w-[11rem] truncate rounded-md border border-slate-300 bg-white px-2 py-1 sm:w-auto sm:max-w-none dark:border-slate-700 dark:bg-slate-900"
               value={scope?.toString() ?? ""}
               onChange={(e) => onScope(BigInt(e.target.value))}
             >
@@ -76,8 +78,8 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
             </select>
           </label>
         )}
-        <div className="ml-auto flex items-center gap-1">
-          <Link to="/search" className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <Link to="/search" className="hidden rounded-md px-2 py-1 text-sm sm:inline text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
             {t("shell.search")}
           </Link>
           {onAsk ? (
@@ -95,15 +97,23 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
               {t("shell.ask")} <kbd className="ml-1 text-xs text-slate-600 dark:text-slate-400">⌘K</kbd>
             </Link>
           )}
-          <ThemeToggle />
+          {pin}
+          <span className="hidden sm:inline">
+            <ThemeToggle />
+          </span>
           {avatar && (
             <Link to="/me" aria-label={t("profile.myProfile")} title={t("profile.myProfile")} className="rounded-full p-0.5 hover:ring-2 hover:ring-teal-300">
               {avatar}
             </Link>
           )}
-          <button type="button" onClick={onSignOut} className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 sm:inline dark:text-slate-300 dark:hover:bg-slate-800"
+          >
             {t("shell.signOut")}
           </button>
+          <PhoneMenu onSignOut={onSignOut} />
         </div>
       </header>
       <div className="flex">
@@ -144,5 +154,27 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
         </ul>
       </nav>
     </div>
+  );
+}
+
+/** On phones, Search, Dark/Light and Sign out sit in one menu so the top bar stays on one line (#426). */
+function PhoneMenu({ onSignOut }: { onSignOut(): void }) {
+  const { t } = useT();
+  const item = "block w-full whitespace-nowrap rounded-md px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800";
+  return (
+    <details className="relative sm:hidden">
+      <summary className="cursor-pointer list-none rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 [&::-webkit-details-marker]:hidden">
+        {t("shell.menu")}
+      </summary>
+      <div className="absolute right-0 z-20 mt-1 w-44 rounded-md border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+        <Link to="/search" className={item}>
+          {t("shell.search")}
+        </Link>
+        <ThemeToggle className={item} />
+        <button type="button" onClick={onSignOut} className={item}>
+          {t("shell.signOut")}
+        </button>
+      </div>
+    </details>
   );
 }

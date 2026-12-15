@@ -118,7 +118,7 @@ pub fn upgrade(pic: &PocketIc, controller: Principal, id: Principal, wasm: Vec<u
     // Real deploys are minutes apart; here, run a few rounds so back-to-back upgrades
     // of the SQLite canister (a heavier install) are not refused.
     pic.advance_time(std::time::Duration::from_secs(600));
-    for _ in 0..5 {
+    for _ in 0..50 {
         pic.tick();
     }
     pic.upgrade_canister(id, wasm, encode_args(()).unwrap(), Some(controller))

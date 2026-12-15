@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { readReceipt } from "../assistant/drafts";
 import { useState } from "react";
-import { downloadFile, uploadFile } from "../api/files";
+import { blobToDataUrl, downloadFile, uploadFile } from "../api/files";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { AskOutcome, ClaimStatus, type ReceiptDraft, type ClaimCategoryView, type ClaimInputView, type ClaimView, type NodeView } from "../bindings/organization/organization";
@@ -147,10 +147,9 @@ export function ExpensesPage() {
             files
               ? async (fileId) => {
                   const blob = await downloadFile(api!, files, fileId);
-                  return {
-                    url: URL.createObjectURL(blob),
-                    pdf: blob.type === "application/pdf",
-                  };
+                  const pdf = blob.type === "application/pdf";
+                  // Photos as data: addresses, which the site's policy lets an <img> show (#424).
+                  return { url: pdf ? URL.createObjectURL(blob) : await blobToDataUrl(blob), pdf };
                 }
               : undefined
           }

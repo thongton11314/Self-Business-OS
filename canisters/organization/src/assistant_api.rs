@@ -594,3 +594,95 @@ mod tests {
         );
     }
 }
+
+// ---------------------------------------------------------------- month in review (#392)
+
+/// A written Month in review.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct MonthReviewView {
+    pub id: u64,
+    pub version_id: u64,
+    pub legal_entity_id: u64,
+    pub company_name: String,
+    /// YYYYMM.
+    pub period: u32,
+    /// Markdown with the five headings.
+    pub body: String,
+    pub written_at_ns: u64,
+}
+
+impl From<bos_core::month_review::MonthReview> for MonthReviewView {
+    fn from(r: bos_core::month_review::MonthReview) -> Self {
+        Self {
+            id: r.id as u64,
+            version_id: r.version_id as u64,
+            legal_entity_id: r.legal_entity_id as u64,
+            company_name: r.company_name,
+            period: r.period,
+            body: r.body,
+            written_at_ns: r.written_at_ns,
+        }
+    }
+}
+
+/// How writing a review went: written, nothing to do, or a plain note.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct MonthReviewOutcome {
+    pub written: bool,
+    /// Why nothing was written (no key, limit reached, a failure); empty otherwise.
+    pub message: String,
+}
+
+/// Writes a version's review with one model call within the owner's Ask limits.
+/// Writes the review that `start` (taken through the guard by the endpoint)
+/// cleared to go ahead.
+pub async fn write_month_review(
+    version: i64,
+    start: bos_core::month_review::Start,
+) -> ApiResult<MonthReviewOutcome> {
+    use bos_core::month_review as m;
+    let note = |written: bool, message: &str| MonthReviewOutcome {
+        written,
+        message: message.into(),
+    };
+    let (model, key, slot, body) = match start {
+        m::Start::Done => return Ok(note(false, "")),
+        m::Start::Paused(why) => return Ok(note(false, &why)),
+        m::Start::Write {
+            begin: a::Begin::Ready {
+                model, key, slot, ..
+            },
+            body,
+        } => (model, key, Slot(slot), body),
+        m::Start::Write { .. } => return Ok(note(false, "")),
+    };
+    let failed = |why: &str| -> ApiResult<MonthReviewOutcome> {
+        guard::update("write_month_review", None, |c, _| m::fail(c, version))?;
+        Ok(note(false, why))
+    };
+    if let Some(why) = hold("write_month_review", slot.0, &model, body.len())? {
+        return failed(&why);
+    }
+    let resp = match outcall::send(&request(&key, body)).await {
+        Ok((resp, _)) => resp,
+        Err(_) => {
+            return failed("Anthropic couldn't be reached. The review will be tried again later.")
+        }
+    };
+    let r = match a::parse_reply(resp.status, &resp.body) {
+        Ok(r) => r,
+        Err(why) => return failed(&why),
+    };
+    guard::update("write_month_review", None, |c, ctx| {
+        a::record_call(c, ctx, &model, &r.usage)
+    })?;
+    a::settle_call(slot.0);
+    if r.stop_reason == "refusal" || r.text().trim().is_empty() {
+        return failed("The review couldn't be written this time.");
+    }
+    let text = r.text();
+    guard::update("write_month_review", None, |c, ctx| {
+        m::finish(c, ctx, version, &text, &model)
+    })?;
+    Ok(note(true, ""))
+}
