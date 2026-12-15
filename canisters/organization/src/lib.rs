@@ -178,6 +178,8 @@ fn init() {
     db::configure();
     db::with_conn(|c| db::ensure_meta(c)).expect("create storage tables");
     db::migrate(now_ns());
+    // Only feeds the burn figure on Operations: never fail an upgrade over it.
+    let _ = db::with_conn(|c| bos_core::ops::record_upgrade(c, now_ns()));
     stats::mark_started(now_ns());
     bos_core::invitations::set_app_origins_source(guard::app_origins);
     pos_sync::arm();
@@ -196,6 +198,8 @@ fn post_upgrade() {
     db::configure();
     db::with_conn(|c| db::record_upgrade(c)).expect("record upgrade");
     db::migrate(now_ns());
+    // Only feeds the burn figure on Operations: never fail an upgrade over it.
+    let _ = db::with_conn(|c| bos_core::ops::record_upgrade(c, now_ns()));
     stats::mark_started(now_ns());
     bos_core::invitations::set_app_origins_source(guard::app_origins);
     pos_sync::arm();
