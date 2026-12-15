@@ -3,6 +3,7 @@
 // number to its ledger lines. Read-only; the canister decides which places a
 // person sees (a location manager: their own location only).
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { MonthReviews } from "../reports/MonthReview";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok } from "../api/organization";
@@ -126,6 +127,7 @@ export function ReportsPage() {
           </Link>
         )}
       </header>
+      {api && <MonthReviews api={api} />}
       <nav aria-label={t("report.title")} className="flex flex-wrap gap-1">
         {views.map((v) => (
           <button key={v} type="button" aria-pressed={view === v} className={`${button} ${view === v ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`} onClick={() => (setView(v), setDrill(null))}>

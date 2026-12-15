@@ -93,3 +93,9 @@ Voice input, photos in the Ask box (receipts are read on the claim form), and dr
 ## Side panel and the screen (#388)
 
 On a desktop, ⌘K or the Ask button opens Ask beside the screen (board 46). The browser sends the screen's address with the question (`AskRequest.screen`, such as `/bills?tab=bills&location=12`). `assistant::with_screen` accepts only an app address (it starts with `/`, at most 300 characters of letters, digits and `/?&=-_.,%+:`) and puts it in front of the question, so "these" and "this month" mean what is on screen. It names a screen and its filters, never data, and goes through the same redaction as the question. Ask stays read-only (0015). Phones keep the full-screen Ask page.
+
+## Month in review (#392)
+
+When a company's month is signed off, Ask writes a one-page Month in review from that frozen version (`month_review` module). It is written once per version, the first time someone who reads that company's books opens Home after the sign-off (within 45 days), with one model call and no tools. It counts against the owner's Ask limits like a question (`assistant::begin`, holds and the monthly cap); when Ask can't go ahead (no key, turned off, the limit reached) nothing is written and Home says why. A write that fails may be tried again after 10 minutes.
+
+What goes to Anthropic: the month, the basis, the statement totals (sales, expenses, profit, year-to-date profit, cash at start and end, cash flow by kind, liabilities), the largest sales and expense lines by account name, sales tax collected, and the same totals for the month before when it was signed off. No company name, and no names of people, customers or vendors. The review is shown to whoever reads that company's books (Home and Reports), with a one-page PDF of the same text (each download audited) and a link to the month's numbers. Reopening and signing off again makes a new version, so a new review.

@@ -163,12 +163,13 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-15 | Locations: picking a Google search result while placing an office or location offers Google's name and street address in a review card; Save sets the pin, name and address together, Pin only keeps today's behavior. Phone, website and hours left out by the owner's choice; no new Google fields, so still free | #419 |
 | 2026-12-14 | Recent and pinned (#391, board 49): a pin in the top bar keeps any screen or tab (up to 12, kept in the canister with the person's preferences, audited); Home and Search show Pinned, then the last few screens opened on this device. Screens the person's roles no longer open are hidden, and opening one still checks access. Migration 85 | #391 |
 | 2026-12-15 | Business setup: Owners and Admins rename the organization (new Organization block at the top), a company or an office or location in place, so a name change no longer means archiving and starting a new company. Uses the existing `update_node` (audited); archived rows have no Rename | #425 |
+| 2026-12-14 | Month in review (#392, board 49): when a month is signed off, Ask writes a one-page plain-language summary (sales, profit, cash, what happened, what to watch) from the frozen version, once, within the owner's Ask limits, with only figures and account names sent; shown on Home and Reports to people who read that company's books, with a PDF of the same page and a link to the numbers. Migration 86 | #392 |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Approving from Tasks, Ask side panel, My profile, team time timeline, recent and pinned, month in review | #387 to #392 | Boards 44 to 49, approved ([0044](decisions/0044-streamlined-menus-approvals-ask-profile-timeline.md)); built in that order |
+| Nothing right now | | The streamlined experience (#386 to #392) is built and on staging |
 
 ## Blocked or open
 
@@ -187,5 +188,5 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 ## Next
 
 1. Owner: the go-live steps in the [go-live check](design/go-live-check-2026-12-14.md) (backup key #33, questions #291, production canisters, Resend domain).
-2. Build #387 to #392 (approved boards 44 to 49).
+2. Owner: try the streamlined app on staging (boards 43 to 49, #386 to #392, all built).
 3. Staging deploys once per phase ([0041](decisions/0041-staging-deploys-once-per-phase.md)).

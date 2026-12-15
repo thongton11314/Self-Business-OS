@@ -4562,6 +4562,46 @@ async fn draft_claim_from_receipt(req: ReceiptRequest) -> ApiResult<ReceiptDraft
     assistant_api::read_receipt(req, begin, categories).await
 }
 
+/// The signed-off month whose review is still to be written, among the
+/// caller's companies (#392); none when nothing waits.
+#[ic_cdk::query]
+fn month_review_to_write() -> ApiResult<Option<u64>> {
+    guard::query("month_review_to_write", |c, ctx| {
+        Ok(bos_core::month_review::next_to_write(c, ctx)?.map(|v| v as u64))
+    })
+}
+
+/// Writes the Month in review for a signed-off version, once, within the
+/// owner's Ask limits. A note instead when Ask can't go ahead.
+#[ic_cdk::update]
+async fn write_month_review(version_id: u64) -> ApiResult<assistant_api::MonthReviewOutcome> {
+    let version = id(version_id)?;
+    let start = guard::update("write_month_review", None, |c, ctx| {
+        bos_core::month_review::start(c, ctx, version)
+    })?;
+    assistant_api::write_month_review(version, start).await
+}
+
+/// The newest Month in review of each company whose books the caller reads.
+#[ic_cdk::query]
+fn month_reviews() -> ApiResult<Vec<assistant_api::MonthReviewView>> {
+    guard::query("month_reviews", |c, ctx| {
+        Ok(bos_core::month_review::latest(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// A Month in review as a one-page PDF. Audited.
+#[ic_cdk::update]
+fn month_review_pdf(review_id: u64) -> ApiResult<Vec<u8>> {
+    let review = id(review_id)?;
+    guard::update("month_review_pdf", None, |c, ctx| {
+        bos_core::month_review::pdf(c, ctx, review)
+    })
+}
+
 /// Ask's settings and this month's use, for Admin. Owner and admins.
 #[ic_cdk::query]
 fn assistant_overview() -> ApiResult<AssistantOverview> {
