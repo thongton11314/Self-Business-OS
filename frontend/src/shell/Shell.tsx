@@ -1,6 +1,7 @@
 // Signed-in frame: loads access, enforces the session length for the person's
 // roles, keeps the scope, and renders the role-shaped menus.
-import { Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Avatar } from "../people/Avatar";
 import { Suspense, createContext, useContext, useEffect, useMemo, useState } from "react";
 import { AskPanel, OnboardingGate } from "../pages/lazy";
 import type { RoleKey } from "../bindings/organization/organization";
@@ -120,8 +121,10 @@ export function Shell() {
               </Suspense>
             )
           }
+          avatar={<Avatar name={profile.data?.person?.display_name ?? ""} fileId={profile.data?.person?.picture_file_id} size="md" />}
         >
           {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
+          {profile.data && !profile.data.person && <JoinBanner />}
           <CodePrompt />
           {/* Screens load on first visit (#44); the menus stay while one loads. */}
           <Suspense fallback={<p className="p-4 text-sm text-slate-500">{t("shell.loading")}</p>}>
@@ -136,6 +139,19 @@ export function Shell() {
 /** A desktop-wide window, where Ask opens as a side panel (the `md` breakpoint). */
 function wide(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches;
+}
+
+/** Someone with access but no directory record is asked who they are (#389). */
+export function JoinBanner() {
+  const { t } = useT();
+  return (
+    <p role="note" className="mb-4 rounded-md border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-100">
+      {t("profile.joinBanner")}{" "}
+      <Link to="/me" className="font-medium underline">
+        {t("profile.joinTitle")}
+      </Link>
+    </p>
+  );
 }
 
 /** Shown on every screen while the owner has frozen changes (#73). */

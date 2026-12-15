@@ -7,8 +7,19 @@ import { Principal } from "@icp-sdk/core/principal";
 import { dehydrate, hydrate, type DehydratedState, type Query, type QueryClient } from "@tanstack/react-query";
 
 export const STORE_KEY = "bos.screen-data";
-/** Queries never copied: sealed or opened private details, key state and pay figures (#300), and receipt previews, whose page-only addresses die with the page (#387). */
-const NEVER = new Set(["person_sensitive", "sensitive_open", "hr_key_version", "my_pay_stubs", "payroll-register", "payroll-people", "payroll-dashboard", "payroll-overview", "task-receipt"]);
+/** Queries never copied: sealed or opened private details, key state and pay figures (#300), and receipt previews, whose page-only addresses die with the page (#387), and profile pictures (#389). */
+const NEVER = new Set([
+  "person_sensitive",
+  "sensitive_open",
+  "hr_key_version",
+  "my_pay_stubs",
+  "payroll-register",
+  "payroll-people",
+  "payroll-dashboard",
+  "payroll-overview",
+  "task-receipt",
+  "picture",
+]);
 const WRITE_DELAY_MS = 1_000;
 
 type Saved = { who: string; release: string; state: DehydratedState };

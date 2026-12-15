@@ -10,7 +10,11 @@ import { LanguageKey, ThemeKey, type MyProfileUpdate, type MyProfileView, type N
 import { initialTheme, saveTheme } from "../shell/theme";
 import { setLanguage, useT } from "../i18n";
 import { Sensitive } from "../people/Sensitive";
-import { useNodes } from "../shell/data";
+import { useMe, useNodes } from "../shell/data";
+import { FileKind } from "../bindings/organization/enums";
+import { uploadFile } from "../api/files";
+import { JoinDirectory, PictureCard } from "../people/MyPicture";
+import { squarePicture } from "../people/picture";
 import { PAY_LABEL, opt, placeName, titleText } from "./PeoplePage";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
@@ -28,7 +32,8 @@ export function applyThemePref(t: ThemeKey): void {
 }
 
 export function MeProfile() {
-  const { api, principal } = useAuth();
+  const { api, principal, files } = useAuth();
+  const whoami = useMe();
   const qc = useQueryClient();
   const key = ["my_profile", principal];
   const q = useQuery({ queryKey: key, enabled: !!api, queryFn: async () => ok(await api!.my_profile()) });
@@ -46,8 +51,27 @@ export function MeProfile() {
   if (q.isLoading) return <p>{t("profile.loading")}</p>;
   if (q.error) return <p role="alert">{q.error.message}</p>;
   const me = q.data!.person;
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: ["people"] })]);
+  const join = async (name: string, phone?: string) => {
+    ok(await api!.join_directory(name, phone ?? null));
+    await refresh();
+  };
+  // Uploaded where the person has access; who may open it follows the person (#389).
+  const upload = async (f: File) => {
+    const node = whoami.data?.grants[0]?.node_id;
+    if (node === undefined || !files) throw new Error(t("profile.pictureUnreadable"));
+    const blob = await squarePicture(f);
+    const up = await uploadFile(api!, files, new File([blob], "picture.jpg", { type: "image/jpeg" }), node, FileKind.Document);
+    ok(await api!.set_my_picture(up.fileId));
+    await refresh();
+  };
+  const remove = async () => {
+    ok(await api!.set_my_picture(null));
+    await refresh();
+  };
   return (
     <>
+      {me ? <PictureCard name={me.display_name} fileId={me.picture_file_id} onUpload={upload} onRemove={remove} /> : <JoinDirectory onJoin={join} />}
       <MeProfileScreen profile={q.data!} zones={zones.data ?? []} nodes={nodes.data ?? []} onSave={(u) => save.mutateAsync(u)} />
       {me && (
         <div className="mt-6 max-w-2xl">

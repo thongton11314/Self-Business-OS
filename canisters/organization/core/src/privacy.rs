@@ -22,6 +22,8 @@ pub enum Class {
     /// of paid time off. Readable in the canister (decision 0034); pay rates
     /// stay sealed with vetKeys.
     Pay,
+    /// A profile picture: a face, stored as an image file (#389).
+    Picture,
 }
 
 /// How long a column is kept.
@@ -136,6 +138,13 @@ pub const DATA_MAP: &[Field] = &[
         "emergency_phone",
         Contact,
         "HR, the owner and the person",
+        WithTheRecords,
+    ),
+    f(
+        "person",
+        "picture_file_id",
+        Picture,
+        "people with people.read where they work, and the person",
         WithTheRecords,
     ),
     f(
@@ -548,6 +557,7 @@ pub fn looks_personal(column: &str) -> bool {
         "legal_name",
         "display_name",
         "emergency",
+        "picture",
         "address",
         "to_addr",
         "tax_id",

@@ -7,17 +7,20 @@ import type { Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import type { PersonView } from "../bindings/organization/organization";
 import { useT } from "../i18n";
+import { Avatar } from "./Avatar";
 
 export interface PersonName {
   name: string;
   email?: string;
+  /** Their profile picture (#389). */
+  picture?: bigint;
 }
 
 /** Sign-in ID to name and work email, from the people the caller may see. */
 export function namesByPrincipal(people: readonly PersonView[]): Map<string, PersonName> {
   const out = new Map<string, PersonName>();
   for (const p of people) {
-    if (p.principal) out.set(p.principal, { name: p.display_name, email: p.work_email });
+    if (p.principal) out.set(p.principal, { name: p.display_name, email: p.work_email, picture: p.picture_file_id });
   }
   return out;
 }
@@ -47,11 +50,18 @@ export function PersonLabel({ principal, names, me }: { principal: string; names
   const { t } = useT();
   const n = names.get(principal);
   const you = me !== undefined && principal === me;
-  return (
+  const label = (
     <span title={principal}>
       {n ? <span className="font-medium">{n.name}</span> : <span className="font-mono text-xs">{shortId(principal)}</span>}
       {you && <span className="ml-1 text-xs text-slate-500">({t("people.you")})</span>}
       {n?.email && <span className="block text-xs text-slate-500">{n.email}</span>}
+    </span>
+  );
+  if (n?.picture === undefined) return label;
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Avatar name={n.name} fileId={n.picture} size="sm" />
+      {label}
     </span>
   );
 }

@@ -332,10 +332,14 @@ pub fn request_upload(
 
 /// May the caller read this file? Its uploader, someone who reads the books at
 /// its place or above it (an accountant at its company, say), or a reviewer of
-/// a claim it is the receipt for.
+/// a claim it is the receipt for. A profile picture: whoever sees its person.
 pub fn may_read(conn: &Connection, ctx: &Ctx, f: &FileRecord) -> CoreResult<bool> {
     if f.owner == ctx.actor {
         return Ok(true);
+    }
+    // A profile picture follows its person, not the place it was uploaded (#389).
+    if let Some(ok) = crate::people::picture_readable(conn, ctx, f.id)? {
+        return Ok(ok);
     }
     let grants = access::active_grants(conn, &ctx.actor, ctx.now_ns)?;
     let anc = access::ancestors(conn, f.node_id)?;

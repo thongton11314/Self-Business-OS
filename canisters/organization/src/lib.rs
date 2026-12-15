@@ -747,6 +747,27 @@ fn update_my_profile(u: MyProfileUpdate) -> ApiResult<()> {
     })
 }
 
+/// Someone with access but no directory record (the owner, say) adds
+/// themselves with a name and work phone (#389).
+#[ic_cdk::update]
+fn join_directory(name: String, work_phone: Option<String>) -> ApiResult<u64> {
+    if name.len() > 1_000 || work_phone.as_ref().is_some_and(|p| p.len() > 1_000) {
+        return Err(ApiError::Invalid("too long".into()));
+    }
+    guard::update("join_directory", None, |c, ctx| {
+        bos_core::people::join_directory(c, ctx, &name, &work_phone).map(|id| id as u64)
+    })
+}
+
+/// The caller sets their profile picture to an image they uploaded, or
+/// removes it (#389).
+#[ic_cdk::update]
+fn set_my_picture(file_id: Option<u64>) -> ApiResult<()> {
+    guard::update("set_my_picture", None, |c, ctx| {
+        bos_core::people::set_my_picture(c, ctx, file_id.map(|f| f as i64))
+    })
+}
+
 /// The caller's clock: where they can clock in, whether they are clocked in,
 /// and their entries that started in the period (up to 62 days).
 #[ic_cdk::query]

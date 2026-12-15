@@ -11622,5 +11622,57 @@
   "ask.panelNote": {
     "text": "Hỏi chỉ đọc những gì bạn đã được xem và không bao giờ lưu, trả tiền hay gửi đi.",
     "source": "2c44154b"
+  },
+  "profile.joinTitle": {
+    "text": "Cho nhóm biết bạn là ai",
+    "source": "3cea9f23"
+  },
+  "profile.joinWhy": {
+    "text": "Bạn chưa có trong danh bạ nhân viên. Thêm tên và số điện thoại công việc để nhóm biết ai duyệt, bình luận và giao việc. Email đã xác nhận của bạn được dùng làm email công việc.",
+    "source": "9d68731a"
+  },
+  "profile.join": {
+    "text": "Thêm tôi vào danh bạ",
+    "source": "a427fc33"
+  },
+  "profile.picture": {
+    "text": "Ảnh đại diện",
+    "source": "9271fab0"
+  },
+  "profile.addPicture": {
+    "text": "Thêm ảnh",
+    "source": "7a138429"
+  },
+  "profile.changePicture": {
+    "text": "Đổi ảnh",
+    "source": "1df0eb9f"
+  },
+  "profile.removePicture": {
+    "text": "Gỡ ảnh",
+    "source": "21a5901d"
+  },
+  "profile.pictureWho": {
+    "text": "Những ai thấy bạn trong danh bạ sẽ thấy ảnh của bạn.",
+    "source": "ca26bb61"
+  },
+  "profile.pictureSaving": {
+    "text": "Đang lưu ảnh…",
+    "source": "fca635b2"
+  },
+  "profile.pictureUnreadable": {
+    "text": "Không mở được ảnh này. Hãy thử ảnh JPEG hoặc PNG.",
+    "source": "a2ee4c98"
+  },
+  "profile.pictureTooBig": {
+    "text": "Ảnh quá lớn. Hãy thử ảnh nhỏ hơn.",
+    "source": "eff9dbed"
+  },
+  "profile.myProfile": {
+    "text": "Hồ sơ của tôi",
+    "source": "93ea071a"
+  },
+  "profile.joinBanner": {
+    "text": "Nhóm của bạn chưa biết bạn là ai.",
+    "source": "89077470"
   }
 }
