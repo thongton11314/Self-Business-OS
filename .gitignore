@@ -15,7 +15,7 @@ seed*.txt
 target/
 
 # Frontend
-frontend/node_modules/
+frontend/node_modules
 frontend/dist/
 frontend/coverage/
 
