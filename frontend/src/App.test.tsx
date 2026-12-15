@@ -226,3 +226,50 @@ test("staff find their sign-in ID under Technical details; the owner sees it pla
   expect(screen.getByText("Sign-in ID").closest("details")).toBeNull();
   expect(screen.queryByText("Technical details")).toBeNull();
 });
+
+// "My work" switch (#458, board 57).
+function withJob(roles: RoleKey[], open = false): Api {
+  const api = fakeApi(roles);
+  const entry = { id: 1n, person_id: 1n, person_name: "Thong", job_id: 5n, place_id: 2n, started_at_ns: 1_000_000_000_000_000n, offline: false, forgotten: false };
+  return {
+    ...api,
+    my_time: async () => ({
+      __kind__: "Ok",
+      Ok: { in_directory: true, places: [{ job_id: 5n, place_id: 2n, tag_required: false, check: "Off" }], recent: [], passkeys: [], open: open ? entry : undefined },
+    }),
+  } as unknown as Api;
+}
+
+test("an owner who works shifts switches between Business and My work", async () => {
+  renderApp({ api: withJob([RoleKey.Owner], true) });
+  const sw = await screen.findByRole("navigation", { name: "Business or my work" });
+  expect(within(sw).getByRole("link", { name: "Business" })).toHaveAttribute("aria-current", "page");
+  expect(await screen.findByText("Open My work to clock out.")).toBeInTheDocument();
+  fireEvent.click(within(sw).getByRole("link", { name: "My work" }));
+  const mine = await screen.findByRole("link", { name: "My work", current: "page" });
+  expect(mine).toBeInTheDocument();
+  expect(localStorage.getItem("bos.side")).toBe("mine");
+});
+
+test("an owner without a job sees no switch", async () => {
+  renderApp({ api: fakeApi([RoleKey.Owner]) });
+  await screen.findByRole("navigation", { name: "Main menu" });
+  await screen.findByRole("heading", { level: 1 });
+  expect(screen.queryByRole("navigation", { name: "Business or my work" })).not.toBeInTheDocument();
+});
+
+test("the app opens on My work when it was used last", async () => {
+  const value: Auth = { state: "signed-in", principal: me.toText(), signIn: vi.fn(), signOut: vi.fn(), api: withJob([RoleKey.Owner]) };
+  localStorage.clear();
+  localStorage.setItem("bos.side", "mine");
+  const router = makeRouter(createMemoryHistory({ initialEntries: ["/"] }));
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <AuthValueProvider value={value}>
+        <RouterProvider router={router} />
+      </AuthValueProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole("link", { name: "My work", current: "page" })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/today");
+});

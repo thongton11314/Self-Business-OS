@@ -23,6 +23,7 @@ import type { SensitiveFields } from "../people/vault";
 import { AppLink } from "../nav/AppLink";
 import { useNodes } from "../shell/data";
 import { dateLocale, useT } from "../i18n";
+import { WorkSwitch } from "../home/WorkSwitch";
 import { clockText, hoursText as elapsedText, msOf, nsOf, useClock, type ClockActions } from "./TimePage";
 import { KIND, STATUS } from "./TimeOffScreens";
 import { minutesText, mondayOf } from "./TimesheetScreens";
@@ -119,6 +120,7 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
   const hello = hour < 12 ? "today.morning" : hour < 18 ? "today.afternoon" : "today.evening";
   return (
     <section className="mx-auto max-w-md space-y-4">
+      <WorkSwitch side="mine" />
       <header>
         <p className="text-sm text-slate-600 dark:text-slate-400">{dayText(today, { weekday: "long", month: "short", day: "numeric" })}</p>
         <h1 className="text-2xl font-semibold">{person ? t(hello, { name: person.display_name.split(" ")[0] }) : t("menu.today")}</h1>
