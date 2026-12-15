@@ -501,6 +501,157 @@ pub const BENCH_METHODS: &[(&str, Access)] = &[
 #[cfg(not(feature = "bench"))]
 pub const BENCH_METHODS: &[(&str, Access)] = &[];
 
+/// Query methods (#454). Called as an update by anyone but a controller,
+/// one is dropped in `inspect_message`: the reply is the same, the canister
+/// would pay for it. Must match the Candid file (test in lib.rs).
+pub const QUERIES: &[&str] = &[
+    "access_review",
+    "assistant_overview",
+    "audit_search",
+    "backups",
+    "bank_line_detail",
+    "bank_reconciliation",
+    "bank_rule_suggestions",
+    "bank_transfer_candidates",
+    "bill_aging",
+    "budget",
+    "budget_versions",
+    "budget_vs_actual",
+    "cash_closes_to_review",
+    "cash_drawer_day",
+    "cash_forecast",
+    "cash_receipts",
+    "claim_categories",
+    "client_retainer",
+    "client_sites",
+    "clocked_in",
+    "close_checklist",
+    "code_requirements",
+    "comments",
+    "company_budget",
+    "company_files",
+    "compare_group",
+    "customer_consent_history",
+    "customer_loyalty",
+    "cycle_topup",
+    "dashboard",
+    "dashboard_widgets",
+    "dashboards",
+    "digest_settings",
+    "directive_recipients",
+    "directives",
+    "export_chunk",
+    "export_chunk_by_controller",
+    "general_ledger",
+    "get_bill",
+    "get_claim",
+    "get_customer",
+    "get_invoice",
+    "get_journal",
+    "get_person",
+    "get_report_version",
+    "groups",
+    "handover_candidates",
+    "health",
+    "hire_requests",
+    "home_targets",
+    "hosting_health",
+    "hr_checklists",
+    "hr_key_version",
+    "insights",
+    "invariants",
+    "invoice_aging",
+    "list_accounts",
+    "list_approval_limits",
+    "list_attachments",
+    "list_bank_accounts",
+    "list_bank_checks",
+    "list_bank_feeds",
+    "list_bank_lines",
+    "list_bank_rules",
+    "list_bill_repeats",
+    "list_cash_drawers",
+    "list_catalogs",
+    "list_clients",
+    "list_customers",
+    "list_grants",
+    "list_integrations",
+    "list_invites",
+    "list_invoices",
+    "list_journals",
+    "list_loans",
+    "list_nodes",
+    "list_pending_grants",
+    "list_people",
+    "list_periods",
+    "list_petty_cash",
+    "list_plaid_accounts",
+    "list_plaid_banks",
+    "list_pos_connections",
+    "list_pos_items",
+    "list_report_versions",
+    "list_roles",
+    "list_sales_days",
+    "list_share_links",
+    "list_vendors",
+    "locations_map",
+    "metrics",
+    "month_review_to_write",
+    "month_reviews",
+    "my_cash_receipts",
+    "my_claims",
+    "my_code_status",
+    "my_email_status",
+    "my_files",
+    "my_onboarding",
+    "my_pay_stubs",
+    "my_pins",
+    "my_profile",
+    "my_time",
+    "my_time_off_requests",
+    "my_timesheet_week",
+    "open_saved_view",
+    "owners_overview",
+    "ownership_handover",
+    "past_years_summary",
+    "pay_methods",
+    "payroll_dashboard",
+    "payroll_export_people",
+    "payroll_overview",
+    "payroll_register_import",
+    "person_identity_link",
+    "petty_cash_fund",
+    "place_time",
+    "place_timesheets",
+    "pos_file_mapping",
+    "report_scopes",
+    "retention",
+    "review",
+    "review_template",
+    "reviews",
+    "run_scenario",
+    "sales_tax_report",
+    "saved_views",
+    "scenarios",
+    "search_everything",
+    "session_lengths",
+    "setup_progress",
+    "share_link_log",
+    "stale_sensitive",
+    "statement",
+    "team_by_state",
+    "time_off_requests_to_decide",
+    "time_tag_rules",
+    "time_timeline",
+    "time_zones",
+    "trial_balance",
+    "view_shared_files",
+    "view_shared_invoice",
+    "waiting_budgets",
+    "whoami",
+    "work_style",
+];
+
 pub fn access_of(method: &str) -> Option<Access> {
     METHODS
         .iter()
@@ -547,6 +698,15 @@ fn count_call(ctx: &Ctx) -> ApiResult<()> {
         return Ok(());
     }
     crate::call_limits::count(&ctx.actor, ctx.now_ns)
+}
+
+/// Counts an update by a caller who isn't signed in against the shared cap for
+/// `method` (#454). People are counted by [`count_call`] instead.
+pub fn count_open_call(method: &str, ctx: &Ctx) -> ApiResult<()> {
+    if !is_update_call() || is_person(&ctx.actor) {
+        return Ok(());
+    }
+    crate::call_limits::count_open(method, ctx.now_ns)
 }
 
 /// True for a principal a person signs in with (self-authenticating: Internet
@@ -722,6 +882,7 @@ pub fn invoice_link<R>(
     debug_assert_eq!(access_of(method), Some(Access::InvoiceLink), "{method}");
     let ctx = ctx();
     count_call(&ctx)?;
+    count_open_call(method, &ctx)?;
     refuse_if_frozen(method)?;
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
@@ -904,13 +1065,28 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
     if !caller_is_controller && is_person(caller) && !crate::call_limits::admits(caller, now_ns) {
         return false;
     }
+    // A query called as an update returns the same reply but the canister
+    // pays for it (#454). `health` stays open: the deploy and monitor scripts
+    // call it that way.
+    if QUERIES.contains(&method) && method != "health" && !caller_is_controller {
+        return false;
+    }
     match access_of(method) {
         None => false,
+        // The sign-in start is the one open update: callers not signed in
+        // share a cap a minute (#454).
+        Some(Access::Public) if method == "_internet_identity_sign_in_start" => {
+            is_person(caller) || crate::call_limits::admits_open(method, now_ns)
+        }
         Some(Access::Public) => true,
         // Link holders sign in for downloads (#80); queries never get here.
         Some(Access::LinkHolder) => is_person(caller),
-        // The client has no account; the core reads a wrong code like a missing one.
-        Some(Access::InvoiceLink) => true,
+        // The client has no account; the core reads a wrong code like a missing
+        // one. Callers not signed in share a cap a minute (#454); `inspect_message`
+        // also drops codes that open nothing.
+        Some(Access::InvoiceLink) => {
+            is_person(caller) || crate::call_limits::admits_open(method, now_ns)
+        }
         Some(Access::Controller) => caller_is_controller,
         // Only while there is an invite to redeem.
         // Owner invite: only while one can be redeemed. Sign-in moves: while one

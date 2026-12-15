@@ -1993,12 +1993,14 @@ version = "0.1.0"
 dependencies = [
  "bos-core",
  "candid",
+ "hmac",
  "ic-cdk",
  "ic-cdk-management-canister 0.3.0",
  "ic-cdk-timers",
  "ic-stable-structures",
  "ic-wasi-polyfill",
  "serde",
+ "sha2",
 ]
 
 [[package]]
