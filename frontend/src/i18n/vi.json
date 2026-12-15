@@ -2360,8 +2360,8 @@
     "source": "e2043eff"
   },
   "admin.accessHelp": {
-    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền Quản trị viên toàn cầu và Chủ sở hữu bắt đầu 24 giờ sau khi cấp, và chủ sở hữu có thể hủy trước thời điểm đó.",
-    "source": "2e5fc78d"
+    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền Quản trị viên toàn cầu do chủ sở hữu cấp bắt đầu ngay. Do người khác cấp thì bắt đầu sau 24 giờ và có thể hủy trước thời điểm đó.",
+    "source": "88d9f003"
   },
   "admin.pendingError": {
     "text": "Không tải được các quyền đang chờ bắt đầu: {error}",
