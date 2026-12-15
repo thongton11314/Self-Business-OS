@@ -346,7 +346,7 @@ fn five_hundred_people_work_a_day() {
             (calls > c0).then(|| (m.clone(), calls - c0, errors - e0, total - t0, max))
         })
         .collect();
-    rows.sort_by(|a, b| b.3.cmp(&a.3));
+    rows.sort_by_key(|r| std::cmp::Reverse(r.3));
     let calls: u64 = rows.iter().map(|r| r.1).sum();
     let instructions: u64 = rows.iter().map(|r| r.3).sum();
 

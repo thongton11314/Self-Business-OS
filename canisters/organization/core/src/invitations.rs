@@ -184,13 +184,16 @@ thread_local! {
     /// are read only when needed, because icp-cli may set the frontend's id
     /// after install (#193). Reading them on every call cost ~0.15M (1%)
     /// of the average update call (load test, #446).
-    static APP_ORIGINS_SOURCE: std::cell::Cell<Option<fn() -> Vec<String>>> =
+    static APP_ORIGINS_SOURCE: std::cell::Cell<Option<OriginsSource>> =
         const { std::cell::Cell::new(None) };
 }
 
+/// Reads this install's app addresses (see [`set_app_origins_source`]).
+pub type OriginsSource = fn() -> Vec<String>;
+
 /// Sets where this install's app addresses come from (see [`set_app_origins`]).
 /// Read at the moment a link is checked, not on every call.
-pub fn set_app_origins_source(source: fn() -> Vec<String>) {
+pub fn set_app_origins_source(source: OriginsSource) {
     APP_ORIGINS_SOURCE.with(|s| s.set(Some(source)));
 }
 
