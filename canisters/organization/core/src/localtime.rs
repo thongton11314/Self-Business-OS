@@ -106,6 +106,19 @@ pub fn local_noon_ns(date: &str, tz: &str) -> Option<u64> {
     u64::try_from(utc).ok().map(|s| s * NS_PER_SEC as u64)
 }
 
+/// `minutes` after local midnight on `date` (YYYY-MM-DD) as a UTC instant in
+/// nanoseconds; `minutes` may run past one day. `None` for a bad date.
+pub fn local_ns(date: &str, minutes: u32, tz: &str) -> Option<u64> {
+    let days = day_number(date)?;
+    if format(days) != date {
+        return None;
+    }
+    let guess = days * SECS_PER_DAY + i64::from(minutes) * 60;
+    // The offset at the instant itself, so a shift across a clock change lands right.
+    let utc = guess - offset_secs(tz, guess - offset_secs(tz, guess));
+    u64::try_from(utc).ok().map(|s| s * NS_PER_SEC as u64)
+}
+
 /// The local date (YYYY-MM-DD) of a UTC instant in nanoseconds.
 pub fn local_date(utc_ns: u64, tz: &str) -> String {
     let secs = (utc_ns as i64).div_euclid(NS_PER_SEC);

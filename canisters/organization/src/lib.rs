@@ -51,6 +51,7 @@ pub mod report_versions_api;
 pub mod reviews_api;
 pub mod roles_api;
 pub mod scenarios_api;
+pub mod schedule_api;
 pub mod search_api;
 pub mod sensitive_api;
 pub mod shares_api;
@@ -89,6 +90,7 @@ use people_api::*;
 use report_versions_api::*;
 use reviews_api::*;
 use scenarios_api::*;
+use schedule_api::*;
 use search_api::*;
 use sensitive_api::*;
 use shares_api::*;
@@ -181,6 +183,7 @@ fn init() {
     home_api::arm();
     tasks_api::arm();
     digest_api::arm();
+    schedule_api::arm();
     bank_sync::arm();
     topup_api::arm();
     mailer::kick();
@@ -197,6 +200,7 @@ fn post_upgrade() {
     home_api::arm();
     tasks_api::arm();
     digest_api::arm();
+    schedule_api::arm();
     bank_sync::arm();
     topup_api::arm();
     mailer::kick();
@@ -917,6 +921,59 @@ fn request_time_fix(input: TimeFixInput) -> ApiResult<u64> {
     let core = input.to_core()?;
     guard::update("request_time_fix", None, |c, ctx| {
         bos_core::time_fix::request(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// A place's week of shifts, Monday first, for planning (#461).
+#[ic_cdk::query]
+fn schedule_week(place_id: u64, date: String) -> ApiResult<ScheduleWeekView> {
+    let place = id(place_id)?;
+    guard::query("schedule_week", |c, ctx| {
+        Ok(bos_core::schedule::week(c, ctx, place, &date)?.into())
+    })
+}
+
+/// Adds or changes a shift; it stays a draft until the week is published.
+#[ic_cdk::update]
+fn save_shift(input: ShiftInputView) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    guard::update("save_shift", None, |c, ctx| {
+        bos_core::schedule::save(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// Takes a shift off the schedule.
+#[ic_cdk::update]
+fn remove_shift(shift_id: u64) -> ApiResult<()> {
+    let shift = id(shift_id)?;
+    guard::update("remove_shift", None, |c, ctx| {
+        bos_core::schedule::remove(c, ctx, shift)
+    })
+}
+
+/// Copies last week's shifts into the week of `date` as drafts.
+#[ic_cdk::update]
+fn copy_last_week(place_id: u64, date: String) -> ApiResult<u32> {
+    let place = id(place_id)?;
+    guard::update("copy_last_week", None, |c, ctx| {
+        bos_core::schedule::copy_last_week(c, ctx, place, &date)
+    })
+}
+
+/// Publishes the week's drafts and tells each person.
+#[ic_cdk::update]
+fn publish_schedule(place_id: u64, date: String) -> ApiResult<u32> {
+    let place = id(place_id)?;
+    guard::update("publish_schedule", None, |c, ctx| {
+        bos_core::schedule::publish(c, ctx, place, &date)
+    })
+}
+
+/// The caller's published shifts ahead.
+#[ic_cdk::query]
+fn my_schedule() -> ApiResult<MyScheduleView> {
+    guard::query("my_schedule", |c, ctx| {
+        Ok(bos_core::schedule::mine(c, ctx)?.into())
     })
 }
 

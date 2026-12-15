@@ -615,6 +615,134 @@
     "text": "Sửa giờ tôi về",
     "source": "30feb9ec"
   },
+  "schedule.tab": {
+    "text": "Lịch làm",
+    "source": "a3f9baec"
+  },
+  "schedule.title": {
+    "text": "Lên lịch tuần",
+    "source": "38d1638f"
+  },
+  "schedule.help": {
+    "text": "Thêm ca rồi công bố để báo lịch tuần cho từng người. Lịch chỉ là kế hoạch: mọi người vẫn chấm công, và giờ làm tính theo chấm công. Ca đã công bố có nhắc nhở 10 phút trước khi bắt đầu và 5 phút sau khi kết thúc.",
+    "source": "38a379b3"
+  },
+  "schedule.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "schedule.prev": {
+    "text": "Tuần trước",
+    "source": "0b871beb"
+  },
+  "schedule.next": {
+    "text": "Tuần sau",
+    "source": "075f0f94"
+  },
+  "schedule.weekOf": {
+    "text": "Tuần từ {date}",
+    "source": "2a6da322"
+  },
+  "schedule.person": {
+    "text": "Người",
+    "source": "c36eeba0"
+  },
+  "schedule.day": {
+    "text": "Ngày",
+    "source": "4954229d"
+  },
+  "schedule.start": {
+    "text": "Bắt đầu",
+    "source": "37463de4"
+  },
+  "schedule.end": {
+    "text": "Kết thúc",
+    "source": "fe231bbb"
+  },
+  "schedule.add": {
+    "text": "Thêm ca",
+    "source": "9b4235e7"
+  },
+  "schedule.added": {
+    "text": "Đã thêm ca (bản nháp)",
+    "source": "f95635d3"
+  },
+  "schedule.badTime": {
+    "text": "Nhập giờ bắt đầu và kết thúc",
+    "source": "6573e96b"
+  },
+  "schedule.draft": {
+    "text": "(nháp, chưa công bố)",
+    "source": "5d5c474c"
+  },
+  "schedule.remove": {
+    "text": "Xóa ca của {name} ngày {day}",
+    "source": "6fef2201"
+  },
+  "schedule.removed": {
+    "text": "Đã xóa ca",
+    "source": "6a57fa5b"
+  },
+  "schedule.nobody": {
+    "text": "Chưa có ai làm ở địa điểm này.",
+    "source": "a944f7d4"
+  },
+  "schedule.copy": {
+    "text": "Chép tuần trước",
+    "source": "19cab9b8"
+  },
+  "schedule.copied": {
+    "text": "Đã chép {count} ca thành bản nháp",
+    "source": "14a54263"
+  },
+  "schedule.publish": {
+    "text": "Công bố cho nhóm ({count} mới)",
+    "source": "651cef47"
+  },
+  "schedule.published": {
+    "text": "Đã công bố {count} ca; đã báo cho từng người",
+    "source": "3fe40b90"
+  },
+  "schedule.mine": {
+    "text": "Ca của tôi",
+    "source": "247b12d0"
+  },
+  "schedule.now": {
+    "text": "Ca của bạn: {time} tại {place}",
+    "source": "2962c393"
+  },
+  "schedule.nextShift": {
+    "text": "Ca tới: {day}, {time} tại {place}",
+    "source": "cfd0ef1d"
+  },
+  "schedule.after": {
+    "text": "Sau đó: {day}, {time}",
+    "source": "392a753b"
+  },
+  "near.title": {
+    "text": "Nhắc tôi khi tôi đến chỗ làm",
+    "source": "fc224edf"
+  },
+  "near.help": {
+    "text": "Khi bạn mở Business OS gần chỗ làm và chưa chấm công vào, chúng tôi sẽ hỏi bạn có muốn chấm công không. Điện thoại tự kiểm tra khoảng cách; vị trí của bạn không bao giờ được gửi đi hay lưu lại. Chỉ hoạt động khi ứng dụng đang mở.",
+    "source": "fab6eae3"
+  },
+  "near.toggle": {
+    "text": "Hỏi tôi chấm công khi tôi ở chỗ làm",
+    "source": "47f83493"
+  },
+  "near.offer": {
+    "text": "Bạn đang ở {place}. Chấm công vào?",
+    "source": "d7eda5a2"
+  },
+  "near.below": {
+    "text": "Chấm công vào ở bên dưới.",
+    "source": "c7a2834d"
+  },
+  "near.notNow": {
+    "text": "Để sau",
+    "source": "2c3d6fce"
+  },
   "rules.title": {
     "text": "Quy tắc chấm công",
     "source": "1bc79f18"
