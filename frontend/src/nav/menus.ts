@@ -157,14 +157,17 @@ const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
   [RoleKey.Staff]: [{ today: [], time: [], expenses: [], ask: [], me: [] }],
 };
 
-/** The grouped desktop menu for these roles (empty when there are none). */
-export function menuGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE): MenuGroup[] {
+/** Technical settings an owner doesn't see while the organization has an Admin (0051). */
+export const SETTINGS_SUBS: SubId[] = ["integrations", "operations"];
+
+/** The grouped desktop menu for these roles (empty when there are none), less any `hide` items. */
+export function menuGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE, hide: readonly SubId[] = []): MenuGroup[] {
   const subs = new Map<GroupId, Set<SubId>>();
   for (const r of roles)
     for (const shape of GROUPS_BY_ROLE[r])
       for (const [g, list] of Object.entries(shape) as [GroupId, SubId[]][]) {
         const set = subs.get(g) ?? new Set<SubId>();
-        list.forEach((s) => set.add(s));
+        list.filter((s) => !hide.includes(s)).forEach((s) => set.add(s));
         subs.set(g, set);
       }
   // A manager who also clocks in finds Time under People, not twice.

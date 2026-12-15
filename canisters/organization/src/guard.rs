@@ -370,6 +370,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("owners_overview", Access::Guarded),
     ("start_owner_removal", Access::Guarded),
     ("cancel_owner_removal", Access::Guarded),
+    ("start_admin_removal", Access::Guarded),
     ("step_down_admin", Access::Guarded),
     ("my_email_status", Access::Guarded),
     ("send_email_confirmation", Access::Guarded),

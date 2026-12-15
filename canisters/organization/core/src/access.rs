@@ -482,13 +482,15 @@ impl Role {
         self.caps().iter().any(|x| x.key == c.key)
     }
 
-    /// Roles this role may hand out (with `access.grant`). Owner and Admin grants
-    /// are the owner's alone (design doc "Admin portal"); a location manager adds
+    /// Roles this role may hand out (with `access.grant`). Admins sit above
+    /// owners for access (decision 0051): they give Admin too, and an owner gives
+    /// Admin only while the organization has no Admin (`check_admin_rule`). Owner
+    /// comes only by the handover or a co-owner offer; a location manager adds
     /// staff at their own location.
     pub fn may_assign(self, other: Role) -> bool {
         match self {
             Role::Owner => true,
-            Role::Admin => !matches!(other, Role::Owner | Role::Admin),
+            Role::Admin => other != Role::Owner,
             Role::LocationManager => other == Role::Staff,
             _ => false,
         }
@@ -820,6 +822,28 @@ pub fn is_sensitive(
 /// and posting roles given by anyone but the owner. The owner is emailed about
 /// every grant someone else makes (0003 #9).
 pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64> {
+    check_admin_rule(conn, ctx, input.role)?;
+    grant_unchecked_admin(conn, ctx, input)
+}
+
+/// Admins add and remove Admins (decision 0051); an owner does only while the
+/// organization has no Admin, so a business is never stuck.
+pub fn check_admin_rule(conn: &Connection, ctx: &Ctx, role: Role) -> CoreResult<()> {
+    if role != Role::Admin || crate::owners::acts_as_admin(conn, &ctx.actor, ctx.now_ns)? {
+        return Ok(());
+    }
+    Err(CoreError::Denied(
+        "only an Admin adds or removes Admins".into(),
+    ))
+}
+
+/// `grant` without the Admin rule: moving a sign-in re-grants the person's own
+/// roles as the owner who started it (0043).
+pub(crate) fn grant_unchecked_admin(
+    conn: &Connection,
+    ctx: &Ctx,
+    input: &GrantInput,
+) -> CoreResult<i64> {
     authorize(conn, ctx, cap::ACCESS_GRANT, input.node_id)?;
     if input.principal == ctx.actor {
         return Err(CoreError::Denied(
@@ -1022,6 +1046,12 @@ pub fn change_role(conn: &Connection, ctx: &Ctx, change: &RoleChange) -> CoreRes
             "the owner role changes only by handing over ownership (Admin, Owner)".into(),
         ));
     }
+    // An Admin leaves Admin only by the 24-hour removal (decision 0051).
+    if old.role == Role::Admin && old.valid_from_ns <= ctx.now_ns {
+        return Err(CoreError::Invalid(
+            "remove an Admin in Admin, Owner; it waits 24 hours".into(),
+        ));
+    }
     check_delegation(conn, ctx, old.role, old.node_id)?;
     let node_id = change.node_id.unwrap_or(old.node_id);
     if change.role == old.role
@@ -1092,6 +1122,16 @@ pub fn change_role(conn: &Connection, ctx: &Ctx, change: &RoleChange) -> CoreRes
 /// Ends a grant now. The caller needs the same right as to give it. The last
 /// owner grant can never be revoked, so the organization always has an owner.
 pub fn revoke(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
+    revoke_with(conn, ctx, grant_id, false)
+}
+
+/// `revoke` for moving a sign-in (0043): the old sign-in's Admin grant ends at
+/// once because the same role was just given to the new one.
+pub(crate) fn revoke_moved(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
+    revoke_with(conn, ctx, grant_id, true)
+}
+
+fn revoke_with(conn: &Connection, ctx: &Ctx, grant_id: i64, moving: bool) -> CoreResult<()> {
     let g = conn
         .query_row(
             &format!("SELECT {GRANT_COLUMNS} WHERE id = ?1 AND revoked_at_ns IS NULL"),
@@ -1108,6 +1148,16 @@ pub fn revoke(conn: &Connection, ctx: &Ctx, grant_id: i64) -> CoreResult<()> {
         ));
     }
     check_delegation(conn, ctx, g.role, g.node_id)?;
+    if !moving {
+        check_admin_rule(conn, ctx, g.role)?;
+        // An Admin leaves only by the 24-hour removal (decision 0051); a
+        // waiting Admin grant can still be cancelled here.
+        if g.role == Role::Admin && g.valid_from_ns <= ctx.now_ns {
+            return Err(CoreError::Invalid(
+                "remove an Admin in Admin, Owner; it waits 24 hours".into(),
+            ));
+        }
+    }
     // An owner leaves only by the 24-hour removal on Admin, Owner, which any
     // other owner can cancel (decision 0050); never at once from here.
     if g.role == Role::Owner && g.valid_from_ns <= ctx.now_ns && g.valid_to_ns.is_none() {
@@ -1441,14 +1491,17 @@ mod tests {
     #[test]
     fn delegation_rules() {
         let s = sample();
-        // Only the owner hands out Owner and Admin.
-        assert!(denied(try_give(
-            &s,
-            ADMIN,
-            Role::Admin,
-            s.root,
-            Mode::Operate
+        // Admins hand out Admin (0051); while an Admin exists the owner can't.
+        assert!(try_give(&s, ADMIN, Role::Admin, s.root, Mode::Operate).is_ok());
+        assert!(denied(grant(
+            &s.conn,
+            &ctx(OWNER),
+            &GrantInput {
+                principal: "admin-two".into(),
+                ..grant_input(Role::Admin, s.root, None, None)
+            },
         )));
+        // Nobody is given Owner on the Access screen.
         assert!(denied(try_give(
             &s,
             ADMIN,
@@ -1605,12 +1658,12 @@ mod tests {
     }
 
     #[test]
-    fn an_admin_grant_waits_24_hours_and_the_owner_can_cancel_it() {
+    fn an_admin_grant_waits_24_hours_and_an_admin_can_cancel_it() {
         let s = sample();
         let before = crate::audit::count(&s.conn).unwrap();
         let id = grant(
             &s.conn,
-            &ctx(OWNER),
+            &ctx(ADMIN),
             &grant_input(Role::Admin, s.root, None, None),
         )
         .unwrap();
@@ -1629,9 +1682,9 @@ mod tests {
             .unwrap()
             .iter()
             .all(|g| g.id != id));
-        // An admin can't cancel it; the owner can.
-        assert!(denied(revoke(&s.conn, &ctx(ADMIN), id)));
-        revoke(&s.conn, &ctx(OWNER), id).unwrap();
+        // While an Admin exists the owner can't cancel it; an Admin can (0051).
+        assert!(denied(revoke(&s.conn, &ctx(OWNER), id)));
+        revoke(&s.conn, &ctx(ADMIN), id).unwrap();
         assert!(list_pending_grants(&s.conn, &ctx(OWNER), s.root)
             .unwrap()
             .is_empty());
@@ -1655,7 +1708,7 @@ mod tests {
         assert_eq!(crate::email::counts(&s.conn).unwrap(), (0, 0));
         grant(
             &s.conn,
-            &ctx(OWNER),
+            &ctx(ADMIN),
             &grant_input(Role::Admin, s.root, None, None),
         )
         .unwrap();
@@ -1709,7 +1762,7 @@ mod tests {
         // Asking for an earlier start is moved to the end of the wait.
         grant(
             &s.conn,
-            &ctx(OWNER),
+            &ctx(ADMIN),
             &grant_input(Role::Admin, s.root, Some(NOW), None),
         )
         .unwrap();
@@ -1897,7 +1950,7 @@ mod tests {
     fn a_change_to_admin_waits_and_can_be_cancelled() {
         let s = sample();
         let old = staff_grant(&s);
-        let new_id = change(&s, OWNER, Role::Admin, Some(s.root), NOW + 1).unwrap();
+        let new_id = change(&s, ADMIN, Role::Admin, Some(s.root), NOW + 1).unwrap();
         let roles = |t| {
             active_grants(&s.conn, STAFF, t)
                 .unwrap()
@@ -1910,7 +1963,7 @@ mod tests {
         revoke(
             &s.conn,
             &Ctx {
-                actor: OWNER.into(),
+                actor: ADMIN.into(),
                 now_ns: NOW + 3,
             },
             new_id,

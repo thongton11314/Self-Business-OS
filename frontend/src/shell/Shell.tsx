@@ -6,18 +6,18 @@ import { PinButton, usePins } from "../nav/Pinned";
 import { addressOf, recordVisit, titleOf } from "../nav/pins";
 import { Suspense, createContext, useContext, useEffect, useMemo, useState } from "react";
 import { AskPanel, OnboardingGate } from "../pages/lazy";
-import type { RoleKey } from "../bindings/organization/organization";
 import { useAuth } from "../auth/auth";
 import { DEFAULT_HOURS, PRIVILEGED_HOURS, readSession, sessionEndsAt, sessionHours, writeSession } from "../auth/session";
 import { rolesAt, scopeOptions } from "../nav/scope";
 import { NoAccessPage } from "../pages/NoAccessPage";
 import { Centered } from "../pages/SignInPage";
-import { useMe, useNodes } from "./data";
+import { settingsHiddenFor, useMe, useNodes, useOwners } from "./data";
+import { SETTINGS_SUBS } from "../nav/menus";
 import { ShellView } from "./ShellView";
 import { CodePrompt } from "../security/CodePrompt";
 import { useQuery } from "@tanstack/react-query";
 import { ok } from "../api/organization";
-import { LanguageKey } from "../bindings/organization/enums";
+import { LanguageKey, RoleKey } from "../bindings/organization/enums";
 import { setLanguage, getLang, useT } from "../i18n";
 
 const RolesContext = createContext<readonly RoleKey[]>([]);
@@ -65,6 +65,10 @@ export function Shell() {
     const timer = setTimeout(end, Math.min(wait, 2 ** 31 - 1));
     return () => clearTimeout(timer);
   }, [allRoles, allowed, signOut, principal, t]);
+
+  // An owner doesn't see technical settings while there is an Admin (0051).
+  const ownersView = useOwners(allRoles.some((r) => r === RoleKey.Owner || r === RoleKey.Admin));
+  const hide = settingsHiddenFor(allRoles, ownersView.data?.admins.length) ? SETTINGS_SUBS : [];
 
   // The person's saved language wins once signed in (#270).
   const profile = useQuery({ queryKey: ["my_profile", principal], enabled: !!api, queryFn: async () => ok(await api!.my_profile()) });
@@ -118,6 +122,7 @@ export function Shell() {
       <ScopeProvider value={current}>
         <ShellView
           roles={roles}
+          hide={hide}
           scopes={options}
           scope={current}
           onScope={(id) => {

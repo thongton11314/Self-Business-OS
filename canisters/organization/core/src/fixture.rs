@@ -61,13 +61,14 @@ fn unit(entity: i64, kind: NodeKind, name: &str) -> UnitInput {
 
 pub fn give(conn: &Connection, by: &str, who: &str, role: Role, node: i64, mode: Mode) -> i64 {
     // Owners come in only by handover or the first-owner invite (decision 0042),
-    // so a test owner is written directly, as the handover does.
-    if role == Role::Owner {
+    // and Admins are added by Admins (0051), so test owners and admins are
+    // written directly, as the handover does.
+    if matches!(role, Role::Owner | Role::Admin) {
         conn.execute(
             "INSERT INTO access_grant
                  (principal, role, node_id, mode, valid_from_ns, valid_to_ns, created_by, created_at_ns)
-             VALUES (?1, 'owner', ?2, ?3, ?4, NULL, ?5, ?4)",
-            (who, node, mode.key(), NOW as i64, by),
+             VALUES (?1, ?6, ?2, ?3, ?4, NULL, ?5, ?4)",
+            (who, node, mode.key(), NOW as i64, by, role.key()),
         )
         .unwrap();
         return conn.last_insert_rowid();

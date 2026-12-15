@@ -1,5 +1,5 @@
 import { RoleKey } from "../bindings/organization/organization";
-import { desktopMenu, homePath, isStaffOnly, menuGroups, moreGroups, moreMenu, phoneBar } from "./menus";
+import { SETTINGS_SUBS, desktopMenu, homePath, isStaffOnly, menuGroups, moreGroups, moreMenu, phoneBar } from "./menus";
 
 const labels = (items: { label: string }[]) => items.map((i) => i.label);
 
@@ -131,4 +131,9 @@ describe("grouped menus (#386, decision 0044, board 43)", () => {
   test("More on a phone lists the groups that aren't on the bar", () => {
     expect(moreGroups([RoleKey.Owner]).map((g) => g.id)).toEqual(["insights", "plans", "sales", "people", "money", "admin"]);
   });
+});
+
+test("an owner's menu leaves out technical settings while there is an Admin (0051)", () => {
+  const admin = menuGroups([RoleKey.Owner], undefined, SETTINGS_SUBS).find((g) => g.id === "admin");
+  expect(admin?.children.map((c) => c.id)).toEqual(["setup", "audit"]);
 });
