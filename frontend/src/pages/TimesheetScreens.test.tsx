@@ -32,6 +32,7 @@ const entry = {
   check: "NotAsked" as never,
   check_new_device: false,
   has_photo: false,
+  auto_closed: false,
 };
 
 test("weeks start on Monday", () => {

@@ -68,7 +68,8 @@ export function flags(b: TimelineBarView): { tone: "open" | "missed" | "edited" 
   else if (b.ended_at_ns === undefined) notes.push("open");
   if (b.edited_by) notes.push("edited");
   if (b.offline) notes.push("offline");
-  const tone = b.forgotten ? "missed" : b.edited_by ? "edited" : b.ended_at_ns === undefined ? "open" : "plain";
+  if (b.auto_closed) notes.push("auto");
+  const tone = b.forgotten || b.auto_closed ? "missed" : b.edited_by ? "edited" : b.ended_at_ns === undefined ? "open" : "plain";
   return { tone, notes };
 }
 
@@ -88,7 +89,7 @@ export function TimelineScreen({ data, mode, fromMs, nowMs, nodes }: { data: Tim
   const barText = (b: TimelineBarView) => {
     const f = flags(b);
     const end = b.ended_at_ns === undefined ? t(b.forgotten ? "timeline.missed" : "timeline.stillIn") : clock(b.ended_at_ns);
-    const extra = [b.edited_by ? t("timeline.editedBy", { name: b.edited_by }) : "", b.offline ? t("timeline.offline") : ""].filter(Boolean);
+    const extra = [b.edited_by ? t("timeline.editedBy", { name: b.edited_by }) : "", b.offline ? t("timeline.offline") : "", b.auto_closed ? t("auto.badge") : ""].filter(Boolean);
     return { f, text: `${place(b.place_id)} ${clock(b.started_at_ns)} – ${end}${extra.length ? ` · ${extra.join(" · ")}` : ""}` };
   };
   const uncheckedNote = unchecked > 0 && (

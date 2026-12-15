@@ -104,6 +104,7 @@ test("a busy day shows on the Timeline", () => {
     check: ClockCheckKind.NotAsked,
     check_new_device: false,
     has_photo: false,
+    auto_closed: false,
   };
   render(
     <TimelineScreen

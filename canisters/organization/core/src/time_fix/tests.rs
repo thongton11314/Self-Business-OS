@@ -333,3 +333,93 @@ fn a_busy_day_is_flagged_once_and_never_blocked() {
     assert_eq!(tl.rows[0].busy_days.len(), 1);
     assert_eq!(tl.rows[0].busy_days[0].1, 8);
 }
+
+#[test]
+fn a_shift_left_open_is_nudged_then_clocked_out_at_the_limit() {
+    let (s, _) = setup();
+    let id = clock_in(&s, NOW);
+    assert_eq!(
+        auto_close(&s.conn, NOW + 9 * HOUR).unwrap(),
+        AutoOut::default()
+    );
+    let nudge = auto_close(&s.conn, NOW + 10 * HOUR).unwrap();
+    assert_eq!(
+        nudge,
+        AutoOut {
+            nudged: 1,
+            closed: 0
+        }
+    );
+    assert!(titles(&s, ANN, NOW + 10 * HOUR)
+        .iter()
+        .any(|t| t.starts_with("Still working?")));
+    // Asked once, not every hour.
+    assert_eq!(
+        auto_close(&s.conn, NOW + 11 * HOUR).unwrap(),
+        AutoOut::default()
+    );
+    let later = NOW + 12 * HOUR + 20 * MIN;
+    assert_eq!(
+        auto_close(&s.conn, later).unwrap(),
+        AutoOut {
+            nudged: 0,
+            closed: 1
+        }
+    );
+    let e = time::entry(&s.conn, id, later).unwrap();
+    assert_eq!(e.ended_at_ns, Some(NOW + 12 * HOUR));
+    assert!(e.auto_closed);
+    let ann = titles(&s, ANN, later);
+    assert!(!ann.iter().any(|t| t.starts_with("Still working?")));
+    assert!(ann.iter().any(|t| t.contains("clocked out after 12 hours")));
+    assert!(titles(&s, MANAGER, later)
+        .iter()
+        .any(|t| t.contains("Ann was clocked out after 12 hours")));
+    // Closed shifts aren't touched again; a manager's fix clears the flag.
+    assert_eq!(
+        auto_close(&s.conn, later + HOUR).unwrap(),
+        AutoOut::default()
+    );
+    time::fix_entry(
+        &s.conn,
+        &at(MANAGER, later + HOUR),
+        id,
+        NOW,
+        Some(NOW + 8 * HOUR),
+        "left at 5",
+    )
+    .unwrap();
+    assert!(!time::entry(&s.conn, id, later + HOUR).unwrap().auto_closed);
+}
+
+#[test]
+fn the_limit_follows_the_place_and_a_clock_out_in_time_is_left_alone() {
+    let (s, _) = setup();
+    let four = RuleSetting {
+        auto_out_hours: Some(4),
+        ..RuleSetting::default()
+    };
+    set_rules(&s.conn, &at(OWNER, NOW - HOUR), s.root, &four).unwrap();
+    let id = clock_in(&s, NOW);
+    clock_out(&s, NOW + 3 * HOUR);
+    assert_eq!(
+        auto_close(&s.conn, NOW + 5 * HOUR).unwrap(),
+        AutoOut::default()
+    );
+    assert!(
+        !time::entry(&s.conn, id, NOW + 5 * HOUR)
+            .unwrap()
+            .auto_closed
+    );
+    let next = clock_in(&s, NOW + 6 * HOUR);
+    assert_eq!(
+        auto_close(&s.conn, NOW + 10 * HOUR).unwrap(),
+        AutoOut {
+            nudged: 0,
+            closed: 1
+        }
+    );
+    let e = time::entry(&s.conn, next, NOW + 10 * HOUR).unwrap();
+    assert_eq!(e.ended_at_ns, Some(NOW + 10 * HOUR));
+    assert!(e.auto_closed);
+}

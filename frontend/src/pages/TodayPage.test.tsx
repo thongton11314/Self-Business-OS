@@ -195,3 +195,10 @@ test("For you shows the first three tasks, each linking to where it is done", ()
   expect(screen.getByText("Late")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "See all tasks" })).toHaveAttribute("href", "/tasks");
 });
+
+test("a shift clocked out automatically asks the person to fix the time they left", () => {
+  const auto = entry("2026-12-07T08:00", "2026-12-07T20:00", { auto_closed: true });
+  render(<ClockCard my={my({ recent: [auto] })} nodes={nodes} actions={actions()} nowMs={at("2026-12-08T09:00")} />);
+  expect(screen.getByRole("status")).toHaveTextContent(/clocked out automatically after 12 hours/);
+  expect(screen.getByRole("link", { name: "Fix the time I left" })).toHaveAttribute("href", "/time");
+});

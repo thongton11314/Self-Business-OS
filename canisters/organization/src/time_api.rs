@@ -35,6 +35,8 @@ pub struct TimeEntryView {
     pub check_reason: Option<String>,
     /// A clock-in photo is kept (30 days).
     pub has_photo: bool,
+    /// Clocked out automatically at the place's limit, not fixed yet (#460).
+    pub auto_closed: bool,
 }
 
 use bos_core::clock_check as cc;
@@ -177,6 +179,7 @@ impl From<t::Entry> for TimeEntryView {
             check_new_device: e.check_new_device,
             check_reason: e.check_reason,
             has_photo: e.has_photo,
+            auto_closed: e.auto_closed,
         }
     }
 }
@@ -516,6 +519,8 @@ pub struct TimelineBarView {
     pub check_new_device: bool,
     pub check_reason: Option<String>,
     pub has_photo: bool,
+    /// Clocked out automatically at the place's limit, not fixed yet (#460).
+    pub auto_closed: bool,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -578,6 +583,7 @@ impl From<bos_core::timeline::Timeline> for TimelineView {
                             check_new_device: b.check_new_device,
                             check_reason: b.check_reason,
                             has_photo: b.has_photo,
+                            auto_closed: b.auto_closed,
                         })
                         .collect(),
                 })

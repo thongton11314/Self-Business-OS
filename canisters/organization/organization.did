@@ -3656,6 +3656,8 @@ type TimeEntryView = record {
   check_reason : opt text;
   job_id : nat64;
   person_id : nat64;
+  // Clocked out automatically at the place's limit, not fixed yet (#460).
+  auto_closed : bool;
   place_id : nat64;
   // Still clocked in 16 hours later.
   forgotten : bool;
@@ -3748,6 +3750,8 @@ type TimelineBarView = record {
   // Who changed the times, when it wasn't the person.
   edited_by : opt text;
   check_reason : opt text;
+  // Clocked out automatically at the place's limit, not fixed yet (#460).
+  auto_closed : bool;
   place_id : nat64;
   forgotten : bool;
   entry_id : nat64;
