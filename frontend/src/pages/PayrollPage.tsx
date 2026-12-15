@@ -415,9 +415,9 @@ function ScheduleForm({ current, onSave }: { current?: PaySchedule; onSave: (s: 
         save.mutate();
       }}
     >
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex max-w-full min-w-0 flex-col gap-1 text-sm">
         {t("pay.schedule.how")}
-        <select className={input} value={kind} onChange={(e) => setKind(e.target.value as PayScheduleKind)}>
+        <select className={`${input} max-w-full`} value={kind} onChange={(e) => setKind(e.target.value as PayScheduleKind)}>
           {Object.values(PayScheduleKind).map((k) => (
             <option key={k} value={k}>
               {t(KIND_TEXT[k])}
