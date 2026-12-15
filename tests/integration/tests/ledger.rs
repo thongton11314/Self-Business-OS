@@ -429,7 +429,7 @@ fn a_retry_with_the_same_request_key_saves_once() {
         "create_journal",
         (b.journal(4_200), key.clone()),
     );
-    assert!(by_owner.map_or(true, |id| id != first));
+    assert!(!matches!(by_owner, Ok(id) if id == first));
     // A malformed key is refused.
     let bad = call_update::<ApiResult<u64>>(
         &b.pic,
