@@ -41,9 +41,13 @@ function store(): Storage | undefined {
 // JSON with bigint, byte arrays and sign-in IDs, which the canister's answers use.
 // A Principal saves itself as {"__principal__": "<text>"} through its own toJSON;
 // it must come back as a Principal, or `.toText()` on restored data fails (#382).
+// A Map or Set (people's names by sign-in ID, for one) would otherwise save as
+// `{}` and come back without `.get`, which crashed Admin after a reload (#479).
 function encode(_: string, v: unknown): unknown {
   if (typeof v === "bigint") return { $big: v.toString() };
   if (v instanceof Uint8Array) return { $bytes: Array.from(v) };
+  if (v instanceof Map) return { $map: Array.from(v.entries()) };
+  if (v instanceof Set) return { $set: Array.from(v) };
   return v;
 }
 function decode(_: string, v: unknown): unknown {
@@ -52,6 +56,8 @@ function decode(_: string, v: unknown): unknown {
     if (typeof o.$big === "string" && Object.keys(o).length === 1) return BigInt(o.$big);
     if (Array.isArray(o.$bytes) && Object.keys(o).length === 1) return Uint8Array.from(o.$bytes as number[]);
     if (typeof o.__principal__ === "string" && Object.keys(o).length === 1) return Principal.fromText(o.__principal__);
+    if (Array.isArray(o.$map) && Object.keys(o).length === 1) return new Map(o.$map as [unknown, unknown][]);
+    if (Array.isArray(o.$set) && Object.keys(o).length === 1) return new Set(o.$set as unknown[]);
   }
   return v;
 }
