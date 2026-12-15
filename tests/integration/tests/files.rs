@@ -72,6 +72,7 @@ fn setup() -> Org {
             encode_args(()).unwrap(),
             Some(controller),
         );
+        integration_tests::relax_call_limits(&pic, controller, id);
     }
     let owner = user("owner");
     update::<ApiResult<u64>>(
