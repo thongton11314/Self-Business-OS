@@ -971,6 +971,7 @@
   "audit.none": "No events match.",
   "audit.col.when": "When",
   "audit.col.who": "Who",
+  "audit.filesService": "Files",
   "audit.col.action": "Action",
   "audit.col.place": "Place",
   "audit.refused": "refused",

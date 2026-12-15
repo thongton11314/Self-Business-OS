@@ -230,16 +230,18 @@ fn issue(
             expires as i64
         ],
     )?;
-    audit::record(
-        conn,
-        ctx,
-        &audit::Event::ok(match purpose {
-            Purpose::Upload => "file.upload_ticket",
-            Purpose::Download => "file.download_ticket",
-        })
-        .node(file.node_id)
-        .record(&format!("file:{}", file.id)),
-    )?;
+    if !(purpose == Purpose::Download && is_picture(conn, file.id)?) {
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok(match purpose {
+                Purpose::Upload => "file.upload_ticket",
+                Purpose::Download => "file.download_ticket",
+            })
+            .node(file.node_id)
+            .record(&format!("file:{}", file.id)),
+        )?;
+    }
     Ok(Ticket {
         file_id: file.id,
         ticket: random.to_vec(),
@@ -349,6 +351,16 @@ pub fn may_read(conn: &Connection, ctx: &Ctx, f: &FileRecord) -> CoreResult<bool
     crate::claims::may_read_receipt(conn, ctx, f.id)
 }
 
+/// Is this file someone's profile picture? Showing a face isn't opening a
+/// document: the app downloads it on every page load, so its downloads aren't
+/// audited (two rows per load filled the trail, #482). Setting or changing a
+/// picture, and every other file's downloads, still are.
+fn is_picture(conn: &Connection, file_id: i64) -> CoreResult<bool> {
+    Ok(conn
+        .prepare_cached("SELECT 1 FROM person WHERE picture_file_id = ?1 LIMIT 1")?
+        .exists([file_id])?)
+}
+
 /// Asks to download a stored file.
 pub fn request_download(
     conn: &Connection,
@@ -406,17 +418,19 @@ pub fn redeem(
     if purpose == Purpose::Upload && f.stored {
         return Err(CoreError::Invalid("that file is already stored".into()));
     }
-    audit::record(
-        conn,
-        ctx,
-        &audit::Event::ok(match purpose {
-            Purpose::Upload => "file.upload_start",
-            Purpose::Download => "file.download",
-        })
-        .node(f.node_id)
-        .record(&format!("file:{}", f.id))
-        .after(user.as_bytes()),
-    )?;
+    if !(purpose == Purpose::Download && is_picture(conn, f.id)?) {
+        audit::record(
+            conn,
+            ctx,
+            &audit::Event::ok(match purpose {
+                Purpose::Upload => "file.upload_start",
+                Purpose::Download => "file.download",
+            })
+            .node(f.node_id)
+            .record(&format!("file:{}", f.id))
+            .after(user.as_bytes()),
+        )?;
+    }
     Ok(Redeemed {
         file_id: f.id,
         owner: f.owner,

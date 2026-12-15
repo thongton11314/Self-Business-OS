@@ -1823,6 +1823,25 @@ mod tests {
         assert!(may(STAFF) && may(MANAGER) && may(ADMIN));
         assert!(!may(ACCOUNTANT) && !may(STRANGER));
 
+        // Showing a face on every page load isn't audited (#482); other files still are.
+        let fetch = |who: &str, id: i64, seed: u8| {
+            let t = crate::files::request_download(&s.conn, &ctx(who), id, [seed; 32]).unwrap();
+            crate::files::redeem(
+                &s.conn,
+                &ctx("files-canister"),
+                &t.ticket,
+                who,
+                crate::files::Purpose::Download,
+            )
+            .unwrap();
+        };
+        let events = audit::count(&s.conn).unwrap();
+        fetch(MANAGER, pic, 21);
+        fetch(STAFF, pic, 22);
+        assert_eq!(audit::count(&s.conn).unwrap(), events);
+        fetch(MANAGER, others, 23);
+        assert_eq!(audit::count(&s.conn).unwrap(), events + 2);
+
         // Removing it goes back to initials.
         set_my_picture(&s.conn, &ctx(STAFF), None).unwrap();
         assert_eq!(
