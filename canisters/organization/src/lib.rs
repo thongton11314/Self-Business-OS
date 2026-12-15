@@ -47,6 +47,7 @@ pub mod people_api;
 pub mod petty_cash_api;
 pub mod plaid_sync;
 pub mod pos_sync;
+pub mod push_api;
 pub mod report_versions_api;
 pub mod reviews_api;
 pub mod roles_api;
@@ -187,6 +188,7 @@ fn init() {
     bank_sync::arm();
     topup_api::arm();
     mailer::kick();
+    push_api::kick();
 }
 
 #[ic_cdk::post_upgrade]
@@ -204,6 +206,7 @@ fn post_upgrade() {
     bank_sync::arm();
     topup_api::arm();
     mailer::kick();
+    push_api::kick();
 }
 
 /// Liveness check used by the deploy pipeline's smoke test.
@@ -975,6 +978,74 @@ fn my_schedule() -> ApiResult<MyScheduleView> {
     guard::query("my_schedule", |c, ctx| {
         Ok(bos_core::schedule::mine(c, ctx)?.into())
     })
+}
+
+/// The app's key for phone notifications (#487), made on first use. The browser
+/// needs it to turn notifications on; the private half never leaves the canister.
+#[ic_cdk::update]
+async fn push_key() -> ApiResult<String> {
+    if let Some(k) = guard::update("push_key", None, bos_core::push::public_key)? {
+        return Ok(k);
+    }
+    let seed = random_code("push_key").await?;
+    guard::update("push_key", None, |c, ctx| {
+        bos_core::push::ensure_key(c, ctx, &seed)
+    })
+}
+
+/// Turns phone notifications on for the caller's phone (or refreshes it).
+#[ic_cdk::update]
+fn push_subscribe(sub: push_api::PushSubscribeInput) -> ApiResult<u64> {
+    if sub.endpoint.len() > 1_000
+        || sub.p256dh.len() > 200
+        || sub.auth.len() > 100
+        || sub.label.len() > 400
+    {
+        return Err(ApiError::Invalid("too long".into()));
+    }
+    let sub = sub.into();
+    guard::update("push_subscribe", None, |c, ctx| {
+        bos_core::push::subscribe(c, ctx, &sub).map(|id| id as u64)
+    })
+}
+
+/// Turns phone notifications off for the caller's phone with this address.
+#[ic_cdk::update]
+fn push_unsubscribe(endpoint: String) -> ApiResult<bool> {
+    if endpoint.len() > 1_000 {
+        return Err(ApiError::Invalid("too long".into()));
+    }
+    guard::update("push_unsubscribe", None, |c, ctx| {
+        bos_core::push::unsubscribe(c, ctx, &endpoint)
+    })
+}
+
+/// Removes one of the caller's phones from notifications.
+#[ic_cdk::update]
+fn remove_push_device(device_id: u64) -> ApiResult<bool> {
+    let device = id(device_id)?;
+    guard::update("remove_push_device", None, |c, ctx| {
+        bos_core::push::remove_device(c, ctx, device)
+    })
+}
+
+/// The caller's phones with notifications on.
+#[ic_cdk::query]
+fn my_push_devices() -> ApiResult<Vec<push_api::PushDeviceView>> {
+    guard::query("my_push_devices", |c, ctx| {
+        Ok(bos_core::push::devices(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Sends a test notification to the caller's phones, so they can see it works.
+#[ic_cdk::update]
+fn test_push() -> ApiResult<u32> {
+    let n = guard::update("test_push", None, bos_core::push::test)?;
+    push_api::kick();
+    Ok(n)
 }
 
 /// The caller's own time fixes from the last 30 days.
@@ -1876,6 +1947,7 @@ fn set_freeze(on: bool, reason: Option<String>) -> ApiResult<FreezeView> {
     if matches!(r, Ok(FreezeView { frozen: false, .. })) {
         mailer::kick();
         pos_sync::kick();
+        push_api::kick();
     }
     r
 }
@@ -1922,6 +1994,7 @@ fn freeze_by_controller(on: bool, reason: Option<String>) -> ApiResult<FreezeVie
     if matches!(r, Ok(FreezeView { frozen: false, .. })) {
         mailer::kick();
         pos_sync::kick();
+        push_api::kick();
     }
     r
 }

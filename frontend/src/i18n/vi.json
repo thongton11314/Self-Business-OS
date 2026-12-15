@@ -731,6 +731,58 @@
     "text": "Hỏi tôi chấm công khi tôi ở chỗ làm",
     "source": "47f83493"
   },
+  "push.title": {
+    "text": "Thông báo trên điện thoại",
+    "source": "cef6ce47"
+  },
+  "push.help": {
+    "text": "Nhận nhắc ca làm và \"Bạn còn làm không?\" trên điện thoại này, kể cả khi Business OS đang đóng. Bạn vẫn nhận chúng dưới dạng việc cần làm (và email, nếu có email công việc).",
+    "source": "cd9eb207"
+  },
+  "push.homeScreen": {
+    "text": "Trên iPhone, hãy thêm Business OS vào Màn hình chính trước: chạm Chia sẻ, rồi Thêm vào Màn hình chính. Mở từ đó và bật thông báo.",
+    "source": "ec361c1d"
+  },
+  "push.unsupported": {
+    "text": "Trình duyệt này không hiển thị được thông báo. Hãy thử Chrome, Edge, Firefox hoặc Safari.",
+    "source": "4d812897"
+  },
+  "push.blocked": {
+    "text": "Thông báo cho Business OS đang bị chặn trong trình duyệt này. Hãy cho phép trong cài đặt trang của trình duyệt rồi thử lại.",
+    "source": "af48fe26"
+  },
+  "push.turnOn": {
+    "text": "Bật thông báo trên điện thoại này",
+    "source": "201d5880"
+  },
+  "push.turnOff": {
+    "text": "Tắt trên điện thoại này",
+    "source": "8b4285ec"
+  },
+  "push.onHere": {
+    "text": "Đã bật cho điện thoại này",
+    "source": "bdca7d79"
+  },
+  "push.test": {
+    "text": "Gửi thử",
+    "source": "e12da618"
+  },
+  "push.testSent": {
+    "text": "Đã gửi thử. Thông báo sẽ đến sau vài giây.",
+    "source": "be11ec57"
+  },
+  "push.devices": {
+    "text": "Điện thoại đã bật thông báo",
+    "source": "a90819f9"
+  },
+  "push.remove": {
+    "text": "Gỡ",
+    "source": "21a5901d"
+  },
+  "push.removeNamed": {
+    "text": "Gỡ {name}",
+    "source": "feab7316"
+  },
   "near.offer": {
     "text": "Bạn đang ở {place}. Chấm công vào?",
     "source": "d7eda5a2"

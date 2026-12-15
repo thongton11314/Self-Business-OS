@@ -41,6 +41,7 @@ pub fn arm() {
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::time_fix::auto_close(tx, crate::now_ns()))
         });
+        crate::push_api::kick();
         // Deposit bags not in the bank 2 days after close (#92).
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::cash::remind_bags(tx, crate::now_ns()))

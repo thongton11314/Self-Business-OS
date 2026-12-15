@@ -336,3 +336,91 @@ fn staff_submit_a_week_and_the_manager_approves_it() {
     .unwrap();
     assert_eq!(all.len(), 1);
 }
+
+/// Phone notifications (#487): the app key is made once, each person manages
+/// only their own phones, and addresses outside the push services are refused.
+#[test]
+fn people_turn_phone_notifications_on_and_off_for_their_own_phones() {
+    use organization::push_api::*;
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let key = update::<ApiResult<String>>(&pic, id, owner, "push_key", ()).unwrap();
+    assert_eq!(key.len(), 87, "65 bytes in base64url");
+    assert_eq!(
+        update::<ApiResult<String>>(&pic, id, owner, "push_key", ()).unwrap(),
+        key
+    );
+    // Strangers are turned away before the canister runs anything.
+    assert!(pic
+        .update_call(
+            id,
+            user("stranger"),
+            "push_key",
+            candid::encode_args(()).unwrap()
+        )
+        .is_err());
+
+    let phone = |endpoint: &str| {
+        PushSubscribeInput {
+        endpoint: endpoint.into(),
+        p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4".into(),
+        auth: "BTBZMqHH6r4Tts7J_aSIgg".into(),
+        label: "iPhone".into(),
+    }
+    };
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "push_subscribe",
+        (phone("https://web.push.apple.com/owner"),),
+    )
+    .unwrap();
+    assert!(update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "push_subscribe",
+        (phone("https://attacker.example/collect"),),
+    )
+    .is_err());
+    let mine =
+        query::<ApiResult<Vec<PushDeviceView>>>(&pic, id, owner, "my_push_devices", ()).unwrap();
+    assert_eq!(mine.len(), 1);
+    assert_eq!(mine[0].service, "web.push.apple.com");
+    assert!(pic
+        .update_call(
+            id,
+            user("stranger"),
+            "push_unsubscribe",
+            candid::encode_one("https://web.push.apple.com/owner".to_string()).unwrap(),
+        )
+        .is_err());
+    assert!(update::<ApiResult<bool>>(
+        &pic,
+        id,
+        owner,
+        "push_unsubscribe",
+        ("https://web.push.apple.com/owner".to_string(),),
+    )
+    .unwrap());
+    assert!(
+        query::<ApiResult<Vec<PushDeviceView>>>(&pic, id, owner, "my_push_devices", ())
+            .unwrap()
+            .is_empty()
+    );
+}

@@ -194,3 +194,29 @@ fn reminders_come_once_before_the_start_and_after_the_end() {
         .iter()
         .all(|t| !t.contains("starts at")));
 }
+
+#[test]
+fn reminders_reach_phones_that_turned_notifications_on() {
+    let (s, ann) = setup();
+    let m = at(MANAGER, now());
+    save(&s.conn, &m, &shift(&s, ann, "2026-12-21", 9, 17)).unwrap();
+    publish(&s.conn, &m, s.location_1, "2026-12-21").unwrap();
+    push::subscribe(
+        &s.conn,
+        &at(ANN, now()),
+        &push::Subscribe {
+            endpoint: "https://web.push.apple.com/ann".into(),
+            p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4".into(),
+            auth: "BTBZMqHH6r4Tts7J_aSIgg".into(),
+            label: "iPhone".into(),
+        },
+    )
+    .unwrap();
+    let start = localtime::local_ns("2026-12-21", 9 * 60, TZ).unwrap();
+    remind(&s.conn, start - 8 * MIN).unwrap();
+    let waiting = push::due(&s.conn, start - 8 * MIN, 10).unwrap();
+    assert_eq!(waiting.len(), 1);
+    let v: serde_json::Value = serde_json::from_str(&waiting[0].payload).unwrap();
+    assert!(v["title"].as_str().unwrap().contains("starts at 9:00 AM"));
+    assert_eq!(v["url"], "/today");
+}

@@ -67,6 +67,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0061](0061-hybrid-icp-and-cloud-later.md) | ICP plus a cloud service as a future direction: trusted records on ICP, volume and AI on a cloud read copy; not built now | 2026-12-15 | Accepted (direction) |
 | [0062](0062-staging-scenario-keys-from-the-deploy-key.md) | The staging scenario's people sign with keys derived from the staging deploy key; app sign-ins only, the runner is Admin only by the owner's grant (#431) | 2026-12-15 | Accepted |
 | [0063](0063-owner-direct-grants-start-at-once.md) | The owner's direct access grants start at once, Global Admin included; others' Admin, HR and posting grants, invites and sign-in moves still wait 24 hours; the owner is still emailed (#478) | 2026-12-15 | Accepted |
+| [0064](0064-phone-notifications-web-push.md) | Shift reminders and "Still working?" also go to phones by web push: the app's VAPID key is made and kept in the canister, opt-in per phone on Me, only known push services, encrypted to the phone (#468, #487) | 2026-12-15 | Accepted |
 
 ## Adding or changing a decision
 

@@ -3,6 +3,7 @@
 // theme and display time zone. Never their job, which HR keeps.
 import { MyPay } from "./PayStubs";
 import { NearWorkSetting } from "../time/Schedule";
+import { PhoneNotifications } from "../time/PhoneNotifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
@@ -77,6 +78,11 @@ export function MeProfile() {
       {me && me.jobs.length > 0 && (
         <div className="mt-6 max-w-2xl">
           <NearWorkSetting />
+        </div>
+      )}
+      {me && me.jobs.length > 0 && api && (
+        <div className="mt-6 max-w-2xl">
+          <PhoneNotifications api={api} />
         </div>
       )}
       {me && (

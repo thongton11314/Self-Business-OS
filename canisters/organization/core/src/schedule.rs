@@ -16,7 +16,7 @@ use crate::access::{self, cap};
 use crate::localtime;
 use crate::people;
 use crate::time;
-use crate::{audit, email, tasks, CoreError, CoreResult, Ctx};
+use crate::{audit, email, push, tasks, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 
 const NS_PER_MIN: u64 = 60 * 1_000_000_000;
@@ -554,6 +554,15 @@ fn tell(conn: &Connection, ctx: &Ctx, s: &Shift, title: &str) -> CoreResult<u32>
         &format!("shift:{}", s.id),
         Some(s.place_id),
         None,
+    )?;
+    // Phones that turned notifications on (#487).
+    push::notify(
+        conn,
+        ctx.now_ns,
+        &who,
+        title,
+        "Open Business OS to clock in or out.",
+        "/today",
     )?;
     let addr: Option<String> = conn
         .query_row(
