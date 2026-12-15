@@ -48,6 +48,32 @@ expect pass "two in a row" 0003_c.sql 0004_d.sql
 expect fail "number taken on main" 0002_c.sql
 expect fail "gap" 0004_c.sql
 
+# Rule 7 (#488): conflict markers in lines the branch adds.
+marker_case() { # marker_case pass|fail "case" content
+  local want="$1" name="$2" content="$3"
+  local r="$work/repo-$RANDOM" out code=0
+  git init -q -b main "$r"
+  (
+    cd "$r"
+    git config user.email t@example.com && git config user.name t
+    echo base >notes.md && git add -A && git commit -qm base
+    git checkout -qb feature
+    printf '%s\n' "$content" >>notes.md && git add -A && git commit -qm feature
+  )
+  out="$(cd "$r" && bash "$script" --title "feat(x): y" --body-file "$body" --labels "type: feature" --base main 2>&1)" || code=$?
+  if [[ "$want" == pass && $code -eq 0 ]] || [[ "$want" == fail && $code -ne 0 && "$out" == *"conflict markers"* ]]; then
+    echo "ok    $name"
+  else
+    echo "FAIL  $name (exit $code)"; printf '      %s\n' "${out//$'\n'/$'\n      '}"
+    failures=$((failures + 1))
+  fi
+}
+
+marker_case pass "plain text" "a line"
+marker_case pass "a longer heading underline" $'Title\n========'
+marker_case fail "left-over merge" $'<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> main'
+marker_case fail "a lone end marker" ">>>>>>> origin/main"
+
 if (( failures )); then
   echo "$failures failed."
   exit 1

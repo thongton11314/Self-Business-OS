@@ -20,6 +20,8 @@
 #      .github/workflows/ or a .did file changes, unless labeled no-docs-needed.
 #   6. New organization migrations take the next free numbers on the base
 #      branch, with no clash and no gap (several threads add migrations at once).
+#   7. No merge-conflict markers in the lines the PR adds (#488): a line that is
+#      '<<<<<<< ...', '>>>>>>> ...' or exactly '======='.
 set -euo pipefail
 
 title="" body="" labels="" files="" pr="" wait=0 base="origin/main" author=""
@@ -157,6 +159,32 @@ else
     fail "free, consecutive migration numbers: $bad" \
       "merge the base branch, rename the file to the next free number ($(printf '%04d' $((last + 1))) onward), update MIGRATIONS in migrate.rs and regenerate the .did"
   fi
+fi
+
+# Rule 7: lines the PR adds, as "file: line" (from the PR's patches on GitHub,
+# or from git diff locally), checked for conflict markers. A squash merge put
+# them in docs/STATUS.md twice (PRs 452 and 473 fixed it).
+added_lines() {
+  if [[ -n "$pr" ]]; then
+    for page in $(seq 1 30); do
+      batch="$(gh api "repos/$repo/pulls/$pr/files?per_page=100&page=$page" \
+        --jq '.[] | .filename as $f | (.patch // "") | split("\n")[] | select(startswith("+") and (startswith("+++") | not)) | "\($f): \(.[1:])"')"
+      [[ -z "$batch" ]] && break
+      printf '%s\n' "$batch"
+    done
+  else
+    git diff -U0 --no-color "$base"...HEAD | awk '
+      /^\+\+\+ b\// { f = substr($0, 7); next }
+      /^\+\+\+ / { f = ""; next }
+      /^\+/ && f != "" { print f ": " substr($0, 2) }'
+  fi
+}
+markers="$(added_lines | grep -E '^[^:]+: (<<<<<<<( |$)|>>>>>>>( |$)|=======$)' || true)"
+if [[ -z "$markers" ]]; then
+  ok "no merge-conflict markers"
+else
+  fail "no merge-conflict markers; found: $(head -5 <<<"$markers" | tr '\n' ';')" \
+    "finish the merge in those files: keep the right text and delete the <<<<<<<, ======= and >>>>>>> lines"
 fi
 
 if (( fails )); then
