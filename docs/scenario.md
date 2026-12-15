@@ -64,6 +64,35 @@ cargo build -p integration-tests --bin e2e_replica
 cd frontend && E2E_SCENARIO=1 npx playwright test --ui   # or any e2e spec
 ```
 
+## On staging (#431)
+
+The same scenario runs on staging from the manual **Scenario on staging** workflow (`.github/workflows/staging-scenario.yml`, `scripts/staging-scenario.sh`, the `scenario_staging` binary). The owner asks for it; it writes to the staging organization and spends about 2 to 3.5T staging cycles (measured 0.85T on PocketIC, which charges like a 13-node subnet; staging's subnet costs 2 to 4 times that, see [hosting-incidents.md](hosting-incidents.md)), and keeps about 170 MB more data, about 10 to 20B cycles a day of storage.
+
+1. Run the workflow with stage **principal**. Its summary shows the runner's sign-in ID. The owner gives it the Admin role at the organization in the app (People, Access). That starts 24 hours later.
+2. Run stage **setup**: Avery adds the companies, places, titles and business lines and invites everyone. HR and posting roles given by an Admin start 24 hours later.
+3. Run stage **quarter** a day later (about 3 to 4 hours): directory records, vendors, clients and banks, then September to November, then today's clock-ins, then the checks above. The summary lists every check and the invariants; the run fails if any fails.
+
+Each person signs their own calls through icp-cli with a key derived from the staging deploy key ([0058](decisions/0058-staging-scenario-keys-from-the-deploy-key.md)), so the same people come back each stage and nothing is stored in between. The keys are app sign-ins only, never canister controllers; taking the runner's Admin role away in the app stops it.
+
+The network can't move the clock, so the staging run differs from the local one (`Driver::moves_clock`):
+
+| Local run | On staging |
+|---|---|
+| The clock moves through the quarter | Records keep their dates (bills, invoices, sales files, bank lines, journals, claims); approvals and posts that take the day they happen (claim reimbursements) land on the run's day, so the September to November checks leave them out |
+| Ethan and Sofia clock in every weekday; Monday timesheets; hourly invoices from approved hours | Clock times can be at most 24 hours old, so they clock in and out once, on the run's day; no timesheets or invoices from hours |
+| The owner asks to hire managers and matches bank lines (0054) | Nobody signs as the owner: Avery invites everyone, and a second accountant (Hoa Bui) matches the bank lines |
+| HR's own record is linked by the owner | HR's record stays unlinked until the owner links it |
+| The sales timer runs as the clock jumps | The runner waits for the 15-minute timer to post the month's sales days before it matches card deposits |
+
+`tests/scenario_live.rs` rehearses this on a replica that never jumps its clock (each call takes 2 seconds, and only the real 24-hour waits pass between stages), with every check and the invariants, in the Rust job. `tests/scenario_net.rs` runs the setup stage through icp-cli over HTTP against a local replica in live mode; it needs icp-cli, so run it by hand before a staging run:
+
+```sh
+npm i -g @icp-sdk/icp-cli@1.10.0
+ICP_BIN=$(command -v icp) cargo test -p integration-tests --test scenario_net -- --ignored
+```
+
+If a stage stops partway (a network error, say), its records stay; the summary names the step. The setup stage refuses to run twice (the companies are already there).
+
 ## Finding scenario records
 
 Everything is made up: names, `example.com` emails and invented street numbers in real Texas cities. Scenario companies have tax ids starting `99-0431`, so on staging they can be found (and later archived) by that prefix. Invoices carry the `scenario` sales ids and vendor references (`RENT-PLANO-2026-09`, `GW-2026-09-07-plano` and so on).
@@ -77,6 +106,8 @@ Everything is made up: names, `example.com` emails and invented street numbers i
 | An Admin can't hire | Admins have no `people.staffing`; leadership is invited by Avery and their records are added by HR | Works as designed |
 | Nobody adds their own directory record | HR can't link a record to their own sign-in; the owner adds Linh's | Works as designed |
 | A CPA invite needs an end date | The scenario gives the CPA access until 30 April 2027 | Works as designed |
+| An Admin can't add directory records | On staging (nobody signs as the owner) HR's own record can't be linked by anyone else | Works as designed; the owner links it |
+| Clock times can't be backdated past 24 hours | A quarter of hours can't be entered after the fact, so invoices from hours can't be shown on staging | Missed punches (phone work) may change this |
 
 ## Extending it
 

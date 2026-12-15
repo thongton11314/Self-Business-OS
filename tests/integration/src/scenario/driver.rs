@@ -26,6 +26,13 @@ pub trait Driver {
     fn settle(&self);
     /// The app address links (invites, invoices) must start with.
     fn app_origin(&self) -> String;
+    /// Whether [`Driver::clock_to`] can move the clock. The real network can't
+    /// (#431): dated records keep their dates, approvals carry the day they
+    /// happen, and steps that only work in real time (clock-ins, timesheets)
+    /// happen once, on the day of the run.
+    fn moves_clock(&self) -> bool {
+        true
+    }
 }
 
 /// Calls `method` as `slug` and decodes its single reply; panics on a reject or
@@ -63,6 +70,9 @@ pub struct PicDriver<'a> {
     pub origin: String,
     /// Counts update calls by method, for the run report.
     pub calls: RefCell<BTreeMap<String, u32>>,
+    /// Behave like the network: the clock never jumps, and each call takes a
+    /// couple of seconds, so timers run as they would on staging.
+    pub fixed_clock: bool,
 }
 
 impl<'a> PicDriver<'a> {
@@ -73,9 +83,19 @@ impl<'a> PicDriver<'a> {
             owner,
             origin: origin.into(),
             calls: RefCell::new(BTreeMap::new()),
+            fixed_clock: false,
         }
     }
+
+    /// The same replica, run the way the network runs (see `fixed_clock`).
+    pub fn like_the_network(mut self) -> Self {
+        self.fixed_clock = true;
+        self
+    }
 }
+
+/// What one call takes on the network, about.
+const NETWORK_CALL: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// A stable principal per scenario person in the local replica. The network
 /// driver derives a signing key per person from a secret seed instead.
@@ -94,6 +114,9 @@ impl Driver for PicDriver<'_> {
 
     fn update_raw(&self, slug: &str, method: &str, arg: Vec<u8>) -> Result<Vec<u8>, String> {
         *self.calls.borrow_mut().entry(method.into()).or_default() += 1;
+        if self.fixed_clock {
+            self.pic.advance_time(NETWORK_CALL);
+        }
         self.pic
             .update_call(self.canister, self.principal(slug), method, arg)
             .map_err(|e| format!("{e:?}"))
@@ -110,6 +133,10 @@ impl Driver for PicDriver<'_> {
     }
 
     fn clock_to(&self, ns: u64) {
+        if self.fixed_clock {
+            self.pic.tick();
+            return;
+        }
         let now = self.now_ns();
         // Each round moves the replica's clock a little, so a step at the
         // same minute as the last one may find the clock just past it.
@@ -128,6 +155,15 @@ impl Driver for PicDriver<'_> {
     }
 
     fn settle(&self) {
+        if self.fixed_clock {
+            // On the network this waits out one 15-minute timer period, in
+            // which a long timer run (posting many sales days) spans many rounds.
+            self.pic
+                .advance_time(std::time::Duration::from_secs(16 * 60));
+            for _ in 0..200 {
+                self.pic.tick();
+            }
+        }
         for _ in 0..5 {
             self.pic.tick();
         }
@@ -135,6 +171,10 @@ impl Driver for PicDriver<'_> {
 
     fn app_origin(&self) -> String {
         self.origin.clone()
+    }
+
+    fn moves_clock(&self) -> bool {
+        !self.fixed_clock
     }
 }
 

@@ -1,0 +1,107 @@
+//! The staging run of the scenario (#431), rehearsed on a local replica that
+//! behaves like the network: the clock never jumps, calls take a couple of
+//! seconds, and only the app's real 24-hour waits pass between the stages.
+//! The organization is already in use, as staging is, and nobody signs as the
+//! owner except for the one Admin grant the owner makes in the app.
+#![cfg(not(target_arch = "wasm32"))]
+
+use integration_tests::scenario::driver::{read, PicDriver};
+use integration_tests::scenario::{self, check, data, load_live, Stage, OWNER};
+use integration_tests::*;
+use organization::api::*;
+use organization::metrics_api::InvariantsView;
+
+/// Waits out the app's 24-hour delay, as the days between the staging stages do.
+fn a_day_later(pic: &pocket_ic::PocketIc) {
+    pic.advance_time(std::time::Duration::from_secs(25 * 3600));
+    for _ in 0..5 {
+        pic.tick();
+    }
+}
+
+#[test]
+fn the_staging_run_works_without_moving_the_clock() {
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("scenario-owner");
+    // Today on staging: after the quarter the scenario dates its records in.
+    pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(scenario::at(
+        "2026-12-15",
+        9,
+        0,
+    )));
+    pic.tick();
+    call_update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Riverbend Holdings".into(),
+            time_zone: data::TZ.into(),
+        },),
+    )
+    .unwrap();
+    let own = call_update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Owner's Own Studio LLC".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: data::TZ.into(),
+        },),
+    )
+    .unwrap();
+    let d = PicDriver::new(&pic, id, owner, TEST_APP_ORIGIN).like_the_network();
+
+    // The owner grants the runner Admin in the app; it starts a day later.
+    let nodes: ApiResult<Vec<NodeView>> = read(&d, OWNER, "list_nodes", ());
+    let root = nodes
+        .unwrap()
+        .into_iter()
+        .find(|n| n.parent_id.is_none())
+        .unwrap()
+        .id;
+    call_update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "grant_access",
+        (GrantRequest {
+            custom_role_id: None,
+            principal: integration_tests::scenario::driver::Driver::principal(&d, data::RUNNER),
+            role: RoleKey::Admin,
+            node_id: root,
+            mode: AccessMode::Operate,
+            valid_from_ns: None,
+            valid_to_ns: None,
+        },),
+    )
+    .unwrap();
+    a_day_later(&pic);
+
+    let setup = load_live(&d, Stage::Setup);
+    eprintln!("setup: {:#?}", setup.counts);
+    assert_eq!(setup.counts["people joined"], 23);
+    a_day_later(&pic);
+
+    let o = load_live(&d, Stage::Quarter);
+    eprintln!("quarter: {:#?}", o.counts);
+    let failed: Vec<_> = check::check(&d, &o, Some(own), &scenario::live_people())
+        .into_iter()
+        .filter(|c| !c.passed)
+        .collect();
+    assert!(failed.is_empty(), "failed checks: {failed:#?}");
+
+    let inv: InvariantsView =
+        call_query::<ApiResult<InvariantsView>>(&pic, id, controller, "invariants", ())
+            .unwrap();
+    assert!(inv.books_balance, "unbalanced: {:?}", inv.unbalanced);
+}
