@@ -910,7 +910,7 @@ pub fn check_admin_rule(conn: &Connection, ctx: &Ctx, role: Role) -> CoreResult<
         return Ok(());
     }
     Err(CoreError::Denied(
-        "only an Admin adds or removes Admins".into(),
+        "only a Global Admin adds or removes Global Admins".into(),
     ))
 }
 
@@ -1126,7 +1126,7 @@ pub fn change_role(conn: &Connection, ctx: &Ctx, change: &RoleChange) -> CoreRes
     // An Admin leaves Admin only by the 24-hour removal (decision 0051).
     if old.role == Role::Admin && old.valid_from_ns <= ctx.now_ns {
         return Err(CoreError::Invalid(
-            "remove an Admin in Admin, Owner; it waits 24 hours".into(),
+            "remove a Global Admin in Admin, Owner; it waits 24 hours".into(),
         ));
     }
     check_delegation(conn, ctx, old.role, old.node_id)?;
@@ -1231,7 +1231,7 @@ fn revoke_with(conn: &Connection, ctx: &Ctx, grant_id: i64, moving: bool) -> Cor
         // waiting Admin grant can still be cancelled here.
         if g.role == Role::Admin && g.valid_from_ns <= ctx.now_ns {
             return Err(CoreError::Invalid(
-                "remove an Admin in Admin, Owner; it waits 24 hours".into(),
+                "remove a Global Admin in Admin, Owner; it waits 24 hours".into(),
             ));
         }
     }
@@ -1792,7 +1792,7 @@ mod tests {
         assert_eq!(crate::email::counts(&s.conn).unwrap(), (1, 0));
         let mail = crate::email::due(&s.conn, NOW + HIGH_RISK_DELAY_NS, 10).unwrap();
         assert_eq!(mail[0].to, "owner@example.com");
-        assert_eq!(mail[0].subject, "Admin access granted");
+        assert_eq!(mail[0].subject, "Global Admin access granted");
         assert!(mail[0].text.contains(STRANGER));
         assert!(mail[0].text.contains("cancel it in Admin"));
         // An Admin giving HR waits 24 hours; giving Staff starts at once; the

@@ -17,7 +17,7 @@ const PERMS = [
 const role = (base: RoleKey, defaults: string[], v: Partial<RoleView> = {}): RoleView => ({
   role: { __kind__: "BuiltIn", BuiltIn: base },
   base,
-  name: { Owner: "Owner", Admin: "Admin", LocationManager: "Location manager", Staff: "Staff", Accountant: "Accountant" }[base as string] ?? base,
+  name: { Owner: "Owner", Admin: "Global Admin", LocationManager: "Location manager", Staff: "Staff", Accountant: "Accountant" }[base as string] ?? base,
   fixed: base === RoleKey.Owner || base === RoleKey.Admin,
   permissions: defaults,
   defaults,
@@ -113,7 +113,7 @@ test("an admin sees the waiting banner without Cancel", () => {
 
 test("nothing on Owner or Admin can be changed", () => {
   show(data(), true);
-  for (const name of [/^Owner/, /^Admin/]) {
+  for (const name of [/^Owner/, /^Global Admin/]) {
     pick(name);
     expect(screen.getByText(/This role can't be changed/)).toBeInTheDocument();
     for (const s of screen.getAllByRole("checkbox")) expect(s).toBeDisabled();

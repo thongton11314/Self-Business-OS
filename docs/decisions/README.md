@@ -58,7 +58,8 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0052](0052-staging-deploys-for-big-updates.md) | Staging deploys when the owner asks or every 20 merges; every merge is validated on a local replica in CI instead (#439) | 2026-12-15 | Accepted |
 | [0053](0053-real-scenario-in-the-staging-organization.md) | A real-world scenario (3 companies, 6 places, 24 people, a quarter of activity) kept in the repo as shared test data, run on staging inside the owner's organization by a revocable scenario-runner Admin after development is finished (#430, #431) | 2026-12-15 | Accepted |
 | [0054](0054-owner-works-every-company-bank-inbox.md) | The owner can be the second person on any company's bank inbox: `bank.operate` in every company, and posting only inside a bank-inbox step (#435) | 2026-12-15 | Accepted |
-| [0055](0055-clock-in-check.md) | Places can check who clocks in with Face ID (the app's own passkey) or a photo kept 30 days; off by default, a failed or skipped check never blocks and is flagged "not checked", new phones are flagged, no face matching, no check at clock-out (#444) | 2026-12-15 | Accepted |
+| [0055](0055-admin-role-named-global-admin.md) | The Admin role is called Global Admin (vi "Quản trị viên toàn cầu") wherever people see it; the internal id and the Admin menu area keep their names (#447) | 2026-12-15 | Accepted |
+| [0056](0056-clock-in-check.md) | Places can check who clocks in with Face ID (the app's own passkey) or a photo kept 30 days; off by default, a failed or skipped check never blocks and is flagged "not checked", new phones are flagged, no face matching, no check at clock-out (#444) | 2026-12-15 | Accepted |
 
 ## Adding or changing a decision
 

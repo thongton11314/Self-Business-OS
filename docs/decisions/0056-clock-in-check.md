@@ -1,4 +1,4 @@
-# 0055. Check who clocks in with Face ID or a photo
+# 0056. Check who clocks in with Face ID or a photo
 
 - Status: Accepted
 - Approved: 2026-12-15 by the owner, on the "Approve the clock-in check mockup (board 56) and its defaults?" card in the project thread, recorded in [#445](https://github.com/thongton11314/Self-Business-OS/issues/445)
