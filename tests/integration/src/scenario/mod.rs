@@ -371,7 +371,7 @@ fn add_records(d: &dyn Driver, o: &mut Outcome) {
                         person_id: 0,
                         company_id: o.companies[company],
                         location_id: location,
-                        job_title_id: titles.get(p.title).copied(),
+                        job_title_id: titles.get(&p.title.to_lowercase()).copied(),
                         manager_id: None,
                         start_date: "2026-08-25".into(),
                         end_date: None,
@@ -621,10 +621,11 @@ fn setup_business(d: &dyn Driver, o: &mut Outcome) {
     let catalogs: Option<CatalogsView> =
         (!d.moves_clock()).then(|| ok("catalogs", read(d, r, "list_catalogs", ())));
     for (name, min, max, billable, rate) in TITLES {
-        if catalogs
-            .as_ref()
-            .is_some_and(|c| c.job_titles.iter().any(|t| t.name == *name && !t.archived))
-        {
+        if catalogs.as_ref().is_some_and(|c| {
+            c.job_titles
+                .iter()
+                .any(|t| t.name.eq_ignore_ascii_case(name) && !t.archived)
+        }) {
             continue;
         }
         let role = PEOPLE
@@ -665,10 +666,11 @@ fn setup_business(d: &dyn Driver, o: &mut Outcome) {
                 continue;
             }
             seen.push(*l);
-            if catalogs
-                .as_ref()
-                .is_some_and(|c| c.business_lines.iter().any(|b| b.name == *l && !b.archived))
-            {
+            if catalogs.as_ref().is_some_and(|c| {
+                c.business_lines
+                    .iter()
+                    .any(|b| b.name.eq_ignore_ascii_case(l) && !b.archived)
+            }) {
                 continue;
             }
             ok::<u64>(
@@ -745,7 +747,7 @@ fn hire_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str, today: &str) {
                                 person_id: 0,
                                 company_id: o.companies[company],
                                 location_id: None,
-                                job_title_id: titles.get(p.title).copied(),
+                                job_title_id: titles.get(&p.title.to_lowercase()).copied(),
                                 manager_id: None,
                                 start_date: "2026-08-25".into(),
                                 end_date: None,
@@ -825,7 +827,7 @@ fn hire_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str, today: &str) {
                             person_id: None,
                             display_name: p.name.into(),
                             email: None,
-                            job_title_id: titles.get(p.title).copied(),
+                            job_title_id: titles.get(&p.title.to_lowercase()).copied(),
                             role: p.role,
                             pay_type: PayTypeKey::Hourly,
                             pay_cents: p.pay_cents,
@@ -901,12 +903,14 @@ fn mode_for(role: RoleKey) -> AccessMode {
     }
 }
 
-/// Job title ids by name, read through the people directory's title list.
+/// Active job title ids by lowercased name (names are unique ignoring case),
+/// read through the people directory's title list.
 fn job_titles(d: &dyn Driver) -> BTreeMap<String, u64> {
     let cat: CatalogsView = ok("catalogs", read(d, RUNNER, "list_catalogs", ()));
     cat.job_titles
         .into_iter()
-        .filter_map(|t| t.id.map(|id| (t.name, id)))
+        .filter(|t| !t.archived)
+        .filter_map(|t| t.id.map(|id| (t.name.to_lowercase(), id)))
         .collect()
 }
 
