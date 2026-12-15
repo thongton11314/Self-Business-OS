@@ -861,7 +861,8 @@ pub fn check_delegation(conn: &Connection, ctx: &Ctx, role: Role, node_id: i64) 
 pub const HIGH_RISK_DELAY_NS: u64 = 24 * 60 * 60 * 1_000_000_000;
 
 /// Admin and Owner grants are high-risk: they start 24 hours after they are made
-/// at the earliest, and can be cancelled (revoked) until then.
+/// at the earliest, and can be cancelled (revoked) until then. The owner's
+/// direct grants are the exception (0063).
 pub fn is_delayed(role: Role) -> bool {
     matches!(role, Role::Owner | Role::Admin)
 }
@@ -895,12 +896,20 @@ pub fn is_sensitive(
 }
 
 /// Gives someone a role at a place. Nobody can grant themselves anything.
-/// Admin and Owner grants start no sooner than 24 hours from now, and so do HR
-/// and posting roles given by anyone but the owner. The owner is emailed about
-/// every grant someone else makes (0003 #9).
+/// Admin and Owner grants start no sooner than 24 hours from now (except the
+/// owner's direct grants, [`grant_direct`], 0063), and so do HR and posting
+/// roles given by anyone but the owner. The owner is emailed about every grant
+/// someone else makes and about their own Admin and Owner grants (0003 #9).
 pub fn grant(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64> {
     check_admin_rule(conn, ctx, input.role)?;
-    grant_unchecked_admin(conn, ctx, input)
+    grant_with(conn, ctx, input, false)
+}
+
+/// [`grant`] made directly to a sign-in ID (the access screen and endpoint):
+/// when the owner makes it, it starts at once, Admin and Owner too (0063).
+pub fn grant_direct(conn: &Connection, ctx: &Ctx, input: &GrantInput) -> CoreResult<i64> {
+    check_admin_rule(conn, ctx, input.role)?;
+    grant_with(conn, ctx, input, true)
 }
 
 /// Admins add and remove Admins (decision 0051); an owner does only while the
@@ -921,6 +930,15 @@ pub(crate) fn grant_unchecked_admin(
     ctx: &Ctx,
     input: &GrantInput,
 ) -> CoreResult<i64> {
+    grant_with(conn, ctx, input, false)
+}
+
+fn grant_with(
+    conn: &Connection,
+    ctx: &Ctx,
+    input: &GrantInput,
+    owner_starts_at_once: bool,
+) -> CoreResult<i64> {
     authorize(conn, ctx, cap::ACCESS_GRANT, input.node_id)?;
     if input.principal == ctx.actor {
         return Err(CoreError::Denied(
@@ -929,8 +947,12 @@ pub(crate) fn grant_unchecked_admin(
     }
     check_delegation(conn, ctx, input.role, input.node_id)?;
     let by_owner = crate::ops::is_owner(conn, ctx).unwrap_or(false);
-    let delayed = is_delayed(input.role)
-        || (!by_owner && is_sensitive(conn, input.role, input.custom_role_id, ctx.now_ns)?);
+    // The owner's own grants by sign-in ID start at once (0063). Invites and
+    // sign-in moves, where someone else holds the link, still wait.
+    let owner_now = by_owner && owner_starts_at_once;
+    let delayed = !owner_now
+        && (is_delayed(input.role)
+            || (!by_owner && is_sensitive(conn, input.role, input.custom_role_id, ctx.now_ns)?));
     let input = &GrantInput {
         valid_from_ns: if delayed {
             let earliest = ctx.now_ns.saturating_add(HIGH_RISK_DELAY_NS);
@@ -972,11 +994,11 @@ pub(crate) fn grant_unchecked_admin(
         .record(&format!("grant:{id}"))
         .after(&grant_digest(input)),
     )?;
-    if delayed || !by_owner {
-        // The owner hears about every grant someone else makes, and about every
-        // delayed one (theirs too, in case their session was stolen) while it
-        // can still be cancelled (0003 #9, #198). Queued in
-        // the same transaction as the grant.
+    if delayed || !by_owner || is_delayed(input.role) {
+        // The owner hears about every grant someone else makes, every delayed
+        // one while it can still be cancelled (0003 #9, #198), and every Admin
+        // or Owner grant of their own, in case their session was stolen (0063).
+        // Queued in the same transaction as the grant.
         let place: String = conn
             .query_row(
                 "SELECT name FROM node WHERE id = ?1",
@@ -1770,6 +1792,51 @@ mod tests {
             now_ns: NOW + HIGH_RISK_DELAY_NS + 1,
         };
         assert!(denied(authorize(&s.conn, &after, cap::ORG_MANAGE, s.root)));
+    }
+
+    /// 0063: the owner's direct grant of Admin starts at once and still emails
+    /// the owner; an Admin's, and any invite or sign-in move, still waits.
+    #[test]
+    fn the_owners_direct_admin_grant_starts_at_once() {
+        let s = sample();
+        crate::email::set_owner_address(&s.conn, "owner@example.com").unwrap();
+        // Owners add Admins only while there is none (0051).
+        s.conn
+            .execute("DELETE FROM access_grant WHERE principal = ?1", [ADMIN])
+            .unwrap();
+        grant_direct(
+            &s.conn,
+            &ctx(OWNER),
+            &grant_input(Role::Admin, s.root, None, None),
+        )
+        .unwrap();
+        assert!(authorize(&s.conn, &ctx(STRANGER), cap::ORG_MANAGE, s.root).is_ok());
+        assert!(list_pending_grants(&s.conn, &ctx(OWNER), s.root)
+            .unwrap()
+            .is_empty());
+        assert_eq!(crate::email::counts(&s.conn).unwrap(), (1, 0));
+        let mail = crate::email::due(&s.conn, NOW, 10).unwrap();
+        assert!(
+            mail[0].text.contains("remove it in Admin"),
+            "{}",
+            mail[0].text
+        );
+        // The new Admin's own direct grant of an Admin still waits a day.
+        let later = grant_direct(
+            &s.conn,
+            &ctx(STRANGER),
+            &GrantInput {
+                principal: "second-admin".into(),
+                ..grant_input(Role::Admin, s.root, None, None)
+            },
+        )
+        .unwrap();
+        let pending = list_pending_grants(&s.conn, &ctx(OWNER), s.root).unwrap();
+        assert_eq!(
+            pending.iter().map(|g| g.id).collect::<Vec<_>>(),
+            vec![later]
+        );
+        assert_eq!(pending[0].valid_from_ns, NOW + HIGH_RISK_DELAY_NS);
     }
 
     #[test]

@@ -66,6 +66,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0060](0060-stay-on-confidential-subnet.md) | Stay on the confidential subnet: cost work happens in code, deploys and timers; by the price list the 7-node SEV subnet costs the same per operation as a 13-node standard one | 2026-12-15 | Accepted |
 | [0061](0061-hybrid-icp-and-cloud-later.md) | ICP plus a cloud service as a future direction: trusted records on ICP, volume and AI on a cloud read copy; not built now | 2026-12-15 | Accepted (direction) |
 | [0062](0062-staging-scenario-keys-from-the-deploy-key.md) | The staging scenario's people sign with keys derived from the staging deploy key; app sign-ins only, the runner is Admin only by the owner's grant (#431) | 2026-12-15 | Accepted |
+| [0063](0063-owner-direct-grants-start-at-once.md) | The owner's direct access grants start at once, Global Admin included; others' Admin, HR and posting grants, invites and sign-in moves still wait 24 hours; the owner is still emailed (#478) | 2026-12-15 | Accepted |
 
 ## Adding or changing a decision
 

@@ -420,7 +420,7 @@ fn grant_access(req: GrantRequest) -> ApiResult<u64> {
     let node = id(req.node_id)?;
     let custom_role_id = req.custom_role_id.map(id).transpose()?;
     let grant_id = guard::update("grant_access", Some(node), |c, ctx| {
-        access::grant(
+        access::grant_direct(
             c,
             ctx,
             &GrantInput {

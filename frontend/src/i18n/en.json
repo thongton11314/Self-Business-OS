@@ -589,7 +589,7 @@
   "admin.moreThanOne": "More than one role",
   "admin.moreThanOneHelp": "Each person now holds one role. These people got a second role before that rule: change or remove one of them.",
   "admin.access": "People and access",
-  "admin.accessHelp": "Access at {place} and everything under it. Global Admin and Owner access starts 24 hours after it's given, and the owner can cancel it until then.",
+  "admin.accessHelp": "Access at {place} and everything under it. Global Admin access the owner gives starts at once. Given by anyone else, it starts 24 hours later and can be cancelled until then.",
   "admin.pendingError": "Couldn't load the grants waiting to start: {error}",
   "admin.waiting": "Waiting to start",
   "admin.col.person": "Person",
