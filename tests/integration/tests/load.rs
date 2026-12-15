@@ -90,6 +90,7 @@ fn add_person(
                 start_date: "2020-01-06".into(),
                 end_date: None,
                 pay_type: PayTypeKey::Hourly,
+                remote: None,
             }),
         },),
     )
@@ -113,6 +114,9 @@ fn setup() -> Org {
         .map(|p| std::fs::read(p).unwrap())
         .unwrap_or_else(|_| built_wasm("organization"));
     let id = install(&pic, controller, wasm);
+    // Setup makes hundreds of calls as the owner and HR at one moment; the
+    // per-person limits (0057) still run, just with room for that.
+    relax_call_limits(&pic, controller, id);
     let owner = user("owner");
     update::<ApiResult<u64>>(
         &pic,
