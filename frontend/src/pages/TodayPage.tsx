@@ -25,6 +25,8 @@ import { useNodes } from "../shell/data";
 import { dateLocale, useT } from "../i18n";
 import { WorkSwitch } from "../home/WorkSwitch";
 import { UndoBar } from "../time/UndoBar";
+import { MyShifts, NearWork } from "../time/Schedule";
+import { ClockCheckMode } from "../bindings/organization/enums";
 import { clockText, hoursText as elapsedText, msOf, nsOf, useClock, type ClockActions } from "./TimePage";
 import { KIND, STATUS } from "./TimeOffScreens";
 import { minutesText, mondayOf } from "./TimesheetScreens";
@@ -112,6 +114,7 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
   const stubs = useQuery({ queryKey: ["my_pay_stubs", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_pay_stubs()), retry: false });
   const off = useQuery({ queryKey: ["my_time_off_requests", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_time_off_requests()) });
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.tasks()), retry: false });
+  const shifts = useQuery({ queryKey: ["my_schedule", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_schedule()), retry: false });
   const { actions, queued } = useClock();
 
   if (mine.isLoading || nodes.isLoading) return <p>{t("time.loading")}</p>;
@@ -130,6 +133,18 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
         <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           {t("today.queued")}
         </p>
+      )}
+      {shifts.data && <MyShifts data={shifts.data} nodes={nodes.data ?? []} nowMs={now} />}
+      {shifts.data && (
+        <NearWork
+          pins={shifts.data.pins}
+          clockedIn={!!mine.data!.open}
+          placeName={(id) => (nodes.data ?? []).find((n) => n.id === id)?.name ?? ""}
+          onClockIn={(place) => {
+            const p = mine.data!.places.find((x) => x.place_id === place);
+            return p && p.check === ClockCheckMode.Off ? () => void actions.clockIn(p.job_id) : undefined;
+          }}
+        />
       )}
       <ClockCard my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
       {inDir && week.data && <WeekCard week={week.data} nowMs={now} />}

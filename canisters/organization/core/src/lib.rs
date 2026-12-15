@@ -90,6 +90,7 @@ pub mod rule_suggestions;
 pub mod sales;
 pub mod saved_views;
 pub mod scenarios;
+pub mod schedule;
 pub mod search;
 pub mod sensitive;
 pub mod setup;

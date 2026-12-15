@@ -114,6 +114,8 @@ pub fn record_path(record: &str) -> Option<String> {
         "busy_day" => "/time?tab=timeline".into(),
         "still_working" => "/today".into(),
         "auto_out" => "/time".into(),
+        "shift" => "/today".into(),
+        "schedule" => "/today".into(),
         _ => return None,
     })
 }
