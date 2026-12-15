@@ -266,7 +266,17 @@ pub fn live_people() -> Vec<&'static Person> {
 /// managers and nobody can sign as the owner there. Staff and managers start at
 /// once; HR and posting roles start 24 hours later.
 fn invite_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str) {
+    // People who already have access (from a stopped run) are not invited again.
+    let mut joined: Vec<candid::Principal> = Vec::new();
+    for method in ["list_grants", "list_pending_grants"] {
+        let grants: Vec<GrantView> = ok(method, read(d, RUNNER, method, (o.root,)));
+        joined.extend(grants.into_iter().map(|g| g.principal));
+    }
     for p in live_people().into_iter().filter(|p| p.slug != RUNNER) {
+        if joined.contains(&d.principal(p.slug)) {
+            o.count("people joined", 1);
+            continue;
+        }
         let node = match p.place {
             Some(pl) => place_id(o, pl),
             None => o.companies[p.companies[0]],
@@ -524,7 +534,52 @@ fn line(account: u64, unit: u64, debit: u64, credit: u64) -> JournalLine {
 
 fn setup_business(d: &dyn Driver, o: &mut Outcome) {
     let r = RUNNER;
+    // On staging a stopped setup is run again: whatever is already there by
+    // name is used, not added twice, including the owner's own titles.
+    let nodes: Vec<NodeView> = if d.moves_clock() {
+        Vec::new()
+    } else {
+        ok("list_nodes", read(d, r, "list_nodes", ()))
+    };
+    let have = |name: &str, company: Option<u64>| {
+        nodes
+            .iter()
+            .find(|n| {
+                n.name == name
+                    && !n.archived
+                    && match company {
+                        None => n.entity.is_some(),
+                        Some(c) => n.legal_entity_id == Some(c) && n.id != c,
+                    }
+            })
+            .map(|n| n.id)
+    };
     for c in COMPANIES {
+        if let Some(id) = have(c.name, None) {
+            o.companies.insert(c.key, id);
+            for p in c.places {
+                let pid = match have(p.name, Some(id)) {
+                    Some(pid) => pid,
+                    None => ok(
+                        "admin adds a location with its address",
+                        call(
+                            d,
+                            r,
+                            "create_unit",
+                            (NewUnit {
+                                legal_entity_id: id,
+                                kind: NodeKindKey::Location,
+                                name: p.name.into(),
+                                time_zone: TZ.into(),
+                                address: Some(p.address.into()),
+                            },),
+                        ),
+                    ),
+                };
+                o.places.insert(p.key, pid);
+            }
+            continue;
+        }
         let id: u64 = ok(
             "admin adds a company",
             call(
@@ -563,7 +618,15 @@ fn setup_business(d: &dyn Driver, o: &mut Outcome) {
     }
     o.count("companies", COMPANIES.len() as u64);
     o.count("locations", o.places.len() as u64);
+    let catalogs: Option<CatalogsView> =
+        (!d.moves_clock()).then(|| ok("catalogs", read(d, r, "list_catalogs", ())));
     for (name, min, max, billable, rate) in TITLES {
+        if catalogs
+            .as_ref()
+            .is_some_and(|c| c.job_titles.iter().any(|t| t.name == *name && !t.archived))
+        {
+            continue;
+        }
         let role = PEOPLE
             .iter()
             .find(|p| p.title == *name)
@@ -602,6 +665,12 @@ fn setup_business(d: &dyn Driver, o: &mut Outcome) {
                 continue;
             }
             seen.push(*l);
+            if catalogs
+                .as_ref()
+                .is_some_and(|c| c.business_lines.iter().any(|b| b.name == *l && !b.archived))
+            {
+                continue;
+            }
             ok::<u64>(
                 "admin adds a business line",
                 call(
