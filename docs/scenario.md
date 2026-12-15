@@ -4,7 +4,7 @@ One owner's three companies run a full quarter through Business OS, entered the 
 
 - Code: `tests/integration/src/scenario/` (cast in `data.rs`, the run in `mod.rs`, how calls reach a canister in `driver.rs`).
 - Test: `tests/integration/tests/scenario.rs` (Rust job, about 3 minutes).
-- Version: `SCENARIO_VERSION = 1`, seed `0x0431_2026_0901`.
+- Version: `SCENARIO_VERSION = 2` (2: one accountant per company, the owner matches the bank statements, #435), seed `0x0431_2026_0901`.
 
 ## The business
 
@@ -14,7 +14,7 @@ One owner's three companies run a full quarter through Business OS, entered the 
 | Golden Crumb Bakery LLC | Deep Ellum (Dallas), South Congress (Austin) | Bakery and coffee by point-of-sale file with 8.25% sales tax; a monthly wholesale invoice to Trinity Grove Café |
 | Bluebonnet Books & Tax Co. | Houston office | Bookkeeping by the hour for Magnolia Dental Group, Bayou City Movers and Rice Village Florist |
 
-24 people: the owner adds Avery Quinn (Admin), who invites the leadership (Linh Tran HR, Morgan Ellis finance controller, Priya Nair and Hoa Bui accountants, Daniel Okafor outside CPA until April 2027). The owner asks HR to hire six location managers; each manager asks HR to hire their two staff. Each person signs in with their own key, opens their invite and is let in.
+23 people: the owner adds Avery Quinn (Admin), who invites the leadership (Linh Tran HR, Morgan Ellis finance controller, Priya Nair accountant, Daniel Okafor outside CPA until April 2027). The owner asks HR to hire six location managers; each manager asks HR to hire their two staff. Each person signs in with their own key, opens their invite and is let in.
 
 ## The quarter
 
@@ -34,10 +34,10 @@ The organization exists with its owner. Setup runs the week of 24 August 2026; a
 | 15th | Priya | Golden Crumb's wholesale invoice |
 | Evenings | Staff, managers | Small expense claims under the $75 receipt rule, approved the next morning by the manager |
 | 21:30 daily | Managers | The day's point-of-sale file (about 40 to 130 sales per shop), posted overnight by the timer |
-| 3rd | Hoa, Priya | Last month's bank statement imported by Hoa and matched by Priya: bill payments, client payments and card deposits (card sales less fees, two days later) |
+| 3rd | Priya, owner | Last month's bank statement imported by Priya and matched by the owner as the second person ([0054](decisions/0054-owner-works-every-company-bank-inbox.md)): bill payments, client payments and card deposits (card sales less fees, two days later) |
 | 5th | Priya | Close checklist ticked and last month soft-closed |
 
-Version 1 makes 28,891 sales, 127 bills, 12 invoices, 130 clock-ins, 28 approved timesheets, 55 claims, 565 matched bank lines and 9 month closes (about 2,150 update calls). The test pins these numbers.
+Version 2 makes 28,891 sales, 127 bills, 12 invoices, 130 clock-ins, 28 approved timesheets, 55 claims, 565 matched bank lines and 9 month closes (about 2,150 update calls). The test pins these numbers.
 
 ## What the test checks
 
@@ -47,7 +47,7 @@ Version 1 makes 28,891 sales, 127 bills, 12 invoices, 130 clock-ins, 28 approved
 - Revenue on the P&L equals point-of-sale sales plus invoices.
 - The owner's own company is untouched, and the scenario's accountant can't read it.
 - A location manager reads their own place's P&L and is refused another's; staff can't read the books.
-- Home opens for all 24 people.
+- Home opens for all 23 people.
 
 ## Run it
 
@@ -68,11 +68,11 @@ cd frontend && E2E_SCENARIO=1 npx playwright test --ui   # or any e2e spec
 
 Everything is made up: names, `example.com` emails and invented street numbers in real Texas cities. Scenario companies have tax ids starting `99-0431`, so on staging they can be found (and later archived) by that prefix. Invoices carry the `scenario` sales ids and vendor references (`RENT-PLANO-2026-09`, `GW-2026-09-07-plano` and so on).
 
-## What the scenario found (version 1)
+## What the scenario found
 
 | Finding | What happens | Follow-up |
 |---|---|---|
-| With one accountant, imported bank files can't be matched | The person who imports a file can't file its lines (#211), and the owner's organization grant doesn't reach a company's bank inbox, so nobody can. The scenario uses a second accountant (Hoa) | [#435](https://github.com/thongton11314/Self-Business-OS/issues/435), owner decides |
+| With one accountant, imported bank files couldn't be matched | The person who imports a file can't file its lines (#211), and the owner's organization grant didn't reach a company's bank inbox, so nobody could | Fixed by [#435](https://github.com/thongton11314/Self-Business-OS/issues/435) ([0054](decisions/0054-owner-works-every-company-bank-inbox.md)): the owner now matches Priya's statements |
 | HR approves a hire but can't let a link-invited hire in | Letting someone in needs `access.grant`; the scenario has Avery let managers in and each manager let in their staff | Works as designed; noted for the access review |
 | An Admin can't hire | Admins have no `people.staffing`; leadership is invited by Avery and their records are added by HR | Works as designed |
 | Nobody adds their own directory record | HR can't link a record to their own sign-in; the owner adds Linh's | Works as designed |

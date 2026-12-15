@@ -1,5 +1,5 @@
 //! A real-world scenario for Business OS (#430): one owner's three companies,
-//! six places and 24 people running three months of business (September to
+//! six places and 23 people running three months of business (September to
 //! November 2026) through the app's public methods, each step made by the
 //! person who would make it in the app.
 //!
@@ -31,7 +31,7 @@ use data::*;
 use driver::{call, read, Driver};
 
 /// Version of the generated data. Bump it when the scenario changes.
-pub const SCENARIO_VERSION: u32 = 1;
+pub const SCENARIO_VERSION: u32 = 2;
 /// Seed of the day-by-day activity.
 pub const SEED: u64 = 0x0431_2026_0901;
 /// The organization's owner (the bootstrap identity, not a scenario key).
@@ -1327,10 +1327,9 @@ fn sales_for_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Books, 
     }
 }
 
-/// The 3rd: Hoa uploads last month's statement for each company and Priya
-/// matches each line: a file's lines need a second person (#211), and only an
-/// accountant at the company works its bank inbox (the owner's organization
-/// grant doesn't reach a company's inbox; see docs/scenario.md).
+/// The 3rd: Priya uploads last month's statement for each company and the
+/// owner matches each line: a file's lines need a second person (#211), and
+/// with one accountant that is the owner (#435, decision 0054).
 fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
     let month = &last_day[0..7];
     for c in COMPANIES {
@@ -1366,10 +1365,10 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
         }
         let batches: Vec<&[BankImportRow]> = rows.chunks(400).collect();
         let started: BankImportProgress = ok(
-            "second accountant starts the bank statement import",
+            "accountant starts the bank statement import",
             call(
                 d,
-                "hoa-bui",
+                "priya-nair",
                 "start_bank_import",
                 (StartBankImport {
                     bank_account_id: bank,
@@ -1381,10 +1380,10 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
         );
         for (i, batch) in batches.iter().enumerate() {
             ok::<BankImportProgress>(
-                "second accountant sends a batch",
+                "accountant sends a batch",
                 call(
                     d,
-                    "hoa-bui",
+                    "priya-nair",
                     "import_bank_batch",
                     (started.import_id, i as u32, batch.to_vec()),
                 ),
@@ -1424,10 +1423,10 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
                 },
             };
             ok::<()>(
-                &format!("accountant matches a bank line ({pay:?})"),
+                &format!("owner matches a bank line ({pay:?})"),
                 call(
                     d,
-                    "priya-nair",
+                    OWNER,
                     "match_bank_line",
                     (
                         l.id,
