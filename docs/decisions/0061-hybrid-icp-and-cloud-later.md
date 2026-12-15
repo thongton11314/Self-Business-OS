@@ -1,4 +1,4 @@
-# 0060. ICP plus a cloud service, as a future direction
+# 0061. ICP plus a cloud service, as a future direction
 
 - Status: Accepted as a direction; nothing is built now
 - Approved: 2026-12-15 by the owner, in the project chat: "Thinking about for future scenario, what if the best hybrid for leveraging blockchain and cloud provider?" and, on the proposed split, "Yeah, is there any way that still build Dapp that have low cost?"

@@ -62,8 +62,9 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0056](0056-remote-and-virtual-office-teams.md) | Remote and virtual-office teams: a work-style setting (places, remote, mixed) in setup, remote jobs with a state and their own time zone, Your team by state on Home and in the Monday email, `work_state` in the payroll file (#443) | 2026-12-15 | Accepted |
 | [0057](0057-spam-and-abuse-protection.md) | Spam and abuse protection: 60 updates a minute and 3,000 a day per person (dropped for free well past it), the open sign-in, invoice-link and health calls closed to floods, save buttons that lock, and request keys on money saves (#453 to #456) | 2026-12-15 | Accepted |
 | [0058](0058-clock-in-check.md) | Places can check who clocks in with Face ID (the app's own passkey) or a photo kept 30 days; off by default, a failed or skipped check never blocks and is flagged "not checked", new phones are flagged, no face matching, no check at clock-out (#444) | 2026-12-15 | Accepted |
-| [0059](0059-stay-on-confidential-subnet.md) | Stay on the confidential subnet: cost work happens in code, deploys and timers; by the price list the 7-node SEV subnet costs the same per operation as a 13-node standard one | 2026-12-15 | Accepted |
-| [0060](0060-hybrid-icp-and-cloud-later.md) | ICP plus a cloud service as a future direction: trusted records on ICP, volume and AI on a cloud read copy; not built now | 2026-12-15 | Accepted (direction) |
+| [0059](0059-forgotten-punches.md) | Forgotten clock-ins and outs: no cap (busy days over 6 punches are flagged), a one-minute undo, staff ask for time fixes that a manager approves, automatic clock-out after 12 hours (set by Owners or Global Admins), shift reminders on simple schedules, opt-in location reminders (#459, #460, #461) | 2026-12-15 | Accepted |
+| [0060](0060-stay-on-confidential-subnet.md) | Stay on the confidential subnet: cost work happens in code, deploys and timers; by the price list the 7-node SEV subnet costs the same per operation as a 13-node standard one | 2026-12-15 | Accepted |
+| [0061](0061-hybrid-icp-and-cloud-later.md) | ICP plus a cloud service as a future direction: trusted records on ICP, volume and AI on a cloud read copy; not built now | 2026-12-15 | Accepted (direction) |
 
 ## Adding or changing a decision
 

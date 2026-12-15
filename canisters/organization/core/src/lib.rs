@@ -100,6 +100,7 @@ pub mod square;
 pub mod sync;
 pub mod tasks;
 pub mod time;
+pub mod time_fix;
 pub mod time_off;
 pub mod timeline;
 pub mod timesheet;

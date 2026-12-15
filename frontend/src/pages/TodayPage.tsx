@@ -24,6 +24,7 @@ import { AppLink } from "../nav/AppLink";
 import { useNodes } from "../shell/data";
 import { dateLocale, useT } from "../i18n";
 import { WorkSwitch } from "../home/WorkSwitch";
+import { UndoBar } from "../time/UndoBar";
 import { clockText, hoursText as elapsedText, msOf, nsOf, useClock, type ClockActions } from "./TimePage";
 import { KIND, STATUS } from "./TimeOffScreens";
 import { minutesText, mondayOf } from "./TimesheetScreens";
@@ -167,6 +168,7 @@ export function ClockCard({ my, nodes, actions, nowMs }: { my: MyTimeView; nodes
   const needsTag = !!openPlace?.tag_required && !open?.project && !open?.client_id;
   return (
     <div className={card} aria-label={t("today.clock")} role="region">
+      {actions.lastTap && actions.undo && <UndoBar tap={actions.lastTap} undo={actions.undo} />}
       {open ? (
         <>
           <p className="text-sm text-slate-600 dark:text-slate-400">
@@ -194,6 +196,11 @@ export function ClockCard({ my, nodes, actions, nowMs }: { my: MyTimeView; nodes
           <p className="text-slate-600 dark:text-slate-400">{t("today.notClockedIn")}</p>
           {my.places.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t("time.noJob")}</p>}
           <ClockInButtons my={my} placeName={(id) => place(id)?.name ?? ""} clockIn={actions.clockIn} busy={busy} run={run} big={big} />
+          {my.places.length > 0 && (
+            <AppLink path="/time" className={link}>
+              {t("today.fixTime")}
+            </AppLink>
+          )}
         </>
       )}
       {error && (

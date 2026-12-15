@@ -883,6 +883,83 @@ fn set_clock_check(place_id: u64, mode: ClockCheckMode) -> ApiResult<()> {
     })
 }
 
+/// Every place's own clock rules (#459, #460).
+#[ic_cdk::query]
+fn clock_rules() -> ApiResult<Vec<ClockRulesView>> {
+    guard::query("clock_rules", |c, ctx| {
+        Ok(bos_core::time_fix::rule_settings(c, ctx)?
+            .into_iter()
+            .map(|(n, s)| ClockRulesView::from_core(n, s))
+            .collect())
+    })
+}
+
+/// Sets a place's clock rules (Owner or Global Admin there).
+#[ic_cdk::update]
+fn set_clock_rules(rules: ClockRulesView) -> ApiResult<()> {
+    let node = id(rules.node_id)?;
+    guard::update("set_clock_rules", None, |c, ctx| {
+        bos_core::time_fix::set_rules(c, ctx, node, &rules.to_core())
+    })
+}
+
+/// Takes back the caller's clock-in or clock-out from the last minute (#459).
+#[ic_cdk::update]
+fn undo_punch() -> ApiResult<UndoneKind> {
+    guard::update("undo_punch", None, |c, ctx| {
+        bos_core::time_fix::undo(c, ctx).map(Into::into)
+    })
+}
+
+/// Asks the caller's manager to fix their time (#459).
+#[ic_cdk::update]
+fn request_time_fix(input: TimeFixInput) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    guard::update("request_time_fix", None, |c, ctx| {
+        bos_core::time_fix::request(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// The caller's own time fixes from the last 30 days.
+#[ic_cdk::query]
+fn my_time_fixes() -> ApiResult<Vec<TimeFixView>> {
+    guard::query("my_time_fixes", |c, ctx| {
+        Ok(bos_core::time_fix::mine(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Time fixes waiting on the caller.
+#[ic_cdk::query]
+fn time_fixes_to_approve() -> ApiResult<Vec<TimeFixView>> {
+    guard::query("time_fixes_to_approve", |c, ctx| {
+        Ok(bos_core::time_fix::to_approve(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Approves a time fix, or sends it back with a note.
+#[ic_cdk::update]
+fn decide_time_fix(fix_id: u64, approve: bool, note: Option<String>) -> ApiResult<()> {
+    let fix = id(fix_id)?;
+    guard::update("decide_time_fix", None, |c, ctx| {
+        bos_core::time_fix::decide(c, ctx, fix, approve, note.as_deref())
+    })
+}
+
+/// The person takes back a time fix that is still waiting.
+#[ic_cdk::update]
+fn cancel_time_fix(fix_id: u64) -> ApiResult<()> {
+    let fix = id(fix_id)?;
+    guard::update("cancel_time_fix", None, |c, ctx| {
+        bos_core::time_fix::cancel(c, ctx, fix)
+    })
+}
+
 /// A clock-in photo, for the person or the managers of its place, HR and the
 /// owner. An update, so every view is audited.
 #[ic_cdk::update]

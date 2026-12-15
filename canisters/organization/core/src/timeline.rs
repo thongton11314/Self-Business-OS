@@ -54,6 +54,9 @@ pub struct Row {
     pub minutes: u64,
     /// Over 40 hours in each 7 days from the range's start.
     pub overtime_minutes: u64,
+    /// Days with more clock-ins and outs than the place allows (#459):
+    /// (local date, how many).
+    pub busy_days: Vec<(String, u32)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -187,9 +190,18 @@ pub fn timeline(
                 bars,
                 minutes,
                 overtime_minutes,
+                busy_days: Vec::new(),
             }
         })
         .collect();
+    for r in &mut rows {
+        let shifts: Vec<_> = r
+            .bars
+            .iter()
+            .map(|b| (b.place_id, b.started_at_ns, b.ended_at_ns))
+            .collect();
+        r.busy_days = crate::time_fix::busy_days(conn, &shifts)?;
+    }
     rows.sort_by(|a, b| {
         a.person_name
             .to_lowercase()

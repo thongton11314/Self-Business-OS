@@ -246,7 +246,7 @@ pub(crate) fn row(r: &rusqlite::Row<'_>, now_ns: u64) -> rusqlite::Result<Entry>
     })
 }
 
-fn entry(conn: &Connection, id: i64, now_ns: u64) -> CoreResult<Entry> {
+pub(crate) fn entry(conn: &Connection, id: i64, now_ns: u64) -> CoreResult<Entry> {
     conn.query_row(&format!("{SELECT} WHERE e.id = ?1"), [id], |r| {
         row(r, now_ns)
     })
@@ -285,7 +285,7 @@ pub(crate) fn invoice_of(conn: &Connection, id: i64) -> CoreResult<Option<i64>> 
         .flatten())
 }
 
-fn open_of(conn: &Connection, person: i64, now_ns: u64) -> CoreResult<Option<Entry>> {
+pub(crate) fn open_of(conn: &Connection, person: i64, now_ns: u64) -> CoreResult<Option<Entry>> {
     Ok(conn
         .query_row(
             &format!("{SELECT} WHERE e.person_id = ?1 AND e.ended_at_ns IS NULL"),
@@ -295,7 +295,7 @@ fn open_of(conn: &Connection, person: i64, now_ns: u64) -> CoreResult<Option<Ent
         .optional()?)
 }
 
-fn digest(e: &Entry) -> String {
+pub(crate) fn digest(e: &Entry) -> String {
     format!(
         "{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}",
         e.person_id,
@@ -313,7 +313,7 @@ fn digest(e: &Entry) -> String {
     }
 }
 
-fn event(
+pub(crate) fn event(
     conn: &Connection,
     ctx: &Ctx,
     action: &str,
@@ -474,6 +474,7 @@ pub fn clock_in_checked(
         crate::clock_check::outcome(conn, ctx, person, job.place(), offline, proof, origins)?;
     crate::clock_check::record(conn, ctx, id, &check)?;
     crate::timesheet::new_time(conn, ctx, person, job.place(), at)?;
+    crate::time_fix::after_punch(conn, ctx, person, job.place(), at)?;
     event(
         conn,
         ctx,
@@ -562,6 +563,7 @@ pub fn clock_out(conn: &Connection, ctx: &Ctx, c: &ClockOut) -> CoreResult<()> {
         ],
     )?;
     let after = entry(conn, before.id, ctx.now_ns)?;
+    crate::time_fix::after_punch(conn, ctx, before.person_id, before.place_id, at)?;
     event(conn, ctx, "time.clock_out", Some(&before), &after)
 }
 
@@ -757,6 +759,93 @@ pub fn fix_entry(
     )?;
     let after = entry(conn, id, ctx.now_ns)?;
     event(conn, ctx, "time.fix", Some(&before), &after)
+}
+
+/// A manager adds a shift the person didn't clock, from an approved fix (#459):
+/// the same checks as fixing an entry (not your own, no overlap, the week not
+/// locked). `end` None leaves it open, when the person is still at work.
+pub(crate) fn add_missed(
+    conn: &Connection,
+    ctx: &Ctx,
+    person: i64,
+    job_id: i64,
+    start: u64,
+    end: Option<u64>,
+    reason: &str,
+) -> CoreResult<i64> {
+    let job = job_of(conn, job_id)?;
+    let owner: i64 = conn.query_row("SELECT person_id FROM job WHERE id = ?1", [job_id], |r| {
+        r.get(0)
+    })?;
+    if owner != person {
+        return Err(CoreError::Invalid("that job isn't theirs".into()));
+    }
+    access::authorize(conn, ctx, cap::TIME_MANAGE, job.place())?;
+    if people::current_jobs_of(conn, &ctx.actor, ctx.now_ns)?.is_some_and(|(me, _, _)| me == person)
+    {
+        return Err(CoreError::Denied(
+            "your own time is fixed by your manager".into(),
+        ));
+    }
+    if start > ctx.now_ns || end.is_some_and(|e| e > ctx.now_ns) {
+        return Err(CoreError::Invalid("times can't be in the future".into()));
+    }
+    if end.is_some_and(|e| e <= start) {
+        return Err(CoreError::Invalid(
+            "the clock-out is before the clock-in".into(),
+        ));
+    }
+    if end.is_none() && open_of(conn, person, ctx.now_ns)?.is_some() {
+        return Err(CoreError::Invalid("they are clocked in already".into()));
+    }
+    if crate::timesheet::locked(conn, person, job.place(), start)? {
+        return Err(CoreError::Invalid(
+            "that week's timesheet is submitted or approved; send it back or reopen it first"
+                .into(),
+        ));
+    }
+    let overlap: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM time_entry WHERE person_id = ?1
+                 AND started_at_ns < ?3 AND (ended_at_ns IS NULL OR ended_at_ns > ?2)",
+            rusqlite::params![person, start as i64, end.unwrap_or(u64::MAX >> 1) as i64],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if overlap.is_some() {
+        return Err(CoreError::Invalid(
+            "that overlaps another entry for the same person".into(),
+        ));
+    }
+    let note: String = format!("Added: {reason}")
+        .chars()
+        .take(MAX_NOTE_LEN)
+        .collect();
+    conn.execute(
+        "INSERT INTO time_entry (person_id, job_id, place_id, started_at_ns, ended_at_ns, note,
+             offline, created_by, updated_by, updated_at_ns)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?7, ?8)",
+        rusqlite::params![
+            person,
+            job.id,
+            job.place(),
+            start as i64,
+            end.map(|v| v as i64),
+            note,
+            &ctx.actor,
+            ctx.now_ns as i64
+        ],
+    )?;
+    let id = conn.last_insert_rowid();
+    crate::timesheet::new_time(conn, ctx, person, job.place(), start)?;
+    event(
+        conn,
+        ctx,
+        "time.add_missed",
+        None,
+        &entry(conn, id, ctx.now_ns)?,
+    )?;
+    Ok(id)
 }
 
 // ---------------------------------------------------------------- tag rules

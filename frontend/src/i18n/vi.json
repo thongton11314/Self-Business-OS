@@ -483,6 +483,166 @@
     "text": "Vào ca",
     "source": "1bc746ec"
   },
+  "today.fixTime": {
+    "text": "Quên chấm công vào hoặc ra? Sửa giờ của tôi",
+    "source": "82d5306e"
+  },
+  "undo.clockedIn": {
+    "text": "Đã chấm công vào. Bấm nhầm?",
+    "source": "5750a631"
+  },
+  "undo.clockedOut": {
+    "text": "Đã chấm công ra. Bấm nhầm?",
+    "source": "2d80259e"
+  },
+  "undo.button": {
+    "text": "Hoàn tác · {seconds}",
+    "source": "608cce9f"
+  },
+  "fix.title": {
+    "text": "Sửa giờ của tôi",
+    "source": "9d2afbef"
+  },
+  "fix.body": {
+    "text": "Quên chấm công vào hoặc ra? Hãy cho quản lý biết chuyện gì đã xảy ra. Giờ của bạn sẽ thay đổi khi họ duyệt.",
+    "source": "282ba314"
+  },
+  "fix.which": {
+    "text": "Ca nào",
+    "source": "15855a76"
+  },
+  "fix.missedShift": {
+    "text": "Một ca tôi hoàn toàn không chấm công",
+    "source": "604a2435"
+  },
+  "fix.job": {
+    "text": "Nơi làm",
+    "source": "9ad2489c"
+  },
+  "fix.start": {
+    "text": "Giờ vào",
+    "source": "1c65d73c"
+  },
+  "fix.end": {
+    "text": "Giờ ra",
+    "source": "c00681dd"
+  },
+  "fix.endNote": {
+    "text": "Để trống nếu bạn vẫn đang làm.",
+    "source": "b862e81e"
+  },
+  "fix.reason": {
+    "text": "Chuyện gì đã xảy ra?",
+    "source": "ec18301d"
+  },
+  "fix.reasonNote": {
+    "text": "Bắt buộc, để quản lý biết lý do.",
+    "source": "5c68144a"
+  },
+  "fix.send": {
+    "text": "Gửi cho quản lý",
+    "source": "892f5939"
+  },
+  "fix.sent": {
+    "text": "Đã gửi. Quản lý sẽ xem.",
+    "source": "185f6202"
+  },
+  "fix.mine": {
+    "text": "Các yêu cầu sửa của tôi",
+    "source": "506ddc88"
+  },
+  "fix.status.Pending": {
+    "text": "Đang chờ",
+    "source": "c9450e48"
+  },
+  "fix.status.Approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "fix.status.SentBack": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "fix.status.Cancelled": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "fix.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "fix.toApprove": {
+    "text": "Yêu cầu sửa giờ cần duyệt",
+    "source": "abfdc625"
+  },
+  "fix.nothing": {
+    "text": "Không có gì đang chờ.",
+    "source": "557e1271"
+  },
+  "fix.was": {
+    "text": "Trước đây {times}",
+    "source": "dbe1c136"
+  },
+  "fix.asks": {
+    "text": "Đề nghị {times}",
+    "source": "1c966470"
+  },
+  "fix.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "fix.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "fix.backNote": {
+    "text": "Vì sao bạn trả lại?",
+    "source": "0002845b"
+  },
+  "fix.open": {
+    "text": "vẫn đang làm",
+    "source": "195de3b2"
+  },
+  "rules.title": {
+    "text": "Quy tắc chấm công",
+    "source": "1bc79f18"
+  },
+  "rules.body": {
+    "text": "Số áp dụng cho cả tổ chức; mỗi nơi có thể có số riêng. Không ai bị chặn chấm công.",
+    "source": "093d4f19"
+  },
+  "rules.place": {
+    "text": "Nơi",
+    "source": "9ad2489c"
+  },
+  "rules.autoOut": {
+    "text": "Tự chấm công ra sau (giờ)",
+    "source": "41ba142c"
+  },
+  "rules.busy": {
+    "text": "Đánh dấu ngày có hơn (lần chấm vào và ra)",
+    "source": "e7bfc154"
+  },
+  "rules.fixDays": {
+    "text": "Nhân viên có thể sửa giờ bị thiếu tối đa (ngày trước)",
+    "source": "78365ce6"
+  },
+  "rules.default": {
+    "text": "Mặc định {n}",
+    "source": "8caa34ce"
+  },
+  "rules.save": {
+    "text": "Lưu quy tắc",
+    "source": "27d7db0f"
+  },
+  "rules.saved": {
+    "text": "Đã lưu",
+    "source": "8a6979e4"
+  },
+  "timeline.busy": {
+    "text": "{count} lần chấm vào và ra ngày {date}",
+    "source": "7df87cc8"
+  },
   "clockCheck.setupTitle": {
     "text": "Một bước nhanh trước khi chấm công",
     "source": "df35878b"

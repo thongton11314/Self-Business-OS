@@ -16,7 +16,7 @@ Last checked: 2026-12-15. Prices: [ICP cycle costs](https://docs.internetcompute
 | Upgrade or deploy | All the instructions `pre_upgrade`, `post_upgrade` and migrations use, plus the Wasm and asset upload | Ours: ~14B in PocketIC; 30 to 60B on staging for the organization canister, ~12B for the frontend's ~30 MB of assets |
 | Idle | Storage, and any timers | Timers are the usual surprise: one that re-armed every round cost us ~1.2T overnight (#151) |
 
-**How prices scale with the subnet.** Standard subnets cost `n / 13` of the list price (a 34-node fiduciary subnet is ~2.6×). SEV (confidential, AMD SEV-SNP) subnets scale by `n / 7` instead, so **a 7-node confidential subnet costs the same per operation as a 13-node standard one**. Moving off the confidential subnet would not lower the per-call price; it was kept for security ([0059](decisions/0059-stay-on-confidential-subnet.md)).
+**How prices scale with the subnet.** Standard subnets cost `n / 13` of the list price (a 34-node fiduciary subnet is ~2.6×). SEV (confidential, AMD SEV-SNP) subnets scale by `n / 7` instead, so **a 7-node confidential subnet costs the same per operation as a 13-node standard one**. Moving off the confidential subnet would not lower the per-call price; it was kept for security ([0060](decisions/0060-stay-on-confidential-subnet.md)).
 
 **Reserve is not spend.** The freezing threshold holds back a number of days of idle cost (ours: staging 30, production 180), and an upgrade must be able to prepay its instruction limit. Keep a few hundred billion cycles above the reserve.
 
@@ -91,7 +91,7 @@ A checklist for the next project:
 
 ## 7. ICP and a cloud together (future direction)
 
-For scale beyond one business, or for heavy AI and reporting, let each side do what it's best at ([0060](decisions/0060-hybrid-icp-and-cloud-later.md)):
+For scale beyond one business, or for heavy AI and reporting, let each side do what it's best at ([0061](decisions/0061-hybrid-icp-and-cloud-later.md)):
 
 - **ICP keeps the records that must be trusted:** money movements, approvals, clock-ins, role and ownership changes, the audit log.
 - **A cloud service handles volume:** dashboards, reports and search from a read copy, file storage, email, AI and analytics.

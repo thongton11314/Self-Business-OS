@@ -525,6 +525,14 @@ pub struct TimelineRowView {
     pub bars: Vec<TimelineBarView>,
     pub minutes: u64,
     pub overtime_minutes: u64,
+    /// Days with more clock-ins and outs than the place allows (#459).
+    pub busy_days: Vec<BusyDayView>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BusyDayView {
+    pub date: String,
+    pub punches: u32,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -550,6 +558,11 @@ impl From<bos_core::timeline::Timeline> for TimelineView {
                     person_name: r.person_name,
                     minutes: r.minutes,
                     overtime_minutes: r.overtime_minutes,
+                    busy_days: r
+                        .busy_days
+                        .into_iter()
+                        .map(|(date, punches)| BusyDayView { date, punches })
+                        .collect(),
                     bars: r
                         .bars
                         .into_iter()
@@ -569,6 +582,130 @@ impl From<bos_core::timeline::Timeline> for TimelineView {
                         .collect(),
                 })
                 .collect(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------- forgotten punches (#459)
+
+use bos_core::time_fix as tf;
+
+/// A place's own clock rules; an empty field follows the place above.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ClockRulesView {
+    pub node_id: u64,
+    /// Clock people out automatically after this many hours (4 to 24; default 12).
+    pub auto_out_hours: Option<u32>,
+    /// Flag a day with more clock-ins and outs than this (2 to 50; default 6).
+    pub busy_punches: Option<u32>,
+    /// Staff can ask to fix time this many days back (1 to 31; default 7).
+    pub fix_days: Option<u32>,
+}
+
+impl ClockRulesView {
+    pub fn to_core(&self) -> tf::RuleSetting {
+        tf::RuleSetting {
+            auto_out_hours: self.auto_out_hours,
+            busy_punches: self.busy_punches,
+            fix_days: self.fix_days,
+        }
+    }
+    pub fn from_core(node: i64, s: tf::RuleSetting) -> Self {
+        ClockRulesView {
+            node_id: node as u64,
+            auto_out_hours: s.auto_out_hours,
+            busy_punches: s.busy_punches,
+            fix_days: s.fix_days,
+        }
+    }
+}
+
+/// What Undo took back.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UndoneKind {
+    ClockIn,
+    ClockOut,
+}
+
+impl From<tf::Undone> for UndoneKind {
+    fn from(u: tf::Undone) -> Self {
+        match u {
+            tf::Undone::ClockIn => UndoneKind::ClockIn,
+            tf::Undone::ClockOut => UndoneKind::ClockOut,
+        }
+    }
+}
+
+/// A fix the caller asks for: new times on one of their entries, or a shift
+/// they didn't clock (`entry_id` empty, `job_id` set).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimeFixInput {
+    pub entry_id: Option<u64>,
+    pub job_id: Option<u64>,
+    pub start_ns: Option<u64>,
+    pub end_ns: Option<u64>,
+    pub reason: String,
+}
+
+impl TimeFixInput {
+    pub fn to_core(&self) -> Result<tf::FixInput, ApiError> {
+        Ok(tf::FixInput {
+            entry_id: self.entry_id.map(id).transpose()?,
+            job_id: self.job_id.map(id).transpose()?,
+            start_ns: self.start_ns,
+            end_ns: self.end_ns,
+            reason: self.reason.clone(),
+        })
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimeFixStatus {
+    Pending,
+    Approved,
+    SentBack,
+    Cancelled,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimeFixView {
+    pub id: u64,
+    pub person_id: u64,
+    pub person_name: String,
+    pub place_id: u64,
+    pub entry_id: Option<u64>,
+    /// The entry's times now, to show next to the asked-for ones.
+    pub was_start_ns: Option<u64>,
+    pub was_end_ns: Option<u64>,
+    pub start_ns: Option<u64>,
+    pub end_ns: Option<u64>,
+    pub reason: String,
+    pub status: TimeFixStatus,
+    pub note: Option<String>,
+    pub created_at_ns: u64,
+}
+
+impl From<tf::Fix> for TimeFixView {
+    fn from(f: tf::Fix) -> Self {
+        TimeFixView {
+            id: f.id as u64,
+            person_id: f.person_id as u64,
+            person_name: f.person_name,
+            place_id: f.place_id as u64,
+            entry_id: f.entry_id.map(|v| v as u64),
+            was_start_ns: f.was_start_ns,
+            was_end_ns: f.was_end_ns,
+            start_ns: f.start_ns,
+            end_ns: f.end_ns,
+            reason: f.reason,
+            status: match f.status {
+                tf::Status::Pending => TimeFixStatus::Pending,
+                tf::Status::Approved => TimeFixStatus::Approved,
+                tf::Status::SentBack => TimeFixStatus::SentBack,
+                tf::Status::Cancelled => TimeFixStatus::Cancelled,
+            },
+            note: f.note,
+            created_at_ns: f.created_at_ns,
         }
     }
 }
