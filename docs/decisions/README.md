@@ -55,6 +55,8 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0049](0049-staff-never-see-icp.md) | Staff never see ICP: provider buttons first, passkey tucked away (#421) | 2026-12-14 | Accepted |
 | [0050](0050-several-owners-and-stepping-down.md) | Several owners: co-owners through the handover with a 24-hour wait, any owner removes another or steps down after 24 hours, admins step down; at least one owner and one admin stay (#432) | 2026-12-15 | Accepted |
 | [0051](0051-admins-above-owners-for-access-and-setup.md) | Admins above owners for access and setup: Admins add and remove Admins and owners (24-hour waits), owners run money and people, settings hidden from owners while an Admin exists, owners act as Admins when there is none | 2026-12-15 | Accepted |
+| [0053](0053-stay-on-confidential-subnet.md) | Stay on the confidential subnet: cost work happens in code, deploys and timers; by the price list the 7-node SEV subnet costs the same per operation as a 13-node standard one | 2026-12-15 | Accepted |
+| [0054](0054-hybrid-icp-and-cloud-later.md) | ICP plus a cloud service as a future direction: trusted records on ICP, volume and AI on a cloud read copy; not built now | 2026-12-15 | Accepted (direction) |
 
 ## Adding or changing a decision
 

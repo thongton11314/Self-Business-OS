@@ -9,6 +9,7 @@ Business OS is the owner's ICP + Rust back-office app. Chat history and Claude m
 3. `docs/design/business-os-design.md`: full design detail (snapshot of the live design doc).
 4. `docs/hosting-runbook.md` before touching hosting, release or security config.
 5. `docs/testing.md` before adding tests or changing CI: the test layers and the rules for feature PRs.
+6. `docs/icp-playbook.md` before work that changes cycle cost (calls, timers, deploys, subnets): what costs cycles here and how to measure it.
 
 ## Keep the memory current
 
