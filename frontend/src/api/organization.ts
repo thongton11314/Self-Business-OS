@@ -456,6 +456,8 @@ const ERROR_KEYS: Record<string, MessageKey> = {
   "sign in to accept the invite": "error.msg.signInInvite",
   "you can't accept an invite you sent yourself": "error.msg.ownInvite",
   "no change is waiting": "error.msg.noChangeWaiting",
+  "you're doing that too fast; wait a minute and try again": "error.msg.tooFast",
+  "you've reached today's limit of actions; try again tomorrow": "error.msg.tooManyToday",
 };
 
 /** A canister message in the person's language, when it has a key. */

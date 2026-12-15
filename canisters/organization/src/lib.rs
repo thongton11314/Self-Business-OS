@@ -18,6 +18,7 @@ pub mod bills_api;
 pub mod books_api;
 pub mod budgets_api;
 pub mod bulk_invites_api;
+pub mod call_limits;
 pub mod cash_api;
 pub mod claims_api;
 pub mod customers_api;
@@ -212,6 +213,16 @@ fn health() -> Health {
 fn inspect_message() {
     let method = ic_cdk::api::msg_method_name();
     let caller = ic_cdk::api::msg_caller();
+    // A client's invoice link: only a code that opens a live invoice gets in
+    // (#454); the lookup reads only.
+    if method == "open_shared_invoice" {
+        let live = candid::decode_one::<String>(&ic_cdk::api::msg_arg_data())
+            .map(|code| db::with_conn(|c| bos_core::invoices::link_is_live(c, &code, now_ns())))
+            .unwrap_or(false);
+        if !live {
+            return;
+        }
+    }
     if guard::accept_message(
         &method,
         &caller.to_text(),
@@ -1749,6 +1760,15 @@ fn invariants() -> ApiResult<InvariantsView> {
     guard::controller("invariants", |c, _| {
         bos_core::metrics::invariants(c).map(Into::into)
     })
+}
+
+/// How often one person can act (#453): updates a minute and a day. Controllers
+/// only; tests and the scenario runner raise them. An upgrade puts back the
+/// defaults.
+#[ic_cdk::update]
+fn set_call_limits(limits: call_limits::CallLimits) -> ApiResult<call_limits::CallLimits> {
+    guard::controller("set_call_limits", |_, _| Ok(()))?;
+    call_limits::set_limits(limits)
 }
 
 /// The same switch with the controller key (incident response, step 1).
@@ -3445,7 +3465,8 @@ fn person_identity_link(person_id: u64) -> ApiResult<Option<IdentityLinkView>> {
 }
 
 thread_local! {
-    /// Nonces for Internet Identity attribute requests; an upgrade clears them.
+    /// Signed nonces for Internet Identity attribute requests; an upgrade
+    /// clears the key and the used ones.
     static NONCES: std::cell::RefCell<attributes::Nonces> = std::cell::RefCell::default();
 }
 
@@ -3454,10 +3475,17 @@ thread_local! {
 #[ic_cdk::update(name = "_internet_identity_sign_in_start")]
 async fn internet_identity_sign_in_start() -> ApiResult<Vec<u8>> {
     guard::before_cost("_internet_identity_sign_in_start")?;
-    let nonce = random_bytes().await?.to_vec();
+    guard::count_open_call("_internet_identity_sign_in_start", &guard::ctx())?;
+    // The signing key is made once per upgrade; every later start is free of
+    // management-canister calls and keeps nothing (#454).
+    if !NONCES.with_borrow(|n| n.has_key()) {
+        let key = random_bytes().await?;
+        NONCES.with_borrow_mut(|n| n.set_key(key));
+    }
     let now = guard::ctx().now_ns;
-    NONCES.with_borrow_mut(|n| n.issue(nonce.clone(), now));
-    Ok(nonce)
+    NONCES
+        .with_borrow_mut(|n| n.issue(now))
+        .ok_or(ApiError::Internal)
 }
 
 /// Finishes it: checks the bundle Internet Identity signed and attached to
@@ -5260,6 +5288,28 @@ mod tests {
 
     /// Every method in the Candid file is listed in `guard::METHODS`, and every
     /// listed method exists: a new method can't ship without a declared guard.
+    #[test]
+    fn the_query_list_matches_the_candid_file() {
+        let did = include_str!("../organization.did");
+        let service = &did[did.find("service :").expect("service")..];
+        let body: String = service
+            .lines()
+            .filter(|l| !l.trim().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let body = &body[body.find('{').expect("{") + 1..body.rfind('}').expect("}")];
+        let mut queries: Vec<&str> = body
+            .split(';')
+            .map(str::trim)
+            .filter(|d| d.ends_with("query"))
+            .filter_map(|d| d.split_once(" : ").map(|(n, _)| n.trim()))
+            .collect();
+        queries.sort_unstable();
+        let mut listed = guard::QUERIES.to_vec();
+        listed.sort_unstable();
+        assert_eq!(listed, queries, "update guard::QUERIES to match the .did");
+    }
+
     #[test]
     fn every_candid_method_has_a_declared_guard() {
         let did = include_str!("../organization.did");

@@ -1478,6 +1478,12 @@ fn linked_invoice(conn: &Connection, code_hex: &str, now_ns: u64) -> CoreResult<
     .ok_or_else(link_unknown)
 }
 
+/// Whether `code_hex` opens a live invoice link: the free ingress filter drops
+/// calls with any other code (#454). Reads only.
+pub fn link_is_live(conn: &Connection, code_hex: &str, now_ns: u64) -> bool {
+    linked_invoice(conn, code_hex, now_ns).is_ok()
+}
+
 /// Opens the invoice behind a private link, for anyone holding it (the client
 /// has no account), and records the view: the time only, nothing about who.
 pub fn open_by_link(conn: &Connection, ctx: &Ctx, code_hex: &str) -> CoreResult<PublicInvoice> {

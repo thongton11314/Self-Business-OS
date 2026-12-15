@@ -2617,6 +2617,8 @@
   "error.msg.signInInvite": "sign in to accept the invite",
   "error.msg.ownInvite": "you can't accept an invite you sent yourself",
   "error.msg.noChangeWaiting": "no change is waiting",
+  "error.msg.tooFast": "you're doing that too fast; wait a minute and try again",
+  "error.msg.tooManyToday": "you've reached today's limit of actions; try again tomorrow",
   "ask.askBusinessOs": "Ask Business OS",
   "ask.questionsAndAnswers": "Questions and answers",
   "ask.workingItOut": "Working it out…",

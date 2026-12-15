@@ -193,15 +193,17 @@ fn send_share_pay_and_credit() {
     .unwrap();
     assert_eq!(public.total_cents, 120_000);
     assert_eq!(public.company_name, "Company A");
+    // A wrong code is dropped before it runs (#454).
     let wrong = "0".repeat(64);
-    assert!(call_update::<ApiResult<PublicInvoiceView>>(
-        &b.pic,
-        b.id,
-        Principal::anonymous(),
-        "open_shared_invoice",
-        (wrong,),
-    )
-    .is_err());
+    assert!(b
+        .pic
+        .update_call(
+            b.id,
+            Principal::anonymous(),
+            "open_shared_invoice",
+            candid::encode_args((wrong,)).unwrap(),
+        )
+        .is_err());
 
     // Partial payment, then a $700 credit that waits for the owner.
     call_update::<ApiResult<u64>>(
@@ -271,14 +273,16 @@ fn send_share_pay_and_credit() {
     );
     call_update::<ApiResult<()>>(&b.pic, b.id, accountant(), "revoke_invoice_link", (draft,))
         .unwrap();
-    assert!(call_update::<ApiResult<PublicInvoiceView>>(
-        &b.pic,
-        b.id,
-        Principal::anonymous(),
-        "open_shared_invoice",
-        (code,),
-    )
-    .is_err());
+    // Now dropped before it runs: no live invoice has that code (#454).
+    assert!(b
+        .pic
+        .update_call(
+            b.id,
+            Principal::anonymous(),
+            "open_shared_invoice",
+            candid::encode_args((code,)).unwrap(),
+        )
+        .is_err());
 }
 
 #[test]

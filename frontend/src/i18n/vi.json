@@ -10387,6 +10387,14 @@
     "text": "không có thay đổi nào đang chờ",
     "source": "13c2a6cd"
   },
+  "error.msg.tooFast": {
+    "text": "bạn thao tác quá nhanh; hãy đợi một phút rồi thử lại",
+    "source": "9d5aaebf"
+  },
+  "error.msg.tooManyToday": {
+    "text": "bạn đã đạt giới hạn thao tác hôm nay; hãy thử lại vào ngày mai",
+    "source": "346ee69f"
+  },
   "topup.title": {
     "text": "Tự động nạp cycles",
     "source": "e21cc0bb"
