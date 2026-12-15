@@ -65,7 +65,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0059](0059-forgotten-punches.md) | Forgotten clock-ins and outs: no cap (busy days over 6 punches are flagged), a one-minute undo, staff ask for time fixes that a manager approves, automatic clock-out after 12 hours (set by Owners or Global Admins), shift reminders on simple schedules, opt-in location reminders (#459, #460, #461) | 2026-12-15 | Accepted |
 | [0060](0060-stay-on-confidential-subnet.md) | Stay on the confidential subnet: cost work happens in code, deploys and timers; by the price list the 7-node SEV subnet costs the same per operation as a 13-node standard one | 2026-12-15 | Accepted |
 | [0061](0061-hybrid-icp-and-cloud-later.md) | ICP plus a cloud service as a future direction: trusted records on ICP, volume and AI on a cloud read copy; not built now | 2026-12-15 | Accepted (direction) |
-| [0062](0062-staging-scenario-keys-from-the-deploy-key.md) | The staging scenario's people sign with keys derived from the staging deploy key; app sign-ins only, the runner is Admin only by the owner's grant (#431) | 2026-12-15 | Proposed |
+| [0062](0062-staging-scenario-keys-from-the-deploy-key.md) | The staging scenario's people sign with keys derived from the staging deploy key; app sign-ins only, the runner is Admin only by the owner's grant (#431) | 2026-12-15 | Accepted |
 
 ## Adding or changing a decision
 
