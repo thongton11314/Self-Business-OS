@@ -415,21 +415,27 @@ type Built = (Vec<Line>, Vec<(String, i64)>);
 /// Revenue and expense posted by intercompany entries (#297) over the range,
 /// taken out per account code: what one company charged another is neither
 /// revenue nor cost of the group.
+/// Between-company lines in a P&L, per company. Driven by the partial index of
+/// between-company journals: the planner otherwise picked the company's posted
+/// journals (every one of them) and the organization-wide 3-year P&L went from
+/// ~224M to ~870M instructions on the benchmark dataset (#449).
+const PNL_ELIMINATIONS_SQL: &str =
+    "SELECT a.code, a.name, a.account_type, SUM(l.debit_cents - l.credit_cents)
+         FROM journal j INDEXED BY journal_partner
+         JOIN journal_line l ON l.journal_id = j.id
+         JOIN account a ON a.id = l.account_id
+         WHERE j.partner_journal_id IS NOT NULL AND j.status = 'posted'
+           AND j.legal_entity_id = ?1 AND j.period BETWEEN ?2 AND ?3
+           AND a.account_type IN ('revenue', 'expense')
+         GROUP BY a.code, a.account_type";
+
 fn pnl_eliminations(
     conn: &Connection,
     entities: &[i64],
     from: u32,
     to: u32,
 ) -> CoreResult<Vec<Line>> {
-    let mut stmt = conn.prepare_cached(
-        "SELECT a.code, a.name, a.account_type, SUM(l.debit_cents - l.credit_cents)
-         FROM journal j JOIN journal_line l ON l.journal_id = j.id
-         JOIN account a ON a.id = l.account_id
-         WHERE j.partner_journal_id IS NOT NULL AND j.status = 'posted'
-           AND j.legal_entity_id = ?1 AND j.period BETWEEN ?2 AND ?3
-           AND a.account_type IN ('revenue', 'expense')
-         GROUP BY a.code, a.account_type",
-    )?;
+    let mut stmt = conn.prepare_cached(PNL_ELIMINATIONS_SQL)?;
     let mut by: BTreeMap<(Section, String), Line> = BTreeMap::new();
     for &e in entities {
         let got = stmt.query_map((e, from, to), |r| {
@@ -683,6 +689,24 @@ mod tests {
     use super::*;
     use crate::fixture::*;
     use crate::ledger::{approve_journal, create_journal, JournalInput, LineInput};
+
+    /// #449: between-company lines come from the partial index, not from a
+    /// scan of every posted journal of the company.
+    #[test]
+    fn eliminations_read_only_between_company_journals() {
+        let conn = crate::test_db();
+        let plan: Vec<String> = conn
+            .prepare(&format!("EXPLAIN QUERY PLAN {PNL_ELIMINATIONS_SQL}"))
+            .unwrap()
+            .query_map((1, 202401, 202612), |r| r.get::<_, String>(3))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert!(
+            plan[0].contains("journal_partner"),
+            "first step should use the between-company index: {plan:?}"
+        );
+    }
 
     fn acct(s: &Sample, entity: i64, code: &str) -> i64 {
         s.conn
