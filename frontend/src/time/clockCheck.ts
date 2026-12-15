@@ -1,4 +1,4 @@
-// Clock-in check (#444, decision 0055): Face ID or a fingerprint through a
+// Clock-in check (#444, decision 0056): Face ID or a fingerprint through a
 // passkey for this app, or a small front-camera photo. The face never leaves the
 // phone: the canister keeps only the passkey's public key and checks each
 // signature over a one-time challenge it gave out.

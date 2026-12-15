@@ -1,4 +1,4 @@
-//! Clock-in check (#444, decision 0055): stops people clocking in for each other.
+//! Clock-in check (#444, decision 0056): stops people clocking in for each other.
 //!
 //! A place may ask each clock-in to be confirmed in one of two ways:
 //!
