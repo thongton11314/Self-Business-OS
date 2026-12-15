@@ -18,6 +18,7 @@ pub mod bills_api;
 pub mod books_api;
 pub mod budgets_api;
 pub mod bulk_invites_api;
+pub mod call_limits;
 pub mod cash_api;
 pub mod claims_api;
 pub mod customers_api;
@@ -56,6 +57,7 @@ pub mod shares_api;
 pub mod tasks_api;
 pub mod time_api;
 pub mod topup_api;
+pub mod work_style_api;
 
 use api::*;
 use assistant_api::{
@@ -92,6 +94,7 @@ use sensitive_api::*;
 use shares_api::*;
 use tasks_api::*;
 use time_api::*;
+use work_style_api::*;
 
 /// Name reported by `health`, used by smoke tests after each deploy.
 pub const CANISTER_NAME: &str = "organization";
@@ -1569,6 +1572,32 @@ fn set_map_provider(provider: MapProviderKey) -> ApiResult<()> {
     })
 }
 
+/// How the business works (0056): at its places, remote, or a mix. None until
+/// the owner or an admin picks, which behaves as at its places.
+#[ic_cdk::query]
+fn work_style() -> ApiResult<Option<WorkStyleKey>> {
+    guard::query("work_style", |c, ctx| {
+        Ok(bos_core::work_style::get(c, ctx)?.map(Into::into))
+    })
+}
+
+/// Picks how the business works (owner and admins). Audited.
+#[ic_cdk::update]
+fn set_work_style(style: WorkStyleKey) -> ApiResult<()> {
+    guard::update("set_work_style", None, |c, ctx| {
+        bos_core::work_style::set(c, ctx, style.into())
+    })
+}
+
+/// The team the caller can see, by the state remote people work from and by
+/// place for everyone else, with how many are clocked in. Counts only.
+#[ic_cdk::query]
+fn team_by_state() -> ApiResult<TeamView> {
+    guard::query("team_by_state", |c, ctx| {
+        Ok(bos_core::work_style::team_by_state(c, ctx)?.into())
+    })
+}
+
 /// Audit events the caller may read (`audit.read` at their places), newest
 /// first, a page at a time.
 #[ic_cdk::query]
@@ -1655,6 +1684,15 @@ fn invariants() -> ApiResult<InvariantsView> {
     guard::controller("invariants", |c, _| {
         bos_core::metrics::invariants(c).map(Into::into)
     })
+}
+
+/// How often one person can act (#453): updates a minute and a day. Controllers
+/// only; tests and the scenario runner raise them. An upgrade puts back the
+/// defaults.
+#[ic_cdk::update]
+fn set_call_limits(limits: call_limits::CallLimits) -> ApiResult<call_limits::CallLimits> {
+    guard::controller("set_call_limits", |_, _| Ok(()))?;
+    call_limits::set_limits(limits)
 }
 
 /// The same switch with the controller key (incident response, step 1).

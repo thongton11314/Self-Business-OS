@@ -53,6 +53,7 @@ Optional inputs for the integration tests (CI sets them with `scripts/test-basel
 - Anything kept across upgrades gets a line in the upgrade test: seed it, upgrade, check it survived. Timers are re-armed in `post_upgrade` and the test checks that.
 - A Candid change that breaks old clients fails CI. If it is intended, the PR says why and the owner approves (CLAUDE.md, definition of done). Adding a case to a variant that an existing method returns (a new node kind, task kind or alert kind) is such a break: `icp deploy` refuses it on staging too. Prefer a new method or a new optional field, or ask the owner first (#346).
 - No real personal data in fixtures: generated names only.
+- Integration tests run many calls at one PocketIC time, so `install` and `upgrade` raise the organization canister's per-person limits (`relax_call_limits`, #453). A test that installs a canister another way calls it too; `tests/call_limits.rs` tests the real limits.
 
 ## Required checks on `main`
 

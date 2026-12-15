@@ -655,6 +655,9 @@ type BusinessLineView = record {
   // YYYY-MM-DD; for a planned line, the planned start.
   started_on : opt text;
 };
+// The limits in force. Controllers can change them (tests and the scenario
+// runner raise them); an upgrade puts back the defaults.
+type CallLimits = record { per_day : nat32; per_minute : nat32 };
 type CashBagView = record {
   id : nat64;
   // Matched to a line in the bank inbox.
@@ -1644,6 +1647,8 @@ type JobChangeView = record {
 type JobInputView = record {
   id : opt nat64;
   location_id : opt nat64;
+  // Remote with a state and time zone (0056); none works at the place.
+  remote : opt RemoteInputView;
   pay_type : PayTypeKey;
   end_date : opt text;
   start_date : text;
@@ -1701,6 +1706,8 @@ type JobView = record {
   id : nat64;
   // None: works for the company as a whole.
   location_id : opt nat64;
+  // Works remotely from this state, in this time zone (0056). None: at the place.
+  remote : opt RemoteView;
   title_archived : bool;
   job_title : opt text;
   pay_type : PayTypeKey;
@@ -2353,6 +2360,8 @@ type PayrollDifference = variant {
   NoApprovedTime : record { person_id : nat64; person_name : text };
 };
 type PayrollExportPersonView = record {
+  // The two-letter state in the file's `work_state` column; none means blank.
+  work_state : opt text;
   provider_id : opt text;
   person_id : nat64;
   person_name : text;
@@ -2756,6 +2765,11 @@ type ReminderView = record {
   due_date : opt text;
   "record" : opt text;
 };
+// A remote job as entered; a blank time zone takes the state's usual one.
+type RemoteInputView = record { time_zone : opt text; state : text };
+// Where a remote job's person works from: a US state code and the time zone
+// their clock-ins, days and weeks are counted in.
+type RemoteView = record { time_zone : text; state : text };
 type ReopenStatus = variant {
   // Takes effect at `effective_at_ns`, 24 hours after approval.
   Approved;
@@ -2906,22 +2920,25 @@ type Result_167 = variant { Ok : SensitiveKey; Err : ApiError };
 type Result_168 = variant { Ok : SensitivePublicKey; Err : ApiError };
 type Result_169 = variant { Ok : vec SessionLengthView; Err : ApiError };
 type Result_17 = variant { Ok : vec BankRuleSuggestionView; Err : ApiError };
-type Result_170 = variant { Ok : RoleChangeView; Err : ApiError };
-type Result_171 = variant { Ok : vec SetupStepView; Err : ApiError };
-type Result_172 = variant { Ok : vec ShareAccessView; Err : ApiError };
-type Result_173 = variant { Ok : ExportStarted; Err : ApiError };
-type Result_174 = variant { Ok : SignInMoveStarted; Err : ApiError };
-type Result_175 = variant { Ok : StatementView; Err : ApiError };
-type Result_176 = variant { Ok : vec TaskView; Err : ApiError };
-type Result_177 = variant { Ok : vec TagRuleView; Err : ApiError };
-type Result_178 = variant { Ok : TimelineView; Err : ApiError };
-type Result_179 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
+type Result_170 = variant { Ok : CallLimits; Err : ApiError };
+type Result_171 = variant { Ok : RoleChangeView; Err : ApiError };
+type Result_172 = variant { Ok : vec SetupStepView; Err : ApiError };
+type Result_173 = variant { Ok : vec ShareAccessView; Err : ApiError };
+type Result_174 = variant { Ok : ExportStarted; Err : ApiError };
+type Result_175 = variant { Ok : SignInMoveStarted; Err : ApiError };
+type Result_176 = variant { Ok : StatementView; Err : ApiError };
+type Result_177 = variant { Ok : vec TaskView; Err : ApiError };
+type Result_178 = variant { Ok : TeamView; Err : ApiError };
+type Result_179 = variant { Ok : vec TagRuleView; Err : ApiError };
 type Result_18 = variant { Ok : vec TransferCandidateView; Err : ApiError };
-type Result_180 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_181 = variant { Ok : SharedFilesView; Err : ApiError };
-type Result_182 = variant { Ok : vec WaitingBudgetView; Err : ApiError };
-type Result_183 = variant { Ok : Me; Err : ApiError };
-type Result_184 = variant { Ok : MonthReviewOutcome; Err : ApiError };
+type Result_180 = variant { Ok : TimelineView; Err : ApiError };
+type Result_181 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
+type Result_182 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_183 = variant { Ok : SharedFilesView; Err : ApiError };
+type Result_184 = variant { Ok : vec WaitingBudgetView; Err : ApiError };
+type Result_185 = variant { Ok : Me; Err : ApiError };
+type Result_186 = variant { Ok : opt WorkStyleKey; Err : ApiError };
+type Result_187 = variant { Ok : MonthReviewOutcome; Err : ApiError };
 type Result_19 = variant { Ok : vec BillAgingRow; Err : ApiError };
 type Result_2 = variant { Ok : nat64; Err : ApiError };
 type Result_20 = variant { Ok : BudgetView; Err : ApiError };
@@ -3547,6 +3564,28 @@ type TaskView = record {
   // The receipt or bill file to show on the card (#387); claims and bills only.
   file_id : opt nat64;
 };
+// One group on the "Your team" card: remote people in a state, or the people
+// at one place.
+type TeamGroupView = record {
+  remote : bool;
+  people : nat32;
+  place_name : opt text;
+  // Counted only where the caller reads time.
+  clocked_in : nat32;
+  // Remote people: their US state code.
+  state : opt text;
+  place_id : opt nat64;
+};
+// The team the caller can see, by state and place. Counts only.
+type TeamView = record {
+  remote : nat32;
+  states : nat32;
+  // Largest first.
+  groups : vec TeamGroupView;
+  people : nat32;
+  clocked_in : nat32;
+  style : WorkStyleKey;
+};
 type ThemeKey = variant { Light; System; Dark };
 type TimeEntryView = record {
   id : nat64;
@@ -3754,6 +3793,15 @@ type WidgetRowView = record {
   values : vec int64;
   label : text;
   client_id : opt nat64;
+};
+// How the whole business works.
+type WorkStyleKey = variant {
+  // Remote or a virtual office: any office is a mailing address.
+  Remote;
+  // At its own offices, shops or sites.
+  Places;
+  // Some at its places, some remote.
+  Mixed;
 };
 service : () -> {
   // Finishes it: checks the bundle Internet Identity signed and attached to
@@ -4559,6 +4607,10 @@ service : () -> {
   set_bill_repeat_state : (nat64, RepeatAction) -> (Result_6);
   // The owner's thresholds for over-budget alerts and location health.
   set_budget_alert_settings : (BudgetAlertSettings) -> (Result_6);
+  // How often one person can act (#453): updates a minute and a day. Controllers
+  // only; tests and the scenario runner raise them. An upgrade puts back the
+  // defaults.
+  set_call_limits : (CallLimits) -> (Result_170);
   // Sets or changes a retainer client's monthly draft invoice (#301). Drafts
   // are prepared on the day and never sent without a person.
   set_client_retainer : (nat64, RetainerInput) -> (Result_6);
@@ -4621,15 +4673,17 @@ service : () -> {
   set_review_template : (ReviewTemplateView) -> (Result_6);
   // Switches one permission on or off for a role. Everyday permissions: admins
   // and the owner, at once. Owner-only ones: the owner; giving one waits 24 hours.
-  set_role_permission : (SetRolePermissionRequest) -> (Result_170);
+  set_role_permission : (SetRolePermissionRequest) -> (Result_171);
   // Sets a role's session length, 1 to 24 hours.
   set_session_length : (RoleKey, nat32) -> (Result_6);
   // Requires a tag at a place or for a job title, or stops requiring it.
   set_time_tag_rule : (TagRuleView, bool) -> (Result_6);
+  // Picks how the business works (owner and admins). Audited.
+  set_work_style : (WorkStyleKey) -> (Result_6);
   // The guided setup checklist, for people who manage the organization.
-  setup_progress : () -> (Result_171) query;
+  setup_progress : () -> (Result_172) query;
   // Every attempt through a share link, allowed or refused.
-  share_link_log : (nat64) -> (Result_172) query;
+  share_link_log : (nat64) -> (Result_173) query;
   // The person signs that they received their cash pay (#278).
   sign_cash_receipt : (nat64) -> (Result_6);
   // The owner records a paper signature for a cash receipt (#278).
@@ -4653,10 +4707,10 @@ service : () -> {
   start_budget : (nat64, nat32) -> (Result_2);
   // Starts an encrypted export: copies the database to a snapshot and returns
   // the file's first bytes. Download the rest with `export_chunk`.
-  start_export : () -> (Result_173);
+  start_export : () -> (Result_174);
   // The same encrypted export for a canister controller: the owner's nightly
   // script (decision 0029 #3, #227). Same file, same key, same audit entries.
-  start_export_by_controller : () -> (Result_173);
+  start_export_by_controller : () -> (Result_174);
   // An Admin removes an owner, or an owner steps down, after 24 hours (0051).
   // Needs a freshly confirmed authenticator code; another owner must remain.
   start_owner_removal : (principal, HandoverKeepAs) -> (Result_23);
@@ -4667,11 +4721,11 @@ service : () -> {
   // The owner starts moving someone's access to the new sign-in they made on a
   // new device (#376). Needs a fresh authenticator code. Emails the person a
   // one-time link and returns it to text or show as a QR code.
-  start_sign_in_move : (principal, text) -> (Result_174);
+  start_sign_in_move : (principal, text) -> (Result_175);
   // A P&L, balance sheet or cash flow for a location, a company or the whole
   // organization, from the running balances. Each line lists its accounts for
   // drill-down.
-  statement : (StatementRequest) -> (Result_175) query;
+  statement : (StatementRequest) -> (Result_176) query;
   // An Admin gives up Admin at once, as long as another Admin remains (0050).
   step_down_admin : () -> (Result_81);
   // Sends a draft bill for approval.
@@ -4688,29 +4742,32 @@ service : () -> {
   tag_time : (TimeTag) -> (Result_6);
   // The caller's tasks: approvals waiting for them under their current grants,
   // their reminders and mentions. An update call, like Home (review S3).
-  tasks : () -> (Result_176);
+  tasks : () -> (Result_177);
+  // The team the caller can see, by the state remote people work from and by
+  // place for everyone else, with how many are clocked in. Counts only.
+  team_by_state : () -> (Result_178) query;
   // Tests a connection with a real call (for email: a message to Resend's test
   // inbox) and shows the result on the card. Owner and admins.
   test_integration : (text) -> (Result_43);
   // Waiting time-off requests the caller may decide (#396). Never their own.
   time_off_requests_to_decide : () -> (Result_135) query;
   // Where a tag is required at clock-out.
-  time_tag_rules : () -> (Result_177) query;
+  time_tag_rules : () -> (Result_179) query;
   // Who worked when (#390): each person's clock-in to clock-out bars at a place
   // and below (or everywhere the caller reaches), up to 31 days. Without
   // `time.read`, only the caller's own row.
-  time_timeline : (opt nat64, nat64, nat64) -> (Result_178) query;
+  time_timeline : (opt nat64, nat64, nat64) -> (Result_180) query;
   // The timeline as a CSV file, cells guarded against formulas. Audited.
   time_timeline_csv : (opt nat64, nat64, nat64) -> (Result_42);
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Sheets waiting for the caller's approval, with their entries. An update call
   // so the hours shown come back certified.
-  timesheets_to_approve : () -> (Result_179);
+  timesheets_to_approve : () -> (Result_181);
   // Records cash taken from a bank account into the fund.
   top_up_petty_cash : (PettyCashTopUpInput) -> (Result_2);
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_180) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_182) query;
   // Puts a line back in the inbox, reversing what its match posted.
   undo_bank_line : (nat64) -> (Result_6);
   // Takes back a soft close. Accountant.
@@ -4726,7 +4783,7 @@ service : () -> {
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_6);
   // The files behind a share link, for whoever holds it.
-  view_shared_files : (text) -> (Result_181) query;
+  view_shared_files : (text) -> (Result_183) query;
   // Replaced by `open_shared_invoice`, which records each view (#212). Kept so
   // a page loaded before the change gets a clear answer instead of a missing method.
   view_shared_invoice : (text) -> (Result_139) query;
@@ -4738,10 +4795,13 @@ service : () -> {
   // Voids a draft that was never sent.
   void_invoice_draft : (nat64) -> (Result_6);
   // Budgets waiting for the caller's approval.
-  waiting_budgets : () -> (Result_182) query;
+  waiting_budgets : () -> (Result_184) query;
   // Who you are and the access you have now.
-  whoami : () -> (Result_183) query;
+  whoami : () -> (Result_185) query;
+  // How the business works (0056): at its places, remote, or a mix. None until
+  // the owner or an admin picks, which behaves as at its places.
+  work_style : () -> (Result_186) query;
   // Writes the Month in review for a signed-off version, once, within the
   // owner's Ask limits. A note instead when Ask can't go ahead.
-  write_month_review : (nat64) -> (Result_184);
+  write_month_review : (nat64) -> (Result_187);
 }
