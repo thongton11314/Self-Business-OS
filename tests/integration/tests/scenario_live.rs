@@ -24,6 +24,15 @@ fn the_staging_run_works_without_moving_the_clock() {
     let pic = new_pic();
     let controller = test_controller();
     let id = install(&pic, controller, built_wasm("organization"));
+    // Staging keeps the real per-person call limits (#453), so this run does too.
+    call_update::<ApiResult<organization::call_limits::CallLimits>>(
+        &pic,
+        id,
+        controller,
+        "set_call_limits",
+        (organization::call_limits::CallLimits::default(),),
+    )
+    .unwrap();
     let owner = user("scenario-owner");
     // Today on staging: after the quarter the scenario dates its records in.
     pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(scenario::at(
@@ -101,7 +110,6 @@ fn the_staging_run_works_without_moving_the_clock() {
     assert!(failed.is_empty(), "failed checks: {failed:#?}");
 
     let inv: InvariantsView =
-        call_query::<ApiResult<InvariantsView>>(&pic, id, controller, "invariants", ())
-            .unwrap();
+        call_query::<ApiResult<InvariantsView>>(&pic, id, controller, "invariants", ()).unwrap();
     assert!(inv.books_balance, "unbalanced: {:?}", inv.unbalanced);
 }

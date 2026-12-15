@@ -93,7 +93,7 @@ fn hex(bytes: &[u8]) -> String {
 
 fn unhex(s: &str) -> Result<Vec<u8>, String> {
     let s = s.trim().trim_start_matches("0x");
-    if s.len() % 2 != 0 {
+    if !s.len().is_multiple_of(2) {
         return Err(format!("odd hex reply: {s}"));
     }
     (0..s.len())
@@ -185,8 +185,8 @@ impl NetDriver {
             .output()
             .expect("icp identity principal");
         assert!(out.status.success(), "principal of {slug}");
-        let p = Principal::from_text(String::from_utf8_lossy(&out.stdout).trim())
-            .expect("principal");
+        let p =
+            Principal::from_text(String::from_utf8_lossy(&out.stdout).trim()).expect("principal");
         self.principals.borrow_mut().insert(slug.into(), p);
         p
     }
@@ -194,9 +194,22 @@ impl NetDriver {
     fn call(&self, slug: &str, method: &str, arg: Vec<u8>, query: bool) -> Result<Vec<u8>, String> {
         self.ensure(slug);
         let mut c = self.icp();
-        c.args(["canister", "call", &self.cfg.canister.to_text(), method, &hex(&arg)])
-            .args(["--args-format", "hex", "-o", "hex", "--identity", &Self::identity(slug)])
-            .args(&self.cfg.network);
+        c.args([
+            "canister",
+            "call",
+            &self.cfg.canister.to_text(),
+            method,
+            &hex(&arg),
+        ])
+        .args([
+            "--args-format",
+            "hex",
+            "-o",
+            "hex",
+            "--identity",
+            &Self::identity(slug),
+        ])
+        .args(&self.cfg.network);
         if query {
             c.arg("--query");
         }

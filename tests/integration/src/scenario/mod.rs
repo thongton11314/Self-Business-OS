@@ -366,6 +366,7 @@ fn add_records(d: &dyn Driver, o: &mut Outcome) {
                         start_date: "2026-08-25".into(),
                         end_date: None,
                         pay_type: PayTypeKey::Hourly,
+                        remote: None,
                     }),
                 },),
             ),

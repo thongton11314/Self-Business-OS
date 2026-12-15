@@ -60,7 +60,12 @@ pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) 
         let got = match balances(d, company) {
             Ok(b) => b,
             Err(e) => {
-                push(&mut out, format!("{}: trial balance", c.name), false, format!("{e:?}"));
+                push(
+                    &mut out,
+                    format!("{}: trial balance", c.name),
+                    false,
+                    format!("{e:?}"),
+                );
                 continue;
             }
         };
@@ -117,7 +122,12 @@ pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) 
                     format!("P&L {revenue} expected {want_revenue}"),
                 );
             }
-            Err(e) => push(&mut out, format!("{}: P&L", c.name), false, format!("{e:?}")),
+            Err(e) => push(
+                &mut out,
+                format!("{}: P&L", c.name),
+                false,
+                format!("{e:?}"),
+            ),
         }
     }
 

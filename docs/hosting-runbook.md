@@ -374,6 +374,16 @@ icp canister call organization create_owner_invite '()' -e staging --identity ow
 
 It returns a 64-character code that works once, for 24 hours. Send the owner `https://<frontend-canister-id>.icp0.io/welcome#<code>` (staging: `https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io/welcome#<code>`). They sign in with a passkey, name the business and pick its time zone, and become the owner. A new invite cancels the old one; once an owner exists no invite can be made.
 
+### Run the real-world scenario on staging (#431)
+
+Only when the owner asks: it writes a quarter of made-up business into the staging organization and spends about 2 to 3.5T staging cycles. Actions → **Scenario on staging** → Run workflow, one stage at a time ([scenario.md](scenario.md#on-staging-431)):
+
+1. **principal**: the summary shows the runner's sign-in ID. The owner gives it the Admin role at the organization in the app; it starts 24 hours later.
+2. **setup**, a day later: companies, places, titles, business lines, everyone's invite.
+3. **quarter**, a day after that (3 to 4 hours): the quarter's records and the checks, then the invariants.
+
+It runs as the CI staging deploy key only to derive the scenario people's keys and to read the invariants ([0058](decisions/0058-staging-scenario-keys-from-the-deploy-key.md)); the people are app sign-ins, never controllers. To stop it for good, take the runner's Admin role away in the app. Rotating the deploy key changes every scenario person.
+
 ### Add a staging controller from GitHub (#124)
 
 To let another of your own principals control staging (for example your NNS app ID, so you can see balances and top up from a phone, [0021](decisions/0021-owner-nns-principal-controls-staging.md)): open **Actions**, pick **Add staging controller**, press **Run workflow**, paste the principal and run it. It runs as the CI deploy key and only adds; existing controllers stay. In the NNS app, open Canisters and link each staging canister by its ID (`.icp/data/mappings/staging.ids.json`) to see its cycles and add more.
@@ -463,7 +473,7 @@ Never remove the `icp0.io` address's canister or change `derivationOrigin`: ever
 |---|---|---|---|
 | Owner identity (Internet Identity passkey) | Your device or passkey manager | Controls staging and production | Passkeys can be added and removed in id.ai |
 | Backup identity seed phrase | Paper, offline | Recovery controller | Only if exposed: create a new one, swap controllers |
-| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging; the manual **Create staging owner invite** and **Add staging controller** workflows; the **Cycles monitor** (reads status only) | Anytime: step 3, then swap controllers |
+| `ICP_STAGING_DEPLOYER_PEM` | GitHub secret, `staging` environment only | CI deploys to staging; the manual **Create staging owner invite**, **Add staging controller** and **Scenario on staging** workflows (the last derives the scenario people's app keys from it, [0058](decisions/0058-staging-scenario-keys-from-the-deploy-key.md)); the **Cycles monitor** (reads status only) | Anytime: step 3, then swap controllers |
 | `GH_PROJECT_KEY` | GitHub repo secret (Actions) | `Project board` workflow adds and moves cards on project 15. Classic token owned by the owner with only the `project` scope (fine-grained tokens can't reach a user-owned project). No code, secret or canister access | Before it expires: make a new classic token at github.com/settings/tokens/new with only `project` ticked, save it over the secret, then delete the old token |
 | `GITHUB_TOKEN` | Issued by GitHub per run | Draft and publish releases | Automatic |
 
