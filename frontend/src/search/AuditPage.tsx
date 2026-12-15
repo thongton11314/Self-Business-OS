@@ -16,6 +16,9 @@ const button = "rounded border border-slate-300 px-3 py-1 text-sm dark:border-sl
 /** Rows one export may hold. */
 export const EXPORT_MAX = 10_000;
 
+/** Steps the files canister records itself (it has no name in the directory), shown as "Files" (#482). */
+const FILES_ACTIONS = new Set(["file.download", "file.upload_start", "file.stored"]);
+
 export type Filters = { action: string; actor: string; record: string; from: string; to: string; deniedOnly: boolean };
 const EMPTY: Filters = { action: "", actor: "", record: "", from: "", to: "", deniedOnly: false };
 
@@ -174,7 +177,7 @@ export function AuditSearchView({ api }: { api: Pick<Api, "audit_search"> }) {
                 <tr key={String(r.id)} className="border-t border-slate-100 dark:border-slate-800">
                   <td className="py-1 pr-3 whitespace-nowrap">{when(r.at_ns)}</td>
                   <td className="py-1 pr-3" title={r.actor}>
-                    {r.actor_name ?? r.actor.slice(0, 11) + "…"}
+                    {r.actor_name ?? (FILES_ACTIONS.has(r.action) ? t("audit.filesService") : r.actor.slice(0, 11) + "…")}
                   </td>
                   <td className="py-1 pr-3">
                     {r.action}

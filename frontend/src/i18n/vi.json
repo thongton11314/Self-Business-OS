@@ -3939,6 +3939,10 @@
     "text": "Người thực hiện",
     "source": "8d80552f"
   },
+  "audit.filesService": {
+    "text": "Tệp",
+    "source": "e71d1b30"
+  },
   "audit.col.action": {
     "text": "Thao tác",
     "source": "0a77a91f"
