@@ -1,4 +1,4 @@
-// How the business works (#443, decision 0055): the owner picks Remote or
+// How the business works (#443, decision 0056): the owner picks Remote or
 // virtual office in Business setup, sees it kept after a reload, then puts it
 // back to At our places so the replica ends as it started. The job editor and
 // Home's team card are covered by the unit tests. The scan covers the

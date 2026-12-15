@@ -122,7 +122,7 @@ fn done_from_data(conn: &Connection, step: Step) -> CoreResult<bool> {
             "SELECT 1 FROM node WHERE kind = 'legal_entity' AND status = 'active'",
         ),
         // A remote business needs no locations: its step is the business
-        // address on an office, and optional (0055).
+        // address on an office, and optional (0056).
         Step::Locations => Ok(exists(
             conn,
             "SELECT 1 FROM node WHERE kind = 'location' AND status = 'active'",
@@ -154,7 +154,7 @@ fn recorded(conn: &Connection, step: Step) -> CoreResult<Option<String>> {
 }
 
 /// Every step with its status, for people who manage the organization. A
-/// remote business has no point-of-sale step (0055).
+/// remote business has no point-of-sale step (0056).
 pub fn progress(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<StepState>> {
     root_for(conn, ctx, cap::ORG_MANAGE)?;
     let remote = crate::work_style::style(conn)? == crate::work_style::WorkStyle::Remote;

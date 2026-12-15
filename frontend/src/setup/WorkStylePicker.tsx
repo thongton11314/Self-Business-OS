@@ -1,4 +1,4 @@
-// "How does your team work?" (mockup board 53, decision 0055): setup step 2 and
+// "How does your team work?" (mockup board 53, decision 0056): setup step 2 and
 // Admin, Business setup. Three choices, what each changes, and Save.
 import { useState } from "react";
 import { useT, type MessageKey } from "../i18n";

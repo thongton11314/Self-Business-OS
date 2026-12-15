@@ -94,7 +94,7 @@ pub struct BillableEntry {
 
 // ---------------------------------------------------------------- helpers
 
-/// Each place's time zone, and remote jobs' own zones (0055): a remote job's
+/// Each place's time zone, and remote jobs' own zones (0056): a remote job's
 /// days and weeks are cut in the zone the person works in.
 struct Zones {
     places: HashMap<i64, String>,

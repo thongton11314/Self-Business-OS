@@ -182,14 +182,14 @@ test("the owner being removed can't cancel it, another owner can", async () => {
 
 test("an admin steps down only while another admin remains", async () => {
   const a = panel(ana, { owners: [member(owner, "Thong")], admins: [member(ana, "Ana"), member(minh, "Minh Do")], waiting: [] });
-  fireEvent.click(screen.getByRole("button", { name: "Step down as Admin" }));
+  fireEvent.click(screen.getByRole("button", { name: "Step down as Global Admin" }));
   await waitFor(() => expect(a.stepDownAdmin).toHaveBeenCalled());
 });
 
 test("the last admin can't step down", () => {
   panel(ana, { owners: [member(owner, "Thong")], admins: [member(ana, "Ana")], waiting: [] });
-  expect(screen.queryByRole("button", { name: "Step down as Admin" })).toBeNull();
-  expect(screen.getByText(/You're the only Admin/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Step down as Global Admin" })).toBeNull();
+  expect(screen.getByText(/You're the only Global Admin/)).toBeTruthy();
 });
 
 test("while there is an Admin, an owner can't offer co-ownership but an Admin can", () => {

@@ -1571,7 +1571,7 @@ fn set_map_provider(provider: MapProviderKey) -> ApiResult<()> {
     })
 }
 
-/// How the business works (0055): at its places, remote, or a mix. None until
+/// How the business works (0056): at its places, remote, or a mix. None until
 /// the owner or an admin picks, which behaves as at its places.
 #[ic_cdk::query]
 fn work_style() -> ApiResult<Option<WorkStyleKey>> {

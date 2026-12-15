@@ -1,4 +1,4 @@
--- Remote and virtual-office teams (#443, decision 0055, mockup boards 53 to 55).
+-- Remote and virtual-office teams (#443, decision 0056, mockup boards 53 to 55).
 -- How the whole business works: at its own places, remotely (any office is a
 -- mailing address), or a mix. No row means 'places', so installs from before
 -- this keep every screen as it was.

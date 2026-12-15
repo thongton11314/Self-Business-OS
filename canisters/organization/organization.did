@@ -1644,7 +1644,7 @@ type JobChangeView = record {
 type JobInputView = record {
   id : opt nat64;
   location_id : opt nat64;
-  // Remote with a state and time zone (0055); none works at the place.
+  // Remote with a state and time zone (0056); none works at the place.
   remote : opt RemoteInputView;
   pay_type : PayTypeKey;
   end_date : opt text;
@@ -1703,7 +1703,7 @@ type JobView = record {
   id : nat64;
   // None: works for the company as a whole.
   location_id : opt nat64;
-  // Works remotely from this state, in this time zone (0055). None: at the place.
+  // Works remotely from this state, in this time zone (0056). None: at the place.
   remote : opt RemoteView;
   title_archived : bool;
   job_title : opt text;
@@ -4790,7 +4790,7 @@ service : () -> {
   waiting_budgets : () -> (Result_183) query;
   // Who you are and the access you have now.
   whoami : () -> (Result_184) query;
-  // How the business works (0055): at its places, remote, or a mix. None until
+  // How the business works (0056): at its places, remote, or a mix. None until
   // the owner or an admin picks, which behaves as at its places.
   work_style : () -> (Result_185) query;
   // Writes the Month in review for a signed-off version, once, within the

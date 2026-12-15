@@ -111,7 +111,7 @@ pub struct JobInput {
     pub start_date: String,
     pub end_date: Option<String>,
     pub pay_type: PayType,
-    /// Remote with a state and time zone; `None` works at the place (0055).
+    /// Remote with a state and time zone; `None` works at the place (0056).
     pub remote: Option<RemoteInput>,
 }
 
@@ -123,7 +123,7 @@ pub struct RemoteInput {
     pub time_zone: Option<String>,
 }
 
-/// Where a remote job's person works from (0055).
+/// Where a remote job's person works from (0056).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Remote {
     pub state: String,
@@ -146,7 +146,7 @@ pub struct Job {
     pub pay_type: PayType,
     /// Not ended, or ends today or later.
     pub current: bool,
-    /// Works remotely from this state and time zone (0055).
+    /// Works remotely from this state and time zone (0056).
     pub remote: Option<Remote>,
 }
 

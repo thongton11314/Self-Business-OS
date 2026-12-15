@@ -1,4 +1,4 @@
-# 0055. Remote and virtual-office teams: one work-style setting, remote jobs with a state and time zone
+# 0056. Remote and virtual-office teams: one work-style setting, remote jobs with a state and time zone
 
 - Status: Accepted
 - Approved: 2026-12-15 by the owner, on the decision card "Approve the remote and virtual-office mockups (boards 53 to 55)?" in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdHxMwXKYTwvkp8HdGxWKKTK) (option "Approve as drawn"), recorded in [#442](https://github.com/thongton11314/Self-Business-OS/issues/442). The owner asked for it on 2026-12-14 and said "Go ahead" on 2026-12-15.

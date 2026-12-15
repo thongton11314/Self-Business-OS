@@ -82,7 +82,7 @@ const TEXT: &[(&str, &str, &str)] = &[
     ("digest.nothing", "Nothing needs you this week.", "Tuần này không có việc gì cần bạn."),
     (
         "digest.footer",
-        "You get this digest each week from Business OS. An admin can change the day and time in Admin.",
+        "You get this digest each week from Business OS. A Global Admin can change the day and time in Admin.",
         "Bạn nhận bản tóm tắt này mỗi tuần từ Business OS. Quản trị viên có thể đổi ngày và giờ gửi trong phần Quản trị.",
     ),
     ("waiting.claims.one", "1 expense claim", "1 đề nghị thanh toán"),
@@ -107,7 +107,7 @@ const TEXT: &[(&str, &str, &str)] = &[
         "Bạn được mời tham gia {org} trên Business OS với vai trò {role} tại {place}.\n\nMở liên kết này trên điện thoại hoặc máy tính rồi đăng nhập để chấp nhận:\n{link}\n\nLiên kết chỉ dùng được một lần và hết hạn sau 7 ngày. Nếu bạn không chờ email này, hãy bỏ qua.",
     ),
     ("role.Owner", "Owner", "Chủ doanh nghiệp"),
-    ("role.Admin", "Admin", "Quản trị viên"),
+    ("role.Admin", "Global Admin", "Quản trị viên toàn cầu"),
     ("role.FinanceController", "Finance controller", "Kiểm soát tài chính"),
     ("role.Accountant", "Accountant", "Kế toán"),
     ("role.HrManager", "HR manager", "Quản lý nhân sự"),

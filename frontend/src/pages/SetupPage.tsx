@@ -56,7 +56,7 @@ export function SetupScreen({
   error?: string;
   onChange: (step: SetupStepKey, change: SetupChange) => Promise<unknown>;
   onFinishLater: () => void;
-  /** How the business works (0055): null until picked; leave out to hide the step. */
+  /** How the business works (0056): null until picked; leave out to hide the step. */
   workStyle?: WorkStyleKey | null;
   styleBusy?: boolean;
   styleError?: string;

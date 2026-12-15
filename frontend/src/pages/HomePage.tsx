@@ -49,7 +49,7 @@ export function HomePage() {
   const setup = useSetup(manages);
   const home = useQuery({ queryKey: ["home", principal], enabled: !!api, queryFn: async () => ok(await api!.home()), retry: false });
   const style = useWorkStyle();
-  // The team by state shows for remote and mixed businesses (0055, board 55).
+  // The team by state shows for remote and mixed businesses (0056, board 55).
   const teamWanted = style.data === WorkStyleKey.Remote || style.data === WorkStyleKey.Mixed;
   const team = useTeamByState(teamWanted);
   const { t } = useT();
@@ -81,7 +81,7 @@ export function HomeBody({
 }: {
   home: HomeView;
   roles: readonly RoleKey[];
-  /** How the business works (0055); a remote business has no location health. */
+  /** How the business works (0056); a remote business has no location health. */
   style?: WorkStyleKey | null;
   team?: TeamView;
 }) {

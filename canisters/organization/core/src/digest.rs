@@ -201,7 +201,7 @@ pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult
         None => tr("digest.subject.plain", &[]),
     };
     // A remote business has no location health; a remote or mixed one gets
-    // its team by state instead or as well (0055).
+    // its team by state instead or as well (0056).
     let style = crate::work_style::style(conn)?;
     if style != crate::work_style::WorkStyle::Places {
         if let Ok(team) = crate::work_style::team_by_state(conn, ctx) {

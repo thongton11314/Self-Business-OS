@@ -58,7 +58,7 @@ fn role_of(text: &str) -> Result<Role, String> {
         .find(|r| invitations::role_label(*r).to_lowercase() == t || r.key().replace('_', " ") == t)
         .ok_or_else(|| format!("No role named {}", text.trim()))?;
     if matches!(role, Role::Owner | Role::Admin) {
-        return Err("Admin and owner roles can't be bulk invited".into());
+        return Err("Global Admin and Owner roles can't be bulk invited".into());
     }
     Ok(role)
 }
@@ -410,11 +410,11 @@ mod tests {
         );
         assert_eq!(
             out[2].problem.as_deref(),
-            Some("Admin and owner roles can't be bulk invited")
+            Some("Global Admin and Owner roles can't be bulk invited")
         );
         assert_eq!(
             out[3].problem.as_deref(),
-            Some("Admin and owner roles can't be bulk invited")
+            Some("Global Admin and Owner roles can't be bulk invited")
         );
         assert_eq!(invites(&s), 1);
     }

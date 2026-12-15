@@ -123,7 +123,7 @@ export function PeopleScreen({
   personExtra?: (p: PersonView) => React.ReactNode;
   /** The private details section for a person (#78). */
   privateDetails?: (p: PersonView) => ReactNode;
-  /** New jobs start as remote: the whole business works remotely (0055). */
+  /** New jobs start as remote: the whole business works remotely (0056). */
   remoteByDefault?: boolean;
 }) {
   const [former, setFormer] = useState(false);
@@ -382,7 +382,7 @@ function JobFields({
   );
 }
 
-/** A new job; remote by default when the whole business works remotely (0055). */
+/** A new job; remote by default when the whole business works remotely (0056). */
 export function newJob(company: bigint, person: bigint = 0n, remote = false): JobInputView {
   return {
     person_id: person,

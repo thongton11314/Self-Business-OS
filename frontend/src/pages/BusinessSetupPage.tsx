@@ -92,7 +92,7 @@ export function BusinessSetupPage() {
   );
 }
 
-/** How the business works (0055, board 53): changeable any time. */
+/** How the business works (0056, board 53): changeable any time. */
 function WorkStyleSection() {
   const { t } = useT();
   const style = useWorkStyle();

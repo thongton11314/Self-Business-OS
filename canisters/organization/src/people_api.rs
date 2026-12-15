@@ -72,7 +72,7 @@ pub struct JobView {
     pub end_date: Option<String>,
     pub pay_type: PayTypeKey,
     pub current: bool,
-    /// Works remotely from this state, in this time zone (0055). None: at the place.
+    /// Works remotely from this state, in this time zone (0056). None: at the place.
     pub remote: Option<RemoteView>,
 }
 
@@ -161,7 +161,7 @@ pub struct JobInputView {
     pub start_date: String,
     pub end_date: Option<String>,
     pub pay_type: PayTypeKey,
-    /// Remote with a state and time zone (0055); none works at the place.
+    /// Remote with a state and time zone (0056); none works at the place.
     pub remote: Option<RemoteInputView>,
 }
 

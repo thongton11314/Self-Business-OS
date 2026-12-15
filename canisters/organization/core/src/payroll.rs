@@ -376,7 +376,7 @@ fn live(conn: &Connection, names: &Names, company: i64, from: i64, to: i64) -> C
         Ok(s)
     };
 
-    // Remote jobs count their days and weeks in their own zone (0055).
+    // Remote jobs count their days and weeks in their own zone (0056).
     let remote = crate::work_style::remote_zones(conn)?;
     let zone_names: HashMap<i64, String> = names
         .places
@@ -891,7 +891,7 @@ pub struct ExportPerson {
     pub person_id: i64,
     pub person_name: String,
     pub provider_id: Option<String>,
-    /// The state the file reports for them (decision 0055); `None` shows a
+    /// The state the file reports for them (decision 0056); `None` shows a
     /// warning on the export step.
     pub work_state: Option<String>,
 }

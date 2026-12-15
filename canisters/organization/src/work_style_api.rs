@@ -1,4 +1,4 @@
-//! Candid types for remote and virtual-office teams (#443, decision 0055).
+//! Candid types for remote and virtual-office teams (#443, decision 0056).
 
 use bos_core::work_style as w;
 use candid::CandidType;

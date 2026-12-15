@@ -1,5 +1,5 @@
 // How the business works: at its places, remote or a virtual office, or a mix
-// (#443, decision 0055, mockup boards 53 to 55). One setting for the whole
+// (#443, decision 0056, mockup boards 53 to 55). One setting for the whole
 // business; each job is at its place or remote with a state and time zone.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ok } from "../api/organization";
