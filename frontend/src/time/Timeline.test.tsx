@@ -1,7 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { AuthValueProvider, type Auth } from "../auth/auth";
 import type { TimelineBarView, TimelineView } from "../bindings/organization/organization";
 import { flags, hm, minutesByDay, rangeOf, TimelineScreen, TimelineTab } from "./Timeline";
+
+const signedIn = { state: "signed-in", principal: "aaaaa-aa", signIn: async () => {}, signOut: async () => {} } as unknown as Auth;
+const wrapper = ({ children }: { children: ReactNode }) => <AuthValueProvider value={signedIn}>{children}</AuthValueProvider>;
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper });
 
 const H = 3_600_000;
 const ns = (ms: number) => BigInt(ms) * 1_000_000n;
@@ -13,6 +19,9 @@ const bar = (from: number, to: number | undefined, extra: Partial<TimelineBarVie
   place_id: 5n,
   started_at_ns: ns(from),
   ended_at_ns: to === undefined ? undefined : ns(to),
+  check: "NotAsked" as never,
+  check_new_device: false,
+  has_photo: false,
   forgotten: false,
   offline: false,
   ...extra,

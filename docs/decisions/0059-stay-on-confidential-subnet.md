@@ -1,4 +1,4 @@
-# 0058. Stay on the confidential subnet
+# 0059. Stay on the confidential subnet
 
 - Status: Accepted
 - Approved: 2026-12-15 by the owner, in the project thread for #446: "4. Security purpose is fine." (answering whether to move off the confidential subnet to save cycles)

@@ -20,6 +20,7 @@ import { input } from "../books/style";
 import { useNodes } from "../shell/data";
 import { useRoles, useScope } from "../shell/Shell";
 import { useT, type MessageKey } from "../i18n";
+import { withRequestKey } from "../api/requestKey";
 
 export const TABS = ["Accounts", "New entry", "Journals", "Trial balance", "General ledger", "Periods", "Opening balances", "Share files", "Between companies"] as const;
 export type Tab = (typeof TABS)[number];
@@ -222,7 +223,12 @@ export function BooksPage() {
             units={units}
             initial={aiDraft?.legal_entity_id === entity ? aiDraft : undefined}
             saving={m.isPending}
-            onSave={(d) => run(async () => ok(await api!.create_journal({ legal_entity_id: entity!, entry_date: d.entryDate, memo: d.memo, lines: d.lines, submit: d.submit })))}
+            onSave={(d) =>
+              run(async () => {
+                const j = { legal_entity_id: entity!, entry_date: d.entryDate, memo: d.memo, lines: d.lines, submit: d.submit };
+                return ok(await withRequestKey("create_journal", [j], (k) => api!.create_journal(j, k)));
+              })
+            }
           />
         ) : (
           <p className="text-sm text-slate-500">{t("books.entriesByAccountant")}</p>

@@ -396,3 +396,47 @@ fn an_entry_between_companies_posts_in_both_with_one_approval() {
     assert_eq!(view(ids.b).status, JournalStatus::Posted);
     assert_eq!(b.balance(due_from), 7_500);
 }
+
+/// Safe retries (#456): the same journal sent again with the same request key
+/// returns the first id and saves nothing new; without a key, or once saved
+/// and sent on purpose with a new key, it is a new journal. Old clients that
+/// send no key work as before (every other test here).
+#[test]
+fn a_retry_with_the_same_request_key_saves_once() {
+    let b = setup();
+    let key = Some("5e1b9a7c-2f4d-4c8e-9a1b-3c5d7e9f1a2b".to_string());
+    let send = |cents: u64, key: &Option<String>| {
+        call_update::<ApiResult<u64>>(
+            &b.pic,
+            b.id,
+            accountant(),
+            "create_journal",
+            (b.journal(cents), key.clone()),
+        )
+        .unwrap()
+    };
+    let first = send(4_200, &key);
+    assert_eq!(send(4_200, &key), first, "the retry gets the first reply");
+    let other_key = Some("0a9b8c7d-6e5f-4a3b-2c1d-0e9f8a7b6c5d".to_string());
+    assert_ne!(send(4_200, &other_key), first, "a new key is a new save");
+    // The same key with a different request is a new save too.
+    assert_ne!(send(4_300, &key), first);
+    // Someone else's key never replays this person's reply.
+    let by_owner = call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        owner(),
+        "create_journal",
+        (b.journal(4_200), key.clone()),
+    );
+    assert!(!matches!(by_owner, Ok(id) if id == first));
+    // A malformed key is refused.
+    let bad = call_update::<ApiResult<u64>>(
+        &b.pic,
+        b.id,
+        accountant(),
+        "create_journal",
+        (b.journal(4_200), Some("short".to_string())),
+    );
+    assert!(matches!(bad, Err(ApiError::Invalid(_))), "{bad:?}");
+}

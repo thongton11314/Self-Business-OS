@@ -467,6 +467,130 @@
     "text": "Vào ca",
     "source": "1bc746ec"
   },
+  "clockCheck.setupTitle": {
+    "text": "Một bước nhanh trước khi chấm công",
+    "source": "df35878b"
+  },
+  "clockCheck.setupBody": {
+    "text": "{place} giờ kiểm tra đúng là bạn khi chấm công vào, để không ai chấm công thay người khác. Cài Face ID trên điện thoại này một lần. Sau đó, chấm công chỉ cần một chạm và một cái nhìn.",
+    "source": "0573bbd5"
+  },
+  "clockCheck.setupFace": {
+    "text": "Khuôn mặt của bạn chỉ ở trên điện thoại. Business OS không bao giờ thấy hay lưu nó.",
+    "source": "99256ed5"
+  },
+  "clockCheck.setupNothing": {
+    "text": "Không mật khẩu, không mã, không cần nhớ gì.",
+    "source": "762fe530"
+  },
+  "clockCheck.setupNewPhone": {
+    "text": "Điện thoại mới? Bạn cài lại trên đó, và quản lý sẽ thấy đó là điện thoại mới.",
+    "source": "8062246b"
+  },
+  "clockCheck.setupButton": {
+    "text": "Cài Face ID và chấm công vào",
+    "source": "3deda2c4"
+  },
+  "clockCheck.notNow": {
+    "text": "Để sau, chấm công không cần nó",
+    "source": "681ce1f8"
+  },
+  "clockCheck.stillPaid": {
+    "text": "Không có nó bạn vẫn được trả lương cho thời gian làm. Quản lý chỉ thấy \"chưa kiểm tra\" bên cạnh lần chấm công này.",
+    "source": "e1a9c06c"
+  },
+  "clockCheck.noFaceId": {
+    "text": "Điện thoại này không dùng được Face ID hay vân tay ở đây. Hãy chấm công, và quản lý sẽ thấy lần này chưa được kiểm tra.",
+    "source": "d8434f46"
+  },
+  "clockCheck.keyName": {
+    "text": "Chấm công",
+    "source": "b614576f"
+  },
+  "clockCheck.faceIdNote": {
+    "text": "Bạn sẽ xác nhận bằng Face ID hoặc vân tay.",
+    "source": "342dd529"
+  },
+  "clockCheck.photoNote": {
+    "text": "Chụp nhanh một ảnh bằng camera trước. Chỉ quản lý của bạn thấy, và ảnh bị xoá sau 30 ngày.",
+    "source": "e55d6658"
+  },
+  "clockCheck.noCamera": {
+    "text": "Camera không hoạt động? Chấm công không cần ảnh",
+    "source": "8a21a75f"
+  },
+  "clockCheck.photoInput": {
+    "text": "Ảnh chấm công",
+    "source": "4ada23bb"
+  },
+  "clockCheck.failed": {
+    "text": "Face ID không thành công. Thử lại, hoặc chấm công không cần nó và quản lý sẽ thấy lần này chưa được kiểm tra.",
+    "source": "fc6b44e2"
+  },
+  "clockCheck.tryAgain": {
+    "text": "Thử lại",
+    "source": "213e90fa"
+  },
+  "clockCheck.withoutIt": {
+    "text": "Chấm công không cần nó",
+    "source": "9e3fdc8d"
+  },
+  "clockCheck.badgeFaceId": {
+    "text": "✓ Face ID",
+    "source": "dbba31a8"
+  },
+  "clockCheck.badgeNewPhone": {
+    "text": "điện thoại mới",
+    "source": "247afa51"
+  },
+  "clockCheck.badgePhoto": {
+    "text": "✓ Ảnh",
+    "source": "822e0cee"
+  },
+  "clockCheck.badgePhotoGone": {
+    "text": "✓ Ảnh (đã xoá sau 30 ngày)",
+    "source": "1ca49646"
+  },
+  "clockCheck.badgeNotChecked": {
+    "text": "! Chưa kiểm tra: {reason}",
+    "source": "fa3d33d6"
+  },
+  "clockCheck.photoAlt": {
+    "text": "Ảnh chấm công",
+    "source": "4ada23bb"
+  },
+  "clockCheck.hidePhoto": {
+    "text": "Ẩn ảnh",
+    "source": "79744dc1"
+  },
+  "clockCheck.unchecked": {
+    "text": "{count} lần chấm công ở đây chưa được kiểm tra. Xem lý do, rồi sửa giờ nếu cần.",
+    "source": "6ba18e71"
+  },
+  "clockCheck.settingsTitle": {
+    "text": "Kiểm tra ai chấm công",
+    "source": "d751e3f9"
+  },
+  "clockCheck.settingsBody": {
+    "text": "Ngăn việc chấm công thay nhau. Việc chấm công không bao giờ bị chặn: lần kiểm tra bị bỏ qua chỉ được đánh dấu cho bạn. Các nơi bên dưới làm theo trừ khi có cài đặt riêng.",
+    "source": "ba69e071"
+  },
+  "clockCheck.modeOff": {
+    "text": "Tắt",
+    "source": "0dc6b4aa"
+  },
+  "clockCheck.modeFaceId": {
+    "text": "Face ID hoặc vân tay",
+    "source": "ccf0454e"
+  },
+  "clockCheck.modePhoto": {
+    "text": "Một tấm ảnh",
+    "source": "7a2827f8"
+  },
+  "clockCheck.settingsPrivacy": {
+    "text": "Face ID: không có gì về khuôn mặt rời khỏi điện thoại. Ảnh: chỉ quản lý nơi đó, nhân sự và chủ thấy, và bị xoá sau 30 ngày. Không so khớp khuôn mặt.",
+    "source": "24428f28"
+  },
   "time.clockInAt": {
     "text": "Vào ca tại {place}",
     "source": "eaadf812"

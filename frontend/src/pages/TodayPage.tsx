@@ -3,6 +3,7 @@
 // week as bars, the next payday with an estimate that stays hidden until asked
 // for, coming time off, and what is waiting for them. Everything links to the
 // screen where it is done (decision 0037).
+import { ClockInButtons } from "../time/ClockInButtons";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
@@ -190,11 +191,7 @@ export function ClockCard({ my, nodes, actions, nowMs }: { my: MyTimeView; nodes
         <>
           <p className="text-slate-600 dark:text-slate-400">{t("today.notClockedIn")}</p>
           {my.places.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t("time.noJob")}</p>}
-          {my.places.map((p) => (
-            <button key={p.job_id.toString()} type="button" className={big} disabled={busy} onClick={() => run(() => actions.clockIn(p.job_id))}>
-              {my.places.length === 1 ? t("time.clockIn") : t("time.clockInAt", { place: place(p.place_id)?.name ?? "" })}
-            </button>
-          ))}
+          <ClockInButtons my={my} placeName={(id) => place(id)?.name ?? ""} clockIn={actions.clockIn} busy={busy} run={run} big={big} />
         </>
       )}
       {error && (

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { AuthValueProvider, type Auth } from "../auth/auth";
 import type { ReactNode } from "react";
 import {
   TaskKindKey,
@@ -13,6 +14,10 @@ import {
 } from "../bindings/organization/organization";
 import { ClockCard, estimateCents, ForYouCard, minutesByDay, nextPayday, PaydayCard, TimeOffCard, WeekCard } from "./TodayPage";
 import { nsOf } from "./TimePage";
+
+const signedIn = { state: "signed-in", principal: "aaaaa-aa", signIn: async () => {}, signOut: async () => {} } as unknown as Auth;
+const wrapper = ({ children }: { children: ReactNode }) => <AuthValueProvider value={signedIn}>{children}</AuthValueProvider>;
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper });
 
 const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 const at = (s: string) => new Date(s).getTime();
@@ -75,7 +80,14 @@ test("hours fall on their day, Monday first, and an open entry runs to now", () 
   expect(days).toEqual([480, 0, 90, 0, 0, 0, 0]);
 });
 
-const my = (over: Partial<MyTimeView> = {}): MyTimeView => ({ in_directory: true, places: [{ job_id: 5n, place_id: 3n, tag_required: false }], recent: [], open: undefined, ...over });
+const my = (over: Partial<MyTimeView> = {}): MyTimeView => ({
+  in_directory: true,
+  places: [{ job_id: 5n, place_id: 3n, tag_required: false, check: "Off" as never }],
+  passkeys: [],
+  recent: [],
+  open: undefined,
+  ...over,
+});
 const nodes = [{ id: 3n, name: "Austin", time_zone: "America/Chicago" }] as never;
 const actions = () => ({ clockIn: vi.fn(async () => undefined), tag: vi.fn(async () => undefined), clockOut: vi.fn(async () => undefined) });
 
@@ -95,7 +107,7 @@ test("one tap clocks in, and one tap clocks out", async () => {
 test("a place that needs a tag sends clock-out to Time, where it is asked for", () => {
   render(
     <ClockCard
-      my={my({ places: [{ job_id: 5n, place_id: 3n, tag_required: true }], open: entry("2026-12-14T09:00", undefined, { job_id: 5n }) })}
+      my={my({ places: [{ job_id: 5n, place_id: 3n, tag_required: true, check: "Off" as never }], open: entry("2026-12-14T09:00", undefined, { job_id: 5n }) })}
       nodes={nodes}
       actions={actions()}
       nowMs={at("2026-12-14T12:00")}

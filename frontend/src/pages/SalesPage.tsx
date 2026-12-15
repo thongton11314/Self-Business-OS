@@ -30,6 +30,7 @@ import { dollars } from "./AdminPage";
 import { CustomersSection } from "./CustomersSection";
 import { PosImport, type PosImportActions } from "./PosImport";
 import { getLang, translate, useT } from "../i18n";
+import { withRequestKey } from "../api/requestKey";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -118,7 +119,7 @@ export function SalesPage() {
     saveDrawer: (d) => m.mutateAsync(async () => ok(await api!.save_cash_drawer(d))),
     categories: async (u) => ok(await api!.claim_categories(u)),
     upload: files ? async (f, u) => (await uploadFile(api!, files, f, u)).fileId : undefined,
-    addPaidOut: async (po) => ok(await api!.add_cash_paid_out(po)),
+    addPaidOut: async (po) => ok(await withRequestKey("add_cash_paid_out", [po], (k) => api!.add_cash_paid_out(po, k))),
     close: async (d, dy, c, n) => {
       const r = ok(await api!.close_cash_drawer(d, dy, c, n));
       refresh();

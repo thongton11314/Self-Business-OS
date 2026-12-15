@@ -171,6 +171,12 @@ pub const METHODS: &[(&str, Access)] = &[
     ("my_onboarding", Access::NewHire),
     ("my_time", Access::Guarded),
     ("clock_in", Access::Guarded),
+    ("clock_in_checked", Access::Guarded),
+    ("clock_check_challenge", Access::Guarded),
+    ("add_clock_face_id", Access::Guarded),
+    ("clock_check_settings", Access::Guarded),
+    ("set_clock_check", Access::Guarded),
+    ("clock_photo", Access::Guarded),
     ("tag_time", Access::Guarded),
     ("clock_out", Access::Guarded),
     ("clocked_in", Access::Guarded),
@@ -524,6 +530,7 @@ pub const QUERIES: &[&str] = &[
     "claim_categories",
     "client_retainer",
     "client_sites",
+    "clock_check_settings",
     "clocked_in",
     "close_checklist",
     "code_requirements",
@@ -833,6 +840,36 @@ pub fn update<R>(
     r
 }
 
+/// A guarded change that is safe to retry (#456): with a request key, the same
+/// person sending the same request again within 24 hours gets the first reply
+/// and nothing is saved twice. `request` is the call's arguments as Candid, so
+/// a different request under the same key is a new save. Without a key it is
+/// [`update`].
+pub fn update_once<R: candid::CandidType + serde::de::DeserializeOwned>(
+    method: &str,
+    node: Option<i64>,
+    key: Option<&str>,
+    request: &[u8],
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    use sha2::Digest;
+    let Some(key) = key else {
+        return update(method, node, f);
+    };
+    let digest = sha2::Sha256::digest(request).to_vec();
+    let lost = |_| bos_core::CoreError::Invalid("the saved reply could not be read".into());
+    update(method, node, |tx, ctx| {
+        let keys = bos_core::request_keys::replay(tx, ctx, key, method, &digest)?;
+        if let Some(reply) = keys {
+            return candid::decode_one(&reply).map_err(lost);
+        }
+        let r = f(tx, ctx)?;
+        let reply = candid::encode_one(&r).map_err(lost)?;
+        bos_core::request_keys::remember(tx, ctx, key, method, &digest, &reply)?;
+        Ok(r)
+    })
+}
+
 /// A guarded read. Queries can't store anything, so denied reads are refused but
 /// not audited; reads that must be logged (contact details, salaries) are updates.
 pub fn query<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>) -> ApiResult<R> {
@@ -1041,6 +1078,22 @@ pub fn app_origins() -> Vec<String> {
     {
         Vec::new()
     }
+}
+
+/// Where Face ID for clock-in may be set up and used (#444): this install's app
+/// addresses, plus `BOS_TEST_ORIGIN` when set. Only the local browser tests set
+/// it (`e2e_replica`, `http://localhost:4173`); real installs never do.
+pub fn passkey_origins() -> Vec<String> {
+    #[allow(unused_mut)]
+    let mut origins = app_origins();
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = "BOS_TEST_ORIGIN";
+        if ic_cdk::api::env_var_name_exists(name) {
+            origins.push(ic_cdk::api::env_var_value(name));
+        }
+    }
+    origins
 }
 
 /// A change only this organization's files canister may make (#79).

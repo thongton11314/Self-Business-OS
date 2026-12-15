@@ -26,6 +26,7 @@ import { daysBetween, lineAmount, parseQty, qtyText } from "./math";
 import { RetainerPanel, type RetainerActions } from "./Retainer";
 import { JobSitesPanel, type JobSiteActions } from "./JobSites";
 import { dateLocale, formatDate, getLang, translate, useT, type MessageKey } from "../i18n";
+import { withRequestKey } from "../api/requestKey";
 
 export type Rights = { work: boolean; approveCredits: boolean };
 
@@ -779,14 +780,13 @@ function InvoiceDetail({ api, files, inv, company, rights, onChanged }: { api: A
                 onSubmit={(e) => {
                   e.preventDefault();
                   run.mutate(async () => {
-                    ok(
-                      await api.record_invoice_payment({
-                        invoice_id: inv.id,
-                        paid_on: payDate,
-                        amount_cents: amount(payAmount),
-                        deposit_account_id: undefined,
-                      }),
-                    );
+                    const req = {
+                      invoice_id: inv.id,
+                      paid_on: payDate,
+                      amount_cents: amount(payAmount),
+                      deposit_account_id: undefined,
+                    };
+                    ok(await withRequestKey("record_invoice_payment", [req], (k) => api.record_invoice_payment(req, k)));
                     setPayAmount("");
                     return t("bill.done.payment");
                   });

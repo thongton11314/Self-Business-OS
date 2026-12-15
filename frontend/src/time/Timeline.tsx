@@ -3,6 +3,8 @@
 // flags for missed clock-outs, edits and offline punches. Staff see only their
 // own row. The read is the canister's `time_timeline`, the same one behind the
 // dashboard widget and Ask; Export CSV is audited there.
+import { CheckBadge, uncheckedCount } from "./CheckBadge";
+import { ClockCheckKind } from "../bindings/organization/enums";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
@@ -81,6 +83,7 @@ export function TimelineScreen({ data, mode, fromMs, nowMs, nodes }: { data: Tim
   const { t } = useT();
   const place = (id: bigint) => nodes.find((n) => n.id === id)?.name ?? "";
   if (data.rows.length === 0) return <p className="text-sm text-slate-500">{t("timeline.empty")}</p>;
+  const unchecked = uncheckedCount(data.rows.flatMap((r) => r.bars));
   const spanMs = msOf(data.to_ns) - msOf(data.from_ns);
   const barText = (b: TimelineBarView) => {
     const f = flags(b);
@@ -88,40 +91,51 @@ export function TimelineScreen({ data, mode, fromMs, nowMs, nodes }: { data: Tim
     const extra = [b.edited_by ? t("timeline.editedBy", { name: b.edited_by }) : "", b.offline ? t("timeline.offline") : ""].filter(Boolean);
     return { f, text: `${place(b.place_id)} ${clock(b.started_at_ns)} – ${end}${extra.length ? ` · ${extra.join(" · ")}` : ""}` };
   };
+  const uncheckedNote = unchecked > 0 && (
+    <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+      {t("clockCheck.unchecked", { count: unchecked })}
+    </p>
+  );
   if (mode === "day") {
     return (
-      <ul className="space-y-3" aria-label={t("timeline.title")}>
-        {data.rows.map((r) => (
-          <li key={r.person_id.toString()} className="grid grid-cols-[8rem_1fr_4rem] items-center gap-3 text-sm">
-            <span className="truncate font-medium">{r.person_name}</span>
-            <div className="relative h-6 rounded bg-slate-100 dark:bg-slate-800">
-              {r.bars.map((b) => {
-                const { f, text } = barText(b);
-                const a = Math.max(0, msOf(b.started_at_ns) - fromMs);
-                const e = Math.min(spanMs, (b.ended_at_ns === undefined ? nowMs : msOf(b.ended_at_ns)) - fromMs);
-                return (
-                  <span
-                    key={b.entry_id.toString()}
-                    title={text}
-                    aria-label={text}
-                    data-tone={f.tone}
-                    className={`absolute top-0 h-6 rounded ${TONE[f.tone]}`}
-                    style={{ left: `${(a / spanMs) * 100}%`, width: `${Math.max(0.5, ((e - a) / spanMs) * 100)}%` }}
-                  />
-                );
-              })}
-            </div>
-            <span className="text-right tabular-nums">{hm(r.minutes)}</span>
-            <ul className="col-span-3 -mt-2 text-xs text-slate-500">
-              {r.bars
-                .filter((b) => flags(b).tone !== "plain" || b.offline)
-                .map((b) => (
-                  <li key={b.entry_id.toString()}>{barText(b).text}</li>
-                ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
+      <>
+        {uncheckedNote}
+        <ul className="space-y-3" aria-label={t("timeline.title")}>
+          {data.rows.map((r) => (
+            <li key={r.person_id.toString()} className="grid grid-cols-[8rem_1fr_4rem] items-center gap-3 text-sm">
+              <span className="truncate font-medium">{r.person_name}</span>
+              <div className="relative h-6 rounded bg-slate-100 dark:bg-slate-800">
+                {r.bars.map((b) => {
+                  const { f, text } = barText(b);
+                  const a = Math.max(0, msOf(b.started_at_ns) - fromMs);
+                  const e = Math.min(spanMs, (b.ended_at_ns === undefined ? nowMs : msOf(b.ended_at_ns)) - fromMs);
+                  return (
+                    <span
+                      key={b.entry_id.toString()}
+                      title={text}
+                      aria-label={text}
+                      data-tone={f.tone}
+                      className={`absolute top-0 h-6 rounded ${TONE[f.tone]}`}
+                      style={{ left: `${(a / spanMs) * 100}%`, width: `${Math.max(0.5, ((e - a) / spanMs) * 100)}%` }}
+                    />
+                  );
+                })}
+              </div>
+              <span className="text-right tabular-nums">{hm(r.minutes)}</span>
+              <ul className="col-span-3 -mt-2 text-xs text-slate-500">
+                {r.bars
+                  .filter((b) => flags(b).tone !== "plain" || b.offline || b.check !== ClockCheckKind.NotAsked)
+                  .map((b) => (
+                    <li key={b.entry_id.toString()}>
+                      {barText(b).text}
+                      <CheckBadge entryId={b.entry_id} check={b.check} newDevice={b.check_new_device} reason={b.check_reason} hasPhoto={b.has_photo} />
+                    </li>
+                  ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </>
     );
   }
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -130,46 +144,49 @@ export function TimelineScreen({ data, mode, fromMs, nowMs, nodes }: { data: Tim
     return d;
   });
   return (
-    <table className="w-full text-sm" aria-label={t("timeline.title")}>
-      <thead>
-        <tr className="text-left text-slate-500">
-          <th className="py-2">{t("timeline.person")}</th>
-          {days.map((d) => (
-            <th key={d.getTime()} className="text-right">
-              {d.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric" })}
-            </th>
-          ))}
-          <th className="text-right">{t("timeline.week")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {data.rows.map((r: TimelineRowView) => {
-          const byDay = minutesByDay(r.bars, fromMs, 7, nowMs);
-          const marks = r.bars.filter((b) => flags(b).tone !== "plain");
-          return (
-            <tr key={r.person_id.toString()} className="border-t border-slate-200 dark:border-slate-800">
-              <td className="py-2">
-                <span className="font-medium">{r.person_name}</span>
-                {marks.map((b) => (
-                  <span key={b.entry_id.toString()} className="block text-xs text-slate-500">
-                    {barText(b).text}
-                  </span>
-                ))}
-              </td>
-              {byDay.map((m, i) => (
-                <td key={i} className="text-right tabular-nums">
-                  {m > 0 ? hm(m) : "–"}
+    <>
+      {uncheckedNote}
+      <table className="w-full text-sm" aria-label={t("timeline.title")}>
+        <thead>
+          <tr className="text-left text-slate-500">
+            <th className="py-2">{t("timeline.person")}</th>
+            {days.map((d) => (
+              <th key={d.getTime()} className="text-right">
+                {d.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric" })}
+              </th>
+            ))}
+            <th className="text-right">{t("timeline.week")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.rows.map((r: TimelineRowView) => {
+            const byDay = minutesByDay(r.bars, fromMs, 7, nowMs);
+            const marks = r.bars.filter((b) => flags(b).tone !== "plain");
+            return (
+              <tr key={r.person_id.toString()} className="border-t border-slate-200 dark:border-slate-800">
+                <td className="py-2">
+                  <span className="font-medium">{r.person_name}</span>
+                  {marks.map((b) => (
+                    <span key={b.entry_id.toString()} className="block text-xs text-slate-500">
+                      {barText(b).text}
+                    </span>
+                  ))}
                 </td>
-              ))}
-              <td className="text-right tabular-nums">
-                {hm(r.minutes)}
-                {r.overtime_minutes > 0n && <span className="block text-xs font-medium text-amber-700 dark:text-amber-300">{t("timeline.overtime", { hours: hm(r.overtime_minutes) })}</span>}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+                {byDay.map((m, i) => (
+                  <td key={i} className="text-right tabular-nums">
+                    {m > 0 ? hm(m) : "–"}
+                  </td>
+                ))}
+                <td className="text-right tabular-nums">
+                  {hm(r.minutes)}
+                  {r.overtime_minutes > 0n && <span className="block text-xs font-medium text-amber-700 dark:text-amber-300">{t("timeline.overtime", { hours: hm(r.overtime_minutes) })}</span>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
   );
 }
 
