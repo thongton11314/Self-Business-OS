@@ -814,17 +814,27 @@ pub fn auto_close(conn: &Connection, now_ns: u64) -> CoreResult<AutoOut> {
             )?;
             if let Some(who) = &principal {
                 let tz = place_zone(conn, place)?;
+                let title = format!(
+                    "Still working? You'll be clocked out at {} unless you clock out first",
+                    localtime::local_time_hm(end, &tz)
+                );
                 tasks::assign(
                     conn,
                     &ctx,
                     who,
-                    &format!(
-                        "Still working? You'll be clocked out at {} unless you clock out first",
-                        localtime::local_time_hm(end, &tz)
-                    ),
+                    &title,
                     &format!("still_working:{id}"),
                     Some(place),
                     None,
+                )?;
+                // Phones that turned notifications on (#487).
+                crate::push::notify(
+                    conn,
+                    now_ns,
+                    who,
+                    &title,
+                    "Open Business OS to clock out or keep working.",
+                    "/today",
                 )?;
             }
             done.nudged += 1;

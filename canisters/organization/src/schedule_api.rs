@@ -21,6 +21,8 @@ pub fn arm() {
         if matches!(sent, Ok(n) if n > 0) {
             crate::mailer::kick();
         }
+        // Reminders also go to phones with notifications on (#487).
+        crate::push_api::kick();
     });
 }
 

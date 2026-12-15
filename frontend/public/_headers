@@ -25,6 +25,10 @@
 /index.html
   Cache-Control: no-cache
 
+# Phone notifications' worker (#487): always checked for a newer copy.
+/sw.js
+  Cache-Control: no-cache
+
 # Internet Identity reads this list from its own origin when someone signs in on an
 # address other than the frontend canister's icp0.io one (#37): JSON, readable
 # cross-origin, never the app shell.

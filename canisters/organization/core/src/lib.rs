@@ -79,6 +79,7 @@ pub mod petty_cash;
 pub mod pins;
 pub mod plaid;
 pub mod privacy;
+pub mod push;
 pub mod reconcile;
 pub mod report_versions;
 pub mod reports;
