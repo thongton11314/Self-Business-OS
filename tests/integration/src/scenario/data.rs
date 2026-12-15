@@ -160,15 +160,6 @@ pub const PEOPLE: &[Person] = &[
         pay_cents: 3_600,
     },
     Person {
-        slug: "hoa-bui",
-        name: "Hoa Bui",
-        role: RoleKey::Accountant,
-        companies: ALL,
-        place: None,
-        title: "Staff accountant",
-        pay_cents: 3_100,
-    },
-    Person {
         slug: "daniel-okafor",
         name: "Daniel Okafor",
         role: RoleKey::Cpa,

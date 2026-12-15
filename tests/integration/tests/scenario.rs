@@ -1,5 +1,5 @@
 //! The real-world scenario end to end (#430): three companies, six places and
-//! 24 people run September to November 2026 through the canister's public
+//! 23 people run September to November 2026 through the canister's public
 //! methods, then the books, reports and access are checked against what the
 //! scenario expects from its own data. See `docs/scenario.md`.
 #![cfg(not(target_arch = "wasm32"))]
@@ -103,7 +103,7 @@ fn a_real_quarter_runs_end_to_end() {
         ("journals", 3),
         ("locations", 6),
         ("months closed", 9),
-        ("people joined", 23),
+        ("people joined", 22),
         ("sales", 28_891),
         ("timesheets approved", 28),
     ]

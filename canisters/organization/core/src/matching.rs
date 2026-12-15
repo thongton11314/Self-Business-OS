@@ -185,10 +185,10 @@ fn head(conn: &Connection, line_id: i64) -> CoreResult<Head> {
     })
 }
 
-fn operate(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<()> {
-    access::authorize(conn, ctx, cap::BANK_OPERATE, entity)?;
-    access::authorize(conn, ctx, cap::LEDGER_POST, entity)?;
-    Ok(())
+/// `bank.operate` and `ledger.post` at the company, or the owner as the second
+/// person (#435). Keep the returned step alive until the entries are posted.
+fn operate(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<access::BankStep> {
+    access::bank_step(conn, ctx, entity)
 }
 
 fn set_status(conn: &Connection, line_id: i64, s: LineStatus) -> CoreResult<()> {
@@ -600,7 +600,7 @@ fn require_new(conn: &Connection, h: &Head) -> CoreResult<()> {
 /// deposits in transit; a journal is only linked.
 pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) -> CoreResult<()> {
     let h = head(conn, line_id)?;
-    operate(conn, ctx, h.entity)?;
+    let _step = operate(conn, ctx, h.entity)?;
     require_new(conn, &h)?;
     require_second_hand(conn, ctx, &h)?;
     if parts.is_empty() || parts.len() > MAX_PARTS {
@@ -798,7 +798,7 @@ pub fn categorize(
     memo: &str,
 ) -> CoreResult<i64> {
     let h = head(conn, line_id)?;
-    operate(conn, ctx, h.entity)?;
+    let _step = operate(conn, ctx, h.entity)?;
     require_new(conn, &h)?;
     require_second_hand(conn, ctx, &h)?;
     require_category(conn, &h, account_id)?;
@@ -881,9 +881,11 @@ pub fn undo(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<()> {
                 .into(),
         ));
     }
-    if matches.iter().any(|m| m.journal_id.is_some()) {
-        access::authorize(conn, ctx, cap::LEDGER_POST, h.entity)?;
-    }
+    let _step = if matches.iter().any(|m| m.journal_id.is_some()) {
+        Some(operate(conn, ctx, h.entity)?)
+    } else {
+        None
+    };
     for m in &matches {
         if let Some(j) = m.journal_id {
             post_opposite(conn, ctx, h.entity, j, &h.line.posted_on, line_id)?;
@@ -1142,8 +1144,9 @@ pub fn match_transfer(
         (LineStatus::Categorized, LineStatus::New) => return clear_in_transit(conn, ctx, &b, &a),
         _ => {}
     }
+    let mut _steps = Vec::new();
     for h in [&a, &b] {
-        operate(conn, ctx, h.entity)?;
+        _steps.push(operate(conn, ctx, h.entity)?);
         require_new(conn, h)?;
         require_second_hand(conn, ctx, h)?;
     }
@@ -1303,9 +1306,9 @@ fn transfer_partner(conn: &Connection, line_id: i64) -> CoreResult<Option<i64>> 
 fn undo_transfer(conn: &Connection, ctx: &Ctx, line_id: i64, other: i64) -> CoreResult<()> {
     let (a, b) = (head(conn, line_id)?, head(conn, other)?);
     let mut done = Vec::new();
+    let mut _steps = Vec::new();
     for h in [&a, &b] {
-        access::authorize(conn, ctx, cap::BANK_OPERATE, h.entity)?;
-        access::authorize(conn, ctx, cap::LEDGER_POST, h.entity)?;
+        _steps.push(operate(conn, ctx, h.entity)?);
         crate::reconcile::require_unlocked(conn, h.line.bank_account_id, &h.line.posted_on)?;
     }
     for h in [&a, &b] {
@@ -1371,7 +1374,7 @@ fn check_rule(conn: &Connection, r: &Rule) -> CoreResult<String> {
 
 /// Adds a rule or changes one. Changing it doesn't touch lines it already filed.
 pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
-    operate(conn, ctx, r.legal_entity_id)?;
+    let _step = operate(conn, ctx, r.legal_entity_id)?;
     let text = check_rule(conn, r)?;
     // A rule the owner saves counts as approved; anyone else's waits for a
     // second person before it files lines from imported files (#211).
@@ -1444,7 +1447,7 @@ pub fn approve_rule(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<i64> {
         )
         .optional()?
         .ok_or_else(|| CoreError::NotFound(format!("rule {id}")))?;
-    operate(conn, ctx, entity)?;
+    let _step = operate(conn, ctx, entity)?;
     if changed_by.as_deref() == Some(ctx.actor.as_str()) {
         return Err(CoreError::Denied(
             "you changed this rule last, so someone else approves it".into(),
@@ -2171,6 +2174,39 @@ mod tests {
             Err(CoreError::Denied(_))
         ));
         categorize(&s.conn, &ctx(OTHER), id, expense(&s), None, "").unwrap();
+    }
+
+    /// #435: with one accountant, the owner is the second person. Their
+    /// organization grant reaches the company's bank inbox; the accountant
+    /// still can't file what they imported, and the owner may file their own.
+    #[test]
+    fn with_one_accountant_the_owner_files_the_imported_lines() {
+        let s = sample();
+        let acct = bank_account(&s);
+        let id = imported(&s, ACCOUNTANT, acct, -900_000, "TRANSFER OUT");
+        assert!(matches!(
+            categorize(&s.conn, &ctx(ACCOUNTANT), id, expense(&s), None, ""),
+            Err(CoreError::Denied(_))
+        ));
+        let owner = ctx(crate::fixture::OWNER);
+        categorize(&s.conn, &owner, id, expense(&s), None, "").unwrap();
+        let own = imported(&s, crate::fixture::OWNER, acct, -4_500, "PARKING");
+        categorize(&s.conn, &owner, own, expense(&s), None, "").unwrap();
+        undo(&s.conn, &owner, own).unwrap();
+        assert_eq!(ledger::imbalance_cents(&s.conn).unwrap(), 0);
+        // Outside the bank inbox the owner still oversees the books.
+        assert!(matches!(
+            crate::access::authorize(&s.conn, &owner, cap::LEDGER_POST, s.company_a),
+            Err(CoreError::Denied(_))
+        ));
+        // Staff and managers still can't work the inbox.
+        let staff = imported(&s, ACCOUNTANT, acct, -1_200, "COFFEE");
+        for who in [crate::fixture::STAFF, crate::fixture::MANAGER] {
+            assert!(matches!(
+                categorize(&s.conn, &ctx(who), staff, expense(&s), None, ""),
+                Err(CoreError::Denied(_))
+            ));
+        }
     }
 
     #[test]

@@ -56,6 +56,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0050](0050-several-owners-and-stepping-down.md) | Several owners: co-owners through the handover with a 24-hour wait, any owner removes another or steps down after 24 hours, admins step down; at least one owner and one admin stay (#432) | 2026-12-15 | Accepted |
 | [0051](0051-admins-above-owners-for-access-and-setup.md) | Admins above owners for access and setup: Admins add and remove Admins and owners (24-hour waits), owners run money and people, settings hidden from owners while an Admin exists, owners act as Admins when there is none | 2026-12-15 | Accepted |
 | [0053](0053-real-scenario-in-the-staging-organization.md) | A real-world scenario (3 companies, 6 places, 24 people, a quarter of activity) kept in the repo as shared test data, run on staging inside the owner's organization by a revocable scenario-runner Admin after development is finished (#430, #431) | 2026-12-15 | Accepted |
+| [0054](0054-owner-works-every-company-bank-inbox.md) | The owner can be the second person on any company's bank inbox: `bank.operate` in every company, and posting only inside a bank-inbox step (#435) | 2026-12-15 | Accepted |
 
 ## Adding or changing a decision
 
