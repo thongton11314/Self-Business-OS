@@ -181,9 +181,10 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-15 | Double taps save once: while a call is running, the same call with the same details gets its result instead of reaching the canister again (every screen); the bill Save payment button also locks while saving | #455, [0056](decisions/0056-spam-and-abuse-protection.md) |
 <<<<<<< HEAD
 | 2026-12-15 | Check who clocks in ([0058](decisions/0058-clock-in-check.md), board 56): Owners and Admins set a place to Face ID or a photo on Time (off by default; places below follow). Face ID is set up once per phone and checked by the canister; photos are kept 30 days and seen by whoever reads time there, each look audited. A missed or skipped check never blocks: the clock-in is marked "not checked" with the reason on Team now and the Timeline, and a second phone is flagged "new phone". A browser test clocks in with a simulated Face ID on the local replica. Migration 91 | #444 |
-=======
 | 2026-12-15 | "My work" switch (board 57): Owners, Admins and managers who also have a job switch between Business (Home) and My work, the same Today screen staff use for their own shift, clock, pay and requests. Hidden for people without a job; Business shows a strip while they're on the clock; the app reopens on the side used last on that device. No canister change | #458 |
->>>>>>> feat/458-my-work
+=======
+| 2026-12-15 | Forgotten clock-ins and outs ([0059](decisions/0059-forgotten-punches.md), board 58): Undo for a minute after a clock-in or clock-out; "Fix my time" on Time for a missed clock-in, clock-out or whole shift, with a reason, approved or sent back by the place's manager (task to them, task back to the person); a day with more than 6 clock-ins and outs is flagged on the Timeline and sent to the managers once, never blocked; clock rules (automatic clock-out hours, busy-day number, how far back fixes go) per place by Owners and Global Admins. Migration 92 | #459 |
+>>>>>>> feat/459-missed-punches
 
 ## In progress
 

@@ -123,6 +123,11 @@ export function TimelineScreen({ data, mode, fromMs, nowMs, nodes }: { data: Tim
               </div>
               <span className="text-right tabular-nums">{hm(r.minutes)}</span>
               <ul className="col-span-3 -mt-2 text-xs text-slate-500">
+                {r.busy_days.map((d) => (
+                  <li key={d.date} className="font-medium text-amber-700 dark:text-amber-300">
+                    ! {t("timeline.busy", { count: String(d.punches), date: d.date })}
+                  </li>
+                ))}
                 {r.bars
                   .filter((b) => flags(b).tone !== "plain" || b.offline || b.check !== ClockCheckKind.NotAsked)
                   .map((b) => (
@@ -180,6 +185,11 @@ export function TimelineScreen({ data, mode, fromMs, nowMs, nodes }: { data: Tim
                 <td className="text-right tabular-nums">
                   {hm(r.minutes)}
                   {r.overtime_minutes > 0n && <span className="block text-xs font-medium text-amber-700 dark:text-amber-300">{t("timeline.overtime", { hours: hm(r.overtime_minutes) })}</span>}
+                  {r.busy_days.map((d) => (
+                    <span key={d.date} className="block text-xs font-medium text-amber-700 dark:text-amber-300">
+                      ! {t("timeline.busy", { count: String(d.punches), date: d.date })}
+                    </span>
+                  ))}
                 </td>
               </tr>
             );

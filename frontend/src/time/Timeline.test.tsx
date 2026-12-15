@@ -51,7 +51,15 @@ const data = (rows: TimelineView["rows"]): TimelineView => ({ from_ns: ns(MON), 
 
 test("the week shows hours per day, the week total and overtime", () => {
   const days = [0, 1, 2, 3, 4].map((d) => bar(MON + d * 24 * H + 8 * H, MON + d * 24 * H + 17 * H));
-  render(<TimelineScreen mode="week" fromMs={MON} nowMs={MON + 6 * 24 * H} nodes={[]} data={data([{ person_id: 1n, person_name: "Ann", bars: days, minutes: 2700n, overtime_minutes: 300n }])} />);
+  render(
+    <TimelineScreen
+      mode="week"
+      fromMs={MON}
+      nowMs={MON + 6 * 24 * H}
+      nodes={[]}
+      data={data([{ person_id: 1n, person_name: "Ann", bars: days, minutes: 2700n, overtime_minutes: 300n, busy_days: [] }])}
+    />,
+  );
   const row = screen.getByRole("row", { name: /Ann/ });
   expect(within(row).getAllByText("9:00")).toHaveLength(5);
   expect(within(row).getByText("45:00")).toBeInTheDocument();
@@ -65,7 +73,10 @@ test("the day shows bars, with a missed clock-out edited by a manager named", ()
       fromMs={MON}
       nowMs={MON + 20 * H}
       nodes={[{ id: 5n, name: "North", kind: "Location", time_zone: "America/Chicago", archived: false } as never]}
-      data={{ ...data([{ person_id: 2n, person_name: "Bao", bars: [bar(MON + 8 * H, MON + 12 * H, { edited_by: "Minh" })], minutes: 240n, overtime_minutes: 0n }]), to_ns: ns(MON + 24 * H) }}
+      data={{
+        ...data([{ person_id: 2n, person_name: "Bao", bars: [bar(MON + 8 * H, MON + 12 * H, { edited_by: "Minh" })], minutes: 240n, overtime_minutes: 0n, busy_days: [] }]),
+        to_ns: ns(MON + 24 * H),
+      }}
     />,
   );
   const b = screen.getAllByLabelText(/North .* edited by Minh/)[0];
@@ -79,7 +90,7 @@ test("staff see their own row only, without place filters; export goes through t
   const api = {
     time_timeline: vi.fn(async () => ({
       __kind__: "Ok" as const,
-      Ok: { ...data([{ person_id: 1n, person_name: "Ann", bars: [bar(MON + H, MON + 2 * H)], minutes: 60n, overtime_minutes: 0n }]), own_only: true },
+      Ok: { ...data([{ person_id: 1n, person_name: "Ann", bars: [bar(MON + H, MON + 2 * H)], minutes: 60n, overtime_minutes: 0n, busy_days: [] }]), own_only: true },
     })),
     time_timeline_csv: csv,
   };
