@@ -136,7 +136,7 @@ fn hex(bytes: &[u8]) -> String {
 pub fn role_label(r: Role) -> &'static str {
     match r {
         Role::Owner => "Owner",
-        Role::Admin => "Admin",
+        Role::Admin => "Global Admin",
         Role::FinanceController => "Finance controller",
         Role::Accountant => "Accountant",
         Role::HrManager => "HR manager",
@@ -1460,7 +1460,7 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(subject, "Admin invite created");
+        assert_eq!(subject, "Global Admin invite created");
         assert!(!issued.emailed, "no invitee address: QR only");
         redeem(&s.conn, &at(NEWBIE, NOW + 1), &issued.code.unwrap()).unwrap();
     }

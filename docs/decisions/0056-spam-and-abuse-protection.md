@@ -1,4 +1,4 @@
-# 0055. Spam and abuse protection: per-person limits, closed open doors, no double saves
+# 0056. Spam and abuse protection: per-person limits, closed open doors, no double saves
 
 - Status: Accepted
 - Approved: 2026-12-15 by the owner, in the project thread "Protect against button spam and abuse" ("Go ahead all with your recommendation so far, keep building"), after the spam and abuse audit

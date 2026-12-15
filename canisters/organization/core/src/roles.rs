@@ -507,7 +507,7 @@ pub fn create_custom(conn: &Connection, ctx: &Ctx, name: &str, base: Role) -> Co
     }
     if is_fixed(base) {
         return Err(CoreError::Invalid(
-            "a role can't be copied from Owner or Admin".into(),
+            "a role can't be copied from Owner or Global Admin".into(),
         ));
     }
     let lower = name.to_lowercase();
@@ -517,9 +517,10 @@ pub fn create_custom(conn: &Connection, ctx: &Ctx, name: &str, base: Role) -> Co
         |r| r.get(0),
     )?;
     if taken > 0
-        || Role::ALL
-            .iter()
-            .any(|r| crate::invitations::role_label(*r).to_lowercase() == lower)
+        || Role::ALL.iter().any(|r| {
+            crate::invitations::role_label(*r).to_lowercase() == lower
+                || r.key().replace('_', " ") == lower
+        })
     {
         return Err(CoreError::Invalid(format!("a role called {name} exists")));
     }
@@ -1037,6 +1038,13 @@ mod tests {
         assert!(invalid(create_custom(&s.conn, &a, "Boss", Role::Owner)));
         assert!(invalid(create_custom(&s.conn, &a, "Helper", Role::Admin)));
         assert!(invalid(create_custom(&s.conn, &a, "  ", Role::Staff)));
+        // The built-in names, old and new, are taken (0055).
+        for name in ["Admin", "global admin", "Owner"] {
+            assert!(
+                invalid(create_custom(&s.conn, &a, name, Role::Staff)),
+                "{name}"
+            );
+        }
         assert!(invalid(create_custom(
             &s.conn,
             &a,
