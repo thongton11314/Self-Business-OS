@@ -89,3 +89,20 @@ test("sign-in IDs come back as principals, so restored screens can read them (#3
   expect(g.principal.toText()).toBe("aaaaa-aa");
   expect(g.id).toBe(1n);
 });
+
+test("maps and sets come back as maps and sets, so Admin can read people's names after a reload (#479)", () => {
+  const qc = client();
+  const stop = keepCopy(qc, "alice", "r1");
+  qc.setQueryData(["people", "names", "alice"], new Map([["aaaaa-aa", { name: "Ann Lee", total: 3n }]]));
+  qc.setQueryData(["roles", "alice"], new Set(["Owner", "Staff"]));
+  vi.advanceTimersByTime(1_500);
+  stop();
+  const fresh = client();
+  expect(restoreCopy(fresh, "alice", "r1")).toBe(true);
+  const names = fresh.getQueryData<Map<string, { name: string; total: bigint }>>(["people", "names", "alice"])!;
+  expect(names).toBeInstanceOf(Map);
+  expect(names.get("aaaaa-aa")).toEqual({ name: "Ann Lee", total: 3n });
+  const roles = fresh.getQueryData<Set<string>>(["roles", "alice"])!;
+  expect(roles).toBeInstanceOf(Set);
+  expect(roles.has("Owner")).toBe(true);
+});
