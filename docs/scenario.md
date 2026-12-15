@@ -91,7 +91,7 @@ npm i -g @icp-sdk/icp-cli@1.10.0
 ICP_BIN=$(command -v icp) cargo test -p integration-tests --test scenario_net -- --ignored
 ```
 
-If a stage stops partway (a network error, say), its records stay; the summary names the step. The setup stage refuses to run twice (the companies are already there).
+If a stage stops partway (a network error, say), its records stay; the summary names the step. Run the setup stage again after a stop: it reuses the companies, places, job titles and business lines already there by name (including the owner's own titles of the same name) and skips people who already have access. The first staging run (Dec 15) stopped this way on a job title name staging already had.
 
 ## Finding scenario records
 

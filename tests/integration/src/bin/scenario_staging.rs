@@ -3,7 +3,8 @@
 //! Usage: scenario_staging <principal|setup|quarter>
 //!
 //! - `principal` prints the runner's sign-in ID, for the owner to grant Admin.
-//! - `setup` (a day after that grant): companies, places, titles, invites.
+//! - `setup` (once the grant is active): companies, places, titles, invites.
+//!   Safe to run again after a stop: what is already there is reused.
 //! - `quarter` (a day after setup): records, money, the quarter, today's
 //!   clock-ins, then the checks. Exits non-zero if any check fails.
 //!
@@ -137,13 +138,9 @@ fn main() {
     }))
     .is_ok();
     let run = catch_unwind(AssertUnwindSafe(|| match stage.as_str() {
-        "setup" => {
-            assert!(
-                !already,
-                "the scenario's companies are already there; setup runs once"
-            );
-            (load_live(&d, Stage::Setup), Vec::new())
-        }
+        // Setup picks up where a stopped run left off: what is already there
+        // by name is reused, and people who already have access are skipped.
+        "setup" => (load_live(&d, Stage::Setup), Vec::new()),
         _ => {
             assert!(already, "run the setup stage first, and wait 24 hours");
             let o = load_live(&d, Stage::Quarter);

@@ -68,6 +68,26 @@ fn the_staging_run_works_without_moving_the_clock() {
         },),
     )
     .unwrap();
+    // Staging already has the owner's own job titles; one shares a scenario name.
+    call_update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "save_job_title",
+        (JobTitleView {
+            id: None,
+            name: data::TITLES[0].0.into(),
+            pay_type: PayTypeKey::Hourly,
+            pay_min_cents: None,
+            pay_max_cents: None,
+            billable: false,
+            bill_rate_cents: None,
+            cost_rate_cents: None,
+            default_role: RoleKey::Staff,
+            archived: false,
+        },),
+    )
+    .unwrap();
     let d = PicDriver::new(&pic, id, owner, TEST_APP_ORIGIN).like_the_network();
 
     // The owner grants the runner Admin in the app; it starts a day later.
@@ -99,6 +119,11 @@ fn the_staging_run_works_without_moving_the_clock() {
     let setup = load_live(&d, Stage::Setup);
     eprintln!("setup: {:#?}", setup.counts);
     assert_eq!(setup.counts["people joined"], 23);
+    // A setup run again (after a stop on staging) adds nothing twice.
+    let again = load_live(&d, Stage::Setup);
+    assert_eq!(again.counts["people joined"], 23);
+    assert_eq!(again.companies, setup.companies);
+    assert_eq!(again.places, setup.places);
     a_day_later(&pic);
 
     let o = load_live(&d, Stage::Quarter);
