@@ -59,6 +59,18 @@ export function callbacksFor(frontendId) {
   return WAYS.map((w) => `https://${frontendId}.icp0.io/auth/${w}`);
 }
 
+/**
+ * What Internet Identity shows on its own screen while someone signs in
+ * (ii-app-metadata, #421): our name and logo instead of a bare address, so staff
+ * see the app they meant to open. The logo must be a raster image on this same
+ * origin; one bad field makes Internet Identity ignore the whole file.
+ */
+export const APP_METADATA = {
+  name: "Business OS",
+  description: "Sign in to your team's app with your Google, Apple or Microsoft account.",
+  logo: "/icon-512.png",
+};
+
 /** Reads the environment's mapping and domains and writes the files into dist. */
 export function writeFiles(root, env, dist) {
   const mapping = join(root, ".icp/data/mappings", `${env}.ids.json`);
@@ -71,6 +83,7 @@ export function writeFiles(root, env, dist) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "ii-alternative-origins"), JSON.stringify({ alternativeOrigins: origins }) + "\n");
   writeFileSync(join(dir, "ii-auth-callbacks"), JSON.stringify({ callbacks: callbacksFor(frontendId) }) + "\n");
+  writeFileSync(join(dir, "ii-app-metadata"), JSON.stringify(APP_METADATA) + "\n");
   if (domains.length > 0) writeFileSync(join(dir, "ic-domains"), domains.join("\n") + "\n");
   return origins;
 }

@@ -25,11 +25,13 @@ const WAY_LABEL: Record<SignInWay, MessageKey> = {
   passkey: "signIn.way.passkey",
 };
 
-const WAY_NOTE: Record<SignInWay, MessageKey> = {
+/** The full-size choices; a passkey is a small link under them (#421). */
+const LISTED = WAYS.filter((w): w is Exclude<SignInWay, "passkey"> => w !== "passkey");
+
+const WAY_NOTE: Record<Exclude<SignInWay, "passkey">, MessageKey> = {
   google: "signIn.wayNote.google",
   apple: "signIn.wayNote.apple",
   microsoft: "signIn.wayNote.microsoft",
-  passkey: "signIn.wayNote.passkey",
 };
 
 const PROVIDER_NAME: Record<Exclude<SignInWay, "passkey">, string> = { google: "Google", apple: "Apple", microsoft: "Microsoft" };
@@ -49,7 +51,10 @@ export function SignInPage({ title, lead, suggested, shareEmail = false }: { tit
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [remembered] = useState(lastWay);
-  const primary = suggested ?? remembered;
+  // A passkey opens Internet Identity's own page, with its "Create new identity"
+  // button (#421): never the first thing offered when joining, and a small link
+  // otherwise, unless this device signed in with one last time.
+  const primary = suggested ?? (shareEmail && remembered === "passkey" ? undefined : remembered);
   const [view, setView] = useState<"main" | "other" | "help">(primary ? "main" : "other");
 
   const go = (way: SignInWay) => {
@@ -84,12 +89,17 @@ export function SignInPage({ title, lead, suggested, shareEmail = false }: { tit
       {view === "other" && (
         <div className="mt-6 flex flex-col gap-2">
           {primary && <p className="mb-1 text-sm text-slate-600 dark:text-slate-400">{t("signIn.pickJoined")}</p>}
-          {WAYS.map((w) => (
+          {LISTED.map((w) => (
             <button key={w} type="button" disabled={busy} className={otherBtn} onClick={() => go(w)}>
               {t(WAY_LABEL[w])}
               <span className="text-sm font-normal text-slate-600 dark:text-slate-400">{t(WAY_NOTE[w])}</span>
             </button>
           ))}
+          {!shareEmail && primary !== "passkey" && (
+            <button type="button" disabled={busy} className={linkBtn + " mt-1"} onClick={() => go("passkey")}>
+              {t("signIn.passkeyLink")}
+            </button>
+          )}
           {primary && (
             <button type="button" className={linkBtn} onClick={() => setView("main")}>
               {t("signIn.back")}
@@ -98,8 +108,12 @@ export function SignInPage({ title, lead, suggested, shareEmail = false }: { tit
         </div>
       )}
 
+      {/* Joining: the invite's own account is all anyone needs (#421). */}
+      {shareEmail && view !== "help" && <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">{t("signIn.noOtherAccount")}</p>}
+
       {view === "help" && (
         <div className="mt-6 flex flex-col gap-3 text-left">
+          <p className="rounded-xl bg-teal-50 p-3 text-sm font-semibold text-slate-800 dark:bg-teal-950 dark:text-slate-200">{t("signIn.noOtherAccount")}</p>
           {(
             [
               ["signIn.help.newPhoneQ", "signIn.help.newPhoneA"],
