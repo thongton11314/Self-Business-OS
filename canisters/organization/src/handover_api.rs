@@ -31,6 +31,9 @@ impl From<h::KeepAs> for HandoverKeepAs {
         match k {
             h::KeepAs::Admin => HandoverKeepAs::Admin,
             h::KeepAs::Leave => HandoverKeepAs::Leave,
+            // A co-owner offer keeps the old owner as Owner; `co_owner` says so.
+            // Reported as Admin so the Candid variant stays unchanged.
+            h::KeepAs::Owner => HandoverKeepAs::Admin,
         }
     }
 }
@@ -71,9 +74,12 @@ pub struct HandoverView {
     /// The new owner must accept before this.
     pub offer_ends_ns: u64,
     pub accepted_at_ns: Option<u64>,
-    /// When the Owner role moves (72 hours after acceptance).
+    /// When the Owner role moves (72 hours after acceptance, 24 for a co-owner).
     pub effective_at_ns: Option<u64>,
     pub closed_at_ns: Option<u64>,
+    /// True when the owner stays on and the new person becomes a co-owner
+    /// (decision 0049); `keep_as` is then not used.
+    pub co_owner: Option<bool>,
 }
 
 impl From<h::Handover> for HandoverView {
@@ -84,6 +90,7 @@ impl From<h::Handover> for HandoverView {
             from_name: v.from_name,
             to: principal(&v.to),
             to_name: v.to_name,
+            co_owner: Some(v.keep_as == h::KeepAs::Owner),
             keep_as: v.keep_as.into(),
             status: v.status.into(),
             started_at_ns: v.started_at_ns,
@@ -174,6 +181,106 @@ impl From<bos_core::signin_move::Moved> for SignInMoved {
             organization: m.organization,
             grants: m.grants,
             waiting: m.waiting,
+        }
+    }
+}
+
+/// An owner or admin (decision 0049).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct OwnerMember {
+    pub principal: Principal,
+    pub name: String,
+    pub email_confirmed: bool,
+}
+
+impl From<bos_core::owners::Member> for OwnerMember {
+    fn from(m: bos_core::owners::Member) -> Self {
+        Self {
+            principal: principal(&m.principal),
+            name: m.name,
+            email_confirmed: m.email_confirmed,
+        }
+    }
+}
+
+// What a removed owner keeps reuses `HandoverKeepAs` (Admin or Leave), so the
+// Candid interface gains no look-alike type.
+impl From<HandoverKeepAs> for bos_core::owners::ThenRole {
+    fn from(r: HandoverKeepAs) -> Self {
+        match r {
+            HandoverKeepAs::Admin => Self::Admin,
+            HandoverKeepAs::Leave => Self::Leave,
+        }
+    }
+}
+
+impl From<bos_core::owners::ThenRole> for HandoverKeepAs {
+    fn from(r: bos_core::owners::ThenRole) -> Self {
+        match r {
+            bos_core::owners::ThenRole::Admin => Self::Admin,
+            bos_core::owners::ThenRole::Leave => Self::Leave,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OwnerRemovalStatus {
+    Waiting,
+    Done,
+    Cancelled,
+}
+
+/// Removing an owner, or an owner stepping down, after 24 hours.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct OwnerRemovalView {
+    pub id: u64,
+    pub target: Principal,
+    pub target_name: String,
+    pub by: Principal,
+    pub by_name: String,
+    pub then_role: HandoverKeepAs,
+    pub status: OwnerRemovalStatus,
+    pub started_at_ns: u64,
+    pub effective_at_ns: u64,
+    pub closed_at_ns: Option<u64>,
+}
+
+impl From<bos_core::owners::Removal> for OwnerRemovalView {
+    fn from(r: bos_core::owners::Removal) -> Self {
+        use bos_core::owners::RemovalStatus as S;
+        Self {
+            id: r.id as u64,
+            target: principal(&r.target),
+            target_name: r.target_name,
+            by: principal(&r.by),
+            by_name: r.by_name,
+            then_role: r.then_role.into(),
+            status: match r.status {
+                S::Waiting => OwnerRemovalStatus::Waiting,
+                S::Done => OwnerRemovalStatus::Done,
+                S::Cancelled => OwnerRemovalStatus::Cancelled,
+            },
+            started_at_ns: r.started_at_ns,
+            effective_at_ns: r.effective_at_ns,
+            closed_at_ns: r.closed_at_ns,
+        }
+    }
+}
+
+/// Owners, admins and waiting removals, for Admin, Owner.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct OwnersView {
+    pub owners: Vec<OwnerMember>,
+    pub admins: Vec<OwnerMember>,
+    pub waiting: Vec<OwnerRemovalView>,
+}
+
+impl From<bos_core::owners::Overview> for OwnersView {
+    fn from(o: bos_core::owners::Overview) -> Self {
+        Self {
+            owners: o.owners.into_iter().map(Into::into).collect(),
+            admins: o.admins.into_iter().map(Into::into).collect(),
+            waiting: o.waiting.into_iter().map(Into::into).collect(),
         }
     }
 }

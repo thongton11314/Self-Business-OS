@@ -3,13 +3,19 @@
 // the Owner role moves 72 hours later; either side can cancel until then. Both
 // steps need a fresh authenticator code: the canister refuses with
 // "code-required:" and the shell asks for one, then the person presses again.
+//
+// Several owners (decision 0049): the owner can stay on as Owner, so the new
+// person becomes a co-owner after 24 hours. The owners panel lists owners and
+// admins: an owner removes another owner or steps down after 24 hours (any
+// other owner can cancel), and an admin steps down at once; the last owner and
+// the last admin can't leave.
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { HandoverKeepAs, HandoverStatus, RoleKey, type HandoverCandidate, type HandoverView } from "../bindings/organization/organization";
+import { HandoverKeepAs, HandoverStatus, RoleKey, type HandoverCandidate, type HandoverView, type OwnerRemovalView, type OwnersView } from "../bindings/organization/organization";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { EMAIL_KEY } from "../security/EmailConfirm";
 import { useMe } from "../shell/data";
@@ -28,8 +34,12 @@ function message(e: unknown): string {
   return m.replace(/^code-(setup-)?required:\s*/, "");
 }
 
+/** What the owner keeps: a handover's choice, or "co" to stay on as Owner. */
+export type KeepChoice = HandoverKeepAs | "co";
+
 export type HandoverActions = {
   start: (to: string, keepAs: HandoverKeepAs) => Promise<HandoverView>;
+  offerCoOwner?: (to: string) => Promise<HandoverView>;
   accept: (id: bigint) => Promise<HandoverView>;
   cancel: (id: bigint) => Promise<HandoverView>;
 };
@@ -61,7 +71,7 @@ export function OwnerHandoverScreen({
 }) {
   const { t } = useT();
   const [to, setTo] = useState("");
-  const [keepAs, setKeepAs] = useState<HandoverKeepAs>(HandoverKeepAs.Admin);
+  const [keepAs, setKeepAs] = useState<KeepChoice>(HandoverKeepAs.Admin);
   const [error, setError] = useState<string>();
   const act = useMutation({
     mutationFn: (f: () => Promise<unknown>) => f(),
@@ -70,20 +80,30 @@ export function OwnerHandoverScreen({
   });
   const open = handover && (handover.status === HandoverStatus.Offered || handover.status === HandoverStatus.Accepted) ? handover : undefined;
   const iAmNew = open?.to.toText() === me;
+  const co = !!open?.co_owner;
   const steps = open
     ? [
         {
           done: true,
           title: t("owner.step.started", { when: when(open.started_at_ns) }),
-          detail: open.keep_as === HandoverKeepAs.Admin ? t("owner.keep.admin.detail", { name: open.from_name }) : t("owner.keep.leave.detail", { name: open.from_name }),
+          detail: co
+            ? t("owner.keep.owner.detail", { name: open.from_name })
+            : open.keep_as === HandoverKeepAs.Admin
+              ? t("owner.keep.admin.detail", { name: open.from_name })
+              : t("owner.keep.leave.detail", { name: open.from_name }),
         },
         open.accepted_at_ns !== undefined
           ? { done: true, title: t("owner.step.accepted", { name: open.to_name, when: when(open.accepted_at_ns) }), detail: t("owner.step.acceptedDetail") }
           : { done: false, now: true, title: t("owner.step.waitingAccept", { name: open.to_name }), detail: t("owner.step.offerEnds", { when: when(open.offer_ends_ns) }) },
         open.effective_at_ns !== undefined
-          ? { done: false, now: true, title: t("owner.step.wait", timeLeft(open.effective_at_ns, now)), detail: t("owner.step.waitDetail", { when: when(open.effective_at_ns) }) }
-          : { done: false, title: t("owner.step.waitLater"), detail: t("owner.step.waitLaterDetail") },
-        { done: false, title: t("owner.step.becomes", { name: open.to_name }), detail: t("owner.step.becomesDetail") },
+          ? {
+              done: false,
+              now: true,
+              title: t(co ? "owner.step.waitCo" : "owner.step.wait", timeLeft(open.effective_at_ns, now)),
+              detail: t("owner.step.waitDetail", { when: when(open.effective_at_ns) }),
+            }
+          : { done: false, title: t(co ? "owner.step.waitLaterCo" : "owner.step.waitLater"), detail: t("owner.step.waitLaterDetail") },
+        { done: false, title: t(co ? "owner.step.becomesCo" : "owner.step.becomes", { name: open.to_name }), detail: t("owner.step.becomesDetail") },
       ]
     : [];
   const endedKey = !open && handover ? ENDED[handover.status] : undefined;
@@ -102,8 +122,10 @@ export function OwnerHandoverScreen({
 
       {open && (
         <div className="mt-6 rounded-xl border border-slate-200 p-5 dark:border-slate-800">
-          <h2 className="text-lg font-semibold">{iAmNew ? t("owner.offerTitle", { name: open.from_name }) : t("owner.openTitle", { name: open.to_name })}</h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{iAmNew && open.status === HandoverStatus.Offered ? t("owner.offerLead") : t("owner.openLead")}</p>
+          <h2 className="text-lg font-semibold">
+            {iAmNew ? t(co ? "owner.offerTitleCo" : "owner.offerTitle", { name: open.from_name }) : t(co ? "owner.openTitleCo" : "owner.openTitle", { name: open.to_name })}
+          </h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{iAmNew && open.status === HandoverStatus.Offered ? t(co ? "owner.offerLeadCo" : "owner.offerLead") : t("owner.openLead")}</p>
           <ol className="mt-3">
             {steps.map((s, i) => (
               <li key={i} className="flex gap-3 border-b border-slate-200 py-3 last:border-0 dark:border-slate-800">
@@ -131,7 +153,7 @@ export function OwnerHandoverScreen({
                 {t("owner.accept")}
               </button>
             )}
-            {(iAmNew || open.from.toText() === me) && (
+            {(iAmNew || open.from.toText() === me || isOwner) && (
               <button
                 type="button"
                 disabled={act.isPending}
@@ -147,7 +169,7 @@ export function OwnerHandoverScreen({
 
       {endedKey && handover && (
         <p role="status" className="mt-6 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900">
-          {t(endedKey, { name: handover.to_name })}
+          {t(handover.co_owner && handover.status === HandoverStatus.Done ? "owner.ended.doneCo" : endedKey, { name: handover.to_name })}
         </p>
       )}
 
@@ -156,7 +178,10 @@ export function OwnerHandoverScreen({
           className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 p-5 dark:border-slate-800"
           onSubmit={(e) => {
             e.preventDefault();
-            if (to) act.mutate(() => actions.start(to, keepAs));
+            if (!to) return;
+            if (keepAs === "co") {
+              if (actions.offerCoOwner) act.mutate(() => actions.offerCoOwner!(to));
+            } else act.mutate(() => actions.start(to, keepAs));
           }}
         >
           <h2 className="font-semibold">{t("owner.start")}</h2>
@@ -173,15 +198,16 @@ export function OwnerHandoverScreen({
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t("owner.youAfter")}
-            <select value={keepAs} onChange={(e) => setKeepAs(e.target.value as HandoverKeepAs)} className="rounded-md border border-slate-300 px-2 py-2 dark:border-slate-700 dark:bg-slate-900">
+            <select value={keepAs} onChange={(e) => setKeepAs(e.target.value as KeepChoice)} className="rounded-md border border-slate-300 px-2 py-2 dark:border-slate-700 dark:bg-slate-900">
               <option value={HandoverKeepAs.Admin}>{t("owner.keep.admin")}</option>
               <option value={HandoverKeepAs.Leave}>{t("owner.keep.leave")}</option>
+              {actions.offerCoOwner && <option value="co">{t("owner.keep.owner")}</option>}
             </select>
           </label>
           <p className="text-xs text-slate-500">{t("owner.needsConfirmed")}</p>
           <p className="text-xs text-slate-500">{t("owner.separate")}</p>
           <button type="submit" disabled={!to || act.isPending} className="self-start rounded-md bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
-            {t("owner.startButton")}
+            {keepAs === "co" ? t("owner.startButtonCo") : t("owner.startButton")}
           </button>
         </form>
       )}
@@ -201,6 +227,116 @@ export function OwnerHandoverScreen({
   );
 }
 
+export type OwnersActions = {
+  remove: (target: string, thenRole: HandoverKeepAs) => Promise<OwnerRemovalView>;
+  cancelRemoval: (id: bigint) => Promise<OwnerRemovalView>;
+  stepDownAdmin: () => Promise<number>;
+};
+
+/** Owners and admins, with removal, step-down and cancel (decision 0049). */
+export function OwnersPanel({ me, overview, now, actions }: { me: string; overview: OwnersView; now: bigint; actions: OwnersActions }) {
+  const { t } = useT();
+  const [thenRole, setThenRole] = useState<HandoverKeepAs>(HandoverKeepAs.Admin);
+  const [error, setError] = useState<string>();
+  const act = useMutation({
+    mutationFn: (f: () => Promise<unknown>) => f(),
+    onMutate: () => setError(undefined),
+    onError: (e) => setError(message(e)),
+  });
+  const iOwn = overview.owners.some((o) => o.principal.toText() === me);
+  const iAdmin = overview.admins.some((a) => a.principal.toText() === me);
+  const waitingFor = (p: string) => overview.waiting.find((w) => w.target.toText() === p);
+  const staying = overview.owners.filter((o) => !waitingFor(o.principal.toText())).length;
+  return (
+    <div className="mt-6 rounded-xl border border-slate-200 p-5 dark:border-slate-800">
+      <h2 className="text-lg font-semibold">{t("owners.title")}</h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t("owners.help")}</p>
+      <h3 className="mt-4 text-sm font-semibold">{t("owners.owners")}</h3>
+      <ul className="mt-1">
+        {overview.owners.map((o) => {
+          const p = o.principal.toText();
+          const w = waitingFor(p);
+          const mine = p === me;
+          return (
+            <li key={p} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2 last:border-0 dark:border-slate-800">
+              <span className="text-sm">
+                <span className="font-semibold">{o.name}</span>
+                {mine && <span className="text-slate-500"> · {t("owners.you")}</span>}
+                {w && (
+                  <span className="block text-amber-800 dark:text-amber-300">
+                    {t(w.by.toText() === p ? "owners.steppingDown" : "owners.beingRemoved", { by: w.by_name, ...timeLeft(w.effective_at_ns, now) })}
+                  </span>
+                )}
+              </span>
+              {iOwn && w && (!mine || w.by.toText() === me) && (
+                <button
+                  type="button"
+                  disabled={act.isPending}
+                  className="rounded-md border border-slate-300 px-3 py-1 text-sm font-semibold disabled:opacity-50 dark:border-slate-700"
+                  onClick={() => act.mutate(() => actions.cancelRemoval(w.id))}
+                >
+                  {t("owners.cancelRemoval")}
+                </button>
+              )}
+              {iOwn && !w && staying > 1 && (
+                <button
+                  type="button"
+                  disabled={act.isPending}
+                  className="rounded-md border border-slate-300 px-3 py-1 text-sm font-semibold text-amber-800 disabled:opacity-50 dark:border-slate-700 dark:text-amber-300"
+                  onClick={() => act.mutate(() => actions.remove(p, thenRole))}
+                >
+                  {mine ? t("owners.stepDown") : t("owners.remove", { name: o.name })}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {iOwn && (
+        <label className="mt-2 flex flex-col gap-1 text-sm">
+          {t("owners.afterwards")}
+          <select value={thenRole} onChange={(e) => setThenRole(e.target.value as HandoverKeepAs)} className="rounded-md border border-slate-300 px-2 py-2 dark:border-slate-700 dark:bg-slate-900">
+            <option value={HandoverKeepAs.Admin}>{t("owner.keep.admin")}</option>
+            <option value={HandoverKeepAs.Leave}>{t("owner.keep.leave")}</option>
+          </select>
+        </label>
+      )}
+      {iOwn && staying <= 1 && <p className="mt-2 text-xs text-slate-500">{t("owners.lastOwner")}</p>}
+      <h3 className="mt-4 text-sm font-semibold">{t("owners.admins")}</h3>
+      {overview.admins.length === 0 ? (
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t("owners.noAdmins")}</p>
+      ) : (
+        <ul className="mt-1">
+          {overview.admins.map((a) => (
+            <li key={a.principal.toText()} className="py-1 text-sm">
+              <span className="font-semibold">{a.name}</span>
+              {a.principal.toText() === me && <span className="text-slate-500"> · {t("owners.you")}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {iAdmin &&
+        (overview.admins.length > 1 ? (
+          <button
+            type="button"
+            disabled={act.isPending}
+            className="mt-2 rounded-md border border-slate-300 px-3 py-1 text-sm font-semibold text-amber-800 disabled:opacity-50 dark:border-slate-700 dark:text-amber-300"
+            onClick={() => act.mutate(() => actions.stepDownAdmin())}
+          >
+            {t("owners.stepDownAdmin")}
+          </button>
+        ) : (
+          <p className="mt-2 text-xs text-slate-500">{t("owners.lastAdmin")}</p>
+        ))}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-amber-800 dark:text-amber-300">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function OwnerHandoverPage() {
   const { api, principal } = useAuth();
   const me = useMe();
@@ -209,26 +345,47 @@ export function OwnerHandoverPage() {
   const isOwner = (me.data?.grants ?? []).some((g) => g.role === RoleKey.Owner);
   const handover = useQuery({ queryKey: ["handover", principal], enabled: !!api, queryFn: async () => ok(await api!.ownership_handover()) });
   const candidates = useQuery({ queryKey: ["handover-candidates", principal], enabled: !!api && isOwner, queryFn: async () => ok(await api!.handover_candidates()) });
+  const isAdmin = (me.data?.grants ?? []).some((g) => g.role === RoleKey.Admin);
+  const owners = useQuery({ queryKey: ["owners", principal], enabled: !!api && (isOwner || isAdmin), queryFn: async () => ok(await api!.owners_overview()), retry: false });
   const email = useQuery({ queryKey: EMAIL_KEY, enabled: !!api, queryFn: async () => ok(await api!.my_email_status()), retry: false });
   const after = async <T,>(p: Promise<T>) => {
     const r = await p;
     await qc.invalidateQueries({ queryKey: ["handover"] });
+    await qc.invalidateQueries({ queryKey: ["owners"] });
     return r;
   };
+  const now = BigInt(Date.now()) * 1_000_000n;
   if (me.isPending || handover.isPending) return <p>{t("owner.loading")}</p>;
   return (
-    <OwnerHandoverScreen
-      me={principal ?? ""}
-      isOwner={isOwner}
-      emailConfirmed={!email.data || !!email.data.confirmed}
-      handover={handover.data ?? undefined}
-      candidates={candidates.data ?? []}
-      now={BigInt(Date.now()) * 1_000_000n}
-      actions={{
-        start: (to, keepAs) => after((async () => ok(await api!.start_ownership_handover(Principal.fromText(to), keepAs)))()),
-        accept: (id) => after((async () => ok(await api!.accept_ownership_handover(id)))()),
-        cancel: (id) => after((async () => ok(await api!.cancel_ownership_handover(id)))()),
-      }}
-    />
+    <>
+      <OwnerHandoverScreen
+        me={principal ?? ""}
+        isOwner={isOwner}
+        emailConfirmed={!email.data || !!email.data.confirmed}
+        handover={handover.data ?? undefined}
+        candidates={candidates.data ?? []}
+        now={now}
+        actions={{
+          start: (to, keepAs) => after((async () => ok(await api!.start_ownership_handover(Principal.fromText(to), keepAs)))()),
+          offerCoOwner: (to) => after((async () => ok(await api!.offer_co_ownership(Principal.fromText(to))))()),
+          accept: (id) => after((async () => ok(await api!.accept_ownership_handover(id)))()),
+          cancel: (id) => after((async () => ok(await api!.cancel_ownership_handover(id)))()),
+        }}
+      />
+      {owners.data && (
+        <section className="max-w-3xl">
+          <OwnersPanel
+            me={principal ?? ""}
+            overview={owners.data}
+            now={now}
+            actions={{
+              remove: (target, thenRole) => after((async () => ok(await api!.start_owner_removal(Principal.fromText(target), thenRole)))()),
+              cancelRemoval: (id) => after((async () => ok(await api!.cancel_owner_removal(id)))()),
+              stepDownAdmin: () => after((async () => ok(await api!.step_down_admin()))()),
+            }}
+          />
+        </section>
+      )}
+    </>
   );
 }
