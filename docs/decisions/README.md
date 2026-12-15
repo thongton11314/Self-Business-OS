@@ -60,6 +60,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0054](0054-owner-works-every-company-bank-inbox.md) | The owner can be the second person on any company's bank inbox: `bank.operate` in every company, and posting only inside a bank-inbox step (#435) | 2026-12-15 | Accepted |
 | [0055](0055-admin-role-named-global-admin.md) | The Admin role is called Global Admin (vi "Quản trị viên toàn cầu") wherever people see it; the internal id and the Admin menu area keep their names (#447) | 2026-12-15 | Accepted |
 | [0056](0056-remote-and-virtual-office-teams.md) | Remote and virtual-office teams: a work-style setting (places, remote, mixed) in setup, remote jobs with a state and their own time zone, Your team by state on Home and in the Monday email, `work_state` in the payroll file (#443) | 2026-12-15 | Accepted |
+| [0057](0057-spam-and-abuse-protection.md) | Spam and abuse protection: 60 updates a minute and 3,000 a day per person (dropped for free well past it), the open sign-in, invoice-link and health calls closed to floods, save buttons that lock, and request keys on money saves (#453 to #456) | 2026-12-15 | Accepted |
 
 ## Adding or changing a decision
 

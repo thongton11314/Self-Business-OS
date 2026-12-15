@@ -18,6 +18,7 @@ pub mod bills_api;
 pub mod books_api;
 pub mod budgets_api;
 pub mod bulk_invites_api;
+pub mod call_limits;
 pub mod cash_api;
 pub mod claims_api;
 pub mod customers_api;
@@ -1683,6 +1684,15 @@ fn invariants() -> ApiResult<InvariantsView> {
     guard::controller("invariants", |c, _| {
         bos_core::metrics::invariants(c).map(Into::into)
     })
+}
+
+/// How often one person can act (#453): updates a minute and a day. Controllers
+/// only; tests and the scenario runner raise them. An upgrade puts back the
+/// defaults.
+#[ic_cdk::update]
+fn set_call_limits(limits: call_limits::CallLimits) -> ApiResult<call_limits::CallLimits> {
+    guard::controller("set_call_limits", |_, _| Ok(()))?;
+    call_limits::set_limits(limits)
 }
 
 /// The same switch with the controller key (incident response, step 1).

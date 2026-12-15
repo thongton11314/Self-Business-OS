@@ -227,6 +227,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("add_comment", Access::Guarded),
     ("set_freeze", Access::Guarded),
     ("freeze_by_controller", Access::Controller),
+    ("set_call_limits", Access::Controller),
     ("metrics", Access::Guarded),
     ("invariants", Access::Controller),
     ("retention", Access::Guarded),
@@ -535,6 +536,19 @@ fn reject_anonymous(method: &str, ctx: &Ctx) -> ApiResult<()> {
     Ok(())
 }
 
+/// Counts a person's update against their limits (#453); refuses it past
+/// them. Queries, controllers and non-person callers are not counted.
+fn count_call(ctx: &Ctx) -> ApiResult<()> {
+    if !is_update_call() || !is_person(&ctx.actor) {
+        return Ok(());
+    }
+    #[cfg(target_arch = "wasm32")]
+    if ic_cdk::api::is_controller(&ic_cdk::api::msg_caller()) {
+        return Ok(());
+    }
+    crate::call_limits::count(&ctx.actor, ctx.now_ns)
+}
+
 /// True for a principal a person signs in with (self-authenticating: Internet
 /// Identity and other key-based sign-ins). The anonymous principal, canisters
 /// and other kinds are refused on user methods before any work or audit row
@@ -635,6 +649,7 @@ pub fn update<R>(
     );
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
+    count_call(&ctx)?;
     refuse_if_frozen(method)?;
     let high_risk = HIGH_RISK.contains(&method);
     let r = db::with_conn(|c| {
@@ -678,6 +693,7 @@ pub fn signed_in<R>(
     debug_assert_eq!(access_of(method), Some(Access::SignedIn), "{method}");
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
+    count_call(&ctx)?;
     if is_update_call() {
         refuse_if_frozen(method)?;
     }
@@ -705,6 +721,7 @@ pub fn invoice_link<R>(
 ) -> ApiResult<R> {
     debug_assert_eq!(access_of(method), Some(Access::InvoiceLink), "{method}");
     let ctx = ctx();
+    count_call(&ctx)?;
     refuse_if_frozen(method)?;
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
@@ -718,6 +735,7 @@ pub fn link_holder_update<R>(
     debug_assert_eq!(access_of(method), Some(Access::LinkHolder), "{method}");
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
+    count_call(&ctx)?;
     refuse_if_frozen(method)?;
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
@@ -728,6 +746,7 @@ pub fn invite<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R
     debug_assert_eq!(access_of(method), Some(Access::Invite), "{method}");
     let ctx = ctx();
     reject_anonymous(method, &ctx)?;
+    count_call(&ctx)?;
     refuse_if_frozen(method)?;
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
@@ -880,6 +899,11 @@ pub fn files<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>
 /// Cost filter for update calls (not a security check): drop calls from the
 /// anonymous principal and from principals with no grant before they cost cycles.
 pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, now_ns: u64) -> bool {
+    // Well past their limits (#453): dropped for free; just past them, the
+    // call is let in and refused with a readable message.
+    if !caller_is_controller && is_person(caller) && !crate::call_limits::admits(caller, now_ns) {
+        return false;
+    }
     match access_of(method) {
         None => false,
         Some(Access::Public) => true,
