@@ -1,7 +1,7 @@
 //! Calls anyone can make cost almost nothing (#454): sign-in starts need no
 //! randomness call after the first and keep no list; invoice-link calls with a
 //! code that opens nothing, and queries called as updates, are dropped before
-//! they run; `health` stays open for the deploy and monitor scripts.
+//! they run; `health` as an update is for controllers only (#463).
 #![cfg(not(target_arch = "wasm32"))]
 
 use candid::{encode_args, Principal};
@@ -75,9 +75,20 @@ fn open_calls_are_cheap_and_unknown_codes_are_dropped() {
     assert!(pic
         .update_call(id, controller, "invariants", encode_args(()).unwrap())
         .is_ok());
-    // health stays open as an update (scripts call it that way).
+    // health as a paid update: controllers only (#463); the query stays open.
     assert!(pic
         .update_call(
+            id,
+            Principal::anonymous(),
+            "health",
+            encode_args(()).unwrap()
+        )
+        .is_err());
+    assert!(pic
+        .update_call(id, controller, "health", encode_args(()).unwrap())
+        .is_ok());
+    assert!(pic
+        .query_call(
             id,
             Principal::anonymous(),
             "health",
