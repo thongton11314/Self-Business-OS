@@ -1,6 +1,6 @@
 # The real-world scenario
 
-One owner's three companies run a full quarter through Business OS, entered the way people would enter it in the app. It is the project's shared test data: every session can load it, check a change against it and extend it, instead of building a new sample each time ([#430](https://github.com/thongton11314/Self-Business-OS/issues/430)). The same scenario runs on staging once development is finished ([#431](https://github.com/thongton11314/Self-Business-OS/issues/431), [0051](decisions/0051-real-scenario-in-the-staging-organization.md)).
+One owner's three companies run a full quarter through Business OS, entered the way people would enter it in the app. It is the project's shared test data: every session can load it, check a change against it and extend it, instead of building a new sample each time ([#430](https://github.com/thongton11314/Self-Business-OS/issues/430)). The same scenario runs on staging once development is finished ([#431](https://github.com/thongton11314/Self-Business-OS/issues/431), [0053](decisions/0053-real-scenario-in-the-staging-organization.md)).
 
 - Code: `tests/integration/src/scenario/` (cast in `data.rs`, the run in `mod.rs`, how calls reach a canister in `driver.rs`).
 - Test: `tests/integration/tests/scenario.rs` (Rust job, about 3 minutes).

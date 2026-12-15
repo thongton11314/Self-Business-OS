@@ -239,7 +239,8 @@ fn names(conn: &Connection, node_id: i64) -> CoreResult<(String, String)> {
 /// Checks the caller may hand out this role at this place.
 fn check_rights(conn: &Connection, ctx: &Ctx, role: Role, node_id: i64) -> CoreResult<()> {
     access::authorize(conn, ctx, cap::ACCESS_GRANT, node_id)?;
-    access::check_delegation(conn, ctx, role, node_id)
+    access::check_delegation(conn, ctx, role, node_id)?;
+    access::check_admin_rule(conn, ctx, role)
 }
 
 /// The sign-in button an address most likely belongs to, from its domain:
@@ -1371,7 +1372,7 @@ mod tests {
         );
         let issued = create(
             &s.conn,
-            &ctx(OWNER),
+            &ctx(ADMIN),
             &input(&s, Role::Admin, s.root),
             [6; CODE_BYTES],
         )
@@ -1407,13 +1408,13 @@ mod tests {
             create(&s.conn, &ctx(STAFF), &st, [1; CODE_BYTES]),
             Err(CoreError::Denied(_))
         ));
-        // An admin can't invite an Admin either; the owner can.
+        // Admins invite Admins (0051); while an Admin exists the owner can't.
         let adm = input(&s, Role::Admin, s.root);
         assert!(matches!(
-            create(&s.conn, &ctx(ADMIN), &adm, [1; CODE_BYTES]),
+            create(&s.conn, &ctx(OWNER), &adm, [1; CODE_BYTES]),
             Err(CoreError::Denied(_))
         ));
-        assert!(create(&s.conn, &ctx(OWNER), &adm, [1; CODE_BYTES]).is_ok());
+        assert!(create(&s.conn, &ctx(ADMIN), &adm, [1; CODE_BYTES]).is_ok());
     }
 
     /// Acceptance criterion: an expired invite shows a clear message and grants nothing.
@@ -1445,7 +1446,7 @@ mod tests {
         let mut i = input(&s, Role::Admin, s.root);
         i.email = None;
         let before = email::counts(&s.conn).unwrap().0;
-        let issued = create(&s.conn, &ctx(OWNER), &i, [5; CODE_BYTES]).unwrap();
+        let issued = create(&s.conn, &ctx(ADMIN), &i, [5; CODE_BYTES]).unwrap();
         assert_eq!(
             email::counts(&s.conn).unwrap().0,
             before + 1,
@@ -1799,7 +1800,7 @@ mod tests {
         // Staff opening an Admin link.
         let admin = create(
             &s.conn,
-            &ctx(OWNER),
+            &ctx(ADMIN),
             &input(&s, Role::Admin, s.root),
             [9; CODE_BYTES],
         )
@@ -1815,7 +1816,7 @@ mod tests {
         assert!(is_open(&s.conn, NOW + 4).unwrap());
         let staff_grant = access::active_grants(&s.conn, STAFF, NOW + 4).unwrap();
         assert_eq!(staff_grant.len(), 1);
-        let task = tasks::inbox(&s.conn, &at(OWNER, NOW + 4))
+        let task = tasks::inbox(&s.conn, &at(ADMIN, NOW + 4))
             .unwrap()
             .into_iter()
             .find(|t| t.record.as_deref() == Some(&format!("grant:{}", staff_grant[0].id)))

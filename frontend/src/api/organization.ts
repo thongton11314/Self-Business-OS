@@ -125,6 +125,7 @@ export type Api = Pick<
   | "owners_overview"
   | "start_owner_removal"
   | "cancel_owner_removal"
+  | "start_admin_removal"
   | "step_down_admin"
   | "my_email_status"
   | "send_email_confirmation"

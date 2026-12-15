@@ -18,7 +18,7 @@ import { useAuth } from "../auth/auth";
 import { HandoverKeepAs, HandoverStatus, RoleKey, type HandoverCandidate, type HandoverView, type OwnerRemovalView, type OwnersView } from "../bindings/organization/organization";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { EMAIL_KEY } from "../security/EmailConfirm";
-import { useMe } from "../shell/data";
+import { useMe, useOwners } from "../shell/data";
 
 const when = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleString(dateLocale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -59,9 +59,12 @@ export function OwnerHandoverScreen({
   now,
   actions,
   emailConfirmed = true,
+  actingAdmin = false,
 }: {
   me: string;
   isOwner: boolean;
+  /** Admins add co-owners (0051); an owner does only while there is no Admin. */
+  actingAdmin?: boolean;
   /** Whether the person looking has confirmed their email (decision 0042). */
   emailConfirmed?: boolean;
   handover?: HandoverView;
@@ -71,7 +74,8 @@ export function OwnerHandoverScreen({
 }) {
   const { t } = useT();
   const [to, setTo] = useState("");
-  const [keepAs, setKeepAs] = useState<KeepChoice>(HandoverKeepAs.Admin);
+  const [keepAs, setKeepAs] = useState<KeepChoice>(isOwner ? HandoverKeepAs.Admin : "co");
+  const canCoOwner = actingAdmin && !!actions.offerCoOwner;
   const [error, setError] = useState<string>();
   const act = useMutation({
     mutationFn: (f: () => Promise<unknown>) => f(),
@@ -153,7 +157,7 @@ export function OwnerHandoverScreen({
                 {t("owner.accept")}
               </button>
             )}
-            {(iAmNew || open.from.toText() === me || isOwner) && (
+            {(iAmNew || open.from.toText() === me || isOwner || actingAdmin) && (
               <button
                 type="button"
                 disabled={act.isPending}
@@ -173,7 +177,7 @@ export function OwnerHandoverScreen({
         </p>
       )}
 
-      {isOwner && !open && (
+      {(isOwner || canCoOwner) && !open && (
         <form
           className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 p-5 dark:border-slate-800"
           onSubmit={(e) => {
@@ -184,7 +188,7 @@ export function OwnerHandoverScreen({
             } else act.mutate(() => actions.start(to, keepAs));
           }}
         >
-          <h2 className="font-semibold">{t("owner.start")}</h2>
+          <h2 className="font-semibold">{isOwner ? t("owner.start") : t("owner.startCo")}</h2>
           <label className="flex flex-col gap-1 text-sm">
             {t("owner.newOwner")}
             <select required value={to} onChange={(e) => setTo(e.target.value)} className="rounded-md border border-slate-300 px-2 py-2 dark:border-slate-700 dark:bg-slate-900">
@@ -196,14 +200,16 @@ export function OwnerHandoverScreen({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t("owner.youAfter")}
-            <select value={keepAs} onChange={(e) => setKeepAs(e.target.value as KeepChoice)} className="rounded-md border border-slate-300 px-2 py-2 dark:border-slate-700 dark:bg-slate-900">
-              <option value={HandoverKeepAs.Admin}>{t("owner.keep.admin")}</option>
-              <option value={HandoverKeepAs.Leave}>{t("owner.keep.leave")}</option>
-              {actions.offerCoOwner && <option value="co">{t("owner.keep.owner")}</option>}
-            </select>
-          </label>
+          {isOwner && (
+            <label className="flex flex-col gap-1 text-sm">
+              {t("owner.youAfter")}
+              <select value={keepAs} onChange={(e) => setKeepAs(e.target.value as KeepChoice)} className="rounded-md border border-slate-300 px-2 py-2 dark:border-slate-700 dark:bg-slate-900">
+                <option value={HandoverKeepAs.Admin}>{t("owner.keep.admin")}</option>
+                <option value={HandoverKeepAs.Leave}>{t("owner.keep.leave")}</option>
+                {canCoOwner && <option value="co">{t("owner.keep.owner")}</option>}
+              </select>
+            </label>
+          )}
           <p className="text-xs text-slate-500">{t("owner.needsConfirmed")}</p>
           <p className="text-xs text-slate-500">{t("owner.separate")}</p>
           <button type="submit" disabled={!to || act.isPending} className="self-start rounded-md bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
@@ -212,7 +218,7 @@ export function OwnerHandoverScreen({
         </form>
       )}
 
-      {!isOwner && !handover && <p className="mt-6 text-sm text-slate-600 dark:text-slate-400">{t("owner.notOwner")}</p>}
+      {!isOwner && !canCoOwner && !handover && <p className="mt-6 text-sm text-slate-600 dark:text-slate-400">{t("owner.notOwner")}</p>}
       {error && (
         <p role="alert" className="mt-3 text-sm text-amber-800 dark:text-amber-300">
           {error}
@@ -229,11 +235,22 @@ export function OwnerHandoverScreen({
 
 export type OwnersActions = {
   remove: (target: string, thenRole: HandoverKeepAs) => Promise<OwnerRemovalView>;
+  removeAdmin?: (target: string) => Promise<OwnerRemovalView>;
   cancelRemoval: (id: bigint) => Promise<OwnerRemovalView>;
   stepDownAdmin: () => Promise<number>;
 };
 
-/** Owners and admins, with removal, step-down and cancel (decision 0050). */
+/**
+ * Owners and admins, with removal, step-down and cancel (decisions 0050, 0051).
+ * Admins remove owners and other Admins; an owner steps down themselves. While
+ * there is no Admin, owners act as Admins.
+ */
+/** Admins act as Admins; owners do only while there is no Admin (0051). */
+export function actingAdmin(me: string, overview: OwnersView): boolean {
+  if (overview.admins.some((a) => a.principal.toText() === me)) return true;
+  return overview.admins.length === 0 && overview.owners.some((o) => o.principal.toText() === me);
+}
+
 export function OwnersPanel({ me, overview, now, actions }: { me: string; overview: OwnersView; now: bigint; actions: OwnersActions }) {
   const { t } = useT();
   const [thenRole, setThenRole] = useState<HandoverKeepAs>(HandoverKeepAs.Admin);
@@ -245,8 +262,11 @@ export function OwnersPanel({ me, overview, now, actions }: { me: string; overvi
   });
   const iOwn = overview.owners.some((o) => o.principal.toText() === me);
   const iAdmin = overview.admins.some((a) => a.principal.toText() === me);
-  const waitingFor = (p: string) => overview.waiting.find((w) => w.target.toText() === p);
-  const staying = overview.owners.filter((o) => !waitingFor(o.principal.toText())).length;
+  const acting = actingAdmin(me, overview);
+  const waitingFor = (p: string, admin: boolean) => overview.waiting.find((w) => w.target.toText() === p && !!w.removes_admin === admin);
+  const staying = overview.owners.filter((o) => !waitingFor(o.principal.toText(), false)).length;
+  const adminsStaying = overview.admins.filter((a) => !waitingFor(a.principal.toText(), true)).length;
+  const canCancel = (w: OwnerRemovalView) => w.by.toText() === me || (acting && w.target.toText() !== me);
   return (
     <div className="mt-6 rounded-xl border border-slate-200 p-5 dark:border-slate-800">
       <h2 className="text-lg font-semibold">{t("owners.title")}</h2>
@@ -255,7 +275,7 @@ export function OwnersPanel({ me, overview, now, actions }: { me: string; overvi
       <ul className="mt-1">
         {overview.owners.map((o) => {
           const p = o.principal.toText();
-          const w = waitingFor(p);
+          const w = waitingFor(p, false);
           const mine = p === me;
           return (
             <li key={p} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2 last:border-0 dark:border-slate-800">
@@ -268,7 +288,7 @@ export function OwnersPanel({ me, overview, now, actions }: { me: string; overvi
                   </span>
                 )}
               </span>
-              {iOwn && w && (!mine || w.by.toText() === me) && (
+              {w && canCancel(w) && (
                 <button
                   type="button"
                   disabled={act.isPending}
@@ -278,7 +298,7 @@ export function OwnersPanel({ me, overview, now, actions }: { me: string; overvi
                   {t("owners.cancelRemoval")}
                 </button>
               )}
-              {iOwn && !w && staying > 1 && (
+              {!w && staying > 1 && (mine ? iOwn : acting) && (
                 <button
                   type="button"
                   disabled={act.isPending}
@@ -292,7 +312,7 @@ export function OwnersPanel({ me, overview, now, actions }: { me: string; overvi
           );
         })}
       </ul>
-      {iOwn && (
+      {(iOwn || acting) && (
         <label className="mt-2 flex flex-col gap-1 text-sm">
           {t("owners.afterwards")}
           <select value={thenRole} onChange={(e) => setThenRole(e.target.value as HandoverKeepAs)} className="rounded-md border border-slate-300 px-2 py-2 dark:border-slate-700 dark:bg-slate-900">
@@ -307,12 +327,40 @@ export function OwnersPanel({ me, overview, now, actions }: { me: string; overvi
         <p className="text-sm text-slate-600 dark:text-slate-400">{t("owners.noAdmins")}</p>
       ) : (
         <ul className="mt-1">
-          {overview.admins.map((a) => (
-            <li key={a.principal.toText()} className="py-1 text-sm">
-              <span className="font-semibold">{a.name}</span>
-              {a.principal.toText() === me && <span className="text-slate-500"> · {t("owners.you")}</span>}
-            </li>
-          ))}
+          {overview.admins.map((a) => {
+            const p = a.principal.toText();
+            const w = waitingFor(p, true);
+            const mine = p === me;
+            return (
+              <li key={p} className="flex flex-wrap items-center justify-between gap-2 py-1 text-sm">
+                <span>
+                  <span className="font-semibold">{a.name}</span>
+                  {mine && <span className="text-slate-500"> · {t("owners.you")}</span>}
+                  {w && <span className="block text-amber-800 dark:text-amber-300">{t("owners.beingRemoved", { by: w.by_name, ...timeLeft(w.effective_at_ns, now) })}</span>}
+                </span>
+                {w && canCancel(w) && (
+                  <button
+                    type="button"
+                    disabled={act.isPending}
+                    className="rounded-md border border-slate-300 px-3 py-1 text-sm font-semibold disabled:opacity-50 dark:border-slate-700"
+                    onClick={() => act.mutate(() => actions.cancelRemoval(w.id))}
+                  >
+                    {t("owners.cancelRemoval")}
+                  </button>
+                )}
+                {!w && !mine && acting && adminsStaying > 1 && actions.removeAdmin && (
+                  <button
+                    type="button"
+                    disabled={act.isPending}
+                    className="rounded-md border border-slate-300 px-3 py-1 text-sm font-semibold text-amber-800 disabled:opacity-50 dark:border-slate-700 dark:text-amber-300"
+                    onClick={() => act.mutate(() => actions.removeAdmin!(p))}
+                  >
+                    {t("owners.remove", { name: a.name })}
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {iAdmin &&
@@ -344,9 +392,9 @@ export function OwnerHandoverPage() {
   const { t } = useT();
   const isOwner = (me.data?.grants ?? []).some((g) => g.role === RoleKey.Owner);
   const handover = useQuery({ queryKey: ["handover", principal], enabled: !!api, queryFn: async () => ok(await api!.ownership_handover()) });
-  const candidates = useQuery({ queryKey: ["handover-candidates", principal], enabled: !!api && isOwner, queryFn: async () => ok(await api!.handover_candidates()) });
   const isAdmin = (me.data?.grants ?? []).some((g) => g.role === RoleKey.Admin);
-  const owners = useQuery({ queryKey: ["owners", principal], enabled: !!api && (isOwner || isAdmin), queryFn: async () => ok(await api!.owners_overview()), retry: false });
+  const candidates = useQuery({ queryKey: ["handover-candidates", principal], enabled: !!api && (isOwner || isAdmin), queryFn: async () => ok(await api!.handover_candidates()) });
+  const owners = useOwners(isOwner || isAdmin);
   const email = useQuery({ queryKey: EMAIL_KEY, enabled: !!api, queryFn: async () => ok(await api!.my_email_status()), retry: false });
   const after = async <T,>(p: Promise<T>) => {
     const r = await p;
@@ -361,6 +409,7 @@ export function OwnerHandoverPage() {
       <OwnerHandoverScreen
         me={principal ?? ""}
         isOwner={isOwner}
+        actingAdmin={!!owners.data && actingAdmin(principal ?? "", owners.data)}
         emailConfirmed={!email.data || !!email.data.confirmed}
         handover={handover.data ?? undefined}
         candidates={candidates.data ?? []}
@@ -380,6 +429,7 @@ export function OwnerHandoverPage() {
             now={now}
             actions={{
               remove: (target, thenRole) => after((async () => ok(await api!.start_owner_removal(Principal.fromText(target), thenRole)))()),
+              removeAdmin: (target) => after((async () => ok(await api!.start_admin_removal(Principal.fromText(target))))()),
               cancelRemoval: (id) => after((async () => ok(await api!.cancel_owner_removal(id)))()),
               stepDownAdmin: () => after((async () => ok(await api!.step_down_admin()))()),
             }}

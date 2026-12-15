@@ -3185,7 +3185,7 @@ fn owners_overview() -> ApiResult<OwnersView> {
     })
 }
 
-/// An owner removes another owner, or steps down themselves, after 24 hours.
+/// An Admin removes an owner, or an owner steps down, after 24 hours (0051).
 /// Needs a freshly confirmed authenticator code; another owner must remain.
 #[ic_cdk::update]
 fn start_owner_removal(
@@ -3199,7 +3199,18 @@ fn start_owner_removal(
     out
 }
 
-/// Cancels a waiting owner removal: any other owner, or whoever started it.
+/// An Admin removes another Admin after 24 hours (decision 0051). Needs a
+/// freshly confirmed authenticator code; another Admin must remain.
+#[ic_cdk::update]
+fn start_admin_removal(target: Principal) -> ApiResult<OwnerRemovalView> {
+    let out = guard::update("start_admin_removal", None, |c, ctx| {
+        bos_core::owners::start_admin_removal(c, ctx, &target.to_text()).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Cancels a waiting removal: any other Admin, or whoever started it.
 #[ic_cdk::update]
 fn cancel_owner_removal(removal_id: u64) -> ApiResult<OwnerRemovalView> {
     let removal = id(removal_id)?;

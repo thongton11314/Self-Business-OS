@@ -1,3 +1,4 @@
+import { settingsHiddenFor } from "../shell/data";
 import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/organization";
 import { Principal } from "@icp-sdk/core/principal";
 import { assignableAt, assignableRoles, modesFor } from "../nav/roles";
@@ -68,6 +69,15 @@ test("the owner role fits only the organization and a location manager only a lo
   expect(fitsPlace(RoleKey.Owner, NodeKindKey.Region)).toBe(false);
 });
 
+test("an owner doesn't see technical settings while there is an Admin (0051)", () => {
+  const labels = adminLinks([RoleKey.Owner], true).map((l) => l.label);
+  for (const hidden of ["Roles", "Integrations", "Operations"]) expect(labels).not.toContain(hidden);
+  expect(labels).toContain("Owner");
+  expect(settingsHiddenFor([RoleKey.Admin], 1)).toBe(false);
+  expect(settingsHiddenFor([RoleKey.Owner], 0)).toBe(false);
+  expect(settingsHiddenFor([RoleKey.Owner], 2)).toBe(true);
+});
+
 test("admin links follow the roles held", () => {
   expect(adminLinks([RoleKey.Owner]).map((l) => l.label)).toEqual([
     "Business setup",
@@ -91,6 +101,7 @@ test("admin links follow the roles held", () => {
     "/time",
     "/admin/invitations",
     "/admin/roles",
+    "/admin/owner",
     "/admin/integrations",
     "/admin/dashboards",
     "/admin/operations",
