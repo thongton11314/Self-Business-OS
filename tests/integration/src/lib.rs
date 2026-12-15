@@ -15,6 +15,8 @@
 //!   (for example `main/` and `release/`), for the Candid compatibility test.
 #![cfg(not(target_arch = "wasm32"))]
 
+pub mod scenario;
+
 use std::path::{Path, PathBuf};
 
 use candid::{decode_one, encode_args, CandidType, Principal};

@@ -5,15 +5,24 @@
 //! one JSON line (`{"gateway": ..., "organization": ...}`) and keeps running
 //! until it is killed. `frontend/e2e/replica.mjs` starts it for Playwright.
 //!
-//! Usage: e2e_replica <owner principal> [port]
+//! Usage: e2e_replica <owner principal> [port] [--scenario]
+//!
+//! `--scenario` loads the real-world scenario (#430, `docs/scenario.md`) first,
+//! so the app opens on three months of activity across three companies, with
+//! the test identity as their owner. Loading takes a few minutes.
 #![cfg(not(target_arch = "wasm32"))]
 
 use candid::Principal;
-use integration_tests::{built_wasm, call_update, install, new_pic, test_controller};
+use integration_tests::scenario::{self, driver::PicDriver};
+use integration_tests::{
+    built_wasm, call_update, install, new_pic, test_controller, TEST_APP_ORIGIN,
+};
 use organization::api::{ApiResult, BootstrapRequest};
 
 fn main() {
-    let mut args = std::env::args().skip(1);
+    let all: Vec<String> = std::env::args().skip(1).collect();
+    let with_scenario = all.iter().any(|a| a == "--scenario");
+    let mut args = all.into_iter().filter(|a| a != "--scenario");
     let owner = Principal::from_text(
         args.next()
             .expect("usage: e2e_replica <owner principal> [port]"),
@@ -22,6 +31,14 @@ fn main() {
     let port = args.next().map(|p| p.parse::<u16>().expect("port"));
 
     let mut pic = new_pic();
+    if with_scenario {
+        // The scenario's clock starts the week before its setup.
+        pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(scenario::at(
+            "2026-08-23",
+            9,
+            0,
+        )));
+    }
     let controller = test_controller();
     let organization = install(&pic, controller, built_wasm("organization"));
     call_update::<ApiResult<u64>>(
@@ -31,11 +48,25 @@ fn main() {
         "bootstrap_owner",
         (BootstrapRequest {
             owner,
-            organization_name: "Sample Org".into(),
+            organization_name: if with_scenario {
+                "Riverbend Holdings"
+            } else {
+                "Sample Org"
+            }
+            .into(),
             time_zone: "America/Chicago".into(),
         },),
     )
     .expect("bootstrap the test owner");
+    if with_scenario {
+        let d = PicDriver::new(&pic, organization, owner, TEST_APP_ORIGIN);
+        let o = scenario::load(&d);
+        eprintln!(
+            "scenario v{} loaded: {:?}",
+            scenario::SCENARIO_VERSION,
+            o.counts
+        );
+    }
 
     let gateway = pic.make_live(port);
     println!(
