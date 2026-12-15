@@ -310,9 +310,6 @@ impl Names {
             .map(|p| p.0.clone())
             .unwrap_or_default()
     }
-    fn zone(&self, id: i64) -> &str {
-        self.places.get(&id).map(|p| p.1.as_str()).unwrap_or("UTC")
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -379,6 +376,13 @@ fn live(conn: &Connection, names: &Names, company: i64, from: i64, to: i64) -> C
         Ok(s)
     };
 
+    // Remote jobs count their days and weeks in their own zone (0056).
+    let remote = crate::work_style::remote_zones(conn)?;
+    let zone_names: HashMap<i64, String> = names
+        .places
+        .iter()
+        .map(|(id, (_, tz))| (*id, tz.clone()))
+        .collect();
     // Minutes already worked in each person's week, in clock order.
     let mut worked: HashMap<(i64, String), i64> = HashMap::new();
     let mut out = Live {
@@ -386,7 +390,7 @@ fn live(conn: &Connection, names: &Names, company: i64, from: i64, to: i64) -> C
         waiting: BTreeMap::new(),
     };
     for (person, place, start, end, tips) in rows {
-        let tz = names.zone(place);
+        let tz = crate::work_style::zone_of(&remote, &zone_names, person, place);
         let week = localtime::week_start(start, tz);
         let d = localtime::day_number(&localtime::local_date(start, tz)).unwrap_or(0);
         let inside = d >= from && d <= to;
@@ -887,6 +891,9 @@ pub struct ExportPerson {
     pub person_id: i64,
     pub person_name: String,
     pub provider_id: Option<String>,
+    /// The state the file reports for them (decision 0056); `None` shows a
+    /// warning on the export step.
+    pub work_state: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -978,8 +985,12 @@ pub fn export_people(
             person_id: id,
             person_name: name.clone(),
             provider_id: ids.get(&id).cloned(),
+            work_state: None,
         })
         .collect();
+    for person in &mut out {
+        person.work_state = crate::work_style::person_work_state(conn, person.person_id, company)?;
+    }
     out.sort_by(|a, b| (&a.person_name, a.person_id).cmp(&(&b.person_name, b.person_id)));
     Ok(out)
 }
@@ -1132,7 +1143,7 @@ pub fn export(
     let mut rows = 0i64;
     match layout {
         Layout::Gusto => {
-            out.push_str("Last_name,First_name,Gusto_employee_id,Regular_hours,Overtime_hours,Double_overtime_hours,cash_tips,Vacation_hours,Sick_hours,Holiday_hours\r\n");
+            out.push_str("Last_name,First_name,Gusto_employee_id,Regular_hours,Overtime_hours,Double_overtime_hours,cash_tips,Vacation_hours,Sick_hours,Holiday_hours,work_state\r\n");
             let mut per: BTreeMap<(String, i64), (Totals, [i64; 3])> = BTreeMap::new();
             for l in &all {
                 let (t, _) = per.entry((l.person_name.clone(), l.person_id)).or_default();
@@ -1146,8 +1157,9 @@ pub fn export(
             }
             for ((name, person), (t, k)) in per {
                 let (first, last) = split_name(&name);
+                let state = crate::work_style::person_work_state(conn, person, company)?;
                 out.push_str(&format!(
-                    "{},{},{},{},{},0.00,{},{},{},{}\r\n",
+                    "{},{},{},{},{},0.00,{},{},{},{},{}\r\n",
                     text_cell(&last),
                     text_cell(&first),
                     text_cell(&ids[&person]),
@@ -1156,20 +1168,23 @@ pub fn export(
                     cents_cell(t.tips),
                     hours_cell(k[0]),
                     hours_cell(k[1]),
-                    hours_cell(k[2])
+                    hours_cell(k[2]),
+                    state.unwrap_or_default()
                 ));
                 rows += 1;
             }
         }
         Layout::Neutral => {
-            out.push_str("provider_employee_id,name,location,pay_type,hours,amount,period_start,period_end,worked_in_period_start\r\n");
+            out.push_str("provider_employee_id,name,location,pay_type,hours,amount,period_start,period_end,worked_in_period_start,work_state\r\n");
             for l in &all {
                 let id = text_cell(&ids[&l.person_id]);
                 let name = text_cell(&l.person_name);
                 let place = text_cell(&l.place_name);
+                let state = crate::work_style::work_state(conn, l.person_id, l.place_id)?
+                    .unwrap_or_default();
                 let mut row = |kind: &str, hours: String, amount: String| {
                     out.push_str(&format!(
-                        "{id},{name},{place},{kind},{hours},{amount},{from},{to},{}\r\n",
+                        "{id},{name},{place},{kind},{hours},{amount},{from},{to},{},{state}\r\n",
                         l.worked_in
                     ));
                     rows += 1;
@@ -1191,12 +1206,14 @@ pub fn export(
                     .or_default() += o.minutes;
             }
             for ((name, person, kind), minutes) in per {
+                let state = crate::work_style::person_work_state(conn, person, company)?;
                 out.push_str(&format!(
-                    "{},{},,{},{},,{from},{to},{from}\r\n",
+                    "{},{},,{},{},,{from},{to},{from},{}\r\n",
                     text_cell(&ids[&person]),
                     text_cell(&name),
                     kind.key(),
-                    hours_cell(minutes)
+                    hours_cell(minutes),
+                    state.unwrap_or_default()
                 ));
                 rows += 1;
             }
@@ -1768,6 +1785,7 @@ mod tests {
                     start_date: "2026-01-05".into(),
                     end_date: None,
                     pay_type: PayType::Hourly,
+                    remote: None,
                 }),
             )
             .unwrap();
@@ -2036,6 +2054,8 @@ mod tests {
         let people = export_people(&s.conn, &at(OWNER, TUE), s.company_a, start).unwrap();
         assert_eq!(people.len(), 1);
         assert_eq!(people[0].provider_id, None);
+        // No remote job and no address: blank state, warned on the export step.
+        assert_eq!(people[0].work_state, None);
         let err = export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto);
         assert!(matches!(err, Err(CoreError::Invalid(m)) if m.contains("Ann")));
         // Staff can't set IDs; HR can. HR can't export.
@@ -2052,8 +2072,8 @@ mod tests {
         let g = export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto).unwrap();
         assert_eq!(
             g.content,
-            "Last_name,First_name,Gusto_employee_id,Regular_hours,Overtime_hours,Double_overtime_hours,cash_tips,Vacation_hours,Sick_hours,Holiday_hours\r\n\
-             ,Ann,\"'=E-17,\"\"x\"\"\",40.00,5.00,0.00,50.00,0.00,0.00,0.00\r\n"
+            "Last_name,First_name,Gusto_employee_id,Regular_hours,Overtime_hours,Double_overtime_hours,cash_tips,Vacation_hours,Sick_hours,Holiday_hours,work_state\r\n\
+             ,Ann,\"'=E-17,\"\"x\"\"\",40.00,5.00,0.00,50.00,0.00,0.00,0.00,\r\n"
         );
         assert_eq!(g.file_name, "gusto-2026-12-07-to-2026-12-13.csv");
         set_provider_id(&s.conn, &at(HR, TUE), s.company_a, ann, Some("E17")).unwrap();
@@ -2068,7 +2088,7 @@ mod tests {
         assert_eq!(n.rows, 3);
         assert!(n
             .content
-            .contains("E17,Ann,Location 1,overtime,5.00,,2026-12-07,2026-12-13,2026-12-07\r\n"));
+            .contains("E17,Ann,Location 1,overtime,5.00,,2026-12-07,2026-12-13,2026-12-07,\r\n"));
         assert!(n.content.contains("E17,Ann,Location 1,cash_tips,,50.00,"));
         mark_submitted(&s.conn, &at(OWNER, TUE), s.company_a, start).unwrap();
         let d = dashboard(&s.conn, &at(OWNER, TUE), s.company_a, start).unwrap();
@@ -2260,10 +2280,10 @@ mod tests {
         let g = export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto).unwrap();
         assert!(g
             .content
-            .contains(",Ann,E17,40.00,5.00,0.00,50.00,0.00,4.00,0.00\r\n"));
+            .contains(",Ann,E17,40.00,5.00,0.00,50.00,0.00,4.00,0.00,\r\n"));
         assert!(g
             .content
-            .contains(",Mai,E18,0.00,0.00,0.00,0.00,8.00,0.00,0.00\r\n"));
+            .contains(",Mai,E18,0.00,0.00,0.00,0.00,8.00,0.00,0.00,\r\n"));
         let n = export(
             &s.conn,
             &at(OWNER, TUE),
@@ -2274,7 +2294,7 @@ mod tests {
         .unwrap();
         assert!(n
             .content
-            .contains("E18,Mai,,vacation,8.00,,2026-12-07,2026-12-13,2026-12-07\r\n"));
+            .contains("E18,Mai,,vacation,8.00,,2026-12-07,2026-12-13,2026-12-07,\r\n"));
         assert!(n.content.contains("E17,Ann,,sick,4.00,,"));
         let audits: i64 = s
             .conn

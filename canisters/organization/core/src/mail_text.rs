@@ -57,6 +57,13 @@ const TEXT: &[(&str, &str, &str)] = &[
     ("digest.change.down", ", down {pct}% on last week", ", giảm {pct}% so với tuần trước"),
     ("digest.cash_now", "Cash now: {cash}{change}.{link}", "Tiền mặt hiện có: {cash}{change}.{link}"),
     ("digest.by_location", "This month by location:{link}", "Tháng này theo địa điểm:{link}"),
+    (
+        "digest.team",
+        "Your team: {people} people, {remote} remote in {states} states, {clocked} clocked in now:{link}",
+        "Đội ngũ của bạn: {people} người, {remote} người làm từ xa ở {states} bang, {clocked} người đang chấm công:{link}",
+    ),
+    ("digest.team.state", "- Remote in {state}: {people}", "- Làm từ xa ở {state}: {people}"),
+    ("digest.team.place", "- At {place}: {people}", "- Tại {place}: {people}"),
     ("digest.health.green", "on track", "ổn định"),
     ("digest.health.amber", "needs a look", "cần xem lại"),
     ("digest.health.red", "in trouble", "đang gặp khó khăn"),

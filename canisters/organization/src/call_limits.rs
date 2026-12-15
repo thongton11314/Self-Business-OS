@@ -1,4 +1,4 @@
-//! How often one person can act (#453, decision 0003 #18, decision 0056).
+//! How often one person can act (#453, decision 0003 #18, decision 0057).
 //!
 //! Every update a person makes is counted here, per minute and per day (UTC).
 //! Past the limit the call is refused inside the canister with a clear
