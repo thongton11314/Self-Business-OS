@@ -259,6 +259,7 @@ pub fn timeline_csv(
     let t = timeline(conn, ctx, place, from_ns, to_ns)?;
     let cell = crate::payroll::text_cell;
     let mut places: HashMap<i64, org::Node> = HashMap::new();
+    let remote = crate::work_style::remote_zones(conn)?;
     let mut out = String::from("Person,Place,Date,Clock in,Clock out,Hours,Notes\r\n");
     for r in &t.rows {
         for b in &r.bars {
@@ -268,6 +269,11 @@ pub fn timeline_csv(
                     v.insert(org::get(conn, b.place_id)?)
                 }
             };
+            // A remote job's times show in the zone the person works in (0056).
+            let tz = remote
+                .get(&(r.person_id, b.place_id))
+                .unwrap_or(&p.time_zone)
+                .as_str();
             let end = b.ended_at_ns.unwrap_or(ctx.now_ns.max(b.started_at_ns));
             let minutes = (end - b.started_at_ns) / NS_PER_MIN;
             let mut notes = Vec::new();
@@ -288,11 +294,9 @@ pub fn timeline_csv(
                 "{},{},{},{},{},{}.{:02},{}\r\n",
                 cell(&r.person_name),
                 cell(&p.name),
-                localtime::local_date(b.started_at_ns, &p.time_zone),
-                clock(b.started_at_ns, &p.time_zone),
-                b.ended_at_ns
-                    .map(|e| clock(e, &p.time_zone))
-                    .unwrap_or_default(),
+                localtime::local_date(b.started_at_ns, tz),
+                clock(b.started_at_ns, tz),
+                b.ended_at_ns.map(|e| clock(e, tz)).unwrap_or_default(),
                 minutes / 60,
                 (minutes % 60) * 100 / 60,
                 cell(&notes.join("; "))

@@ -136,6 +136,7 @@ function ProviderId({ person, onSave }: { person: PayrollExportPersonView; onSav
         {t("pay.save")}
       </button>
       {!person.provider_id && <span className="text-amber-700">{t("pay.needsId")}</span>}
+      {person.work_state ? <span className="text-slate-500">{t("pay.workState", { state: person.work_state })}</span> : <span className="text-amber-700">{t("pay.noWorkState")}</span>}
       {save.isError && (
         <span role="alert" className="text-red-700">
           {save.error.message}

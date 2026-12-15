@@ -98,3 +98,29 @@ test("in Vietnamese, the team reads in Vietnamese", async () => {
     setLanguage("en");
   }
 });
+
+test("a remote job picks a state, takes its time zone and shows as Remote", async () => {
+  const actions: PeopleActions = {
+    savePerson: vi.fn(async () => {}),
+    saveJob: vi.fn(async () => {}),
+    open: vi.fn(async (id: bigint) => people.find((p) => p.id === id)!),
+  };
+  const remotePeople = [person({ jobs: [job({ location_id: undefined, remote: { state: "WA", time_zone: "America/Los_Angeles" } })] })];
+  render(<PeopleScreen people={remotePeople} nodes={nodes} titles={[]} actions={actions} remoteByDefault />);
+  expect(screen.getByText("Remote · WA")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Add person" }));
+  // The whole business works remotely, so a new job starts as Remote.
+  expect(screen.getByRole("radio", { name: "Remote" })).toHaveAttribute("aria-checked", "true");
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Dee" } });
+  fireEvent.change(screen.getByLabelText("Works from (state)"), { target: { value: "AZ" } });
+  expect(screen.getByLabelText("Time zone for hours and weeks")).toHaveValue("America/Phoenix");
+  fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2026-02-01" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(actions.savePerson).toHaveBeenCalled());
+  const arg = (actions.savePerson as ReturnType<typeof vi.fn>).mock.calls[0][0];
+  expect(arg.first_job.remote).toEqual({ state: "AZ", time_zone: "America/Phoenix" });
+  // Back at a location: the remote details go.
+  fireEvent.click(screen.getByRole("button", { name: "Add person" }));
+  fireEvent.click(screen.getByRole("radio", { name: "At a location" }));
+  expect(screen.queryByLabelText("Works from (state)")).toBeNull();
+});

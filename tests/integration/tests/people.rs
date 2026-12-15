@@ -45,6 +45,7 @@ fn job(company: u64, location: Option<u64>) -> JobInputView {
         start_date: "2026-01-05".into(),
         end_date: None,
         pay_type: PayTypeKey::Hourly,
+        remote: None,
     }
 }
 

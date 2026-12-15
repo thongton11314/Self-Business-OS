@@ -262,6 +262,8 @@ pub struct PayrollExportPersonView {
     pub person_id: u64,
     pub person_name: String,
     pub provider_id: Option<String>,
+    /// The two-letter state in the file's `work_state` column; none means blank.
+    pub work_state: Option<String>,
 }
 
 impl From<p::ExportPerson> for PayrollExportPersonView {
@@ -270,6 +272,7 @@ impl From<p::ExportPerson> for PayrollExportPersonView {
             person_id: x.person_id as u64,
             person_name: x.person_name,
             provider_id: x.provider_id,
+            work_state: x.work_state,
         }
     }
 }

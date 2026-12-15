@@ -60,6 +60,7 @@ fn setup() -> (Sample, i64, i64) {
                 start_date: "2026-01-05".into(),
                 end_date: None,
                 pay_type: PayType::Hourly,
+                remote: None,
             }),
         )
         .unwrap()

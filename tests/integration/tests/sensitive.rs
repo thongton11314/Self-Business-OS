@@ -143,6 +143,7 @@ fn hr_and_the_person_read_salary_and_a_manager_gets_ciphertext_only() {
                 start_date: "2026-01-05".into(),
                 end_date: None,
                 pay_type: PayTypeKey::Hourly,
+                remote: None,
             }),
         },),
     )
