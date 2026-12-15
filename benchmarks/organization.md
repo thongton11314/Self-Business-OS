@@ -13,7 +13,7 @@ refresh it with `UPDATE_BENCHMARKS=1` when a change moves the numbers on purpose
 | `statement.pnl.company.year` | 66,935,298 | query, under 1B |
 | `statement.pnl.company.three_years` | 104,548,680 | query, under 1B |
 | `statement.pnl.location.three_years` | 63,577,846 | query, under 1B |
-| `statement.pnl.organization.three_years` | 785,190,281 | query, under 1B |
+| `statement.pnl.organization.three_years` | 151,490,297 | query, under 1B |
 | `statement.balance_sheet.organization` | 228,698,841 | query, under 1B |
 | `statement.cash_flow.company.year` | 156,400,191 | query, under 1B |
 | `general_ledger.account.first_page` | 42,015,716 | query, under 1B |
