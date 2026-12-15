@@ -4657,7 +4657,7 @@ service : () -> {
   // The same encrypted export for a canister controller: the owner's nightly
   // script (decision 0029 #3, #227). Same file, same key, same audit entries.
   start_export_by_controller : () -> (Result_173);
-  // An owner removes another owner, or steps down themselves, after 24 hours.
+  // An Admin removes an owner, or an owner steps down, after 24 hours (0051).
   // Needs a freshly confirmed authenticator code; another owner must remain.
   start_owner_removal : (principal, HandoverKeepAs) -> (Result_23);
   // The owner offers the organization to someone with access, choosing whether
