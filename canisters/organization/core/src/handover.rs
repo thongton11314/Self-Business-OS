@@ -8,6 +8,11 @@
 //! every step and every step is audited. Only the app's Owner role moves: the
 //! canisters' hosting controllers and the backup identity are separate (hosting
 //! runbook), and no tokens or cycles move.
+//!
+//! Several owners (decision 0050): the owner can instead stay on as Owner, so
+//! the new person becomes a co-owner. Same codes and confirmed emails, but the
+//! wait after acceptance is 24 hours. Any owner can cancel an open handover,
+//! and every owner is emailed at each step.
 
 use crate::access::{self, Mode, Role};
 use crate::audit::{self, SYSTEM_ACTOR};
@@ -19,6 +24,8 @@ use rusqlite::{Connection, OptionalExtension};
 pub const EMAIL_REQUIRED: &str = "confirmed email required";
 /// Wait between acceptance and the change.
 pub const WAIT_NS: u64 = 72 * 60 * 60 * 1_000_000_000;
+/// Wait between acceptance and a co-owner taking effect (decision 0050).
+pub const CO_OWNER_WAIT_NS: u64 = 24 * 60 * 60 * 1_000_000_000;
 /// How long the new owner has to accept.
 pub const OFFER_NS: u64 = 7 * 24 * 60 * 60 * 1_000_000_000;
 
@@ -26,6 +33,8 @@ pub const OFFER_NS: u64 = 7 * 24 * 60 * 60 * 1_000_000_000;
 pub enum KeepAs {
     Admin,
     Leave,
+    /// Both stay owners: the new person becomes a co-owner (decision 0050).
+    Owner,
 }
 
 impl KeepAs {
@@ -33,12 +42,14 @@ impl KeepAs {
         match self {
             KeepAs::Admin => "admin",
             KeepAs::Leave => "leave",
+            KeepAs::Owner => "owner",
         }
     }
     fn from_key(k: &str) -> Option<Self> {
         match k {
             "admin" => Some(KeepAs::Admin),
             "leave" => Some(KeepAs::Leave),
+            "owner" => Some(KeepAs::Owner),
             _ => None,
         }
     }
@@ -95,7 +106,7 @@ pub struct Candidate {
     pub email_confirmed: bool,
 }
 
-fn name_of(conn: &Connection, principal: &str) -> CoreResult<String> {
+pub(crate) fn name_of(conn: &Connection, principal: &str) -> CoreResult<String> {
     let name: Option<String> = conn
         .query_row(
             "SELECT display_name FROM person WHERE principal = ?1",
@@ -111,7 +122,7 @@ fn name_of(conn: &Connection, principal: &str) -> CoreResult<String> {
 
 /// Where to email someone about a handover: their confirmed email, else their
 /// work email.
-fn email_of(conn: &Connection, principal: &str) -> CoreResult<Option<String>> {
+pub(crate) fn email_of(conn: &Connection, principal: &str) -> CoreResult<Option<String>> {
     if let Some(c) = email_confirm::confirmed_email(conn, principal)? {
         return Ok(Some(c));
     }
@@ -124,12 +135,12 @@ fn email_of(conn: &Connection, principal: &str) -> CoreResult<Option<String>> {
         .optional()?)
 }
 
-fn root(conn: &Connection) -> CoreResult<i64> {
+pub(crate) fn root(conn: &Connection) -> CoreResult<i64> {
     org::root(conn)?.ok_or_else(|| CoreError::NotFound("organization".into()))
 }
 
 /// Does `who` hold a started, permanent Owner grant at the root (operate)?
-fn is_owner(conn: &Connection, who: &str, now_ns: u64) -> CoreResult<bool> {
+pub(crate) fn is_owner(conn: &Connection, who: &str, now_ns: u64) -> CoreResult<bool> {
     let root = root(conn)?;
     Ok(access::active_grants(conn, who, now_ns)?.iter().any(|g| {
         g.role == Role::Owner
@@ -141,7 +152,7 @@ fn is_owner(conn: &Connection, who: &str, now_ns: u64) -> CoreResult<bool> {
 
 /// Both steps need a code confirmed in the last 15 minutes (decision 0038),
 /// even where the role settings don't ask for codes.
-fn require_code(conn: &Connection, ctx: &Ctx) -> CoreResult<()> {
+pub(crate) fn require_code(conn: &Connection, ctx: &Ctx) -> CoreResult<()> {
     let st = mfa::status(conn, ctx)?;
     if !st.enrolled {
         return Err(CoreError::Denied(format!(
@@ -224,6 +235,15 @@ fn tell_both(
             }
         }
     }
+    // Every owner hears about it, so a co-owner can cancel (decision 0050).
+    for who in crate::owners::owner_principals(conn, ctx.now_ns)? {
+        if let Some(to) = email_confirm::confirmed_email(conn, &who)? {
+            if !sent.contains(&to) {
+                email::enqueue(conn, ctx, "owner_handover", &to, subject, text, None)?;
+                sent.push(to);
+            }
+        }
+    }
     if let Some(alert) = email::owner_address(conn)? {
         if !sent.contains(&alert) {
             email::enqueue(conn, ctx, "owner_alert", &alert, subject, text, None)?;
@@ -232,7 +252,7 @@ fn tell_both(
     Ok(())
 }
 
-fn org_name(conn: &Connection) -> CoreResult<String> {
+pub(crate) fn org_name(conn: &Connection) -> CoreResult<String> {
     Ok(conn
         .query_row(
             "SELECT name FROM node WHERE kind = 'organization'",
@@ -258,7 +278,7 @@ fn audit_step(conn: &Connection, ctx: &Ctx, action: &str, h: &Handover) -> CoreR
 pub fn candidates(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Candidate>> {
     if !is_owner(conn, &ctx.actor, ctx.now_ns)? {
         return Err(CoreError::Denied(
-            "only the owner hands over ownership".into(),
+            "only an owner hands over or shares ownership".into(),
         ));
     }
     let mut s = conn.prepare(
@@ -270,8 +290,9 @@ pub fn candidates(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Candidate>> {
     let who: Vec<String> = s
         .query_map((ctx.now_ns as i64, &ctx.actor), |r| r.get(0))?
         .collect::<Result<_, _>>()?;
+    let owners = crate::owners::owner_principals(conn, ctx.now_ns)?;
     let mut out = Vec::with_capacity(who.len());
-    for p in who {
+    for p in who.into_iter().filter(|p| !owners.contains(p)) {
         out.push(Candidate {
             name: name_of(conn, &p)?,
             email: email_of(conn, &p)?,
@@ -297,11 +318,24 @@ pub fn current(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<Handover>> {
     Ok(last.filter(|h| mine(h)))
 }
 
+/// The wait after acceptance: 72 hours for a handover, 24 for a co-owner.
+pub fn wait_ns(keep_as: KeepAs) -> u64 {
+    if keep_as == KeepAs::Owner {
+        CO_OWNER_WAIT_NS
+    } else {
+        WAIT_NS
+    }
+}
+
+fn wait_hours(keep_as: KeepAs) -> u64 {
+    wait_ns(keep_as) / (60 * 60 * 1_000_000_000)
+}
+
 /// The owner offers the organization to `to`, who must hold access now.
 pub fn start(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreResult<Handover> {
     if !is_owner(conn, &ctx.actor, ctx.now_ns)? {
         return Err(CoreError::Denied(
-            "only the owner hands over ownership".into(),
+            "only an owner hands over or shares ownership".into(),
         ));
     }
     require_code(conn, ctx)?;
@@ -309,6 +343,12 @@ pub fn start(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreRes
         return Err(CoreError::Invalid(
             "you already own the organization".into(),
         ));
+    }
+    if is_owner(conn, to, ctx.now_ns)? {
+        return Err(CoreError::Invalid(format!(
+            "{} is already an owner",
+            name_of(conn, to)?
+        )));
     }
     if access::active_grants(conn, to, ctx.now_ns)?.is_empty() {
         return Err(CoreError::Invalid(
@@ -368,16 +408,30 @@ pub fn start(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreRes
         &h,
         &format!("Ownership handover of {org} started"),
         &format!(
-            "{} started handing over {org} on Business OS to {}. {} has 7 days to accept in the app, \
-             with an authenticator code. After acceptance there is a 72-hour wait, and either of you \
-             can cancel until it ends. Afterwards {} {}. If you didn't expect this, cancel it in Admin, Owner.",
+            "{} started {} {org} on Business OS {} {}. {} has 7 days to accept in the app, \
+             with an authenticator code. After acceptance there is a {}-hour wait, and any owner \
+             or {} can cancel until it ends. Afterwards {} {}. If you didn't expect this, cancel \
+             it in Admin, Owner.",
             h.from_name,
+            if keep_as == KeepAs::Owner {
+                "sharing ownership of"
+            } else {
+                "handing over"
+            },
+            if keep_as == KeepAs::Owner {
+                "with"
+            } else {
+                "to"
+            },
             h.to_name,
+            h.to_name,
+            wait_hours(keep_as),
             h.to_name,
             h.from_name,
             match keep_as {
                 KeepAs::Admin => "stays on as Admin",
                 KeepAs::Leave => "leaves the organization",
+                KeepAs::Owner => "stays on as Owner, alongside the new co-owner",
             }
         ),
     )?;
@@ -401,7 +455,7 @@ pub fn accept(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Handover> {
         )));
     }
     require_code(conn, ctx)?;
-    let effective = ctx.now_ns.saturating_add(WAIT_NS);
+    let effective = ctx.now_ns.saturating_add(wait_ns(h.keep_as));
     conn.execute(
         "UPDATE ownership_handover SET status = 'accepted', accepted_at_ns = ?2, effective_at_ns = ?3
          WHERE id = ?1",
@@ -417,8 +471,10 @@ pub fn accept(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Handover> {
         &h,
         &format!("Ownership handover of {org} accepted"),
         &format!(
-            "{} accepted ownership of {org}. The change happens in 72 hours. Either of you can \
-             cancel until then in Admin, Owner.",
+            "{} accepted ownership of {org}. The change happens in {} hours. Any owner, or {}, \
+             can cancel until then in Admin, Owner.",
+            h.to_name,
+            wait_hours(h.keep_as),
             h.to_name
         ),
     )?;
@@ -429,9 +485,9 @@ pub fn accept(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Handover> {
 /// either cancels before the wait ends.
 pub fn cancel(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Handover> {
     let h = get(conn, id)?;
-    if h.from != ctx.actor && h.to != ctx.actor {
+    if h.from != ctx.actor && h.to != ctx.actor && !is_owner(conn, &ctx.actor, ctx.now_ns)? {
         return Err(CoreError::Denied(
-            "only the two people in the handover can cancel it".into(),
+            "only an owner or the person named can cancel a handover".into(),
         ));
     }
     if !matches!(h.status, Status::Offered | Status::Accepted) {
@@ -529,12 +585,19 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
             (who, role.key(), root, now_ns as i64, &h.from),
         )
     };
+    let end_all = |who: &str| {
+        conn.execute(
+            "UPDATE access_grant SET revoked_at_ns = ?2, revoked_by = ?3
+             WHERE principal = ?1 AND revoked_at_ns IS NULL",
+            (who, now_ns as i64, SYSTEM_ACTOR),
+        )
+    };
+    // One role per person (0048): the new owner's earlier role ends.
+    end_all(&h.to)?;
     add(&h.to, Role::Owner)?;
-    conn.execute(
-        "UPDATE access_grant SET revoked_at_ns = ?2, revoked_by = ?3
-         WHERE principal = ?1 AND revoked_at_ns IS NULL",
-        (&h.from, now_ns as i64, SYSTEM_ACTOR),
-    )?;
+    if h.keep_as != KeepAs::Owner {
+        end_all(&h.from)?;
+    }
     if h.keep_as == KeepAs::Admin {
         add(&h.from, Role::Admin)?;
     }
@@ -550,19 +613,33 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
         &h,
         &format!("{} now owns {org}", h.to_name),
         &format!(
-            "The ownership handover of {org} is done: {} is the owner{}. Hosting control and the \
+            "The ownership {} of {org} is done: {} {}{}. Hosting control and the \
              backup identity are separate and move only by the hosting runbook.",
+            if h.keep_as == KeepAs::Owner {
+                "sharing"
+            } else {
+                "handover"
+            },
             h.to_name,
+            if h.keep_as == KeepAs::Owner {
+                "is a co-owner"
+            } else {
+                "is the owner"
+            },
             match h.keep_as {
                 KeepAs::Admin => format!(" and {} is Admin", h.from_name),
                 KeepAs::Leave => format!(" and {} has left", h.from_name),
+                KeepAs::Owner => format!(" alongside {}", h.from_name),
             }
         ),
     )?;
-    // Owner alerts follow the new owner to their confirmed email; either way
-    // they are asked to check where alerts go.
-    if let Some(addr) = email_confirm::confirmed_email(conn, &h.to)? {
-        email::set_owner_address(conn, &addr)?;
+    // Owner alerts follow the new sole owner to their confirmed email; a
+    // co-owner gets alerts at their own confirmed email anyway (0050). Either
+    // way they are asked to check where alerts go.
+    if h.keep_as != KeepAs::Owner {
+        if let Some(addr) = email_confirm::confirmed_email(conn, &h.to)? {
+            email::set_owner_address(conn, &addr)?;
+        }
     }
     tasks::assign(
         conn,

@@ -11032,8 +11032,8 @@
     "source": "013172bb"
   },
   "owner.help": {
-    "text": "Trao tổ chức cho một người đã có quyền truy cập. Họ chấp nhận bằng mã xác thực, và thay đổi diễn ra sau 72 giờ.",
-    "source": "718d1c0b"
+    "text": "Trao tổ chức cho người đã có quyền truy cập, hoặc chia sẻ với họ làm đồng sở hữu. Họ chấp nhận bằng mã xác thực, và thay đổi diễn ra sau 72 giờ (24 giờ với đồng sở hữu).",
+    "source": "1f2e2512"
   },
   "owner.loading": {
     "text": "Đang tải…",
@@ -11052,8 +11052,8 @@
     "source": "cd116294"
   },
   "owner.openLead": {
-    "text": "Không có gì thay đổi cho đến khi hết thời gian chờ. Một trong hai người có thể hủy trước lúc đó.",
-    "source": "a911086b"
+    "text": "Không có gì thay đổi cho đến khi hết thời gian chờ. Bất kỳ chủ sở hữu nào, hoặc người được chỉ định, đều có thể hủy trước đó.",
+    "source": "fa36ffe5"
   },
   "owner.step.started": {
     "text": "Bắt đầu chuyển giao · {when}",
@@ -11168,8 +11168,8 @@
     "source": "4f442d87"
   },
   "owner.notOwner": {
-    "text": "Chỉ chủ sở hữu mới có thể chuyển giao tổ chức.",
-    "source": "8a9fdf6c"
+    "text": "Chỉ chủ sở hữu mới có thể trao hoặc chia sẻ tổ chức.",
+    "source": "0b213618"
   },
   "owner.whyTitle": {
     "text": "Vì sao 72 giờ",
@@ -11342,6 +11342,106 @@
   "owner.needsConfirmed": {
     "text": "Chủ sở hữu mới phải xác nhận email ở trang Tôi. Không ai được mời hoặc cấp quyền Chủ sở hữu trực tiếp.",
     "source": "c09c6134"
+  },
+  "owner.keep.owner": {
+    "text": "Tiếp tục là Chủ sở hữu (thêm đồng sở hữu)",
+    "source": "ec5600fb"
+  },
+  "owner.keep.owner.detail": {
+    "text": "{name} tiếp tục là Chủ sở hữu; sau đó cả hai cùng sở hữu tổ chức.",
+    "source": "e06681f9"
+  },
+  "owner.startButtonCo": {
+    "text": "Đề nghị đồng sở hữu",
+    "source": "fda41101"
+  },
+  "owner.offerTitleCo": {
+    "text": "{name} muốn bạn cùng sở hữu tổ chức",
+    "source": "0bf9999e"
+  },
+  "owner.openTitleCo": {
+    "text": "Đang thêm {name} làm đồng sở hữu",
+    "source": "6736c478"
+  },
+  "owner.offerLeadCo": {
+    "text": "Bạn sẽ trở thành chủ sở hữu cùng họ: mọi công ty, nhân sự và tiền. Chỉ chấp nhận nếu bạn đã biết trước.",
+    "source": "07704ba8"
+  },
+  "owner.step.waitCo": {
+    "text": "Chờ 24 giờ · còn {days} ngày {hours} giờ",
+    "source": "a28df71d"
+  },
+  "owner.step.waitLaterCo": {
+    "text": "Chờ 24 giờ",
+    "source": "227fe9c9"
+  },
+  "owner.step.becomesCo": {
+    "text": "{name} trở thành đồng sở hữu",
+    "source": "6748cb97"
+  },
+  "owner.ended.doneCo": {
+    "text": "Xong: {name} giờ là đồng sở hữu.",
+    "source": "1d5e849b"
+  },
+  "owners.title": {
+    "text": "Chủ sở hữu và quản trị viên",
+    "source": "24a8e4a4"
+  },
+  "owners.help": {
+    "text": "Chủ sở hữu có thể gỡ một chủ sở hữu khác hoặc tự rút lui; việc này chờ 24 giờ và bất kỳ chủ sở hữu nào khác cũng có thể hủy. Tổ chức luôn giữ ít nhất một chủ sở hữu, và Quản trị viên chỉ rút lui được khi còn một Quản trị viên khác.",
+    "source": "5db6d734"
+  },
+  "owners.owners": {
+    "text": "Chủ sở hữu",
+    "source": "3eb12505"
+  },
+  "owners.admins": {
+    "text": "Quản trị viên",
+    "source": "ad6ed245"
+  },
+  "owners.you": {
+    "text": "bạn",
+    "source": "50b8d09c"
+  },
+  "owners.steppingDown": {
+    "text": "Đang rút lui · còn {days} ngày {hours} giờ",
+    "source": "24567c8d"
+  },
+  "owners.beingRemoved": {
+    "text": "Đang bị {by} gỡ · còn {days} ngày {hours} giờ",
+    "source": "7683706a"
+  },
+  "owners.cancelRemoval": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "owners.stepDown": {
+    "text": "Rút lui khỏi vai trò chủ sở hữu",
+    "source": "cb5b0c90"
+  },
+  "owners.remove": {
+    "text": "Gỡ {name}",
+    "source": "feab7316"
+  },
+  "owners.afterwards": {
+    "text": "Sau đó, người rời vai trò sẽ",
+    "source": "2f75fea4"
+  },
+  "owners.lastOwner": {
+    "text": "Bạn là chủ sở hữu duy nhất. Hãy thêm đồng sở hữu ở trên trước khi rút lui.",
+    "source": "77328931"
+  },
+  "owners.noAdmins": {
+    "text": "Chưa có quản trị viên. Chủ sở hữu thêm họ ở mục Quyền truy cập.",
+    "source": "f2fe0d01"
+  },
+  "owners.stepDownAdmin": {
+    "text": "Rút lui khỏi vai trò Quản trị viên",
+    "source": "6a140638"
+  },
+  "owners.lastAdmin": {
+    "text": "Bạn là Quản trị viên duy nhất, nên chưa thể rút lui cho đến khi chủ sở hữu thêm người khác.",
+    "source": "ac0644e5"
   },
   "scope.kind.Organization": {
     "text": "Tổ chức",

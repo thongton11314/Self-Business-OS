@@ -3164,6 +3164,62 @@ fn cancel_ownership_handover(handover_id: u64) -> ApiResult<HandoverView> {
     out
 }
 
+/// An owner offers to share ownership: `to` becomes a co-owner 24 hours after
+/// accepting, and the owner stays on (decision 0050). Same authenticator codes
+/// and confirmed emails as a handover.
+#[ic_cdk::update]
+fn offer_co_ownership(to: Principal) -> ApiResult<HandoverView> {
+    let out = guard::update("offer_co_ownership", None, |c, ctx| {
+        bos_core::handover::start(c, ctx, &to.to_text(), bos_core::handover::KeepAs::Owner)
+            .map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Owners, admins and waiting owner removals (decision 0050). Owners and admins.
+#[ic_cdk::query]
+fn owners_overview() -> ApiResult<OwnersView> {
+    guard::query("owners_overview", |c, ctx| {
+        bos_core::owners::overview(c, ctx).map(Into::into)
+    })
+}
+
+/// An owner removes another owner, or steps down themselves, after 24 hours.
+/// Needs a freshly confirmed authenticator code; another owner must remain.
+#[ic_cdk::update]
+fn start_owner_removal(
+    target: Principal,
+    then_role: HandoverKeepAs,
+) -> ApiResult<OwnerRemovalView> {
+    let out = guard::update("start_owner_removal", None, |c, ctx| {
+        bos_core::owners::start_removal(c, ctx, &target.to_text(), then_role.into()).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// Cancels a waiting owner removal: any other owner, or whoever started it.
+#[ic_cdk::update]
+fn cancel_owner_removal(removal_id: u64) -> ApiResult<OwnerRemovalView> {
+    let removal = id(removal_id)?;
+    let out = guard::update("cancel_owner_removal", None, |c, ctx| {
+        bos_core::owners::cancel_removal(c, ctx, removal).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// An Admin gives up Admin at once, as long as another Admin remains (0050).
+#[ic_cdk::update]
+fn step_down_admin() -> ApiResult<u32> {
+    let out = guard::update("step_down_admin", None, |c, ctx| {
+        bos_core::owners::step_down_admin(c, ctx)
+    });
+    mailer::kick();
+    out
+}
+
 /// The caller's confirmed email and any link waiting (#369). Owners and anyone
 /// taking over ownership need a confirmed email (decision 0042).
 #[ic_cdk::query]

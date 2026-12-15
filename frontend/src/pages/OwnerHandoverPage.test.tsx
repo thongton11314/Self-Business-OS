@@ -2,8 +2,8 @@ import { Principal } from "@icp-sdk/core/principal";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { HandoverKeepAs, HandoverStatus, type HandoverView } from "../bindings/organization/organization";
-import { OwnerHandoverScreen, timeLeft, type HandoverActions } from "./OwnerHandoverPage";
+import { HandoverKeepAs, HandoverStatus, OwnerRemovalStatus, type HandoverView, type OwnerRemovalView, type OwnersView } from "../bindings/organization/organization";
+import { OwnerHandoverScreen, OwnersPanel, timeLeft, type HandoverActions, type OwnersActions } from "./OwnerHandoverPage";
 
 const owner = Principal.fromText("aaaaa-aa");
 const minh = Principal.fromText("2vxsx-fae");
@@ -102,4 +102,90 @@ test("a candidate without a confirmed email is marked, and the rule is explained
   );
   expect(screen.getByRole("option", { name: "Minh Do · minh@example.com · email not confirmed" })).toBeTruthy();
   expect(screen.getByText(/Nobody can be invited or granted Owner directly/)).toBeTruthy();
+});
+
+test("the owner offers co-ownership and stays on", async () => {
+  const offerCoOwner = vi.fn(async () => view({ co_owner: true }));
+  const actions: HandoverActions = { start: vi.fn(), accept: vi.fn(), cancel: vi.fn(), offerCoOwner };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OwnerHandoverScreen me={owner.toText()} isOwner candidates={[{ principal: minh, name: "Minh Do", email: "minh@example.com", email_confirmed: true }]} now={T0} actions={actions} />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(screen.getByLabelText("New owner"), { target: { value: minh.toText() } });
+  fireEvent.change(screen.getByLabelText("You after the handover"), { target: { value: "co" } });
+  fireEvent.click(screen.getByRole("button", { name: "Offer co-ownership" }));
+  await waitFor(() => expect(offerCoOwner).toHaveBeenCalledWith(minh.toText()));
+  expect(actions.start).not.toHaveBeenCalled();
+});
+
+test("a co-owner offer shows the 24-hour wait", () => {
+  show(minh, false, view({ co_owner: true, status: HandoverStatus.Accepted, accepted_at_ns: T0, effective_at_ns: T0 + 24n * HOUR }));
+  expect(screen.getByText("Thong wants you to co-own the organization")).toBeTruthy();
+  expect(screen.getByText("Minh Do becomes a co-owner")).toBeTruthy();
+});
+
+const panelActions = (): OwnersActions => ({
+  remove: vi.fn(async () => removal({})),
+  cancelRemoval: vi.fn(async () => removal({ status: OwnerRemovalStatus.Cancelled })),
+  stepDownAdmin: vi.fn(async () => 1),
+});
+
+const removal = (v: Partial<OwnerRemovalView>): OwnerRemovalView => ({
+  id: 9n,
+  target: minh,
+  target_name: "Minh Do",
+  by: owner,
+  by_name: "Thong",
+  then_role: HandoverKeepAs.Leave,
+  status: OwnerRemovalStatus.Waiting,
+  started_at_ns: T0,
+  effective_at_ns: T0 + 24n * HOUR,
+  ...v,
+});
+
+const member = (p: Principal, name: string) => ({ principal: p, name, email_confirmed: true });
+const ana = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
+
+function panel(me: Principal, overview: OwnersView) {
+  const a = panelActions();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OwnersPanel me={me.toText()} overview={overview} now={T0} actions={a} />
+    </QueryClientProvider>,
+  );
+  return a;
+}
+
+test("an owner removes a co-owner, choosing what they keep", async () => {
+  const a = panel(owner, { owners: [member(owner, "Thong"), member(minh, "Minh Do")], admins: [], waiting: [] });
+  fireEvent.change(screen.getByLabelText("Afterwards, the person leaving"), { target: { value: HandoverKeepAs.Leave } });
+  fireEvent.click(screen.getByRole("button", { name: "Remove Minh Do" }));
+  await waitFor(() => expect(a.remove).toHaveBeenCalledWith(minh.toText(), HandoverKeepAs.Leave));
+  expect(screen.getByRole("button", { name: "Step down as owner" })).toBeTruthy();
+});
+
+test("the last owner can't step down", () => {
+  panel(owner, { owners: [member(owner, "Thong")], admins: [], waiting: [] });
+  expect(screen.queryByRole("button", { name: "Step down as owner" })).toBeNull();
+  expect(screen.getByText(/You're the only owner/)).toBeTruthy();
+});
+
+test("the owner being removed can't cancel it, another owner can", async () => {
+  const overview = { owners: [member(owner, "Thong"), member(minh, "Minh Do")], admins: [], waiting: [removal({})] };
+  panel(minh, overview);
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  expect(screen.getByText(/Being removed by Thong/)).toBeTruthy();
+});
+
+test("an admin steps down only while another admin remains", async () => {
+  const a = panel(ana, { owners: [member(owner, "Thong")], admins: [member(ana, "Ana"), member(minh, "Minh Do")], waiting: [] });
+  fireEvent.click(screen.getByRole("button", { name: "Step down as Admin" }));
+  await waitFor(() => expect(a.stepDownAdmin).toHaveBeenCalled());
+});
+
+test("the last admin can't step down", () => {
+  panel(ana, { owners: [member(owner, "Thong")], admins: [member(ana, "Ana")], waiting: [] });
+  expect(screen.queryByRole("button", { name: "Step down as Admin" })).toBeNull();
+  expect(screen.getByText(/You're the only Admin/)).toBeTruthy();
 });

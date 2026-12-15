@@ -142,18 +142,33 @@ pub fn set_owner_address(conn: &Connection, addr: &str) -> CoreResult<Option<Str
     Ok(before)
 }
 
-/// Queues an alert for the owner (every settings change, 0003 #9). Does nothing
-/// until the owner has set an alert address.
+/// Queues an alert for the owner (every settings change, 0003 #9). Goes to the
+/// alert address the owner set and, when there are several owners, to each
+/// owner's confirmed email too, once per address (decision 0050). Returns the
+/// first email's id, or none when nobody can be reached.
 pub fn notify_owner(
     conn: &Connection,
     ctx: &Ctx,
     subject: &str,
     text: &str,
 ) -> CoreResult<Option<i64>> {
-    match owner_address(conn)? {
-        Some(to) => enqueue(conn, ctx, "owner_alert", &to, subject, text, None).map(Some),
-        None => Ok(None),
+    let mut to: Vec<String> = owner_address(conn)?.into_iter().collect();
+    let owners = crate::owners::owner_principals(conn, ctx.now_ns)?;
+    if owners.len() > 1 {
+        for who in owners {
+            if let Some(addr) = crate::email_confirm::confirmed_email(conn, &who)? {
+                if !to.iter().any(|a| a.eq_ignore_ascii_case(&addr)) {
+                    to.push(addr);
+                }
+            }
+        }
     }
+    let mut first = None;
+    for addr in to {
+        let id = enqueue(conn, ctx, "owner_alert", &addr, subject, text, None)?;
+        first.get_or_insert(id);
+    }
+    Ok(first)
 }
 
 /// Emails due now, oldest first.

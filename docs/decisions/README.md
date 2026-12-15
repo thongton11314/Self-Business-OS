@@ -53,6 +53,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0047](0047-resend-default-email-company-domain-later.md) | Resend is the email provider: test sender first, company domain later (#398) | 2026-12-14 | Accepted |
 | [0048](0048-one-role-per-person.md) | One role per person: invites are for new people, roles change in Access (#407) | 2026-12-14 | Accepted |
 | [0049](0049-staff-never-see-icp.md) | Staff never see ICP: provider buttons first, passkey tucked away (#421) | 2026-12-14 | Accepted |
+| [0050](0050-several-owners-and-stepping-down.md) | Several owners: co-owners through the handover with a 24-hour wait, any owner removes another or steps down after 24 hours, admins step down; at least one owner and one admin stay (#432) | 2026-12-15 | Accepted |
 
 ## Adding or changing a decision
 
