@@ -11842,5 +11842,9 @@
   "profile.pictureRemoved": {
     "text": "Đã gỡ ảnh.",
     "source": "18152a45"
+  },
+  "shell.menu": {
+    "text": "Menu",
+    "source": "00c6075a"
   }
 }

@@ -9,3 +9,16 @@
      gives 4.9:1, meeting WCAG AA (found by the browser tests' accessibility scan, #51). */
   --color-teal-600: #0e7f75;
 }
+
+/* Phones (#426): a wide table scrolls inside its own box instead of widening the
+   page, and long unbroken text (sign-in IDs, addresses) wraps. */
+@media (max-width: 639px) {
+  main table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  main {
+    overflow-wrap: break-word;
+  }
+}
