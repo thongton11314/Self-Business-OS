@@ -167,6 +167,7 @@ fi
 added_lines() {
   if [[ -n "$pr" ]]; then
     for page in $(seq 1 30); do
+      # shellcheck disable=SC2016 # $f is jq's variable, not the shell's.
       batch="$(gh api "repos/$repo/pulls/$pr/files?per_page=100&page=$page" \
         --jq '.[] | .filename as $f | (.patch // "") | split("\n")[] | select(startswith("+") and (startswith("+++") | not)) | "\($f): \(.[1:])"')"
       [[ -z "$batch" ]] && break
