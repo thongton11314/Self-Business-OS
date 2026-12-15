@@ -673,7 +673,8 @@ pub fn photo(conn: &Connection, ctx: &Ctx, entry: i64) -> CoreResult<Vec<u8>> {
     Ok(bytes)
 }
 
-/// Deletes photos older than 30 days (timer). Returns how many went.
+/// Deletes photos older than 30 days, expired challenges and the Face ID keys
+/// of people who have left (timer). Returns how many photos went.
 pub fn sweep(conn: &Connection, now_ns: u64) -> CoreResult<usize> {
     let n = conn.execute(
         "DELETE FROM clock_photo WHERE delete_at_ns <= ?1",
@@ -682,6 +683,16 @@ pub fn sweep(conn: &Connection, now_ns: u64) -> CoreResult<usize> {
     conn.execute(
         "DELETE FROM clock_challenge WHERE expires_at_ns <= ?1",
         [now_ns as i64],
+    )?;
+    // Someone whose last job has ended can't clock in any more: their Face ID
+    // keys go (#444). People who never had a job keep theirs.
+    let today = crate::people::date_at(now_ns);
+    conn.execute(
+        "DELETE FROM clock_passkey
+         WHERE person_id IN (SELECT person_id FROM job)
+           AND person_id NOT IN (
+               SELECT person_id FROM job WHERE end_date IS NULL OR end_date >= ?1)",
+        [&today],
     )?;
     Ok(n)
 }

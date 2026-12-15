@@ -443,3 +443,19 @@ fn face_id_works_only_at_this_installs_addresses() {
         Some("localhost")
     );
 }
+
+#[test]
+fn face_id_keys_go_when_the_last_job_ends() {
+    let (s, ann, bao) = setup();
+    Phone::new(1).register(&s, ANN, ann, NOW).unwrap();
+    Phone::new(2).register(&s, BAO, bao, NOW).unwrap();
+    s.conn
+        .execute(
+            "UPDATE job SET end_date = '2026-01-06' WHERE person_id = ?1",
+            [ann],
+        )
+        .unwrap();
+    sweep(&s.conn, NOW).unwrap();
+    assert!(passkeys_of(&s.conn, ann).unwrap().is_empty());
+    assert_eq!(passkeys_of(&s.conn, bao).unwrap().len(), 1);
+}
