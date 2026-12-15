@@ -491,18 +491,28 @@ fn get_chunk(file_id: u64, index: u32) -> FilesResult<Vec<u8>> {
 fn inspect_message() {
     let caller = ic_cdk::api::msg_caller();
     let signed_in = caller != Principal::anonymous();
-    if accepts(&ic_cdk::api::msg_method_name(), signed_in, || {
-        uploading(caller)
-    }) {
+    let controller = ic_cdk::api::is_controller(&caller);
+    if accepts(
+        &ic_cdk::api::msg_method_name(),
+        signed_in,
+        controller,
+        || uploading(caller),
+    ) {
         ic_cdk::api::accept_message();
     }
 }
 
-/// Which ingress messages the canister accepts. `health` is open to anyone, as
-/// the deploy smoke test calls it as an update (`icp canister call`).
-pub fn accepts(method: &str, signed_in: bool, uploading: impl FnOnce() -> bool) -> bool {
+/// Which ingress messages the canister accepts. `health` is a query: as a paid
+/// update only controllers may call it (#463); the scripts read it with
+/// `--query`.
+pub fn accepts(
+    method: &str,
+    signed_in: bool,
+    controller: bool,
+    uploading: impl FnOnce() -> bool,
+) -> bool {
     match method {
-        "health" => true,
+        "health" => controller,
         "begin_upload" | "finish_upload" | "open_download" => signed_in,
         "put_chunk" => signed_in && uploading(),
         _ => false,
@@ -530,16 +540,18 @@ mod tests {
     }
 
     #[test]
-    fn ingress_filter_lets_the_smoke_test_reach_health() {
-        // Anyone may call health, even anonymously (the deploy smoke test).
-        assert!(accepts("health", false, || false));
-        assert!(accepts("begin_upload", true, || false));
-        assert!(!accepts("begin_upload", false, || true));
-        assert!(accepts("put_chunk", true, || true));
-        assert!(!accepts("put_chunk", true, || false));
+    fn ingress_filter_keeps_paid_health_calls_for_controllers() {
+        // health as a paid update: controllers only (#463); everyone reads the query.
+        assert!(accepts("health", false, true, || false));
+        assert!(!accepts("health", false, false, || false));
+        assert!(!accepts("health", true, false, || false));
+        assert!(accepts("begin_upload", true, false, || false));
+        assert!(!accepts("begin_upload", false, false, || true));
+        assert!(accepts("put_chunk", true, false, || true));
+        assert!(!accepts("put_chunk", true, false, || false));
         // Internal methods never come in from outside.
-        assert!(!accepts("redeem_file_ticket", true, || true));
-        assert!(!accepts("file_stored", true, || true));
+        assert!(!accepts("redeem_file_ticket", true, false, || true));
+        assert!(!accepts("file_stored", true, false, || true));
     }
 
     #[test]

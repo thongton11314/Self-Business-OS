@@ -1096,9 +1096,9 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         return false;
     }
     // A query called as an update returns the same reply but the canister
-    // pays for it (#454). `health` stays open: the deploy and monitor scripts
-    // call it that way.
-    if QUERIES.contains(&method) && method != "health" && !caller_is_controller {
+    // pays for it (#454). `health` too since the scripts read it as a query
+    // (#463); controllers may still call any of them as an update.
+    if QUERIES.contains(&method) && !caller_is_controller {
         return false;
     }
     match access_of(method) {

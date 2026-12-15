@@ -50,7 +50,7 @@ if [[ ! -s "$STATE" ]]; then
   trap 'echo "Backup stopped; starting canisters and lifting the freeze." >&2; restore_app' ERR
   mkdir -p "$DEST/health"
   for c in "${BACKEND_CANISTERS[@]}"; do
-    icpe canister call "$c" health '()' >"$DEST/health/$c.txt"
+    icpe canister call "$c" health '()' --query >"$DEST/health/$c.txt"
   done
   : >"$STATE.partial"
   for c in "${CANISTERS[@]}"; do

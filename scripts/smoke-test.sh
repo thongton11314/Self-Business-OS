@@ -12,7 +12,7 @@ ENV="${1:?environment}"; shift || true
 BEFORE=""
 if [[ "${1:-}" == --before ]]; then BEFORE="${2:?file}"; shift 2; fi
 for c in "${BACKEND_CANISTERS[@]}"; do
-  out="$(icp canister call "$c" health '()' -e "$ENV" "$@")"
+  out="$(icp canister call "$c" health '()' --query -e "$ENV" "$@")"
   echo "$c: $out"
   grep -q "canister = \"$c\"" <<<"$out" || { echo "health check failed for $c" >&2; exit 1; }
 done

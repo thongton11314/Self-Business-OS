@@ -60,7 +60,7 @@ icpn canister stop "$drill" || keep "could not stop the drill canister"
 icpn canister snapshot restore "$drill" "$snap" || keep "could not load the snapshot"
 icpn canister start "$drill" || keep "could not start the drill canister"
 
-got="$(icpn canister call "$drill" health '()')" || keep "health() failed"
+got="$(icpn canister call "$drill" health '()' --query)" || keep "health() failed"
 want="$(cat "$DIR/health/$CAN.txt" 2>/dev/null || true)"
 {
   echo "Restore drill $(date -u +%Y-%m-%dT%H:%MZ): $CAN from $DIR into $drill"

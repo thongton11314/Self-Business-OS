@@ -80,7 +80,7 @@ rm -f "$STATE_DIR/$ENV.unreadable-since"
 # Wasm heap in bytes from a backend's public health() query; empty if unknown.
 heap_of() {
   local out
-  out="$(icp canister call "$1" health '()' -e "$ENV" "${ARGS[@]}" </dev/null 2>/dev/null)" || return 0
+  out="$(icp canister call "$1" health '()' --query -e "$ENV" "${ARGS[@]}" </dev/null 2>/dev/null)" || return 0
   tr '\n' ' ' <<<"$out" | grep -oE 'heap_bytes = opt \(?[0-9_]+' | sed -E 's/.*[ (]//; s/_//g'
 }
 ARGS=("$@")
