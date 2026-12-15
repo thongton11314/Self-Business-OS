@@ -8,13 +8,16 @@
 # an admin chose the open map, so with the map off the browser contacts neither.
 # Plaid Link (#88, decisions 0003 #17 and 0020 #2): its script and window come from
 # cdn.plaid.com only, loaded on the Integrations page when someone connects a bank.
+# Location (#484): only the app's own pages may ask, for the opt-in "Ask me to clock in
+# when I'm at work" reminder (#461); the place is compared on the phone, never sent.
+# Camera and microphone stay off: the clock-in photo uses the file picker.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' https://maps.googleapis.com https://cdn.plaid.com; frame-src 'self' https://cdn.plaid.com; connect-src 'self' https://icp0.io https://*.icp0.io https://icp-api.io https://id.ai https://identity.internetcomputer.org https://maps.googleapis.com https://places.googleapis.com; img-src 'self' data: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: same-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Permissions-Policy: camera=(), microphone=(), geolocation=(self)
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
