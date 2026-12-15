@@ -68,7 +68,7 @@ impl RemovedRole {
     fn label(self) -> &'static str {
         match self {
             RemovedRole::Owner => "an owner",
-            RemovedRole::Admin => "an Admin",
+            RemovedRole::Admin => "a Global Admin",
         }
     }
 }
@@ -344,7 +344,9 @@ pub fn start_removal(
 ) -> CoreResult<Removal> {
     let stepping_down = target == ctx.actor && is_owner(conn, &ctx.actor, ctx.now_ns)?;
     if !stepping_down && !acts_as_admin(conn, &ctx.actor, ctx.now_ns)? {
-        return Err(CoreError::Denied("only an Admin removes an owner".into()));
+        return Err(CoreError::Denied(
+            "only a Global Admin removes an owner".into(),
+        ));
     }
     require_code(conn, ctx)?;
     if !is_owner(conn, target, ctx.now_ns)? {
@@ -361,18 +363,22 @@ pub fn start_removal(
 /// Admin leaving themselves uses `step_down_admin`.
 pub fn start_admin_removal(conn: &Connection, ctx: &Ctx, target: &str) -> CoreResult<Removal> {
     if !acts_as_admin(conn, &ctx.actor, ctx.now_ns)? {
-        return Err(CoreError::Denied("only an Admin removes an Admin".into()));
+        return Err(CoreError::Denied(
+            "only a Global Admin removes a Global Admin".into(),
+        ));
     }
     require_code(conn, ctx)?;
     if target == ctx.actor {
-        return Err(CoreError::Invalid("step down as Admin instead".into()));
+        return Err(CoreError::Invalid(
+            "step down as Global Admin instead".into(),
+        ));
     }
     if !admin_principals(conn, ctx.now_ns)?
         .iter()
         .any(|a| a == target)
     {
         return Err(CoreError::Invalid(format!(
-            "{} isn't an Admin",
+            "{} isn't a Global Admin",
             name_of(conn, target)?
         )));
     }
@@ -398,7 +404,7 @@ fn start(
         return Err(CoreError::Invalid(
             match role {
                 RemovedRole::Owner => "the organization must keep an owner; add a co-owner first",
-                RemovedRole::Admin => "the organization must keep an Admin",
+                RemovedRole::Admin => "the organization must keep a Global Admin",
             }
             .into(),
         ));
@@ -421,7 +427,7 @@ fn start(
     audit_step(conn, ctx, "org.owner.remove.start", &r)?;
     let org = org_name(conn)?;
     let afterwards = match then {
-        ThenRole::Admin => "stays on as Admin",
+        ThenRole::Admin => "stays on as Global Admin",
         ThenRole::Leave => "leaves the organization",
     };
     let what = role.label();
@@ -456,7 +462,9 @@ fn start(
 pub fn cancel_removal(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Removal> {
     let r = get(conn, id)?;
     if r.by != ctx.actor && !acts_as_admin(conn, &ctx.actor, ctx.now_ns)? {
-        return Err(CoreError::Denied("only an Admin cancels a removal".into()));
+        return Err(CoreError::Denied(
+            "only a Global Admin cancels a removal".into(),
+        ));
     }
     if r.target == ctx.actor && r.by != ctx.actor {
         return Err(CoreError::Denied(
@@ -555,7 +563,7 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
                 r.target_name,
                 r.role.label(),
                 match r.then_role {
-                    ThenRole::Admin => " and stays on as Admin",
+                    ThenRole::Admin => " and stays on as Global Admin",
                     ThenRole::Leave => " and has left the organization",
                 }
             ),
@@ -598,7 +606,7 @@ pub fn step_down_admin(conn: &Connection, ctx: &Ctx) -> CoreResult<u32> {
         .map(|g| g.id)
         .collect();
     if mine.is_empty() {
-        return Err(CoreError::Invalid("you aren't an Admin".into()));
+        return Err(CoreError::Invalid("you aren't a Global Admin".into()));
     }
     let others = admin_principals(conn, ctx.now_ns)?
         .into_iter()
@@ -606,7 +614,7 @@ pub fn step_down_admin(conn: &Connection, ctx: &Ctx) -> CoreResult<u32> {
         .count();
     if others == 0 {
         return Err(CoreError::Invalid(
-            "the organization must keep an Admin; ask an owner to add another first".into(),
+            "the organization must keep a Global Admin; ask an owner to add another first".into(),
         ));
     }
     for id in &mine {
@@ -626,7 +634,7 @@ pub fn step_down_admin(conn: &Connection, ctx: &Ctx) -> CoreResult<u32> {
         conn,
         ctx,
         &[],
-        &format!("{name} stepped down as Admin of {org}"),
+        &format!("{name} stepped down as Global Admin of {org}"),
         &format!(
             "{name} gave up the Admin role at {org} on Business OS. They no longer have access. \
              If you didn't expect this, check Admin, Access."

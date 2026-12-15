@@ -72,6 +72,23 @@ pub struct JobView {
     pub end_date: Option<String>,
     pub pay_type: PayTypeKey,
     pub current: bool,
+    /// Works remotely from this state, in this time zone (0056). None: at the place.
+    pub remote: Option<RemoteView>,
+}
+
+/// Where a remote job's person works from: a US state code and the time zone
+/// their clock-ins, days and weeks are counted in.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RemoteView {
+    pub state: String,
+    pub time_zone: String,
+}
+
+/// A remote job as entered; a blank time zone takes the state's usual one.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RemoteInputView {
+    pub state: String,
+    pub time_zone: Option<String>,
 }
 
 impl From<pp::Job> for JobView {
@@ -90,6 +107,10 @@ impl From<pp::Job> for JobView {
             end_date: j.end_date,
             pay_type: pay_out(j.pay_type),
             current: j.current,
+            remote: j.remote.map(|r| RemoteView {
+                state: r.state,
+                time_zone: r.time_zone,
+            }),
         }
     }
 }
@@ -140,6 +161,8 @@ pub struct JobInputView {
     pub start_date: String,
     pub end_date: Option<String>,
     pub pay_type: PayTypeKey,
+    /// Remote with a state and time zone (0056); none works at the place.
+    pub remote: Option<RemoteInputView>,
 }
 
 impl JobInputView {
@@ -154,6 +177,10 @@ impl JobInputView {
             start_date: self.start_date.clone(),
             end_date: self.end_date.clone(),
             pay_type: pay_in(self.pay_type),
+            remote: self.remote.as_ref().map(|r| pp::RemoteInput {
+                state: r.state.clone(),
+                time_zone: r.time_zone.clone(),
+            }),
         })
     }
 }

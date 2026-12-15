@@ -292,8 +292,8 @@
     "source": "9b22be74"
   },
   "role.Admin": {
-    "text": "Quản trị viên",
-    "source": "dcffa3b4"
+    "text": "Quản trị viên toàn cầu",
+    "source": "f89012e9"
   },
   "role.FinanceController": {
     "text": "Kiểm soát tài chính",
@@ -1920,8 +1920,8 @@
     "source": "e2043eff"
   },
   "admin.accessHelp": {
-    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền Quản trị viên và Chủ sở hữu bắt đầu 24 giờ sau khi cấp, và chủ sở hữu có thể hủy trước thời điểm đó.",
-    "source": "d7a3e634"
+    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền Quản trị viên toàn cầu và Chủ sở hữu bắt đầu 24 giờ sau khi cấp, và chủ sở hữu có thể hủy trước thời điểm đó.",
+    "source": "2e5fc78d"
   },
   "admin.pendingError": {
     "text": "Không tải được các quyền đang chờ bắt đầu: {error}",
@@ -3012,16 +3012,16 @@
     "source": "58f61654"
   },
   "roles.fixedNote": {
-    "text": "Vai trò này không thể thay đổi. Chủ sở hữu và Quản trị viên luôn giữ quyền mặc định.",
-    "source": "bccfd2c9"
+    "text": "Vai trò này không thể thay đổi. Chủ sở hữu và Quản trị viên toàn cầu luôn giữ quyền mặc định.",
+    "source": "a46f59a6"
   },
   "roles.everyday": {
     "text": "Hằng ngày",
     "source": "7dda733e"
   },
   "roles.everydayHelp": {
-    "text": "Quản trị viên và chủ sở hữu có thể thay đổi các quyền này. Thay đổi có hiệu lực ngay.",
-    "source": "102c834f"
+    "text": "Quản trị viên toàn cầu và chủ sở hữu có thể thay đổi các quyền này. Thay đổi có hiệu lực ngay.",
+    "source": "b40b3062"
   },
   "roles.money": {
     "text": "Tiền và thông tin riêng tư · chỉ chủ sở hữu",
@@ -5948,8 +5948,8 @@
     "source": "826f7f7c"
   },
   "bulk.uploadHelp": {
-    "text": "Một tệp CSV hoặc Excel có các cột Email, Role, Place, Mode và Ends (không bắt buộc). Tối đa {max} dòng. Không thể mời hàng loạt vai trò Quản trị và Chủ sở hữu.",
-    "source": "5b6824e3"
+    "text": "Một tệp CSV hoặc Excel có các cột Email, Role, Place, Mode và Ends (không bắt buộc). Tối đa {max} dòng. Không thể mời hàng loạt vai trò Quản trị viên toàn cầu và Chủ sở hữu.",
+    "source": "0115f9e2"
   },
   "bulk.choose": {
     "text": "Chọn tệp",
@@ -10263,6 +10263,14 @@
     "text": "không có thay đổi nào đang chờ",
     "source": "13c2a6cd"
   },
+  "error.msg.tooFast": {
+    "text": "bạn thao tác quá nhanh; hãy đợi một phút rồi thử lại",
+    "source": "9d5aaebf"
+  },
+  "error.msg.tooManyToday": {
+    "text": "bạn đã đạt giới hạn thao tác hôm nay; hãy thử lại vào ngày mai",
+    "source": "346ee69f"
+  },
   "topup.title": {
     "text": "Tự động nạp cycles",
     "source": "e21cc0bb"
@@ -11060,8 +11068,8 @@
     "source": "320e2926"
   },
   "owner.keep.admin.detail": {
-    "text": "{name} ở lại với vai trò Quản trị sau đó.",
-    "source": "b736506f"
+    "text": "{name} ở lại với vai trò Quản trị viên toàn cầu sau đó.",
+    "source": "31580872"
   },
   "owner.keep.leave.detail": {
     "text": "{name} rời tổ chức sau đó.",
@@ -11152,8 +11160,8 @@
     "source": "e7173200"
   },
   "owner.keep.admin": {
-    "text": "Ở lại với vai trò Quản trị",
-    "source": "3e7ac224"
+    "text": "Ở lại với vai trò Quản trị viên toàn cầu",
+    "source": "a32764b9"
   },
   "owner.keep.leave": {
     "text": "Rời tổ chức",
@@ -11168,8 +11176,8 @@
     "source": "4f442d87"
   },
   "owner.notOwner": {
-    "text": "Chỉ chủ sở hữu mới có thể trao tổ chức, và chỉ Quản trị viên mới thêm đồng sở hữu.",
-    "source": "aa231678"
+    "text": "Chỉ chủ sở hữu mới có thể trao tổ chức, và chỉ Quản trị viên toàn cầu mới thêm đồng sở hữu.",
+    "source": "265047d7"
   },
   "owner.whyTitle": {
     "text": "Vì sao 72 giờ",
@@ -11392,16 +11400,16 @@
     "source": "24a8e4a4"
   },
   "owners.help": {
-    "text": "Quản trị viên thêm và gỡ chủ sở hữu và các Quản trị viên khác; mỗi lần gỡ chờ 24 giờ và bất kỳ Quản trị viên nào khác cũng có thể hủy. Chủ sở hữu có thể tự rút lui. Tổ chức luôn giữ ít nhất một chủ sở hữu và một Quản trị viên. Khi chưa có Quản trị viên, chủ sở hữu tự làm việc này.",
-    "source": "8cbf9fb5"
+    "text": "Quản trị viên toàn cầu thêm và gỡ chủ sở hữu và các Quản trị viên toàn cầu khác; mỗi lần gỡ chờ 24 giờ và bất kỳ Quản trị viên toàn cầu nào khác cũng có thể hủy. Chủ sở hữu có thể tự rút lui. Tổ chức luôn giữ ít nhất một chủ sở hữu và một Quản trị viên toàn cầu. Khi chưa có Quản trị viên toàn cầu, chủ sở hữu tự làm việc này.",
+    "source": "4df0a7ee"
   },
   "owners.owners": {
     "text": "Chủ sở hữu",
     "source": "3eb12505"
   },
   "owners.admins": {
-    "text": "Quản trị viên",
-    "source": "ad6ed245"
+    "text": "Quản trị viên toàn cầu",
+    "source": "e4cd486e"
   },
   "owners.you": {
     "text": "bạn",
@@ -11436,16 +11444,16 @@
     "source": "77328931"
   },
   "owners.noAdmins": {
-    "text": "Chưa có quản trị viên. Chủ sở hữu thêm họ ở mục Quyền truy cập.",
-    "source": "f2fe0d01"
+    "text": "Chưa có Quản trị viên toàn cầu. Chủ sở hữu thêm họ ở mục Quyền truy cập.",
+    "source": "a69377c0"
   },
   "owners.stepDownAdmin": {
-    "text": "Rút lui khỏi vai trò Quản trị viên",
-    "source": "6a140638"
+    "text": "Rút lui khỏi vai trò Quản trị viên toàn cầu",
+    "source": "104a3575"
   },
   "owners.lastAdmin": {
-    "text": "Bạn là Quản trị viên duy nhất, nên chưa thể rút lui cho đến khi chủ sở hữu thêm người khác.",
-    "source": "ac0644e5"
+    "text": "Bạn là Quản trị viên toàn cầu duy nhất, nên chưa thể rút lui cho đến khi chủ sở hữu thêm người khác.",
+    "source": "c1f25896"
   },
   "scope.kind.Organization": {
     "text": "Tổ chức",
@@ -11592,8 +11600,8 @@
     "source": "675dcd40"
   },
   "move.waiting": {
-    "text": "Quyền Quản trị bắt đầu sau 24 giờ, như mọi Quản trị mới.",
-    "source": "71fbfd9e"
+    "text": "Quyền Quản trị viên toàn cầu bắt đầu sau 24 giờ, như mọi Quản trị viên toàn cầu mới.",
+    "source": "9862ce44"
   },
   "move.setUpAgain": {
     "text": "Nếu bạn từng dùng ứng dụng xác thực hoặc email đã xác nhận, hãy thiết lập lại ở trang Tôi.",
@@ -11974,5 +11982,189 @@
   "shell.menu": {
     "text": "Menu",
     "source": "00c6075a"
+  },
+  "workStyle.title": {
+    "text": "Đội ngũ của bạn làm việc thế nào?",
+    "source": "105d4d34"
+  },
+  "workStyle.intro": {
+    "text": "Lựa chọn này định hình các bước tiếp theo và những gì Trang chủ hiển thị trước. Không có gì bị khóa: bạn có thể đổi bất cứ lúc nào trong Quản trị, Thiết lập doanh nghiệp.",
+    "source": "34e14716"
+  },
+  "workStyle.step": {
+    "text": "Cách đội ngũ làm việc",
+    "source": "c21e6fb3"
+  },
+  "workStyle.places.title": {
+    "text": "Tại địa điểm của chúng tôi",
+    "source": "1ff1bbba"
+  },
+  "workStyle.places.desc": {
+    "text": "Mọi người đến văn phòng, cửa hàng hoặc cơ sở bạn điều hành.",
+    "source": "11224180"
+  },
+  "workStyle.places.example": {
+    "text": "Một tiệm làm đẹp có ba cửa hàng, một phòng khám, một đội vệ sinh có kho",
+    "source": "a6e2d24f"
+  },
+  "workStyle.places.e1": {
+    "text": "Bước tiếp theo là Địa điểm: thêm từng nơi, và tìm trên bản đồ nếu muốn.",
+    "source": "430d0a94"
+  },
+  "workStyle.places.e2": {
+    "text": "Chấm công diễn ra tại một địa điểm, và mỗi nơi tính giờ theo múi giờ riêng.",
+    "source": "dc77c0f3"
+  },
+  "workStyle.places.e3": {
+    "text": "Trang chủ và email thứ Hai hiển thị mỗi địa điểm một dòng kèm tình trạng.",
+    "source": "35a60f69"
+  },
+  "workStyle.remote.title": {
+    "text": "Làm từ xa hoặc văn phòng ảo",
+    "source": "76d6d03d"
+  },
+  "workStyle.remote.desc": {
+    "text": "Mọi người làm việc tại nhà hoặc khi di chuyển. Văn phòng chỉ là địa chỉ nhận thư.",
+    "source": "635fe782"
+  },
+  "workStyle.remote.example": {
+    "text": "Một công ty kế toán, một studio thiết kế, một đội bán hàng ở nhiều bang",
+    "source": "35ab3056"
+  },
+  "workStyle.remote.e1": {
+    "text": "Không cần địa điểm: công ty và trụ sở chính là đủ. Bước Địa điểm trở thành địa chỉ doanh nghiệp, và không bắt buộc.",
+    "source": "4bd8ed60"
+  },
+  "workStyle.remote.e2": {
+    "text": "Mỗi công việc ghi rõ người đó làm từ đâu: bang để tính thuế lương, và múi giờ để tính giờ và tuần làm việc.",
+    "source": "e9e7ce3e"
+  },
+  "workStyle.remote.e3": {
+    "text": "Trang chủ và email thứ Hai hiển thị đội ngũ theo bang thay cho tình trạng địa điểm.",
+    "source": "149fbe61"
+  },
+  "workStyle.remote.e4": {
+    "text": "Điểm bán hàng rời khỏi phần thiết lập. Bạn có thể thêm sau từ Bán hàng nếu cần.",
+    "source": "8627ef6b"
+  },
+  "workStyle.mixed.title": {
+    "text": "Kết hợp",
+    "source": "59bf585a"
+  },
+  "workStyle.mixed.desc": {
+    "text": "Một số người làm tại địa điểm của bạn, số khác làm từ xa.",
+    "source": "5a3676e1"
+  },
+  "workStyle.mixed.example": {
+    "text": "Hai văn phòng cùng nhân viên làm từ xa ở các bang khác",
+    "source": "a8e04e65"
+  },
+  "workStyle.mixed.e1": {
+    "text": "Bước tiếp theo là Địa điểm cho những nơi bạn điều hành.",
+    "source": "1fae13d7"
+  },
+  "workStyle.mixed.e2": {
+    "text": "Mỗi công việc là Tại địa điểm hoặc Từ xa. Công việc từ xa có bang và múi giờ.",
+    "source": "32dbf7a1"
+  },
+  "workStyle.mixed.e3": {
+    "text": "Trang chủ hiển thị tình trạng địa điểm, cùng đội làm từ xa theo bang.",
+    "source": "d1cf95e3"
+  },
+  "workStyle.changes": {
+    "text": "Điều này thay đổi gì",
+    "source": "3fe69b24"
+  },
+  "workStyle.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "workStyle.saved": {
+    "text": "Đã lưu",
+    "source": "8a6979e4"
+  },
+  "workStyle.now": {
+    "text": "Hiện tại: {style}",
+    "source": "a850ce86"
+  },
+  "workStyle.notPicked": {
+    "text": "Chưa chọn, nên Business OS hoạt động như thể đội ngũ làm tại địa điểm của bạn.",
+    "source": "0d044ca3"
+  },
+  "people.where": {
+    "text": "Nơi làm việc",
+    "source": "e4f4204f"
+  },
+  "people.where.onsite": {
+    "text": "Tại địa điểm",
+    "source": "4aabb91a"
+  },
+  "people.where.remote": {
+    "text": "Từ xa",
+    "source": "0da0f373"
+  },
+  "people.workState": {
+    "text": "Làm việc từ (bang)",
+    "source": "834aea23"
+  },
+  "people.pickState": {
+    "text": "Chọn một bang",
+    "source": "e11182c2"
+  },
+  "people.workZone": {
+    "text": "Múi giờ tính giờ và tuần",
+    "source": "67d95e56"
+  },
+  "people.zoneFromState": {
+    "text": "Múi giờ thông thường của bang",
+    "source": "dd2aa9e4"
+  },
+  "people.remoteHint": {
+    "text": "Giờ chấm công, ngày và tuần từ thứ Hai đến Chủ nhật theo múi giờ này. Chỉ lưu bang và múi giờ; không theo dõi vị trí của ai.",
+    "source": "30d35885"
+  },
+  "people.teamPlace": {
+    "text": "Nhóm (sổ sách và phê duyệt)",
+    "source": "d89973e6"
+  },
+  "people.remoteTag": {
+    "text": "Từ xa · {state}",
+    "source": "e9c964e7"
+  },
+  "home.team.title": {
+    "text": "Đội ngũ của bạn",
+    "source": "1e80d6d7"
+  },
+  "home.team.people": {
+    "text": "{count} người",
+    "source": "a47a2f6f"
+  },
+  "home.team.remote": {
+    "text": "Mọi người đều làm từ xa, từ {states} bang. {clocked} người đang chấm công.",
+    "source": "fb3bbf70"
+  },
+  "home.team.mixed": {
+    "text": "{onsite} người tại địa điểm và {remote} người làm từ xa ở {states} bang. {clocked} người đang chấm công.",
+    "source": "b4442c68"
+  },
+  "home.team.remoteIn": {
+    "text": "Từ xa · {state}",
+    "source": "e9c964e7"
+  },
+  "home.team.open": {
+    "text": "Xem ai làm ở đâu",
+    "source": "43e2f64d"
+  },
+  "pay.workState": {
+    "text": "Làm việc tại {state}",
+    "source": "df97ca55"
+  },
+  "pay.noWorkState": {
+    "text": "Chưa có bang làm việc: thêm địa chỉ cho địa điểm của họ, hoặc đánh dấu công việc là Từ xa",
+    "source": "b730413b"
+  },
+  "workStyle.staysRemote": {
+    "text": "Những người có công việc từ xa vẫn giữ nguyên ({count} người hiện tại). Đổi công việc của họ trong mục Nhân sự nếu họ nay làm việc tại một địa điểm.",
+    "source": "ffc8f4d3"
   }
 }

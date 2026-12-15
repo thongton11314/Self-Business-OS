@@ -13,6 +13,7 @@ import { useNodes } from "../shell/data";
 import { HrKeys, Sensitive } from "../people/Sensitive";
 import { getLang, translate, useT } from "../i18n";
 import { Avatar } from "../people/Avatar";
+import { STATES, WorkStyleKey, ZONES, stateZone, useWorkStyle } from "../setup/workStyle";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -64,6 +65,7 @@ export function PeoplePage() {
   const nodes = useNodes(true);
   const { t } = useT();
   const catalogs = useQuery({ queryKey: ["catalogs", principal], enabled: !!api, queryFn: async () => ok(await api!.list_catalogs()) });
+  const style = useWorkStyle();
   const m = useMutation({
     mutationFn: (f: () => Promise<unknown>) => f(),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["people", principal] }),
@@ -84,6 +86,7 @@ export function PeoplePage() {
         actions={actions}
         hiring={<HiringPanel nodes={nodes.data ?? []} titles={(catalogs.data?.job_titles ?? []).filter((x) => !x.archived)} />}
         personExtra={(p) => <PersonHr person={p} />}
+        remoteByDefault={style.data === WorkStyleKey.Remote}
         privateDetails={(p) => (
           <>
             <PersonSensitive person={p} nodes={nodes.data ?? []} />
@@ -108,6 +111,7 @@ export function PeopleScreen({
   hiring,
   personExtra,
   privateDetails,
+  remoteByDefault = false,
 }: {
   people: readonly PersonView[];
   nodes: readonly NodeView[];
@@ -119,6 +123,8 @@ export function PeopleScreen({
   personExtra?: (p: PersonView) => React.ReactNode;
   /** The private details section for a person (#78). */
   privateDetails?: (p: PersonView) => ReactNode;
+  /** New jobs start as remote: the whole business works remotely (0056). */
+  remoteByDefault?: boolean;
 }) {
   const [former, setFormer] = useState(false);
   const { t } = useT();
@@ -140,6 +146,7 @@ export function PeopleScreen({
         actions={actions}
         extra={personExtra?.(open)}
         privateDetails={privateDetails}
+        remoteByDefault={remoteByDefault}
         back={() => setOpen(null)}
         reload={async () => setOpen(await actions.open(open.id))}
       />
@@ -162,6 +169,7 @@ export function PeopleScreen({
           nodes={nodes}
           titles={titles}
           people={people}
+          remoteByDefault={remoteByDefault}
           onSave={async (p) => {
             await actions.savePerson(p);
             setAdding(false);
@@ -218,7 +226,14 @@ export function PeopleScreen({
                       )}
                     </td>
                     <td>{titleText(j)}</td>
-                    <td>{placeName(j, nodes)}</td>
+                    <td>
+                      {placeName(j, nodes)}
+                      {j.remote && (
+                        <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800 dark:bg-teal-950 dark:text-teal-300">
+                          {t("people.remoteTag", { state: j.remote.state })}
+                        </span>
+                      )}
+                    </td>
                     <td>{j.manager_name ?? ""}</td>
                     <td>{j.start_date}</td>
                     <td>{j.current ? PAY_LABEL[j.pay_type] : t("people.left", { date: j.end_date ?? "" })}</td>
@@ -271,7 +286,53 @@ function JobFields({
           ))}
         </select>
       </Field>
-      <Field label={t("people.location")}>
+      <fieldset className="flex flex-col gap-1 text-sm">
+        <legend className="mb-1 text-slate-600 dark:text-slate-400">{t("people.where")}</legend>
+        <div role="radiogroup" aria-label={t("people.where")} className="inline-flex w-fit overflow-hidden rounded-md border border-slate-300 dark:border-slate-700">
+          <button type="button" role="radio" aria-checked={!job.remote} className={`px-3 py-1 ${!job.remote ? "bg-teal-600 text-white" : ""}`} onClick={() => set({ ...job, remote: undefined })}>
+            {t("people.where.onsite")}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!!job.remote}
+            className={`px-3 py-1 ${job.remote ? "bg-teal-600 text-white" : ""}`}
+            onClick={() => set({ ...job, remote: job.remote ?? { state: "" } })}
+          >
+            {t("people.where.remote")}
+          </button>
+        </div>
+      </fieldset>
+      {job.remote && (
+        <>
+          <Field label={t("people.workState")}>
+            <select className={input} required value={job.remote.state} onChange={(e) => set({ ...job, remote: { state: e.target.value, time_zone: stateZone(e.target.value) } })}>
+              <option value="">{t("people.pickState")}</option>
+              {STATES.map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t("people.workZone")}>
+            <select
+              className={input}
+              value={job.remote.time_zone ?? stateZone(job.remote.state) ?? ""}
+              onChange={(e) => set({ ...job, remote: { state: job.remote!.state, time_zone: e.target.value || undefined } })}
+            >
+              <option value="">{t("people.zoneFromState")}</option>
+              {ZONES.map(([tz, name]) => (
+                <option key={tz} value={tz}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <p className="text-xs text-slate-500 sm:col-span-2">{t("people.remoteHint")}</p>
+        </>
+      )}
+      <Field label={job.remote ? t("people.teamPlace") : t("people.location")}>
         <select className={input} value={job.location_id?.toString() ?? ""} onChange={(e) => set({ ...job, location_id: num(e.target.value) })}>
           <option value="">{t("people.wholeCompany")}</option>
           {locations.map((l) => (
@@ -321,12 +382,14 @@ function JobFields({
   );
 }
 
-export function newJob(company: bigint, person: bigint = 0n): JobInputView {
+/** A new job; remote by default when the whole business works remotely (0056). */
+export function newJob(company: bigint, person: bigint = 0n, remote = false): JobInputView {
   return {
     person_id: person,
     company_id: company,
     start_date: new Date().toISOString().slice(0, 10),
     pay_type: PayTypeKey.Hourly,
+    remote: remote ? { state: "" } : undefined,
   };
 }
 
@@ -337,11 +400,13 @@ function PersonForm({
   people,
   onSave,
   cancel,
+  remoteByDefault = false,
 }: {
   companies: readonly NodeView[];
   nodes: readonly NodeView[];
   titles: readonly JobTitleView[];
   people: readonly PersonView[];
+  remoteByDefault?: boolean;
   onSave: (p: PersonInputView) => Promise<void>;
   cancel: () => void;
 }) {
@@ -349,7 +414,7 @@ function PersonForm({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const { t } = useT();
-  const [job, setJob] = useState<JobInputView>(newJob(companies[0].id));
+  const [job, setJob] = useState<JobInputView>(newJob(companies[0].id, 0n, remoteByDefault));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
@@ -403,7 +468,9 @@ function PersonDetail({
   back,
   reload,
   privateDetails,
+  remoteByDefault = false,
 }: {
+  remoteByDefault?: boolean;
   privateDetails?: (p: PersonView) => ReactNode;
   person: PersonView;
   people: readonly PersonView[];
@@ -439,6 +506,7 @@ function PersonDetail({
     start_date: j.start_date,
     end_date: j.end_date,
     pay_type: j.pay_type,
+    remote: j.remote ? { state: j.remote.state, time_zone: j.remote.time_zone } : undefined,
   });
   return (
     <section className="max-w-3xl space-y-5">
@@ -479,7 +547,8 @@ function PersonDetail({
         {person.jobs.map((j) => (
           <li key={j.id.toString()} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
             <span>
-              <strong>{titleText(j) || t("people.noTitle")}</strong> · {placeName(j, nodes)} · {PAY_LABEL[j.pay_type]} · {t("people.since", { date: j.start_date })}
+              <strong>{titleText(j) || t("people.noTitle")}</strong> · {placeName(j, nodes)}
+              {j.remote ? ` · ${t("people.remoteTag", { state: j.remote.state })}` : ""} · {PAY_LABEL[j.pay_type]} · {t("people.since", { date: j.start_date })}
               {j.manager_name && t("people.reportsTo", { name: j.manager_name })}
               {j.end_date && t("people.lastDayLine", { date: j.end_date })}
             </span>
@@ -492,7 +561,7 @@ function PersonDetail({
         ))}
       </ul>
       {person.can_manage && !editing && companies.length > 0 && (
-        <button type="button" className={button} onClick={() => setEditing(newJob(companies[0].id, person.id))}>
+        <button type="button" className={button} onClick={() => setEditing(newJob(companies[0].id, person.id, remoteByDefault))}>
           {t("people.addJob")}
         </button>
       )}

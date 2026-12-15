@@ -196,6 +196,7 @@ fn owner_sets_a_schedule_and_approves_a_period() {
                 start_date: "2020-01-01".into(),
                 end_date: None,
                 pay_type: PayTypeKey::Salary,
+                remote: None,
             }),
         },),
     )

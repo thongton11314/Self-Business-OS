@@ -722,7 +722,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                     kind: AlertKind::Security,
                     level: Health::Amber,
                     node_id: None,
-                    text: "Authenticator codes are off: require them for Owner, Admin and HR in Admin, Operations".into(),
+                    text: "Authenticator codes are off: require them for Owner, Global Admin and HR in Admin, Operations".into(),
                     path: "/admin/operations".into(),
                 });
             }

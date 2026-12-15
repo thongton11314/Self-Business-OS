@@ -395,6 +395,7 @@ pub fn approve(
         start_date: h.start_date.clone(),
         end_date: None,
         pay_type: h.pay_type,
+        remote: None,
     };
     let (person_id, job_id) = match h.person_id {
         Some(p) => (p, people::save_job(conn, ctx, &job)?),

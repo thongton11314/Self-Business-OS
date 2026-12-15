@@ -200,7 +200,48 @@ pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult
         }
         None => tr("digest.subject.plain", &[]),
     };
-    if !h.places.is_empty() {
+    // A remote business has no location health; a remote or mixed one gets
+    // its team by state instead or as well (0056).
+    let style = crate::work_style::style(conn)?;
+    if style != crate::work_style::WorkStyle::Places {
+        if let Ok(team) = crate::work_style::team_by_state(conn, ctx) {
+            if team.people > 0 {
+                text.push('\n');
+                text.push_str(&tr(
+                    "digest.team",
+                    &[
+                        ("people", &team.people.to_string()),
+                        ("remote", &team.remote.to_string()),
+                        ("states", &team.states.to_string()),
+                        ("clocked", &team.clocked_in.to_string()),
+                        ("link", &link(origin, "/admin/people")),
+                    ],
+                ));
+                text.push('\n');
+                for g in &team.groups {
+                    let people = g.people.to_string();
+                    let line = match (&g.state, &g.place_name) {
+                        (Some(st), _) => {
+                            let name = crate::work_style::STATES
+                                .iter()
+                                .find(|x| x.0 == st)
+                                .map(|x| x.1)
+                                .unwrap_or(st);
+                            tr("digest.team.state", &[("state", name), ("people", &people)])
+                        }
+                        (None, Some(place)) => tr(
+                            "digest.team.place",
+                            &[("place", place), ("people", &people)],
+                        ),
+                        _ => continue,
+                    };
+                    text.push_str(&line);
+                    text.push('\n');
+                }
+            }
+        }
+    }
+    if !h.places.is_empty() && style != crate::work_style::WorkStyle::Remote {
         text.push('\n');
         text.push_str(&tr(
             "digest.by_location",
@@ -584,5 +625,34 @@ mod tests {
             })
             .unwrap();
         assert!(!text.contains(&l2));
+    }
+
+    #[test]
+    fn a_remote_business_gets_its_team_by_state_instead_of_locations() {
+        let s = sample();
+        people(&s);
+        let ctx = Ctx {
+            actor: OWNER.into(),
+            now_ns: utc(2026, 12, 14, 13),
+        };
+        let (_, places) = compose(&s.conn, &ctx, None).unwrap();
+        assert!(!places.contains("Your team"));
+        crate::work_style::set(&s.conn, &ctx, crate::work_style::WorkStyle::Remote).unwrap();
+        s.conn
+            .execute(
+                "INSERT INTO job (person_id, company_id, start_date, pay_type, updated_by,
+                     updated_at_ns, work_mode, work_state, time_zone)
+                 SELECT id, ?1, '2026-01-05', 'hourly', 'test', 0, 'remote', 'WA',
+                     'America/Los_Angeles' FROM person WHERE principal = ?2",
+                rusqlite::params![s.company_a, STAFF],
+            )
+            .unwrap();
+        let (_, remote) = compose(&s.conn, &ctx, None).unwrap();
+        assert!(remote.contains("Your team:"), "{remote}");
+        assert!(remote.contains("- Remote in Washington: 1"), "{remote}");
+        assert!(!remote.contains("This month by location"));
+        crate::work_style::set(&s.conn, &ctx, crate::work_style::WorkStyle::Mixed).unwrap();
+        let (_, mixed) = compose(&s.conn, &ctx, None).unwrap();
+        assert!(mixed.contains("Your team:"));
     }
 }

@@ -280,7 +280,7 @@ pub fn candidates(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Candidate>> {
         && !owners::acts_as_admin(conn, &ctx.actor, ctx.now_ns)?
     {
         return Err(CoreError::Denied(
-            "only an owner hands over ownership, and an Admin adds a co-owner".into(),
+            "only an owner hands over ownership, and a Global Admin adds a co-owner".into(),
         ));
     }
     let mut s = conn.prepare(
@@ -346,7 +346,7 @@ pub fn start(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreRes
     };
     if !allowed {
         return Err(CoreError::Denied(
-            "only an owner hands over ownership, and an Admin adds a co-owner".into(),
+            "only an owner hands over ownership, and a Global Admin adds a co-owner".into(),
         ));
     }
     require_code(conn, ctx)?;
@@ -440,7 +440,7 @@ pub fn start(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreRes
             h.to_name,
             h.from_name,
             match keep_as {
-                KeepAs::Admin => "stays on as Admin",
+                KeepAs::Admin => "stays on as Global Admin",
                 KeepAs::Leave => "leaves the organization",
                 KeepAs::Owner => "keeps their own role; the current owners stay owners",
             }
@@ -647,7 +647,7 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
                 "is the owner"
             },
             match h.keep_as {
-                KeepAs::Admin => format!(" and {} is Admin", h.from_name),
+                KeepAs::Admin => format!(" and {} is Global Admin", h.from_name),
                 KeepAs::Leave => format!(" and {} has left", h.from_name),
                 KeepAs::Owner => " alongside the other owners".to_string(),
             }
@@ -758,7 +758,7 @@ mod tests {
         assert_eq!(
             roles(&s, OWNER, t3),
             vec![(Role::Admin, s.root)],
-            "the old owner stays as Admin"
+            "the old owner stays as Global Admin"
         );
         assert_eq!(get(&s.conn, h.id).unwrap().status, Status::Done);
         let steps: i64 = s

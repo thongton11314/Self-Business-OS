@@ -94,10 +94,26 @@ pub struct BillableEntry {
 
 // ---------------------------------------------------------------- helpers
 
-fn zones(conn: &Connection) -> CoreResult<HashMap<i64, String>> {
+/// Each place's time zone, and remote jobs' own zones (0056): a remote job's
+/// days and weeks are cut in the zone the person works in.
+struct Zones {
+    places: HashMap<i64, String>,
+    remote: HashMap<(i64, i64), String>,
+}
+
+impl Zones {
+    fn of(&self, person: i64, place: i64) -> &str {
+        crate::work_style::zone_of(&self.remote, &self.places, person, place)
+    }
+}
+
+fn zones(conn: &Connection) -> CoreResult<Zones> {
     let mut stmt = conn.prepare_cached("SELECT id, time_zone FROM node")?;
     let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    Ok(rows.collect::<Result<_, _>>()?)
+    Ok(Zones {
+        places: rows.collect::<Result<_, _>>()?,
+        remote: crate::work_style::remote_zones(conn)?,
+    })
 }
 
 fn monday(week_start: &str) -> CoreResult<i64> {
@@ -116,9 +132,10 @@ fn minutes(e: &crate::time::Entry) -> i64 {
         .unwrap_or(0)
 }
 
-/// The week (Monday) an entry belongs to, in its place's time zone.
-fn week_of(e: &crate::time::Entry, zones: &HashMap<i64, String>) -> String {
-    let tz = zones.get(&e.place_id).map(String::as_str).unwrap_or("UTC");
+/// The week (Monday) an entry belongs to, in its place's time zone (or its
+/// remote job's).
+fn week_of(e: &crate::time::Entry, zones: &Zones) -> String {
+    let tz = zones.of(e.person_id, e.place_id);
     localtime::week_start(e.started_at_ns, tz)
 }
 
@@ -225,9 +242,8 @@ fn me(conn: &Connection, ctx: &Ctx) -> CoreResult<i64> {
 /// Is an entry locked by a submitted or approved sheet? Used before any change
 /// to clock times.
 pub fn locked(conn: &Connection, person: i64, place: i64, started_at_ns: u64) -> CoreResult<bool> {
-    let z = zones(conn)?;
-    let tz = z.get(&place).map(String::as_str).unwrap_or("UTC");
-    let week = localtime::week_start(started_at_ns, tz);
+    let tz = crate::work_style::zone_for(conn, person, place)?;
+    let week = localtime::week_start(started_at_ns, &tz);
     let status: Option<String> = conn
         .query_row(
             "SELECT status FROM timesheet WHERE person_id = ?1 AND place_id = ?2 AND week_start = ?3",
@@ -247,9 +263,8 @@ pub(crate) fn new_time(
     place: i64,
     at_ns: u64,
 ) -> CoreResult<()> {
-    let z = zones(conn)?;
-    let tz = z.get(&place).map(String::as_str).unwrap_or("UTC");
-    let week = localtime::week_start(at_ns, tz);
+    let tz = crate::work_style::zone_for(conn, person, place)?;
+    let week = localtime::week_start(at_ns, &tz);
     let before: Option<Sheet> = conn
         .query_row(
             &format!("{SELECT} WHERE s.person_id = ?1 AND s.place_id = ?2 AND s.week_start = ?3"),
@@ -573,7 +588,7 @@ pub fn approved_entries(
         .collect::<Result<Vec<_>, _>>()?;
     let mut out = Vec::new();
     for (id, person, name, place, start, end, client, project, title, rate) in rows {
-        let tz = z.get(&place).map(String::as_str).unwrap_or("UTC");
+        let tz = z.of(person, place);
         let date = localtime::local_date(start, tz);
         let day = localtime::day_number(&date).unwrap_or(0);
         if day < f || day > t {
@@ -713,6 +728,7 @@ mod tests {
                 start_date: "2026-01-05".into(),
                 end_date: None,
                 pay_type: PayType::Hourly,
+                remote: None,
             }),
         )
         .unwrap()
@@ -759,6 +775,49 @@ mod tests {
             &ClockOut::default(),
         )
         .unwrap();
+    }
+
+    #[test]
+    fn a_remote_job_counts_its_week_in_its_own_time_zone() {
+        let s = setup();
+        let ann = people::directory(&s.conn, &at(HR, FRI), None)
+            .unwrap()
+            .into_iter()
+            .find(|p| p.display_name == "Ann")
+            .unwrap();
+        let j = ann.jobs[0].clone();
+        people::save_job(
+            &s.conn,
+            &at(HR, MON),
+            &JobInput {
+                id: Some(j.id),
+                person_id: ann.id,
+                company_id: j.company_id,
+                location_id: j.location_id,
+                job_title_id: None,
+                manager_id: None,
+                start_date: j.start_date.clone(),
+                end_date: None,
+                pay_type: PayType::Hourly,
+                remote: Some(people::RemoteInput {
+                    state: "WA".into(),
+                    time_zone: None,
+                }),
+            },
+        )
+        .unwrap();
+        // Sunday 2026-12-13 at 11 PM in Seattle is Monday 1 AM in Chicago, the
+        // place's zone: the remote job keeps it in the week of Dec 7.
+        let sun_11pm_pacific = MON + 7 * 24 * HOUR + HOUR;
+        work(&s, ANN, sun_11pm_pacific, 2);
+        let week = person_week(&s.conn, ann.id, WEEK, sun_11pm_pacific + 3 * HOUR).unwrap();
+        assert_eq!(week.len(), 1);
+        assert!(
+            person_week(&s.conn, ann.id, "2026-12-14", sun_11pm_pacific + 3 * HOUR)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(!locked(&s.conn, ann.id, s.location_1, sun_11pm_pacific).unwrap());
     }
 
     #[test]

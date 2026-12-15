@@ -111,7 +111,30 @@ pub fn install(pic: &PocketIc, controller: Principal, wasm: Vec<u8>) -> Principa
     let id = pic.create_canister_with_settings(Some(controller), Some(settings));
     pic.add_cycles(id, TEST_CYCLES);
     pic.install_canister(id, wasm, encode_args(()).unwrap(), Some(controller));
+    relax_call_limits(pic, controller, id);
     id
+}
+
+/// Limits a test can't reach: tests run many calls at one frozen time, so the
+/// organization canister's per-person limits (#453) are raised. Other canisters
+/// don't have the method; the reject is ignored. `call_limits.rs` tests the
+/// real limits.
+pub fn relax_call_limits(pic: &PocketIc, controller: Principal, id: Principal) {
+    #[derive(CandidType)]
+    struct CallLimits {
+        per_minute: u32,
+        per_day: u32,
+    }
+    let _ = pic.update_call(
+        id,
+        controller,
+        "set_call_limits",
+        encode_args((CallLimits {
+            per_minute: u32::MAX / 4,
+            per_day: u32::MAX / 4,
+        },))
+        .unwrap(),
+    );
 }
 
 /// Upgrades `id` to `wasm`, keeping stable memory.
@@ -125,6 +148,7 @@ pub fn upgrade(pic: &PocketIc, controller: Principal, id: Principal, wasm: Vec<u
     }
     pic.upgrade_canister(id, wasm, encode_args(()).unwrap(), Some(controller))
         .unwrap_or_else(|e| panic!("upgrade of {id} failed: {e:?}"));
+    relax_call_limits(pic, controller, id);
 }
 
 /// Calls the `health` query.
