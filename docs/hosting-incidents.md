@@ -10,6 +10,7 @@ Every ICP or CI hosting failure, what it cost, why it happened, what fixed it, a
 | 2026-12-12 to 13 | Staging budget guard showed 0.43T spent when ~1.4T had been | The $2 monthly cap could be passed without the guard noticing | After a top-up the total rose above the month's baseline, so earlier spend was hidden | #155: a rise since the last deploy moves the baseline up | Monitor table per canister (real burn) |
 | 2026-12-13 | Every staging deploy failed its smoke test | Staging showed new code but the deploy run was red | The files canister's `inspect_message` rejected `health`, which the smoke test calls as an update | #153, PR 154 | Smoke test after each deploy |
 | 2026-12-12 to 13 | GitHub Actions stopped (spending limit) | No CI or deploys until the owner raised the limit | ~4,600 billed minutes in 30 hours (image rebuilt every run, Codespaces prebuilds, bots, Copilot re-reviews) | #139, PR 140; decision [0023](decisions/0023-no-automatic-copilot-review.md) | [testing.md](testing.md#ci-minutes) |
+| 2026-12-13 to 15 | Staging frontend down to about a day of cycles; organization alerting low | ~0.6 to 0.9T (~$0.80 to $1.20) a day on staging; owner topped up | 12 to 23 staging deploys a day (hourly under 0024, then about one per merged PR under 0041); each costs ~30 to 60B on organization and ~12B on frontend (asset upload) on the confidential subnet, 2 to 4 times the PocketIC estimate | #439, decision [0051](decisions/0051-staging-deploys-for-big-updates.md): owner's request or every 20 merges, 24-hour gate on requests unless urgent; every merge validated on a local replica in CI | Gate in Deploy staging; monitor LOW alerts |
 
 ## Measured costs
 
@@ -22,11 +23,20 @@ From PocketIC (charges like a 13-node application subnet), 2026-12-13, `tests/in
 | Idle, organization canister | ~3.4B a day (~0.1T a month) | ~100 MB memory; grows with data |
 | Square read (replicated outcall) | ~38M per call | [outcalls-spike.md](design/outcalls-spike.md) |
 
+On staging itself (confidential subnet, from the cycles monitor's 6-hourly readings, 2026-12-13 to 15; rough, fitted across intervals with different deploy counts):
+
+| What | Cycles |
+|---|---|
+| Staging deploy, organization canister | ~30 to 60B |
+| Staging deploy, frontend (asset upload, ~30 MB) | ~12B |
+| Organization timers and use, no deploys | ~0.1 to 0.15T a day (storage alone is 0.003T) |
+| Files, directory | under 0.01T a day together |
+
 Rough monthly cost, after #151:
 
 | Environment | Estimate | Driven by |
 |---|---|---|
-| Staging | Well under $1 a month (deploys once per phase, [0041](decisions/0041-staging-deploys-once-per-phase.md)); hourly was $2 to $4 on busy months, every merge $6 to $8 | Each organization upgrade is ~$0.02; idle is ~$0.30 |
+| Staging | About $5 a month: ~0.1T a day of timers and use (~$4 a month, measured) plus ~$0.08 per deploy (owner's request or every 20 merges) ([0051](decisions/0051-staging-deploys-for-big-updates.md)); measured $0.80 to $1.20 a day with one deploy per PR (2026-12-15); earlier estimates: hourly $2 to $4, every merge $6 to $8 | Each organization upgrade is ~$0.02; idle is ~$0.30 |
 | Production, one business | $0.50 to $1 | Idle storage, Square reads every 15 minutes, email; releases a few times a month |
 
 The freezing threshold is a reserve, not spend: ICP refuses to run or upgrade a canister unless it keeps that many days of idle cost (staging 30 days, production 180). An upgrade also needs enough on hand to prepay its instruction limit, so keep a few hundred billion cycles above the reserve in the organization canister.

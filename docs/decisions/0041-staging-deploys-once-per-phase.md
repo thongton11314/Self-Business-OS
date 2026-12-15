@@ -1,6 +1,6 @@
 # 0041. Staging deploys once per phase
 
-- Status: Accepted
+- Status: Superseded by [0051](0051-staging-deploys-for-big-updates.md)
 - Approved: 2026-12-14 by the owner, in the project chat ("Sure, how about every phase?"), for issue #351
 - Supersedes [0024](0024-staging-deploys-at-most-hourly.md) (staging at most once an hour)
 
