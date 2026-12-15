@@ -178,12 +178,34 @@ pub fn set_app_origins(origins: Vec<String>) {
     APP_ORIGINS.with(|o| *o.borrow_mut() = Some(origins));
 }
 
+thread_local! {
+    /// Where to read this install's app addresses when a link is checked. The
+    /// canister sets it once at install and upgrade; the addresses themselves
+    /// are read only when needed, because icp-cli may set the frontend's id
+    /// after install (#193). Reading them on every call cost ~0.15M (1%)
+    /// of the average update call (load test, #446).
+    static APP_ORIGINS_SOURCE: std::cell::Cell<Option<OriginsSource>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Reads this install's app addresses (see [`set_app_origins_source`]).
+pub type OriginsSource = fn() -> Vec<String>;
+
+/// Sets where this install's app addresses come from (see [`set_app_origins`]).
+/// Read at the moment a link is checked, not on every call.
+pub fn set_app_origins_source(source: OriginsSource) {
+    APP_ORIGINS_SOURCE.with(|s| s.set(Some(source)));
+}
+
 /// Checks the app address an emailed link points to. In a canister it must be
 /// one of this install's own addresses (#193), so a link code can't be sent to
 /// someone else's site; with no frontend known, only a local development server.
 pub fn valid_origin(origin: &str) -> CoreResult<String> {
     let o = origin.trim().trim_end_matches('/');
     let bad = || CoreError::Invalid("the app address for the invite link is not recognized".into());
+    if let Some(source) = APP_ORIGINS_SOURCE.with(std::cell::Cell::get) {
+        set_app_origins(source());
+    }
     let pinned = APP_ORIGINS.with(|a| a.borrow().clone());
     if let Some(list) = pinned.filter(|l| !l.is_empty()) {
         return if list.iter().any(|a| a == o) {
@@ -1649,6 +1671,26 @@ mod tests {
         set_app_origins(vec![]);
         assert!(valid_origin("http://localhost:5173").is_ok());
         assert!(valid_origin("https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io").is_err());
+        APP_ORIGINS.with(|a| *a.borrow_mut() = None);
+    }
+
+    /// The addresses are read from the source when a link is checked, so a
+    /// frontend id set after install counts without an upgrade (#193).
+    #[test]
+    fn app_addresses_are_read_when_a_link_is_checked() {
+        thread_local! {
+            static FRONTEND: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+        }
+        fn source() -> Vec<String> {
+            FRONTEND.with(|f| f.borrow().clone())
+        }
+        set_app_origins_source(source);
+        assert!(valid_origin("https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io").is_err());
+        FRONTEND
+            .with(|f| *f.borrow_mut() = vec!["https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io".into()]);
+        assert!(valid_origin("https://7exqs-eyaaa-aaaay-aafrq-cai.icp0.io").is_ok());
+        assert!(valid_origin("https://evil-aaaaa-aaaaa-aaaaa-cai.icp0.io").is_err());
+        APP_ORIGINS_SOURCE.with(|s| s.set(None));
         APP_ORIGINS.with(|a| *a.borrow_mut() = None);
     }
 
