@@ -204,7 +204,7 @@ scripts/smoke-test.sh production --identity owner
 icp canister top-up <canister> --amount 1t -e production --identity owner
 ```
 
-Admin, Operations shows the organization canister's cycles, burn per day (from one sample a day, ignoring top-ups), days left, database, stable memory and heap, with alerts at 90 and 30 days (#73). The files and directory canisters are still checked with the commands above.
+Admin, Operations shows the organization canister's cycles, burn per day (the typical day from one sample a day over the last week: days with a top-up or an upgrade are left out, and a one-off burst does not set it; #477), days left, database, stable memory and heap, with alerts at 90 and 30 days (#73). The files and directory canisters are still checked with the commands above.
 
 #### Automatic top-up of the organization canister (#331)
 

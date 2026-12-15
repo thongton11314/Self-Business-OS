@@ -334,7 +334,7 @@ pub struct Measured {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hosting {
     pub measured: Measured,
-    /// Average cycles burned per day over the last week of samples.
+    /// Typical cycles burned per day over the last week ([`burn`]).
     pub burn_per_day: Option<u128>,
     pub days_left: Option<u64>,
     pub level: Level,
@@ -353,25 +353,60 @@ pub fn sample(conn: &Connection, now_ns: u64, cycles: u128) -> CoreResult<bool> 
     Ok(n > 0)
 }
 
-/// Burn per day from consecutive samples, ignoring days a top-up raised the
-/// balance, over the last 7 days of samples.
-pub fn burn(samples: &[(u64, u128)], now_ns: u64, cycles_now: u128) -> Option<u128> {
+/// Notes an upgrade (post_upgrade calls this), so its one-off cost is not
+/// read as daily burn.
+pub fn record_upgrade(conn: &Connection, now_ns: u64) -> CoreResult<()> {
+    conn.execute(
+        "INSERT INTO upgrade_log (at_ns) VALUES (?1) ON CONFLICT DO NOTHING",
+        [now_ns as i64],
+    )?;
+    conn.execute(
+        "DELETE FROM upgrade_log WHERE at_ns < ?1",
+        [now_ns.saturating_sub(60 * DAY_NS) as i64],
+    )?;
+    Ok(())
+}
+
+/// Typical burn per day over the last week of samples (#477):
+/// - a stretch between two samples is left out when a top-up raised the
+///   balance or an upgrade happened in it (a deploy costs 30-60B at once);
+/// - of the stretches left, the burn is their median daily rate, weighted by
+///   length, so a one-off burst (a big import, a scenario run) does not set
+///   days left, while a rise that lasts most of the week does.
+pub fn burn(
+    samples: &[(u64, u128)],
+    upgrades: &[u64],
+    now_ns: u64,
+    cycles_now: u128,
+) -> Option<u128> {
     let mut pts: Vec<(u64, u128)> = samples.to_vec();
     pts.push((now_ns, cycles_now));
     let pts: Vec<_> = pts
         .into_iter()
         .filter(|(at, _)| now_ns.saturating_sub(*at) <= 8 * DAY_NS)
         .collect();
-    let (mut spent, mut ns) = (0u128, 0u64);
+    let mut rates: Vec<(u128, u64)> = Vec::new();
     for w in pts.windows(2) {
         let (a, b) = (w[0], w[1]);
-        if b.0 <= a.0 || b.1 > a.1 {
+        if b.0 <= a.0 || b.1 > a.1 || upgrades.iter().any(|u| *u > a.0 && *u <= b.0) {
             continue;
         }
-        spent += a.1 - b.1;
-        ns += b.0 - a.0;
+        let ns = b.0 - a.0;
+        rates.push(((a.1 - b.1) * DAY_NS as u128 / ns as u128, ns));
     }
-    (ns >= DAY_NS / 2).then(|| spent * DAY_NS as u128 / ns as u128)
+    let total: u64 = rates.iter().map(|r| r.1).sum();
+    if total < DAY_NS / 2 {
+        return None;
+    }
+    rates.sort();
+    let mut seen = 0u64;
+    rates
+        .into_iter()
+        .find(|(_, ns)| {
+            seen += ns;
+            seen * 2 >= total
+        })
+        .map(|r| r.0)
 }
 
 pub fn level(days_left: Option<u64>) -> Level {
@@ -393,13 +428,21 @@ fn samples(conn: &Connection) -> CoreResult<Vec<(u64, u128)>> {
     Ok(rows)
 }
 
+fn upgrades(conn: &Connection) -> CoreResult<Vec<u64>> {
+    let mut stmt = conn.prepare_cached("SELECT at_ns FROM upgrade_log ORDER BY at_ns")?;
+    let rows = stmt
+        .query_map([], |r| Ok(r.get::<_, i64>(0)? as u64))?
+        .collect::<Result<_, _>>()?;
+    Ok(rows)
+}
+
 /// Burn per day and days left at this balance, from the daily samples.
 pub fn outlook(
     conn: &Connection,
     now_ns: u64,
     cycles: u128,
 ) -> CoreResult<(Option<u128>, Option<u64>)> {
-    let burn = burn(&samples(conn)?, now_ns, cycles);
+    let burn = burn(&samples(conn)?, &upgrades(conn)?, now_ns, cycles);
     let days_left = burn
         .filter(|b| *b > 0)
         .map(|b| (cycles / b).min(u64::MAX as u128) as u64);
@@ -507,12 +550,52 @@ mod tests {
             (now - 2 * d, 3 * t - t / 10),
             (now - d, 4 * t),
         ];
-        assert_eq!(burn(&samples, now, 4 * t - t / 10), Some(t / 10));
-        assert_eq!(burn(&[], now, t), None);
+        assert_eq!(burn(&samples, &[], now, 4 * t - t / 10), Some(t / 10));
+        assert_eq!(burn(&[], &[], now, t), None);
         assert_eq!(level(Some(120)), Level::Ok);
         assert_eq!(level(Some(89)), Level::Watch);
         assert_eq!(level(Some(29)), Level::Urgent);
         assert_eq!(level(None), Level::Ok);
+    }
+
+    #[test]
+    fn burn_leaves_out_upgrades_and_one_off_bursts() {
+        let d = DAY_NS;
+        let now = 20 * d;
+        let t = 1_000_000_000_000u128;
+        let b = t / 1000; // 1B
+                          // A week at 3B a day, with three deploy-heavy days of 800B each.
+        let spend = [3, 800, 800, 800, 3, 3, 3];
+        let mut bal = 4 * t;
+        let mut samples = Vec::new();
+        for (i, s) in spend.iter().enumerate() {
+            samples.push((now - (7 - i as u64) * d, bal));
+            bal -= *s * b;
+        }
+        // Staging on Dec 15: the old deploy days are not in the log yet, and the
+        // median still reads the quiet days.
+        assert_eq!(burn(&samples, &[], now, bal), Some(3 * b));
+        // With the upgrades logged, those days are left out altogether.
+        let ups = [now - 6 * d + 1, now - 5 * d + 1, now - 4 * d + 1];
+        assert_eq!(burn(&samples, &ups, now, bal), Some(3 * b));
+        // A deploy today: today's stretch is left out, not read as burn.
+        assert_eq!(burn(&samples, &[now - 1], now, bal - 50 * b), Some(3 * b));
+        // A rise that lasts most of the week does show.
+        let hot: Vec<_> = (0..7u64)
+            .map(|i| (now - (7 - i) * d, 4 * t - i as u128 * 200 * b))
+            .collect();
+        assert_eq!(burn(&hot, &[], now, 4 * t - 7 * 200 * b), Some(200 * b));
+        // Only upgrades in the window: no burn yet.
+        assert_eq!(burn(&samples[6..], &[now - 1], now, bal), None);
+    }
+
+    #[test]
+    fn upgrades_are_logged_and_kept_60_days() {
+        let s = org();
+        record_upgrade(&s.conn, NOW).unwrap();
+        record_upgrade(&s.conn, NOW).unwrap();
+        record_upgrade(&s.conn, NOW + 61 * DAY_NS).unwrap();
+        assert_eq!(upgrades(&s.conn).unwrap(), vec![NOW + 61 * DAY_NS]);
     }
 
     #[test]
