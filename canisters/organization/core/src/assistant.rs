@@ -779,6 +779,12 @@ fn read_tools() -> Value {
             }
         },
         {
+            "name": "team_by_state",
+            "description": "How the business works (at its places, remote or a mix) and the team the person can see: people counted by the US state remote staff work from and by place for everyone else, with how many are clocked in now. Counts only, no names.",
+            "strict": true,
+            "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+        },
+        {
             "name": "my_tasks",
             "description": "What waits for the person in Tasks: approvals (claims, timesheets, bills, invoice credits, budgets), their reminders and mentions, each with its due date, whether it is late, and where in the app it is acted on. Late items first.",
             "strict": true,
@@ -904,6 +910,7 @@ pub fn run_tool(
         "financial_statement" => statement(conn, ctx, input),
         "home_summary" => home_summary(conn, ctx, red),
         "job_sites" => job_sites(conn, ctx, input),
+        "team_by_state" => team_by_state(conn, ctx),
         "my_tasks" => my_tasks(conn, ctx, red),
         "who_worked_when" => who_worked_when(conn, ctx, red, input),
         "bills_and_invoices_due" => bills_and_invoices_due(conn, ctx, red, input),
@@ -1218,6 +1225,40 @@ fn job_sites(conn: &Connection, ctx: &Ctx, input: &Value) -> CoreResult<ToolOutp
         link: Some(Link {
             label: "Locations map".into(),
             path: "/locations".into(),
+        }),
+        draft: None,
+    })
+}
+
+fn team_by_state(conn: &Connection, ctx: &Ctx) -> CoreResult<ToolOutput> {
+    let t = crate::work_style::team_by_state(conn, ctx)?;
+    let groups: Vec<Value> = t
+        .groups
+        .iter()
+        .map(|g| {
+            json!({
+                "remote": g.remote,
+                "state": g.state,
+                "place": g.place_name,
+                "people": g.people,
+                "clocked_in": g.clocked_in,
+            })
+        })
+        .collect();
+    Ok(ToolOutput {
+        content: json!({
+            "work_style": t.style.key(),
+            "people": t.people,
+            "remote": t.remote,
+            "states": t.states,
+            "clocked_in": t.clocked_in,
+            "groups": groups,
+        })
+        .to_string(),
+        is_error: false,
+        link: Some(Link {
+            label: "People".into(),
+            path: "/admin/people".into(),
         }),
         draft: None,
     })

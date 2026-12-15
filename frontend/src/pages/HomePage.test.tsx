@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { AlertKindKey, HealthKey, NodeKindKey, RoleKey, WaitingKindKey, type HomeView, type NodeView } from "../bindings/organization/organization";
+import { AlertKindKey, HealthKey, NodeKindKey, RoleKey, WaitingKindKey, WorkStyleKey, type HomeView, type NodeView, type TeamView } from "../bindings/organization/organization";
 import { change, HomeBody, Targets } from "./HomePage";
 import { loadVietnamese, setLanguage } from "../i18n";
 
@@ -116,4 +116,72 @@ test("in Vietnamese, Home reads in Vietnamese", async () => {
   } finally {
     setLanguage("en");
   }
+});
+
+test("a remote business sees its team by state and no location health", async () => {
+  const home: HomeView = {
+    ...empty,
+    places: [
+      {
+        unit_id: 3n,
+        company_id: 2n,
+        name: "Mailing address",
+        revenue_cents: 100_000n,
+        expense_cents: 50_000n,
+        labor_cents: 0n,
+        margin_bp: 5_000n,
+        health: HealthKey.Green,
+      } as HomeView["places"][number],
+    ],
+  };
+  const team: TeamView = {
+    style: WorkStyleKey.Remote,
+    people: 14,
+    remote: 14,
+    clocked_in: 11,
+    states: 5,
+    groups: [
+      { state: "WA", remote: true, people: 6, clocked_in: 5 },
+      { state: "OR", remote: true, people: 3, clocked_in: 2 },
+    ],
+  };
+  withRouter(<HomeBody roles={[RoleKey.Owner]} home={home} style={WorkStyleKey.Remote} team={team} />);
+  expect(await screen.findByRole("heading", { name: "Your team" })).toBeInTheDocument();
+  expect(screen.getByText("Everyone works remotely, from 5 states. 11 clocked in now.")).toBeInTheDocument();
+  expect(screen.getByText("Washington")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "See who works where" })).toHaveAttribute("href", "/admin/people");
+  expect(screen.queryByRole("heading", { name: "Locations" })).toBeNull();
+});
+
+test("a mixed business keeps location health and adds remote people by state", async () => {
+  const home: HomeView = {
+    ...empty,
+    places: [
+      {
+        unit_id: 3n,
+        company_id: 2n,
+        name: "Austin office",
+        revenue_cents: 100_000n,
+        expense_cents: 50_000n,
+        labor_cents: 0n,
+        margin_bp: 5_000n,
+        health: HealthKey.Green,
+      } as HomeView["places"][number],
+    ],
+  };
+  const team: TeamView = {
+    style: WorkStyleKey.Mixed,
+    people: 4,
+    remote: 1,
+    clocked_in: 0,
+    states: 1,
+    groups: [
+      { place_id: 3n, place_name: "Austin office", remote: false, people: 3, clocked_in: 0 },
+      { state: "WA", remote: true, people: 1, clocked_in: 0 },
+    ],
+  };
+  withRouter(<HomeBody roles={[RoleKey.Owner]} home={home} style={WorkStyleKey.Mixed} team={team} />);
+  expect(await screen.findByText("3 at your places and 1 remote in 1 states. 0 clocked in now.")).toBeInTheDocument();
+  expect(screen.getByText("Remote · WA")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Locations" })).toBeInTheDocument();
 });

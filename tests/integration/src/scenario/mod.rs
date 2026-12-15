@@ -431,6 +431,7 @@ fn hire_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str, today: &str) {
                                 start_date: "2026-08-25".into(),
                                 end_date: None,
                                 pay_type: PayTypeKey::Hourly,
+                                remote: None,
                             }),
                         },),
                     ),

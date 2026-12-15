@@ -56,6 +56,7 @@ pub mod shares_api;
 pub mod tasks_api;
 pub mod time_api;
 pub mod topup_api;
+pub mod work_style_api;
 
 use api::*;
 use assistant_api::{
@@ -92,6 +93,7 @@ use sensitive_api::*;
 use shares_api::*;
 use tasks_api::*;
 use time_api::*;
+use work_style_api::*;
 
 /// Name reported by `health`, used by smoke tests after each deploy.
 pub const CANISTER_NAME: &str = "organization";
@@ -1566,6 +1568,32 @@ fn client_sites(client_id: u64) -> ApiResult<Vec<JobSiteView>> {
 fn set_map_provider(provider: MapProviderKey) -> ApiResult<()> {
     guard::update("set_map_provider", None, |c, ctx| {
         bos_core::locations_map::set_provider(c, ctx, provider.into())
+    })
+}
+
+/// How the business works (0055): at its places, remote, or a mix. None until
+/// the owner or an admin picks, which behaves as at its places.
+#[ic_cdk::query]
+fn work_style() -> ApiResult<Option<WorkStyleKey>> {
+    guard::query("work_style", |c, ctx| {
+        Ok(bos_core::work_style::get(c, ctx)?.map(Into::into))
+    })
+}
+
+/// Picks how the business works (owner and admins). Audited.
+#[ic_cdk::update]
+fn set_work_style(style: WorkStyleKey) -> ApiResult<()> {
+    guard::update("set_work_style", None, |c, ctx| {
+        bos_core::work_style::set(c, ctx, style.into())
+    })
+}
+
+/// The team the caller can see, by the state remote people work from and by
+/// place for everyone else, with how many are clocked in. Counts only.
+#[ic_cdk::query]
+fn team_by_state() -> ApiResult<TeamView> {
+    guard::query("team_by_state", |c, ctx| {
+        Ok(bos_core::work_style::team_by_state(c, ctx)?.into())
     })
 }
 

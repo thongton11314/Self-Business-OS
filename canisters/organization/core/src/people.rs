@@ -111,6 +111,23 @@ pub struct JobInput {
     pub start_date: String,
     pub end_date: Option<String>,
     pub pay_type: PayType,
+    /// Remote with a state and time zone; `None` works at the place (0055).
+    pub remote: Option<RemoteInput>,
+}
+
+/// A remote job's state and time zone as entered; a blank zone takes the
+/// state's usual one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteInput {
+    pub state: String,
+    pub time_zone: Option<String>,
+}
+
+/// Where a remote job's person works from (0055).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Remote {
+    pub state: String,
+    pub time_zone: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,6 +146,8 @@ pub struct Job {
     pub pay_type: PayType,
     /// Not ended, or ends today or later.
     pub current: bool,
+    /// Works remotely from this state and time zone (0055).
+    pub remote: Option<Remote>,
 }
 
 impl Job {
@@ -353,7 +372,7 @@ impl<'c> Reach<'c> {
 
 const JOB_SELECT: &str = "SELECT j.id, j.person_id, j.company_id, j.location_id, j.job_title_id,
         t.name, COALESCE(t.archived, 0), j.manager_id, m.display_name, j.start_date, j.end_date,
-        j.pay_type
+        j.pay_type, j.work_mode, j.work_state, j.time_zone
      FROM job j
      LEFT JOIN job_title t ON t.id = j.job_title_id
      LEFT JOIN person m ON m.id = j.manager_id";
@@ -377,6 +396,10 @@ fn row_to_job(r: &rusqlite::Row<'_>, today: &str) -> rusqlite::Result<Job> {
             PayType::Salary
         } else {
             PayType::Hourly
+        },
+        remote: match (r.get::<_, String>(12)?.as_str(), r.get(13)?, r.get(14)?) {
+            ("remote", Some(state), Some(time_zone)) => Some(Remote { state, time_zone }),
+            _ => None,
         },
     })
 }
@@ -651,7 +674,7 @@ fn digest(row: &Row) -> String {
 }
 
 fn job_digest(j: &Job) -> String {
-    format!(
+    let base = format!(
         "{}|{}|{:?}|{:?}|{:?}|{}|{:?}|{:?}",
         j.person_id,
         j.company_id,
@@ -661,7 +684,11 @@ fn job_digest(j: &Job) -> String {
         j.start_date,
         j.end_date,
         j.pay_type
-    )
+    );
+    match &j.remote {
+        Some(r) => format!("{base}|remote:{}:{}", r.state, r.time_zone),
+        None => base,
+    }
 }
 
 fn event(
@@ -983,6 +1010,15 @@ pub fn save_job(conn: &Connection, ctx: &Ctx, j: &JobInput) -> CoreResult<i64> {
         PayType::Hourly => "hourly",
         PayType::Salary => "salary",
     };
+    let remote = j
+        .remote
+        .as_ref()
+        .map(|r| crate::work_style::check_remote(&r.state, r.time_zone.as_deref()))
+        .transpose()?;
+    let (mode, state, zone) = match &remote {
+        Some((st, tz)) => ("remote", Some(st.as_str()), Some(tz.as_str())),
+        None => ("onsite", None, None),
+    };
     let p = rusqlite::params![
         j.person_id,
         j.company_id,
@@ -994,13 +1030,17 @@ pub fn save_job(conn: &Connection, ctx: &Ctx, j: &JobInput) -> CoreResult<i64> {
         pay,
         &ctx.actor,
         ctx.now_ns as i64,
+        mode,
+        state,
+        zone,
     ];
     let id = match j.id {
         None => {
             conn.execute(
                 "INSERT INTO job (person_id, company_id, location_id, job_title_id, manager_id,
-                     start_date, end_date, pay_type, updated_by, updated_at_ns)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                     start_date, end_date, pay_type, updated_by, updated_at_ns,
+                     work_mode, work_state, time_zone)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 p,
             )?;
             conn.last_insert_rowid()
@@ -1009,7 +1049,8 @@ pub fn save_job(conn: &Connection, ctx: &Ctx, j: &JobInput) -> CoreResult<i64> {
             conn.execute(
                 "UPDATE job SET person_id = ?1, company_id = ?2, location_id = ?3,
                      job_title_id = ?4, manager_id = ?5, start_date = ?6, end_date = ?7,
-                     pay_type = ?8, updated_by = ?9, updated_at_ns = ?10
+                     pay_type = ?8, updated_by = ?9, updated_at_ns = ?10,
+                     work_mode = ?12, work_state = ?13, time_zone = ?14
                  WHERE id = ?11",
                 rusqlite::params![
                     j.person_id,
@@ -1022,7 +1063,10 @@ pub fn save_job(conn: &Connection, ctx: &Ctx, j: &JobInput) -> CoreResult<i64> {
                     pay,
                     &ctx.actor,
                     ctx.now_ns as i64,
-                    id
+                    id,
+                    mode,
+                    state,
+                    zone
                 ],
             )?;
             id
@@ -1263,6 +1307,7 @@ mod tests {
             start_date: "2026-01-05".into(),
             end_date: None,
             pay_type: PayType::Hourly,
+            remote: None,
         }
     }
 

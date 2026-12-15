@@ -121,10 +121,18 @@ fn done_from_data(conn: &Connection, step: Step) -> CoreResult<bool> {
             conn,
             "SELECT 1 FROM node WHERE kind = 'legal_entity' AND status = 'active'",
         ),
-        Step::Locations => exists(
+        // A remote business needs no locations: its step is the business
+        // address on an office, and optional (0055).
+        Step::Locations => Ok(exists(
             conn,
             "SELECT 1 FROM node WHERE kind = 'location' AND status = 'active'",
-        ),
+        )? || (crate::work_style::style(conn)?
+            == crate::work_style::WorkStyle::Remote
+            && exists(
+                conn,
+                "SELECT 1 FROM node WHERE kind IN ('head_office', 'holding_office')
+                     AND status = 'active' AND address IS NOT NULL",
+            )?)),
         // Anyone besides the owner was given access, or an invite went out.
         Step::Team => Ok(
             exists(conn, "SELECT 1 FROM access_grant WHERE role <> 'owner'")?
@@ -145,11 +153,14 @@ fn recorded(conn: &Connection, step: Step) -> CoreResult<Option<String>> {
         .optional()?)
 }
 
-/// Every step with its status, for people who manage the organization.
+/// Every step with its status, for people who manage the organization. A
+/// remote business has no point-of-sale step (0055).
 pub fn progress(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<StepState>> {
     root_for(conn, ctx, cap::ORG_MANAGE)?;
+    let remote = crate::work_style::style(conn)? == crate::work_style::WorkStyle::Remote;
     Step::ALL
         .into_iter()
+        .filter(|s| !(remote && *s == Step::PointOfSale))
         .map(|step| {
             let status = if done_from_data(conn, step)? {
                 StepStatus::Done
@@ -299,6 +310,48 @@ mod tests {
             change(&conn, &o, Step::Locations, StepChange::MarkDone),
             Err(CoreError::Invalid(_))
         ));
+    }
+
+    #[test]
+    fn a_remote_business_skips_point_of_sale_and_needs_only_an_address() {
+        use crate::work_style::{set, WorkStyle};
+        let conn = empty_org();
+        let o = ctx(OWNER);
+        set(&conn, &o, WorkStyle::Remote).unwrap();
+        let all = progress(&conn, &o).unwrap();
+        assert_eq!(all.len(), 7);
+        assert!(all.iter().all(|x| x.step != Step::PointOfSale));
+        assert_eq!(status(&conn, &o, Step::Locations), StepStatus::NotStarted);
+        let company = org::create_legal_entity(
+            &conn,
+            &o,
+            &org::EntityInput {
+                name: "Remote Co".into(),
+                entity_type: org::EntityType::Company,
+                tax_id: None,
+                fiscal_year_start_month: 1,
+                basis: org::Basis::Accrual,
+                time_zone: "America/Los_Angeles".into(),
+            },
+        )
+        .unwrap();
+        let office = org::create_unit(
+            &conn,
+            &o,
+            &org::UnitInput {
+                legal_entity_id: company,
+                kind: org::NodeKind::HeadOffice,
+                name: "Mailing address".into(),
+                time_zone: "America/Los_Angeles".into(),
+                address: Some("500 Pine St, Suite 300, Seattle, WA 98101".into()),
+            },
+        )
+        .unwrap();
+        assert!(office > 0);
+        assert_eq!(status(&conn, &o, Step::Locations), StepStatus::Done);
+        set(&conn, &o, WorkStyle::Mixed).unwrap();
+        assert_eq!(progress(&conn, &o).unwrap().len(), 8);
+        assert_eq!(status(&conn, &o, Step::Locations), StepStatus::NotStarted);
     }
 
     #[test]

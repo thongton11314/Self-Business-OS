@@ -12,6 +12,8 @@ import { AccessMode, RoleKey } from "../bindings/organization/organization";
 import { CatalogsSection } from "./CatalogsSection";
 import { LoansSection, PastYearsSection } from "./OwnerMoneySections";
 import { dateLocale, useT, type MessageKey } from "../i18n";
+import { useSetWorkStyle, useWorkStyle } from "../setup/workStyle";
+import { STYLE_LABEL, WorkStylePicker } from "../setup/WorkStylePicker";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -76,6 +78,7 @@ export function BusinessSetupPage() {
   return (
     <>
       <BusinessSetupScreen nodes={nodes.data ?? []} zones={zones.data ?? []} actions={actions} />
+      {canEdit && <WorkStyleSection />}
       <div className="mt-10 max-w-5xl">
         <CatalogsSection canEdit={canEdit} />
       </div>
@@ -86,6 +89,21 @@ export function BusinessSetupPage() {
         </div>
       )}
     </>
+  );
+}
+
+/** How the business works (0055, board 53): changeable any time. */
+function WorkStyleSection() {
+  const { t } = useT();
+  const style = useWorkStyle();
+  const set = useSetWorkStyle();
+  if (style.isLoading) return null;
+  return (
+    <section id="work-style" className="mt-10 max-w-5xl">
+      <h2 className="text-lg font-semibold">{t("workStyle.title")}</h2>
+      <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{style.data ? t("workStyle.now", { style: t(STYLE_LABEL[style.data]) }) : t("workStyle.notPicked")}</p>
+      <WorkStylePicker key={style.data ?? "none"} current={style.data ?? null} busy={set.isPending} error={set.error?.message} onSave={(k) => set.mutateAsync(k)} />
+    </section>
   );
 }
 

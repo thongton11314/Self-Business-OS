@@ -58,6 +58,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0052](0052-staging-deploys-for-big-updates.md) | Staging deploys when the owner asks or every 20 merges; every merge is validated on a local replica in CI instead (#439) | 2026-12-15 | Accepted |
 | [0053](0053-real-scenario-in-the-staging-organization.md) | A real-world scenario (3 companies, 6 places, 24 people, a quarter of activity) kept in the repo as shared test data, run on staging inside the owner's organization by a revocable scenario-runner Admin after development is finished (#430, #431) | 2026-12-15 | Accepted |
 | [0054](0054-owner-works-every-company-bank-inbox.md) | The owner can be the second person on any company's bank inbox: `bank.operate` in every company, and posting only inside a bank-inbox step (#435) | 2026-12-15 | Accepted |
+| [0055](0055-remote-and-virtual-office-teams.md) | Remote and virtual-office teams: a work-style setting (places, remote, mixed) in setup, remote jobs with a state and their own time zone, Your team by state on Home and in the Monday email, `work_state` in the payroll file (#443) | 2026-12-15 | Accepted |
 
 ## Adding or changing a decision
 

@@ -542,6 +542,7 @@ fn job_of(conn: &Connection, job_id: i64) -> CoreResult<Job> {
         end_date: None,
         pay_type: crate::catalogs::PayType::Hourly,
         current: false,
+        remote: None,
     })
 }
 
@@ -862,6 +863,7 @@ mod tests {
                     start_date: "2026-01-05".into(),
                     end_date: None,
                     pay_type: PayType::Hourly,
+                    remote: None,
                 }),
             )
             .unwrap()
@@ -881,6 +883,7 @@ mod tests {
                 start_date: "2026-01-05".into(),
                 end_date: None,
                 pay_type: PayType::Hourly,
+                remote: None,
             },
         )
         .unwrap();

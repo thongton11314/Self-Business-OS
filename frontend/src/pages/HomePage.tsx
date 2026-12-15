@@ -35,6 +35,8 @@ import { useMe, useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
 import { MyPlaces } from "../nav/Pinned";
 import { MonthReviews } from "../reports/MonthReview";
+import { WorkStyleKey, stateName, useTeamByState, useWorkStyle } from "../setup/workStyle";
+import type { TeamView } from "../bindings/organization/organization";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 
@@ -46,6 +48,10 @@ export function HomePage() {
   const manages = managesOrganization(grants, nodes);
   const setup = useSetup(manages);
   const home = useQuery({ queryKey: ["home", principal], enabled: !!api, queryFn: async () => ok(await api!.home()), retry: false });
+  const style = useWorkStyle();
+  // The team by state shows for remote and mixed businesses (0055, board 55).
+  const teamWanted = style.data === WorkStyleKey.Remote || style.data === WorkStyleKey.Mixed;
+  const team = useTeamByState(teamWanted);
   const { t } = useT();
   return (
     <section className="max-w-3xl space-y-6">
@@ -59,7 +65,7 @@ export function HomePage() {
       <MyPlaces roles={roles} />
       {home.isLoading && <p className="text-slate-500">{t("home.loading")}</p>}
       {home.isError && <p className="text-slate-500">{t("home.error")}</p>}
-      {home.data && <HomeBody home={home.data} roles={roles} />}
+      {home.data && <HomeBody home={home.data} roles={roles} style={style.data ?? null} team={teamWanted ? team.data : undefined} />}
       {api && <MonthReviews api={api} write />}
       {api && roles.includes(RoleKey.Owner) && <Targets api={api} nodes={nodes} />}
     </section>
@@ -67,7 +73,18 @@ export function HomePage() {
 }
 
 /** Everything below the setup card; split out so it can be tested with data. */
-export function HomeBody({ home, roles }: { home: HomeView; roles: readonly RoleKey[] }) {
+export function HomeBody({
+  home,
+  roles,
+  style = null,
+  team,
+}: {
+  home: HomeView;
+  roles: readonly RoleKey[];
+  /** How the business works (0055); a remote business has no location health. */
+  style?: WorkStyleKey | null;
+  team?: TeamView;
+}) {
   const staffOnly = roles.length > 0 && roles.every((r) => r === RoleKey.Staff);
   return (
     <div className="space-y-4">
@@ -75,9 +92,47 @@ export function HomeBody({ home, roles }: { home: HomeView; roles: readonly Role
       {home.cash && <CashCard cash={home.cash} />}
       {home.month && <MonthCards month={home.month} />}
       {home.alerts.length > 0 && <Alerts alerts={home.alerts} />}
-      {home.places.length > 0 && <Places places={home.places} />}
+      {team && team.people > 0 && !staffOnly && <TeamCard team={team} />}
+      {home.places.length > 0 && style !== WorkStyleKey.Remote && <Places places={home.places} />}
       {home.coming_up.length > 0 && <ComingUp items={home.coming_up} />}
       <Shortcuts home={home} staffOnly={staffOnly} />
+    </div>
+  );
+}
+
+/** "Your team": remote people by state and everyone else by place (board 55). Counts only. */
+export function TeamCard({ team }: { team: TeamView }) {
+  const { t } = useT();
+  const max = Math.max(1, ...team.groups.map((g) => g.people));
+  const onsite = team.people - team.remote;
+  const line =
+    team.style === WorkStyleKey.Remote && onsite === 0
+      ? t("home.team.remote", { states: team.states, clocked: team.clocked_in })
+      : t("home.team.mixed", { onsite, remote: team.remote, states: team.states, clocked: team.clocked_in });
+  return (
+    <div className={card}>
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-semibold">{t("home.team.title")}</h2>
+        <span className="text-xs text-slate-500">{t("home.team.people", { count: team.people })}</span>
+      </div>
+      <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{line}</p>
+      <ul className="mt-3 space-y-2">
+        {team.groups.slice(0, 8).map((g) => {
+          const label = g.state ? (team.style === WorkStyleKey.Remote ? stateName(g.state) : t("home.team.remoteIn", { state: g.state })) : (g.place_name ?? "");
+          return (
+            <li key={g.state ?? `p${g.place_id}`} className="grid grid-cols-[8rem_minmax(0,1fr)_4rem] items-center gap-2 text-sm">
+              <span className="truncate font-medium">{label}</span>
+              <span className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800">
+                <span className={`block h-2.5 rounded-full ${g.remote ? "bg-teal-600" : "bg-teal-400"}`} style={{ width: `${Math.round((100 * g.people) / max)}%` }} />
+              </span>
+              <span className="text-right text-slate-500">{g.people}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <AppLink path="/admin/people" className="mt-3 inline-block text-sm underline">
+        {t("home.team.open")}
+      </AppLink>
     </div>
   );
 }
