@@ -7,7 +7,8 @@ import { organizationApi, type Api } from "../api/organization";
 import { derivationOrigin } from "../config";
 import { forgetKeys } from "../people/keys";
 import { E2E, e2eClient, type SignInClient } from "./e2e";
-import { HOUR_MS, PRIVILEGED_HOURS, hoursToRequest, longerThanVerified, readSession, writeSession } from "./session";
+import { HOUR_MS, SOMEONE_ELSE, hoursToRequest, recordSignIn } from "./session";
+import { loadReturnPages, redirectTo, takeNotice } from "./redirect";
 import { emailKeys, finish, isProvider, nonce, type Provider } from "./attributes";
 import { rememberWay, type SignInWay } from "./ways";
 
@@ -92,7 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    load().catch(() => setAuth({ state: "signed-out", notice: "Sign-in could not start. Reload to try again." }));
+    if (!E2E) void loadReturnPages();
+    load(takeNotice()).catch(() => setAuth({ state: "signed-out", notice: "Sign-in could not start. Reload to try again." }));
     return client.subscribe(() => {
       load().catch(() => setAuth({ state: "signed-out" }));
     });
@@ -100,6 +102,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (way: SignInWay = "passkey", opts?: { shareEmail?: boolean }) => {
+      // On a phone, sign-in leaves for Internet Identity and comes back (#416), so
+      // no second tab is left open. Computers keep the window.
+      const away = redirectTo(way, opts?.shareEmail && isProvider(way) ? "join" : "sign-in");
+      if (away) {
+        window.location.assign(away);
+        return new Promise<void>(() => {});
+      }
       const via = clients[way];
       const hours = hoursToRequest();
       // No await before this call: the browser only opens the sign-in window from the tap itself.
@@ -109,17 +118,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const identity = await signedIn;
       active.current = via;
       rememberWay(way);
-      const principal = identity.getPrincipal().toText();
-      const before = readSession();
-      if (longerThanVerified(before, hours, principal)) {
+      if (!recordSignIn(identity.getPrincipal().toText(), hours)) {
         // Another account on this device: its roles aren't known yet, so start over at 1 hour.
-        writeSession({ startedAtMs: Date.now(), hours: PRIVILEGED_HOURS, privileged: true });
         await via.signOut();
         active.current = client;
-        await load("This device was last used by someone else. Please sign in once more.");
+        await load(SOMEONE_ELSE);
         return;
       }
-      writeSession({ startedAtMs: Date.now(), hours, privileged: before?.privileged ?? true, principal });
       const signed = await attributes;
       // A refused bundle isn't fatal: redeeming an emailed invite then says what to do.
       if (signed) await finish(identity, signed).catch(() => undefined);
@@ -130,6 +135,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const shareEmail = useCallback(
     async (way: Provider) => {
+      const away = redirectTo(way, "email");
+      if (away) {
+        window.location.assign(away);
+        return new Promise<void>(() => {});
+      }
       const via = clients[way];
       if (!via.requestAttributes) return;
       // Straight from the tap, so the window may open.
