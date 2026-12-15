@@ -891,6 +891,9 @@ pub struct ExportPerson {
     pub person_id: i64,
     pub person_name: String,
     pub provider_id: Option<String>,
+    /// The state the file reports for them (decision 0055); `None` shows a
+    /// warning on the export step.
+    pub work_state: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -982,8 +985,12 @@ pub fn export_people(
             person_id: id,
             person_name: name.clone(),
             provider_id: ids.get(&id).cloned(),
+            work_state: None,
         })
         .collect();
+    for person in &mut out {
+        person.work_state = crate::work_style::person_work_state(conn, person.person_id, company)?;
+    }
     out.sort_by(|a, b| (&a.person_name, a.person_id).cmp(&(&b.person_name, b.person_id)));
     Ok(out)
 }
@@ -2047,6 +2054,8 @@ mod tests {
         let people = export_people(&s.conn, &at(OWNER, TUE), s.company_a, start).unwrap();
         assert_eq!(people.len(), 1);
         assert_eq!(people[0].provider_id, None);
+        // No remote job and no address: blank state, warned on the export step.
+        assert_eq!(people[0].work_state, None);
         let err = export(&s.conn, &at(OWNER, TUE), s.company_a, start, Layout::Gusto);
         assert!(matches!(err, Err(CoreError::Invalid(m)) if m.contains("Ann")));
         // Staff can't set IDs; HR can. HR can't export.

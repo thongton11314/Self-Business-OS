@@ -3035,5 +3035,7 @@
   "home.team.remote": "Everyone works remotely, from {states} states. {clocked} clocked in now.",
   "home.team.mixed": "{onsite} at your places and {remote} remote in {states} states. {clocked} clocked in now.",
   "home.team.remoteIn": "Remote · {state}",
-  "home.team.open": "See who works where"
+  "home.team.open": "See who works where",
+  "pay.workState": "Works in {state}",
+  "pay.noWorkState": "No work state: add an address to their location, or mark their job Remote"
 }

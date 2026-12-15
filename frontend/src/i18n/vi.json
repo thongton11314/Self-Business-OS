@@ -12146,5 +12146,13 @@
   "home.team.open": {
     "text": "Xem ai làm ở đâu",
     "source": "43e2f64d"
+  },
+  "pay.workState": {
+    "text": "Làm việc tại {state}",
+    "source": "df97ca55"
+  },
+  "pay.noWorkState": {
+    "text": "Chưa có bang làm việc: thêm địa chỉ cho địa điểm của họ, hoặc đánh dấu công việc là Từ xa",
+    "source": "b730413b"
   }
 }

@@ -52,7 +52,7 @@ function mk(): PayrollActions {
   return {
     setSchedule: vi.fn(async () => {}),
     approve: vi.fn(async () => {}),
-    people: vi.fn(async () => [{ person_id: 1n, person_name: "Ann", provider_id: undefined }]),
+    people: vi.fn(async () => [{ person_id: 1n, person_name: "Ann", provider_id: undefined, work_state: undefined }]),
     setProviderId: vi.fn(async () => {}),
     exportFile: vi.fn(async () => ({ file_name: "gusto.csv", content: "x", rows: 1n })),
     submitted: vi.fn(async () => {}),
@@ -142,9 +142,10 @@ test("an approved period exports once everyone has a provider ID", async () => {
   const download = await screen.findByRole("button", { name: "Download file" });
   expect(download).toBeDisabled();
   fireEvent.change(await screen.findByLabelText("Provider employee ID for Ann"), { target: { value: "E17" } });
-  (a.people as ReturnType<typeof vi.fn>).mockResolvedValue([{ person_id: 1n, person_name: "Ann", provider_id: "E17" }]);
+  (a.people as ReturnType<typeof vi.fn>).mockResolvedValue([{ person_id: 1n, person_name: "Ann", provider_id: "E17", work_state: "WA" }]);
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(a.setProviderId).toHaveBeenCalledWith(1n, "E17"));
+  expect(await screen.findByText("Works in WA")).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole("button", { name: "Download file" })).toBeEnabled());
   fireEvent.click(screen.getByRole("radio", { name: /Any provider/ }));
   fireEvent.click(screen.getByRole("button", { name: "Download file" }));

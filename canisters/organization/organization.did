@@ -2357,6 +2357,8 @@ type PayrollDifference = variant {
   NoApprovedTime : record { person_id : nat64; person_name : text };
 };
 type PayrollExportPersonView = record {
+  // The two-letter state in the file's `work_state` column; none means blank.
+  work_state : opt text;
   provider_id : opt text;
   person_id : nat64;
   person_name : text;
