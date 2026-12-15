@@ -70,7 +70,7 @@ The same scenario runs on staging from the manual **Scenario on staging** workfl
 
 1. Run the workflow with stage **principal**. Its summary shows the runner's sign-in ID. The owner gives it the Admin role at the organization in the app (People, Access). That starts 24 hours later.
 2. Run stage **setup**: Avery adds the companies, places, titles and business lines and invites everyone. HR and posting roles given by an Admin start 24 hours later.
-3. Run stage **quarter** a day later (about 3 to 4 hours): directory records, vendors, clients and banks, then September to November, then today's clock-ins, then the checks above. The summary lists every check and the invariants; the run fails if any fails.
+3. Run stage **quarter** a day later (about 3 hours; the first run took 3 h 11 min): directory records, vendors, clients and banks, then September to November, then today's clock-ins, then the checks above. The summary lists every check and the invariants; the run fails if any fails.
 
 Each person signs their own calls through icp-cli with a key derived from the staging deploy key ([0062](decisions/0062-staging-scenario-keys-from-the-deploy-key.md)), so the same people come back each stage and nothing is stored in between. The keys are app sign-ins only, never canister controllers; taking the runner's Admin role away in the app stops it.
 
@@ -92,6 +92,16 @@ ICP_BIN=$(command -v icp) cargo test -p integration-tests --test scenario_net --
 ```
 
 If a stage stops partway (a network error, say), its records stay; the summary names the step. Run the setup stage again after a stop: it reuses the companies, places, job titles and business lines already there by name (including the owner's own titles of the same name) and skips people who already have access. The first staging run (Dec 15) stopped this way on a job title name staging already had.
+
+### First staging run (2026-12-15)
+
+Setup and the quarter both passed on staging ([setup run](https://github.com/thongton11314/Self-Business-OS/actions/runs/49616903836), [quarter run](https://github.com/thongton11314/Self-Business-OS/actions/runs/49623039416)): every check above and the invariants.
+
+- **What it made:** 3 companies, 6 locations, 23 people, 28,718 sales, 127 bills, 3 invoices, 64 claims (all approved), 560 matched bank lines, 9 month closes and 2 clock-ins. That took 1,754 update calls.
+- **Time:** the quarter took 3 hours 11 minutes. Most of that was waiting for the 15-minute sales timer.
+- **Cycles:** the quarter cost about 0.13T of cycles. The organization canister went from 5.755T at 19:13Z to 5.625T at 23:24Z, far under the 2 to 3.5T estimate. Data grew from 102 MB to 156 MB.
+- **Roles:** the owner's own grants now start at once ([0063](decisions/0063-owner-direct-grants-start-at-once.md)). To skip the 24-hour wait, the owner gave the runner Global Admin and re-gave the 9 waiting HR and accountant grants from their own account, then cancelled the waiting copies. Grants given by the runner still wait 24 hours.
+- **Setup fixes:** setup stopped twice on a job title staging already had, whose name differed only in capitals. It now reuses titles and lines whatever their case (#492, #496).
 
 ## Finding scenario records
 
