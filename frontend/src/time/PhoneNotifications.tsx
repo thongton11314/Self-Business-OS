@@ -30,7 +30,10 @@ export function pushSupport(
 
 /** A base64url key as bytes, for `applicationServerKey`. */
 export function keyBytes(b64url: string): Uint8Array<ArrayBuffer> {
-  const b64 = b64url.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(b64url.length / 4) * 4, "=");
+  const b64 = b64url
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(b64url.length / 4) * 4, "=");
   const bin = atob(b64);
   const out = new Uint8Array(new ArrayBuffer(bin.length));
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -138,9 +141,21 @@ export function PhoneNotifications({ api }: { api: Api }) {
         {t("push.title")}
       </h2>
       <p className="text-sm text-slate-600 dark:text-slate-400">{t("push.help")}</p>
-      {support === "homeScreen" && <p role="note" className="text-sm">{t("push.homeScreen")}</p>}
-      {support === "unsupported" && <p role="note" className="text-sm">{t("push.unsupported")}</p>}
-      {support === "denied" && <p role="note" className="text-sm">{t("push.blocked")}</p>}
+      {support === "homeScreen" && (
+        <p role="note" className="text-sm">
+          {t("push.homeScreen")}
+        </p>
+      )}
+      {support === "unsupported" && (
+        <p role="note" className="text-sm">
+          {t("push.unsupported")}
+        </p>
+      )}
+      {support === "denied" && (
+        <p role="note" className="text-sm">
+          {t("push.blocked")}
+        </p>
+      )}
       {support === "ok" && endpoint !== undefined && (
         <div className="flex flex-wrap gap-2">
           {on ? (
@@ -160,8 +175,16 @@ export function PhoneNotifications({ api }: { api: Api }) {
           )}
         </div>
       )}
-      {sent && <p role="status" className="text-sm">{t("push.testSent")}</p>}
-      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+      {sent && (
+        <p role="status" className="text-sm">
+          {t("push.testSent")}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
       {others.length > 0 && (
         <div className="space-y-1">
           <h3 className="text-sm font-medium">{t("push.devices")}</h3>
