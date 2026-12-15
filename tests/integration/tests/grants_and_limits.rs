@@ -39,9 +39,9 @@ fn admin_grants_wait_a_day_expired_grants_stop_and_limits_are_per_company() {
     )
     .unwrap();
 
-    // An Admin grant is pending for 24 hours, and the owner can cancel it.
+    // The owner's own Admin grant starts at once (0063).
     let admin = user("admin");
-    let g = update::<ApiResult<u64>>(
+    update::<ApiResult<u64>>(
         &pic,
         id,
         owner,
@@ -49,13 +49,27 @@ fn admin_grants_wait_a_day_expired_grants_stop_and_limits_are_per_company() {
         (grant(RoleKey::Admin, admin, root, None),),
     )
     .unwrap();
+    let me: Me = query::<ApiResult<Me>>(&pic, id, admin, "whoami", ()).unwrap();
+    assert_eq!(me.grants.len(), 1, "the owner's grant is in force at once");
+
+    // An Admin's grant of another Admin is pending for 24 hours, and an Admin
+    // can cancel it (0051).
+    let second = user("second-admin");
+    let g = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        admin,
+        "grant_access",
+        (grant(RoleKey::Admin, second, root, None),),
+    )
+    .unwrap();
     let pending: Vec<GrantView> =
         query::<ApiResult<Vec<GrantView>>>(&pic, id, owner, "list_pending_grants", (root,))
             .unwrap();
     assert_eq!(pending.iter().map(|p| p.id).collect::<Vec<_>>(), vec![g]);
-    let me: Me = query::<ApiResult<Me>>(&pic, id, admin, "whoami", ()).unwrap();
+    let me: Me = query::<ApiResult<Me>>(&pic, id, second, "whoami", ()).unwrap();
     assert!(me.grants.is_empty(), "not in force yet");
-    update::<ApiResult<()>>(&pic, id, owner, "revoke_access", (g,)).unwrap();
+    update::<ApiResult<()>>(&pic, id, admin, "revoke_access", (g,)).unwrap();
     assert!(
         query::<ApiResult<Vec<GrantView>>>(&pic, id, owner, "list_pending_grants", (root,))
             .unwrap()
@@ -66,14 +80,14 @@ fn admin_grants_wait_a_day_expired_grants_stop_and_limits_are_per_company() {
     update::<ApiResult<u64>>(
         &pic,
         id,
-        owner,
+        admin,
         "grant_access",
-        (grant(RoleKey::Admin, admin, root, None),),
+        (grant(RoleKey::Admin, second, root, None),),
     )
     .unwrap();
     pic.advance_time(Duration::from_secs(24 * 3600 + 1));
     pic.tick();
-    let me: Me = query::<ApiResult<Me>>(&pic, id, admin, "whoami", ()).unwrap();
+    let me: Me = query::<ApiResult<Me>>(&pic, id, second, "whoami", ()).unwrap();
     assert_eq!(me.grants.len(), 1);
 
     // A dated grant: the first call after its end is denied.
