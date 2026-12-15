@@ -112,6 +112,20 @@ export async function uploadFile(
 }
 
 /** Downloads a file the caller may read, as a Blob. */
+/**
+ * A `data:` address for an image the page shows. The site's Content-Security-Policy
+ * allows `data:` images but not `blob:` ones (#424), so stored pictures and receipt
+ * photos are shown this way; they stay in the page's memory only.
+ */
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error("The picture couldn't be read."));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export async function downloadFile(org: OrgFiles, files: (canisterId: string) => FilesApi, fileId: bigint): Promise<Blob> {
   const ticket = ok(await org.request_file_download(fileId));
   if (!ticket.files_canister) throw new Error("The files canister is not set up yet.");
