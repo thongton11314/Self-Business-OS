@@ -292,8 +292,8 @@
     "source": "9b22be74"
   },
   "role.Admin": {
-    "text": "Quản trị viên",
-    "source": "dcffa3b4"
+    "text": "Quản trị viên toàn cầu",
+    "source": "f89012e9"
   },
   "role.FinanceController": {
     "text": "Kiểm soát tài chính",
@@ -1920,8 +1920,8 @@
     "source": "e2043eff"
   },
   "admin.accessHelp": {
-    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền Quản trị viên và Chủ sở hữu bắt đầu 24 giờ sau khi cấp, và chủ sở hữu có thể hủy trước thời điểm đó.",
-    "source": "d7a3e634"
+    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền Quản trị viên toàn cầu và Chủ sở hữu bắt đầu 24 giờ sau khi cấp, và chủ sở hữu có thể hủy trước thời điểm đó.",
+    "source": "2e5fc78d"
   },
   "admin.pendingError": {
     "text": "Không tải được các quyền đang chờ bắt đầu: {error}",
@@ -3012,16 +3012,16 @@
     "source": "58f61654"
   },
   "roles.fixedNote": {
-    "text": "Vai trò này không thể thay đổi. Chủ sở hữu và Quản trị viên luôn giữ quyền mặc định.",
-    "source": "bccfd2c9"
+    "text": "Vai trò này không thể thay đổi. Chủ sở hữu và Quản trị viên toàn cầu luôn giữ quyền mặc định.",
+    "source": "a46f59a6"
   },
   "roles.everyday": {
     "text": "Hằng ngày",
     "source": "7dda733e"
   },
   "roles.everydayHelp": {
-    "text": "Quản trị viên và chủ sở hữu có thể thay đổi các quyền này. Thay đổi có hiệu lực ngay.",
-    "source": "102c834f"
+    "text": "Quản trị viên toàn cầu và chủ sở hữu có thể thay đổi các quyền này. Thay đổi có hiệu lực ngay.",
+    "source": "b40b3062"
   },
   "roles.money": {
     "text": "Tiền và thông tin riêng tư · chỉ chủ sở hữu",
@@ -5948,8 +5948,8 @@
     "source": "826f7f7c"
   },
   "bulk.uploadHelp": {
-    "text": "Một tệp CSV hoặc Excel có các cột Email, Role, Place, Mode và Ends (không bắt buộc). Tối đa {max} dòng. Không thể mời hàng loạt vai trò Quản trị và Chủ sở hữu.",
-    "source": "5b6824e3"
+    "text": "Một tệp CSV hoặc Excel có các cột Email, Role, Place, Mode và Ends (không bắt buộc). Tối đa {max} dòng. Không thể mời hàng loạt vai trò Quản trị viên toàn cầu và Chủ sở hữu.",
+    "source": "0115f9e2"
   },
   "bulk.choose": {
     "text": "Chọn tệp",
@@ -11060,8 +11060,8 @@
     "source": "320e2926"
   },
   "owner.keep.admin.detail": {
-    "text": "{name} ở lại với vai trò Quản trị sau đó.",
-    "source": "b736506f"
+    "text": "{name} ở lại với vai trò Quản trị viên toàn cầu sau đó.",
+    "source": "31580872"
   },
   "owner.keep.leave.detail": {
     "text": "{name} rời tổ chức sau đó.",
@@ -11152,8 +11152,8 @@
     "source": "e7173200"
   },
   "owner.keep.admin": {
-    "text": "Ở lại với vai trò Quản trị",
-    "source": "3e7ac224"
+    "text": "Ở lại với vai trò Quản trị viên toàn cầu",
+    "source": "a32764b9"
   },
   "owner.keep.leave": {
     "text": "Rời tổ chức",
@@ -11168,8 +11168,8 @@
     "source": "4f442d87"
   },
   "owner.notOwner": {
-    "text": "Chỉ chủ sở hữu mới có thể trao tổ chức, và chỉ Quản trị viên mới thêm đồng sở hữu.",
-    "source": "aa231678"
+    "text": "Chỉ chủ sở hữu mới có thể trao tổ chức, và chỉ Quản trị viên toàn cầu mới thêm đồng sở hữu.",
+    "source": "265047d7"
   },
   "owner.whyTitle": {
     "text": "Vì sao 72 giờ",
@@ -11392,16 +11392,16 @@
     "source": "24a8e4a4"
   },
   "owners.help": {
-    "text": "Quản trị viên thêm và gỡ chủ sở hữu và các Quản trị viên khác; mỗi lần gỡ chờ 24 giờ và bất kỳ Quản trị viên nào khác cũng có thể hủy. Chủ sở hữu có thể tự rút lui. Tổ chức luôn giữ ít nhất một chủ sở hữu và một Quản trị viên. Khi chưa có Quản trị viên, chủ sở hữu tự làm việc này.",
-    "source": "8cbf9fb5"
+    "text": "Quản trị viên toàn cầu thêm và gỡ chủ sở hữu và các Quản trị viên toàn cầu khác; mỗi lần gỡ chờ 24 giờ và bất kỳ Quản trị viên toàn cầu nào khác cũng có thể hủy. Chủ sở hữu có thể tự rút lui. Tổ chức luôn giữ ít nhất một chủ sở hữu và một Quản trị viên toàn cầu. Khi chưa có Quản trị viên toàn cầu, chủ sở hữu tự làm việc này.",
+    "source": "4df0a7ee"
   },
   "owners.owners": {
     "text": "Chủ sở hữu",
     "source": "3eb12505"
   },
   "owners.admins": {
-    "text": "Quản trị viên",
-    "source": "ad6ed245"
+    "text": "Quản trị viên toàn cầu",
+    "source": "e4cd486e"
   },
   "owners.you": {
     "text": "bạn",
@@ -11436,16 +11436,16 @@
     "source": "77328931"
   },
   "owners.noAdmins": {
-    "text": "Chưa có quản trị viên. Chủ sở hữu thêm họ ở mục Quyền truy cập.",
-    "source": "f2fe0d01"
+    "text": "Chưa có Quản trị viên toàn cầu. Chủ sở hữu thêm họ ở mục Quyền truy cập.",
+    "source": "a69377c0"
   },
   "owners.stepDownAdmin": {
-    "text": "Rút lui khỏi vai trò Quản trị viên",
-    "source": "6a140638"
+    "text": "Rút lui khỏi vai trò Quản trị viên toàn cầu",
+    "source": "104a3575"
   },
   "owners.lastAdmin": {
-    "text": "Bạn là Quản trị viên duy nhất, nên chưa thể rút lui cho đến khi chủ sở hữu thêm người khác.",
-    "source": "ac0644e5"
+    "text": "Bạn là Quản trị viên toàn cầu duy nhất, nên chưa thể rút lui cho đến khi chủ sở hữu thêm người khác.",
+    "source": "c1f25896"
   },
   "scope.kind.Organization": {
     "text": "Tổ chức",
@@ -11592,8 +11592,8 @@
     "source": "675dcd40"
   },
   "move.waiting": {
-    "text": "Quyền Quản trị bắt đầu sau 24 giờ, như mọi Quản trị mới.",
-    "source": "71fbfd9e"
+    "text": "Quyền Quản trị viên toàn cầu bắt đầu sau 24 giờ, như mọi Quản trị viên toàn cầu mới.",
+    "source": "9862ce44"
   },
   "move.setUpAgain": {
     "text": "Nếu bạn từng dùng ứng dụng xác thực hoặc email đã xác nhận, hãy thiết lập lại ở trang Tôi.",

@@ -7,7 +7,8 @@ Keep "Business OS", "Internet Identity", "passkey", product names (Gusto, Square
 | English | Tiếng Việt | Notes |
 |---|---|---|
 | Owner | Chủ doanh nghiệp | The role |
-| Admin | Quản trị viên | |
+| Global Admin | Quản trị viên toàn cầu | The role ([0055](../decisions/0055-admin-role-named-global-admin.md)); internal id `Admin` |
+| Admin (menu area) | Quản trị | The settings area |
 | Finance controller | Kiểm soát tài chính | |
 | Accountant | Kế toán | |
 | HR manager | Quản lý nhân sự | |

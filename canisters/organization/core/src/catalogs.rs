@@ -340,7 +340,7 @@ pub fn save_job_title(conn: &Connection, ctx: &Ctx, t: &JobTitle) -> CoreResult<
     let cost = cents(t.cost_rate_cents, "the cost rate")?;
     if access::is_delayed(t.default_role) {
         return Err(CoreError::Invalid(
-            "Owner and Admin are given one person at a time, never by title".into(),
+            "Owner and Global Admin are given one person at a time, never by title".into(),
         ));
     }
     let before = match t.id {
@@ -672,7 +672,7 @@ mod tests {
         t.default_role = Role::Admin;
         assert!(
             save_job_title(&s.conn, &a, &t).is_err(),
-            "no Admin by title"
+            "no Global Admin by title"
         );
         let mut l = line("Y");
         l.started_on = Some("2026-13-01".into());
