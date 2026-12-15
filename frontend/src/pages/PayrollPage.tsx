@@ -414,8 +414,8 @@ function ScheduleForm({ current, onSave }: { current?: PaySchedule; onSave: (s: 
         save.mutate();
       }}
     >
-      <label className="text-sm">
-        {t("pay.schedule.how")}{" "}
+      <label className="flex flex-col gap-1 text-sm">
+        {t("pay.schedule.how")}
         <select className={input} value={kind} onChange={(e) => setKind(e.target.value as PayScheduleKind)}>
           {Object.values(PayScheduleKind).map((k) => (
             <option key={k} value={k}>
@@ -425,8 +425,9 @@ function ScheduleForm({ current, onSave }: { current?: PaySchedule; onSave: (s: 
         </select>
       </label>
       {needsAnchor && (
-        <label className="text-sm">
-          {t("pay.schedule.anchor")} <input type="date" className={input} value={anchor} onChange={(e) => setAnchor(e.target.value)} required />
+        <label className="flex flex-col gap-1 text-sm">
+          {t("pay.schedule.anchor")}
+          <input type="date" className={input} value={anchor} onChange={(e) => setAnchor(e.target.value)} required />
         </label>
       )}
       <button type="submit" className={button} disabled={save.isPending}>
