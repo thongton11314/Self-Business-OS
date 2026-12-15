@@ -171,6 +171,12 @@ pub const METHODS: &[(&str, Access)] = &[
     ("my_onboarding", Access::NewHire),
     ("my_time", Access::Guarded),
     ("clock_in", Access::Guarded),
+    ("clock_in_checked", Access::Guarded),
+    ("clock_check_challenge", Access::Guarded),
+    ("add_clock_face_id", Access::Guarded),
+    ("clock_check_settings", Access::Guarded),
+    ("set_clock_check", Access::Guarded),
+    ("clock_photo", Access::Guarded),
     ("tag_time", Access::Guarded),
     ("clock_out", Access::Guarded),
     ("clocked_in", Access::Guarded),
@@ -524,6 +530,7 @@ pub const QUERIES: &[&str] = &[
     "claim_categories",
     "client_retainer",
     "client_sites",
+    "clock_check_settings",
     "clocked_in",
     "close_checklist",
     "code_requirements",
@@ -1071,6 +1078,22 @@ pub fn app_origins() -> Vec<String> {
     {
         Vec::new()
     }
+}
+
+/// Where Face ID for clock-in may be set up and used (#444): this install's app
+/// addresses, plus `BOS_TEST_ORIGIN` when set. Only the local browser tests set
+/// it (`e2e_replica`, `http://localhost:4173`); real installs never do.
+pub fn passkey_origins() -> Vec<String> {
+    #[allow(unused_mut)]
+    let mut origins = app_origins();
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = "BOS_TEST_ORIGIN";
+        if ic_cdk::api::env_var_name_exists(name) {
+            origins.push(ic_cdk::api::env_var_value(name));
+        }
+    }
+    origins
 }
 
 /// A change only this organization's files canister may make (#79).

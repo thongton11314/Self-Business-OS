@@ -37,6 +37,11 @@ pub struct Bar {
     pub offline: bool,
     /// Someone other than the person changed the times: their name.
     pub edited_by: Option<String>,
+    /// How the clock-in was checked (#444).
+    pub check: crate::clock_check::Kind,
+    pub check_new_device: bool,
+    pub check_reason: Option<String>,
+    pub has_photo: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -128,8 +133,8 @@ pub fn timeline(
             |r| {
                 Ok((
                     time::row(r, ctx.now_ns)?,
-                    r.get::<_, String>(12)?,
-                    r.get::<_, Option<String>>(13)?,
+                    r.get::<_, String>(16)?,
+                    r.get::<_, Option<String>>(17)?,
                 ))
             },
         )?
@@ -208,6 +213,10 @@ fn bar(e: &Entry, edited_by: Option<String>) -> Bar {
         forgotten: e.forgotten,
         offline: e.offline,
         edited_by,
+        check: e.check,
+        check_new_device: e.check_new_device,
+        check_reason: e.check_reason.clone(),
+        has_photo: e.has_photo,
     }
 }
 

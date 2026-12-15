@@ -1,7 +1,13 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { AuthValueProvider, type Auth } from "../auth/auth";
 import { NodeKindKey, type MyTimeView, type NodeView, type TimeEntryView } from "../bindings/organization/organization";
 import { MyClockScreen, TeamNowScreen, hoursText, nsOf, type ClockActions } from "./TimePage";
 import { loadVietnamese, setLanguage } from "../i18n";
+
+const signedIn = { state: "signed-in", principal: "aaaaa-aa", signIn: async () => {}, signOut: async () => {} } as unknown as Auth;
+const wrapper = ({ children }: { children: ReactNode }) => <AuthValueProvider value={signedIn}>{children}</AuthValueProvider>;
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper });
 
 const NOW = Date.UTC(2026, 11, 11, 18, 0);
 const nodes: NodeView[] = [
@@ -18,6 +24,9 @@ const entry = (e: Partial<TimeEntryView> = {}): TimeEntryView => ({
   cash_tips_cents: 0n,
   offline: false,
   forgotten: false,
+  check: "NotAsked" as never,
+  check_new_device: false,
+  has_photo: false,
   ...e,
 });
 const actions = (): ClockActions => ({ clockIn: vi.fn(async () => {}), tag: vi.fn(async () => {}), clockOut: vi.fn(async () => {}) });
@@ -30,9 +39,10 @@ test("formats hours", () => {
 test("staff pick where to clock in", async () => {
   const my: MyTimeView = {
     in_directory: true,
+    passkeys: [],
     places: [
-      { job_id: 10n, place_id: 3n, tag_required: false },
-      { job_id: 11n, place_id: 4n, tag_required: true },
+      { job_id: 10n, place_id: 3n, tag_required: false, check: "Off" as never },
+      { job_id: 11n, place_id: 4n, tag_required: true, check: "Off" as never },
     ],
     recent: [],
   };
@@ -43,7 +53,7 @@ test("staff pick where to clock in", async () => {
 });
 
 test("clocked in: tag, then clock out with cash tips", async () => {
-  const my: MyTimeView = { in_directory: true, places: [{ job_id: 10n, place_id: 3n, tag_required: true }], open: entry(), recent: [entry()] };
+  const my: MyTimeView = { in_directory: true, places: [{ job_id: 10n, place_id: 3n, tag_required: true, check: "Off" as never }], open: entry(), passkeys: [], recent: [entry()] };
   const a = actions();
   render(<MyClockScreen my={my} nodes={nodes} actions={a} nowMs={NOW} />);
   expect(screen.getByText(/needs a client or project/)).toBeInTheDocument();
@@ -59,7 +69,7 @@ test("clocked in: tag, then clock out with cash tips", async () => {
 });
 
 test("people not in the directory are told why they can't clock in", () => {
-  render(<MyClockScreen my={{ in_directory: false, places: [], recent: [] }} nodes={nodes} actions={actions()} nowMs={NOW} />);
+  render(<MyClockScreen my={{ in_directory: false, places: [], passkeys: [], recent: [] }} nodes={nodes} actions={actions()} nowMs={NOW} />);
   expect(screen.getByText(/once HR adds you/)).toBeInTheDocument();
 });
 
@@ -80,7 +90,7 @@ test("in Vietnamese, the clock screen reads in Vietnamese", async () => {
   await loadVietnamese();
   setLanguage("vi");
   try {
-    render(<MyClockScreen my={{ in_directory: false, places: [], recent: [] }} nodes={nodes} actions={actions()} nowMs={NOW} />);
+    render(<MyClockScreen my={{ in_directory: false, places: [], passkeys: [], recent: [] }} nodes={nodes} actions={actions()} nowMs={NOW} />);
     expect(screen.getByText(/Bạn có thể chấm công sau khi b/)).toBeInTheDocument();
   } finally {
     setLanguage("en");
