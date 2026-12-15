@@ -179,7 +179,11 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-15 | Double taps save once: while a call is running, the same call with the same details gets its result instead of reaching the canister again (every screen); the bill Save payment button also locks while saving | #455, [0057](decisions/0057-spam-and-abuse-protection.md) |
 | 2026-12-15 | Money saves are safe to retry: bill and invoice payments, new bills, expense claims, journals and cash paid-outs take a request key from the browser; the same person sending the same request with the same key within 24 hours gets the first reply and nothing is saved twice (a dropped connection, a second press after an error). Older clients without a key work as before. Migration 90 | #456, [0057](decisions/0057-spam-and-abuse-protection.md) |
 | 2026-12-15 | Double taps save once: while a call is running, the same call with the same details gets its result instead of reaching the canister again (every screen); the bill Save payment button also locks while saving | #455, [0056](decisions/0056-spam-and-abuse-protection.md) |
+<<<<<<< HEAD
 | 2026-12-15 | Check who clocks in ([0058](decisions/0058-clock-in-check.md), board 56): Owners and Admins set a place to Face ID or a photo on Time (off by default; places below follow). Face ID is set up once per phone and checked by the canister; photos are kept 30 days and seen by whoever reads time there, each look audited. A missed or skipped check never blocks: the clock-in is marked "not checked" with the reason on Team now and the Timeline, and a second phone is flagged "new phone". A browser test clocks in with a simulated Face ID on the local replica. Migration 91 | #444 |
+=======
+| 2026-12-15 | "My work" switch (board 57): Owners, Admins and managers who also have a job switch between Business (Home) and My work, the same Today screen staff use for their own shift, clock, pay and requests. Hidden for people without a job; Business shows a strip while they're on the clock; the app reopens on the side used last on that device. No canister change | #458 |
+>>>>>>> feat/458-my-work
 
 ## In progress
 
