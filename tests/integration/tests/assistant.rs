@@ -314,6 +314,7 @@ fn a_receipt_fills_claim_fields_without_saving() {
                 start_date: "2020-01-06".into(),
                 end_date: None,
                 pay_type: PayTypeKey::Salary,
+                remote: None,
             }),
         },),
     )

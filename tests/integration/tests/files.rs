@@ -358,6 +358,7 @@ fn staff_claim_with_a_receipt_and_only_reviewers_see_it() {
                     start_date: "2020-01-06".into(),
                     end_date: None,
                     pay_type: PayTypeKey::Hourly,
+                    remote: None,
                 }),
             },),
         )

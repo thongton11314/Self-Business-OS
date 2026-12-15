@@ -61,6 +61,10 @@ The assistant prepares; a person saves. Nothing a draft tool returns is stored.
 
 `job_sites` reads the Locations map's own data (`locations_map::view`), so it sees exactly what the caller's map shows: client, site, next visit, this week, on the map or not, nearest place and distance. Street addresses stay out of the request. "Open this" goes to `/locations`.
 
+## Team by state tool (#443)
+
+`team_by_state` calls `work_style::team_by_state`, the same read as Home's "Your team" card and the Monday email: counts of people per state (remote jobs) or place, and how many are clocked in. Counts only, no names; people are counted only where the caller has `people.read`, clocked-in only with `time.read`. "Open this" goes to People.
+
 ## Everyday read tools (#367)
 
 Five more read tools, each calling the screen's own core read with the caller's access (decision 0037), so a denial on the screen is a denial in Ask:

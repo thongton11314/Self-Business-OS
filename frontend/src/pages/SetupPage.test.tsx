@@ -1,20 +1,11 @@
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider, Outlet } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import {
-  AccessMode,
-  NodeKindKey,
-  RoleKey,
-  SetupChange,
-  SetupStatus,
-  SetupStepKey,
-  type GrantView,
-  type NodeView,
-  type SetupStepView,
-} from "../bindings/organization/organization";
+import { AccessMode, NodeKindKey, RoleKey, SetupChange, SetupStatus, SetupStepKey, type GrantView, type NodeView, type SetupStepView } from "../bindings/organization/organization";
 import { managesOrganization, minutesLeft, summarize } from "../setup/steps";
 import { SetupCard } from "./HomePage";
 import { SetupScreen } from "./SetupPage";
+import { WorkStyleKey } from "../bindings/organization/organization";
 
 const ORDER = [
   SetupStepKey.Entities,
@@ -104,4 +95,29 @@ test("the first company can't be skipped; limits can be accepted as suggested; s
   fireEvent.click(screen.getByRole("button", { name: /Invite your team/ }));
   fireEvent.click(screen.getByRole("button", { name: "Undo skip" }));
   await waitFor(() => expect(onChange).toHaveBeenCalledWith(SetupStepKey.Team, SetupChange.Reopen));
+});
+
+test("after the first company, setup asks how the team works and saves it", async () => {
+  const onWorkStyle = vi.fn(async () => {});
+  withRouter(<SetupScreen steps={steps({ [SetupStepKey.Entities]: SetupStatus.Done })} onChange={vi.fn(async () => {})} onFinishLater={() => {}} workStyle={null} onWorkStyle={onWorkStyle} />);
+  expect(await screen.findByRole("heading", { name: "How does your team work?" })).toBeInTheDocument();
+  expect(screen.getByText(/1 of 9 done/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: /Remote or virtual office/ }));
+  expect(screen.getByText(/Point of sale leaves setup/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(onWorkStyle).toHaveBeenCalledWith(WorkStyleKey.Remote));
+});
+
+test("a remote business sees the Locations step as its business address", async () => {
+  withRouter(
+    <SetupScreen
+      steps={steps({ [SetupStepKey.Entities]: SetupStatus.Done }).filter((s) => s.step !== SetupStepKey.PointOfSale)}
+      onChange={vi.fn(async () => {})}
+      onFinishLater={() => {}}
+      workStyle={WorkStyleKey.Remote}
+      onWorkStyle={vi.fn(async () => {})}
+    />,
+  );
+  expect(await screen.findByRole("heading", { name: "Business address" })).toBeInTheDocument();
+  expect(screen.getByText(/2 of 8 done/)).toBeInTheDocument();
 });

@@ -173,6 +173,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-15 | Admins above owners for access and setup ([0051](decisions/0051-admins-above-owners-for-access-and-setup.md)): Admins add and remove Admins and owners (24-hour waits, other Admins cancel), owners run money and people and don't see Roles, Integrations and Operations while an Admin exists; with no Admin, owners act as Admins. Migration 88 | #436 |
 | 2026-12-15 | The owner can be the second person on any company's bank inbox ([0054](decisions/0054-owner-works-every-company-bank-inbox.md)): a company with one accountant can now clear an imported statement; the owner posts only inside the bank-inbox step | #435 |
 | 2026-12-15 | The Admin role is now shown as Global Admin ([0055](decisions/0055-admin-role-named-global-admin.md)) on screens, emails, invites and in Vietnamese; the internal id and the Admin menu area are unchanged | #447 |
+| 2026-12-15 | Remote and virtual-office teams ([0056](decisions/0056-remote-and-virtual-office-teams.md), boards 53 to 55): setup asks "How does your team work?" (at our places, remote, a mix; also in Business setup). Remote swaps Locations for an optional business address and drops Point of sale. Jobs can be Remote with a state and time zone; their days and weeks follow that zone. Home, the Monday email and Ask show the team by state; the payroll file gets `work_state`. Migration 89 | #443 |
 
 ## In progress
 
