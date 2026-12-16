@@ -28,7 +28,8 @@ export const ITEMS: readonly MenuItem[] = [
   { id: "books", label: "Books", path: "/books", release: 1 },
   { id: "bills", label: "Bills and invoices", path: "/bills", release: 1 },
   { id: "ask", label: "Ask", path: "/ask", release: 1 },
-  { id: "tasks", label: "Tasks", path: "/tasks", release: 1 },
+  // Tasks folded into Home's Needs you (0078, #607); /tasks still opens it.
+  { id: "tasks", label: "Needs you", path: "/home/needs-you", release: 1 },
   { id: "reports", label: "Reports", path: "/reports", release: 1 },
   { id: "admin", label: "Admin", path: "/admin", release: 1 },
   { id: "me", label: "Me", path: "/me", release: 1 },
@@ -40,6 +41,8 @@ const ACCOUNTING: MenuId[] = ["bank", "books", "bills"];
 // Staff land on Today (decision 0046 Q3); their tasks show there, with a link to the full list.
 const STAFF: MenuId[] = ["today", "time", "expenses", "ask", "me"];
 const MANAGER_PHONE: MenuId[] = ["home", "tasks", "ask", "reports", "more"];
+// Owners work their list from Home's card, so Time takes the slot (0078, board 103).
+const OWNER_PHONE: MenuId[] = ["home", "time", "ask", "reports", "more"];
 
 /** Desktop menu items each role brings. A person with several roles gets the union. */
 const DESKTOP_BY_ROLE: Record<RoleKey, MenuId[]> = {
@@ -72,7 +75,7 @@ export function isStaffOnly(roles: readonly RoleKey[]): boolean {
 /** The phone bottom bar: five items, shaped by role. */
 export function phoneBar(roles: readonly RoleKey[]): MenuItem[] {
   if (roles.length === 0) return [];
-  const ids = isStaffOnly(roles) ? STAFF : MANAGER_PHONE;
+  const ids = isStaffOnly(roles) ? STAFF : roles.includes(RoleKey.Owner) ? OWNER_PHONE : MANAGER_PHONE;
   return ids.map((id) => ITEMS.find((i) => i.id === id)!);
 }
 
@@ -102,6 +105,8 @@ export function allPaths(release = CURRENT_RELEASE): string[] {
 export type GroupId = "home" | "today" | "tasks" | "sales" | "expenses" | "bank" | "people" | "insights" | "reports" | "accounting" | "settings" | "time" | "ask" | "me";
 
 export type SubId =
+  | "homeOverview"
+  | "needsYou"
   | "salesToday"
   | "customers"
   | "invoices"
@@ -147,6 +152,8 @@ export interface MenuGroup {
 }
 
 const SUB_PATH: Record<SubId, string> = {
+  homeOverview: "/home",
+  needsYou: "/home/needs-you",
   salesToday: "/sales?tab=day",
   customers: "/sales?tab=customers",
   invoices: "/bills?tab=invoices",
@@ -186,6 +193,7 @@ const DEFAULT_TAB: Record<string, string> = { "/sales": "day", "/bills": "bills"
 // Settings is last: the menu shows it at the bottom, under Pinned.
 const GROUP_ORDER: GroupId[] = ["home", "today", "tasks", "sales", "expenses", "bank", "people", "insights", "reports", "accounting", "time", "ask", "me", "settings"];
 const SUB_ORDER: Partial<Record<GroupId, SubId[]>> = {
+  home: ["homeOverview", "needsYou"],
   // Consumer businesses first (0071): invoicing a business client comes last.
   sales: ["salesToday", "customers", "booking", "invoices"],
   expenses: ["bills", "claims"],
@@ -201,8 +209,8 @@ const SUB_RELEASE: Partial<Record<SubId, number>> = { booking: 2 };
 
 type Shape = Partial<Record<GroupId, SubId[]>>;
 const MANAGING: Shape = {
-  home: [],
-  tasks: [],
+  // Tasks is Home › Needs you (0078).
+  home: ["homeOverview", "needsYou"],
   sales: ["salesToday", "customers", "booking"],
   expenses: ["claims"],
   people: ["team", "joining", "time", "reviews"],
@@ -221,7 +229,7 @@ const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
   [RoleKey.LocationManager]: [MANAGING, { settings: ["invitations"] }],
   [RoleKey.HrManager]: [MANAGING, { people: ["payroll"] }],
   [RoleKey.FinanceController]: [MANAGING, MONEY, { settings: ["audit"] }],
-  [RoleKey.Accountant]: [{ home: [], tasks: [] }, MONEY, { reports: [] }],
+  [RoleKey.Accountant]: [{ home: ["homeOverview", "needsYou"] }, MONEY, { reports: [] }],
   [RoleKey.Cpa]: [{ home: [], accounting: ["chart", "journals", "periods"], reports: [] }],
   [RoleKey.Staff]: [{ today: [], time: [], expenses: [], ask: [], me: [] }],
 };
