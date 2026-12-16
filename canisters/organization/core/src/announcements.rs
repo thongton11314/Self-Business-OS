@@ -15,7 +15,7 @@
 //! places only. The same audience rules will carry training programs (#625).
 
 use crate::access::{self, cap};
-use crate::{audit, email, localtime, push, CoreError, CoreResult, Ctx};
+use crate::{audit, email, localtime, mail_text, push, CoreError, CoreResult, Ctx};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::BTreeSet;
 
@@ -463,25 +463,41 @@ pub fn preview(conn: &Connection, ctx: &Ctx, a: &Audience) -> CoreResult<u32> {
     Ok(reached(conn, &a, &today(conn, ctx)?)?.len() as u32)
 }
 
-fn tell(conn: &Connection, ctx: &Ctx, who: &Reached, subject: &str, text: &str) -> CoreResult<()> {
+fn tell(
+    conn: &Connection,
+    ctx: &Ctx,
+    who: &Reached,
+    title: &str,
+    reminder: bool,
+) -> CoreResult<()> {
+    // Only the title leaves the app (issue #628 security note); the message
+    // itself is read on Today.
+    let lang = who
+        .1
+        .as_deref()
+        .map(|p| mail_text::lang_of(conn, p))
+        .unwrap_or_default();
+    let subject = if reminder {
+        mail_text::t(lang, "announcement.reminder", &[("title", title)])
+    } else {
+        title.to_string()
+    };
     if let Some(p) = &who.1 {
-        push::notify(conn, ctx.now_ns, p, subject, text, "/today")?;
+        push::notify(
+            conn,
+            ctx.now_ns,
+            p,
+            &subject,
+            &mail_text::t(lang, "announcement.push", &[]),
+            "/today",
+        )?;
     }
     if let Some(addr) = &who.2 {
-        let mail = format!("{text}\n\nOpen Business OS to read it: Today.\n");
+        let mail = mail_text::t(lang, "announcement.email", &[("title", title)]);
         // A bad address never stops the others.
-        email::enqueue(conn, ctx, "announcement", addr, subject, &mail, None).ok();
+        email::enqueue(conn, ctx, "announcement", addr, &subject, &mail, None).ok();
     }
     Ok(())
-}
-
-fn first_line(text: &str, max: usize) -> String {
-    let line = text.lines().next().unwrap_or_default();
-    let mut s: String = line.chars().take(max).collect();
-    if line.chars().count() > max {
-        s.push('…');
-    }
-    s
 }
 
 /// Sends a draft: it shows on Today for everyone it reaches, and each gets one
@@ -504,9 +520,8 @@ pub fn send(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<u32> {
         params![id, ctx.actor, ctx.now_ns as i64],
     )?;
     if r.notify {
-        let body = first_line(&r.body, 160);
         for p in &people {
-            tell(conn, ctx, p, &r.title, &body)?;
+            tell(conn, ctx, p, &r.title, false)?;
         }
     }
     audit::record(
@@ -551,10 +566,8 @@ pub fn remind(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<u32> {
         .into_iter()
         .filter(|p| !read.contains(&p.0))
         .collect();
-    let subject = format!("Reminder: {}", r.title);
-    let body = first_line(&r.body, 160);
     for p in &unread {
-        tell(conn, ctx, p, &subject, &body)?;
+        tell(conn, ctx, p, &r.title, true)?;
     }
     conn.execute(
         "UPDATE announcement SET reminded_at_ns = ?2 WHERE id = ?1",

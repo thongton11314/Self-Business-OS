@@ -113,6 +113,17 @@ fn owner_sends_to_everyone_once_each() {
     assert_eq!(send(&w.s.conn, &o, id).unwrap(), 4);
     // Mai, Kim and Lan have work emails; Old left in June.
     assert_eq!(outbox(&w.s.conn), 3);
+    // Only the title leaves the app; the message is read on Today.
+    let leaked: i64 = w
+        .s
+        .conn
+        .query_row(
+            "SELECT count(*) FROM email_outbox WHERE kind = 'announcement' AND (body_text LIKE '%' || ?1 || '%')",
+            [draft(Audience::default()).body],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(leaked, 0);
     assert!(send(&w.s.conn, &o, id).is_err(), "sent twice");
     let l = list(&w.s.conn, &o).unwrap();
     assert_eq!(l[0].audience_count, 4);

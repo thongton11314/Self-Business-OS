@@ -14680,16 +14680,16 @@
     "source": "eb883ee1"
   },
   "menu.sub.training": {
-    "text": "Đào tạo và thông báo",
-    "source": "5d32516d"
+    "text": "Đào tạo",
+    "source": "885f2857"
   },
   "ann.crumb": {
     "text": "Nhân sự",
     "source": "8390060e"
   },
   "ann.sub": {
-    "text": "Đào tạo và thông báo",
-    "source": "5d32516d"
+    "text": "Gửi tin cho đội ngũ và xem ai đã đọc.",
+    "source": "d27b972e"
   },
   "ann.heading": {
     "text": "Thông báo",
