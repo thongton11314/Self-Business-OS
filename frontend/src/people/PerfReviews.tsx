@@ -10,8 +10,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
-import { NodeKindKey, type NodeView, type PerfCycleView, type PerfReviewSummaryView, type PerfReviewView, type PerfSealed } from "../bindings/organization/organization";
-import { PerfReviewOpener, PerfReviewStep, RoleKey } from "../bindings/organization/enums";
+import type { NodeView, PerfCycleView, PerfReviewSummaryView, PerfReviewView, PerfSealed } from "../bindings/organization/organization";
+import { NodeKindKey, PerfReviewOpener, PerfReviewStep, RoleKey } from "../bindings/organization/enums";
 import { useAuth } from "../auth/auth";
 import { useMe } from "../shell/data";
 import { Tabs } from "../nav/Tabs";
