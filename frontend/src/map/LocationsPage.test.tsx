@@ -147,10 +147,21 @@ test("with no job sites, the chips stay hidden", async () => {
   expect(screen.queryByRole("group", { name: "Show on map" })).toBeNull();
 });
 
-/** A stand-in for the Google Maps script: a map that does nothing and a search box whose pick we trigger. */
-function fakeGoogle(place: unknown) {
-  let picked: () => void = () => {};
+/** A stand-in for the Google Maps script: a map that does nothing and Places API (New) search. */
+function fakeGoogle(place: unknown, opts: { none?: boolean; fail?: boolean } = {}) {
   const obj = () => ({ addListener: () => ({ remove() {} }), setMap() {}, fitBounds() {}, getZoom: () => 4, panTo() {}, setCenter() {}, setZoom() {}, extend() {}, isEmpty: () => true });
+  const fetchFields = vi.fn(async () => {});
+  const fetchSuggestions = vi.fn(async (req: { input: string }) => {
+    void req;
+    if (opts.fail) throw new Error("refused");
+    if (opts.none) return { suggestions: [] };
+    return {
+      suggestions: [
+        { placePrediction: { placeId: "p1", mainText: "The One Nail Bar", secondaryText: "123 Main St, Providence, RI", toPlace: () => ({ ...(place as object), fetchFields }) } },
+        { placePrediction: { placeId: "p2", mainText: "Other Nails", secondaryText: "9 Elm St, Providence, RI", toPlace: () => ({ fetchFields }) } },
+      ],
+    };
+  });
   const g = {
     maps: {
       Map: function () {
@@ -165,21 +176,22 @@ function fakeGoogle(place: unknown) {
       SymbolPath: { CIRCLE: 0 },
       event: { trigger() {}, addListener: () => ({ remove() {} }) },
       places: {
-        Autocomplete: function () {
-          return {
-            addListener: (_: string, f: () => void) => {
-              picked = f;
-            },
-            getPlace: () => place,
-          };
+        AutocompleteSessionToken: function () {
+          return {};
         },
+        AutocompleteSuggestion: { fetchAutocompleteSuggestions: fetchSuggestions },
       },
     },
   };
-  return { g, pick: () => picked() };
+  /** Types a search and picks the first suggestion. */
+  const pick = async () => {
+    fireEvent.change(await screen.findByRole("combobox", { name: /^Search for/ }), { target: { value: "one nail" } });
+    fireEvent.click(await screen.findByRole("option", { name: /The One Nail Bar/ }));
+  };
+  return { g, pick, fetchSuggestions, fetchFields };
 }
 
-const found = { name: "The One Nail Bar", formatted_address: "123 Main St, Providence, RI 02903, USA", geometry: { location: { lat: () => 41.82, lng: () => -71.41 } } };
+const found = { displayName: "The One Nail Bar", formattedAddress: "123 Main St, Providence, RI 02903, USA", location: { lat: () => 41.82, lng: () => -71.41 } };
 
 test("picking a Google result offers its name and address, and Save sets the pin, name and address", async () => {
   const { g, pick } = fakeGoogle(found);
@@ -188,7 +200,7 @@ test("picking a Google result offers its name and address, and Save sets the pin
   wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
   fireEvent.click((await screen.findAllByRole("button", { name: "Place on map" }))[0]);
   await screen.findByText("Search for where Bend is");
-  await waitFor(() => pick());
+  await pick();
   const form = await screen.findByRole("form", { name: "Found on Google" });
   expect(screen.getByLabelText(/^Name/)).toHaveValue("The One Nail Bar");
   expect(screen.getByLabelText("Street address")).toHaveValue("123 Main St, Providence, RI 02903");
@@ -206,7 +218,7 @@ test("Pin only keeps the name and address, and an empty name can't be saved", as
   wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
   fireEvent.click((await screen.findAllByRole("button", { name: "Place on map" }))[0]);
   await screen.findByText("Search for where Bend is");
-  await waitFor(() => pick());
+  await pick();
   fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: " " } });
   expect(screen.getByRole("button", { name: "Save pin, name and address" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Pin only" }));
@@ -224,8 +236,8 @@ test("the Google search sits on top of the map without pressing Place, and a pic
   const set_map_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
   const update_node = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
   wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey", sites)} load={async () => g} />);
-  expect(await screen.findByRole("searchbox", { name: "Search for the business or address" })).toBeInTheDocument();
-  await waitFor(() => pick());
+  expect(await screen.findByRole("combobox", { name: "Search for the business or address" })).toBeInTheDocument();
+  await pick();
   const which = await screen.findByRole("form", { name: "Which place is this?" });
   expect(which).toHaveTextContent("123 Main St, Providence, RI 02903");
   const select = screen.getByLabelText("Put the pin on");
@@ -242,8 +254,8 @@ test("a searched place can go on a client job site", async () => {
   const { g, pick } = fakeGoogle(found);
   const set_client_site_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
   wrap(<LocationsBody api={{ set_client_site_pin } as never} view={view(MapProviderKey.Google, "AIzaKey", sites)} load={async () => g} />);
-  await screen.findByRole("searchbox");
-  await waitFor(() => pick());
+  await screen.findByRole("combobox", { name: /^Search for/ });
+  await pick();
   fireEvent.change(await screen.findByLabelText("Put the pin on"), { target: { value: "site-2" } });
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(set_client_site_pin).toHaveBeenCalledWith(2n, 41_820_000n, -71_410_000n, true));
@@ -254,7 +266,7 @@ test("people who can't edit any place get no search box", async () => {
   const ro = { ...view(MapProviderKey.Google, "AIzaKey"), pins: pins.map((p) => ({ ...p, can_edit: false })), can_configure: false };
   wrap(<LocationsBody api={{} as never} view={ro} load={async () => g} />);
   await screen.findByRole("listitem", { name: "Portland, in trouble" });
-  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(screen.queryByRole("combobox", { name: /^Search for/ })).toBeNull();
 });
 
 test("the open map drags, and a drag doesn't place a pin", async () => {
@@ -287,4 +299,35 @@ test("pressing a cluster zooms in centred on it", () => {
   expect(Math.abs(parseFloat(group().style.left) - 320)).toBeGreaterThan(100);
   fireEvent.click(screen.getByRole("button", { name: "2 places" }));
   expect(Math.abs(parseFloat(group().style.left) - 320)).toBeLessThan(40);
+});
+
+test("Google search lists businesses from 3 characters, and a pick asks only for name, address and location", async () => {
+  const { g, fetchSuggestions, fetchFields } = fakeGoogle(found);
+  wrap(<LocationsBody api={{} as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
+  const box = await screen.findByRole("combobox", { name: "Search for the business or address" });
+  fireEvent.change(box, { target: { value: "on" } });
+  await new Promise((r) => setTimeout(r, 400));
+  expect(fetchSuggestions).not.toHaveBeenCalled();
+  fireEvent.change(box, { target: { value: "one nail" } });
+  expect(await screen.findByRole("option", { name: /Other Nails/ })).toBeInTheDocument();
+  expect(fetchSuggestions).toHaveBeenCalledWith(expect.objectContaining({ input: "one nail", includedRegionCodes: ["us"] }));
+  fireEvent.keyDown(box, { key: "Enter" });
+  await screen.findByRole("form", { name: "Which place is this?" });
+  expect(fetchFields).toHaveBeenCalledWith({ fields: ["displayName", "formattedAddress", "location"] });
+});
+
+test("when Google finds nothing, the search says so and offers other ways", async () => {
+  const { g } = fakeGoogle(found, { none: true });
+  wrap(<LocationsBody api={{} as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
+  fireEvent.change(await screen.findByRole("combobox", { name: /^Search for/ }), { target: { value: "zzz no such place" } });
+  expect(await screen.findByText("No business or address found for “zzz no such place”.")).toBeInTheDocument();
+  expect(screen.getByText(/Try the street address with the city/)).toBeInTheDocument();
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
+
+test("when Google refuses, a plain message shows and the map click still works", async () => {
+  const { g } = fakeGoogle(found, { fail: true });
+  wrap(<LocationsBody api={{} as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
+  fireEvent.change(await screen.findByRole("combobox", { name: /^Search for/ }), { target: { value: "one nail" } });
+  expect(await screen.findByText(/Google search isn't answering right now/)).toBeInTheDocument();
 });

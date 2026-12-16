@@ -309,6 +309,23 @@ fn square_sales_are_read_by_timer_post_once_and_survive_an_upgrade() {
         day(&o, owner(), "2026-05-01").unwrap()[0].sales_cents,
         17_000
     );
+    // The week and month view adds days up through the same guard (decision 0069).
+    let week: ApiResult<Vec<SalesDayView>> = call_query(
+        &o.pic,
+        o.id,
+        owner(),
+        "list_sales_range",
+        ("2026-04-27", "2026-05-03", None::<u64>),
+    );
+    assert_eq!(week.unwrap()[0].sales_cents, 17_000);
+    let too_long: ApiResult<Vec<SalesDayView>> = call_query(
+        &o.pic,
+        o.id,
+        owner(),
+        "list_sales_range",
+        ("2026-01-01", "2026-05-03", None::<u64>),
+    );
+    assert!(too_long.is_err());
     o.pic
         .advance_time(std::time::Duration::from_secs(15 * 60 + 1));
     let reqs = pending(&o.pic);
