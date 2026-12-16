@@ -72,12 +72,7 @@ export function HomePage() {
       <MyPlaces roles={roles} />
       {home.isLoading && <p className="text-slate-500">{t("home.loading")}</p>}
       {home.isError && <p className="text-slate-500">{t("home.error")}</p>}
-      {home.data &&
-        (board ? (
-          <OwnerBoard home={home.data} />
-        ) : (
-          <HomeBody home={home.data} roles={roles} style={style.data ?? null} team={teamWanted ? team.data : undefined} />
-        ))}
+      {home.data && (board ? <OwnerBoard home={home.data} /> : <HomeBody home={home.data} roles={roles} style={style.data ?? null} team={teamWanted ? team.data : undefined} />)}
       {api && <MonthReviews api={api} write />}
       {api && roles.includes(RoleKey.Owner) && <Targets api={api} nodes={nodes} />}
     </section>
@@ -285,7 +280,7 @@ export function Alerts({ alerts }: { alerts: readonly AlertView[] }) {
         {shown.map((a, i) => (
           <li key={i} className="flex items-start gap-2">
             <span role="img" className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[a.level]}`} aria-label={t(HEALTH_WORD[a.level])} />
-            <AppLink path={a.path} className="underline-offset-2 hover:underline">
+            <AppLink path={a.path} className="underline underline-offset-2">
               {localizeDates(a.text)}
             </AppLink>
           </li>

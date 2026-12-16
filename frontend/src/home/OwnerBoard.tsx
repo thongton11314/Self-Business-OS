@@ -45,7 +45,7 @@ export function OwnerBoard({ home, footer }: { home: HomeView; footer?: React.Re
       <FilterBar nodes={nodes} filter={filter} onChange={setFilter} />
       <Kpis home={home} />
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">{w("cash_outlook") ? <Widget w={{ ...w("cash_outlook")!, wide: false }} /> : null}</div>
+        <div className="min-w-0 lg:col-span-2 [&_svg]:max-h-60">{w("cash_outlook") ? <Widget w={{ ...w("cash_outlook")!, wide: false }} /> : null}</div>
         <NeedsYouList home={home} />
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
@@ -63,7 +63,7 @@ export function OwnerBoard({ home, footer }: { home: HomeView; footer?: React.Re
           </div>
         )}
         {w("new_vs_returning") && (
-          <div className="min-w-0">
+          <div className="min-w-0 [&_svg]:max-h-60">
             <Widget w={{ ...w("new_vs_returning")!, wide: false }} />
           </div>
         )}
