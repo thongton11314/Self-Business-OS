@@ -28,6 +28,8 @@ export const useScope = () => useContext(ScopeContext);
 export const ScopeProvider = ScopeContext.Provider;
 
 const SCOPE_KEY = "bos.scope";
+/** The signed-in person's name and picture, kept in memory only (#528). */
+let lastFace: { who?: string; name: string; fileId?: bigint } = { name: "" };
 
 export function Shell() {
   const { signOut, principal, api } = useAuth();
@@ -86,13 +88,25 @@ export function Shell() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (wide()) setAskOpen((o) => !o);
+        // On the Ask screen the shortcut goes to its own box, not a second one (#528).
+        const box = document.getElementById("ask-question");
+        if (box) {
+          box.focus();
+          setAskOpen(false);
+        } else if (wide()) setAskOpen((o) => !o);
         else navigate({ to: "/ask" });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate]);
+
+  // The top bar's picture (#528): while the profile reloads, keep the last one known
+  // this session, so the initials never flash in its place.
+  const person = profile.data?.person;
+  const who = principal?.toString();
+  if (person) lastFace = { who, name: person.display_name, fileId: person.picture_file_id };
+  const face = person ? lastFace : profile.data || lastFace.who !== who ? { name: "" } : lastFace;
 
   // Recent and pinned screens (#391): remember where the person goes.
   const loc = useRouterState({ select: (s) => s.location });
@@ -139,7 +153,7 @@ export function Shell() {
               </Suspense>
             )
           }
-          avatar={<Avatar name={profile.data?.person?.display_name ?? ""} fileId={profile.data?.person?.picture_file_id} size="md" />}
+          avatar={<Avatar name={face.name} fileId={face.fileId} size="md" />}
           pin={<PinButton place={here} pins={pins.pins} onChange={pins.set} />}
           pinned={pins.pins.filter((p) => canOpen(p.path, roles))}
         >
