@@ -40,3 +40,10 @@ test("arrow keys, Home and End move between tabs and wrap", () => {
   fireEvent.keyDown(screen.getByRole("tab", { name: "Gamma" }), { key: "Home" });
   expect(alpha).toHaveAttribute("aria-selected", "true");
 });
+
+test("the tab row never wraps; it scrolls sideways instead (#511)", () => {
+  render(<Harness />);
+  const row = screen.getByRole("tablist", { name: "Sections" });
+  expect(row.className).not.toContain("flex-wrap");
+  expect(row.className).toContain("overflow-x-auto");
+});
