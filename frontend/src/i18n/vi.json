@@ -3103,6 +3103,18 @@
     "text": "Thêm văn phòng hoặc địa điểm",
     "source": "76d6f269"
   },
+  "biz.searchLocation": {
+    "text": "Thêm địa điểm: tìm trên Google",
+    "source": "b693a4e4"
+  },
+  "biz.typeInstead": {
+    "text": "Tự nhập tên và địa chỉ",
+    "source": "be80ce22"
+  },
+  "biz.foundNote": {
+    "text": "Địa điểm được đặt ghim theo Google, và việc này được ghi vào nhật ký kiểm tra.",
+    "source": "092f706e"
+  },
   "biz.kind": {
     "text": "Loại",
     "source": "3ff50c63"

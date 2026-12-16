@@ -121,12 +121,16 @@ pub fn view(conn: &Connection, ctx: &Ctx) -> CoreResult<MapView> {
         .collect();
     let sites = crate::client_sites::for_map(conn, ctx, &placed)?;
     let provider = provider(conn)?;
-    let google_key = if provider == Provider::Google && !(pins.is_empty() && sites.is_empty()) {
+    let can_configure = access::allows(conn, ctx, cap::ORG_MANAGE, org_root(conn)?);
+    // Admins get the key with no places yet too: Business setup adds the first
+    // location by Google search (#545).
+    let google_key = if provider == Provider::Google
+        && (can_configure || !(pins.is_empty() && sites.is_empty()))
+    {
         integrations::secret_for(conn, ctx.now_ns, integrations::GOOGLE_MAPS.key)?.map(|(k, _)| k)
     } else {
         None
     };
-    let can_configure = access::allows(conn, ctx, cap::ORG_MANAGE, org_root(conn)?);
     Ok(MapView {
         provider,
         google_key,
@@ -334,6 +338,23 @@ mod tests {
             set_pin(&s.conn, &at(ADMIN), s.location_1, 91_000_000, 1, false),
             Err(CoreError::Invalid(_))
         ));
+    }
+
+    #[test]
+    fn admins_get_the_key_before_the_first_place_for_business_setup() {
+        let conn = crate::test_db();
+        access::bootstrap_owner(
+            &conn,
+            &Ctx::system(NOW),
+            OWNER,
+            "Sample Org",
+            "America/Chicago",
+        )
+        .unwrap();
+        integrations::connect(&conn, &at(OWNER), "google-maps", "AIzaTestKey1234", None).unwrap();
+        let v = view(&conn, &at(OWNER)).unwrap();
+        assert!(v.pins.is_empty());
+        assert_eq!(v.google_key.as_deref(), Some("AIzaTestKey1234"));
     }
 
     #[test]
