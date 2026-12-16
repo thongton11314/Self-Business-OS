@@ -12,7 +12,7 @@
 #     with screenshots of every screen uploaded as an artifact. This validates
 #     main without deploying staging (decision 0052, #439); staging deploys only
 #     for big updates. Benchmarks and Reproducible build also run here.
-#   - Docs-only changes skip Rust, Benchmarks and Reproducible build (#139).
+#   - Docs-only PRs skip Rust (#139); main runs every job after every merge.
 #   - A PR that changes only frontend/ and docs (decision 0076, #557) still runs
 #     Rust, but only the Wasm build and the browser tests; format, lint, unit and
 #     PocketIC tests are for backend changes. main always runs every step.
@@ -39,7 +39,10 @@ concurrency:
   # The weekly clean run has its own group: it neither cancels nor is cancelled
   # by the run after a merge.
   group: ci-${{ github.ref }}${{ github.event_name == 'schedule' && '-weekly' || '' }}
-  cancel-in-progress: true
+  # A PR branch's newer push replaces its older run. On main a run always
+  # finishes (#601): the next merge waits instead of cancelling it, so every
+  # merge that starts its run gets validated and the build caches get saved.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   changes:
@@ -58,9 +61,11 @@ jobs:
         id: diff
         env:
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
         run: |
-          # code=false only when every changed file is docs; any doubt -> true.
+          # code=false only on a PR (dispatch) whose every changed file is docs;
+          # any doubt -> true. main runs everything after every merge (#601): a
+          # docs-only merge used to skip, and with runs queued or cancelled the
+          # code merges before it could go untested.
           # --no-renames lists both sides of a move, so a file moved out of the
           # backend counts as a backend change.
           # *.md outside these paths is not docs: tests read benchmarks/organization.md.
@@ -74,7 +79,8 @@ jobs:
             # A PR branch: everything it changes since it left main (fetch-depth 0 has origin/main).
             base=$(git merge-base origin/main HEAD || true)
           else
-            base="$BEFORE"
+            # Push to main, the weekly run: no base, so every job runs.
+            base=""
           fi
           if [[ -n "$base" && ! "$base" =~ ^0+$ ]] \
              && files=$(git diff --name-only --no-renames "$base" HEAD) && [[ -n "$files" ]]; then
