@@ -299,7 +299,7 @@ fn the_request_carries_no_key_and_no_personal_details() {
     let v: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(v["model"], DEFAULT_MODEL);
     assert_eq!(v["tool_choice"]["type"], "auto");
-    assert_eq!(v["tools"].as_array().unwrap().len(), 15);
+    assert_eq!(v["tools"].as_array().unwrap().len(), 16);
     assert!(v["messages"][0]["content"]
         .as_str()
         .unwrap()
