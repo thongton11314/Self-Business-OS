@@ -310,7 +310,7 @@ function StepDetail({ s, lang }: { s: JoinLeaveStep; lang: Parameters<typeof for
 function stepLink(s: JoinLeaveStep): { path: string; label: MessageKey } | undefined {
   if (s.state === StepState.Done || s.state === StepState.Skipped) return undefined;
   if (s.key === "invite_opened" || s.key === "invite_sent") return { path: "/admin/invitations", label: "join.action.invitations" };
-  if (s.key === "let_in" || s.key === "hire_approved") return { path: "/tasks", label: "join.action.tasks" };
+  if (s.key === "let_in" || s.key === "hire_approved") return { path: "/home/needs-you", label: "join.action.tasks" };
   if (s.key === "roles_left" && s.count > 0) return { path: "/admin/access-review", label: "join.action.review" };
   if (s.key === "payroll_id") return { path: "/admin/payroll", label: "join.action.payroll" };
   if (s.key === "last_timesheet") return { path: "/time", label: "join.action.time" };

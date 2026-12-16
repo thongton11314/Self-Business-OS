@@ -19,6 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ok } from "../api/organization";
 import { LanguageKey, RoleKey } from "../bindings/organization/enums";
 import { setLanguage, getLang, useT } from "../i18n";
+import { groupReviewReminders, localToday } from "../tasks/reviewReminders";
 
 const RolesContext = createContext<readonly RoleKey[]>([]);
 export const useRoles = () => useContext(RolesContext);
@@ -124,6 +125,10 @@ export function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [principal, here?.path, here?.title]);
   const pins = usePins();
+  // The Needs you count for the menu and phone bar (0078): the same cached list Home shows.
+  const listsTasks = roles.some((r) => r !== RoleKey.Staff);
+  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api && listsTasks, retry: false, queryFn: async () => ok(await api!.tasks()) });
+  const needsYou = tasks.data ? groupReviewReminders(tasks.data, localToday()).length : 0;
   const moveScope = useCallback((id: bigint) => {
     localStorage.setItem(SCOPE_KEY, id.toString());
     setScope(id);
@@ -164,6 +169,7 @@ export function Shell() {
             avatar={<Avatar name={face.name} fileId={face.fileId} size="md" />}
             pin={<PinButton place={here} pins={pins.pins} onChange={pins.set} />}
             pinned={pins.pins.filter((p) => canOpen(p.path, roles))}
+            needsYou={needsYou}
           >
             {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
             {profile.data && !profile.data.person && <JoinBanner />}

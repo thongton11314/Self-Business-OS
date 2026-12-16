@@ -174,7 +174,7 @@ export function NeedsYou({ waiting, alerts }: { waiting: readonly WaitingView[];
         {t("home.needsYou")} <span className="ml-1 rounded-full bg-white px-2 text-sm text-teal-800">{total + alerts}</span>
       </h2>
       <p className="text-sm opacity-90">
-        <Link to="/tasks" className="underline-offset-2 hover:underline">
+        <Link to="/home/needs-you" className="underline-offset-2 hover:underline">
           {tn("home.approvals", total)}
         </Link>
         {" · "}

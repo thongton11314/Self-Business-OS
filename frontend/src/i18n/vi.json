@@ -116,8 +116,8 @@
     "source": "7cfd61b2"
   },
   "menu.tasks": {
-    "text": "Công việc",
-    "source": "399e986d"
+    "text": "Việc cần bạn",
+    "source": "eb883ee1"
   },
   "menu.reports": {
     "text": "Báo cáo",
@@ -1394,10 +1394,6 @@
   "tasks.late": {
     "text": "Trễ hạn · {due}",
     "source": "de361310"
-  },
-  "tasks.title": {
-    "text": "Công việc",
-    "source": "399e986d"
   },
   "tasks.loading": {
     "text": "Đang tải…",
@@ -13060,8 +13056,8 @@
     "source": "820c9682"
   },
   "home.openTasks": {
-    "text": "Mở mọi việc",
-    "source": "ace8427c"
+    "text": "Mở toàn bộ danh sách",
+    "source": "60266245"
   },
   "home.openMap": {
     "text": "Mở bản đồ",
@@ -14515,14 +14511,6 @@
     "text": "Tiền chi ra",
     "source": "189b6977"
   },
-  "home.dueOn": {
-    "text": "Hạn {date}",
-    "source": "58d8853f"
-  },
-  "home.open": {
-    "text": "Mở",
-    "source": "538b10e9"
-  },
   "home.health.noData": {
     "text": "chưa có dữ liệu",
     "source": "25708bd0"
@@ -14638,5 +14626,57 @@
   "shell.accountMenu": {
     "text": "Hồ sơ của bạn và đăng xuất",
     "source": "800d19a3"
+  },
+  "needs.title": {
+    "text": "Việc cần bạn",
+    "source": "eb883ee1"
+  },
+  "needs.all": {
+    "text": "Tất cả",
+    "source": "75afe364"
+  },
+  "needs.approvals": {
+    "text": "Phê duyệt",
+    "source": "d16fc86f"
+  },
+  "needs.reminders": {
+    "text": "Nhắc việc",
+    "source": "4841b654"
+  },
+  "needs.kinds": {
+    "text": "Lọc theo loại",
+    "source": "2ce8def9"
+  },
+  "needs.decidedMany": {
+    "text": "{count} quyết định đang chờ lưu",
+    "source": "ab0a5cda"
+  },
+  "needs.seeMore": {
+    "text": "Xem thêm {count}",
+    "source": "1f371d08"
+  },
+  "needs.selectNone": {
+    "text": "Bỏ chọn",
+    "source": "50a6b1e0"
+  },
+  "needs.selectTimesheets": {
+    "text": "Chọn tất cả {count} bảng chấm công",
+    "source": "acf3dd2a"
+  },
+  "needs.approveSelected": {
+    "text": "Duyệt {count} mục đã chọn",
+    "source": "45512672"
+  },
+  "needs.selectOne": {
+    "text": "Chọn {title}",
+    "source": "42d31c5d"
+  },
+  "menu.sub.homeOverview": {
+    "text": "Tổng quan",
+    "source": "6a494fba"
+  },
+  "menu.sub.needsYou": {
+    "text": "Việc cần bạn",
+    "source": "eb883ee1"
   }
 }

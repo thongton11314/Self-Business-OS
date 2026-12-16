@@ -274,7 +274,11 @@ pub fn plan_week(d: &dyn Driver, o: &mut Outcome, monday: &str, until: &str) {
 
 /// Each shop manager adds the counter drawer with its float.
 pub fn add_drawers(d: &dyn Driver, o: &mut Outcome) {
-    for c in COMPANIES.iter().filter(|c| c.sells.is_shop()) {
+    for c in o
+        .loading()
+        .filter(|c| c.sells.is_shop())
+        .collect::<Vec<_>>()
+    {
         for p in c.places {
             let have: Vec<CashDrawerView> = ok(
                 "cash drawers",

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { IntegrationsView, PlaidBankView } from "../bindings/organization/organization";
 import { plaidReady } from "./IntegrationsPage";
 import { PlaidBanksList, type PlaidActions } from "./PlaidBanks";
+import { pressable } from "../test-utils";
 
 const bank = (b: Partial<PlaidBankView> = {}): PlaidBankView => ({
   item_id: "ITEM-1",
@@ -29,7 +30,7 @@ test("connected banks show their accounts, wait and errors, and can be removed",
   expect(screen.getByRole("alert")).toHaveTextContent("ITEM_LOGIN_REQUIRED");
   fireEvent.click(screen.getByRole("button", { name: "Remove Live Bank" }));
   await waitFor(() => expect(a.remove).toHaveBeenCalledWith("ITEM-2"));
-  fireEvent.click(screen.getByRole("button", { name: "Connect a bank" }));
+  fireEvent.click(await pressable("Connect a bank"));
   await waitFor(() => expect(a.connect).toHaveBeenCalled());
 });
 

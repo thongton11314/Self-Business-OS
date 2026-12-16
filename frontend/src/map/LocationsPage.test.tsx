@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { vi } from "vitest";
 import { HealthKey, MapProviderKey, type JobSiteView, type MapPinView, type MapView } from "../bindings/organization/organization";
 import { cluster, fitZoom, project, unproject } from "./geo";
-import { LocationsBody, ManualPin, OpenMap, plainAddress } from "./LocationsPage";
+import { AutoPlace, LocationsBody, ManualPin, OpenMap, plainAddress } from "./LocationsPage";
 import { loadVietnamese, setLanguage } from "../i18n";
 
 function wrap(ui: ReactNode) {
@@ -446,4 +446,43 @@ test("places with an address but no pin are placed from their addresses, and a p
   await waitFor(() => expect(set_map_pin).toHaveBeenCalledWith(7n, 44_050_000n, -121_310_000n, true));
   fireEvent.click(screen.getByRole("button", { name: "Move to the address" }));
   await waitFor(() => expect(set_map_pin).toHaveBeenCalledWith(6n, 44_000_000n, -120_000_000n, true));
+});
+
+// #603: the addresses arrive after the banner has mounted, and a click can land
+// as the "Place it" button appears, before React runs its effects (a busy CI
+// machine). The places it saves must be the ones on screen, not the empty list
+// from before. The click goes in from a DOM observer, the earliest moment a
+// person or a test could press it.
+test("Place it saves the places on screen even when pressed the moment it appears", async () => {
+  const onPlace = vi.fn(async () => null);
+  let showPoints: (m: ReadonlyMap<bigint, { lat: number; lng: number }>) => void = () => {};
+  function Banner() {
+    const [points, setPoints] = useState<ReadonlyMap<bigint, { lat: number; lng: number }>>(new Map());
+    showPoints = setPoints;
+    return <AutoPlace pins={[pins[2]]} points={points} onPlace={onPlace} />;
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Banner />
+    </QueryClientProvider>,
+  );
+  const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const before = env.IS_REACT_ACT_ENVIRONMENT;
+  // Outside act, as the address lookup is: React renders on its own schedule.
+  env.IS_REACT_ACT_ENVIRONMENT = false;
+  const press = new MutationObserver(() => {
+    const b = [...document.querySelectorAll("button")].find((x) => x.textContent === "Place it");
+    if (b) {
+      press.disconnect();
+      b.click();
+    }
+  });
+  try {
+    press.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => showPoints(new Map([[7n, { lat: 44.05, lng: -121.31 }]])), 0);
+    await waitFor(() => expect(onPlace).toHaveBeenCalledWith(7n, { lat: 44.05, lng: -121.31 }));
+  } finally {
+    press.disconnect();
+    env.IS_REACT_ACT_ENVIRONMENT = before;
+  }
 });
