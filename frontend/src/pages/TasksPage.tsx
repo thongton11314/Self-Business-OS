@@ -13,8 +13,10 @@ import { ok, type Api } from "../api/organization";
 import { useOptimisticSave } from "../api/optimistic";
 import { useAuth } from "../auth/auth";
 import { TaskKindKey, type TaskView } from "../bindings/organization/organization";
-import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
+import { dateLocale, getLang, translate, useT, type MessageKey, localizeDates } from "../i18n";
 import { blobToDataUrl, downloadFile } from "../api/files";
+
+const TASK_PAGE = 20;
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 
@@ -46,7 +48,7 @@ export function TasksPage() {
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.tasks()), retry: false });
   const { t } = useT();
   return (
-    <section className="max-w-3xl space-y-6">
+    <section className="space-y-6">
       <h1 className="text-2xl font-semibold">{t("tasks.title")}</h1>
       {tasks.isLoading && <p className="text-slate-500">{t("tasks.loading")}</p>}
       {tasks.isError && <p className="text-slate-500">{t("tasks.loadError")}</p>}
@@ -68,6 +70,8 @@ export function TaskList({ api, tasks, receipt }: { api: Pick<Api, "finish_task"
   const decisions = useDecisions(api);
   const { t } = useT();
   const shown = tasks.filter((x) => !decisions.hidden.has(x.key));
+  // 20 at a time (#509).
+  const [limit, setLimit] = useState(TASK_PAGE);
   const late = shown.filter((x) => x.late).length;
   return (
     <div className="space-y-3">
@@ -93,7 +97,7 @@ export function TaskList({ api, tasks, receipt }: { api: Pick<Api, "finish_task"
             {late > 0 ? ` · ${t("tasks.lateCount", { count: late })}` : ""}
           </p>
           <ul className="mt-2 divide-y divide-slate-200 overflow-hidden dark:divide-slate-800">
-            {shown.map((task) =>
+            {shown.slice(0, limit).map((task) =>
               APPROVALS.has(task.kind) ? (
                 <ApprovalRow key={task.key} task={task} receipt={receipt} onDecide={(approve, note) => decisions.hold({ task, approve, note })} />
               ) : (
@@ -106,6 +110,11 @@ export function TaskList({ api, tasks, receipt }: { api: Pick<Api, "finish_task"
               ),
             )}
           </ul>
+          {shown.length > limit && (
+            <button type="button" className="mt-2 rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700" onClick={() => setLimit(limit + TASK_PAGE)}>
+              {t("ui.showMore")}
+            </button>
+          )}
           {finish.isError && (
             <p role="alert" className="mt-2 text-sm text-red-700">
               {t("tasks.doneFailed", { error: String(finish.error.message) })}
@@ -125,10 +134,10 @@ function TaskText({ task }: { task: TaskView }) {
       {task.path ? (
         // The canister names where each task is acted on (#365).
         <AppLink path={task.path} className="font-medium underline-offset-2 hover:underline">
-          {task.title}
+          {localizeDates(task.title)}
         </AppLink>
       ) : (
-        <p className="font-medium">{task.title}</p>
+        <p className="font-medium">{localizeDates(task.title)}</p>
       )}
       {task.due_date && (
         <p className={task.late ? "text-sm font-medium text-red-700 dark:text-red-400" : "text-sm text-slate-500"}>

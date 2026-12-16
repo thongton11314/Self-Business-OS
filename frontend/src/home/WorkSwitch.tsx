@@ -66,7 +66,7 @@ export function WorkSwitch({ side }: { side: Side }) {
     <Link
       to={to}
       aria-current={s === side ? "page" : undefined}
-      className={`flex min-h-10 flex-1 items-center justify-center rounded-full px-4 text-sm font-semibold ${
+      className={`flex min-h-11 flex-1 items-center justify-center rounded-full px-4 text-sm font-semibold ${
         s === side ? "bg-teal-700 text-white" : "text-slate-700 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800"
       }`}
     >

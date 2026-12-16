@@ -458,7 +458,7 @@ export function PlansPage() {
   ];
   return (
     <div>
-      <h1>{t("plans.title")}</h1>
+      <h1 className="mb-2 text-2xl font-semibold">{t("plans.title")}</h1>
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <Tabs className="flex-1" tabs={tabs.map(([k, label]) => [k, t(label)] as const)} value={tab} onChange={setTab} label={t("plans.title")} />
         <Link to="/reports" className="pb-2 text-sm underline">

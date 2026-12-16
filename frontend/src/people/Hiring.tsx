@@ -93,7 +93,12 @@ export function HiringScreen({
   const { t } = useT();
   const refresh = () => qc.invalidateQueries({ queryKey: key });
   if (list.isError) return null; // No people access at this company.
-  const requests = list.data ?? [];
+  // Open requests and hires still to start come first; the rest fold away (#517).
+  const today = new Date().toISOString().slice(0, 10);
+  const all = list.data ?? [];
+  const isOpen = (h: (typeof all)[number]) => h.status === HireStatus.Submitted || (h.status === HireStatus.Approved && h.start_date >= today);
+  const requests = all.filter(isOpen);
+  const past = all.filter((h) => !isOpen(h));
   return (
     <section aria-label={t("hire.title")} className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-3">
@@ -159,6 +164,34 @@ export function HiringScreen({
           ))}
         </ul>
       )}
+      {past.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-slate-600 dark:text-slate-400">{t("hire.past", { count: past.length })}</summary>
+          <ul className="mt-2 space-y-2">
+            {past.map((h) => (
+              <HireRow
+                key={String(h.id)}
+                h={h}
+                nodes={nodes}
+                titles={titles}
+                mine={h.requested_by.toText() === principal}
+                approve={async () => {
+                  setIssued(ok(await api.approve_hire(h.id, window.location.origin)));
+                  await refresh();
+                }}
+                reject={async (note) => {
+                  ok(await api.reject_hire(h.id, note));
+                  await refresh();
+                }}
+                move={async (d) => {
+                  ok(await api.move_hire_start(h.id, d));
+                  await refresh();
+                }}
+              />
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
@@ -217,7 +250,7 @@ function HireRow({
           </button>
         </div>
       )}
-      {h.status === HireStatus.Approved && (
+      {h.status === HireStatus.Approved && h.start_date >= new Date().toISOString().slice(0, 10) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2">
             {t("hire.startDate")}

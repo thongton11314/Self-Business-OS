@@ -19,7 +19,7 @@ import {
 import { money, periodLabel, readTrialBalanceCsv, trialBalanceTemplate, type OpeningFile } from "./money";
 import { button, input, primary, table, th } from "./style";
 import type { MessageKey } from "../i18n";
-import { useT } from "../i18n";
+import { useT, shortDate } from "../i18n";
 import { RowActions } from "../ui/RowActions";
 import { StatusChip, type Tone } from "../ui/StatusChip";
 
@@ -276,7 +276,7 @@ export function JournalsTab({
             return [
               <tr key={String(j.id)} className="cursor-pointer border-t border-slate-200 dark:border-slate-800" onClick={() => setOpen(open === j.id ? null : j.id)}>
                 <td className="py-1">{String(j.id)}</td>
-                <td>{j.entry_date}</td>
+                <td className="whitespace-nowrap">{shortDate(j.entry_date)}</td>
                 <td>
                   {j.memo}
                   {j.reverses_journal_id !== undefined && ` ${t("books.reverses", { id: j.reverses_journal_id })}`}
@@ -450,7 +450,7 @@ export function LedgerTab({
         <tbody>
           {lines.map((l) => (
             <tr key={String(l.line_id)} className="border-t border-slate-100 dark:border-slate-800">
-              <td className="py-1">{l.entry_date}</td>
+              <td className="whitespace-nowrap py-1">{shortDate(l.entry_date)}</td>
               <td>
                 {onJournal ? (
                   <button type="button" className="text-teal-700 hover:underline dark:text-teal-400" onClick={() => onJournal(l.journal_id)}>

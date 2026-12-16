@@ -145,12 +145,38 @@ export function longDate(isoDate: string, lang: Lang = getLang()): string {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(DATE_LOCALE[lang], { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
-/** Formats that follow the language: dates in the language's order; money and
- * numbers stay US style, since the business and its books are US (#269 Q3). */
+/** Formats that follow the language: dates in the language's own words; money and
+ * numbers stay US style, since the business and its books are US (#269 Q3). One
+ * date style everywhere (#513): "Sep 9, 2026", never 2026-09-09 or 09/09/2026. */
 export function formatDate(lang: Lang, isoDate: string): string {
+  return longDate(isoDate, lang);
+}
+
+/** A date in a list, alert or task (#513): "Dec 8" this year, "Sep 9, 2025" otherwise. */
+export function shortDate(isoDate: string, lang: Lang = getLang(), today: Date = new Date()): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   if (!y || !m || !d) return isoDate;
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(DATE_LOCALE[lang], { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+  if (y !== today.getFullYear()) return longDate(isoDate, lang);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(DATE_LOCALE[lang], { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+/** A month (#513): "Aug 2026" from "2026-08" or the 202608 period number. */
+export function formatMonth(month: string | number, lang: Lang = getLang()): string {
+  const text = String(month);
+  const m = /^(\d{4})-?(\d{2})$/.exec(text);
+  if (!m) return text;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1)).toLocaleDateString(DATE_LOCALE[lang], { month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/**
+ * Rewrites the ISO dates and months inside a sentence the canister wrote, such as
+ * "overdue since 2026-09-09" or "the 2026-08 review", into the person's format
+ * (#513). Each date is kept on one line with no-break spaces.
+ */
+export function localizeDates(text: string, lang: Lang = getLang(), today: Date = new Date()): string {
+  return text
+    .replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (iso) => shortDate(iso, lang, today).replace(/ /g, "\u00a0"))
+    .replace(/\b(\d{4}-(0[1-9]|1[0-2]))\b(?!-)/g, (iso) => formatMonth(iso, lang).replace(/ /g, "\u00a0"));
 }
 
 export function formatDateTime(lang: Lang, ms: number, timeZone?: string): string {
