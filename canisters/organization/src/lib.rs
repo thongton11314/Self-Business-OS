@@ -1821,7 +1821,7 @@ fn set_map_pin(node_id: u64, lat_e6: i64, lng_e6: i64, from_search: bool) -> Api
 }
 
 /// Records that the caller owns or runs the business Google lists for this
-/// office or location (#544, decision 0070). Admins and the owner; audited.
+/// office or location (#544, decision 0071). Admins and the owner; audited.
 #[ic_cdk::update]
 fn confirm_place_owner(node_id: u64, google_place_id: String) -> ApiResult<()> {
     let id = api::id(node_id)?;
@@ -4360,6 +4360,23 @@ fn list_sales_days(day: String, unit_id: Option<u64>) -> ApiResult<Vec<SalesDayV
     let unit = unit_id.map(id).transpose()?;
     guard::query("list_sales_days", |c, ctx| {
         Ok(bos_core::sales::day_summaries(c, ctx, &day, unit)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Sales from `from` to `to` (both included, at most 92 days) at every location
+/// the caller may read, or one: each place's days added up (decision 0070).
+#[ic_cdk::query]
+fn list_sales_range(
+    from: String,
+    to: String,
+    unit_id: Option<u64>,
+) -> ApiResult<Vec<SalesDayView>> {
+    let unit = unit_id.map(id).transpose()?;
+    guard::query("list_sales_range", |c, ctx| {
+        Ok(bos_core::sales::range_summaries(c, ctx, &from, &to, unit)?
             .into_iter()
             .map(Into::into)
             .collect())

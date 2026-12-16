@@ -1,5 +1,6 @@
 // Admin > Integrations (#70): a card per outside service. Keys are pasted once and
 // never shown again: the canister returns only the last four characters.
+import { PointOfSaleSettings } from "./SalesPage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
@@ -117,6 +118,7 @@ export function IntegrationsPage() {
       <div className="max-w-2xl">
         <AskSettingsCard api={api!} principal={String(principal ?? "")} />
       </div>
+      <PointOfSaleSettings />
     </>
   );
 }
