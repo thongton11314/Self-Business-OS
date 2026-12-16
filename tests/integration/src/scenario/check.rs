@@ -202,5 +202,179 @@ pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) 
         failed.is_empty(),
         failed.join("; "),
     );
+    version_3(d, o, &mut out);
     out
+}
+
+/// Version 3 (#555): pins, Team hours, the move, drawers and budgets.
+fn version_3(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
+    use organization::map_api::MapView;
+
+    // Every place has its pin on the map (the map shows the places on the
+    // viewer's Home, so the finance controller, who oversees them all).
+    let map: ApiResult<MapView> = read(d, "morgan-ellis", "locations_map", ());
+    let missing: Vec<String> = match &map {
+        Ok(m) => data::COMPANIES
+            .iter()
+            .flat_map(|c| c.places)
+            .filter(|p| {
+                !m.pins.iter().any(|pin| {
+                    pin.node_id == o.places[p.key]
+                        && pin.lat_e6 == Some(p.pin.0)
+                        && pin.lng_e6 == Some(p.pin.1)
+                })
+            })
+            .map(|p| p.name.to_string())
+            .collect(),
+        Err(e) => vec![format!("{e:?}")],
+    };
+    push(
+        out,
+        "every place has its pin on the locations map".into(),
+        missing.is_empty(),
+        missing.join("; "),
+    );
+
+    // Local runs only from here: shifts, clock-ins, drawers, the move and
+    // budgets need the clock to move (see `Driver::moves_clock`).
+    if o.team.is_empty() {
+        return;
+    }
+    // Team hours for November match each shop person's shifts and punches.
+    let from = super::at("2026-11-01", 0, 0);
+    let to = super::at("2026-12-01", 0, 0);
+    let hours: ApiResult<organization::time_api::TeamHoursView> =
+        read(d, "linh-tran", "time_team_hours", (None::<u64>, from, to));
+    let mut wrong = Vec::new();
+    match &hours {
+        Ok(h) => {
+            for (slug, want) in &o.team {
+                let id = o.people[slug];
+                let Some(row) = h.rows.iter().find(|r| r.person_id == id) else {
+                    wrong.push(format!("{slug}: no row"));
+                    continue;
+                };
+                let got = (row.on_time, row.late, row.no_shows);
+                if got != (want.on_time, want.late, want.no_shows) {
+                    wrong.push(format!(
+                        "{slug}: on time, late, no-shows {got:?}, expected {:?}",
+                        (want.on_time, want.late, want.no_shows)
+                    ));
+                }
+                // Each call moves the replica's clock a hair, so a shift can
+                // count a minute short.
+                let ot = want.overtime_minutes();
+                if row.overtime_minutes.abs_diff(ot) > 7 {
+                    wrong.push(format!(
+                        "{slug}: overtime {} minutes, expected {ot}",
+                        row.overtime_minutes
+                    ));
+                }
+            }
+        }
+        Err(e) => wrong.push(format!("{e:?}")),
+    }
+    push(
+        out,
+        "Team hours for November match the shifts and clock-ins".into(),
+        wrong.is_empty(),
+        wrong.join("; "),
+    );
+    let ot = o
+        .team
+        .get(data::OVERTIME)
+        .map_or(0, |t| t.overtime_minutes());
+    push(
+        out,
+        "the six-morning baker shows overtime".into(),
+        ot >= 4 * 5 * 60,
+        format!("{ot} minutes"),
+    );
+    let edge = &o.team[super::shop::GRACE_EDGE];
+    push(
+        out,
+        "a second inside the 5-minute grace is on time, a second past it is late".into(),
+        edge.on_time >= 1 && edge.late >= 1,
+        format!("{edge:?}"),
+    );
+
+    // The move: on the person's record, and their clock is at the new salon only.
+    let mv = &data::MOVE;
+    let moves: ApiResult<Vec<organization::moves_api::MoveView>> =
+        read(d, "linh-tran", "person_moves", (o.people[mv.slug],));
+    let moved = moves.as_ref().is_ok_and(|m| {
+        m.iter()
+            .any(|m| m.to_place == o.places[mv.to] && m.first_day == mv.first_day && !m.cancelled)
+    });
+    push(
+        out,
+        "the technician's move shows on their record".into(),
+        moved,
+        format!("{moves:?}"),
+    );
+    let now = d.now_ns();
+    let mine: ApiResult<organization::time_api::MyTimeView> =
+        read(d, mv.slug, "my_time", (now - 86_400_000_000_000, now));
+    let places: Vec<u64> = mine
+        .as_ref()
+        .map(|m| m.places.iter().map(|p| p.place_id).collect())
+        .unwrap_or_default();
+    push(
+        out,
+        "after the move they clock in at the new salon only".into(),
+        places == vec![o.places[mv.to]],
+        format!("{places:?}"),
+    );
+
+    // Drawers: nothing waits for review, and the cash drawers account is
+    // emptied into bags every night (checked by balance above).
+    let waiting: ApiResult<Vec<organization::cash_api::CashCloseView>> =
+        read(d, super::OWNER, "cash_closes_to_review", ());
+    push(
+        out,
+        "no drawer close waits for the owner".into(),
+        waiting.as_ref().is_ok_and(|w| w.is_empty()),
+        format!("{:?}", waiting.map(|w| w.len())),
+    );
+
+    // Budgets for 2027: approved, except the one the owner sent back.
+    use organization::budgets_api::{BudgetStatus, BudgetVersionsView};
+    let mut wrong = Vec::new();
+    for c in data::COMPANIES.iter().filter(|c| c.sells.is_shop()) {
+        for p in c.places {
+            let v: ApiResult<BudgetVersionsView> = read(
+                d,
+                super::OWNER,
+                "budget_versions",
+                (o.places[p.key], 2027u32),
+            );
+            let want = if p.key == super::shop::BUDGET_SENT_BACK.0 {
+                BudgetStatus::Returned
+            } else {
+                BudgetStatus::Approved
+            };
+            match v {
+                Ok(v) if v.versions.iter().any(|x| x.status == want) => {}
+                other => wrong.push(format!("{}: {other:?}", p.name)),
+            }
+        }
+    }
+    push(
+        out,
+        "2027 budgets are approved, one sent back".into(),
+        wrong.is_empty(),
+        wrong.join("; "),
+    );
+
+    // The fall review cycle is open with a review per person.
+    let cycles: ApiResult<Vec<organization::perf_reviews_api::PerfCycleView>> =
+        read(d, "linh-tran", "perf_review_cycles", ());
+    push(
+        out,
+        "HR's fall review cycle is open".into(),
+        cycles
+            .as_ref()
+            .is_ok_and(|c| c.iter().any(|c| c.name == super::shop::REVIEW_CYCLE)),
+        format!("{cycles:?}"),
+    );
 }

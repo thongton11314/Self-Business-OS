@@ -35,7 +35,11 @@ export default async function setup() {
   const owner = testOwner();
   // Own process groups, so teardown stops npx's children too.
   // E2E_SCENARIO=1 opens the app on the real-world scenario (docs/scenario.md).
+  // E2E_SCENARIO_UNTIL=YYYY-MM-DD carries the shops' days on to that date.
   const args = process.env.E2E_SCENARIO === "1" ? [owner, "--scenario"] : [owner];
+  if (process.env.E2E_SCENARIO === "1" && process.env.E2E_SCENARIO_UNTIL) {
+    args.push(`--until=${process.env.E2E_SCENARIO_UNTIL}`);
+  }
   const replica = spawn(replicaBin, args, { stdio: ["ignore", "pipe", "ignore"], detached: true });
   const { gateway, organization } = JSON.parse(await firstLine(replica));
   // Specs that set up their own records call the canister directly (clock-check.spec.ts).

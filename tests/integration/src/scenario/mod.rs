@@ -16,6 +16,7 @@ pub mod check;
 pub mod data;
 pub mod driver;
 pub mod net;
+pub mod shop;
 
 use std::collections::BTreeMap;
 
@@ -33,7 +34,7 @@ use data::*;
 use driver::{call, read, Driver};
 
 /// Version of the generated data. Bump it when the scenario changes.
-pub const SCENARIO_VERSION: u32 = 2;
+pub const SCENARIO_VERSION: u32 = 3;
 /// Seed of the day-by-day activity.
 pub const SEED: u64 = 0x0431_2026_0901;
 /// The organization's owner (the bootstrap identity, not a scenario key).
@@ -106,6 +107,8 @@ pub struct Outcome {
     pub expected: BTreeMap<&'static str, Expected>,
     /// Counts of what was done, by kind, for the run report.
     pub counts: BTreeMap<&'static str, u64>,
+    /// What Team hours should show for each shop person with shifts.
+    pub team: BTreeMap<&'static str, shop::Tally>,
 }
 
 impl Outcome {
@@ -125,12 +128,12 @@ pub fn at(date: &str, hour: u64, minute: u64) -> u64 {
     midnight + (hour * 3600 + minute * 60) * 1_000_000_000
 }
 
-fn day_of_week(date: &str) -> i64 {
+pub(crate) fn day_of_week(date: &str) -> i64 {
     // 0 = Monday ... 6 = Sunday.
     localtime::weekday(localtime::day_number(date).expect("date"))
 }
 
-fn add_days(date: &str, n: i64) -> String {
+pub(crate) fn add_days(date: &str, n: i64) -> String {
     localtime::add_days(date, n).expect("date")
 }
 
@@ -145,6 +148,16 @@ fn place_id(o: &Outcome, key: &str) -> u64 {
 
 /// Runs the whole scenario. The organization must exist with `OWNER` as its owner.
 pub fn load(d: &dyn Driver) -> Outcome {
+    load_until(d, LAST_DAY)
+}
+
+/// The scenario with the shops' daily activity (sales, drawers, shifts,
+/// claims, bills) carried on to `until` (YYYY-MM-DD, after [`LAST_DAY`]), so a
+/// local replica opened today has this week's numbers. Everything up to
+/// [`LAST_DAY`] is the same as [`load`]; only [`load`] is checked against
+/// pinned counts and balances.
+pub fn load_until(d: &dyn Driver, until: &str) -> Outcome {
+    assert!(until >= LAST_DAY, "the quarter runs at least to {LAST_DAY}");
     let mut o = Outcome::default();
     let mut rng = Rng::new(SEED);
     let origin = d.app_origin();
@@ -181,7 +194,7 @@ pub fn load(d: &dyn Driver) -> Outcome {
     hire_everyone(d, &mut o, &origin, &day);
     setup_money(d, &mut o);
 
-    run_quarter(d, &mut o, &mut rng, &origin);
+    run_quarter(d, &mut o, &mut rng, &origin, until);
     o
 }
 
@@ -214,7 +227,7 @@ pub fn load_live(d: &dyn Driver, stage: Stage) -> Outcome {
             add_records(d, &mut o);
             setup_money(d, &mut o);
             let mut rng = Rng::new(SEED);
-            run_quarter(d, &mut o, &mut rng, &origin);
+            run_quarter(d, &mut o, &mut rng, &origin, LAST_DAY);
             work_today(d, &mut o);
         }
     }
@@ -439,7 +452,7 @@ fn work_today(d: &dyn Driver, o: &mut Outcome) {
 }
 
 /// Opening capital, then September to November day by day.
-fn run_quarter(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, origin: &str) {
+fn run_quarter(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, origin: &str, until: &str) {
     // ---- Opening capital, the last day of August ---------------------------
     d.clock_to(at("2026-08-31", 10, 0));
     for c in COMPANIES {
@@ -501,11 +514,12 @@ fn run_quarter(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, origin: &str) {
     // ---- September to November, day by day ---------------------------------
     let mut books = Books::default();
     let mut date = FIRST_DAY.to_string();
-    while date.as_str() <= END_DAY {
-        run_day(d, o, rng, &mut books, &date, origin);
+    let last = END_DAY.max(until);
+    while date.as_str() <= last {
+        run_day(d, o, rng, &mut books, &date, origin, until);
         date = add_days(&date, 1);
     }
-    d.clock_to(at(END_DAY, 23, 0));
+    d.clock_to(at(last, 23, 59));
     d.settle();
 }
 
@@ -618,6 +632,21 @@ fn setup_business(d: &dyn Driver, o: &mut Outcome) {
     }
     o.count("companies", COMPANIES.len() as u64);
     o.count("locations", o.places.len() as u64);
+    // Each place's pin on the locations map, where its address is.
+    for c in COMPANIES {
+        for p in c.places {
+            ok::<()>(
+                "admin places the location's pin on the map",
+                call(
+                    d,
+                    r,
+                    "set_map_pin",
+                    (o.places[p.key], p.pin.0, p.pin.1, false),
+                ),
+            );
+        }
+    }
+    o.count("map pins", o.places.len() as u64);
     let catalogs: Option<CatalogsView> =
         (!d.moves_clock()).then(|| ok("catalogs", read(d, r, "list_catalogs", ())));
     for (name, min, max, billable, rate) in TITLES {
@@ -986,6 +1015,37 @@ fn setup_money(d: &dyn Driver, o: &mut Outcome) {
                 },),
             ),
         );
+        // The bank's monthly fee is filed by a rule as it arrives; someone
+        // other than its author approves it so it also files imported lines.
+        let rule: u64 = ok(
+            "accountant adds a rule for the bank's monthly fee",
+            call(
+                d,
+                acct,
+                "save_bank_rule",
+                (organization::money_in::BankRuleView {
+                    id: None,
+                    account_id: accounts["6700"],
+                    direction: organization::money_in::BankRuleDirection::Out,
+                    bank_account_id: None,
+                    legal_entity_id: company,
+                    lines_matched: 0,
+                    contains: BANK_FEE_TEXT.into(),
+                    approved: None,
+                    unit_id: None,
+                    archived: false,
+                },),
+            ),
+        );
+        let second = if d.moves_clock() {
+            OWNER
+        } else {
+            LIVE_SECOND_ACCOUNTANT.slug
+        };
+        ok::<()>(
+            "a second person approves the bank rule",
+            call(d, second, "approve_bank_rule", (rule,)),
+        );
         if c.sells != Sells::Services {
             for p in c.places {
                 ok::<()>(
@@ -1005,24 +1065,81 @@ fn setup_money(d: &dyn Driver, o: &mut Outcome) {
             }
         }
     }
+    shop::add_drawers(d, o);
 }
 
 // ---- the daily round ----------------------------------------------------------
 
 /// Open items the scenario pays later and the bank lines it will import.
-#[derive(Default)]
 struct Books {
-    /// (company, date paid, amount, what it pays).
-    bank: Vec<(&'static str, String, i64, Pay)>,
+    /// Lines the bank statements will show.
+    bank: Vec<BankLine>,
     /// Claims waiting for the manager: (claim id, manager, company, account, cents).
     claims_waiting: Vec<(u64, &'static str, &'static str, &'static str, i64)>,
+    /// The day's clock-ins and outs at the shops, by time (#535).
+    punches: Vec<(u64, shop::Punch)>,
+    /// Each person's job at a place, once looked up.
+    jobs: BTreeMap<(&'static str, &'static str), u64>,
+    /// Drawer closes more than $10 off, for the owner in the morning.
+    closes_to_review: Vec<u64>,
+    /// Version 3's own random stream: shifts, punches and drawer counts.
+    shift_rng: Rng,
+}
+
+impl Default for Books {
+    fn default() -> Self {
+        Self {
+            bank: Vec::new(),
+            claims_waiting: Vec::new(),
+            punches: Vec::new(),
+            jobs: BTreeMap::new(),
+            closes_to_review: Vec::new(),
+            shift_rng: Rng::new(SEED ^ 0x0555),
+        }
+    }
+}
+
+/// A line a bank statement will show: what it pays and how the bank words it.
+#[derive(Clone, Debug)]
+struct BankLine {
+    company: &'static str,
+    date: String,
+    cents: i64,
+    pay: Pay,
+    /// The counterparty as banks print it, before the line's reference.
+    what: String,
 }
 
 #[derive(Clone, Debug)]
 enum Pay {
     Bill(u64),
     Invoice(u64),
-    Deposit { unit: u64, day: String },
+    Deposit {
+        unit: u64,
+        day: String,
+    },
+    /// A drawer's deposit bag (#92).
+    Bag(u64),
+    /// The bank's monthly fee, filed by a rule as it arrives.
+    Fee,
+}
+
+/// The monthly account fee each bank charges on the last day of the month.
+const BANK_FEE_CENTS: i64 = 1_500;
+const BANK_FEE_TEXT: &str = "MONTHLY MAINTENANCE FEE";
+
+/// A bank's description of a vendor or client name: capitals, cut to 22.
+fn bank_name(name: &str) -> String {
+    let up: String = name
+        .to_uppercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == ' ')
+        .collect();
+    up.chars()
+        .take(22)
+        .collect::<String>()
+        .trim_end()
+        .to_string()
 }
 
 fn run_day(
@@ -1032,22 +1149,36 @@ fn run_day(
     b: &mut Books,
     date: &str,
     origin: &str,
+    until: &str,
 ) {
     let dow = day_of_week(date);
     let dom: u32 = date[8..10].parse().unwrap();
-    let active = date <= LAST_DAY;
+    let active = date <= until;
 
     // Clock times can't be dated on the network: no past clock-ins there, so no
-    // timesheets or invoices from hours either (see `work_today`).
+    // timesheets or invoices from hours either (see `work_today`). The same goes
+    // for shop shifts and drawer counts.
     let live = !d.moves_clock();
+    if !live {
+        shop::queue_punches(o, b, date, until);
+    }
+    // Every move of the clock goes through the day's clock-ins and outs.
+    let step = |o: &mut Outcome, b: &mut Books, h: u64, m: u64| {
+        shop::step_to(d, o, b, at(date, h, m));
+    };
     // 8:00 Monday: last week's timesheets are submitted and approved.
     if dow == 0 && date > FIRST_DAY && !live {
-        d.clock_to(at(date, 8, 0));
+        step(o, b, 8, 0);
         timesheets(d, o, &add_days(date, -7));
+    }
+    // 8:15: the owner reviews yesterday's drawers that were more than $10 off.
+    if !b.closes_to_review.is_empty() {
+        step(o, b, 8, 15);
+        shop::review_closes(d, o, b);
     }
     // 8:30: managers approve yesterday's expense claims.
     if !b.claims_waiting.is_empty() {
-        d.clock_to(at(date, 8, 30));
+        step(o, b, 8, 30);
         for (claim, manager, company, code, cents) in std::mem::take(&mut b.claims_waiting) {
             let v: ClaimView = ok(
                 "manager approves an expense claim",
@@ -1070,22 +1201,34 @@ fn run_day(
         }
     }
     // 9:00 the 1st: rent bills. 9:00 Mondays: supply orders. The 10th: power.
-    d.clock_to(at(date, 9, 0));
+    step(o, b, 9, 0);
     if active {
         bills_for_day(d, o, rng, b, date, dow, dom);
     }
     // 9:15 the 2nd: client invoices for last month's hours; the 15th, wholesale.
     if active || dom <= 2 {
+        step(o, b, 9, 15);
         invoices_for_day(d, o, rng, b, date, dom, origin);
     }
-    // 9:30 to 17:00 weekdays: the bookkeepers. day.
+    // 9:20 Friday: shop managers plan and publish next week.
+    let next_monday = add_days(date, 3);
+    if dow == 4 && !live && next_monday.as_str() >= SHIFTS_FROM && next_monday.as_str() <= until {
+        step(o, b, 9, 20);
+        shop::plan_week(d, o, &next_monday, until);
+    }
+    // 9:25: HR moves a technician to another salon from a later Monday.
+    if date == MOVE.asked_on && !live {
+        step(o, b, 9, 25);
+        shop::move_technician(d, o);
+    }
+    // 9:30 to 17:00 weekdays: the bookkeepers' day.
     if active && dow < 5 && !live {
-        bookkeeping_day(d, o, rng, date);
+        bookkeeping_day(d, o, rng, b, date);
     }
     // 17:30 the 3rd: last month's bank statement is imported and matched.
     // 17:45 the 5th: last month is closed.
     if dom == 3 && date > "2026-09-30" {
-        d.clock_to(at(date, 17, 30));
+        step(o, b, 17, 30);
         if live {
             // Card deposits match posted sales days: wait for the timer.
             wait_for_sales_days(d, b, &add_days(date, -3));
@@ -1093,19 +1236,31 @@ fn run_day(
         bank_month(d, o, b, &add_days(date, -3));
     }
     if dom == 5 && date > "2026-09-30" {
-        d.clock_to(at(date, 17, 45));
+        step(o, b, 17, 45);
         close_month(d, o, period_of(&add_days(date, -5)));
+    }
+    // 18:00 the run's last day: next year's budgets, a what-if and the review cycle. The owner
+    // decides them, so not on the network.
+    if date == END_DAY && !live {
+        step(o, b, 18, 0);
+        shop::plan_next_year(d, o);
+        shop::save_what_if(d, o);
+        shop::start_reviews(d, o);
     }
     // 18:00: someone at a shop claims a small purchase now and then.
     if active {
-        d.clock_to(at(date, 18, 0));
+        step(o, b, 18, 5);
         claims_for_day(d, o, rng, b, date);
     }
-    // 21:30: each shop uploads its point-of-sale file for the day.
+    // 21:30: each counter uploads its point-of-sale file for the day and counts
+    // the drawer; the bars do the same after last call.
     if active {
-        d.clock_to(at(date, 21, 30));
-        sales_for_day(d, o, rng, b, date);
+        step(o, b, 21, 30);
+        sales_for_day(d, o, rng, b, date, false);
+        step(o, b, 23, 45);
+        sales_for_day(d, o, rng, b, date, true);
     }
+    step(o, b, 23, 58);
 }
 
 fn bills_for_day(
@@ -1171,12 +1326,13 @@ fn bills_for_day(
         );
         let e = o.expected.entry(company).or_default();
         e.post(code, "2000", cents as i64);
-        b.bank.push((
+        b.bank.push(BankLine {
             company,
-            add_days(date, pay_after),
-            -(cents as i64),
-            Pay::Bill(bill.id),
-        ));
+            date: add_days(date, pay_after),
+            cents: -(cents as i64),
+            pay: Pay::Bill(bill.id),
+            what: format!("{} DES:ACH PMT", bank_name(vendor)),
+        });
         o.count("bills", 1);
     };
     for c in COMPANIES {
@@ -1255,6 +1411,20 @@ fn bills_for_day(
                             14,
                         );
                     }
+                    Sells::Bar => {
+                        let cents = rng.range(180_000, 360_000);
+                        enter(
+                            o,
+                            b,
+                            c.key,
+                            p.key,
+                            "Trinity Beverage Distributors",
+                            format!("TBD-{}-{}", date, p.key),
+                            "5100",
+                            cents,
+                            14,
+                        );
+                    }
                     Sells::Services => {}
                 }
             }
@@ -1313,8 +1483,13 @@ fn invoices_for_day(
             let _ = sent;
             // Clients pay 12 to 20 days later.
             let after = rng.range(12, 20) as i64;
-            b.bank
-                .push((company, add_days(date, after), total, Pay::Invoice(draft)));
+            b.bank.push(BankLine {
+                company,
+                date: add_days(date, after),
+                cents: total,
+                pay: Pay::Invoice(draft),
+                what: format!("{} DES:PAYMENT", bank_name(&inv.client_name)),
+            });
             o.count("invoices", 1);
         };
     if dom == 2 && date > "2026-09-30" && d.moves_clock() {
@@ -1386,7 +1561,7 @@ fn invoices_for_day(
 }
 
 /// Ethan and Sofia clock in at 9 and out at 5, with the client they worked for.
-fn bookkeeping_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, date: &str) {
+fn bookkeeping_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Books, date: &str) {
     let company = o.companies["bluebonnet"];
     let clients: Vec<ClientView> = ok("clients", read(d, "priya-nair", "list_clients", (company,)));
     let hourly: Vec<u64> = clients
@@ -1396,7 +1571,7 @@ fn bookkeeping_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, date: &str) {
         .collect();
     let staff = staff_at("houston");
     let start = 9 * 60 + 30 + rng.range(0, 20);
-    d.clock_to(at(date, start / 60, start % 60));
+    shop::step_to(d, o, b, at(date, start / 60, start % 60));
     for p in &staff {
         let mine: MyTimeView = ok(
             "my_time",
@@ -1417,7 +1592,7 @@ fn bookkeeping_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, date: &str) {
         );
     }
     let end = 17 * 60 + rng.range(0, 30);
-    d.clock_to(at(date, end / 60, end % 60));
+    shop::step_to(d, o, b, at(date, end / 60, end % 60));
     for p in &staff {
         let client = *rng.pick(&hourly);
         ok::<()>(
@@ -1477,7 +1652,7 @@ fn claims_for_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Books,
             if !rng.chance(12) {
                 continue;
             }
-            let who = *rng.pick(&staff_at(p.key));
+            let who = *rng.pick(&staff_on(p.key, date));
             let (vendor, code) = *rng.pick(CLAIM_VENDORS);
             let cents = rng.range(1_200, 7_400); // under the $75 receipt rule
             let accounts = accounts(d, o.companies[c.key]);
@@ -1531,36 +1706,79 @@ const BAKERY_MENU: &[(&str, u64, u64)] = &[
     ("Birthday cake, 8 inch", 3_800, 4_600),
 ];
 
-fn sales_for_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Books, date: &str) {
+const BAR_MENU: &[(&str, u64, u64)] = &[
+    ("Draft beer, pint", 600, 800),
+    ("Margarita", 1_000, 1_300),
+    ("Old fashioned", 1_200, 1_400),
+    ("Ranch water", 900, 1_100),
+    ("Wings, ten", 1_300, 1_500),
+    ("Brisket tacos", 1_400, 1_600),
+    ("Queso and chips", 900, 1_100),
+];
+
+/// Days that aren't a usual day, so "against the same weekday" comparisons
+/// have something to show: (day, kind of shop or any, percent of usual).
+const UNUSUAL_DAYS: &[(&str, Option<Sells>, u64)] = &[
+    // A stormy Tuesday across North Texas and Austin.
+    ("2026-10-13", None, 60),
+    // The night before Thanksgiving is the bars' busiest of the year.
+    ("2026-11-25", Some(Sells::Bar), 180),
+    // Thanksgiving: pies and rolls; the salons are closed (see `shop::open_on`).
+    ("2026-11-26", Some(Sells::Bakery), 180),
+    ("2026-11-26", Some(Sells::Bar), 60),
+    // Black Friday nails.
+    ("2026-11-27", Some(Sells::Salon), 130),
+];
+
+/// The day's point-of-sale files: the counters at 21:30 (`bars` false), the
+/// bars after last call (`bars` true). Each drawer is counted after its file.
+fn sales_for_day(
+    d: &dyn Driver,
+    o: &mut Outcome,
+    rng: &mut Rng,
+    b: &mut Books,
+    date: &str,
+    bars: bool,
+) {
     let dow = day_of_week(date);
-    for c in COMPANIES.iter().filter(|c| c.sells != Sells::Services) {
+    for c in COMPANIES
+        .iter()
+        .filter(|c| c.sells.is_shop() && (c.sells == Sells::Bar) == bars)
+    {
+        if !shop::open_on(c.sells, date) {
+            continue;
+        }
         for p in c.places {
             let (menu, base, tax_bp, tip_pct): (&[(&str, u64, u64)], u64, u64, u64) = match c.sells
             {
                 Sells::Salon => (SALON_MENU, 26, 0, 18),
+                Sells::Bar => (BAR_MENU, 60, 825, 20),
                 _ => (BAKERY_MENU, 95, 825, 8),
             };
             // Weekends are busier; Sundays salons open short hours.
-            let busy = match dow {
-                5 => 140,
-                6 => {
-                    if c.sells == Sells::Salon {
-                        70
-                    } else {
-                        120
-                    }
-                }
+            let busy = match (dow, c.sells) {
+                (4, Sells::Bar) => 160,
+                (5, Sells::Bar) => 170,
+                (6, Sells::Bar) => 90,
+                (5, _) => 140,
+                (6, Sells::Salon) => 70,
+                (6, _) => 120,
                 _ => 100,
             };
-            let count = base * busy / 100 + rng.range(0, base / 4);
+            let unusual = UNUSUAL_DAYS
+                .iter()
+                .find(|(day, kind, _)| *day == date && kind.is_none_or(|k| k == c.sells))
+                .map_or(100, |(_, _, pct)| *pct);
+            let count = base * busy / 100 * unusual / 100 + rng.range(0, base / 4);
+            let mut cash_cents = 0i64;
             let mut rows = Vec::new();
             let (mut card, mut fees) = (0i64, 0i64);
             let mut e = Expected::default();
             for n in 0..count {
-                let items = if c.sells == Sells::Bakery {
-                    rng.range(1, 3)
-                } else {
-                    1
+                let items = match c.sells {
+                    Sells::Bakery => rng.range(1, 3),
+                    Sells::Bar => rng.range(1, 4),
+                    _ => 1,
                 };
                 let tender = if rng.chance(78) {
                     PosTender::Card
@@ -1626,6 +1844,8 @@ fn sales_for_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Books, 
                 if tender == PosTender::Card {
                     card += gross;
                     fees += fee;
+                } else {
+                    cash_cents += gross;
                 }
             }
             let into = o.expected.entry(c.key).or_default();
@@ -1645,15 +1865,22 @@ fn sales_for_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Books, 
             o.count("sales", count);
             // The card processor deposits the day's card sales less fees in 2 days.
             if card > 0 {
-                b.bank.push((
-                    c.key,
-                    add_days(date, 2),
-                    card - fees,
-                    Pay::Deposit {
+                b.bank.push(BankLine {
+                    company: c.key,
+                    date: add_days(date, 2),
+                    cents: card - fees,
+                    pay: Pay::Deposit {
                         unit: o.places[p.key],
                         day: date.into(),
                     },
-                ));
+                    what: "BANKCARD MERCHANT DEP DES:SETTLEMENT".into(),
+                });
+            }
+            // A drawer can only be closed on its day or the next morning, so
+            // not on the network for past days (see `Driver::moves_clock`).
+            if d.moves_clock() && cash_cents > 0 {
+                d.clock_to(d.now_ns() + 5 * 60_000_000_000);
+                shop::close_drawer(d, o, b, c.key, p.key, date, cash_cents);
             }
         }
     }
@@ -1666,12 +1893,20 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
     let month = &last_day[0..7];
     for c in COMPANIES {
         let company = o.companies[c.key];
-        let lines: Vec<_> = b
+        let mut lines: Vec<BankLine> = b
             .bank
             .iter()
-            .filter(|(k, date, _, _)| *k == c.key && &date[0..7] == month)
+            .filter(|l| l.company == c.key && &l.date[0..7] == month)
             .cloned()
             .collect();
+        // The bank's monthly fee, which the approved rule files as it arrives.
+        lines.push(BankLine {
+            company: c.key,
+            date: last_day.to_string(),
+            cents: -BANK_FEE_CENTS,
+            pay: Pay::Fee,
+            what: BANK_FEE_TEXT.into(),
+        });
         if lines.is_empty() {
             continue;
         }
@@ -1681,16 +1916,11 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
         );
         let bank = banks[0].id;
         let mut rows: Vec<BankImportRow> = Vec::new();
-        for (i, (_, date, cents, pay)) in lines.iter().enumerate() {
-            let description = match pay {
-                Pay::Bill(_) => "ACH DEBIT VENDOR PAYMENT".to_string(),
-                Pay::Invoice(_) => "ACH CREDIT CLIENT PAYMENT".to_string(),
-                Pay::Deposit { .. } => "CARD SETTLEMENT DEPOSIT".to_string(),
-            };
+        for (i, l) in lines.iter().enumerate() {
             rows.push(BankImportRow {
-                posted_on: date.clone(),
-                amount_cents: *cents,
-                description: format!("{description} {:05}", i + 1),
+                posted_on: l.date.clone(),
+                amount_cents: l.cents,
+                description: format!("{} ID:{:05}", l.what, i + 1),
                 provider_id: None,
                 occurrence: 1,
             });
@@ -1746,8 +1976,20 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
             LIVE_SECOND_ACCOUNTANT.slug
         };
         let e = o.expected.entry(c.key).or_default();
-        for (i, (_, _, cents, pay)) in lines.iter().enumerate() {
-            let tag = format!("{:05}", i + 1);
+        let (mut matched, mut filed) = (0, 0);
+        for (i, line) in lines.iter().enumerate() {
+            let (cents, pay) = (&line.cents, &line.pay);
+            if matches!(pay, Pay::Fee) {
+                // Filed by the rule on import: never in the inbox.
+                assert!(
+                    !new.iter().any(|l| l.description.starts_with(BANK_FEE_TEXT)),
+                    "the bank fee rule files the fee as it arrives"
+                );
+                e.post("6700", "1000", -cents);
+                filed += 1;
+                continue;
+            }
+            let tag = format!("ID:{:05}", i + 1);
             let l = new
                 .iter()
                 .find(|l| l.description.ends_with(&tag))
@@ -1759,6 +2001,8 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
                     unit_id: *unit,
                     day: day.clone(),
                 },
+                Pay::Bag(id) => BankMatchTarget::CashBag(*id),
+                Pay::Fee => unreachable!(),
             };
             ok::<()>(
                 &format!("{matcher} matches a bank line ({pay:?})"),
@@ -1778,10 +2022,13 @@ fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
             match pay {
                 Pay::Bill(_) => e.post("2000", "1000", -cents),
                 Pay::Invoice(_) => e.post("1000", "1100", *cents),
-                Pay::Deposit { .. } => e.post("1000", "1090", *cents),
+                Pay::Deposit { .. } | Pay::Bag(_) => e.post("1000", "1090", *cents),
+                Pay::Fee => {}
             }
+            matched += 1;
         }
-        o.count("bank lines matched", lines.len() as u64);
+        o.count("bank lines matched", matched);
+        o.count("bank lines filed by a rule", filed);
     }
 }
 
@@ -1792,8 +2039,8 @@ fn wait_for_sales_days(d: &dyn Driver, b: &Books, last_day: &str) {
     let mut days: Vec<(u64, String)> = b
         .bank
         .iter()
-        .filter(|(_, date, _, _)| &date[0..7] == month)
-        .filter_map(|(_, _, _, pay)| match pay {
+        .filter(|l| &l.date[0..7] == month)
+        .filter_map(|l| match &l.pay {
             Pay::Deposit { unit, day } => Some((*unit, day.clone())),
             _ => None,
         })
