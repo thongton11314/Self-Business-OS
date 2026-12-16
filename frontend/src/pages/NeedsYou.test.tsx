@@ -58,8 +58,9 @@ test("timesheets are approved together, each through its own decision, with one 
     vi.advanceTimersByTime(UNDO_MS + 10);
   });
   await waitFor(() => expect(decide_task).toHaveBeenCalledTimes(2));
-  expect(decide_task).toHaveBeenCalledWith("Timesheet:1", true, "");
-  expect(decide_task).toHaveBeenCalledWith("Timesheet:2", true, "");
+  // Each approval carries its card as shown, so the canister re-checks it (0079).
+  expect(decide_task).toHaveBeenCalledWith("Timesheet:1", true, "", sheets[0].title);
+  expect(decide_task).toHaveBeenCalledWith("Timesheet:2", true, "", sheets[1].title);
   vi.useRealTimers();
 });
 

@@ -170,6 +170,8 @@ fn shifts_and_hours(d: &dyn Driver, o: &mut Outcome, b: &mut Books, today: &str)
 /// This month's point-of-sale files, the 1st to yesterday, for each shop
 /// company that has none for the day yet.
 fn sales_this_month(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Books, today: &str) {
+    // December falls after the September to November balance checks.
+    let checked = o.expected.clone();
     let mut day = format!("{}-01", &today[0..7]);
     while day.as_str() < today {
         let missing: Vec<&'static str> = o
@@ -185,11 +187,14 @@ fn sales_this_month(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Book
                         (day.clone(), Some(o.places[c.places[0].key])),
                     ),
                 );
-                v.is_empty()
+                // A place with a point-of-sale connection lists every day,
+                // with zeros until a file comes in.
+                v.iter().all(|s| s.sales_cents == 0)
             })
             .map(|c| c.key)
             .collect();
         if !missing.is_empty() {
+            o.count("sales days this month", missing.len() as u64);
             let all = o.only.replace(missing);
             super::sales_for_day(d, o, rng, b, &day, false);
             super::sales_for_day(d, o, rng, b, &day, true);
@@ -197,6 +202,7 @@ fn sales_this_month(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Book
         }
         day = add_days(&day, 1);
     }
+    o.expected = checked;
 }
 
 /// Wages for the month so far, one journal per company with a line per

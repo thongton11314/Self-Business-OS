@@ -930,11 +930,11 @@ fn a_cash_drawer_closes_blind_and_its_bag_is_matched_in_the_bank() {
     assert_eq!(close.status, CashCloseStatus::Review);
     assert_eq!(close.difference_cents, -1_500);
     assert!(close.bag.is_none(), "nothing over the float to bag");
-    let tasks = call_update::<ApiResult<Vec<organization::tasks_api::TaskView>>>(
+    let tasks = call_query::<ApiResult<Vec<organization::tasks_api::TaskView>>>(
         &o.pic,
         o.id,
         owner(),
-        "tasks",
+        "task_inbox",
         (),
     )
     .unwrap();

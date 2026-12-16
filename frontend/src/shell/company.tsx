@@ -69,7 +69,7 @@ export function useCompany(nodes: readonly NodeView[]) {
   const home = useQuery({
     queryKey: ["home", principal],
     enabled: !!api && !knowsOne && companies.length > 1,
-    queryFn: async () => ok(await api!.home()),
+    queryFn: async () => ok(await api!.home_view()),
     retry: false,
   });
   const company = chooseCompany(companies, fromScope, remembered, busiestCompany(home.data?.places ?? []));

@@ -243,7 +243,7 @@ fn five_hundred_people_work_a_day() {
     let mut jobs = Vec::new();
     for &(s, _) in &o.staff {
         query::<ApiResult<Me>>(&o.pic, o.id, s, "whoami", ()).unwrap();
-        update::<ApiResult<Vec<TaskView>>>(&o.pic, o.id, s, "tasks", ()).unwrap();
+        query::<ApiResult<Vec<TaskView>>>(&o.pic, o.id, s, "task_inbox", ()).unwrap();
         let now = o.pic.get_time().as_nanos_since_unix_epoch();
         let mine = query::<ApiResult<MyTimeView>>(
             &o.pic,
@@ -253,7 +253,7 @@ fn five_hundred_people_work_a_day() {
             (now - 86_400_000_000_000, now + 86_400_000_000_000),
         )
         .unwrap();
-        queries += 2;
+        queries += 3;
         let job = mine.places[0].job_id;
         update::<ApiResult<u64>>(&o.pic, o.id, s, "clock_in", (job, None::<u64>)).unwrap();
         jobs.push(job);
@@ -262,9 +262,9 @@ fn five_hundred_people_work_a_day() {
     let office = [o.owner, o.hr, o.accountant];
     for who in office.iter().copied().chain(o.managers.iter().map(|m| m.0)) {
         query::<ApiResult<Me>>(&o.pic, o.id, who, "whoami", ()).unwrap();
-        queries += 1;
-        update::<ApiResult<HomeView>>(&o.pic, o.id, who, "home", ()).unwrap();
-        update::<ApiResult<Vec<TaskView>>>(&o.pic, o.id, who, "tasks", ()).unwrap();
+        query::<ApiResult<HomeView>>(&o.pic, o.id, who, "home_view", ()).unwrap();
+        query::<ApiResult<Vec<TaskView>>>(&o.pic, o.id, who, "task_inbox", ()).unwrap();
+        queries += 3;
     }
     // Every tenth staff member files a $40 claim (no receipt needed under $75).
     for (i, &(s, loc)) in o.staff.iter().enumerate().filter(|(i, _)| i % 10 == 0) {
