@@ -106,6 +106,7 @@ pub fn record_path(record: &str) -> Option<String> {
         "journal" => "/books?tab=journals".into(),
         "claim" => "/expenses".into(),
         "directive" => "/oversight?tab=directives".into(),
+        "review" => "/oversight?tab=reviews".into(),
         "handover" => "/admin/owner".into(),
         "staff_invite" => "/admin/invitations".into(),
         "grant" => "/admin".into(),

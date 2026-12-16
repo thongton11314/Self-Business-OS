@@ -133,6 +133,8 @@ export function TimePage() {
   const plans = sees || manages;
   // Owners and admins rarely clock in: Team hours opens first for them (#535).
   const leads = [RoleKey.Owner, RoleKey.Admin].some((r) => roles.has(r));
+  // Labor cost on Team hours: the roles that read the books (#547).
+  const readsBooks = [RoleKey.Owner, RoleKey.FinanceController, RoleKey.Accountant, RoleKey.Cpa].some((r) => roles.has(r));
   const [tab, setTab] = useTabParam(plans ? (["clock", "hours", "timeline", "schedule"] as const) : (["clock", "timeline"] as const), leads ? "hours" : "clock");
   const scope = useScope();
 
@@ -157,7 +159,7 @@ export function TimePage() {
         value={tab}
         onChange={setTab}
       />
-      {tab === "hours" && api && <TeamHoursTab api={api} nodes={(nodes.data ?? []).filter((n) => n.kind !== NodeKindKey.Organization)} scope={sees ? scope : undefined} />}
+      {tab === "hours" && api && <TeamHoursTab api={api} nodes={(nodes.data ?? []).filter((n) => n.kind !== NodeKindKey.Organization)} scope={sees ? scope : undefined} labor={readsBooks} />}
       {tab === "timeline" && api && <TimelineTab api={api} nodes={(nodes.data ?? []).filter((n) => n.kind !== NodeKindKey.Organization)} scope={sees ? scope : undefined} />}
       {tab === "schedule" && api && <SchedulePlanner api={api} nodes={nodes.data ?? []} />}
       {tab === "clock" && (

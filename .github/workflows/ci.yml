@@ -13,12 +13,12 @@
 #     main without deploying staging (decision 0052, #439); staging deploys only
 #     for big updates. Benchmarks and Reproducible build also run here.
 #   - Docs-only changes skip Rust, Benchmarks and Reproducible build (#139).
-#   - A PR that changes only frontend/ and docs (decision 0074, #557) still runs
+#   - A PR that changes only frontend/ and docs (decision 0076, #557) still runs
 #     Rust, but only the Wasm build and the browser tests; format, lint, unit and
 #     PocketIC tests are for backend changes. main always runs every step.
 #   - Rust is the required check: it passes when "Rust build, unit and browser
 #     tests" and the three "PocketIC tests" shards, which run side by side, all
-#     passed (0074, #557).
+#     passed (0076, #557).
 #   - Every Monday a scheduled run repeats Rust on main without the build cache,
 #     so a stale cache can't hide a broken build (#557).
 # See docs/testing.md#ci-minutes.
@@ -65,7 +65,7 @@ jobs:
           # backend counts as a backend change.
           # *.md outside these paths is not docs: tests read benchmarks/organization.md.
           # backend=false only on a PR (dispatch) whose every changed file is docs
-          # or under frontend/ (0074, #557); main and the weekly run are always true.
+          # or under frontend/ (0076, #557); main and the weekly run are always true.
           # No Rust code reads frontend/; a change that needs the backend touches
           # canisters/ or a .did file, which is outside frontend/.
           code=true
@@ -119,7 +119,7 @@ jobs:
         if: needs.changes.outputs.backend == 'false'
         run: |
           echo "### Frontend and docs only" >> "$GITHUB_STEP_SUMMARY"
-          echo "This PR changes only frontend/ and docs, so format, lint, unit and PocketIC tests are skipped (decision 0074). The canister Wasm is still built and the browser tests run against it. main runs every step after the merge." >> "$GITHUB_STEP_SUMMARY"
+          echo "This PR changes only frontend/ and docs, so format, lint, unit and PocketIC tests are skipped (decision 0076). The canister Wasm is still built and the browser tests run against it. main runs every step after the merge." >> "$GITHUB_STEP_SUMMARY"
       - name: Format
         if: needs.changes.outputs.backend != 'false'
         run: cargo fmt --all --check
@@ -173,7 +173,7 @@ jobs:
 
   pocketic:
     # PocketIC integration, upgrade and Candid tests, split over three runners
-    # so they finish in about the time of the longest test (#557, decision 0074).
+    # so they finish in about the time of the longest test (#557, decision 0076).
     # Skipped only for a PR that changes nothing but frontend/ and docs.
     name: PocketIC tests (${{ matrix.shard.name }})
     needs: changes

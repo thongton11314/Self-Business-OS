@@ -1,4 +1,4 @@
-# 0074. Faster CI checks and fewer merge conflicts
+# 0076. Faster CI checks and fewer merge conflicts
 
 - Status: Accepted
 - Approved: 2026-12-16 by the owner, in the project thread ("Go ahead if not affect any", on the plan to skip the Rust check for screen, text and docs-only PRs, cache the build and stop every PR editing the shared status file), for issue #557

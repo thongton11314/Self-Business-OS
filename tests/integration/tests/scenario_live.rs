@@ -6,7 +6,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 use integration_tests::scenario::driver::{read, PicDriver};
-use integration_tests::scenario::{self, check, data, load_live, Stage, OWNER};
+use integration_tests::scenario::{self, check, data, load_live, load_live_only, Stage, OWNER};
 use integration_tests::*;
 use organization::api::*;
 use organization::metrics_api::InvariantsView;
@@ -119,21 +119,38 @@ fn the_staging_run_works_without_moving_the_clock() {
 
     let setup = load_live(&d, Stage::Setup);
     eprintln!("setup: {:#?}", setup.counts);
-    assert_eq!(setup.counts["people joined"], 23);
+    assert_eq!(setup.counts["people joined"], 29);
     // A setup run again (after a stop on staging) adds nothing twice.
     let again = load_live(&d, Stage::Setup);
-    assert_eq!(again.counts["people joined"], 23);
+    assert_eq!(again.counts["people joined"], 29);
     assert_eq!(again.companies, setup.companies);
     assert_eq!(again.places, setup.places);
     a_day_later(&pic);
 
+    // Staging already holds an earlier version's quarter for the first three
+    // companies (#555): load those first, as that version did ...
+    let old = load_live_only(&d, Stage::Quarter, Some(&["lotus", "crumb", "bluebonnet"]));
+    eprintln!("earlier quarter: {:#?}", old.counts);
+    let failed: Vec<_> = check::check(&d, &old, Some(own), &scenario::live_people())
+        .into_iter()
+        .filter(|c| !c.passed)
+        .collect();
+    assert!(failed.is_empty(), "failed checks: {failed:#?}");
+
+    // ... then the quarter stage again loads only the company that is new.
     let o = load_live(&d, Stage::Quarter);
     eprintln!("quarter: {:#?}", o.counts);
+    assert_eq!(o.only, Some(vec!["taproom"]));
     let failed: Vec<_> = check::check(&d, &o, Some(own), &scenario::live_people())
         .into_iter()
         .filter(|c| !c.passed)
         .collect();
     assert!(failed.is_empty(), "failed checks: {failed:#?}");
+
+    // A third run finds nothing left to load and doubles nothing.
+    let again = load_live(&d, Stage::Quarter);
+    assert_eq!(again.only, Some(vec![]));
+    assert_eq!(again.counts.get("bills"), None);
 
     let inv: InvariantsView =
         call_query::<ApiResult<InvariantsView>>(&pic, id, controller, "invariants", ()).unwrap();

@@ -14,7 +14,7 @@ Business OS is the owner's ICP + Rust back-office app. Chat history and Claude m
 ## Keep the memory current
 
 - A decision changed or was made: add a record in `docs/decisions/` (copy `template.md`; supersede, don't rewrite). Only the owner approves decisions; link where they did.
-- Project state changed (something done, started, blocked or unblocked): update `docs/STATUS.md`. Something done: don't append to the Done table; add one file `docs/status/YYYY-MM-DD-<issue>-<slug>.md` holding its row (`| date | what | where |`), so PRs don't collide on the table's last line ([0074](docs/decisions/0074-faster-ci-and-merges.md)). `scripts/status-fold.sh` folds those files into the table now and then.
+- Project state changed (something done, started, blocked or unblocked): update `docs/STATUS.md`. Something done: don't append to the Done table; add one file `docs/status/YYYY-MM-DD-<issue>-<slug>.md` holding its row (`| date | what | where |`), so PRs don't collide on the table's last line ([0076](docs/decisions/0076-faster-ci-and-merges.md)). `scripts/status-fold.sh` folds those files into the table now and then.
 - The live design doc changed: refresh the snapshot in `docs/design/` in the same PR.
 - The `Metadata` check fails a PR that touches `icp.yaml`, `deny.toml`, `build/`, `scripts/`, `.github/workflows/`, or a `.did` file without also changing `docs/`. Only add the `no-docs-needed` label when nothing in the docs is affected, and say why in the PR.
 

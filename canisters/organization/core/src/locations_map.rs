@@ -56,6 +56,15 @@ pub struct Pin {
     pub target_margin_bp: Option<i64>,
     /// The viewer may move this pin.
     pub can_edit: bool,
+    /// Home's alerts about this place, worst first (hover card, #549).
+    pub alerts: Vec<PinAlert>,
+}
+
+/// One thing that needs the owner at a place, and where it is acted on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PinAlert {
+    pub text: String,
+    pub path: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,6 +102,7 @@ pub fn provider(conn: &Connection) -> CoreResult<Provider> {
 pub fn view(conn: &Connection, ctx: &Ctx) -> CoreResult<MapView> {
     let h = home::home(conn, ctx)?;
     let mut pins = Vec::new();
+    let home_alerts = h.alerts;
     for p in h.places {
         let (address, lat, lng): (Option<String>, Option<i64>, Option<i64>) = conn.query_row(
             "SELECT n.address, p.lat_e6, p.lng_e6 FROM node n LEFT JOIN node_pin p ON p.node_id = n.id WHERE n.id = ?1",
@@ -113,6 +123,14 @@ pub fn view(conn: &Connection, ctx: &Ctx) -> CoreResult<MapView> {
             margin_bp: p.margin_bp,
             target_margin_bp: p.target_margin_bp,
             can_edit: access::allows(conn, ctx, cap::ORG_MANAGE, p.unit_id),
+            alerts: home_alerts
+                .iter()
+                .filter(|a| a.node_id == Some(p.unit_id))
+                .map(|a| PinAlert {
+                    text: a.text.clone(),
+                    path: a.path.clone(),
+                })
+                .collect(),
         });
     }
     let placed: Vec<(String, i64, i64)> = pins

@@ -1,4 +1,4 @@
-# cargo-nextest settings for the PocketIC integration tests (#557, decision 0074).
+# cargo-nextest settings for the PocketIC integration tests (#557, decision 0076).
 # CI runs `cargo nextest run -p integration-tests --profile ci`: every test in its
 # own process, one per core, so the 40 test files no longer wait on each other.
 # Locally, `cargo test -p integration-tests` still works and runs the same tests.

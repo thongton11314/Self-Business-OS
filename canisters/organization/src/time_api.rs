@@ -631,6 +631,37 @@ pub struct TeamHoursView {
     pub own_only: bool,
 }
 
+/// Labor cost against posted sales at one place, or the total (#547).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct LaborShareView {
+    /// None for the total.
+    pub place_id: Option<u64>,
+    pub sales_cents: i64,
+    /// None when fewer than 3 people worked there, so nobody's pay shows.
+    pub labor_cents: Option<i64>,
+    pub people: u32,
+    /// Labor as a whole percent of sales; none without sales or when hidden.
+    pub pct: Option<u32>,
+}
+
+impl From<bos_core::team_hours::LaborShare> for LaborShareView {
+    fn from(l: bos_core::team_hours::LaborShare) -> Self {
+        Self {
+            pct: l.pct(),
+            place_id: l.place_id.map(|p| p as u64),
+            sales_cents: l.sales_cents,
+            labor_cents: l.labor_cents,
+            people: l.people,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct LaborSharesView {
+    pub places: Vec<LaborShareView>,
+    pub total: LaborShareView,
+}
+
 impl From<bos_core::team_hours::TeamHours> for TeamHoursView {
     fn from(t: bos_core::team_hours::TeamHours) -> Self {
         Self {

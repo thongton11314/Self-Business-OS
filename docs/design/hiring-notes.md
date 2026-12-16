@@ -1,6 +1,6 @@
 # Hiring, onboarding and offboarding notes (#77)
 
-Design doc "Onboarding" and "Offboarding", mockup board 11, approval matrix row "Hire or pay rate change".
+Design doc "Onboarding" and "Offboarding", mockup board 11, approval matrix row "Hire or pay rate change". Progress view, owners and due dates, held items, licenses, documents and dated pay changes: boards 89 to 96, decision [0075](../decisions/0075-joining-and-leaving-progress.md) (#586 to #592).
 
 ## Flow
 

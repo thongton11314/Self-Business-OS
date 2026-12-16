@@ -1,10 +1,11 @@
 # The real-world scenario
 
-One owner's three companies run a full quarter through Business OS, entered the way people would enter it in the app. It is the project's shared test data: every session can load it, check a change against it and extend it, instead of building a new sample each time ([#430](https://github.com/thongton11314/Self-Business-OS/issues/430)). The same scenario runs on staging once development is finished ([#431](https://github.com/thongton11314/Self-Business-OS/issues/431), [0053](decisions/0053-real-scenario-in-the-staging-organization.md)).
+One owner's four companies run a full quarter through Business OS, entered the way people would enter it in the app. It is the project's shared test data: every session can load it, check a change against it and extend it, instead of building a new sample each time ([#430](https://github.com/thongton11314/Self-Business-OS/issues/430)). The same scenario runs on staging once development is finished ([#431](https://github.com/thongton11314/Self-Business-OS/issues/431), [0053](decisions/0053-real-scenario-in-the-staging-organization.md)).
 
 - Code: `tests/integration/src/scenario/` (cast in `data.rs`, the run in `mod.rs`, how calls reach a canister in `driver.rs`).
 - Test: `tests/integration/tests/scenario.rs` (Rust job, about 3 minutes).
-- Version: `SCENARIO_VERSION = 2` (2: one accountant per company, the owner matches the bank statements, #435), seed `0x0431_2026_0901`.
+- Version: `SCENARIO_VERSION = 4` (4: the screens version 3 left empty, see below, #564; 3: a bar company, map pins, shop shifts and clock-ins, cash drawers, bank-feed-style lines with a fee rule, a move, next year's budgets, #555; 2: one accountant per company, the owner matches the bank statements, #435), seed `0x0431_2026_0901`. Version 3's flows live in `shop.rs` and draw from their own random stream; version 4's live in `extras.rs` and draw none.
+- Checklists for clicking through each feature on the local replica: [scenario-checklists.md](scenario-checklists.md).
 
 ## The business
 
@@ -13,8 +14,11 @@ One owner's three companies run a full quarter through Business OS, entered the 
 | Lotus Petal Nails & Spa LLC | Plano, Frisco, Richardson | Nail and spa services by point-of-sale file, card tips |
 | Golden Crumb Bakery LLC | Deep Ellum (Dallas), South Congress (Austin) | Bakery and coffee by point-of-sale file with 8.25% sales tax; a monthly wholesale invoice to Trinity Grove Café |
 | Bluebonnet Books & Tax Co. | Houston office | Bookkeeping by the hour for Magnolia Dental Group, Bayou City Movers and Rice Village Florist |
+| Lone Star Taproom LLC (v3) | Lower Greenville (Dallas), Magnolia (Fort Worth) | Drinks and bar food in the evening by point-of-sale file, 8.25% sales tax, card tips around 20%; closed Mondays |
 
-23 people: the owner adds Avery Quinn (Admin), who invites the leadership (Linh Tran HR, Morgan Ellis finance controller, Priya Nair accountant, Daniel Okafor outside CPA until April 2027). The owner asks HR to hire six location managers; each manager asks HR to hire their two staff. Each person signs in with their own key, opens their invite and is let in.
+Every place has a map pin where its invented address would be (set by Avery in setup).
+
+29 people: the owner adds Avery Quinn (Admin), who invites the leadership (Linh Tran HR, Morgan Ellis finance controller, Priya Nair accountant, Daniel Okafor outside CPA until April 2027). The owner asks HR to hire eight location managers (Jake Whitfield and Carmen Ruiz run the bars); each manager asks HR to hire their two staff. Each person signs in with their own key, opens their invite and is let in.
 
 ## The quarter
 
@@ -36,8 +40,30 @@ The organization exists with its owner. Setup runs the week of 24 August 2026; a
 | 21:30 daily | Managers | The day's point-of-sale file (about 40 to 130 sales per shop), posted overnight by the timer |
 | 3rd | Priya, owner | Last month's bank statement imported by Priya and matched by the owner as the second person ([0054](decisions/0054-owner-works-every-company-bank-inbox.md)): bill payments, client payments and card deposits (card sales less fees, two days later) |
 | 5th | Priya | Close checklist ticked and last month soft-closed |
+| Setup (v3) | Priya, owner | A rule files the bank's $15 "MONTHLY MAINTENANCE FEE" to Bank fees (6700); the owner approves it as the second person, so it files imported lines too |
+| Setup (v3) | Shop managers | A "Front counter" drawer with a $200 float per shop |
+| After each file (v3) | Shop managers | Blind drawer count: 7 in 10 exact, the rest up to $9 over or short (posts by itself); Frisco on 17 October ($23.50 short) and Lower Greenville on 21 November ($15 over) wait for the owner, who accepts them at 8:15 the next morning. The bag (count less float) is deposited the next day and matched in the statement |
+| 23:45 daily (v3) | Bar managers | The bar's point-of-sale file after last call (about 60 tabs, more Thursday to Saturday), then the drawer |
+| Fridays from 30 October (v3) | Shop managers | Next week's shifts planned and published: salons 10 to 6 (Sunday 12 to 5), bakers 5:30 to 1:30, baristas 6:30 to 2:30, bars 4 to 11:30; five shifts each, except Diego Santos's six 7.5-hour mornings (overtime) |
+| November shifts (v3) | Shop staff | Clock in and out against the shifts: most within 8 minutes early to 4 minutes late, about 6% at 4 minutes, 8% 6 to 25 minutes late, 2% no-shows; Mai Nguyen's first shift a second inside the 5-minute grace, her second a second past it |
+| 9 November (v3) | Linh | Moves Jessica Lam from Plano to Frisco from Monday 16 November (her Plano access ends, Frisco's starts that midnight) |
+| 7 December (v3) | Shop managers, owner | 2027 budget started from 2026 plus 5% and submitted; the owner approves six and sends Richardson back ("Rent goes up in March") |
+| 7 December (v3) | Morgan | Saves a what-if: a third Golden Crumb in Houston Heights from April, half on a loan at 8% |
+| 7 December (v3) | Linh | Starts the "Fall 2026" review cycle (September to November; self reviews due 14 December, reviews 21 December): each person gets a self-review task and their reviewer a review task. Review text is sealed with vetKeys in the browser, so the scenario writes none |
+| 7 December (v4) | Owner | A twice-a-month pay schedule for every company; margin targets and cash floors on Home |
+| 7 December (v4) | Anh Le, Thu Ha, Emily Chen; their managers | Time off: Anh's holiday week (Dec 21 to 24) and Thu's sick day (Dec 3) approved; Emily's January week left waiting for Marcus |
+| 7 December (v4) | Brianna Cole, Olivia Grant; their managers | Missed clock-ins: Brianna's early Saturday sent back by Kevin ("ask me before coming in early"); Olivia's delivery morning left waiting for Rosa |
+| 7 December (v4) | Owner, Tina, Jake | Directives: Plano's holiday hours (Tina answers); a second ice machine for Lower Greenville (open) |
+| 7 December (v4) | Priya, Morgan | November's bank statement agreed for every company (statement end = $20,000 opening plus every line and fee through November) and signed off |
+| 7 December (v4) | Priya | A $300 petty cash tin at each salon, topped up from the bank and counted; Frisco's count is $13.50 short and waits for review |
+| 7 December (v4) | Salon and bakery managers | Nine regular customers, some with marketing consent |
+| 7 December (v4) | Owner | Bluebonnet's 16 to 30 November pay period approved, marked sent to the provider, its register (IDs BB-101, BB-102) imported and posted on 4 December: both bookkeepers get a pay stub |
 
-Version 2 makes 28,891 sales, 127 bills, 12 invoices, 130 clock-ins, 28 approved timesheets, 55 claims, 565 matched bank lines and 9 month closes (about 2,150 update calls). The test pins these numbers.
+Days that aren't usual, for the "same weekday" comparisons on Sales: a stormy Tuesday (13 October, 60% everywhere), the bars' night before Thanksgiving (25 November, 180%), Thanksgiving (salons closed, bakeries 180%, bars 60%) and Black Friday at the salons (130%).
+
+Bank lines read the way a bank feed words them (Plaid sandbox style): `PRAIRIE COMMERCIAL PROP DES:ACH PMT ID:00012`, `MAGNOLIA DENTAL GROUP DES:PAYMENT`, `BANKCARD MERCHANT DEP DES:SETTLEMENT`, `DEPOSIT BRANCH 0412`, `MONTHLY MAINTENANCE FEE`. They still arrive by statement file; real Plaid outcalls need mocked outcalls and are a follow-up.
+
+Version 3 makes 41,203 sales, 165 bills, 12 invoices, 130 bookkeeper clock-ins and 279 shop clock-ins against 288 published shifts, 28 approved timesheets, 63 claims, 607 drawer closes (2 reviewed by the owner), 1,352 matched bank lines and 12 filed by the fee rule, 12 month closes, 1 move, 7 budgets, 1 what-if and 29 open reviews (about 4,830 update calls, about 7 minutes). Version 4 adds 3 time-off requests (2 approved), 2 time fixes, 2 directives (1 answered), 4 signed-off bank months, 3 petty cash funds, 9 customers, 4 Home targets, 4 pay schedules and 1 posted pay period with 2 stubs. The test pins these numbers.
 
 ## What the test checks
 
@@ -47,7 +73,17 @@ Version 2 makes 28,891 sales, 127 bills, 12 invoices, 130 clock-ins, 28 approved
 - Revenue on the P&L equals point-of-sale sales plus invoices.
 - The owner's own company is untouched, and the scenario's accountant can't read it.
 - A location manager reads their own place's P&L and is refused another's; staff can't read the books.
-- Home opens for all 23 people.
+- Home opens for all 29 people.
+- (v3) Every place has its pin on the locations map, at its coordinates.
+- (v3) Team hours for November: each shop person's on-time, late and no-show counts equal the scenario's own, and overtime is within a minute a shift of it (each call moves the replica's clock a hair); the six-morning baker has at least 20 hours of overtime; a second inside the grace is on time and a second past it late.
+- (v3) The move is on Jessica's record and her clock offers only Frisco.
+- (v3) No drawer close waits for the owner; cash drawers (1050) empty into bags every night, and bags, over and short (6950) and bank fees (6700) are in the balance checks.
+- (v3) 2027 budgets: approved at six shops, sent back at Richardson.
+- (v3) HR's "Fall 2026" review cycle is open.
+- (v4) Something waits in Tasks: a time-off request for Marcus, a time fix for Rosa, an open directive for Jake.
+- (v4) November's bank statement is signed off for every company, at a statement balance equal to the books.
+- (v4) A bookkeeper sees their 16 to 30 November pay stub.
+- (v4) Everything is dated December, so the September to November balance checks don't move.
 
 ## Run it
 
@@ -64,6 +100,8 @@ cargo build -p integration-tests --bin e2e_replica
 cd frontend && E2E_SCENARIO=1 npx playwright test --ui   # or any e2e spec
 ```
 
+The replica's clock jumps to the real date when it goes live. To have this week's sales, drawers and clock-ins too, carry the shops' days on to yesterday: `E2E_SCENARIO_UNTIL=2026-12-15` (or `e2e_replica <owner> --scenario --until=2026-12-15`). Only the plain load is pinned and checked.
+
 ## On staging (#431)
 
 The same scenario runs on staging from the manual **Scenario on staging** workflow (`.github/workflows/staging-scenario.yml`, `scripts/staging-scenario.sh`, the `scenario_staging` binary). The owner asks for it; it writes to the staging organization and spends about 2 to 3.5T staging cycles (measured 0.85T on PocketIC, which charges like a 13-node subnet; staging's subnet costs 2 to 4 times that, see [hosting-incidents.md](hosting-incidents.md)), and keeps about 170 MB more data, about 10 to 20B cycles a day of storage.
@@ -74,7 +112,7 @@ The same scenario runs on staging from the manual **Scenario on staging** workfl
 
 Each person signs their own calls through icp-cli with a key derived from the staging deploy key ([0062](decisions/0062-staging-scenario-keys-from-the-deploy-key.md)), so the same people come back each stage and nothing is stored in between. The keys are app sign-ins only, never canister controllers; taking the runner's Admin role away in the app stops it.
 
-The network can't move the clock, so the staging run differs from the local one (`Driver::moves_clock`):
+The network can't move the clock, so the staging run differs from the local one (`Driver::moves_clock`). Version 3 on staging adds the bar company, map pins, drawers and the fee rule, but skips past shifts, clock-ins and drawer counts (both must happen on the day), the move (its first day is past) and the budgets (the owner decides them). On an organization that already holds an earlier version, the quarter stage loads only the companies with no bank account yet (`not_loaded_yet`), so earlier months, bills and statements are never doubled; people who already have access get the same role at the new company, and directory records are reused by name. `scenario_live` rehearses exactly that: the first three companies, then the bar alone, then a run that loads nothing. The owner chose this way to add version 3 to staging on 2026-12-16 (#555).
 
 | Local run | On staging |
 |---|---|
@@ -124,4 +162,4 @@ Everything is made up: names, `example.com` emails and invented street numbers i
 - Add a flow to `run_day` (or setup) as the person who would do it, and post its effect on the books with `Expected::post` so the balance checks cover it.
 - Keep it deterministic: draw every random number from the scenario's `Rng`, never from the clock or the canister.
 - Update the pinned counts in `tests/scenario.rs`, bump `SCENARIO_VERSION` and update this page in the same PR.
-- Ideas for version 2: cash drawer closes and deposit bags, petty cash, payroll registers, refunds, Square sales and bank feeds with mocked outcalls, budgets, a hire who leaves.
+- Still empty after version 4 (ideas for version 5): written and signed performance reviews and month review write-ups (text sealed in the browser or written by Ask), petty cash purchases and paid-outs (need a receipt upload), refunds, Square sales and Plaid feeds with mocked outcalls, a hire who leaves, booking (#520), loans, repeating bills, dashboards and saved views, Compare locations groups.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Folds the "Done" rows waiting in docs/status/ into the Done table of
 # docs/STATUS.md, oldest file name first, then deletes those files (#557,
-# decision 0074).
+# decision 0076).
 #
 # Each PR that finishes something adds its row as its own file,
 # docs/status/YYYY-MM-DD-<issue>-<slug>.md, instead of appending to the table,
