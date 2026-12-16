@@ -69,9 +69,12 @@ test("the owner role fits only the organization and a location manager only a lo
   expect(fitsPlace(RoleKey.Owner, NodeKindKey.Region)).toBe(false);
 });
 
-test("an owner doesn't see technical settings while there is an Admin (0051)", () => {
+test("an owner doesn't see Roles or Operations while there is an Admin, but keeps Integrations (0051, 0066)", () => {
   const labels = adminLinks([RoleKey.Owner], true).map((l) => l.label);
-  for (const hidden of ["Roles", "Integrations", "Operations"]) expect(labels).not.toContain(hidden);
+  for (const hidden of ["Roles", "Operations"]) expect(labels).not.toContain(hidden);
+  expect(labels).toContain("Integrations");
+  expect(adminLinks([RoleKey.Admin]).map((l) => l.label)).toContain("Integrations");
+  expect(adminLinks([RoleKey.Accountant]).map((l) => l.label)).not.toContain("Integrations");
   expect(labels).toContain("Owner");
   expect(settingsHiddenFor([RoleKey.Admin], 1)).toBe(false);
   expect(settingsHiddenFor([RoleKey.Owner], 0)).toBe(false);

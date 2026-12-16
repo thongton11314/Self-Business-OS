@@ -157,8 +157,11 @@ const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
   [RoleKey.Staff]: [{ today: [], time: [], expenses: [], ask: [], me: [] }],
 };
 
-/** Technical settings an owner doesn't see while the organization has an Admin (0051). */
-export const SETTINGS_SUBS: SubId[] = ["integrations", "operations"];
+/**
+ * Technical settings an owner doesn't see while the organization has an Admin (0051).
+ * Integrations stays: the owner pastes every outside key there (0020, 0066).
+ */
+export const SETTINGS_SUBS: SubId[] = ["operations"];
 
 /** The grouped desktop menu for these roles (empty when there are none), less any `hide` items. */
 export function menuGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE, hide: readonly SubId[] = []): MenuGroup[] {

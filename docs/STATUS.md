@@ -195,6 +195,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-15 | Metadata fails a PR that adds merge-conflict markers (#488): lines added by the PR that are `<<<<<<< ...`, `>>>>>>> 4706dad (ci(platform): fail PRs that add merge-conflict markers)
 | 2026-12-16 | Plaid is the bank feed: real banks connect through Plaid Link on its free Trial (10 banks); SimpleFIN stays built as a backup; Plaid Production still waits for the owner. Next step is the owner's Plaid sandbox key on staging | [0065](decisions/0065-plaid-is-the-bank-feed.md), #176 |
 | 2026-12-16 | Staging review for consistency, responsiveness and missing features: 32 screens at desktop, tablet and phone widths on the scenario data; 13 fixes filed by priority (#507 to #519), 5 planned features found unbuilt (#520 to #524), owner questions in #525 | [staging review](design/staging-review-2026-12-16.md) |
+| 2026-12-16 | Owners always see Integrations (menu and Admin page), even when an Admin exists; on staging the test runner's Admin had hidden it from the owner. Roles and Operations stay hidden per 0051 | [0066](decisions/0066-owners-always-see-integrations.md), #505 |
 
 ## In progress
 

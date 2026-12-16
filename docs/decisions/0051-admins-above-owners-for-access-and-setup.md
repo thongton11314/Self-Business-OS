@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Approved: 2026-12-15 by the owner, in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdKFgtzgnE4q1FLMg1cuQU5s): "Business Owner know how to use, admin know how to configure" and "Admin is ultimate, Owner level is still below Admin level"; decision cards "Choose how to split Owner (uses the app) and Admin (configures it)" (option "Hide settings when an Admin exists") and "Choose what 'Admin above Owner' should mean" (option "Admin controls access and setup")
+- Point 5 amended by [0066](0066-owners-always-see-integrations.md): owners always see Integrations
 - Amends [0042](0042-owners-only-by-handover-with-confirmed-email.md), [0048](0048-one-role-per-person.md) and [0050](0050-several-owners-and-stepping-down.md)
 
 ## Decision
