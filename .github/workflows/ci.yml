@@ -16,6 +16,9 @@
 #   - A PR that changes only frontend/ and docs (decision 0074, #557) still runs
 #     Rust, but only the Wasm build and the browser tests; format, lint, unit and
 #     PocketIC tests are for backend changes. main always runs every step.
+#   - Rust is the required check: it passes when "Rust build, unit and browser
+#     tests" and the three "PocketIC tests" shards, which run side by side, all
+#     passed (0074, #557).
 #   - Every Monday a scheduled run repeats Rust on main without the build cache,
 #     so a stale cache can't hide a broken build (#557).
 # See docs/testing.md#ci-minutes.
