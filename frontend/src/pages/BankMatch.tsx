@@ -17,7 +17,7 @@ import {
 } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 import { signed } from "./BankPage";
-import { useT, type MessageKey } from "../i18n";
+import { useT, type MessageKey, shortDate } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -94,7 +94,7 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
         <div>
           <p className="font-medium">{line.description}</p>
           <p className="text-sm text-slate-500">
-            {line.posted_on} · {signed(line.amount_cents)}
+            {shortDate(line.posted_on)} · {signed(line.amount_cents)}
           </p>
         </div>
         <button type="button" className={button} onClick={p.close}>
@@ -130,7 +130,7 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
               {p.detail.suggestions.map((c) => (
                 <li key={key(c)} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span>
-                    {c.label} <span className="text-slate-500">· {c.date}</span>
+                    {c.label} <span className="text-slate-500">· {shortDate(c.date)}</span>
                   </span>
                   <button type="button" className={primary} onClick={() => run(() => p.actions.match(line.id, [{ target: c.target, amount_cents: amount }]))}>
                     {t("bank.match")}

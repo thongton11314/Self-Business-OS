@@ -84,7 +84,7 @@ test("the panel shows measures and at-risk customers and exports the list", asyn
   fireEvent.click(screen.getByRole("button", { name: "Export list" }));
   await waitFor(() => expect(revoke).toHaveBeenCalled());
   expect(exportAtRisk).toHaveBeenCalledWith({ __kind__: "Unit", Unit: 3n });
-  expect(screen.getByText("As of 12/13/2026. Updated once a day.")).toBeInTheDocument();
+  expect(screen.getByText("As of Dec 13, 2026. Updated once a day.")).toBeInTheDocument();
 });
 
 test("a new location with no history and a person without access", async () => {

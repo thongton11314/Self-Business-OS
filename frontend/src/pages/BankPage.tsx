@@ -5,7 +5,7 @@
 import { Tabs } from "../nav/Tabs";
 import { useTabParam } from "../nav/tabs";
 import { EmptyPage } from "../shell/EmptyPage";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
@@ -36,7 +36,7 @@ import { LinePanel, Rules, type MatchActions } from "./BankMatch";
 import { Reconcile, type ReconcileActions } from "./BankReconcile";
 import { Checks, type CheckActions } from "./BankChecks";
 import { uploadFile } from "../api/files";
-import { dateLocale, useT, type MessageKey } from "../i18n";
+import { dateLocale, useT, type MessageKey, shortDate } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -49,6 +49,32 @@ export const KIND_LABEL: Record<BankAccountKind, MessageKey> = {
 };
 
 /** Signed amount as money: "+$250.00" in, "−$12.50" out. */
+/** Which lines the inbox shows; "review" is the new ones, still waiting for a decision (#509). */
+export type LineFilter = "review" | "matched" | "filed" | "excluded" | "all";
+const FILTER_STATUS: Record<LineFilter, BankLineStatus | undefined> = {
+  review: BankLineStatus.New,
+  matched: BankLineStatus.Matched,
+  filed: BankLineStatus.Categorized,
+  excluded: BankLineStatus.Excluded,
+  all: undefined,
+};
+const FILTER_LABEL: Record<LineFilter, MessageKey> = {
+  review: "bank.filter.review",
+  matched: "bank.filter.matched",
+  filed: "bank.filter.filed",
+  excluded: "bank.filter.excluded",
+  all: "bank.filter.all",
+};
+const LINE_PAGE = 50;
+
+/** The inbox's filter and paging, from the screen that loads the lines. */
+export interface InboxPaging {
+  filter: LineFilter;
+  onFilter(f: LineFilter): void;
+  hasMore: boolean;
+  onMore(): void;
+}
+
 const STATUS_LABEL: Record<BankLineStatus, MessageKey> = {
   [BankLineStatus.New]: "bank.line.new",
   [BankLineStatus.Matched]: "bank.line.matched",
@@ -91,10 +117,14 @@ export function BankPage() {
     retry: false,
     queryFn: async () => ok(await api!.list_accounts(company!)),
   });
-  const lines = useQuery({
-    queryKey: ["bank-lines", principal, company?.toString()],
+  // The inbox opens on lines that still need a decision, 50 at a time (#509).
+  const [lineFilter, setLineFilter] = useState<LineFilter>("review");
+  const lines = useInfiniteQuery({
+    queryKey: ["bank-lines", principal, company?.toString(), lineFilter],
     enabled,
-    queryFn: async () => ok(await api!.list_bank_lines(company!, { limit: 200 })),
+    initialPageParam: undefined as bigint | undefined,
+    queryFn: async ({ pageParam }) => ok(await api!.list_bank_lines(company!, { status: FILTER_STATUS[lineFilter], before_id: pageParam, limit: LINE_PAGE })),
+    getNextPageParam: (last) => (last.length < LINE_PAGE ? undefined : last[last.length - 1].id),
   });
   const feeds = useQuery({
     queryKey: ["bank-feeds", principal, company?.toString()],
@@ -220,7 +250,8 @@ export function BankPage() {
           accounts={accounts.data ?? []}
           ledgerAccounts={ledger.data ?? []}
           units={nodes.filter((n) => n.legal_entity_id === company && n.kind !== NodeKindKey.LegalEntity && !n.archived)}
-          lines={lines.data ?? []}
+          lines={lines.data?.pages.flat() ?? []}
+          inbox={{ filter: lineFilter, onFilter: setLineFilter, hasMore: !!lines.hasNextPage, onMore: () => void lines.fetchNextPage() }}
           canOperate={!ledger.error}
           actions={actions}
           feeds={feeds.data && <BankFeeds accounts={accounts.data ?? []} view={feeds.data} canOperate={!ledger.error} actions={feedActions} />}
@@ -250,6 +281,7 @@ export function BankScreen(p: {
   ledgerAccounts: AccountView[];
   units: NodeView[];
   lines: BankLineView[];
+  inbox?: InboxPaging;
   canOperate: boolean;
   actions: BankActions;
   /** The Bank feeds tab (#88), when the caller may see it. */
@@ -283,7 +315,9 @@ export function BankScreen(p: {
     <div className="mt-4">
       <Tabs tabs={tabs} value={tab} onChange={setTab} label={t("menu.bank")} />
       <div className="mt-4">
-        {tab === "inbox" && <Inbox accounts={p.accounts} lines={p.lines} ledgerAccounts={p.ledgerAccounts} units={p.units} canOperate={p.canOperate} openLine={p.openLine} actions={p.matchActions} />}
+        {tab === "inbox" && (
+          <Inbox accounts={p.accounts} lines={p.lines} paging={p.inbox} ledgerAccounts={p.ledgerAccounts} units={p.units} canOperate={p.canOperate} openLine={p.openLine} actions={p.matchActions} />
+        )}
         {tab === "reconcile" && p.reconcile}
         {tab === "checks" && p.checks}
         {tab === "rules" && p.rules && p.matchActions && (
@@ -325,9 +359,11 @@ function Inbox({
   canOperate,
   openLine,
   actions,
+  paging,
 }: {
   accounts: BankAccountView[];
   lines: BankLineView[];
+  paging?: InboxPaging;
   ledgerAccounts: AccountView[];
   units: NodeView[];
   canOperate: boolean;
@@ -353,6 +389,21 @@ function Inbox({
     <section aria-label={t("bank.bankInbox")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-500">{t("bank.everyLineFromFiles")}</p>
+        {paging && (
+          <div role="group" aria-label={t("bank.filter.label")} className="flex flex-wrap gap-1">
+            {(Object.keys(FILTER_LABEL) as LineFilter[]).map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={paging.filter === f}
+                className={`rounded-full border px-3 py-1 text-sm ${paging.filter === f ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 dark:border-slate-700"}`}
+                onClick={() => paging.onFilter(f)}
+              >
+                {t(FILTER_LABEL[f])}
+              </button>
+            ))}
+          </div>
+        )}
         <select aria-label={t("bank.account")} className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
           <option value="">{t("bank.allAccounts")}</option>
           {accounts.map((a) => (
@@ -384,7 +435,7 @@ function Inbox({
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
             {shown.map((l) => (
               <tr key={l.id.toString()}>
-                <td className="whitespace-nowrap py-2 pr-3">{l.posted_on}</td>
+                <td className="whitespace-nowrap py-2 pr-3">{shortDate(l.posted_on)}</td>
                 <td className="py-2 pr-3">
                   {openLine ? (
                     <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => open(l.id)}>
@@ -402,13 +453,18 @@ function Inbox({
             {shown.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-3 text-slate-500">
-                  {t("bank.noLinesYetImport")}
+                  {paging?.filter === "review" && accounts.length > 0 ? t("bank.nothingToReview") : t("bank.noLinesYetImport")}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      {paging?.hasMore && (
+        <button type="button" className={`${button} mt-3`} onClick={paging.onMore}>
+          {t("ui.showMore")}
+        </button>
+      )}
     </section>
   );
 }
@@ -687,7 +743,7 @@ export function ImportFlow({ accounts, actions }: { accounts: BankAccountView[];
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {mapped.rows.slice(0, 8).map((r, i) => (
                 <tr key={i}>
-                  <td className="py-1 pr-3">{r.posted_on}</td>
+                  <td className="whitespace-nowrap py-1 pr-3">{shortDate(r.posted_on)}</td>
                   <td className="py-1 pr-3">{r.description}</td>
                   <td className="py-1 text-right tabular-nums">{signed(r.amount_cents)}</td>
                 </tr>

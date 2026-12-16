@@ -299,7 +299,7 @@ export function OversightPage() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <Crumbs parent="insights" />
-          <h1>{tab === "compare" ? t("ov.title") : tab === "directives" ? t("dir.title") : t("rev.title")}</h1>
+          <h1 className="text-2xl font-semibold">{tab === "compare" ? t("ov.title") : tab === "directives" ? t("dir.title") : t("rev.title")}</h1>
         </div>
         <Tabs
           tabs={(

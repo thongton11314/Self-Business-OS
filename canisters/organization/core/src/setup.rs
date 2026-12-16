@@ -15,15 +15,15 @@ pub enum Step {
     Entities,
     /// Offices and locations under each company.
     Locations,
-    /// Bank connections (arrives with the Bank epic).
+    /// Bank accounts (done once any company has one).
     Banks,
-    /// Opening balances (arrives with the Books epic).
+    /// Opening balances (done once a company has entered them).
     OpeningBalances,
     /// Invites to managers, accountants and staff.
     Team,
     /// Approval limits per role (suggested limits apply until changed).
     Limits,
-    /// Point of sale per location (arrives with Sales).
+    /// Point of sale per location (done once one is connected).
     PointOfSale,
     /// Starting dashboard (arrives with the dashboard builder).
     Dashboard,
@@ -61,10 +61,8 @@ impl Step {
     /// Whether the screen this step leads to exists in this build. Steps that
     /// aren't available can only be skipped until their feature ships.
     pub fn available(self) -> bool {
-        matches!(
-            self,
-            Step::Entities | Step::Locations | Step::Team | Step::Limits
-        )
+        // Bank, Books and Sales have shipped, so their steps lead to them (#527).
+        !matches!(self, Step::Dashboard)
     }
 
     /// Whether the owner can skip it. The first company is the only thing
@@ -139,7 +137,12 @@ fn done_from_data(conn: &Connection, step: Step) -> CoreResult<bool> {
                 || exists(conn, "SELECT 1 FROM staff_invite")?,
         ),
         Step::Limits => exists(conn, "SELECT 1 FROM approval_limit"),
-        Step::Banks | Step::OpeningBalances | Step::PointOfSale | Step::Dashboard => Ok(false),
+        // Any company has a bank account, added by hand, from a file or a feed (#527).
+        Step::Banks => exists(conn, "SELECT 1 FROM bank_account WHERE archived = 0"),
+        Step::OpeningBalances => exists(conn, "SELECT 1 FROM journal WHERE source = 'opening'"),
+        // Square or sales files are connected for a location.
+        Step::PointOfSale => exists(conn, "SELECT 1 FROM pos_connection"),
+        Step::Dashboard => Ok(false),
     }
 }
 
@@ -262,11 +265,74 @@ mod tests {
         assert_eq!(status(&s.conn, &o, Step::Team), StepStatus::Done);
         assert_eq!(status(&s.conn, &o, Step::Banks), StepStatus::NotStarted);
         assert!(
-            !all.iter()
+            all.iter()
                 .find(|x| x.step == Step::Banks)
                 .unwrap()
                 .available
         );
+        assert!(
+            !all.iter()
+                .find(|x| x.step == Step::Dashboard)
+                .unwrap()
+                .available
+        );
+    }
+
+    #[test]
+    fn a_bank_account_ticks_the_bank_step_until_none_is_left() {
+        use crate::bank::{save_account, set_archived, AccountInput, AccountKind, UnitFrom};
+        let s = sample();
+        let o = ctx(OWNER);
+        change(&s.conn, &o, Step::Banks, StepChange::Skip).unwrap();
+        let ledger: i64 = s
+            .conn
+            .query_row(
+                "SELECT id FROM account WHERE legal_entity_id = ?1 AND code = '1000'",
+                [s.company_a],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let id = save_account(
+            &s.conn,
+            &o,
+            &AccountInput {
+                id: None,
+                legal_entity_id: s.company_a,
+                name: "Operating checking".into(),
+                institution: "Sample Bank".into(),
+                last4: "1234".into(),
+                kind: AccountKind::Checking,
+                ledger_account_id: ledger,
+                first_unit: Some(UnitFrom {
+                    effective_on: "2026-01-01".into(),
+                    unit_id: s.location_1,
+                }),
+            },
+        )
+        .unwrap();
+        // A skipped step that is later done shows as done.
+        assert_eq!(status(&s.conn, &o, Step::Banks), StepStatus::Done);
+        set_archived(&s.conn, &o, id, true).unwrap();
+        assert_eq!(status(&s.conn, &o, Step::Banks), StepStatus::Skipped);
+        change(&s.conn, &o, Step::Banks, StepChange::Reopen).unwrap();
+        assert_eq!(status(&s.conn, &o, Step::Banks), StepStatus::NotStarted);
+    }
+
+    #[test]
+    fn a_connected_point_of_sale_ticks_its_step() {
+        let s = sample();
+        let o = ctx(OWNER);
+        assert_eq!(
+            status(&s.conn, &o, Step::PointOfSale),
+            StepStatus::NotStarted
+        );
+        s.conn
+            .execute(
+                "INSERT INTO pos_connection (unit_id, provider, updated_by, updated_at_ns) VALUES (?1, 'file', 'x', 0)",
+                [s.location_1],
+            )
+            .unwrap();
+        assert_eq!(status(&s.conn, &o, Step::PointOfSale), StepStatus::Done);
     }
 
     #[test]

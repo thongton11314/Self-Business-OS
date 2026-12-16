@@ -17,7 +17,7 @@ const ORDER = [
   SetupStepKey.PointOfSale,
   SetupStepKey.Dashboard,
 ];
-const AVAILABLE = new Set([SetupStepKey.Entities, SetupStepKey.Locations, SetupStepKey.Team, SetupStepKey.Limits]);
+const AVAILABLE = new Set<SetupStepKey>(ORDER.filter((s) => s !== SetupStepKey.Dashboard));
 
 function steps(status: Partial<Record<SetupStepKey, SetupStatus>> = {}): SetupStepView[] {
   return ORDER.map((step) => ({
@@ -76,11 +76,18 @@ test("setup opens at the first open step, links to its screen, and skips", async
   expect(await screen.findByRole("heading", { name: "Bank accounts" })).toBeInTheDocument();
 });
 
-test("steps whose feature hasn't shipped say so and offer only a skip", async () => {
+test("the bank step leads to Bank, Accounts (#527)", async () => {
   withRouter(<SetupScreen steps={steps({ [SetupStepKey.Entities]: SetupStatus.Done, [SetupStepKey.Locations]: SetupStatus.Done })} onChange={vi.fn()} onFinishLater={() => {}} />);
   expect(await screen.findByRole("heading", { name: "Bank accounts" })).toBeInTheDocument();
-  expect(screen.getByTestId("step-status")).toHaveTextContent(/arrive with the Bank screens/);
-  expect(screen.queryByRole("link", { name: /connect/i })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Add a bank account" })).toHaveAttribute("href", "/bank?tab=accounts");
+  expect(screen.getByRole("button", { name: "Skip for now" })).toBeInTheDocument();
+});
+
+test("steps whose feature hasn't shipped say so and offer only a skip", async () => {
+  const all = steps(Object.fromEntries(ORDER.filter((s) => s !== SetupStepKey.Dashboard).map((s) => [s, SetupStatus.Done])));
+  withRouter(<SetupScreen steps={all} onChange={vi.fn()} onFinishLater={() => {}} />);
+  expect(await screen.findByRole("heading", { name: "Your dashboard" })).toBeInTheDocument();
+  expect(screen.getByTestId("step-status")).toHaveTextContent(/arrive with the dashboard builder/);
   expect(screen.getByRole("button", { name: "Skip for now" })).toBeInTheDocument();
 });
 

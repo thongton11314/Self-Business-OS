@@ -1,6 +1,6 @@
 import en from "./en.json";
 import vi from "./vi.json";
-import { formatDate, longDate, formatMoney, loadVietnamese, sourceHash, translate, translateCount, type MessageKey, type Translations } from ".";
+import { formatDate, formatMonth, localizeDates, shortDate, longDate, formatMoney, loadVietnamese, sourceHash, translate, translateCount, type MessageKey, type Translations } from ".";
 
 /** Keys built at run time from a prefix (menus by id, roles by key). */
 const DYNAMIC = ["menu.", "role."];
@@ -28,8 +28,8 @@ test("plurals pick one or other in English and one form in Vietnamese", () => {
 });
 
 test("dates follow the language; money stays US dollars", () => {
-  expect(formatDate("en", "2026-12-13")).toBe("12/13/2026");
-  expect(formatDate("vi", "2026-12-13")).toBe("13/12/2026");
+  expect(formatDate("en", "2026-12-13")).toBe("Dec 13, 2026");
+  expect(formatDate("vi", "2026-12-13")).not.toContain("2026-12-13");
   expect(formatMoney(123456n)).toBe("$1,234.56");
 });
 
@@ -67,4 +67,18 @@ test("week dates read like other dates, never 2026-12-14 (#481)", () => {
   expect(longDate("2026-12-14", "en")).toBe("Dec 14, 2026");
   expect(longDate("2026-12-14", "vi")).not.toContain("2026-12-14");
   expect(longDate("not a date", "en")).toBe("not a date");
+});
+
+test("one date style in lists, alerts and tasks (#513)", () => {
+  const today = new Date(2026, 11, 16);
+  expect(shortDate("2026-12-08", "en", today)).toBe("Dec 8");
+  expect(shortDate("2025-09-09", "en", today)).toBe("Sep 9, 2025");
+  expect(shortDate("2026-12-08", "vi", today)).not.toContain("2026");
+  expect(formatMonth("2026-08", "en")).toBe("Aug 2026");
+  expect(formatMonth(202608, "en")).toBe("Aug 2026");
+  const nb = "\u00a0";
+  expect(localizeDates("Acme Supply overdue since 2026-09-09", "en", today)).toBe(`Acme Supply overdue since Sep${nb}9`);
+  expect(localizeDates("Do the 2026-08 review", "en", today)).toBe(`Do the Aug${nb}2026 review`);
+  expect(localizeDates("Invoice INV-2026-0012 is open", "en", today)).toBe("Invoice INV-2026-0012 is open");
+  expect(localizeDates("Thêm 2026-09-09", "vi", today)).not.toContain("2026-09-09");
 });

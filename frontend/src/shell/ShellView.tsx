@@ -11,6 +11,7 @@ import { currentPlace, menuGroups, phoneBar, type MenuGroup, type SubId } from "
 import type { Place } from "../nav/pins";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
+import { askShortcut } from "./keys";
 import { useT, type MessageKey } from "../i18n";
 
 export interface ShellViewProps {
@@ -70,17 +71,22 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
   const bar = phoneBar(roles);
   const { t } = useT();
   const label = (id: string) => t(`menu.${id}` as MessageKey);
+  const current = scopes.find((s) => s.id === scope);
+  const shortcut = askShortcut();
   return (
     <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-slate-200 bg-white/90 px-4 py-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
         <Logo />
-        <span className="hidden font-semibold sm:inline">{t("app.name")}</span>
+        {/* The name shows only where it fits on one line (#508); the logo stands for it below. */}
+        <span className="hidden whitespace-nowrap font-semibold lg:inline">{t("app.name")}</span>
         {scopes.length > 0 && (
           <label className="flex min-w-0 items-center gap-2 text-sm sm:ml-2">
             <span className="sr-only">{t("shell.scope")}</span>
+            {/* Capped below 1280 px so a long name can't cover Search (#508); the full name is its title. */}
             <select
               aria-label={t("shell.scope")}
-              className="w-full max-w-[11rem] truncate rounded-md border border-slate-300 bg-white px-2 py-1 sm:w-auto sm:max-w-none dark:border-slate-700 dark:bg-slate-900"
+              title={current ? scopeLabel(current, t).trim() : undefined}
+              className="w-full max-w-[11rem] truncate rounded-md border border-slate-300 bg-white px-2 py-1 sm:w-auto sm:max-w-[14rem] lg:max-w-[18rem] xl:max-w-none dark:border-slate-700 dark:bg-slate-900"
               value={scope?.toString() ?? ""}
               onChange={(e) => onScope(BigInt(e.target.value))}
             >
@@ -93,7 +99,7 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
           </label>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Link to="/search" className="hidden rounded-md px-2 py-1 text-sm sm:inline text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <Link to="/search" className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm sm:inline text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
             {t("shell.search")}
           </Link>
           {onAsk ? (
@@ -102,13 +108,13 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
               type="button"
               aria-expanded={!!askOpen}
               onClick={onAsk}
-              className="hidden rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800"
+              className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              {t("shell.ask")} <kbd className="ml-1 text-xs text-slate-600 dark:text-slate-400">⌘K</kbd>
+              {t("shell.ask")} <kbd className="ml-1 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400">{shortcut}</kbd>
             </button>
           ) : (
-            <Link to="/ask" className="hidden rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800">
-              {t("shell.ask")} <kbd className="ml-1 text-xs text-slate-600 dark:text-slate-400">⌘K</kbd>
+            <Link to="/ask" className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800">
+              {t("shell.ask")} <kbd className="ml-1 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400">{shortcut}</kbd>
             </Link>
           )}
           {pin}
@@ -160,7 +166,10 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
             </ul>
           )}
         </nav>
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 pb-24 md:p-8">
+          {/* One content width for every screen (#512, board 7): full width up to 1320 px. */}
+          <div className="mx-auto w-full max-w-[1320px]">{children}</div>
+        </main>
         {askPanel}
       </div>
       <nav aria-label={t("shell.bottomBar")} className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden dark:border-slate-800 dark:bg-slate-950">
