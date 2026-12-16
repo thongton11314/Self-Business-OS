@@ -151,3 +151,59 @@ test("saving the same name closes the form without a call", async () => {
   await waitFor(() => expect(screen.queryByLabelText("New name for Org")).not.toBeInTheDocument());
   expect(a.rename).not.toHaveBeenCalled();
 });
+
+/** Places API (New) stand-in: one suggestion in Dallas. */
+function fakeGoogle() {
+  const fetchFields = vi.fn(async () => {});
+  const place = { displayName: "Golden Crumb Bakery", formattedAddress: "408 W Davis St, Dallas, TX 75208, USA", location: { lat: () => 32.75, lng: () => -96.83 }, fetchFields };
+  return {
+    maps: {
+      places: {
+        AutocompleteSessionToken: function () {
+          return {};
+        },
+        AutocompleteSuggestion: {
+          fetchAutocompleteSuggestions: async () => ({
+            suggestions: [{ placePrediction: { placeId: "gc1", mainText: "Golden Crumb Bakery", secondaryText: "W Davis St, Dallas, TX", toPlace: () => place } }],
+          }),
+        },
+      },
+    },
+  };
+}
+
+test("a location found on Google fills the form, needs the owner's tick, and gets its pin", async () => {
+  const actions: BusinessActions = {
+    addCompany: vi.fn(async () => {}),
+    addUnit: vi.fn(async () => 99n),
+    pinFound: vi.fn(async () => {}),
+    setAddress: vi.fn(async () => {}),
+    setArchived: vi.fn(async () => {}),
+    rename: vi.fn(async () => {}),
+  };
+  const g = fakeGoogle();
+  render(<BusinessSetupScreen nodes={[org, company(2n), location]} zones={ZONES} actions={actions} google={async () => g} />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Add a location: search for it on Google" }), { target: { value: "golden crumb" } });
+  fireEvent.click(await screen.findByRole("option", { name: /Golden Crumb Bakery/ }));
+  const add = await screen.findByRole("button", { name: "Add location" });
+  await waitFor(() => expect(screen.getByDisplayValue("408 W Davis St, Dallas, TX 75208")).toBeInTheDocument());
+  expect(screen.getAllByDisplayValue("Golden Crumb Bakery")).toHaveLength(2);
+  expect(add).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox", { name: "I own or run this business." }));
+  fireEvent.click(add);
+  await waitFor(() =>
+    expect(actions.addUnit).toHaveBeenCalledWith({
+      legal_entity_id: 2n,
+      kind: NodeKindKey.Location,
+      name: "Golden Crumb Bakery",
+      time_zone: "America/Chicago",
+      address: "408 W Davis St, Dallas, TX 75208",
+    }),
+  );
+  await waitFor(() => expect(actions.pinFound).toHaveBeenCalledWith(99n, expect.objectContaining({ placeId: "gc1", at: { lat: 32.75, lng: -96.83 } })));
+});
+
+test("without a Google key, locations are typed by hand as before", () => {
+  show([org, company(2n)]);
+  expect(screen.queryByRole("combobox", { name: /search for it on Google/ })).toBeNull();
+});

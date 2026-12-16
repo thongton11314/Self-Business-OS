@@ -121,12 +121,16 @@ pub fn view(conn: &Connection, ctx: &Ctx) -> CoreResult<MapView> {
         .collect();
     let sites = crate::client_sites::for_map(conn, ctx, &placed)?;
     let provider = provider(conn)?;
-    let google_key = if provider == Provider::Google && !(pins.is_empty() && sites.is_empty()) {
+    let can_configure = access::allows(conn, ctx, cap::ORG_MANAGE, org_root(conn)?);
+    // Admins get the key with no places yet too: Business setup adds the first
+    // location by Google search (#545).
+    let google_key = if provider == Provider::Google
+        && (can_configure || !(pins.is_empty() && sites.is_empty()))
+    {
         integrations::secret_for(conn, ctx.now_ns, integrations::GOOGLE_MAPS.key)?.map(|(k, _)| k)
     } else {
         None
     };
-    let can_configure = access::allows(conn, ctx, cap::ORG_MANAGE, org_root(conn)?);
     Ok(MapView {
         provider,
         google_key,
@@ -181,6 +185,51 @@ pub fn set_pin(
     Ok(())
 }
 
+/// Records that the caller owns or runs the business Google lists as
+/// `google_place_id`, and that it is this office or location (#544, decision
+/// 0073). Admins and the owner only, like placing the pin; the audit trail keeps
+/// who confirmed it, when, for which place, and a digest of Google's place id.
+pub fn confirm_owner(
+    conn: &Connection,
+    ctx: &Ctx,
+    node_id: i64,
+    google_place_id: &str,
+) -> CoreResult<()> {
+    access::authorize(conn, ctx, cap::ORG_MANAGE, node_id)?;
+    let kind: Option<String> = conn
+        .query_row("SELECT kind FROM node WHERE id = ?1", [node_id], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    match kind.as_deref() {
+        Some("holding_office" | "head_office" | "location") => {}
+        Some(_) => {
+            return Err(CoreError::Invalid(
+                "only offices and locations go on the map".into(),
+            ))
+        }
+        None => return Err(CoreError::NotFound(format!("place {node_id}"))),
+    }
+    let id = google_place_id.trim();
+    if id.is_empty()
+        || id.len() > 256
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err(CoreError::Invalid("that isn't a Google place".into()));
+    }
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("map.owner_confirmed")
+            .node(node_id)
+            .record(&format!("node:{node_id}"))
+            .after(id.as_bytes()),
+    )?;
+    Ok(())
+}
+
 /// Chooses the map (admins and the owner).
 pub fn set_provider(conn: &Connection, ctx: &Ctx, p: Provider) -> CoreResult<()> {
     access::authorize(conn, ctx, cap::ORG_MANAGE, org_root(conn)?)?;
@@ -211,6 +260,37 @@ mod tests {
             actor: who.into(),
             now_ns: NOW,
         }
+    }
+
+    #[test]
+    fn only_admins_confirm_they_own_a_place_and_it_is_audited() {
+        let s = sample();
+        let place = "ChIJN1t_tDeuEmsRUsoyG83frY4";
+        for who in [MANAGER, STAFF] {
+            assert!(matches!(
+                confirm_owner(&s.conn, &at(who), s.location_1, place),
+                Err(CoreError::Denied(_))
+            ));
+        }
+        for bad in ["", "  ", "x/../y", "<script>", &"a".repeat(257)] {
+            assert!(matches!(
+                confirm_owner(&s.conn, &at(ADMIN), s.location_1, bad),
+                Err(CoreError::Invalid(_))
+            ));
+        }
+        assert!(confirm_owner(&s.conn, &at(ADMIN), 999_999, place).is_err());
+        confirm_owner(&s.conn, &at(OWNER), s.location_1, place).unwrap();
+        let (actor, record, after): (String, String, Vec<u8>) = s
+            .conn
+            .query_row(
+                "SELECT actor, record, after_digest FROM audit_event WHERE action = 'map.owner_confirmed' ORDER BY id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(actor, OWNER);
+        assert_eq!(record, format!("node:{}", s.location_1));
+        assert_eq!(after, audit::digest(place.as_bytes()).to_vec());
     }
 
     #[test]
@@ -258,6 +338,23 @@ mod tests {
             set_pin(&s.conn, &at(ADMIN), s.location_1, 91_000_000, 1, false),
             Err(CoreError::Invalid(_))
         ));
+    }
+
+    #[test]
+    fn admins_get_the_key_before_the_first_place_for_business_setup() {
+        let conn = crate::test_db();
+        access::bootstrap_owner(
+            &conn,
+            &Ctx::system(NOW),
+            OWNER,
+            "Sample Org",
+            "America/Chicago",
+        )
+        .unwrap();
+        integrations::connect(&conn, &at(OWNER), "google-maps", "AIzaTestKey1234", None).unwrap();
+        let v = view(&conn, &at(OWNER)).unwrap();
+        assert!(v.pins.is_empty());
+        assert_eq!(v.google_key.as_deref(), Some("AIzaTestKey1234"));
     }
 
     #[test]
