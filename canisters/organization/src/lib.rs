@@ -1179,6 +1179,20 @@ fn time_team_hours(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult
     })
 }
 
+/// Labor cost as a share of posted sales, per place and in total (#547).
+/// Owner and finance roles only (`ledger.read`).
+#[ic_cdk::query]
+fn time_labor_share(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult<LaborSharesView> {
+    let place = place_id.map(id).transpose()?;
+    guard::query("time_labor_share", |c, ctx| {
+        let (places, total) = bos_core::team_hours::labor_share(c, ctx, place, from_ns, to_ns)?;
+        Ok(LaborSharesView {
+            places: places.into_iter().map(Into::into).collect(),
+            total: total.into(),
+        })
+    })
+}
+
 /// Team hours as a CSV file, cells guarded against formulas. Audited.
 #[ic_cdk::update]
 fn time_team_hours_csv(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult<String> {
@@ -1956,6 +1970,17 @@ fn set_digest_settings(settings: DigestSettingsView, app_origin: String) -> ApiR
 fn locations_map() -> ApiResult<MapView> {
     guard::query("locations_map", |c, ctx| {
         bos_core::locations_map::view(c, ctx).map(Into::into)
+    })
+}
+
+/// Today at one office or location for the map's hover card: sales against a
+/// usual day, who is working, labor so far (#549). Each part only where the
+/// caller's grants reach it.
+#[ic_cdk::query]
+fn place_today(node_id: u64) -> ApiResult<map_api::PlaceTodayView> {
+    let id = api::id(node_id)?;
+    guard::query("place_today", |c, ctx| {
+        bos_core::place_today::today(c, ctx, id).map(Into::into)
     })
 }
 

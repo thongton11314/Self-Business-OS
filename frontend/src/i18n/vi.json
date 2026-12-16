@@ -3103,6 +3103,18 @@
     "text": "Thêm văn phòng hoặc địa điểm",
     "source": "76d6f269"
   },
+  "biz.searchLocation": {
+    "text": "Thêm địa điểm: tìm trên Google",
+    "source": "b693a4e4"
+  },
+  "biz.typeInstead": {
+    "text": "Tự nhập tên và địa chỉ",
+    "source": "be80ce22"
+  },
+  "biz.foundNote": {
+    "text": "Địa điểm được đặt ghim theo Google, và việc này được ghi vào nhật ký kiểm tra.",
+    "source": "092f706e"
+  },
   "biz.kind": {
     "text": "Loại",
     "source": "3ff50c63"
@@ -4519,10 +4531,6 @@
     "text": "{ok} ổn định · {count} cần chú ý",
     "source": "871e6759"
   },
-  "loc.needKey": {
-    "text": "Bản đồ sẽ hiện khi chủ sở hữu kết nối khóa Google Maps ở trang",
-    "source": "2ecf7074"
-  },
   "loc.integrations": {
     "text": "Kết nối",
     "source": "e7fbaffa"
@@ -4574,6 +4582,66 @@
   "loc.reports": {
     "text": "Mở báo cáo địa điểm",
     "source": "69d3904f"
+  },
+  "loc.today.title": {
+    "text": "Hôm nay tại {name}",
+    "source": "57db090c"
+  },
+  "loc.today.sales": {
+    "text": "Hôm nay đến giờ",
+    "source": "9dc653d5"
+  },
+  "loc.today.usual": {
+    "text": "Một {weekday} thường: {amount}",
+    "source": "dfe5fd98"
+  },
+  "loc.today.onNow": {
+    "text": "Đang làm",
+    "source": "0f3fe1a8"
+  },
+  "loc.today.onNowLine": {
+    "text": "{on} trên {scheduled} người theo lịch",
+    "source": "dd7f79d7"
+  },
+  "loc.today.clockedIn": {
+    "text": "{on} người đã chấm công vào",
+    "source": "59f92610"
+  },
+  "loc.today.notIn": {
+    "text": "Chưa vào: {names}",
+    "source": "3a9bd4f9"
+  },
+  "loc.today.needs": {
+    "text": "Cần bạn ở đây ({count})",
+    "source": "8b7ee90f"
+  },
+  "loc.today.labor": {
+    "text": "Chi phí nhân công hôm nay",
+    "source": "8b76df54"
+  },
+  "loc.today.laborShare": {
+    "text": "{share} doanh thu",
+    "source": "884ca70d"
+  },
+  "loc.today.laborSoFar": {
+    "text": "{amount} đến giờ",
+    "source": "29a7af1c"
+  },
+  "loc.today.laborMonth": {
+    "text": "Tháng này: {share}",
+    "source": "55b2fd14"
+  },
+  "loc.today.empty": {
+    "text": "Chưa có gì cho hôm nay",
+    "source": "93aa55b8"
+  },
+  "loc.today.loading": {
+    "text": "Đang tải hôm nay…",
+    "source": "e4d48c98"
+  },
+  "loc.directions": {
+    "text": "Chỉ đường",
+    "source": "bd67727b"
   },
   "loc.places": {
     "text": "{count} địa điểm",
@@ -13778,5 +13846,77 @@
   "perf.noPlace": {
     "text": "Toàn công ty",
     "source": "c9f1ebfc"
+  },
+  "hours.laborTitle": {
+    "text": "Chi phí nhân công",
+    "source": "9f4d1612"
+  },
+  "hours.laborSub": {
+    "text": "{labor} trên {sales} doanh thu",
+    "source": "b5d8a279"
+  },
+  "hours.laborNoSales": {
+    "text": "Chưa có doanh thu",
+    "source": "76f5ce0c"
+  },
+  "hours.laborHidden": {
+    "text": "Ẩn: ít hơn 3 người làm việc ở đây",
+    "source": "2cc455a3"
+  },
+  "hours.laborSource": {
+    "text": "Từ sổ sách: lương, thuế lương và phúc lợi so với doanh thu đã ghi; hiện khi lương đã được ghi sổ.",
+    "source": "24daef3d"
+  },
+  "tasks.reviews.one": {
+    "text": "Rà soát {period}: {place} chưa ký duyệt",
+    "source": "7a13232f"
+  },
+  "tasks.reviews.many.one": {
+    "text": "Rà soát {period}: {count} địa điểm chưa ký duyệt",
+    "source": "7ff65677"
+  },
+  "tasks.reviews.many.other": {
+    "text": "Rà soát {period}: {count} địa điểm chưa ký duyệt",
+    "source": "2204c57a"
+  },
+  "tasks.reviews.daysLate.one": {
+    "text": "Trễ {count} ngày",
+    "source": "126e585e"
+  },
+  "tasks.reviews.daysLate.other": {
+    "text": "Trễ {count} ngày",
+    "source": "8b413e49"
+  },
+  "tasks.reviews.monthsLate.one": {
+    "text": "Trễ {count} tháng",
+    "source": "5c402eea"
+  },
+  "tasks.reviews.monthsLate.other": {
+    "text": "Trễ {count} tháng",
+    "source": "7647169d"
+  },
+  "rev.periodHeading": {
+    "text": "Rà soát {period}",
+    "source": "c9d0e097"
+  },
+  "rev.backToNow": {
+    "text": "Rà soát kỳ này",
+    "source": "cbb3da91"
+  },
+  "net.unreachable": {
+    "text": "Hiện không kết nối được Business OS. Hãy kiểm tra kết nối rồi thử lại.",
+    "source": "660919d2"
+  },
+  "net.tryAgain": {
+    "text": "Thử lại",
+    "source": "213e90fa"
+  },
+  "insight.noYearEarlier": {
+    "text": "Tăng trưởng sẽ hiện khi có doanh thu cùng kỳ năm trước để so sánh. Mọi nơi ở đây đều mới trong năm nay.",
+    "source": "ff366a4a"
+  },
+  "loc.needKeyOpen": {
+    "text": "Đây là bản đồ mở. Bản đồ Google sẽ hiện khi chủ doanh nghiệp kết nối khóa Google Maps trên trang",
+    "source": "157569ae"
   }
 }

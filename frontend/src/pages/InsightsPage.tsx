@@ -159,18 +159,21 @@ export function Trends({ data }: { data: InsightsView }) {
             </p>
           )}
           {rows.length === 0 && <p className="text-sm text-slate-500">{t("insight.nothingToCompare")}</p>}
-          {rows.map((g) => {
-            const c = change(g.last12_cents, g.prior12_cents);
-            return (
-              <div key={`${g.kind}-${g.id}`} className="grid grid-cols-[8rem_minmax(0,1fr)_4rem] items-center gap-2 text-sm">
-                <span className="truncate">{g.name}</span>
-                <span className="h-3 rounded bg-slate-100 dark:bg-slate-800">
-                  <span className="block h-3 rounded bg-teal-600" style={{ width: c === null || c < 0 ? "0%" : `${Math.round((c / maxGrowth) * 100)}%` }} />
-                </span>
-                <span className={`text-right font-semibold ${c === null ? "text-slate-500" : c >= 0 ? "text-green-700" : "text-orange-700"}`}>{changeText(g.last12_cents, g.prior12_cents)}</span>
-              </div>
-            );
-          })}
+          {/* Every row "New" with an empty bar says nothing (#516): one sentence instead. */}
+          {rows.length > 0 && rows.every((g) => change(g.last12_cents, g.prior12_cents) === null) && <p className="text-sm text-slate-600 dark:text-slate-400">{t("insight.noYearEarlier")}</p>}
+          {rows.some((g) => change(g.last12_cents, g.prior12_cents) !== null) &&
+            rows.map((g) => {
+              const c = change(g.last12_cents, g.prior12_cents);
+              return (
+                <div key={`${g.kind}-${g.id}`} className="grid grid-cols-[8rem_minmax(0,1fr)_4rem] items-center gap-2 text-sm">
+                  <span className="truncate">{g.name}</span>
+                  <span className="h-3 rounded bg-slate-100 dark:bg-slate-800">
+                    <span className="block h-3 rounded bg-teal-600" style={{ width: c === null || c < 0 ? "0%" : `${Math.round((c / maxGrowth) * 100)}%` }} />
+                  </span>
+                  <span className={`text-right font-semibold ${c === null ? "text-slate-500" : c >= 0 ? "text-green-700" : "text-orange-700"}`}>{changeText(g.last12_cents, g.prior12_cents)}</span>
+                </div>
+              );
+            })}
           <p className="text-xs text-slate-500">{t("insight.growthNote")}</p>
         </section>
       </div>

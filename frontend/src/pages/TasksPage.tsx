@@ -15,6 +15,7 @@ import { useAuth } from "../auth/auth";
 import { TaskKindKey, type TaskView } from "../bindings/organization/organization";
 import { dateLocale, getLang, translate, useT, type MessageKey, localizeDates } from "../i18n";
 import { blobToDataUrl, downloadFile } from "../api/files";
+import { groupReviewReminders, localToday, type ShownTask } from "../tasks/reviewReminders";
 
 const TASK_PAGE = 20;
 
@@ -62,14 +63,22 @@ type Held = { task: TaskView; approve: boolean; note: string };
 
 export function TaskList({ api, tasks, receipt }: { api: Pick<Api, "finish_task" | "decide_task">; tasks: readonly TaskView[]; receipt?: (fileId: bigint) => Promise<string> }) {
   // Done takes the task off the list at once; it comes back if the save fails (#44).
-  const finish = useOptimisticSave<bigint, null, readonly TaskView[]>({
+  // A grouped row of late reviews (#518) finishes every reminder it stands for.
+  const finish = useOptimisticSave<readonly bigint[], null, readonly TaskView[]>({
     queryKey: ["tasks"],
-    save: async (id) => ok(await api.finish_task(id)),
-    apply: (list, id) => list.filter((x) => x.id !== id),
+    save: async (ids) => {
+      for (const id of ids) ok(await api.finish_task(id));
+      return null;
+    },
+    apply: (list, ids) => list.filter((x) => !ids.includes(x.id)),
   });
   const decisions = useDecisions(api);
   const { t } = useT();
-  const shown = tasks.filter((x) => !decisions.hidden.has(x.key));
+  const [today] = useState(() => localToday());
+  const shown: ShownTask[] = groupReviewReminders(
+    tasks.filter((x) => !decisions.hidden.has(x.key)),
+    today,
+  );
   // 20 at a time (#509).
   const [limit, setLimit] = useState(TASK_PAGE);
   const late = shown.filter((x) => x.late).length;
@@ -103,7 +112,12 @@ export function TaskList({ api, tasks, receipt }: { api: Pick<Api, "finish_task"
               ) : (
                 <li key={task.key} aria-label={task.title} className="flex items-start justify-between gap-3 py-3">
                   <TaskText task={task} />
-                  <button type="button" className="rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700" disabled={finish.isPending} onClick={() => finish.mutate(task.id)}>
+                  <button
+                    type="button"
+                    className="rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700"
+                    disabled={finish.isPending}
+                    onClick={() => finish.mutate(task.ids ?? [task.id])}
+                  >
                     {t("tasks.done")}
                   </button>
                 </li>

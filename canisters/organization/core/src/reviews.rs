@@ -682,10 +682,14 @@ pub fn check(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
             let name = crate::org::get(conn, unit)?.name;
             conn.execute(
                 "INSERT INTO task (assignee, kind, title, due_date, record, node_id, created_by, created_at_ns)
-                 VALUES (?1, 'reminder', ?2, NULL, ?3, ?4, 'system', ?5)",
+                 VALUES (?1, 'reminder', ?2, ?3, ?4, ?5, 'system', ?6)",
+                // The title names no day count: it would freeze at the
+                // count on the day it was written (#518). The due date
+                // lets Tasks show the real lateness.
                 params![
                     to,
-                    format!("{days} days late: the {period} review of {name} isn't signed off"),
+                    format!("The {period} review of {name} isn't signed off"),
+                    due,
                     format!("review:{id}"),
                     unit,
                     now_ns as i64
@@ -891,5 +895,20 @@ mod tests {
         assert!(tasks("lan") >= 1);
         check(&s.conn, WED + 27 * DAY).unwrap();
         assert!(tasks(OWNER) >= 1);
+        // The reminder carries the review's due date, not a frozen count (#518).
+        let (title, due, path): (String, String, String) = s
+            .conn
+            .query_row(
+                "SELECT title, due_date, record FROM task WHERE assignee = ?1 AND record LIKE 'review:%'",
+                [OWNER],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert!(!title.contains("days late"), "{title}");
+        assert_eq!(due, "2027-11-30");
+        assert_eq!(
+            crate::tasks::record_path(&path).as_deref(),
+            Some("/oversight?tab=reviews")
+        );
     }
 }
