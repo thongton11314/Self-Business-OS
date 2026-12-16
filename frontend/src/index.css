@@ -10,13 +10,62 @@
   --color-teal-600: #0e7f75;
 }
 
-/* Phones (#426): a wide table scrolls inside its own box instead of widening the
-   page, and long unbroken text (sign-in IDs, addresses) wraps. */
+/* Tables everywhere (#507, #510): neighbouring cells never touch ("$1,562.49Posted"),
+   and amounts and dates don't break inside themselves. In the base layer so a
+   table's own padding classes still win. */
+@layer base {
+  main :is(th, td) + :is(th, td) {
+    padding-left: 0.75rem;
+  }
+  main td.text-right,
+  main th.text-right {
+    white-space: nowrap;
+  }
+  /* A wrapper for tables that may be wider than the page at any width. */
+  .table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+/* Phones (#426, #507): a wide table scrolls inside its own box instead of widening
+   the page, with a shadow at the edge that still has columns past it; cells stay on
+   one line so buttons and columns aren't squeezed, and the first column stays put
+   while the rest scroll. Long unbroken text (sign-in IDs, addresses) wraps. */
 @media (max-width: 639px) {
   main table {
+    --table-bg: #fff;
     display: block;
     max-width: 100%;
     overflow-x: auto;
+    background:
+      linear-gradient(to right, var(--table-bg) 30%, transparent) left / 2rem 100% no-repeat local,
+      linear-gradient(to left, var(--table-bg) 30%, transparent) right / 2rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgb(15 23 42 / 0.18), transparent) left / 0.75rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgb(15 23 42 / 0.18), transparent) right / 0.75rem 100% no-repeat scroll;
+  }
+  .dark main table {
+    --table-bg: var(--color-slate-950);
+  }
+  main table table {
+    display: table;
+    background: none;
+  }
+  main :is(th, td) {
+    white-space: nowrap;
+  }
+  /* The first column stays put and may wrap, so a long name can't push every
+     other column off the screen. */
+  main tr > :first-child:not([colspan]) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--table-bg);
+    white-space: normal;
+    max-width: 45vw;
+  }
+  main table table tr > :first-child {
+    position: static;
   }
   main {
     overflow-wrap: break-word;

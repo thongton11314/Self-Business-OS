@@ -3228,5 +3228,6 @@
   "salesToday.beforeTax": "Sales before tax",
   "salesToday.squareRead": "Square last read {when}.",
   "salesToday.connectFirst": "No point of sale is connected yet, so there are no sales to show.",
-  "salesToday.connectLink": "Set up your point of sale"
+  "salesToday.connectLink": "Set up your point of sale",
+  "ui.rowActions": "More actions"
 }

@@ -20,6 +20,8 @@ import { money, periodLabel, readTrialBalanceCsv, trialBalanceTemplate, type Ope
 import { button, input, primary, table, th } from "./style";
 import type { MessageKey } from "../i18n";
 import { useT } from "../i18n";
+import { RowActions } from "../ui/RowActions";
+import { StatusChip, type Tone } from "../ui/StatusChip";
 
 export const TYPE_LABEL: Record<AccountTypeKey, MessageKey> = {
   [AccountTypeKey.Asset]: "books.type.asset",
@@ -136,31 +138,33 @@ export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly
                 {t(TYPE_LABEL[a.account_type])}
                 {a.bank && ` · ${t("books.bankOrCardShort")}`}
               </td>
-              <td className="space-x-1 text-right">
-                {actions.setBank && !a.archived && (a.bank || canBeBank(a.account_type)) && (
-                  <button className={button} type="button" onClick={() => act.run(() => actions.setBank!(a.id, !a.bank))}>
-                    {a.bank ? t("books.notBank") : t("books.markBank")}
-                  </button>
-                )}
-                {canEdit && editing !== a.id && (
-                  <>
-                    {!a.archived && (
-                      <button
-                        className={button}
-                        type="button"
-                        onClick={() => {
-                          setEditing(a.id);
-                          setNewName(a.name);
-                        }}
-                      >
-                        {t("books.rename")}
-                      </button>
-                    )}
-                    <button className={button} type="button" onClick={() => act.run(() => actions.setArchived(a.id, !a.archived))}>
-                      {a.archived ? t("books.restore") : t("books.archive")}
+              <td className="text-right">
+                <RowActions>
+                  {actions.setBank && !a.archived && (a.bank || canBeBank(a.account_type)) && (
+                    <button className={button} type="button" onClick={() => act.run(() => actions.setBank!(a.id, !a.bank))}>
+                      {a.bank ? t("books.notBank") : t("books.markBank")}
                     </button>
-                  </>
-                )}
+                  )}
+                  {canEdit && editing !== a.id && (
+                    <>
+                      {!a.archived && (
+                        <button
+                          className={button}
+                          type="button"
+                          onClick={() => {
+                            setEditing(a.id);
+                            setNewName(a.name);
+                          }}
+                        >
+                          {t("books.rename")}
+                        </button>
+                      )}
+                      <button className={button} type="button" onClick={() => act.run(() => actions.setArchived(a.id, !a.archived))}>
+                        {a.archived ? t("books.restore") : t("books.archive")}
+                      </button>
+                    </>
+                  )}
+                </RowActions>
               </td>
             </tr>
           ))}
@@ -205,6 +209,14 @@ export const STATUS_LABEL: Record<JournalStatus, MessageKey> = {
   [JournalStatus.Escalated]: "books.status.escalated",
   [JournalStatus.Posted]: "books.status.posted",
   [JournalStatus.Rejected]: "books.status.rejected",
+};
+
+const STATUS_TONE: Record<JournalStatus, Tone> = {
+  [JournalStatus.Draft]: "neutral",
+  [JournalStatus.Submitted]: "wait",
+  [JournalStatus.Escalated]: "wait",
+  [JournalStatus.Posted]: "good",
+  [JournalStatus.Rejected]: "bad",
 };
 
 export type JournalActions = {
@@ -271,7 +283,9 @@ export function JournalsTab({
                   {j.partner_journal_id !== undefined && ` ${t("books.withPartner", { id: j.partner_journal_id })}`}
                 </td>
                 <td className="text-right">{money(j.total_cents)}</td>
-                <td>{t(STATUS_LABEL[j.status])}</td>
+                <td>
+                  <StatusChip tone={STATUS_TONE[j.status]}>{t(STATUS_LABEL[j.status])}</StatusChip>
+                </td>
               </tr>,
               open === j.id && (
                 <tr key={`${j.id}-detail`}>

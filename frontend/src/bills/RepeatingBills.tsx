@@ -16,6 +16,7 @@ import {
 import { money, parseMoney, today } from "../books/money";
 import { button, input, primary, table, th } from "../books/style";
 import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
+import { RowActions } from "../ui/RowActions";
 
 const EVERY: Record<RepeatEvery, MessageKey> = {
   [RepeatEvery.Week]: "rep.week",
@@ -114,22 +115,24 @@ export function RepeatingBills(p: {
                   {t(STATE[r.state])}
                   {r.paused_reason ? `: ${r.paused_reason}` : ""}
                 </td>
-                <td className="space-x-1 text-right">
-                  {p.canEdit && r.state === RepeatState.Active && (
-                    <button className={button} aria-label={t("rep.pauseName", { name: r.vendor_name })} onClick={() => p.onAction(r.id, RepeatAction.Pause)}>
-                      {t("ret.pause")}
-                    </button>
-                  )}
-                  {p.canEdit && r.state === RepeatState.Paused && (
-                    <button className={button} aria-label={t("rep.resumeName", { name: r.vendor_name })} onClick={() => p.onAction(r.id, RepeatAction.Resume)}>
-                      {t("ret.resume")}
-                    </button>
-                  )}
-                  {p.canEdit && (r.state === RepeatState.Active || r.state === RepeatState.Paused) && (
-                    <button className={button} aria-label={t("rep.stopName", { name: r.vendor_name })} onClick={() => p.onAction(r.id, RepeatAction.Stop)}>
-                      {t("rep.stop")}
-                    </button>
-                  )}
+                <td className="text-right">
+                  <RowActions>
+                    {p.canEdit && r.state === RepeatState.Active && (
+                      <button className={button} aria-label={t("rep.pauseName", { name: r.vendor_name })} onClick={() => p.onAction(r.id, RepeatAction.Pause)}>
+                        {t("ret.pause")}
+                      </button>
+                    )}
+                    {p.canEdit && r.state === RepeatState.Paused && (
+                      <button className={button} aria-label={t("rep.resumeName", { name: r.vendor_name })} onClick={() => p.onAction(r.id, RepeatAction.Resume)}>
+                        {t("ret.resume")}
+                      </button>
+                    )}
+                    {p.canEdit && (r.state === RepeatState.Active || r.state === RepeatState.Paused) && (
+                      <button className={button} aria-label={t("rep.stopName", { name: r.vendor_name })} onClick={() => p.onAction(r.id, RepeatAction.Stop)}>
+                        {t("rep.stop")}
+                      </button>
+                    )}
+                  </RowActions>
                 </td>
               </tr>
             ))}

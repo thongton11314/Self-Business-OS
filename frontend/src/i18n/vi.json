@@ -12918,5 +12918,9 @@
   "salesToday.connectLink": {
     "text": "Thiết lập máy bán hàng",
     "source": "a1817d69"
+  },
+  "ui.rowActions": {
+    "text": "Thêm thao tác",
+    "source": "3074e04b"
   }
 }
