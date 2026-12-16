@@ -9,6 +9,7 @@
 //! balance checks read, and none of it draws from the random streams, so the
 //! earlier versions' figures don't move.
 
+use organization::announcements_api::*;
 use organization::api::*;
 use organization::directives_api::*;
 use organization::home_api::HomeTargetView;
@@ -81,6 +82,37 @@ pub const TIME_FIXES: &[Fix] = &[
         (9, 30),
         "Took the supply delivery before opening; forgot to clock in",
         None,
+    ),
+];
+
+/// (sender, places, title, message, show until, readers).
+pub type Announcement = (
+    &'static str,
+    &'static [&'static str],
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+);
+
+/// Announcements on board 114 (#628): (sender, places, title, message, show
+/// until, readers). An empty place list is everyone.
+pub const ANNOUNCEMENTS: &[Announcement] = &[
+    (
+        OWNER,
+        &[],
+        "Holiday hours",
+        "Every shop closes Dec 25 and opens at noon Jan 1.",
+        "2027-01-02",
+        &["tina-vo", "jake-whitfield"],
+    ),
+    (
+        "tina-vo",
+        &["plano"],
+        "New glove rule",
+        "Fresh gloves for every pedicure, starting Monday.",
+        "2027-01-15",
+        &["mai-nguyen"],
     ),
 ];
 
@@ -208,6 +240,7 @@ pub(super) fn fill(d: &dyn Driver, o: &mut Outcome, b: &mut Books) {
     time_off(d, o);
     time_fixes(d, o, b);
     directives(d, o);
+    announcements(d, o);
     reconcile(d, o, b);
     petty_cash(d, o);
     customers(d, o);
@@ -330,6 +363,41 @@ fn directives(d: &dyn Driver, o: &mut Outcome) {
                 call(d, to, "answer_directive", (id, a.to_string())),
             );
             o.count("directives answered", 1);
+        }
+    }
+}
+
+fn announcements(d: &dyn Driver, o: &mut Outcome) {
+    for &(from, places, title, body, until, readers) in ANNOUNCEMENTS {
+        let draft = AnnouncementDraft {
+            id: None,
+            title: title.into(),
+            body: body.into(),
+            ask_read: true,
+            // No email or phone here: the run has no mail service.
+            notify: false,
+            show_until: until.into(),
+            audience: AudienceView {
+                companies: vec![],
+                places: places.iter().map(|p| o.places[p]).collect(),
+                job_titles: vec![],
+            },
+        };
+        let id: u64 = ok(
+            "an announcement is saved",
+            call(d, from, "save_announcement", (draft,)),
+        );
+        ok::<u32>(
+            "the announcement is sent",
+            call(d, from, "send_announcement", (id,)),
+        );
+        o.count("announcements sent", 1);
+        for &who in readers {
+            ok::<()>(
+                "someone confirms they read it",
+                call(d, who, "read_announcement", (id,)),
+            );
+            o.count("announcements read", 1);
         }
     }
 }
