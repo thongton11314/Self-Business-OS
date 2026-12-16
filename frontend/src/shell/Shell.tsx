@@ -29,7 +29,7 @@ export const ScopeProvider = ScopeContext.Provider;
 
 const SCOPE_KEY = "bos.scope";
 /** The signed-in person's name and picture, kept in memory only (#528). */
-let lastFace: { who?: string; name: string; fileId?: bigint } = { name: "" };
+const lastFace: { current: { who?: string; name: string; fileId?: bigint } } = { current: { name: "" } };
 
 export function Shell() {
   const { signOut, principal, api } = useAuth();
@@ -105,8 +105,10 @@ export function Shell() {
   // this session, so the initials never flash in its place.
   const person = profile.data?.person;
   const who = principal?.toString();
-  if (person) lastFace = { who, name: person.display_name, fileId: person.picture_file_id };
-  const face = person ? lastFace : profile.data || lastFace.who !== who ? { name: "" } : lastFace;
+  const face = person ? { name: person.display_name, fileId: person.picture_file_id } : profile.data || lastFace.current.who !== who ? { name: "" } : lastFace.current;
+  useEffect(() => {
+    if (person) lastFace.current = { who, name: person.display_name, fileId: person.picture_file_id };
+  }, [person, who]);
 
   // Recent and pinned screens (#391): remember where the person goes.
   const loc = useRouterState({ select: (s) => s.location });
