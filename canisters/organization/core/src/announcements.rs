@@ -30,7 +30,7 @@ pub const MAX_SHOW_DAYS: i64 = 366;
 
 /// Who it is for. Empty lists mean "all": no companies and no places is the
 /// whole organization.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Audience {
     pub companies: Vec<i64>,
     pub places: Vec<i64>,
@@ -84,7 +84,7 @@ pub struct Mine {
     pub read: bool,
 }
 
-fn signed_in(ctx: &Ctx) -> CoreResult<()> {
+pub(crate) fn signed_in(ctx: &Ctx) -> CoreResult<()> {
     if ctx.actor == access::ANONYMOUS || ctx.actor == audit::SYSTEM_ACTOR {
         return Err(CoreError::Denied(
             "announcements need a signed-in user".into(),
@@ -93,7 +93,7 @@ fn signed_in(ctx: &Ctx) -> CoreResult<()> {
     Ok(())
 }
 
-fn today(conn: &Connection, ctx: &Ctx) -> CoreResult<String> {
+pub(crate) fn today(conn: &Connection, ctx: &Ctx) -> CoreResult<String> {
     Ok(localtime::local_date(
         ctx.now_ns,
         &crate::home::org_time_zone(conn)?,
@@ -105,7 +105,7 @@ fn root(conn: &Connection) -> CoreResult<i64> {
 }
 
 /// Owner or Global Admin: both hold `org.manage` at the top.
-fn anywhere(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
+pub(crate) fn anywhere(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
     Ok(access::allows(conn, ctx, cap::ORG_MANAGE, root(conn)?))
 }
 
@@ -150,7 +150,7 @@ fn unique(v: &[i64]) -> Vec<i64> {
         .collect()
 }
 
-fn clean_audience(conn: &Connection, a: &Audience) -> CoreResult<Audience> {
+pub(crate) fn clean_audience(conn: &Connection, a: &Audience) -> CoreResult<Audience> {
     let a = Audience {
         companies: unique(&a.companies),
         places: unique(&a.places),
@@ -260,7 +260,7 @@ fn names(conn: &Connection, sql: &str, ids: &[i64]) -> CoreResult<Vec<String>> {
         .collect()
 }
 
-fn label(conn: &Connection, a: &Audience) -> CoreResult<String> {
+pub(crate) fn label(conn: &Connection, a: &Audience) -> CoreResult<String> {
     let mut parts = Vec::new();
     if a.places.is_empty() && a.companies.is_empty() {
         parts.push("Everyone".to_string());
@@ -284,7 +284,7 @@ fn label(conn: &Connection, a: &Audience) -> CoreResult<String> {
     Ok(parts.join(" · "))
 }
 
-fn clean_text(s: &str, max: usize, what: &str) -> CoreResult<String> {
+pub(crate) fn clean_text(s: &str, max: usize, what: &str) -> CoreResult<String> {
     let t = s.trim();
     if t.is_empty() || t.chars().count() > max {
         return Err(CoreError::Invalid(format!(
@@ -652,7 +652,7 @@ pub fn list(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Announcement>> {
     Ok(out)
 }
 
-fn my_person(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<i64>> {
+pub(crate) fn my_person(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<i64>> {
     Ok(conn
         .query_row(
             "SELECT id FROM person WHERE principal = ?1",

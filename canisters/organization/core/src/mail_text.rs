@@ -155,6 +155,14 @@ const TEXT: &[(&str, &str, &str)] = &[
         "There's a new announcement for you: {title}\n\nOpen Business OS and look on Today to read it.\n",
         "Bạn có thông báo mới: {title}\n\nMở Business OS và xem ở trang Hôm nay để đọc.\n",
     ),
+    // Training (#625): only the title leaves the app.
+    ("training.subject", "New training: {title}", "Khóa đào tạo mới: {title}"),
+    ("training.push", "Open Today to start it.", "Mở Hôm nay để bắt đầu."),
+    (
+        "training.email",
+        "You have new training: {title}\n\nIt's due {due}. Open Business OS and look on Today to start it.\n",
+        "Bạn có khóa đào tạo mới: {title}\n\nHạn hoàn thành: {due}. Mở Business OS và xem ở trang Hôm nay để bắt đầu.\n",
+    ),
 ];
 
 /// The text for `key` in `lang`, with `{name}` placeholders filled. An unknown
