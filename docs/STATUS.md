@@ -205,6 +205,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | What | Issue | Notes |
 |---|---|---|
 | Move people between locations and companies, with history | #524 | Mockup board 63 for the owner's approval first; code waits for it ([0068](decisions/0068-feature-order-after-staging-review.md)) |
+| Team hours (today, this week, this year) under People › Time, then People › Reviews | #535, then #536 | Owner approved boards 61 and 62 and encrypted review text on 2026-12-16 ([0069](decisions/0069-team-hours-and-performance-reviews.md)) |
 
 ## Blocked or open
 
