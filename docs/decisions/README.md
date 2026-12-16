@@ -72,6 +72,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0066](0066-owners-always-see-integrations.md) | Owners always see Integrations (menu and Admin page), even when an Admin exists; Roles and Operations stay hidden per 0051 | 2026-12-16 | Accepted |
 | [0067](0067-left-menu-grouped-by-the-work.md) | Left menu grouped by the work like QuickBooks and Xero: Sales, Expenses, Bank, People, Insights (with Plans), Reports, Accounting, with Pinned and Settings at the bottom; mockup board 60 (#529) | 2026-12-16 | Accepted |
 | [0068](0068-feature-order-after-staging-review.md) | Feature order after the staging review: review fixes now alongside features; moving people between places (#524) first, then booking (#520); rewards, voice and the outside-assistant connector later (#525) | 2026-12-16 | Accepted |
+| [0069](0069-moving-people-between-places.md) | Moving people between places: HR at both places or the owner; access moves at local midnight; HR moves Staff and Location manager access with the same role only, the rest goes to the owner; cancel until the first day (#524) | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 

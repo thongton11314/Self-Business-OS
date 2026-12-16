@@ -37,4 +37,22 @@ The ingress filter normally drops update calls from callers with no grant in for
 
 ## Not in this change
 
-Transfers between places (Release 2), documents and signed policies inside onboarding (the items are ticked; the documents go through Files), pay changes, and re-sending an expired invite (an approved hire's invite lasts seven days, like any invite; HR can send a new one from Invitations).
+Documents and signed policies inside onboarding (the items are ticked; the documents go through Files), pay changes, and re-sending an expired invite (an approved hire's invite lasts seven days, like any invite; HR can send a new one from Invitations).
+
+## Moving someone to another place (#524)
+
+Mockup board 63; decision [0069](../decisions/0069-moving-people-between-places.md). Code: `bos_core::moves`.
+
+| Piece | Rule |
+|---|---|
+| Who | `people.manage` at both places (HR, the owner). Never yourself |
+| Dates | First day today to 90 days ahead, after the job started. The old job's last day is the day before |
+| Access | Switches at local midnight starting the first day (the new place's zone, or the person's own for a remote job), or at once for today. Grants at the old place itself, for the linked sign-in and invite redeemers (as with a last day). HR moves Staff and Location manager grants as they are; the owner any role they could give; Owner, Admin, custom-role, oversee and future grants stay, with an owner email and task |
+| Jobs | Old job's `end_date` set; new job at the new place with the same pay type and remote setting, the title kept unless changed, the manager picked. `job_move` links them; `job_move_grant` keeps each old grant's previous end so a cancel restores it |
+| Shifts | At the old place from the first day: removed. The new manager gets a task to schedule the person |
+| Timesheets, claims | Nothing moves: each job keeps its own time, so a mid-week move gives one timesheet per place; waiting claims stay with the old place's reviewers |
+| Another company | New employer: the mover gets a task to add the payroll ID and private details there |
+| Emails | The person and both managers, when they have a work email. The owner when someone else moved access |
+| Cancel | Before the first day, by `people.manage` at both places: old job open again, old grants' ends restored, new grant revoked, new job removed, the move's tasks finished. Removed shifts aren't put back |
+| Ask | `plan_move` returns the preview and a link that opens the form filled in; nothing is saved |
+| Audit | `people.move`, `access.grant.moved`, `people.job.save` (both jobs), `people.move_cancel`, `access.grant.move_cancelled` |

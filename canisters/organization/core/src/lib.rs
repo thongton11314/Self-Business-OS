@@ -65,6 +65,7 @@ pub mod metrics;
 pub mod mfa;
 pub mod migrate;
 pub mod month_review;
+pub mod moves;
 pub mod ops;
 pub mod org;
 pub mod owners;

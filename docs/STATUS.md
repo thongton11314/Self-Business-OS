@@ -199,12 +199,13 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-16 | Left menu: the owner chose to group it by the work like QuickBooks and Xero (Sales, Expenses, Bank, People, Insights with Plans, Reports, Accounting; Pinned and Settings at the bottom). Mockup board 60 approved the same day, build next; new issues from the visual pass on real staging: #527, #528 | [0067](decisions/0067-left-menu-grouped-by-the-work.md), #529 |
 | 2026-12-16 | Owners always see Integrations (menu and Admin page), even when an Admin exists; on staging the test runner's Admin had hidden it from the owner. Roles and Operations stay hidden per 0051 | [0066](decisions/0066-owners-always-see-integrations.md), #505 |
 | 2026-12-16 | Feature order set by the owner: the review's phone, tablet and consistency fixes now, alongside moving people between places (#524) first, then booking (#520); rewards, voice and the outside-assistant connector later | [0068](decisions/0068-feature-order-after-staging-review.md), #525 |
+| 2026-12-16 | Move people between places and companies (#524): HR at both places or the owner moves a current job from a first day; access ends at the old place and starts at the new one at the same local midnight; HR moves Staff and Location manager access with the same role only; shifts removed, new-employer tasks, cancel until the first day; Ask's `plan_move` opens the form filled in. Mockup board 63 approved | [0069](decisions/0069-moving-people-between-places.md), #524 |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Move people between locations and companies, with history | #524 | Mockup board 63 for the owner's approval first; code waits for it ([0068](decisions/0068-feature-order-after-staging-review.md)) |
+| Nothing right now | | |
 
 ## Blocked or open
 

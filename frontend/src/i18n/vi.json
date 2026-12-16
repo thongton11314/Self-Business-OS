@@ -12686,5 +12686,101 @@
   "workStyle.staysRemote": {
     "text": "Những người có công việc từ xa vẫn giữ nguyên ({count} người hiện tại). Đổi công việc của họ trong mục Nhân sự nếu họ nay làm việc tại một địa điểm.",
     "source": "ffc8f4d3"
+  },
+  "jobMove.button": {
+    "text": "Chuyển sang nơi khác",
+    "source": "0b36c365"
+  },
+  "jobMove.title": {
+    "text": "Chuyển sang nơi khác",
+    "source": "0b36c365"
+  },
+  "jobMove.newPlace": {
+    "text": "Nơi mới",
+    "source": "849e051a"
+  },
+  "jobMove.pickPlace": {
+    "text": "Chọn một nơi",
+    "source": "856dc840"
+  },
+  "jobMove.wholeCompany": {
+    "text": "{name} (cả công ty)",
+    "source": "262c4877"
+  },
+  "jobMove.firstDay": {
+    "text": "Ngày đầu tiên ở đó",
+    "source": "901ee0c5"
+  },
+  "jobMove.firstDayHint": {
+    "text": "Hôm nay hoặc tối đa 90 ngày tới. Ngày cuối ở đây là ngày hôm trước.",
+    "source": "d06e09c0"
+  },
+  "jobMove.reason": {
+    "text": "Lý do (chỉ HR và chủ doanh nghiệp xem được)",
+    "source": "446b9c75"
+  },
+  "jobMove.save": {
+    "text": "Lên lịch chuyển",
+    "source": "45820531"
+  },
+  "jobMove.whatHappens": {
+    "text": "Điều gì sẽ xảy ra",
+    "source": "030c059e"
+  },
+  "jobMove.access": {
+    "text": "Quyền truy cập ở {from} kết thúc lúc nửa đêm bắt đầu ngày {day}, cùng lúc bắt đầu ở {to}. Ngày cuối ở {from} là {last}.",
+    "source": "5cdf8625"
+  },
+  "jobMove.roles": {
+    "text": "Quyền được chuyển theo: {roles}.",
+    "source": "64b0df49"
+  },
+  "jobMove.left": {
+    "text": "Quyền {roles} ở {from} không do bạn chuyển; quyền này giữ nguyên và chủ doanh nghiệp nhận việc cần xem lại.",
+    "source": "cf3209fc"
+  },
+  "jobMove.oldManager": {
+    "text": "{name} không còn thấy người này trong nhóm {from} từ ngày đầu tiên. Giờ làm, khoản chi và bảng chấm công cũ vẫn ở {from}.",
+    "source": "b6f26458"
+  },
+  "jobMove.oldPlace": {
+    "text": "Giờ làm, khoản chi và bảng chấm công cũ vẫn ở {from}.",
+    "source": "6076c37f"
+  },
+  "jobMove.timesheets": {
+    "text": "Chuyển giữa tuần thì tuần đó tách thành một bảng chấm công cho mỗi nơi, mỗi nơi tự duyệt.",
+    "source": "2d4d6c76"
+  },
+  "jobMove.shifts": {
+    "text": "{count} ca đã lên lịch ở {from} từ ngày đầu tiên sẽ bị xoá, và quản lý mới nhận việc xếp ca.",
+    "source": "36334df5"
+  },
+  "jobMove.claims": {
+    "text": "{count} khoản chi đang chờ vẫn do người duyệt cũ xử lý.",
+    "source": "022374f5"
+  },
+  "jobMove.newEmployer": {
+    "text": "{to} là công ty khác, nên là chủ lao động mới cho bảng lương: bạn nhận việc thêm mã bảng lương và thông tin riêng ở đó.",
+    "source": "c248d291"
+  },
+  "jobMove.sameEmployer": {
+    "text": "Cùng chủ lao động: lương và bảng lương không đổi. Thay đổi lương là một bước riêng.",
+    "source": "fa1aac33"
+  },
+  "jobMove.told": {
+    "text": "Người này và cả hai quản lý được gửi email ngay. Được ghi vào nhật ký kiểm tra.",
+    "source": "d0c05c3e"
+  },
+  "jobMove.scheduled": {
+    "text": "Chuyển đến {to} vào {day}",
+    "source": "08f21618"
+  },
+  "jobMove.cancel": {
+    "text": "Huỷ chuyển",
+    "source": "4edbcea0"
+  },
+  "jobMove.history": {
+    "text": "Đã chuyển từ {from} đến {to} vào {day}",
+    "source": "f3304d95"
   }
 }

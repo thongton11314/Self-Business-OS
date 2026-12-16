@@ -196,7 +196,7 @@ fn place_of(conn: &Connection, company: i64, location: Option<i64>) -> CoreResul
     }
 }
 
-fn is_owner(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
+pub(crate) fn is_owner(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
     Ok(access::active_grants(conn, &ctx.actor, ctx.now_ns)?
         .iter()
         .any(|g| g.role == Role::Owner))
@@ -595,7 +595,30 @@ fn principal_of(conn: &Connection, person: i64) -> CoreResult<Option<String>> {
         .filter(|p| !p.is_empty()))
 }
 
-fn owners(conn: &Connection, now_ns: u64) -> CoreResult<Vec<String>> {
+/// The sign-ins a person's access is keyed by: the linked one, and whoever
+/// redeemed an invite for this person or to their work email (people who joined
+/// by a plain invite are often not linked), so a leaver's or a moved person's
+/// access really changes (#197, #524).
+pub(crate) fn access_principals(conn: &Connection, person: i64) -> CoreResult<Vec<String>> {
+    let mut who: Vec<String> = principal_of(conn, person)?.into_iter().collect();
+    let redeemers: Vec<String> = conn
+        .prepare(
+            "SELECT DISTINCT redeemed_by FROM staff_invite
+             WHERE status = 'redeemed' AND redeemed_by IS NOT NULL
+               AND (person_id = ?1 OR (email IS NOT NULL AND lower(email) =
+                   (SELECT lower(work_email) FROM person WHERE id = ?1)))",
+        )?
+        .query_map([person], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for r in redeemers {
+        if !who.contains(&r) {
+            who.push(r);
+        }
+    }
+    Ok(who)
+}
+
+pub(crate) fn owners(conn: &Connection, now_ns: u64) -> CoreResult<Vec<String>> {
     Ok(conn
         .prepare(
             "SELECT DISTINCT principal FROM access_grant
@@ -631,24 +654,7 @@ pub fn record_last_day(
         localtime::add_days(last_day, 1).ok_or_else(|| invalid("the last day is YYYY-MM-DD"))?;
     let tz = &places[0].1;
     let ends = local_midnight_ns(&next, tz)?;
-    // Access is keyed by sign-in: the linked one, and whoever redeemed an invite
-    // for this person or to their work email (people who joined by a plain
-    // invite are often not linked), so a leaver's access really ends (#197).
-    let mut who: Vec<String> = principal_of(conn, person)?.into_iter().collect();
-    let redeemers: Vec<String> = conn
-        .prepare(
-            "SELECT DISTINCT redeemed_by FROM staff_invite
-             WHERE status = 'redeemed' AND redeemed_by IS NOT NULL
-               AND (person_id = ?1 OR (email IS NOT NULL AND lower(email) =
-                   (SELECT lower(work_email) FROM person WHERE id = ?1)))",
-        )?
-        .query_map([person], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    for r in redeemers {
-        if !who.contains(&r) {
-            who.push(r);
-        }
-    }
+    let who = access_principals(conn, person)?;
     if who.contains(&ctx.actor) {
         return Err(CoreError::Denied(
             "someone else records your own last day".into(),

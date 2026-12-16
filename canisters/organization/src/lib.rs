@@ -40,6 +40,7 @@ pub mod loyalty_api;
 pub mod mailer;
 pub mod map_api;
 pub mod money_in;
+pub mod moves_api;
 pub mod ops_api;
 pub mod outcall;
 pub mod payroll_api;
@@ -5100,6 +5101,47 @@ fn record_last_day(req: hiring_api::LastDayRequest) -> ApiResult<u64> {
     let person = id(req.person_id)?;
     guard::update("record_last_day", None, |c, ctx| {
         bos_core::hiring::record_last_day(c, ctx, person, &req.last_day, &req.reason)
+    })
+}
+
+/// What moving a person to another place would do (#524), without saving.
+#[ic_cdk::query]
+fn preview_move(req: moves_api::MoveRequest) -> ApiResult<moves_api::MovePlanView> {
+    let core = req.to_core()?;
+    guard::query("preview_move", |c, ctx| {
+        Ok(bos_core::moves::preview(c, ctx, &core)?.into())
+    })
+}
+
+/// Moves a person to another place from a first day: the old job ends the day
+/// before, a linked job starts, and access moves at local midnight (#524,
+/// decision 0069). HR at both places or the owner. Returns the move's id.
+#[ic_cdk::update]
+fn move_person(req: moves_api::MoveRequest) -> ApiResult<u64> {
+    let core = req.to_core()?;
+    guard::update("move_person", None, |c, ctx| {
+        bos_core::moves::move_person(c, ctx, &core).map(|id| id as u64)
+    })
+}
+
+/// Cancels a move before its first day: the old job and access come back.
+#[ic_cdk::update]
+fn cancel_move(move_id: u64) -> ApiResult<()> {
+    let mv = id(move_id)?;
+    guard::update("cancel_move", None, |c, ctx| {
+        bos_core::moves::cancel(c, ctx, mv)
+    })
+}
+
+/// A person's moves, newest first.
+#[ic_cdk::query]
+fn person_moves(person_id: u64) -> ApiResult<Vec<moves_api::MoveView>> {
+    let person = id(person_id)?;
+    guard::query("person_moves", |c, ctx| {
+        Ok(bos_core::moves::list(c, ctx, person)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     })
 }
 
