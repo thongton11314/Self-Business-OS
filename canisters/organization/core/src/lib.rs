@@ -75,6 +75,7 @@ pub mod pay_method;
 pub mod payroll;
 pub mod payroll_register;
 pub mod people;
+pub mod perf_reviews;
 pub mod period;
 pub mod petty_cash;
 pub mod pins;

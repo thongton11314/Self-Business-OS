@@ -45,6 +45,7 @@ pub mod ops_api;
 pub mod outcall;
 pub mod payroll_api;
 pub mod people_api;
+pub mod perf_reviews_api;
 pub mod petty_cash_api;
 pub mod plaid_sync;
 pub mod pos_sync;
@@ -89,6 +90,7 @@ use map_api::*;
 use ops_api::*;
 use payroll_api::*;
 use people_api::*;
+use perf_reviews_api::*;
 use report_versions_api::*;
 use reviews_api::*;
 use scenarios_api::*;
@@ -1186,6 +1188,131 @@ fn time_team_hours_csv(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiRe
     })
 }
 
+/// Areas a review rates, in order.
+#[ic_cdk::query]
+fn perf_review_areas() -> ApiResult<Vec<PerfAreaView>> {
+    guard::query("perf_review_areas", |c, ctx| {
+        Ok(bos_core::perf_reviews::areas(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Replaces the list of areas a review rates (people.manage). Audited.
+#[ic_cdk::update]
+fn set_perf_review_areas(areas: Vec<PerfAreaInput>) -> ApiResult<()> {
+    let list = areas
+        .into_iter()
+        .map(|a| Ok((a.id.map(id).transpose()?, a.name)))
+        .collect::<Result<Vec<_>, ApiError>>()?;
+    guard::update("set_perf_review_areas", None, |c, ctx| {
+        bos_core::perf_reviews::set_areas(c, ctx, &list)
+    })
+}
+
+/// Starts a review cycle for the companies the caller manages people at.
+#[ic_cdk::update]
+fn start_perf_review_cycle(input: PerfCycleInput) -> ApiResult<PerfCycleStarted> {
+    let input = input.into();
+    guard::update("start_perf_review_cycle", None, |c, ctx| {
+        let (cycle, reviews) = bos_core::perf_reviews::start_cycle(c, ctx, &input)?;
+        Ok(PerfCycleStarted {
+            cycle_id: cycle as u64,
+            reviews,
+        })
+    })
+}
+
+/// Review cycles, newest first.
+#[ic_cdk::query]
+fn perf_review_cycles() -> ApiResult<Vec<PerfCycleView>> {
+    guard::query("perf_review_cycles", |c, ctx| {
+        Ok(bos_core::perf_reviews::cycles(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// The team view of one cycle: the reviews the caller writes or may see.
+#[ic_cdk::query]
+fn perf_review_team(cycle_id: u64) -> ApiResult<Vec<PerfReviewSummaryView>> {
+    let cycle = id(cycle_id)?;
+    guard::query("perf_review_team", |c, ctx| {
+        Ok(bos_core::perf_reviews::team(c, ctx, cycle)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// The caller's own reviews.
+#[ic_cdk::query]
+fn my_perf_reviews() -> ApiResult<Vec<PerfReviewSummaryView>> {
+    guard::query("my_perf_reviews", |c, ctx| {
+        Ok(bos_core::perf_reviews::mine(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// One review with the sealed text the caller's key opens. An update, so
+/// reading text is audited.
+#[ic_cdk::update]
+fn perf_review(review_id: u64) -> ApiResult<PerfReviewView> {
+    let review = id(review_id)?;
+    guard::update("perf_review", None, |c, ctx| {
+        Ok(bos_core::perf_reviews::get(c, ctx, review)?.into())
+    })
+}
+
+/// The person sends their self review while the review is open.
+#[ic_cdk::update]
+fn save_perf_self_review(review_id: u64, hr_version: u32, text: PerfSealed) -> ApiResult<()> {
+    let review = id(review_id)?;
+    let text = text.into();
+    guard::update("save_perf_self_review", None, |c, ctx| {
+        bos_core::perf_reviews::save_self(c, ctx, review, hr_version, &text)
+    })
+}
+
+/// The reviewer saves a draft or signs off; a change after sign-off needs a reason.
+#[ic_cdk::update]
+fn save_perf_manager_review(review_id: u64, input: PerfManagerInput) -> ApiResult<()> {
+    let review = id(review_id)?;
+    let ratings = input
+        .ratings
+        .iter()
+        .map(|r| Ok((id(r.area_id)?, r.rating)))
+        .collect::<Result<Vec<_>, ApiError>>()?;
+    let input = bos_core::perf_reviews::ManagerInput {
+        hr_version: input.hr_version,
+        ratings,
+        text: input.text.into(),
+        sign: input.sign,
+        reason: input.reason,
+    };
+    guard::update("save_perf_manager_review", None, |c, ctx| {
+        bos_core::perf_reviews::save_manager(c, ctx, review, &input)
+    })
+}
+
+/// The person acknowledges a signed review, with an optional sealed reply.
+#[ic_cdk::update]
+fn acknowledge_perf_review(
+    review_id: u64,
+    hr_version: u32,
+    reply: Option<PerfSealed>,
+) -> ApiResult<()> {
+    let review = id(review_id)?;
+    let reply: Option<bos_core::perf_reviews::Sealed3> = reply.map(Into::into);
+    guard::update("acknowledge_perf_review", None, |c, ctx| {
+        bos_core::perf_reviews::acknowledge(c, ctx, review, hr_version, reply.as_ref())
+    })
+}
+
 /// A manager fixes someone's clock times, with a reason. Never their own.
 #[ic_cdk::update]
 fn fix_time_entry(
@@ -1838,6 +1965,16 @@ fn set_map_pin(node_id: u64, lat_e6: i64, lng_e6: i64, from_search: bool) -> Api
     let id = api::id(node_id)?;
     guard::update("set_map_pin", Some(id), |c, ctx| {
         bos_core::locations_map::set_pin(c, ctx, id, lat_e6, lng_e6, from_search)
+    })
+}
+
+/// Records that the caller owns or runs the business Google lists for this
+/// office or location (#544, decision 0073). Admins and the owner; audited.
+#[ic_cdk::update]
+fn confirm_place_owner(node_id: u64, google_place_id: String) -> ApiResult<()> {
+    let id = api::id(node_id)?;
+    guard::update("confirm_place_owner", Some(id), |c, ctx| {
+        bos_core::locations_map::confirm_owner(c, ctx, id, &google_place_id)
     })
 }
 
