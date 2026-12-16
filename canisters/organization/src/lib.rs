@@ -656,6 +656,19 @@ fn list_approval_limits(legal_entity_id: u64) -> ApiResult<Vec<ApprovalLimitView
     })
 }
 
+/// Who checks each company's bookkeeping entries (decision 0083, owner only): a
+/// second person while two or more people can work the books, else the one
+/// person approves their own, marked as self-approved.
+#[ic_cdk::query]
+fn bookkeeping_checks() -> ApiResult<Vec<BookkeepingChecksView>> {
+    guard::query("bookkeeping_checks", |c, ctx| {
+        Ok(bos_core::self_approval::overview(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
 /// Changes one role's approval limit at a company (owner only). No limit_cents
 /// means no limit.
 #[ic_cdk::update]

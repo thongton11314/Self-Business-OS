@@ -574,7 +574,16 @@ pub fn detail(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<Detail> 
 /// owner may file their own imports: in a business with one accountant, the
 /// owner is the second person.
 fn require_second_hand(conn: &Connection, ctx: &Ctx, h: &Head) -> CoreResult<()> {
-    if h.imported_by.as_deref() == Some(ctx.actor.as_str()) && !crate::ops::is_owner(conn, ctx)? {
+    if h.imported_by.as_deref() == Some(ctx.actor.as_str())
+        && !crate::ops::is_owner(conn, ctx)?
+        && !crate::self_approval::allow_own(
+            conn,
+            ctx,
+            h.entity,
+            crate::self_approval::What::ImportedLine,
+            &format!("bank_line:{}", h.line.id),
+        )?
+    {
         return Err(CoreError::Denied(
             "you imported this file, so someone else files its lines".into(),
         ));
@@ -1448,7 +1457,15 @@ pub fn approve_rule(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<i64> {
         .optional()?
         .ok_or_else(|| CoreError::NotFound(format!("rule {id}")))?;
     let _step = operate(conn, ctx, entity)?;
-    if changed_by.as_deref() == Some(ctx.actor.as_str()) {
+    if changed_by.as_deref() == Some(ctx.actor.as_str())
+        && !crate::self_approval::allow_own(
+            conn,
+            ctx,
+            entity,
+            crate::self_approval::What::BankRule,
+            &format!("bank_rule:{id}"),
+        )?
+    {
         return Err(CoreError::Denied(
             "you changed this rule last, so someone else approves it".into(),
         ));

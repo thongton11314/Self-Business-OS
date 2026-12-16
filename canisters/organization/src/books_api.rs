@@ -484,3 +484,44 @@ impl StatementRequest {
         }
     }
 }
+
+/// One person who can work a company's books (decision 0083).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BookkeeperView {
+    pub principal: Principal,
+    pub name: String,
+}
+
+/// Who checks a company's bookkeeping entries (Settings › Approvals, board 127).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BookkeepingChecksView {
+    pub legal_entity_id: u64,
+    pub name: String,
+    pub bookkeepers: Vec<BookkeeperView>,
+    /// Two or more people: a second person checks. One: they approve their own.
+    pub second_person: bool,
+    /// Self-approvals in the last 30 days.
+    pub self_approved_recently: u32,
+    /// When checks last turned on or off, if the hourly check has seen a switch.
+    pub switched_at_ns: Option<u64>,
+}
+
+impl From<bos_core::self_approval::CompanyChecks> for BookkeepingChecksView {
+    fn from(c: bos_core::self_approval::CompanyChecks) -> Self {
+        Self {
+            legal_entity_id: c.legal_entity_id as u64,
+            name: c.name,
+            bookkeepers: c
+                .bookkeepers
+                .into_iter()
+                .map(|b| BookkeeperView {
+                    principal: principal(&b.principal),
+                    name: b.name,
+                })
+                .collect(),
+            second_person: c.second_person,
+            self_approved_recently: c.self_approved_recently,
+            switched_at_ns: c.switched_at_ns,
+        }
+    }
+}

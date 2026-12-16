@@ -2487,6 +2487,38 @@
     "text": "Vượt hạn mức, khoản đó sẽ chuyển lên cấp tiếp theo. Chủ sở hữu không có hạn mức. Chỉ chủ sở hữu được thay đổi các hạn mức này.",
     "source": "fe01cde2"
   },
+  "admin.checks": {
+    "text": "Ai kiểm tra các bút toán sổ sách",
+    "source": "17439304"
+  },
+  "admin.checksHelp": {
+    "text": "Khi một công ty có từ hai người trở lên làm sổ sách, người thứ hai sẽ kiểm tra bút toán, quy tắc ngân hàng, dòng sao kê nhập từ tệp và đối chiếu ngân hàng. Khi chỉ có một mình bạn, bạn tự duyệt và mỗi lần đều được đánh dấu là tự duyệt trong nhật ký kiểm toán và gói hồ sơ gửi CPA.",
+    "source": "c957c9c6"
+  },
+  "admin.checks.people": {
+    "text": "Những người làm sổ sách",
+    "source": "24e17290"
+  },
+  "admin.checks.who": {
+    "text": "Kiểm tra",
+    "source": "f522dffc"
+  },
+  "admin.checks.recent": {
+    "text": "Tự duyệt, 30 ngày qua",
+    "source": "c28ae9fb"
+  },
+  "admin.checks.you": {
+    "text": "Bạn",
+    "source": "b5bdd13c"
+  },
+  "admin.checks.second": {
+    "text": "Người thứ hai kiểm tra",
+    "source": "b05bb167"
+  },
+  "admin.checks.own": {
+    "text": "Bạn tự duyệt",
+    "source": "4a46dfd4"
+  },
   "admin.company": {
     "text": "Công ty",
     "source": "c1bf0f5c"

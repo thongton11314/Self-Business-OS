@@ -233,6 +233,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | Interface polish from the 2026-12-16 UI review, boards 80 to 88 approved ([0074](decisions/0074-interface-polish.md)) | #573 to #579 | Building 1 to 4 first (Home order and filters, charts, health colors), then layout and controls, tables, one company picker, Plans table |
 | Joining and leaving, boards 89 to 96 approved ([0075](decisions/0075-joining-and-leaving-progress.md)) | #586 to #592 | #590 (progress page) and #591 (owners, due dates, templates, leaving steps) done. Next #592, then #586, #587, #588, #589 |
 | Shift requests and planning, boards 97 to 101 approved ([0077](decisions/0077-shift-requests-and-planning.md)) | #595 to #598 | Filed and ready; #595 (requests, Remind, timers) first, then #597 and #596, then #598 (week grid, repeats, confirmations, place rules) |
+| Easy bookkeeping for owners, boards 121 to 128 approved ([0083](decisions/0083-second-person-only-when-there-is-one.md), [0084](decisions/0084-easy-bookkeeping-for-owners.md)) | #638 to #643 | #643 (a solo owner approves their own entries) done; next #638 (bank inbox explains each line), then #639 and #640, then #641 and #642 |
 | Move people between locations and companies, with history | #524 | Mockup board 63 for the owner's approval first; code waits for it ([0068](decisions/0068-feature-order-after-staging-review.md)) |
 
 ## Blocked or open
