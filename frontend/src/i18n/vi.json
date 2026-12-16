@@ -13526,5 +13526,257 @@
   "rules.grace": {
     "text": "Đúng giờ nếu chấm công vào trong vòng (phút sau giờ bắt đầu ca)",
     "source": "7de9894d"
+  },
+  "perf.title": {
+    "text": "Đánh giá",
+    "source": "b9071576"
+  },
+  "perf.intro": {
+    "text": "Mỗi người tự đánh giá, người đánh giá chấm từng mục từ 1 đến 5 rồi ký xác nhận, sau đó người được đánh giá đọc và xác nhận đã xem. Ghi chú được mã hóa: chỉ nhân sự, chủ, người được đánh giá và người đánh giá đọc được.",
+    "source": "3a9e1bcc"
+  },
+  "perf.tab.team": {
+    "text": "Nhóm",
+    "source": "2329c92c"
+  },
+  "perf.tab.mine": {
+    "text": "Đánh giá của tôi",
+    "source": "d0e9ecf2"
+  },
+  "perf.cycle": {
+    "text": "Kỳ đánh giá",
+    "source": "886e3f7b"
+  },
+  "perf.cycleName": {
+    "text": "{name} ({from} đến {to})",
+    "source": "6df6a937"
+  },
+  "perf.noCycle": {
+    "text": "Chưa có kỳ đánh giá.",
+    "source": "b6172ec8"
+  },
+  "perf.noRows": {
+    "text": "Không có đánh giá nào bạn xem được trong kỳ này.",
+    "source": "b7ded080"
+  },
+  "perf.noMine": {
+    "text": "Bạn chưa có đánh giá nào.",
+    "source": "1c72cbf0"
+  },
+  "perf.summary": {
+    "text": "{done}/{total} đã ký · trung bình nhóm {avg}/5",
+    "source": "038386f1"
+  },
+  "perf.col.person": {
+    "text": "Nhân viên",
+    "source": "c36eeba0"
+  },
+  "perf.col.reviewer": {
+    "text": "Người đánh giá",
+    "source": "5a039c3a"
+  },
+  "perf.col.step": {
+    "text": "Bước",
+    "source": "4771f92f"
+  },
+  "perf.col.rating": {
+    "text": "Điểm",
+    "source": "389c8a70"
+  },
+  "perf.hrWrites": {
+    "text": "Nhân sự",
+    "source": "6eeb4fbf"
+  },
+  "perf.write": {
+    "text": "Viết",
+    "source": "665c79fc"
+  },
+  "perf.open": {
+    "text": "Mở",
+    "source": "538b10e9"
+  },
+  "perf.close": {
+    "text": "Đóng",
+    "source": "cd86acc3"
+  },
+  "perf.loading": {
+    "text": "Đang tải đánh giá…",
+    "source": "a5d2aeba"
+  },
+  "perf.cantOpen": {
+    "text": "Không mở được ghi chú của đánh giá này trên thiết bị này.",
+    "source": "a6e26dcb"
+  },
+  "perf.step.waiting": {
+    "text": "Chờ tự đánh giá",
+    "source": "9de52211"
+  },
+  "perf.step.selfIn": {
+    "text": "Đã tự đánh giá",
+    "source": "4b8a3570"
+  },
+  "perf.step.draft": {
+    "text": "Người đánh giá đang viết",
+    "source": "15e79ec3"
+  },
+  "perf.step.signed": {
+    "text": "Đã ký, chờ nhân viên xem",
+    "source": "277b4de5"
+  },
+  "perf.step.acknowledged": {
+    "text": "Đã xác nhận",
+    "source": "99ed9155"
+  },
+  "perf.start": {
+    "text": "Bắt đầu kỳ đánh giá",
+    "source": "92899c2e"
+  },
+  "perf.startHelp": {
+    "text": "Mọi người làm việc trong kỳ sẽ có một đánh giá, người quản lý là người đánh giá. Mỗi người và người đánh giá nhận một việc cần làm.",
+    "source": "136a554d"
+  },
+  "perf.startGo": {
+    "text": "Bắt đầu",
+    "source": "a9705249"
+  },
+  "perf.started": {
+    "text": "Đã bắt đầu: mở {n} đánh giá.",
+    "source": "f34663e0"
+  },
+  "perf.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "perf.f.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "perf.f.first": {
+    "text": "Ngày đầu",
+    "source": "6714a87f"
+  },
+  "perf.f.last": {
+    "text": "Ngày cuối",
+    "source": "96301ce7"
+  },
+  "perf.f.selfDue": {
+    "text": "Hạn tự đánh giá",
+    "source": "e7ff7510"
+  },
+  "perf.f.managerDue": {
+    "text": "Hạn đánh giá",
+    "source": "6f8f8b20"
+  },
+  "perf.reviewOf": {
+    "text": "{name}, {cycle}",
+    "source": "35f3e2e0"
+  },
+  "perf.reviewer": {
+    "text": "Người đánh giá: {name}",
+    "source": "c3187c85"
+  },
+  "perf.period": {
+    "text": "{from} đến {to}",
+    "source": "7385f2d1"
+  },
+  "perf.facts": {
+    "text": "Trong kỳ: {hours} giờ làm · {overtime} giờ tăng ca · đúng giờ {onTime} · {noShows} lần vắng · {daysOff} ngày nghỉ",
+    "source": "ff845419"
+  },
+  "perf.ratings": {
+    "text": "Chấm điểm",
+    "source": "216d42b9"
+  },
+  "perf.scale": {
+    "text": "1 cần cải thiện · 3 đạt yêu cầu · 5 xuất sắc",
+    "source": "be1e2dfb"
+  },
+  "perf.rateAria": {
+    "text": "{area}: {n}/5",
+    "source": "f3ba2ee6"
+  },
+  "perf.self": {
+    "text": "Tự đánh giá",
+    "source": "6d5edad1"
+  },
+  "perf.selfHint": {
+    "text": "Điều gì tốt, điều gì khó, bạn muốn học gì tiếp.",
+    "source": "9fa6ccf2"
+  },
+  "perf.sendSelf": {
+    "text": "Gửi tự đánh giá",
+    "source": "acea4f19"
+  },
+  "perf.none": {
+    "text": "Chưa có nội dung.",
+    "source": "5c7874e7"
+  },
+  "perf.manager": {
+    "text": "Nhận xét của người đánh giá",
+    "source": "8d4e1d69"
+  },
+  "perf.well": {
+    "text": "Điều làm tốt",
+    "source": "74b4c1f5"
+  },
+  "perf.goals": {
+    "text": "Mục tiêu kỳ tới",
+    "source": "49b2ad12"
+  },
+  "perf.reason": {
+    "text": "Vì sao bạn sửa đánh giá đã ký?",
+    "source": "2348f6f9"
+  },
+  "perf.saveChange": {
+    "text": "Lưu thay đổi",
+    "source": "c6453330"
+  },
+  "perf.saveDraft": {
+    "text": "Lưu nháp",
+    "source": "193e264b"
+  },
+  "perf.sign": {
+    "text": "Ký xác nhận",
+    "source": "8f7ea0f1"
+  },
+  "perf.rateAll": {
+    "text": "Chấm tất cả các mục để ký.",
+    "source": "c657a130"
+  },
+  "perf.reply": {
+    "text": "Phản hồi của bạn",
+    "source": "11976682"
+  },
+  "perf.replyHint": {
+    "text": "Không bắt buộc: điều bạn muốn ghi lại.",
+    "source": "a0a073d0"
+  },
+  "perf.ack": {
+    "text": "Xác nhận đã xem",
+    "source": "763d9213"
+  },
+  "perf.private": {
+    "text": "Ghi chú chỉ dành cho nhân sự, chủ, người được đánh giá và người đánh giá.",
+    "source": "18d66fec"
+  },
+  "menu.sub.reviews": {
+    "text": "Đánh giá",
+    "source": "b9071576"
+  },
+  "perf.meLink": {
+    "text": "Đánh giá hiệu suất của tôi",
+    "source": "01e9bfd8"
+  },
+  "perf.hoursLink": {
+    "text": "Giờ làm, tỷ lệ đúng giờ và tăng ca trong năm: Giờ làm của nhóm",
+    "source": "70839d5c"
+  },
+  "perf.byPlace": {
+    "text": "Theo địa điểm",
+    "source": "1599ffd7"
+  },
+  "perf.noPlace": {
+    "text": "Toàn công ty",
+    "source": "c9f1ebfc"
   }
 }
