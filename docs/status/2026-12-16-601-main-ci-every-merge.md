@@ -1,0 +1,1 @@
+| 2026-12-16 | CI on `main` tests every merge: a running check is no longer cancelled by the next merge (it waits), and docs-only merges run everything too; before, merges minutes apart cancelled each other and a docs-only merge skipped the code merges before it | #601; [testing.md](testing.md#ci-minutes) |
