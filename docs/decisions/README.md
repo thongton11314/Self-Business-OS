@@ -77,6 +77,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0071](0071-consumer-businesses-first.md) | Design for consumer businesses first (retail, salons, nail bars, bars): sales, customers, staff and cash lead; invoices, client sites and hourly billing sit out of the main path | 2026-12-16 | Accepted |
 | [0072](0072-moving-people-between-places.md) | Moving people between places: HR at both places or the owner; access moves at local midnight; HR moves Staff and Location manager access with the same role only, the rest goes to the owner; cancel until the first day (#524) | 2026-12-16 | Accepted |
 | [0073](0073-map-add-a-business-and-ownership.md) | Map: add a business in two clicks (search, pick, confirm); Owner or Admin ticks "I own or run this business", recorded in the audit trail; Place all from addresses, far-pin flag; setup uses the same search; hover card ranked for consumer businesses | 2026-12-16 | Accepted |
+| [0074](0074-interface-polish.md) | Interface polish: Needs you and alerts first on Home, filters every card follows, readable charts, health colors only with data, full width, one control style, row menus and chips, one company picker, Plans as a table; boards 80 to 88 (#572) | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 
