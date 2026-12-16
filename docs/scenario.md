@@ -100,7 +100,7 @@ The same scenario runs on staging from the manual **Scenario on staging** workfl
 
 Each person signs their own calls through icp-cli with a key derived from the staging deploy key ([0062](decisions/0062-staging-scenario-keys-from-the-deploy-key.md)), so the same people come back each stage and nothing is stored in between. The keys are app sign-ins only, never canister controllers; taking the runner's Admin role away in the app stops it.
 
-The network can't move the clock, so the staging run differs from the local one (`Driver::moves_clock`). Version 3 on staging adds the bar company, map pins, drawers and the fee rule, but skips past shifts, clock-ins and drawer counts (both must happen on the day), the move (its first day is past) and the budgets (the owner decides them). Version 3 has not run on staging; that waits for the owner's go.
+The network can't move the clock, so the staging run differs from the local one (`Driver::moves_clock`). Version 3 on staging adds the bar company, map pins, drawers and the fee rule, but skips past shifts, clock-ins and drawer counts (both must happen on the day), the move (its first day is past) and the budgets (the owner decides them). On an organization that already holds an earlier version, the quarter stage loads only the companies with no bank account yet (`not_loaded_yet`), so earlier months, bills and statements are never doubled; people who already have access get the same role at the new company, and directory records are reused by name. `scenario_live` rehearses exactly that: the first three companies, then the bar alone, then a run that loads nothing. The owner chose this way to add version 3 to staging on 2026-12-16 (#555).
 
 | Local run | On staging |
 |---|---|
