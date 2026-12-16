@@ -55,7 +55,9 @@ pub fn balances(d: &dyn Driver, company: u64) -> ApiResult<BTreeMap<String, i64>
 /// leave alone (`None` to skip that check); `people` is who opens Home.
 pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) -> Vec<Check> {
     let mut out = Vec::new();
-    for c in data::COMPANIES {
+    // Only the companies this run loaded: on staging, the ones an earlier
+    // version loaded already were checked then.
+    for c in o.loading() {
         let company = o.companies[c.key];
         let got = match balances(d, company) {
             Ok(b) => b,

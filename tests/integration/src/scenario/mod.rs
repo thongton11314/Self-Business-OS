@@ -109,6 +109,19 @@ pub struct Outcome {
     pub counts: BTreeMap<&'static str, u64>,
     /// What Team hours should show for each shop person with shifts.
     pub team: BTreeMap<&'static str, shop::Tally>,
+    /// On staging, the companies whose quarter this run loads: `None` for
+    /// every company; otherwise only the ones a staging organization doesn't
+    /// have yet (#555), so an earlier version's data is never doubled.
+    pub only: Option<Vec<&'static str>>,
+}
+
+impl Outcome {
+    /// The companies this run loads.
+    pub fn loading(&self) -> impl Iterator<Item = &'static Company> + '_ {
+        COMPANIES
+            .iter()
+            .filter(|c| self.only.as_ref().is_none_or(|k| k.contains(&c.key)))
+    }
 }
 
 impl Outcome {
@@ -214,6 +227,31 @@ pub enum Stage {
 /// Runs one stage of the scenario on an organization the runner is Admin of,
 /// without moving the clock (see [`Driver::moves_clock`]).
 pub fn load_live(d: &dyn Driver, stage: Stage) -> Outcome {
+    load_live_only(d, stage, None)
+}
+
+/// Companies that have no bank account yet: an earlier version of the
+/// scenario never loaded their quarter (#555). A company whose quarter is
+/// there already is left alone, so its months, bills and statements aren't
+/// doubled.
+pub fn not_loaded_yet(d: &dyn Driver, o: &Outcome) -> Vec<&'static str> {
+    COMPANIES
+        .iter()
+        .filter(|c| {
+            let banks: Vec<BankAccountView> = ok(
+                "bank accounts",
+                read(d, "priya-nair", "list_bank_accounts", (o.companies[c.key],)),
+            );
+            banks.is_empty()
+        })
+        .map(|c| c.key)
+        .collect()
+}
+
+/// [`load_live`], with the quarter stage limited to `only` companies instead
+/// of the ones [`not_loaded_yet`] finds (tests use it to stand in for an
+/// organization an earlier version loaded).
+pub fn load_live_only(d: &dyn Driver, stage: Stage, only: Option<&[&'static str]>) -> Outcome {
     let mut o = Outcome::default();
     let origin = d.app_origin();
     match stage {
@@ -224,6 +262,11 @@ pub fn load_live(d: &dyn Driver, stage: Stage) -> Outcome {
         }
         Stage::Quarter => {
             find_places(d, &mut o);
+            o.only = Some(match only {
+                Some(keys) => keys.to_vec(),
+                None => not_loaded_yet(d, &o),
+            });
+            eprintln!("loading the quarter for {:?}", o.only);
             add_records(d, &mut o);
             setup_money(d, &mut o);
             let mut rng = Rng::new(SEED);
@@ -280,13 +323,41 @@ pub fn live_people() -> Vec<&'static Person> {
 /// once; HR and posting roles start 24 hours later.
 fn invite_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str) {
     // People who already have access (from a stopped run) are not invited again.
-    let mut joined: Vec<candid::Principal> = Vec::new();
+    let mut grants: Vec<GrantView> = Vec::new();
     for method in ["list_grants", "list_pending_grants"] {
-        let grants: Vec<GrantView> = ok(method, read(d, RUNNER, method, (o.root,)));
-        joined.extend(grants.into_iter().map(|g| g.principal));
+        let list: Vec<GrantView> = ok(method, read(d, RUNNER, method, (o.root,)));
+        grants.extend(list);
     }
+    let joined: Vec<candid::Principal> = grants.iter().map(|g| g.principal).collect();
     for p in live_people().into_iter().filter(|p| p.slug != RUNNER) {
         if joined.contains(&d.principal(p.slug)) {
+            // A company added in a later version: same role there too.
+            for extra in p.companies {
+                let company = o.companies[extra];
+                if grants
+                    .iter()
+                    .any(|g| g.principal == d.principal(p.slug) && g.node_id == company)
+                {
+                    continue;
+                }
+                ok::<u64>(
+                    &format!("admin gives {} the same role at a new company", p.name),
+                    call(
+                        d,
+                        RUNNER,
+                        "grant_access",
+                        (GrantRequest {
+                            custom_role_id: None,
+                            principal: d.principal(p.slug),
+                            role: p.role,
+                            node_id: company,
+                            mode: mode_for(p.role),
+                            valid_from_ns: None,
+                            valid_to_ns: valid_to(p.role),
+                        },),
+                    ),
+                );
+            }
             o.count("people joined", 1);
             continue;
         }
@@ -355,7 +426,16 @@ fn invite_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str) {
 /// people, so HR's own record stays unlinked there until the owner links it.
 fn add_records(d: &dyn Driver, o: &mut Outcome) {
     let titles = job_titles(d);
+    // People an earlier run already added keep their record.
+    let have: Vec<PersonView> = ok(
+        "directory",
+        read(d, "linh-tran", "list_people", (None::<u64>,)),
+    );
     for p in live_people() {
+        if let Some(found) = have.iter().find(|x| x.display_name == p.name) {
+            o.people.insert(p.slug, found.id);
+            continue;
+        }
         let by = "linh-tran";
         let link = (p.slug != by).then(|| d.principal(p.slug).to_text());
         let (company, location) = match p.place {
@@ -455,7 +535,7 @@ fn work_today(d: &dyn Driver, o: &mut Outcome) {
 fn run_quarter(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, origin: &str, until: &str) {
     // ---- Opening capital, the last day of August ---------------------------
     d.clock_to(at("2026-08-31", 10, 0));
-    for c in COMPANIES {
+    for c in o.loading().collect::<Vec<_>>() {
         let company = o.companies[c.key];
         let accounts = accounts(d, company);
         let jid: u64 = ok(
@@ -946,7 +1026,9 @@ fn job_titles(d: &dyn Driver) -> BTreeMap<String, u64> {
 /// Vendors, clients, bank accounts, point-of-sale files.
 fn setup_money(d: &dyn Driver, o: &mut Outcome) {
     let acct = "priya-nair";
-    for (company, name, email, terms) in VENDORS {
+    for (company, name, email, terms) in
+        VENDORS.iter().filter(|v| o.loading().any(|c| c.key == v.0))
+    {
         ok::<u64>(
             "accountant adds a vendor",
             call(
@@ -964,7 +1046,10 @@ fn setup_money(d: &dyn Driver, o: &mut Outcome) {
             ),
         );
     }
-    for c in CLIENTS {
+    for c in CLIENTS
+        .iter()
+        .filter(|c| o.loading().any(|k| k.key == c.company))
+    {
         ok::<u64>(
             "accountant adds a client",
             call(
@@ -991,7 +1076,7 @@ fn setup_money(d: &dyn Driver, o: &mut Outcome) {
             ),
         );
     }
-    for c in COMPANIES {
+    for c in o.loading().collect::<Vec<_>>() {
         let company = o.companies[c.key];
         let accounts = accounts(d, company);
         ok::<u64>(
@@ -1335,7 +1420,7 @@ fn bills_for_day(
         });
         o.count("bills", 1);
     };
-    for c in COMPANIES {
+    for c in o.loading().collect::<Vec<_>>() {
         for p in c.places {
             if dom == 1 {
                 let landlord = if c.sells == Sells::Services {
@@ -1495,7 +1580,11 @@ fn invoices_for_day(
     if dom == 2 && date > "2026-09-30" && d.moves_clock() {
         let first = format!("{}-01", &add_days(date, -2)[0..7]);
         let last = add_days(date, -2);
-        for c in CLIENTS.iter().filter(|c| c.hourly_cents > 0) {
+        let hourly: Vec<&Client> = CLIENTS
+            .iter()
+            .filter(|c| c.hourly_cents > 0 && o.loading().any(|k| k.key == c.company))
+            .collect();
+        for c in hourly {
             let clients: Vec<ClientView> = ok(
                 "clients",
                 read(d, acct, "list_clients", (o.companies[c.company],)),
@@ -1517,7 +1606,7 @@ fn invoices_for_day(
             send(o, b, rng, c.company, draft);
         }
     }
-    if dom == 15 {
+    if dom == 15 && o.loading().any(|k| k.key == "crumb") {
         let c = CLIENTS.iter().find(|c| c.hourly_cents == 0).unwrap();
         let clients: Vec<ClientView> = ok(
             "clients",
@@ -1647,12 +1736,23 @@ const CLAIM_VENDORS: &[(&str, &str)] = &[
 ];
 
 fn claims_for_day(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, b: &mut Books, date: &str) {
-    for c in COMPANIES.iter().filter(|c| c.sells != Sells::Services) {
+    for c in o
+        .loading()
+        .collect::<Vec<_>>()
+        .into_iter()
+        .filter(|c| c.sells != Sells::Services)
+    {
         for p in c.places {
             if !rng.chance(12) {
                 continue;
             }
-            let who = *rng.pick(&staff_on(p.key, date));
+            // The move happens only where the clock moves (not on staging).
+            let staff = if d.moves_clock() {
+                staff_on(p.key, date)
+            } else {
+                staff_at(p.key)
+            };
+            let who = *rng.pick(&staff);
             let (vendor, code) = *rng.pick(CLAIM_VENDORS);
             let cents = rng.range(1_200, 7_400); // under the $75 receipt rule
             let accounts = accounts(d, o.companies[c.key]);
@@ -1741,8 +1841,10 @@ fn sales_for_day(
     bars: bool,
 ) {
     let dow = day_of_week(date);
-    for c in COMPANIES
-        .iter()
+    for c in o
+        .loading()
+        .collect::<Vec<_>>()
+        .into_iter()
         .filter(|c| c.sells.is_shop() && (c.sells == Sells::Bar) == bars)
     {
         if !shop::open_on(c.sells, date) {
@@ -1891,7 +1993,7 @@ fn sales_for_day(
 /// with one accountant that is the owner (#435, decision 0054).
 fn bank_month(d: &dyn Driver, o: &mut Outcome, b: &mut Books, last_day: &str) {
     let month = &last_day[0..7];
-    for c in COMPANIES {
+    for c in o.loading().collect::<Vec<_>>() {
         let company = o.companies[c.key];
         let mut lines: Vec<BankLine> = b
             .bank
@@ -2077,7 +2179,7 @@ fn file_digest(rows: &[BankImportRow]) -> Vec<u8> {
 }
 
 fn close_month(d: &dyn Driver, o: &mut Outcome, period: u32) {
-    for c in COMPANIES {
+    for c in o.loading().collect::<Vec<_>>() {
         let company = o.companies[c.key];
         let list: Vec<CloseCheckView> = ok(
             "close checklist",
