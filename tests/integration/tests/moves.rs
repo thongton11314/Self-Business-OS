@@ -1,5 +1,5 @@
 //! Moving a person to another place through the canister (#524, decision
-//! 0070): access ends at the old place and starts at the new one at the same
+//! 0072): access ends at the old place and starts at the new one at the same
 //! local midnight, both jobs stay linked, and a move can be cancelled before it.
 #![cfg(not(target_arch = "wasm32"))]
 

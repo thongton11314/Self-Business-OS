@@ -9383,29 +9383,9 @@
     "text": "Chưa có doanh thu trong ngày này. Doanh thu hiện ở đây khi máy bán hàng của địa điểm được kết nối.",
     "source": "61cba1a4"
   },
-  "sales.visits": {
-    "text": "Lượt khách",
-    "source": "6bd8e85d"
-  },
-  "sales.newCustomers": {
-    "text": "Khách mới",
-    "source": "67c5531c"
-  },
-  "sales.averageSale": {
-    "text": "Giá trị đơn trung bình",
-    "source": "e8277ac3"
-  },
   "sales.cardFees": {
     "text": "Phí thẻ",
     "source": "6bffa878"
-  },
-  "sales.cardDepositToExpect": {
-    "text": "Tiền thẻ sẽ về",
-    "source": "89915c33"
-  },
-  "sales.salesByLocation": {
-    "text": "Doanh thu theo địa điểm",
-    "source": "6679636b"
   },
   "sales.location": {
     "text": "Địa điểm",
@@ -9434,14 +9414,6 @@
   "sales.books": {
     "text": "Sổ sách",
     "source": "d9d036b1"
-  },
-  "sales.salesByBusinessLine": {
-    "text": "Doanh thu theo mảng kinh doanh",
-    "source": "e73a48a8"
-  },
-  "sales.byBusinessLine": {
-    "text": "Theo mảng kinh doanh",
-    "source": "1e3dc958"
   },
   "sales.pointOfSaleBy": {
     "text": "Máy bán hàng theo địa điểm",
@@ -9554,10 +9526,6 @@
   "sales.acceptAndPost": {
     "text": "Chấp nhận và ghi sổ",
     "source": "faec72de"
-  },
-  "sales.tab.day": {
-    "text": "Trong ngày",
-    "source": "d7b73a2e"
   },
   "sales.tab.cash": {
     "text": "Két tiền",
@@ -12702,6 +12670,190 @@
   "workStyle.staysRemote": {
     "text": "Những người có công việc từ xa vẫn giữ nguyên ({count} người hiện tại). Đổi công việc của họ trong mục Nhân sự nếu họ nay làm việc tại một địa điểm.",
     "source": "ffc8f4d3"
+  },
+  "salesToday.today": {
+    "text": "Hôm nay",
+    "source": "e7c0775e"
+  },
+  "salesToday.yesterday": {
+    "text": "Hôm qua",
+    "source": "93ae68c7"
+  },
+  "salesToday.week": {
+    "text": "Tuần này",
+    "source": "d7d31673"
+  },
+  "salesToday.month": {
+    "text": "Tháng này",
+    "source": "e28b5db7"
+  },
+  "salesToday.period": {
+    "text": "Khoảng thời gian",
+    "source": "87248424"
+  },
+  "salesToday.headToday": {
+    "text": "Hôm nay đến giờ: {amount}",
+    "source": "77b352d5"
+  },
+  "salesToday.headYesterday": {
+    "text": "Hôm qua bạn bán được {amount}",
+    "source": "818ce036"
+  },
+  "salesToday.headWeek": {
+    "text": "Tuần này đến giờ: {amount}",
+    "source": "d1f93fe8"
+  },
+  "salesToday.headMonth": {
+    "text": "{month} đến giờ: {amount}",
+    "source": "89140b88"
+  },
+  "salesToday.cmpDay": {
+    "text": "{day} tuần trước",
+    "source": "049acd95"
+  },
+  "salesToday.cmpWeek": {
+    "text": "cùng các ngày tuần trước",
+    "source": "5dcd0835"
+  },
+  "salesToday.cmpMonth": {
+    "text": "{month} năm ngoái",
+    "source": "3ddccdb2"
+  },
+  "salesToday.up": {
+    "text": "Tăng {pct}% so với {cmp}.",
+    "source": "2ac049d5"
+  },
+  "salesToday.down": {
+    "text": "Giảm {pct}% so với {cmp}.",
+    "source": "cd20ebb6"
+  },
+  "salesToday.same": {
+    "text": "Gần bằng {cmp}.",
+    "source": "6aedea21"
+  },
+  "salesToday.noCompare": {
+    "text": "Không có doanh số {cmp} để so sánh.",
+    "source": "a50d9888"
+  },
+  "salesToday.customers": {
+    "text": "Khách hàng",
+    "source": "f4b7b47e"
+  },
+  "salesToday.customersNote": {
+    "text": "{fresh} khách mới, {back} khách quay lại",
+    "source": "fbc49397"
+  },
+  "salesToday.toBank": {
+    "text": "Sắp vào ngân hàng",
+    "source": "ec530a64"
+  },
+  "salesToday.toBankNote": {
+    "text": "{card} tiền thẻ, {cash} tiền mặt",
+    "source": "7d45149f"
+  },
+  "salesToday.needsYou": {
+    "text": "Cần bạn xử lý",
+    "source": "eb883ee1"
+  },
+  "salesToday.allClear": {
+    "text": "Mọi thứ ổn. Không có gì chờ bạn.",
+    "source": "d3838222"
+  },
+  "salesToday.needSquare": {
+    "text": "Square đã ngừng đọc doanh số",
+    "source": "97d469a3"
+  },
+  "salesToday.reconnect": {
+    "text": "Kết nối lại",
+    "source": "cf289b06"
+  },
+  "salesToday.needCount": {
+    "text": "Đếm két tiền tại {place}",
+    "source": "d216e8d7"
+  },
+  "salesToday.needCountWhy": {
+    "text": "Ngày {day} đã đóng mà chưa đếm.",
+    "source": "4059ed85"
+  },
+  "salesToday.countDrawer": {
+    "text": "Đếm két",
+    "source": "c7911da9"
+  },
+  "salesToday.needReview": {
+    "text": "Kiểm tra số đếm két tại {place}",
+    "source": "ee9f04cc"
+  },
+  "salesToday.needReviewWhy": {
+    "text": "Thừa hoặc thiếu {amount}.",
+    "source": "141c71f1"
+  },
+  "salesToday.review": {
+    "text": "Xem lại",
+    "source": "6ae55601"
+  },
+  "salesToday.needRefunds": {
+    "text": "Hoàn tiền tại {place} là {amount}",
+    "source": "a674ee01"
+  },
+  "salesToday.needRefundsWhy": {
+    "text": "Hơn ba lần mức {amount} trước đó.",
+    "source": "444939b5"
+  },
+  "salesToday.needRefundsNone": {
+    "text": "Trước đó không có hoàn tiền để so sánh.",
+    "source": "4aaa2aa4"
+  },
+  "salesToday.seeRefunds": {
+    "text": "Xem hoàn tiền",
+    "source": "894c8153"
+  },
+  "salesToday.whatSold": {
+    "text": "Bán được gì",
+    "source": "a8c7c7b7"
+  },
+  "salesToday.nothingSold": {
+    "text": "Chưa bán được gì trong khoảng này.",
+    "source": "fab10936"
+  },
+  "salesToday.trends": {
+    "text": "Xu hướng và mặt hàng bán chạy trong Phân tích",
+    "source": "2a2d3112"
+  },
+  "salesToday.places": {
+    "text": "Các địa điểm của bạn",
+    "source": "4b26dbb6"
+  },
+  "salesToday.details": {
+    "text": "Chi tiết",
+    "source": "0ec24245"
+  },
+  "salesToday.hide": {
+    "text": "Ẩn",
+    "source": "e10c7bcd"
+  },
+  "salesToday.detailsFor": {
+    "text": "Chi tiết của {place}",
+    "source": "1cedd9e9"
+  },
+  "salesToday.needsLook": {
+    "text": "cần xem",
+    "source": "90ff1bac"
+  },
+  "salesToday.beforeTax": {
+    "text": "Doanh số trước thuế",
+    "source": "57e6759b"
+  },
+  "salesToday.squareRead": {
+    "text": "Square đọc lần cuối lúc {when}.",
+    "source": "dd70b19c"
+  },
+  "salesToday.connectFirst": {
+    "text": "Chưa kết nối máy bán hàng nào nên chưa có doanh số để hiển thị.",
+    "source": "f6fe3cde"
+  },
+  "salesToday.connectLink": {
+    "text": "Thiết lập máy bán hàng",
+    "source": "a1817d69"
   },
   "jobMove.button": {
     "text": "Chuyển sang nơi khác",

@@ -4357,6 +4357,23 @@ fn list_sales_days(day: String, unit_id: Option<u64>) -> ApiResult<Vec<SalesDayV
     })
 }
 
+/// Sales from `from` to `to` (both included, at most 92 days) at every location
+/// the caller may read, or one: each place's days added up (decision 0072).
+#[ic_cdk::query]
+fn list_sales_range(
+    from: String,
+    to: String,
+    unit_id: Option<u64>,
+) -> ApiResult<Vec<SalesDayView>> {
+    let unit = unit_id.map(id).transpose()?;
+    guard::query("list_sales_range", |c, ctx| {
+        Ok(bos_core::sales::range_summaries(c, ctx, &from, &to, unit)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
 /// Customers the caller may see, most recent visit first: first name, last
 /// initial and visits.
 #[ic_cdk::query]
@@ -5115,7 +5132,7 @@ fn preview_move(req: moves_api::MoveRequest) -> ApiResult<moves_api::MovePlanVie
 
 /// Moves a person to another place from a first day: the old job ends the day
 /// before, a linked job starts, and access moves at local midnight (#524,
-/// decision 0070). HR at both places or the owner. Returns the move's id.
+/// decision 0072). HR at both places or the owner. Returns the move's id.
 #[ic_cdk::update]
 fn move_person(req: moves_api::MoveRequest) -> ApiResult<u64> {
     let core = req.to_core()?;

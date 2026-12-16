@@ -41,7 +41,7 @@ Documents and signed policies inside onboarding (the items are ticked; the docum
 
 ## Moving someone to another place (#524)
 
-Mockup board 63; decision [0070](../decisions/0070-moving-people-between-places.md). Code: `bos_core::moves`.
+Mockup board 63; decision [0072](../decisions/0072-moving-people-between-places.md). Code: `bos_core::moves`.
 
 | Piece | Rule |
 |---|---|

@@ -1,4 +1,4 @@
-//! Candid types for moving a person to another place (#524, decision 0070).
+//! Candid types for moving a person to another place (#524, decision 0072).
 //! The rules live in `bos_core::moves`.
 
 use crate::api::{id, ApiError};
