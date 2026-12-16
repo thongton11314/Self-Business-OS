@@ -643,7 +643,23 @@ export function FoundReview({
 }
 
 /** The Google search on top of the map (#501). With a place being placed, it says which one. */
-function AddressSearch({ load, placing, onFound, onDropPin }: { load: () => Promise<Google>; placing?: string; onFound: (f: Found) => void; onDropPin: () => void }) {
+export function AddressSearch({
+  load,
+  label,
+  placing,
+  onFound,
+  onDropPin,
+  onTypeInstead,
+}: {
+  load: () => Promise<Google>;
+  label?: string;
+  placing?: string;
+  onFound: (f: Found) => void;
+  /** The map's ways out when nothing is found. */
+  onDropPin?: () => void;
+  /** Business setup's way out: type the name and address by hand (#545). */
+  onTypeInstead?: () => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const search = useRef<ReturnType<typeof placesSearch>>(undefined);
   const asked = useRef(0);
@@ -699,7 +715,7 @@ function AddressSearch({ load, placing, onFound, onDropPin }: { load: () => Prom
   return (
     <div className="relative max-w-2xl text-sm">
       <label htmlFor="loc-search" className="block font-medium">
-        {placing ? t("loc.searchFor", { name: placing }) : t("loc.search")}
+        {placing ? t("loc.searchFor", { name: placing }) : (label ?? t("loc.search"))}
       </label>
       <input
         id="loc-search"
@@ -782,12 +798,21 @@ function AddressSearch({ load, placing, onFound, onDropPin }: { load: () => Prom
                   {t("loc.tryAddress")}
                 </button>
               )}
-              <button type="button" className="h-11 rounded border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900" onClick={onDropPin}>
-                {placing ? t("loc.clickWhere", { name: placing }) : t("loc.dropPin")}
-              </button>
-              <Link to="/setup" className="flex h-11 items-center rounded border border-slate-300 bg-white px-3 no-underline dark:border-slate-700 dark:bg-slate-900">
-                {t("loc.addWithoutPin")}
-              </Link>
+              {onDropPin && (
+                <>
+                  <button type="button" className="h-11 rounded border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900" onClick={onDropPin}>
+                    {placing ? t("loc.clickWhere", { name: placing }) : t("loc.dropPin")}
+                  </button>
+                  <Link to="/setup" className="flex h-11 items-center rounded border border-slate-300 bg-white px-3 no-underline dark:border-slate-700 dark:bg-slate-900">
+                    {t("loc.addWithoutPin")}
+                  </Link>
+                </>
+              )}
+              {onTypeInstead && (
+                <button type="button" className="h-11 rounded border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900" onClick={onTypeInstead}>
+                  {t("biz.typeInstead")}
+                </button>
+              )}
             </div>
           </div>
         )}

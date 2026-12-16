@@ -2,10 +2,13 @@
 // locations, then the catalogs, then the owner's loans and past years.
 // Nothing is deleted: companies and locations are archived and can be restored.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
+import { AddressSearch, plainAddress } from "../map/LocationsPage";
+import { loadGoogleMaps, type Found, type Google } from "../map/google";
+import { zoneForAddress } from "../map/zones";
 import { useAuth } from "../auth/auth";
-import { BasisKey, EntityTypeKey, NodeKindKey, type NewLegalEntity, type NewUnit, type NodeView } from "../bindings/organization/organization";
+import { BasisKey, EntityTypeKey, MapProviderKey, NodeKindKey, type NewLegalEntity, type NewUnit, type NodeView } from "../bindings/organization/organization";
 import { managesOrganization } from "../setup/steps";
 import { useMe, useNodes } from "../shell/data";
 import { AccessMode, RoleKey } from "../bindings/organization/organization";
@@ -45,6 +48,8 @@ export function unitKindsFor(company: NodeView | undefined): NodeKindKey[] {
 export type BusinessActions = {
   addCompany: (c: NewLegalEntity) => Promise<unknown>;
   addUnit: (u: NewUnit) => Promise<unknown>;
+  /** Pins a new location where Google found it and records the owner's confirmation (#545). */
+  pinFound?: (id: bigint, f: Found) => Promise<unknown>;
   setAddress: (id: bigint, address: string) => Promise<unknown>;
   rename: (id: bigint, name: string) => Promise<unknown>;
   setArchived: (id: bigint, archived: boolean) => Promise<unknown>;
@@ -57,6 +62,8 @@ export function BusinessSetupPage() {
   const me = useMe();
   const { t } = useT();
   const zones = useQuery({ queryKey: ["time_zones"], enabled: !!api, queryFn: () => api!.time_zones() });
+  // The Google key, for adding a location by search (#545); only admins get one with no places yet.
+  const map = useQuery({ queryKey: ["locations_map", principal], enabled: !!api, queryFn: async () => ok(await api!.locations_map()), retry: false });
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["nodes", principal] }), qc.invalidateQueries({ queryKey: ["setup", principal] })]);
   const m = useMutation({
     mutationFn: (f: () => Promise<unknown>) => f(),
@@ -65,6 +72,11 @@ export function BusinessSetupPage() {
   const actions: BusinessActions = {
     addCompany: (c) => m.mutateAsync(async () => ok(await api!.create_legal_entity(c))),
     addUnit: (u) => m.mutateAsync(async () => ok(await api!.create_unit(u))),
+    pinFound: async (id, f) => {
+      ok(await api!.set_map_pin(id, BigInt(Math.round(f.at.lat * 1e6)), BigInt(Math.round(f.at.lng * 1e6)), true));
+      if (f.placeId) ok(await api!.confirm_place_owner(id, f.placeId));
+      await qc.invalidateQueries({ queryKey: ["locations_map", principal] });
+    },
     setAddress: (id, address) => m.mutateAsync(async () => ok(await api!.update_node(id, { address }))),
     rename: (id, name) => m.mutateAsync(async () => ok(await api!.update_node(id, { name: name.trim() }))),
     setArchived: (id, archived) => m.mutateAsync(async () => ok(await (archived ? api!.archive_node(id) : api!.restore_node(id)))),
@@ -72,12 +84,13 @@ export function BusinessSetupPage() {
   if (nodes.isLoading) return <p>{t("biz.loading")}</p>;
   if (nodes.error) return <p role="alert">{nodes.error.message}</p>;
   const canEdit = managesOrganization(me.data?.grants ?? [], nodes.data ?? []);
+  const google = map.data?.provider === MapProviderKey.Google ? map.data.google_key : undefined;
   // Loans and past years are the owner's alone; others never call for them.
   const rootId = nodes.data?.find((n) => n.kind === NodeKindKey.Organization)?.id;
   const isOwner = (me.data?.grants ?? []).some((g) => g.role === RoleKey.Owner && g.mode === AccessMode.Operate && g.node_id === rootId);
   return (
     <>
-      <BusinessSetupScreen nodes={nodes.data ?? []} zones={zones.data ?? []} actions={actions} />
+      <BusinessSetupScreen nodes={nodes.data ?? []} zones={zones.data ?? []} actions={actions} google={google ? () => loadGoogleMaps(google) : undefined} />
       {canEdit && <WorkStyleSection />}
       <div className="mt-10 max-w-5xl">
         <CatalogsSection canEdit={canEdit} />
@@ -108,7 +121,7 @@ function WorkStyleSection() {
   );
 }
 
-export function BusinessSetupScreen({ nodes, zones, actions }: { nodes: readonly NodeView[]; zones: readonly string[]; actions: BusinessActions }) {
+export function BusinessSetupScreen({ nodes, zones, actions, google }: { nodes: readonly NodeView[]; zones: readonly string[]; actions: BusinessActions; google?: () => Promise<Google> }) {
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity);
   const root = nodes.find((n) => n.kind === NodeKindKey.Organization);
   const { t } = useT();
@@ -133,7 +146,7 @@ export function BusinessSetupScreen({ nodes, zones, actions }: { nodes: readonly
         <h2 className="text-lg font-semibold">{t("biz.units")}</h2>
         <p className="text-sm text-slate-500">{t("biz.unitsHelp")}</p>
         {companies.some((c) => !c.archived) ? (
-          <UnitForm companies={companies.filter((c) => !c.archived)} zones={zones} onAdd={actions.addUnit} />
+          <UnitForm companies={companies.filter((c) => !c.archived)} zones={zones} onAdd={actions.addUnit} google={google} onPin={actions.pinFound} />
         ) : (
           <p className="mt-3 text-sm text-slate-500">{t("biz.companyFirst")}</p>
         )}
@@ -403,7 +416,19 @@ function CompanyForm({ zones, defaultZone, onAdd }: { zones: readonly string[]; 
   );
 }
 
-function UnitForm({ companies, zones, onAdd }: { companies: NodeView[]; zones: readonly string[]; onAdd: BusinessActions["addUnit"] }) {
+function UnitForm({
+  companies,
+  zones,
+  onAdd,
+  google,
+  onPin,
+}: {
+  companies: NodeView[];
+  zones: readonly string[];
+  onAdd: BusinessActions["addUnit"];
+  google?: () => Promise<Google>;
+  onPin?: BusinessActions["pinFound"];
+}) {
   const [companyId, setCompanyId] = useState(companies[0].id);
   const company = companies.find((c) => c.id === companyId) ?? companies[0];
   const kinds = unitKindsFor(company);
@@ -414,15 +439,23 @@ function UnitForm({ companies, zones, onAdd }: { companies: NodeView[]; zones: r
   const [address, setAddress] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // A place picked from the Google search (board 60b): fills the form, and the
+  // new location gets its pin and the owner's confirmation in the same step.
+  const [found, setFound] = useState<Found>();
+  const [mine, setMine] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
   const k = kinds.includes(kind) ? kind : NodeKindKey.Location;
   const tz = zone || company.time_zone;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      await onAdd({ legal_entity_id: company.id, kind: k, name, time_zone: tz, address: address.trim() || undefined });
+      const id = await onAdd({ legal_entity_id: company.id, kind: k, name, time_zone: tz, address: address.trim() || undefined });
+      if (found && onPin && typeof id === "bigint") await onPin(id, found);
       setName("");
       setAddress("");
+      setFound(undefined);
+      setMine(false);
       setError(undefined);
     } catch (err) {
       setError((err as Error).message);
@@ -433,6 +466,23 @@ function UnitForm({ companies, zones, onAdd }: { companies: NodeView[]; zones: r
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800">
       <h3 className="font-medium sm:col-span-2">{t("biz.addUnitTitle")}</h3>
+      {google && (
+        <div className="sm:col-span-2">
+          <AddressSearch
+            load={google}
+            label={t("biz.searchLocation")}
+            onFound={(f) => {
+              setFound(f);
+              setMine(false);
+              if (f.name.trim()) setName(f.name.trim());
+              setAddress(plainAddress(f.address));
+              const z = zoneForAddress(f.address, zones);
+              if (z) setZone(z);
+            }}
+            onTypeInstead={() => nameRef.current?.focus()}
+          />
+        </div>
+      )}
       <label className="grid gap-1 text-sm">
         {t("biz.company")}
         <select
@@ -462,7 +512,7 @@ function UnitForm({ companies, zones, onAdd }: { companies: NodeView[]; zones: r
       </label>
       <label className="grid gap-1 text-sm">
         {t("biz.name")}
-        <input className={input} value={name} required maxLength={120} onChange={(e) => setName(e.target.value)} />
+        <input ref={nameRef} className={input} value={name} required maxLength={120} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">
         {t("biz.timeZone")}
@@ -476,8 +526,21 @@ function UnitForm({ companies, zones, onAdd }: { companies: NodeView[]; zones: r
         {t("biz.street")}
         <input className={input} value={address} maxLength={300} placeholder="12 Pike St, Seattle, WA 98101" onChange={(e) => setAddress(e.target.value)} />
       </label>
+      {found && (
+        <div className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm sm:col-span-2 dark:bg-slate-900">
+          <input id="biz-mine" type="checkbox" aria-describedby="biz-mine-note" className="mt-0.5 h-5 w-5" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+          <div>
+            <label htmlFor="biz-mine" className="block font-semibold">
+              {t("loc.ownerConfirm")}
+            </label>
+            <span id="biz-mine-note" className="block text-xs text-slate-500">
+              {t("biz.foundNote")}
+            </span>
+          </div>
+        </div>
+      )}
       <div>
-        <button type="submit" className={primary} disabled={busy}>
+        <button type="submit" className={primary} disabled={busy || (!!found && !mine)}>
           {t(ADD_UNIT[k]!)}
         </button>
       </div>
