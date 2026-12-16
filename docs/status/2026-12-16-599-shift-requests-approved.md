@@ -1,0 +1,1 @@
+| 2026-12-16 | Shift requests and planning mockups approved, boards 97 to 101 ([0077](decisions/0077-shift-requests-and-planning.md)): staff ask for shifts and open shifts, swap or give away, set when they can work, and remind whoever a request waits on; managers plan the week in a grid with warnings, repeats and confirmations; rules per place | #599; build issues #595 to #598 |
