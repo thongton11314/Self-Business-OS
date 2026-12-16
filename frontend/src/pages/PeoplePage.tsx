@@ -5,7 +5,8 @@
 import { PersonPay } from "./PayStubs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HiringPanel, PersonHr } from "../people/Hiring";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { JobMove, PersonMoves, moveFromLink, type MoveApi } from "../people/MoveJob";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { NodeKindKey, PayTypeKey, type JobInputView, type JobTitleView, type JobView, type NodeView, type PersonInputView, type PersonView } from "../bindings/organization/organization";
@@ -86,6 +87,7 @@ export function PeoplePage() {
         actions={actions}
         hiring={<HiringPanel nodes={nodes.data ?? []} titles={(catalogs.data?.job_titles ?? []).filter((x) => !x.archived)} />}
         personExtra={(p) => <PersonHr person={p} />}
+        moves={api ? { api, link: moveFromLink(window.location.search) } : undefined}
         remoteByDefault={style.data === WorkStyleKey.Remote}
         privateDetails={(p) => (
           <>
@@ -112,7 +114,10 @@ export function PeopleScreen({
   personExtra,
   privateDetails,
   remoteByDefault = false,
+  moves,
 }: {
+  /** Moving someone to another place (#524), and an Ask link that opens it filled in. */
+  moves?: { api: MoveApi; link?: ReturnType<typeof moveFromLink> };
   people: readonly PersonView[];
   nodes: readonly NodeView[];
   titles: readonly JobTitleView[];
@@ -135,6 +140,11 @@ export function PeopleScreen({
   const places = nodes.filter((n) => n.kind !== NodeKindKey.Organization && !n.archived);
   const shown = filterPeople(people, former, place ? BigInt(place) : undefined, nodes);
   const canAdd = companies.length > 0;
+  const link = moves?.link;
+  useEffect(() => {
+    if (link) void actions.open(link.person).then(setOpen, () => undefined);
+    // Opens the linked person once, when the page loads.
+  }, [link?.person]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (open) {
     return (
@@ -147,6 +157,7 @@ export function PeopleScreen({
         extra={personExtra?.(open)}
         privateDetails={privateDetails}
         remoteByDefault={remoteByDefault}
+        moves={moves && { api: moves.api, start: link?.person === open.id ? link : undefined }}
         back={() => setOpen(null)}
         reload={async () => setOpen(await actions.open(open.id))}
       />
@@ -470,7 +481,9 @@ function PersonDetail({
   reload,
   privateDetails,
   remoteByDefault = false,
+  moves,
 }: {
+  moves?: { api: MoveApi; start?: { job: bigint; to?: bigint; day?: string } };
   remoteByDefault?: boolean;
   privateDetails?: (p: PersonView) => ReactNode;
   person: PersonView;
@@ -544,6 +557,7 @@ function PersonDetail({
       {person.can_manage && <LinkForm person={person} onSave={(p) => run(() => actions.savePerson(p))} />}
       {privateDetails?.(person)}
       <h2 className="text-lg font-semibold">{t("people.jobs")}</h2>
+      {moves && <PersonMoves api={moves.api} person={person} nodes={nodes} onChanged={reload} />}
       <ul className="space-y-2 text-sm">
         {person.jobs.map((j) => (
           <li key={j.id.toString()} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
@@ -557,6 +571,9 @@ function PersonDetail({
               <button type="button" className={button} onClick={() => setEditing(edit(j))}>
                 {t("people.change")}
               </button>
+            )}
+            {moves && (
+              <JobMove api={moves.api} person={person} job={j} nodes={nodes} titles={titles} managers={managers} start={moves.start?.job === j.id ? moves.start : undefined} onChanged={reload} />
             )}
           </li>
         ))}

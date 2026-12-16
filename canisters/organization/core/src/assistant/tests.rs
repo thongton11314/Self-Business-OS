@@ -593,7 +593,8 @@ fn no_tool_approves_posts_pays_or_sends() {
             "cash_forecast",
             "draft_scenario",
             "draft_journal",
-            "draft_invoice"
+            "draft_invoice",
+            "plan_move"
         ]
     );
     for bad in ["approve", "post", "pay", "send", "save", "submit", "delete"] {
