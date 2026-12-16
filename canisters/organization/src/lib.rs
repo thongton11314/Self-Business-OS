@@ -4356,6 +4356,23 @@ fn list_sales_days(day: String, unit_id: Option<u64>) -> ApiResult<Vec<SalesDayV
     })
 }
 
+/// Sales from `from` to `to` (both included, at most 92 days) at every location
+/// the caller may read, or one: each place's days added up (decision 0070).
+#[ic_cdk::query]
+fn list_sales_range(
+    from: String,
+    to: String,
+    unit_id: Option<u64>,
+) -> ApiResult<Vec<SalesDayView>> {
+    let unit = unit_id.map(id).transpose()?;
+    guard::query("list_sales_range", |c, ctx| {
+        Ok(bos_core::sales::range_summaries(c, ctx, &from, &to, unit)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
 /// Customers the caller may see, most recent visit first: first name, last
 /// initial and visits.
 #[ic_cdk::query]
