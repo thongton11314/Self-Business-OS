@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { HealthKey, MapProviderKey, type JobSiteView, type MapPinView, type MapView } from "../bindings/organization/organization";
 import { cluster, fitZoom, project, unproject } from "./geo";
-import { LocationsBody, ManualPin, plainAddress } from "./LocationsPage";
+import { LocationsBody, ManualPin, OpenMap, plainAddress } from "./LocationsPage";
 import { loadVietnamese, setLanguage } from "../i18n";
 
 function wrap(ui: ReactNode) {
@@ -187,7 +187,7 @@ test("picking a Google result offers its name and address, and Save sets the pin
   const update_node = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
   wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
   fireEvent.click((await screen.findAllByRole("button", { name: "Place on map" }))[0]);
-  await screen.findByText("Search for the business or address");
+  await screen.findByText("Search for where Bend is");
   await waitFor(() => pick());
   const form = await screen.findByRole("form", { name: "Found on Google" });
   expect(screen.getByLabelText(/^Name/)).toHaveValue("The One Nail Bar");
@@ -205,7 +205,7 @@ test("Pin only keeps the name and address, and an empty name can't be saved", as
   const update_node = vi.fn();
   wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
   fireEvent.click((await screen.findAllByRole("button", { name: "Place on map" }))[0]);
-  await screen.findByText("Search for the business or address");
+  await screen.findByText("Search for where Bend is");
   await waitFor(() => pick());
   fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: " " } });
   expect(screen.getByRole("button", { name: "Save pin, name and address" })).toBeDisabled();
@@ -217,4 +217,74 @@ test("Pin only keeps the name and address, and an empty name can't be saved", as
 test("Google's country suffix is dropped from addresses", () => {
   expect(plainAddress("1 A St, Bend, OR 97701, USA")).toBe("1 A St, Bend, OR 97701");
   expect(plainAddress("1 A St, Bend, OR 97701")).toBe("1 A St, Bend, OR 97701");
+});
+
+test("the Google search sits on top of the map without pressing Place, and a pick asks which place it is", async () => {
+  const { g, pick } = fakeGoogle(found);
+  const set_map_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  const update_node = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey", sites)} load={async () => g} />);
+  expect(await screen.findByRole("searchbox", { name: "Search for the business or address" })).toBeInTheDocument();
+  await waitFor(() => pick());
+  const which = await screen.findByRole("form", { name: "Which place is this?" });
+  expect(which).toHaveTextContent("123 Main St, Providence, RI 02903");
+  const select = screen.getByLabelText("Put the pin on");
+  expect(select).toHaveValue("node-7");
+  expect(screen.getByRole("option", { name: "Bend (no pin yet)" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Harbor Dental · Main office" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(await screen.findByRole("form", { name: "Found on Google" })).toHaveTextContent("Now: Bend");
+  fireEvent.click(screen.getByRole("button", { name: "Pin only" }));
+  await waitFor(() => expect(set_map_pin).toHaveBeenCalledWith(7n, 41_820_000n, -71_410_000n, true));
+});
+
+test("a searched place can go on a client job site", async () => {
+  const { g, pick } = fakeGoogle(found);
+  const set_client_site_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  wrap(<LocationsBody api={{ set_client_site_pin } as never} view={view(MapProviderKey.Google, "AIzaKey", sites)} load={async () => g} />);
+  await screen.findByRole("searchbox");
+  await waitFor(() => pick());
+  fireEvent.change(await screen.findByLabelText("Put the pin on"), { target: { value: "site-2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(set_client_site_pin).toHaveBeenCalledWith(2n, 41_820_000n, -71_410_000n, true));
+});
+
+test("people who can't edit any place get no search box", async () => {
+  const { g } = fakeGoogle(found);
+  const ro = { ...view(MapProviderKey.Google, "AIzaKey"), pins: pins.map((p) => ({ ...p, can_edit: false })), can_configure: false };
+  wrap(<LocationsBody api={{} as never} view={ro} load={async () => g} />);
+  await screen.findByRole("listitem", { name: "Portland, in trouble" });
+  expect(screen.queryByRole("searchbox")).toBeNull();
+});
+
+test("the open map drags, and a drag doesn't place a pin", async () => {
+  const onMapClick = vi.fn();
+  const placedPins = pins.slice(0, 1).map((p) => ({ ...p, lat: 45.5152, lng: -122.6784 }));
+  render(<OpenMap pins={placedPins} onPick={() => {}} onMapClick={onMapClick} />);
+  const map = screen.getByTestId("open-map");
+  const pinAt = () => screen.getByRole("button", { name: "Portland, in trouble" }).style.left;
+  const before = pinAt();
+  const layer = map.firstElementChild!;
+  fireEvent.pointerDown(layer, { clientX: 100, clientY: 100, pointerId: 1 });
+  fireEvent.pointerMove(layer, { clientX: 160, clientY: 120, pointerId: 1 });
+  fireEvent.pointerUp(layer, { clientX: 160, clientY: 120, pointerId: 1 });
+  fireEvent.click(layer, { clientX: 160, clientY: 120 });
+  expect(pinAt()).not.toBe(before);
+  expect(parseFloat(pinAt()) - parseFloat(before)).toBeCloseTo(60, 0);
+  expect(onMapClick).not.toHaveBeenCalled();
+  fireEvent.click(layer, { clientX: 10, clientY: 10 });
+  expect(onMapClick).toHaveBeenCalledTimes(1);
+});
+
+test("pressing a cluster zooms in centred on it", () => {
+  const far = [pin(5, "Portland", HealthKey.Red), pin(6, "Gresham", HealthKey.Green), pin(8, "Miami", HealthKey.Green)].map((p, i) => ({
+    ...p,
+    lat: [45.5152, 45.4987, 25.76][i],
+    lng: [-122.6784, -122.431, -80.19][i],
+  }));
+  render(<OpenMap pins={far} onPick={() => {}} />);
+  const group = () => screen.queryByRole("button", { name: "2 places" }) ?? screen.getByRole("button", { name: "Portland, in trouble" });
+  expect(Math.abs(parseFloat(group().style.left) - 320)).toBeGreaterThan(100);
+  fireEvent.click(screen.getByRole("button", { name: "2 places" }));
+  expect(Math.abs(parseFloat(group().style.left) - 320)).toBeLessThan(40);
 });

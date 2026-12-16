@@ -4,6 +4,8 @@
 // map, with clusters when zoomed out and a side panel of the month's numbers.
 // Admins place pins by address search or by clicking the map. Picking a search
 // result for an office or location also offers its name and address (#419).
+// The Google search sits on top of the map, like Google Maps: pick a result,
+// the map jumps there, then say which place it is (#501). The open map drags.
 // With the map off
 // or no key, no map script loads: the list still shows every place.
 // Client job sites (#330; board 40) show beside them in orange, with chips to
@@ -31,7 +33,7 @@ type MapApi = Pick<Api, "locations_map" | "set_map_pin" | "set_map_provider" | "
 /** A place picked from the Google search: where it is and what Google calls it. */
 export type Found = { at: Point; name: string; address: string };
 /** What is being placed: an office or location, or a client job site. */
-type Target = { kind: "node" | "site"; id: bigint; name: string };
+type Target = { kind: "node" | "site"; id: bigint; name: string; unplaced?: boolean };
 export const SITE_COLOR = "#c2410c";
 
 /** Metres as miles for the list. */
@@ -67,6 +69,7 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
   const [weekOnly, setWeekOnly] = useState(false);
   const [site, setSite] = useState<bigint>();
   const [found, setFound] = useState<Found>();
+  const [focus, setFocus] = useState<Point>();
   const { t, tn } = useT();
   const qc = useQueryClient();
   const pin = useMutation({
@@ -77,6 +80,7 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
     onSuccess: () => {
       setPlacing(undefined);
       setFound(undefined);
+      setFocus(undefined);
       return qc.invalidateQueries({ queryKey: ["locations_map"] });
     },
   });
@@ -90,6 +94,7 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
     onSuccess: () => {
       setPlacing(undefined);
       setFound(undefined);
+      setFocus(undefined);
     },
   });
   const pins = showLoc ? placed(view.pins) : [];
@@ -114,6 +119,21 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
       {label}
     </button>
   );
+  const editable: Target[] = [
+    ...view.pins.filter((p) => p.can_edit).map((p) => ({ kind: "node" as const, id: p.node_id, name: p.name, unplaced: p.lat_e6 === undefined })),
+    ...view.sites.filter((x) => x.can_edit).map((x) => ({ kind: "site" as const, id: x.id, name: `${x.client_name} · ${x.name}`, unplaced: x.lat_e6 === undefined })),
+  ];
+  const google = view.provider === MapProviderKey.Google ? view.google_key : undefined;
+  const onFound = (f: Found) => {
+    setFocus(f.at);
+    if (placing?.kind === "site") pin.mutate({ target: placing, at: f.at, search: true });
+    else setFound(f);
+  };
+  const cancel = () => {
+    setPlacing(undefined);
+    setFound(undefined);
+    setFocus(undefined);
+  };
   const showMap = view.provider === MapProviderKey.Open || (view.provider === MapProviderKey.Google && view.google_key);
   return (
     <div className="space-y-4">
@@ -135,11 +155,21 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
           {t("loc.page")}
         </p>
       )}
+      {google && editable.length > 0 && <AddressSearch load={() => load(google)} placing={placing?.name} onFound={onFound} />}
+      {placing === undefined && found && (
+        <WhichPlace
+          found={found}
+          places={editable}
+          busy={pin.isPending}
+          onPick={(x) => (x.kind === "node" ? setPlacing(x) : pin.mutate({ target: x, at: found.at, search: true }))}
+          onCancel={cancel}
+        />
+      )}
       {placing !== undefined && <p className="text-sm font-medium">{t("loc.clickWhere", { name: placing.name })}</p>}
       <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
         <div>
           {showMap && view.provider === MapProviderKey.Google && view.google_key && (
-            <GoogleMapView apiKey={view.google_key} load={load} pins={pins} sites={sitePins} onPick={setSelected} onPickSite={pickSite} onMapClick={onMapClick} />
+            <GoogleMapView apiKey={view.google_key} load={load} focus={focus} pins={pins} sites={sitePins} onPick={setSelected} onPickSite={pickSite} onMapClick={onMapClick} />
           )}
           {showMap && view.provider === MapProviderKey.Open && <OpenMap pins={pins} sites={sitePins} onPick={setSelected} onPickSite={pickSite} onMapClick={onMapClick} />}
           {showLoc && (
@@ -153,9 +183,6 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
           )}
         </div>
       </div>
-      {placing !== undefined && view.provider === MapProviderKey.Google && view.google_key && (
-        <AddressSearch load={() => load(view.google_key!)} onFound={(f) => (placing.kind === "node" ? setFound(f) : pin.mutate({ target: placing, at: f.at, search: true }))} />
-      )}
       {placing?.kind === "node" && found && (
         <FoundReview
           key={`${found.at.lat},${found.at.lng}`}
@@ -164,11 +191,11 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
           busy={pin.isPending || fill.isPending}
           onSave={(name, address) => fill.mutate({ id: placing.id, at: found.at, name, address })}
           onPinOnly={() => pin.mutate({ target: placing, at: found.at, search: true })}
-          onCancel={() => setFound(undefined)}
+          onCancel={cancel}
         />
       )}
       {fill.isError && <p className="text-sm text-red-700">{fill.error.message}</p>}
-      {placing !== undefined && <ManualPin onSet={(at) => pin.mutate({ target: placing, at, search: false })} onCancel={() => setPlacing(undefined)} />}
+      {placing !== undefined && <ManualPin onSet={(at) => pin.mutate({ target: placing, at, search: false })} onCancel={cancel} />}
       {pin.isError && <p className="text-sm text-red-700">{pin.error.message}</p>}
       {view.can_configure && <ProviderSetting api={api} current={view.provider} />}
     </div>
@@ -272,14 +299,33 @@ export function OpenMap({
   onPickSite?: (id: bigint) => void;
   onMapClick?: (at: Point) => void;
 }) {
-  const W = 640;
+  // The box's real width (phones are narrower than 640), so pins sit in the visible middle (#501).
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(640);
   const H = 400;
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => el.clientWidth > 0 && setW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const all = useMemo(() => [...pins, ...sites], [pins, sites]);
-  const fit = useMemo(() => fitZoom(all, W, H), [all]);
+  const fit = useMemo(() => fitZoom(all, W, H), [all, W]);
+  // Keyed on the coordinates, not the array, so a parent re-render doesn't undo a drag.
+  const homeKey = all.length ? `${all.reduce((a, p) => a + p.lat, 0) / all.length},${all.reduce((a, p) => a + p.lng, 0) / all.length}` : "39.5,-98.35";
+  const home = useMemo(() => {
+    const [lat, lng] = homeKey.split(",").map(Number);
+    return { lat, lng };
+  }, [homeKey]);
   const [zoom, setZoom] = useState(fit);
+  const [center, setCenter] = useState<Point>(home);
   const { t } = useT();
   useEffect(() => setZoom(fit), [fit]);
-  const center = all.length ? { lat: all.reduce((a, p) => a + p.lat, 0) / all.length, lng: all.reduce((a, p) => a + p.lng, 0) / all.length } : { lat: 39.5, lng: -98.35 };
+  useEffect(() => setCenter(home), [home]);
+  // Dragging pans; a press that barely moves is still a click (places a pin).
+  const drag = useRef<{ x: number; y: number; at: { x: number; y: number }; moved: boolean }>(undefined);
+  const dragged = useRef(false);
   const c = project(center, zoom);
   const left = c.x - W / 2;
   const top = c.y - H / 2;
@@ -289,17 +335,35 @@ export function OpenMap({
     for (let ty = Math.floor(top / 256); ty <= Math.floor((top + H) / 256); ty++)
       if (ty >= 0 && ty < max) tiles.push({ tx, ty, x: tx * 256 - left, y: ty * 256 - top, src: `https://tile.openstreetmap.org/${zoom}/${((tx % max) + max) % max}/${ty}.png` });
   return (
-    <div className="relative overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800" style={{ width: "100%", maxWidth: W, height: H }} data-testid="open-map">
+    <div ref={box} className="relative touch-none overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800" style={{ width: "100%", height: H }} data-testid="open-map">
       {/* Clicking the map places a pin; the address search beside it is the keyboard way to do the same. */}
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
       <div
         className="absolute inset-0"
+        onPointerDown={(e) => {
+          drag.current = { x: e.clientX, y: e.clientY, at: c, moved: false };
+          dragged.current = false;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          const dx = e.clientX - d.x;
+          const dy = e.clientY - d.y;
+          if (!d.moved && Math.hypot(dx, dy) < 5) return;
+          d.moved = true;
+          dragged.current = true;
+          setCenter(unproject(d.at.x - dx, d.at.y - dy, zoom));
+        }}
+        onPointerUp={() => (drag.current = undefined)}
+        onPointerCancel={() => (drag.current = undefined)}
         onClick={(e) => {
+          if (dragged.current) return void (dragged.current = false);
           if (!onMapClick) return;
           const r = e.currentTarget.getBoundingClientRect();
           onMapClick(unproject(left + e.clientX - r.left, top + e.clientY - r.top, zoom));
         }}
-        style={{ cursor: onMapClick ? "crosshair" : "default" }}
+        style={{ cursor: onMapClick ? "crosshair" : "grab" }}
       >
         {tiles.map((t) => (
           <img key={`${t.tx}-${t.ty}`} src={t.src} alt="" width={256} height={256} className="absolute max-w-none" style={{ left: t.x, top: t.y }} />
@@ -315,7 +379,11 @@ export function OpenMap({
             aria-label={pinLabel(g.length, g[0].name, g[0].health)}
             className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white text-xs font-semibold text-white shadow"
             style={{ left: q.x - left, top: q.y - top, background: COLOR[worst], width: g.length > 1 ? 28 : 16, height: g.length > 1 ? 28 : 16 }}
-            onClick={() => (g.length > 1 ? setZoom(Math.min(zoom + 2, 15)) : onPick(g[0].node_id))}
+            onClick={() => {
+              if (g.length === 1) return onPick(g[0].node_id);
+              setCenter({ lat: g.reduce((a, p) => a + p.lat, 0) / g.length, lng: g.reduce((a, p) => a + p.lng, 0) / g.length });
+              setZoom(Math.min(zoom + 2, 15));
+            }}
           >
             {g.length > 1 ? g.length : ""}
           </button>
@@ -335,10 +403,10 @@ export function OpenMap({
         );
       })}
       <div className="absolute right-2 top-2 flex flex-col gap-1">
-        <button type="button" aria-label={t("loc.zoomIn")} className="h-7 w-7 rounded bg-white text-slate-900 shadow" onClick={() => setZoom(Math.min(zoom + 1, 15))}>
+        <button type="button" aria-label={t("loc.zoomIn")} className="h-11 w-11 rounded bg-white text-xl text-slate-900 shadow" onClick={() => setZoom(Math.min(zoom + 1, 15))}>
           +
         </button>
-        <button type="button" aria-label={t("loc.zoomOut")} className="h-7 w-7 rounded bg-white text-slate-900 shadow" onClick={() => setZoom(Math.max(zoom - 1, 2))}>
+        <button type="button" aria-label={t("loc.zoomOut")} className="h-11 w-11 rounded bg-white text-xl text-slate-900 shadow" onClick={() => setZoom(Math.max(zoom - 1, 2))}>
           −
         </button>
       </div>
@@ -352,6 +420,7 @@ export function OpenMap({
 function GoogleMapView({
   apiKey,
   load,
+  focus,
   pins,
   sites = [],
   onPick,
@@ -360,6 +429,7 @@ function GoogleMapView({
 }: {
   apiKey: string;
   load: (key: string) => Promise<Google>;
+  focus?: Point;
   pins: readonly Placed[];
   sites?: readonly PlacedSite[];
   onPick: (id: bigint) => void;
@@ -368,7 +438,20 @@ function GoogleMapView({
 }) {
   const el = useRef<HTMLDivElement>(null);
   const [err, setErr] = useState<string>();
-  const state = useRef<{ g?: Google; map?: Google; markers: Google[] }>({ markers: [] });
+  const state = useRef<{ g?: Google; map?: Google; markers: Google[]; found?: Google }>({ markers: [] });
+  // A searched place: move there and mark it, like Google Maps (#501).
+  const show = (at?: Point) => {
+    const { g, map, found } = state.current;
+    if (!g || !map) return;
+    found?.setMap(null);
+    state.current.found = undefined;
+    if (!at) return;
+    map.panTo(at);
+    map.setZoom(16);
+    state.current.found = new g.maps.Marker({ map, position: at });
+  };
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
   const click = useRef(onMapClick);
   click.current = onMapClick;
   useEffect(() => {
@@ -414,6 +497,7 @@ function GoogleMapView({
             map.setZoom(12);
           } else map.fitBounds(b, 40);
         }
+        show(focusRef.current);
       })
       .catch((e: Error) => setErr(e.message));
     return () => {
@@ -432,6 +516,8 @@ function GoogleMapView({
     const { g, map } = state.current;
     if (g && map) g.maps.event.trigger(map, "idle");
   }, [pins, sites]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => show(focus), [focus?.lat, focus?.lng]);
   if (err) return <p className={card + " text-sm"}>{err}</p>;
   return <div ref={el} className="h-[400px] w-full rounded-lg" data-testid="google-map" />;
 }
@@ -493,29 +579,94 @@ export function FoundReview({
   );
 }
 
-function AddressSearch({ load, onFound }: { load: () => Promise<Google>; onFound: (f: Found) => void }) {
+/** The Google search on top of the map (#501). With a place being placed, it says which one. */
+function AddressSearch({ load, placing, onFound }: { load: () => Promise<Google>; placing?: string; onFound: (f: Found) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string>();
+  const found = useRef(onFound);
+  found.current = onFound;
   const { t } = useT();
   useEffect(() => {
-    let ac: Google;
+    let live = true;
     load().then((g) => {
-      if (!input.current) return;
-      ac = new g.maps.places.Autocomplete(input.current, { componentRestrictions: { country: "us" }, fields: ["geometry", "name", "formatted_address"] });
+      if (!live || !input.current) return;
+      const ac = new g.maps.places.Autocomplete(input.current, { componentRestrictions: { country: "us" }, fields: ["geometry", "name", "formatted_address"] });
       ac.addListener("place_changed", () => {
         const place = ac.getPlace();
         const loc = place?.geometry?.location;
-        if (loc) onFound({ at: { lat: loc.lat(), lng: loc.lng() }, name: place.name ?? "", address: place.formatted_address ?? "" });
-        else setMsg(translate(getLang(), "loc.pickSuggestion"));
+        if (loc) {
+          setMsg(undefined);
+          found.current({ at: { lat: loc.lat(), lng: loc.lng() }, name: place.name ?? "", address: place.formatted_address ?? "" });
+        } else setMsg(translate(getLang(), "loc.pickSuggestion"));
       });
     });
-  }, [load, onFound]);
+    return () => {
+      live = false;
+    };
+    // Load once: a new Autocomplete on every render would stack suggestion lists.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (placing) input.current?.focus();
+  }, [placing]);
   return (
-    <label className="block text-sm">
-      {t("loc.search")}
-      <input ref={input} className="mt-1 block w-full max-w-lg rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900" />
-      {msg && <span className="text-xs text-slate-500">{msg}</span>}
+    <label className="block text-sm font-medium">
+      {placing ? t("loc.searchFor", { name: placing }) : t("loc.search")}
+      <input
+        ref={input}
+        type="search"
+        placeholder={t("loc.searchHint")}
+        className="mt-1 block h-11 w-full max-w-2xl rounded-lg border border-slate-300 px-3 text-base font-normal shadow-sm dark:border-slate-700 dark:bg-slate-900"
+      />
+      {msg && <span className="text-xs font-normal text-slate-500">{msg}</span>}
     </label>
+  );
+}
+
+/** After a search without Place or Move: which of my places is this? (#501) */
+export function WhichPlace({ found, places, busy, onPick, onCancel }: { found: Found; places: readonly Target[]; busy: boolean; onPick: (t: Target) => void; onCancel: () => void }) {
+  const { t } = useT();
+  const first = places.find((x) => x.unplaced) ?? places[0];
+  const key = (x: Target) => `${x.kind}-${String(x.id)}`;
+  const [pick, setPick] = useState(first ? key(first) : "");
+  const chosen = places.find((x) => key(x) === pick);
+  const nodes = places.filter((x) => x.kind === "node");
+  const sites = places.filter((x) => x.kind === "site");
+  const opt = (x: Target) => (
+    <option key={key(x)} value={key(x)}>
+      {x.unplaced ? t("loc.noPinYet", { name: x.name }) : x.name}
+    </option>
+  );
+  return (
+    <form
+      className={card + " space-y-3 text-sm"}
+      aria-label={t("loc.whichTitle")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (chosen) onPick(chosen);
+      }}
+    >
+      <h2 className="text-base font-semibold">{t("loc.whichTitle")}</h2>
+      <p>
+        <span className="font-medium">{found.name}</span>
+        {found.address && <span className="block text-slate-500">{plainAddress(found.address)}</span>}
+      </p>
+      <label className="block">
+        {t("loc.whichPlace")}
+        <select className="mt-1 block h-11 w-full max-w-lg rounded border border-slate-300 px-2 dark:border-slate-700 dark:bg-slate-900" value={pick} onChange={(e) => setPick(e.target.value)}>
+          {nodes.length > 0 && <optgroup label={t("loc.ourLocations")}>{nodes.map(opt)}</optgroup>}
+          {sites.length > 0 && <optgroup label={t("loc.jobSites")}>{sites.map(opt)}</optgroup>}
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy || !chosen} className="h-11 rounded bg-teal-700 px-4 font-medium text-white disabled:opacity-50">
+          {t("loc.whichNext")}
+        </button>
+        <button type="button" className="h-11 px-2 underline" onClick={onCancel}>
+          {t("loc.cancel")}
+        </button>
+      </div>
+    </form>
   );
 }
 

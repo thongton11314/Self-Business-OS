@@ -4599,6 +4599,30 @@
     "text": "Tìm doanh nghiệp hoặc địa chỉ",
     "source": "41f21cf2"
   },
+  "loc.searchFor": {
+    "text": "Tìm vị trí của {name}",
+    "source": "39d0eb4a"
+  },
+  "loc.searchHint": {
+    "text": "Tên doanh nghiệp hoặc địa chỉ",
+    "source": "0acadd27"
+  },
+  "loc.whichTitle": {
+    "text": "Đây là địa điểm nào?",
+    "source": "8c9ab7b2"
+  },
+  "loc.whichPlace": {
+    "text": "Đặt ghim cho",
+    "source": "f526953f"
+  },
+  "loc.whichNext": {
+    "text": "Tiếp tục",
+    "source": "ab43d664"
+  },
+  "loc.noPinYet": {
+    "text": "{name} (chưa có ghim)",
+    "source": "a1c7fe29"
+  },
   "loc.foundTitle": {
     "text": "Tìm thấy trên Google",
     "source": "8f411fd7"
