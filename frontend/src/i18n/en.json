@@ -3229,5 +3229,13 @@
   "salesToday.squareRead": "Square last read {when}.",
   "salesToday.connectFirst": "No point of sale is connected yet, so there are no sales to show.",
   "salesToday.connectLink": "Set up your point of sale",
-  "ui.rowActions": "More actions"
+  "ui.rowActions": "More actions",
+  "bank.filter.review": "To review",
+  "bank.filter.matched": "Matched",
+  "bank.filter.filed": "Filed",
+  "bank.filter.excluded": "Excluded",
+  "bank.filter.all": "All",
+  "bank.filter.label": "Show lines",
+  "bank.nothingToReview": "Nothing to review. Every line is matched, filed or excluded.",
+  "ui.showMore": "Show more"
 }

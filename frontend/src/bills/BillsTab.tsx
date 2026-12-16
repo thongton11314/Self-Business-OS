@@ -399,6 +399,8 @@ export function BillForm({
   );
 }
 
+const BILL_PAGE = 50;
+
 export function BillList({
   bills,
   accounts,
@@ -421,6 +423,10 @@ export function BillList({
   // A task or link can name a bill (`?bill=7`, #365): it opens with its comments, highlighted.
   const [asked] = useState(() => recordFromAddress("bill"));
   const [open, setOpen] = useState<bigint | undefined>(asked);
+  // 50 at a time (#509); a bill opened by a link shows even when it is further down.
+  const [limit, setLimit] = useState(BILL_PAGE);
+  const at = asked === undefined ? -1 : bills.findIndex((b) => b.id === asked);
+  const upTo = Math.max(limit, at + 1);
   useEffect(() => {
     if (asked !== undefined) document.getElementById(`bill-${asked}`)?.scrollIntoView?.({ block: "center" });
   }, [asked, bills.length]);
@@ -457,7 +463,7 @@ export function BillList({
             </tr>
           </thead>
           <tbody>
-            {bills.map((b) => (
+            {bills.slice(0, upTo).map((b) => (
               <Fragment key={String(b.id)}>
                 <tr
                   id={`bill-${b.id}`}
@@ -519,6 +525,11 @@ export function BillList({
             ))}
           </tbody>
         </table>
+      )}
+      {bills.length > upTo && (
+        <button type="button" className={button} onClick={() => setLimit(upTo + BILL_PAGE)}>
+          {t("ui.showMore")}
+        </button>
       )}
       {paying && (
         <div className="flex flex-wrap items-end gap-2 text-sm">
