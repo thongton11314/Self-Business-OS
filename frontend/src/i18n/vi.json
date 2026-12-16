@@ -12919,6 +12919,10 @@
     "text": "Thiết lập máy bán hàng",
     "source": "a1817d69"
   },
+  "ui.rowActions": {
+    "text": "Thêm thao tác",
+    "source": "3074e04b"
+  },
   "jobMove.button": {
     "text": "Chuyển sang nơi khác",
     "source": "0b36c365"

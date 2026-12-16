@@ -3229,6 +3229,7 @@
   "salesToday.squareRead": "Square last read {when}.",
   "salesToday.connectFirst": "No point of sale is connected yet, so there are no sales to show.",
   "salesToday.connectLink": "Set up your point of sale",
+  "ui.rowActions": "More actions",
   "jobMove.button": "Move to another place",
   "jobMove.title": "Move to another place",
   "jobMove.newPlace": "New place",
