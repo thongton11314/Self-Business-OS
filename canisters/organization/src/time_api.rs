@@ -596,6 +596,74 @@ impl From<bos_core::timeline::Timeline> for TimelineView {
 
 use bos_core::time_fix as tf;
 
+/// Team hours (#535): one person's numbers for the range.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TeamHoursRowView {
+    pub person_id: u64,
+    pub person_name: String,
+    /// Where they worked or were scheduled most in the range.
+    pub place_id: Option<u64>,
+    pub minutes: u64,
+    pub scheduled_minutes: u64,
+    /// Over 40 hours in each Monday-to-Sunday week.
+    pub overtime_minutes: u64,
+    /// Worked in the week holding the range's end.
+    pub last_week_minutes: u64,
+    pub on_time: u32,
+    pub late: u32,
+    pub no_shows: u32,
+    pub not_in_yet: u32,
+    /// Out of 100; none without started shifts.
+    pub on_time_pct: Option<u32>,
+    pub first_in_ns: Option<u64>,
+    pub last_out_ns: Option<u64>,
+    pub clocked_in_now: bool,
+    pub missed_clock_outs: u32,
+    pub time_off_days: u32,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TeamHoursView {
+    pub from_ns: u64,
+    pub to_ns: u64,
+    pub rows: Vec<TeamHoursRowView>,
+    /// The caller sees only their own row.
+    pub own_only: bool,
+}
+
+impl From<bos_core::team_hours::TeamHours> for TeamHoursView {
+    fn from(t: bos_core::team_hours::TeamHours) -> Self {
+        Self {
+            from_ns: t.from_ns,
+            to_ns: t.to_ns,
+            own_only: t.own_only,
+            rows: t
+                .rows
+                .into_iter()
+                .map(|r| TeamHoursRowView {
+                    on_time_pct: r.on_time_pct(),
+                    person_id: r.person_id as u64,
+                    person_name: r.person_name,
+                    place_id: r.place_id.map(|p| p as u64),
+                    minutes: r.minutes,
+                    scheduled_minutes: r.scheduled_minutes,
+                    overtime_minutes: r.overtime_minutes,
+                    last_week_minutes: r.last_week_minutes,
+                    on_time: r.on_time,
+                    late: r.late,
+                    no_shows: r.no_shows,
+                    not_in_yet: r.not_in_yet,
+                    first_in_ns: r.first_in_ns,
+                    last_out_ns: r.last_out_ns,
+                    clocked_in_now: r.clocked_in_now,
+                    missed_clock_outs: r.missed_clock_outs,
+                    time_off_days: r.time_off_days,
+                })
+                .collect(),
+        }
+    }
+}
+
 /// A place's own clock rules; an empty field follows the place above.
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ClockRulesView {
@@ -606,6 +674,8 @@ pub struct ClockRulesView {
     pub busy_punches: Option<u32>,
     /// Staff can ask to fix time this many days back (1 to 31; default 7).
     pub fix_days: Option<u32>,
+    /// Minutes after a shift's start that still count as on time (0 to 60; default 5).
+    pub late_grace_min: Option<u32>,
 }
 
 impl ClockRulesView {
@@ -614,6 +684,7 @@ impl ClockRulesView {
             auto_out_hours: self.auto_out_hours,
             busy_punches: self.busy_punches,
             fix_days: self.fix_days,
+            late_grace_min: self.late_grace_min,
         }
     }
     pub fn from_core(node: i64, s: tf::RuleSetting) -> Self {
@@ -622,6 +693,7 @@ impl ClockRulesView {
             auto_out_hours: s.auto_out_hours,
             busy_punches: s.busy_punches,
             fix_days: s.fix_days,
+            late_grace_min: s.late_grace_min,
         }
     }
 }

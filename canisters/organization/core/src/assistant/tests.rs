@@ -299,7 +299,7 @@ fn the_request_carries_no_key_and_no_personal_details() {
     let v: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(v["model"], DEFAULT_MODEL);
     assert_eq!(v["tool_choice"]["type"], "auto");
-    assert_eq!(v["tools"].as_array().unwrap().len(), 15);
+    assert_eq!(v["tools"].as_array().unwrap().len(), 16);
     assert!(v["messages"][0]["content"]
         .as_str()
         .unwrap()
@@ -545,6 +545,24 @@ fn everyday_reads_answer_with_the_callers_access_and_a_link() {
     );
     assert!(!o.is_error && o.content.contains("\"only_their_own\":true"));
     assert_eq!(o.link.unwrap().path, "/time?tab=timeline");
+    for period in ["today", "week", "year"] {
+        let o = run_tool(
+            &s.conn,
+            &at(STAFF),
+            &mut r,
+            "team_hours",
+            &json!({"place_id": null, "period": period}),
+        );
+        assert!(
+            !o.is_error && o.content.contains("\"only_their_own\":true"),
+            "{}",
+            o.content
+        );
+        assert_eq!(
+            o.link.unwrap().path,
+            format!("/time?tab=hours&period={period}")
+        );
+    }
     // Without a company id the model is told where to find one.
     let o = run_tool(&s.conn, &at(OWNER), &mut r, "bank_inbox", &json!({}));
     assert!(o.is_error && o.content.contains("list_places"));
@@ -568,6 +586,7 @@ fn no_tool_approves_posts_pays_or_sends() {
             "team_by_state",
             "my_tasks",
             "who_worked_when",
+            "team_hours",
             "bills_and_invoices_due",
             "bank_inbox",
             "budget_vs_actual",

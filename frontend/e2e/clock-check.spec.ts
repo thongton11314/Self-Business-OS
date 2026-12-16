@@ -67,7 +67,8 @@ test("the owner sets up Face ID and clocks in at a place that checks", async ({ 
   await page.getByRole("button", { name: "I joined with a passkey" }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Home|Good (morning|afternoon|evening)/ })).toBeVisible();
 
-  await page.goto("/time");
+  // Owners open Time on Team hours (#535); clocking in is on the Clock tab.
+  await page.goto("/time?tab=clock");
   await page.getByRole("button", { name: "Clock in", exact: true }).click();
   await expect(page.getByText("One quick step before you clock in")).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).analyze();

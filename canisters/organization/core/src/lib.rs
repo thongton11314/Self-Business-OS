@@ -102,6 +102,7 @@ pub mod simplefin;
 pub mod square;
 pub mod sync;
 pub mod tasks;
+pub mod team_hours;
 pub mod time;
 pub mod time_fix;
 pub mod time_off;

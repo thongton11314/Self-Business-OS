@@ -207,12 +207,15 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-16 | Move people between places and companies (#524): HR at both places or the owner moves a current job from a first day; access ends at the old place and starts at the new one at the same local midnight; HR moves Staff and Location manager access with the same role only; shifts removed, new-employer tasks, cancel until the first day; Ask's `plan_move` opens the form filled in. Mockup board 63 approved | [0072](decisions/0072-moving-people-between-places.md), #524 |
 | 2026-12-16 | Sales › Today simplified for owners (boards 70 and 71): one sentence against the same weekday last week, period chips, three numbers, Needs you with one button per line, places with details folded away; point of sale setup and file import moved to Settings › Integrations; new `list_sales_range` query for weeks and months. | [0070](decisions/0070-simpler-sales-and-plans-for-owners.md), #540 |
 | 2026-12-16 | Insights › Plans as one page for owners (board 72): cash for 13 weeks against the floor in one sentence, one card per place with one main button (start from last year with a growth chip, approve or send back, see what is over), Try a change with six plain levers; the budget grid, budget vs actual, forecast and full what-if stay one link away (`?tab=`) | [0070](decisions/0070-simpler-sales-and-plans-for-owners.md), #541 |
+| 2026-12-16 | Team hours: a tab under People › Time (opens first for owners and admins) showing today, this week or this year so far per person: worked against published shifts, on-time rate (clock-in within the place's grace, default 5 minutes, set in the clock rules), late starts, no-shows, overtime past 40 hours a week, who is in now, missed clock-outs and days off; place and name filters, audited CSV export; a "Team hours this week" widget and a `team_hours` Ask tool read the same. Migration 98. Labor cost share follows in #547 | #535, [0069](decisions/0069-team-hours-and-performance-reviews.md) |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
 | Team hours (today, this week, this year) under People › Time, then People › Reviews | #535, then #536 | Owner approved boards 61 and 62 and encrypted review text on 2026-12-16 ([0069](decisions/0069-team-hours-and-performance-reviews.md)) |
+| Move people between locations and companies, with history | #524 | Mockup board 63 for the owner's approval first; code waits for it ([0068](decisions/0068-feature-order-after-staging-review.md)) |
+| Performance reviews under People › Reviews (Team hours #535 is done) | #536 | Owner approved boards 61 and 62 and encrypted review text on 2026-12-16 ([0069](decisions/0069-team-hours-and-performance-reviews.md)) |
 
 ## Blocked or open
 

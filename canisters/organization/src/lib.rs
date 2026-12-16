@@ -1166,6 +1166,26 @@ fn time_timeline_csv(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResu
     })
 }
 
+/// Team hours (#535): each person's worked and scheduled hours, on-time rate,
+/// no-shows, overtime and days off at a place and below (or everywhere the
+/// caller reaches), up to a year. Without `time.read`, only the caller's own row.
+#[ic_cdk::query]
+fn time_team_hours(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult<TeamHoursView> {
+    let place = place_id.map(id).transpose()?;
+    guard::query("time_team_hours", |c, ctx| {
+        Ok(bos_core::team_hours::team_hours(c, ctx, place, from_ns, to_ns)?.into())
+    })
+}
+
+/// Team hours as a CSV file, cells guarded against formulas. Audited.
+#[ic_cdk::update]
+fn time_team_hours_csv(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult<String> {
+    let place = place_id.map(id).transpose()?;
+    guard::update("time_team_hours_csv", None, |c, ctx| {
+        bos_core::team_hours::team_hours_csv(c, ctx, place, from_ns, to_ns)
+    })
+}
+
 /// A manager fixes someone's clock times, with a reason. Never their own.
 #[ic_cdk::update]
 fn fix_time_entry(
