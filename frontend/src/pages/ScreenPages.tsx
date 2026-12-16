@@ -9,6 +9,7 @@ import { useT, type MessageKey } from "../i18n";
 import { CodeSetup } from "../security/CodeSetup";
 import { EmailConfirm } from "../security/EmailConfirm";
 import { MyHoldings } from "../people/HeldItems";
+import { MyLicenses } from "../people/Licenses";
 
 /** A screen whose features arrive with their own Release 1 issue. */
 export function PlaceholderPage({ item }: { item: MenuItem }) {
@@ -99,6 +100,7 @@ export function MePage({ roles }: { roles: readonly RoleKey[] }) {
       </button>
       <MeProfile />
       <MyHoldings />
+      <MyLicenses />
       <EmailConfirm />
       <CodeSetup />
     </section>

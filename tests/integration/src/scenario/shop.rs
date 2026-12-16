@@ -250,6 +250,7 @@ pub fn plan_week(d: &dyn Driver, o: &mut Outcome, monday: &str, until: &str) {
                                 day: date.clone(),
                                 start_min: start,
                                 end_min: end,
+                                confirm_license: None,
                             },),
                         ),
                     );

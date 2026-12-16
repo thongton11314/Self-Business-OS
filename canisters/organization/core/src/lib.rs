@@ -58,6 +58,7 @@ pub mod invite;
 pub mod invoices;
 pub mod joining;
 pub mod ledger;
+pub mod licenses;
 pub mod limits;
 pub mod loans;
 pub mod localtime;

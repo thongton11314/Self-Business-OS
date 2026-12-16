@@ -38,6 +38,7 @@ pub mod home_api;
 mod hostile_candid;
 pub mod insights_api;
 pub mod invoices_api;
+pub mod licenses_api;
 pub mod loyalty_api;
 pub mod mailer;
 pub mod map_api;
@@ -952,8 +953,9 @@ fn schedule_week(place_id: u64, date: String) -> ApiResult<ScheduleWeekView> {
 #[ic_cdk::update]
 fn save_shift(input: ShiftInputView) -> ApiResult<u64> {
     let core = input.to_core()?;
+    let confirm = input.confirm_license.unwrap_or(false);
     guard::update("save_shift", None, |c, ctx| {
-        bos_core::schedule::save(c, ctx, &core).map(|v| v as u64)
+        bos_core::schedule::save_checked(c, ctx, &core, confirm).map(|v| v as u64)
     })
 }
 
@@ -5458,6 +5460,62 @@ fn review_hr_task(task_id: u64, approve: bool) -> ApiResult<()> {
     let task = id(task_id)?;
     guard::update("review_hr_task", None, |c, ctx| {
         bos_core::hr_checklist::review(c, ctx, task, approve)
+    })
+}
+
+/// A company's license types and what requires them (#587, board 94).
+#[ic_cdk::query]
+fn license_types(company_id: u64) -> ApiResult<Vec<licenses_api::LicenseTypeView>> {
+    let company = id(company_id)?;
+    guard::query("license_types", |c, ctx| {
+        bos_core::licenses::types(c, ctx, company).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Adds or changes a license type and which titles or places require it: HR
+/// or the owner.
+#[ic_cdk::update]
+fn save_license_type(input: licenses_api::LicenseTypeInput) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("save_license_type", None, |c, ctx| {
+        bos_core::licenses::save_type(c, ctx, &input).map(|v| v as u64)
+    })
+}
+
+/// Current licenses the caller may read, soonest expiry first, and who lacks
+/// a required one. `place_id` narrows to a place.
+#[ic_cdk::query]
+fn licenses(place_id: Option<u64>) -> ApiResult<licenses_api::LicensesView> {
+    let place = place_id.map(id).transpose()?;
+    guard::query("licenses", |c, ctx| {
+        bos_core::licenses::list(c, ctx, place).map(Into::into)
+    })
+}
+
+/// Adds a license: HR or the owner for anyone (checked at once), or a person
+/// for themselves (counts once HR checks it). Keeps the number's last 4 only.
+#[ic_cdk::update]
+fn save_license(input: licenses_api::LicenseInput) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("save_license", None, |c, ctx| {
+        bos_core::licenses::save(c, ctx, &input).map(|v| v as u64)
+    })
+}
+
+/// HR or the owner checked a license against the card.
+#[ic_cdk::update]
+fn check_license(license_id: u64) -> ApiResult<()> {
+    let license = id(license_id)?;
+    guard::update("check_license", None, |c, ctx| {
+        bos_core::licenses::check(c, ctx, license)
+    })
+}
+
+/// The caller's own licenses.
+#[ic_cdk::query]
+fn my_licenses() -> ApiResult<Vec<licenses_api::LicenseView>> {
+    guard::query("my_licenses", |c, ctx| {
+        bos_core::licenses::mine(c, ctx).map(|v| v.into_iter().map(Into::into).collect())
     })
 }
 

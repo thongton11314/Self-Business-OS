@@ -122,6 +122,7 @@ fn shifts_and_hours(d: &dyn Driver, o: &mut Outcome, b: &mut Books, today: &str)
                                     day: day.clone(),
                                     start_min: start,
                                     end_min: end,
+                                    confirm_license: None,
                                 },),
                             ),
                         );

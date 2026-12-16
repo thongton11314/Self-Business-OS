@@ -15922,5 +15922,209 @@
   "jobMove.items": {
     "text": "Đang giữ tại {from}: {items}. Trả lại hoặc chuyển cho người khác từ trang của họ.",
     "source": "d26c6e24"
+  },
+  "menu.sub.licenses": {
+    "text": "Giấy phép",
+    "source": "2abbf7b5"
+  },
+  "join.step.license": {
+    "text": "Đã thêm và kiểm tra giấy phép",
+    "source": "a2cdc6aa"
+  },
+  "join.action.licenses": {
+    "text": "Giấy phép",
+    "source": "2abbf7b5"
+  },
+  "join.detail.licensesLeft": {
+    "text": "còn {count} cần thêm hoặc kiểm tra",
+    "source": "c939e595"
+  },
+  "schedule.licenseFlag": {
+    "text": "Giấy phép",
+    "source": "38e70ee4"
+  },
+  "schedule.licenseAsk": {
+    "text": "{why}. Vẫn xếp lịch? Họ vẫn có thể chấm công.",
+    "source": "c884e34f"
+  },
+  "schedule.licenseConfirm": {
+    "text": "Vẫn xếp lịch",
+    "source": "66d7fa15"
+  },
+  "schedule.licenseCancel": {
+    "text": "Không xếp lịch",
+    "source": "78031236"
+  },
+  "lic.title": {
+    "text": "Giấy phép",
+    "source": "2abbf7b5"
+  },
+  "lic.noExpiry": {
+    "text": "Không hết hạn",
+    "source": "70f37c05"
+  },
+  "lic.expired": {
+    "text": "Đã hết hạn",
+    "source": "bca9f3d2"
+  },
+  "lic.inDays": {
+    "text": "Còn {n} ngày",
+    "source": "fd377a71"
+  },
+  "lic.valid": {
+    "text": "Còn hiệu lực",
+    "source": "d2661011"
+  },
+  "lic.add": {
+    "text": "Thêm giấy phép",
+    "source": "81689987"
+  },
+  "lic.type": {
+    "text": "Giấy phép",
+    "source": "38e70ee4"
+  },
+  "lic.pickType": {
+    "text": "Chọn giấy phép",
+    "source": "be85cd38"
+  },
+  "lic.place": {
+    "text": "Nơi",
+    "source": "9ad2489c"
+  },
+  "lic.person": {
+    "text": "Người",
+    "source": "c36eeba0"
+  },
+  "lic.pickHolder": {
+    "text": "Chọn một",
+    "source": "534a183c"
+  },
+  "lic.issuer": {
+    "text": "Cơ quan cấp",
+    "source": "32d73b71"
+  },
+  "lic.number": {
+    "text": "Số giấy phép",
+    "source": "6560009d"
+  },
+  "lic.expires": {
+    "text": "Ngày hết hạn",
+    "source": "c7aa0523"
+  },
+  "lic.save": {
+    "text": "Lưu giấy phép",
+    "source": "3e2eb03b"
+  },
+  "lic.last4Help": {
+    "text": "Chỉ lưu 4 ký tự cuối của số giấy phép.",
+    "source": "7731b9c3"
+  },
+  "lic.types": {
+    "text": "Loại giấy phép",
+    "source": "64e62915"
+  },
+  "lic.typesNone": {
+    "text": "Chưa có loại giấy phép. Thêm một loại và các chức danh hoặc nơi cần nó.",
+    "source": "17904692"
+  },
+  "lic.requiredAt": {
+    "text": "bắt buộc tại {list}",
+    "source": "131513eb"
+  },
+  "lic.requiredFor": {
+    "text": "bắt buộc cho {list}",
+    "source": "5db73509"
+  },
+  "lic.nowhere": {
+    "text": "chưa có nơi nào",
+    "source": "a4e908bf"
+  },
+  "lic.nobody": {
+    "text": "chưa có chức danh nào",
+    "source": "612ab611"
+  },
+  "lic.addType": {
+    "text": "Thêm loại giấy phép",
+    "source": "1c437ec4"
+  },
+  "lic.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "lic.typeName": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "lic.forPlace": {
+    "text": "Do một nơi giữ",
+    "source": "70fc7b0b"
+  },
+  "lic.requiredPlaces": {
+    "text": "Các nơi cần",
+    "source": "de3c41cb"
+  },
+  "lic.requiredTitles": {
+    "text": "Các chức danh cần",
+    "source": "d4c4c3c1"
+  },
+  "lic.saveType": {
+    "text": "Lưu loại giấy phép",
+    "source": "79700dc9"
+  },
+  "lic.allPlaces": {
+    "text": "Tất cả các nơi",
+    "source": "a52efdbc"
+  },
+  "lic.export": {
+    "text": "Xuất CSV",
+    "source": "1f58f993"
+  },
+  "lic.missing": {
+    "text": "Thiếu giấy phép bắt buộc ({n})",
+    "source": "cbe65841"
+  },
+  "lic.missingRow": {
+    "text": "{holder}: {type} · {place}",
+    "source": "e47100ff"
+  },
+  "lic.none": {
+    "text": "Chưa có giấy phép nào.",
+    "source": "25736881"
+  },
+  "lic.expiresOn": {
+    "text": "hết hạn {date}",
+    "source": "50398ebd"
+  },
+  "lic.checked": {
+    "text": "Đã kiểm tra",
+    "source": "51ba2a66"
+  },
+  "lic.check": {
+    "text": "Kiểm tra",
+    "source": "592c8de7"
+  },
+  "lic.checkFor": {
+    "text": "Kiểm tra giấy phép của {holder}",
+    "source": "6d7ec55a"
+  },
+  "lic.remindHelp": {
+    "text": "Người đó và quản lý nhận việc cần làm và email 60, 30 và 7 ngày trước khi giấy phép hết hạn; chủ sở hữu nhận cho giấy phép của nơi.",
+    "source": "f4f05879"
+  },
+  "lic.mine": {
+    "text": "Giấy phép của bạn",
+    "source": "acb96866"
+  },
+  "lic.waitingCheck": {
+    "text": "đang chờ HR kiểm tra",
+    "source": "0971367c"
+  },
+  "lic.addMine": {
+    "text": "Thêm giấy phép đã gia hạn",
+    "source": "a50d949c"
+  },
+  "lic.mineHelp": {
+    "text": "HR sẽ kiểm tra với thẻ của bạn trước khi tính.",
+    "source": "b480c577"
   }
 }

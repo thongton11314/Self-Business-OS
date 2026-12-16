@@ -95,6 +95,18 @@ Board 93. An item (`held_item`) belongs to a place: a key, company card, equipme
 
 Choices: there's no drawer schedule to read custody from, so a cash drawer is an item like the others; the tab is a section on the person's page (that page has no tabs); write-offs of cards and equipment always go to the owner, as the issue's criterion says, rather than only over a limit.
 
+## Licenses and certifications (#587)
+
+Board 94. A license type belongs to a company and is either a person's (required for chosen job titles, such as a nail technician's TDLR license) or a place's (required at chosen places, such as a salon's establishment license). A license records the issuer, the last 4 digits of its number (never more), an expiry date and an optional file.
+
+- **Who:** HR or the owner (`people.manage` at the company) define types and add a person's license, which counts as checked at once. A person adds their own renewal on Me; it waits for HR to check it, and nobody checks their own. A place's license needs `people.manage` at that place. `people.read` at a place lists its licenses and who is missing one; staff see only their own. Audit: `license_type.save`, `license.save`, `license.check`, `license.remind`.
+- **Screens:** People › Licenses (`/people/licenses`: soonest expiry first, who lacks a required license, Add license, the types, a CSV export with last 4 only), Me (Your licenses, Add a renewed license).
+- **Reminders:** the hourly timer gives one task and one email at 60, 30 and 7 days before expiry, once each, to the person and their manager; a place's license goes to the owners.
+- **Schedule (warn only, the owner's answer):** a shift for someone whose required license is missing, unchecked or expired on that day carries a License flag, and saving it asks "Schedule them anyway?". Confirming sends `confirm_license`; nothing blocks the shift or clock-in.
+- **Joining:** a step "Licenses on file" waits on HR while the hire lacks a required license.
+
+Choices: only checked licenses clear the schedule warning; an unchecked renewal still warns until HR checks it. The license number is stored as its last 4 only, so a full number can't leak through exports or the audit trail.
+
 ## Moving someone to another place (#524)
 
 Mockup board 63; decision [0072](../decisions/0072-moving-people-between-places.md). Code: `bos_core::moves`.

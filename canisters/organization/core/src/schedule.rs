@@ -55,6 +55,9 @@ pub struct Shift {
     pub start_ns: u64,
     pub end_ns: u64,
     pub published: bool,
+    /// Filled in on the manager's week (#587): a required license that is
+    /// missing, unchecked or expired on the shift's day. Warn only.
+    pub license_warning: Option<String>,
 }
 
 /// A place's week: who works there and their shifts, drafts included.
@@ -91,6 +94,7 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Shift> {
         start_ns: r.get::<_, i64>(7)? as u64,
         end_ns: r.get::<_, i64>(8)? as u64,
         published: r.get::<_, i64>(9)? != 0,
+        license_warning: None,
     })
 }
 
@@ -157,6 +161,27 @@ fn event(
         e = e.before(digest(b).as_bytes());
     }
     audit::record(conn, ctx, &e).map(|_| ())
+}
+
+/// Adds or changes a shift, as the manager's screen does: a required license
+/// that is missing or expired on the day asks the manager to confirm first
+/// (#587, warn only).
+pub fn save_checked(
+    conn: &Connection,
+    ctx: &Ctx,
+    input: &ShiftInput,
+    confirm_license: bool,
+) -> CoreResult<i64> {
+    if !confirm_license {
+        access::authorize(conn, ctx, cap::TIME_MANAGE, input.place_id)?;
+        if let Some(w) = crate::licenses::schedule_warning(conn, input.person_id, input.day.trim())?
+        {
+            return Err(CoreError::Invalid(format!(
+                "license: {w}. Confirm to schedule them anyway."
+            )));
+        }
+    }
+    save(conn, ctx, input)
 }
 
 /// Adds or changes a shift. It is a draft until the week is published.
@@ -348,7 +373,13 @@ pub fn week(conn: &Connection, ctx: &Ctx, place: i64, date: &str) -> CoreResult<
         place_id: place,
         time_zone: zone(conn, place)?,
         people: people_at(conn, place, &week)?,
-        shifts: shifts_in(conn, place, &week)?,
+        shifts: shifts_in(conn, place, &week)?
+            .into_iter()
+            .map(|mut s| {
+                s.license_warning = crate::licenses::schedule_warning(conn, s.person_id, &s.day)?;
+                Ok(s)
+            })
+            .collect::<CoreResult<Vec<_>>>()?,
         week_start: week,
     })
 }

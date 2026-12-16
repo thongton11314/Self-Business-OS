@@ -552,6 +552,19 @@ fn joining(conn: &Connection, h: &Hire, now: u64) -> CoreResult<Pipeline> {
     }
     steps.push(s);
 
+    // Licenses the title requires, added and checked by HR (#587).
+    if let Some((needed, checked, at)) =
+        crate::licenses::hire_status(conn, h.person, h.company, h.title)?
+    {
+        let mut s = skip("license", WaitsOn::Hr);
+        s.count = needed - checked;
+        if checked >= needed {
+            s.state = State::Done;
+            s.at_ns = at;
+        }
+        steps.push(s);
+    }
+
     // Payroll ID added: HR (or the owner) types the provider's employee ID.
     let mut s = skip("payroll_id", WaitsOn::Hr);
     if let Some(person) = h.person {

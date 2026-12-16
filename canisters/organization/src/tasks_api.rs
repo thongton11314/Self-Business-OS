@@ -28,6 +28,10 @@ pub fn arm() {
                 bos_core::training::progress::remind_due(tx, crate::now_ns())
             })
         });
+        // Licenses reaching 60, 30 or 7 days before expiry (#587).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::licenses::remind(tx, crate::now_ns()))
+        });
         let sent =
             crate::db::with_conn(|c| bos_core::with_tx(c, |tx| t::nudge(tx, crate::now_ns())));
         // Bank accounts' books account changes whose 24 hours passed (#211).

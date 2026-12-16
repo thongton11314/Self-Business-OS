@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { MyScheduleView, NodeView, ShiftView } from "../bindings/organization/organization";
 import { NodeKindKey } from "../bindings/organization/enums";
-import { ok, type Api } from "../api/organization";
+import { ApiFailure, ok, type Api } from "../api/organization";
 import { longDate, useT } from "../i18n";
 
 const input = "min-h-11 rounded-md border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900";
@@ -60,6 +60,8 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // A required license is missing or expired (#587): ask before scheduling.
+  const [licenseAsk, setLicenseAsk] = useState("");
   const w = week.data;
   const days = w ? Array.from({ length: 7 }, (_, i) => addDays(w.week_start, i)) : [];
   const drafts = w?.shifts.filter((s) => !s.published).length ?? 0;
@@ -67,16 +69,19 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
     setBusy(true);
     setError("");
     setMsg("");
+    setLicenseAsk("");
     try {
       setMsg(await f());
       await week.refetch();
     } catch (e) {
-      setError((e as Error).message);
+      const why = licenseWarning(e);
+      if (why) setLicenseAsk(why);
+      else setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
-  const add = () =>
+  const add = (confirm = false) =>
     act(async () => {
       const s = minOf(start);
       const e = minOf(end);
@@ -89,6 +94,7 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
           day: day || days[0],
           start_min: s,
           end_min: e,
+          confirm_license: confirm ? true : undefined,
         }),
       );
       return t("schedule.added");
@@ -158,6 +164,12 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
                             >
                               {span(s)}
                               {!s.published && <span className="sr-only"> {t("schedule.draft")}</span>}
+                              {s.license_warning && (
+                                <span className="ml-1 text-xs font-semibold text-rose-700 dark:text-rose-400" title={s.license_warning}>
+                                  {t("schedule.licenseFlag")}
+                                  <span className="sr-only">: {s.license_warning}</span>
+                                </span>
+                              )}
                               <button
                                 type="button"
                                 className="ml-1 min-h-6 px-1 text-red-700 underline dark:text-red-400"
@@ -212,7 +224,7 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
                 {t("schedule.end")}
                 <input type="time" className={input} value={end} onChange={(e) => setEnd(e.target.value)} />
               </label>
-              <button type="button" className={button} disabled={busy} onClick={add}>
+              <button type="button" className={button} disabled={busy} onClick={() => add()}>
                 {t("schedule.add")}
               </button>
             </div>
@@ -256,6 +268,17 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
         <p role="alert" className="text-sm text-red-600">
           {error}
         </p>
+      )}
+      {licenseAsk && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <span className="flex-1">{t("schedule.licenseAsk", { why: licenseAsk })}</span>
+          <button type="button" className={button} disabled={busy} onClick={() => add(true)}>
+            {t("schedule.licenseConfirm")}
+          </button>
+          <button type="button" className={button} onClick={() => setLicenseAsk("")}>
+            {t("schedule.licenseCancel")}
+          </button>
+        </div>
       )}
     </section>
   );
@@ -370,4 +393,12 @@ export function NearWork({
       </button>
     </div>
   );
+}
+
+/** The reason a shift needs a second look for a license (#587), if that is why it was refused. */
+export function licenseWarning(e: unknown): string | undefined {
+  if (e instanceof ApiFailure && e.error.__kind__ === "Invalid" && e.error.Invalid.startsWith("license: ")) {
+    return e.error.Invalid.slice("license: ".length).replace(/\. Confirm to schedule them anyway\.$/, "");
+  }
+  return undefined;
 }
