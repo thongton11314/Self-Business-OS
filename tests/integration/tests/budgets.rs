@@ -107,11 +107,28 @@ fn a_manager_drafts_and_the_owner_approves() {
     update::<ApiResult<()>>(&pic, id, manager, "submit_budget", (b,)).unwrap();
 
     // The owner finds it in Tasks and approves it.
-    let tasks: Vec<TaskView> = update::<ApiResult<_>>(&pic, id, owner, "tasks", ()).unwrap();
-    assert!(
-        tasks.iter().any(|t| t.kind == TaskKindKey::Budget),
-        "{tasks:?}"
-    );
+    // Tasks is a free query (decision 0079), so approving from it must name
+    // the card as the owner saw it.
+    let tasks: Vec<TaskView> = query::<ApiResult<_>>(&pic, id, owner, "task_inbox", ()).unwrap();
+    let card = tasks
+        .iter()
+        .find(|t| t.kind == TaskKindKey::Budget)
+        .unwrap_or_else(|| panic!("{tasks:?}"));
+    assert!(matches!(
+        update::<ApiResult<()>>(
+            &pic,
+            id,
+            owner,
+            "decide_task",
+            (
+                card.key.clone(),
+                true,
+                String::new(),
+                Some("a different budget".to_string())
+            ),
+        ),
+        Err(ApiError::Invalid(_))
+    ));
     assert!(matches!(
         update::<ApiResult<()>>(&pic, id, manager, "decide_budget", (b, true, String::new())),
         Err(ApiError::Denied(_))

@@ -182,7 +182,7 @@ const NEEDS_ROWS = 6;
 export function NeedsYouList({ home }: { home: HomeView }) {
   const { t, tn } = useT();
   const { api, principal } = useAuth();
-  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.tasks()) });
+  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.task_inbox()) });
   const grouped: TaskView[] = groupReviewReminders(tasks.data ?? [], localToday());
   const items = grouped;
   const waiting = home.needs_you.reduce((n, w) => n + w.count, 0);

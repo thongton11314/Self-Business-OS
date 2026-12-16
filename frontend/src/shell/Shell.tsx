@@ -127,7 +127,7 @@ export function Shell() {
   const pins = usePins();
   // The Needs you count for the menu and phone bar (0078): the same cached list Home shows.
   const listsTasks = roles.some((r) => r !== RoleKey.Staff);
-  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api && listsTasks, retry: false, queryFn: async () => ok(await api!.tasks()) });
+  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api && listsTasks, retry: false, queryFn: async () => ok(await api!.task_inbox()) });
   const needsYou = tasks.data ? groupReviewReminders(tasks.data, localToday()).length : 0;
   const moveScope = useCallback((id: bigint) => {
     localStorage.setItem(SCOPE_KEY, id.toString());
