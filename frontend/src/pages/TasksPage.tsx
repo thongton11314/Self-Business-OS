@@ -46,7 +46,7 @@ export function TasksPage() {
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.tasks()), retry: false });
   const { t } = useT();
   return (
-    <section className="max-w-3xl space-y-6">
+    <section className="space-y-6">
       <h1 className="text-2xl font-semibold">{t("tasks.title")}</h1>
       {tasks.isLoading && <p className="text-slate-500">{t("tasks.loading")}</p>}
       {tasks.isError && <p className="text-slate-500">{t("tasks.loadError")}</p>}

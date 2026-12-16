@@ -160,7 +160,10 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
             </ul>
           )}
         </nav>
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 pb-24 md:p-8">
+          {/* One content width for every screen (#512, board 7): full width up to 1320 px. */}
+          <div className="mx-auto w-full max-w-[1320px]">{children}</div>
+        </main>
         {askPanel}
       </div>
       <nav aria-label={t("shell.bottomBar")} className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden dark:border-slate-800 dark:bg-slate-950">

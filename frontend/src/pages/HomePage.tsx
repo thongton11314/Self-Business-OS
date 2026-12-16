@@ -55,7 +55,7 @@ export function HomePage() {
   const team = useTeamByState(teamWanted);
   const { t } = useT();
   return (
-    <section className="max-w-3xl space-y-6">
+    <section className="space-y-6">
       <WorkSwitch side="business" />
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t("home.title")}</h1>
@@ -90,15 +90,20 @@ export function HomeBody({
 }) {
   const staffOnly = roles.length > 0 && roles.every((r) => r === RoleKey.Staff);
   return (
-    <div className="space-y-4">
-      <NeedsYou waiting={home.needs_you} alerts={home.alerts.length} />
-      {home.cash && <CashCard cash={home.cash} />}
-      {home.month && <MonthCards month={home.month} />}
-      {home.alerts.length > 0 && <Alerts alerts={home.alerts} />}
-      {team && team.people > 0 && !staffOnly && <TeamCard team={team} />}
-      {home.places.length > 0 && style !== WorkStyleKey.Remote && <Places places={home.places} />}
-      {home.coming_up.length > 0 && <ComingUp items={home.coming_up} />}
-      <Shortcuts home={home} staffOnly={staffOnly} />
+    // Two columns on a wide screen (#512), one stack on phones and tablets.
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+      <div className="min-w-0 space-y-4">
+        <NeedsYou waiting={home.needs_you} alerts={home.alerts.length} />
+        {home.cash && <CashCard cash={home.cash} />}
+        {home.month && <MonthCards month={home.month} />}
+        {home.alerts.length > 0 && <Alerts alerts={home.alerts} />}
+        <Shortcuts home={home} staffOnly={staffOnly} />
+      </div>
+      <div className="min-w-0 space-y-4">
+        {team && team.people > 0 && !staffOnly && <TeamCard team={team} />}
+        {home.places.length > 0 && style !== WorkStyleKey.Remote && <Places places={home.places} />}
+        {home.coming_up.length > 0 && <ComingUp items={home.coming_up} />}
+      </div>
     </div>
   );
 }

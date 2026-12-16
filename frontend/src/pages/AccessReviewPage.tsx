@@ -57,7 +57,7 @@ export function AccessReviewScreen({
   const overdue = data.due_ns <= now;
   return (
     <div>
-      <h1>{t("review.title")}</h1>
+      <h1 className="mb-2 text-2xl font-semibold">{t("review.title")}</h1>
       <p>{t("review.intro")}</p>
       <p role={overdue ? "status" : undefined}>{overdue ? t("review.overdue", { date: day(data.due_ns) }) : t("review.dueOn", { date: day(data.due_ns) })}</p>
       <div className="table-wrap">
