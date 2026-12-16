@@ -4,6 +4,7 @@ import { AccountTypeKey, AskOutcome, NodeKindKey, type AskDraft, type NodeView, 
 import { JournalForm } from "../books/JournalForm";
 import { ClaimForm } from "../pages/ExpensesPage";
 import { draftForLink, peekDraft, PREPARED, putDraft, takeDraft } from "./drafts";
+import { pressable } from "../test-utils";
 
 const journal: AskDraft = {
   __kind__: "Journal",
@@ -49,7 +50,7 @@ test("a journal draft fills the form and saves only when the person presses Save
   expect(onSave).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /Save and submit/ }));
   await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  expect(screen.queryByText(PREPARED)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(PREPARED)).toBeNull());
 });
 
 const nodes: NodeView[] = [{ id: 3n, kind: NodeKindKey.Location, name: "North", parent_id: 2n, time_zone: "America/Chicago", archived: false }];
@@ -85,7 +86,7 @@ test("a receipt fills the claim; nothing is saved until the person saves", async
   await screen.findByRole("option", { name: "Meals" });
   const file = new File(["x"], "receipt.jpg", { type: "image/jpeg" });
   fireEvent.change(screen.getByLabelText("Receipt photo"), { target: { files: [file] } });
-  fireEvent.click(await screen.findByRole("button", { name: "Fill in from the receipt" }));
+  fireEvent.click(await pressable("Fill in from the receipt"));
   await screen.findByText(/Filled in by Ask/);
   expect(read).toHaveBeenCalledWith(file, 3n);
   expect((screen.getByLabelText("Amount (USD)") as HTMLInputElement).value).toBe("23.50");
@@ -104,7 +105,7 @@ test("an unreadable receipt says so and leaves the fields to the person", async 
   }));
   claimForm(read);
   fireEvent.change(screen.getByLabelText("Receipt photo"), { target: { files: [new File(["x"], "r.jpg", { type: "image/jpeg" })] } });
-  fireEvent.click(await screen.findByRole("button", { name: "Fill in from the receipt" }));
+  fireEvent.click(await pressable("Fill in from the receipt"));
   expect(await screen.findByText(/couldn't be read as a receipt/)).toBeInTheDocument();
   expect((screen.getByLabelText("Vendor") as HTMLInputElement).value).toBe("");
 });

@@ -1,0 +1,1 @@
+| 2026-12-16 | Flaky map test fixed at its cause: "Place it" saved the list from before the addresses arrived when pressed the instant it appeared (React Query takes a new `mutationFn` only after an effect); 7 more tests with the same timing gap fixed; `frontend/scripts/test-busy-ci.mjs` reproduces busy-CI timing | #603; [testing.md](testing.md#rules-for-feature-prs) |
