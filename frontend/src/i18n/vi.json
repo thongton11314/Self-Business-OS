@@ -15706,5 +15706,221 @@
   "prog.reminded": {
     "text": "Đã nhắc hôm nay",
     "source": "a8c16404"
+  },
+  "menu.sub.items": {
+    "text": "Chìa khóa và thiết bị",
+    "source": "f11a1198"
+  },
+  "hold.kind.key": {
+    "text": "Chìa khóa",
+    "source": "cd1ac90c"
+  },
+  "hold.kind.card": {
+    "text": "Thẻ công ty",
+    "source": "c34ae3aa"
+  },
+  "hold.kind.equipment": {
+    "text": "Thiết bị",
+    "source": "fba7f597"
+  },
+  "hold.kind.cashDrawer": {
+    "text": "Ngăn kéo tiền",
+    "source": "8f140857"
+  },
+  "hold.kind.uniform": {
+    "text": "Đồng phục",
+    "source": "f59380f3"
+  },
+  "hold.kind.other": {
+    "text": "Khác",
+    "source": "6e38ff95"
+  },
+  "hold.status.held": {
+    "text": "Đang giữ",
+    "source": "a49dd09e"
+  },
+  "hold.status.returned": {
+    "text": "Đã trả",
+    "source": "56d8509e"
+  },
+  "hold.status.notReturned": {
+    "text": "Chưa trả",
+    "source": "52c96499"
+  },
+  "hold.status.writtenOff": {
+    "text": "Đã xóa sổ",
+    "source": "c50895a5"
+  },
+  "hold.actions": {
+    "text": "Trả lại {item}",
+    "source": "441f2df0"
+  },
+  "hold.returned": {
+    "text": "Đã trả",
+    "source": "56d8509e"
+  },
+  "hold.notReturned": {
+    "text": "Chưa trả",
+    "source": "52c96499"
+  },
+  "hold.writeOff": {
+    "text": "Xóa sổ",
+    "source": "1c8b4459"
+  },
+  "hold.writeOffTitle": {
+    "text": "Xóa sổ {item}",
+    "source": "678d8e56"
+  },
+  "hold.notReturnedTitle": {
+    "text": "{item} chưa được trả",
+    "source": "c3146ccc"
+  },
+  "hold.what": {
+    "text": "Chuyện gì đã xảy ra",
+    "source": "b218d5b0"
+  },
+  "hold.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "hold.givenOn": {
+    "text": "giao ngày {date}",
+    "source": "d5878776"
+  },
+  "hold.confirmed": {
+    "text": "Đã xác nhận có",
+    "source": "a09765dc"
+  },
+  "hold.notConfirmed": {
+    "text": "chưa xác nhận",
+    "source": "15103ade"
+  },
+  "hold.give": {
+    "text": "Giao một món",
+    "source": "e0d9f45a"
+  },
+  "hold.item": {
+    "text": "Món",
+    "source": "1f648006"
+  },
+  "hold.pick": {
+    "text": "Chọn một món",
+    "source": "2e91ad2e"
+  },
+  "hold.noneFree": {
+    "text": "Không còn món nào trống tại nơi làm việc",
+    "source": "2346b542"
+  },
+  "hold.personTitle": {
+    "text": "Chìa khóa và thiết bị",
+    "source": "f11a1198"
+  },
+  "hold.personNone": {
+    "text": "Không giữ món nào.",
+    "source": "59bde47e"
+  },
+  "hold.add": {
+    "text": "Thêm một món",
+    "source": "d16a13ea"
+  },
+  "hold.kind": {
+    "text": "Loại",
+    "source": "3ff50c63"
+  },
+  "hold.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "hold.last4": {
+    "text": "4 số cuối của thẻ",
+    "source": "0968f65f"
+  },
+  "hold.serial": {
+    "text": "Số sê-ri",
+    "source": "300f1e5a"
+  },
+  "hold.value": {
+    "text": "Giá trị ($)",
+    "source": "81873881"
+  },
+  "hold.addSave": {
+    "text": "Lưu món",
+    "source": "a689d0e7"
+  },
+  "hold.last4Help": {
+    "text": "Chỉ lưu 4 số cuối của thẻ, không bao giờ lưu cả số thẻ.",
+    "source": "85674b6b"
+  },
+  "hold.heldBy": {
+    "text": "{name}, từ {date}",
+    "source": "962ceb6a"
+  },
+  "hold.keptBy": {
+    "text": "{name} chưa trả",
+    "source": "19140bf7"
+  },
+  "hold.unassigned": {
+    "text": "Chưa giao",
+    "source": "36c5f782"
+  },
+  "hold.title": {
+    "text": "Chìa khóa và thiết bị",
+    "source": "f11a1198"
+  },
+  "hold.place": {
+    "text": "Nơi",
+    "source": "9ad2489c"
+  },
+  "hold.showWrittenOff": {
+    "text": "Hiện các món đã xóa sổ",
+    "source": "7add122f"
+  },
+  "hold.summary": {
+    "text": "{total} món · {held} đang giữ · {free} trống",
+    "source": "eaede903"
+  },
+  "hold.placeNone": {
+    "text": "Chưa có món nào ở đây.",
+    "source": "f950916c"
+  },
+  "hold.giveHelp": {
+    "text": "Giao một món cho ai đó từ trang của họ trong mục Nhân sự.",
+    "source": "a74bf3bb"
+  },
+  "hold.mine": {
+    "text": "Các món bạn đang giữ",
+    "source": "280a2571"
+  },
+  "hold.haveIt": {
+    "text": "Tôi đã nhận",
+    "source": "7b959bab"
+  },
+  "hold.haveItFor": {
+    "text": "Tôi đã nhận {item}",
+    "source": "70fb84a7"
+  },
+  "hold.mineHelp": {
+    "text": "Trả lại các món này cho quản lý vào ngày làm cuối cùng.",
+    "source": "40726819"
+  },
+  "join.step.itemsHanded": {
+    "text": "Đã giao chìa khóa và thiết bị",
+    "source": "35c1d67a"
+  },
+  "join.step.handBack": {
+    "text": "Trả lại {item}",
+    "source": "441f2df0"
+  },
+  "join.detail.itemsHanded": {
+    "text": "{count} món",
+    "source": "13ded4f0"
+  },
+  "join.action.items": {
+    "text": "Chìa khóa và thiết bị",
+    "source": "f11a1198"
+  },
+  "jobMove.items": {
+    "text": "Đang giữ tại {from}: {items}. Trả lại hoặc chuyển cho người khác từ trang của họ.",
+    "source": "d26c6e24"
   }
 }

@@ -87,6 +87,11 @@ pub struct Step {
     /// The final pay rule to show: `tx_resigned`, `tx_let_go`, `tx_unsure`,
     /// `check_state` (see [`crate::hr_checklist::final_pay_rule`]).
     pub rule: Option<String>,
+    /// A held item's hand-back row (#586): the holding, the item's kind and,
+    /// once closed, `returned`, `not_returned` or `written_off`.
+    pub holding_id: Option<i64>,
+    pub item_kind: Option<String>,
+    pub outcome: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,6 +149,9 @@ fn step(key: &str, state: State, waits_on: WaitsOn) -> Step {
         submitted: false,
         skip_reason: None,
         rule: None,
+        holding_id: None,
+        item_kind: None,
+        outcome: None,
     }
 }
 
@@ -519,6 +527,31 @@ fn joining(conn: &Connection, h: &Hire, now: u64) -> CoreResult<Pipeline> {
         }
     }
 
+    // Items handed over (#586): keys, cards, uniforms. Skipped at a place
+    // that keeps no items.
+    let mut s = skip("items_handed", WaitsOn::Manager);
+    s.who = manager.clone().or(Some(requester.clone()));
+    if let Some(person) = h.person {
+        let (n, first): (u32, Option<i64>) = conn.query_row(
+            "SELECT COUNT(*), MIN(given_at_ns) FROM holding WHERE person_id = ?1",
+            [person],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let kept: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM held_item WHERE place_id = ?1 AND archived = 0)",
+            [place],
+            |r| r.get(0),
+        )?;
+        s.count = n;
+        if n > 0 {
+            s.state = State::Done;
+            s.at_ns = first.map(|v| v as u64);
+        } else if !kept {
+            s.state = State::Skipped;
+        }
+    }
+    steps.push(s);
+
     // Payroll ID added: HR (or the owner) types the provider's employee ID.
     let mut s = skip("payroll_id", WaitsOn::Hr);
     if let Some(person) = h.person {
@@ -717,6 +750,33 @@ fn leaving(conn: &Connection, l: &Leaver, now: u64) -> CoreResult<Option<Pipelin
         s.at_ns = Some(l.at);
     }
     steps.push(s);
+
+    // Each item still held is its own hand-back row, due on the last day and
+    // waiting on the manager (#586, board 93).
+    for hb in crate::holdings::hand_back(conn, l.person, l.at)? {
+        let mut s = step(
+            "hand_back",
+            if hb.status != "held" {
+                State::Done
+            } else if now >= l.ends {
+                State::Late
+            } else {
+                State::NotStarted
+            },
+            WaitsOn::Manager,
+        );
+        s.who = manager.clone();
+        s.item = Some(hb.label.clone());
+        s.item_kind = Some(hb.kind.clone());
+        s.holding_id = Some(hb.id);
+        s.due_date = Some(l.last_day.clone());
+        if hb.status != "held" {
+            s.outcome = Some(hb.status.clone());
+            s.at_ns = hb.closed_at_ns;
+            s.skip_reason = hb.note.clone();
+        }
+        steps.push(s);
+    }
 
     let at = Ctx2 {
         date: &l.last_day,

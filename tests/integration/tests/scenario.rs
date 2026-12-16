@@ -88,6 +88,7 @@ fn a_real_quarter_runs_end_to_end() {
         ("drawer closes reviewed", 2),
         ("home targets", 4),
         ("invoices", 12),
+        ("items handed out", 12),
         ("journals", 4),
         ("locations", 8),
         ("map pins", 8),

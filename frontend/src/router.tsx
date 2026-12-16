@@ -10,6 +10,7 @@ import { Centered, SignInPage } from "./pages/SignInPage";
 import { Shell, useRoles, useScope } from "./shell/Shell";
 import { PerfReviewsPage } from "./people/PerfReviews";
 import { JoiningLeavingPage } from "./people/JoiningLeaving";
+import { HeldItemsPage } from "./people/HeldItems";
 // Every screen loads on first visit (#44), so the first page load stays small.
 import {
   AdminPage,
@@ -135,6 +136,7 @@ const perfReviewsRoute = createRoute({ getParentRoute: () => appRoute, path: "/p
 const joiningRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/joining", component: under("people", JoiningLeavingPage) });
 const myTrainingRoute = createRoute({ getParentRoute: () => appRoute, path: "/me/training", component: MyTrainingPage });
 const trainingRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/training", component: under("people", TrainingPage) });
+const heldItemsRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/items", component: under("people", HeldItemsPage) });
 const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: under("people", PayrollPage) });
 const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: under("insights", DashboardsPage) });
 const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: underAdmin(DashboardBuilderPage) });
@@ -185,6 +187,7 @@ const routeTree = rootRoute.addChildren([
     joiningRoute,
     trainingRoute,
     myTrainingRoute,
+    heldItemsRoute,
     dashboardsRoute,
     dashboardBuilderRoute,
     auditRoute,

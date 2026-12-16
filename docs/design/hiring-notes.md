@@ -83,6 +83,17 @@ Board 92. Before the start date a new hire signs in and sees only this page (`On
 `my_onboarding` now returns the page until the start date's local midnight even when the hire's own items are done (before, it stopped once every item was done and the hire saw "no access" until day one). `my_email_status`, `send_email_confirmation` and `confirm_email` joined the `NewHire` access kind so the hire can confirm their email before day one; every other method still waits for the start.
 
 Choices: the own items use Mark done rather than the board's Start, because the details form and document signing are their own issues (#588 for documents); the manager's items have no In progress state yet, only Ready and Not started. The browser test at 390 px needs a second test sign-in (a new hire) on the local replica, filed as #620.
+## Keys, cards and equipment (#586)
+
+Board 93. An item (`held_item`) belongs to a place: a key, company card, equipment, cash drawer, uniform or other, with a value, serial and, for a card only, its last 4 digits (never more; the database refuses anything else). A holding is one person having it, from when it was handed over until it closes as Returned, Not returned (they kept it; a note says what happened) or Written off (the item leaves the place's list; a card or equipment gives the owner a task). One holder at a time.
+
+- **Who:** the place's manager, HR or the owner (`people.staffing` at the place) add items, hand them out and close holdings; `people.read` at the place lists them; the person sees their own on Me and taps "I have it". Audit: `held_item.save`, `holding.give`, `holding.return`, `holding.write_off`.
+- **Screens:** People › Keys and equipment (`/people/items`, a place's items and who holds each), the person's page under Team (what they hold and held, Hand out an item), Me (Items you hold).
+- **Joining:** a step "Keys and equipment handed over" counts what the hire was given; skipped at a place that keeps no items. Someone who hasn't started yet gets an item on their start date.
+- **Leaving:** each item still held when the last day is recorded is its own hand-back row on the leaving page, due on the last day and waiting on the manager, closed from the row's menu. The rows follow the offboarding record, so a changed last day moves them; they turn Late after access ends.
+- **Moves:** the move preview lists what the person holds at the old place.
+
+Choices: there's no drawer schedule to read custody from, so a cash drawer is an item like the others; the tab is a section on the person's page (that page has no tabs); write-offs of cards and equipment always go to the owner, as the issue's criterion says, rather than only over a limit.
 
 ## Moving someone to another place (#524)
 

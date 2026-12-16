@@ -32,6 +32,7 @@ pub mod groups_api;
 pub mod guard;
 pub mod handover_api;
 pub mod hiring_api;
+pub mod holdings_api;
 pub mod home_api;
 #[cfg(test)]
 mod hostile_candid;
@@ -5457,6 +5458,76 @@ fn review_hr_task(task_id: u64, approve: bool) -> ApiResult<()> {
     let task = id(task_id)?;
     guard::update("review_hr_task", None, |c, ctx| {
         bos_core::hr_checklist::review(c, ctx, task, approve)
+    })
+}
+
+/// A place's keys, cards and equipment and who holds each (#586, board 93);
+/// places under it too. `archived` adds written-off items.
+#[ic_cdk::query]
+fn held_items(place_id: u64, archived: bool) -> ApiResult<Vec<holdings_api::HeldItemView>> {
+    let place = id(place_id)?;
+    guard::query("held_items", |c, ctx| {
+        bos_core::holdings::at_place(c, ctx, place, archived)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Adds or changes an item at a place: its manager, HR or the owner.
+#[ic_cdk::update]
+fn save_held_item(input: holdings_api::HeldItemInput) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("save_held_item", None, |c, ctx| {
+        bos_core::holdings::save_item(c, ctx, &input).map(|v| v as u64)
+    })
+}
+
+/// Hands an item to someone working for the item's company.
+#[ic_cdk::update]
+fn give_held_item(item_id: u64, person_id: u64) -> ApiResult<u64> {
+    let (item, person) = (id(item_id)?, id(person_id)?);
+    guard::update("give_held_item", None, |c, ctx| {
+        bos_core::holdings::give(c, ctx, item, person).map(|v| v as u64)
+    })
+}
+
+/// Closes a holding: returned, not returned or written off, with a note for
+/// the last two.
+#[ic_cdk::update]
+fn close_holding(
+    holding_id: u64,
+    outcome: holdings_api::HandBack,
+    note: Option<String>,
+) -> ApiResult<()> {
+    let holding = id(holding_id)?;
+    guard::update("close_holding", None, |c, ctx| {
+        bos_core::holdings::close(c, ctx, holding, outcome.to_core(), note.as_deref())
+    })
+}
+
+/// The person says they have the item.
+#[ic_cdk::update]
+fn confirm_holding(holding_id: u64) -> ApiResult<()> {
+    let holding = id(holding_id)?;
+    guard::update("confirm_holding", None, |c, ctx| {
+        bos_core::holdings::confirm(c, ctx, holding)
+    })
+}
+
+/// Everything a person holds or held.
+#[ic_cdk::query]
+fn person_holdings(person_id: u64) -> ApiResult<Vec<holdings_api::HoldingView>> {
+    let person = id(person_id)?;
+    guard::query("person_holdings", |c, ctx| {
+        bos_core::holdings::of_person(c, ctx, person)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// The caller's own items (Me).
+#[ic_cdk::query]
+fn my_holdings() -> ApiResult<Vec<holdings_api::HoldingView>> {
+    guard::query("my_holdings", |c, ctx| {
+        bos_core::holdings::mine(c, ctx).map(|v| v.into_iter().map(Into::into).collect())
     })
 }
 
