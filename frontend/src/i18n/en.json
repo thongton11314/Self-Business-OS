@@ -3984,5 +3984,14 @@
   "prog.lateLine": "{program} · due {date}",
   "prog.expiredLine": "{program} expired {date}",
   "prog.remind": "Remind",
-  "prog.reminded": "Reminded today"
+  "prog.reminded": "Reminded today",
+  "needs.requests": "Requests",
+  "needs.kind.shift": "Shift",
+  "needs.place": "Place",
+  "needs.allPlaces": "All places",
+  "needs.sheet.hours": "{hours} h",
+  "needs.sheet.matches": "matches the schedule",
+  "needs.sheet.over": "{hours} h over the schedule",
+  "needs.sheet.under": "{hours} h under the schedule",
+  "needs.sheet.noSchedule": "no schedule that week"
 }

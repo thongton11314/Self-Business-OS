@@ -110,6 +110,18 @@ pub struct TaskView {
     pub path: Option<String>,
     /// The receipt or bill file to show on the card (#387); claims and bills only.
     pub file_id: Option<u64>,
+    /// Timesheets only: hours against the published schedule (#617).
+    pub sheet: Option<SheetCheckView>,
+}
+
+/// A timesheet's hours against the schedule; `matches` is what bulk approve
+/// requires (#617, board 104).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SheetCheckView {
+    pub worked_min: u32,
+    pub scheduled_min: u32,
+    pub overtime_min: u32,
+    pub matches: bool,
 }
 
 impl From<t::Task> for TaskView {
@@ -127,6 +139,12 @@ impl From<t::Task> for TaskView {
             late: v.late,
             path,
             file_id: v.file_id.map(|f| f as u64),
+            sheet: v.sheet.map(|c| SheetCheckView {
+                worked_min: c.worked_min.clamp(0, i64::from(u32::MAX)) as u32,
+                scheduled_min: c.scheduled_min.clamp(0, i64::from(u32::MAX)) as u32,
+                overtime_min: c.overtime_min.clamp(0, i64::from(u32::MAX)) as u32,
+                matches: c.matches(),
+            }),
         }
     }
 }

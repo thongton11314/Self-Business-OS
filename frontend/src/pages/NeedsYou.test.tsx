@@ -6,7 +6,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { TaskKindKey, type TaskView } from "../bindings/organization/organization";
-import { groupOf, TaskList, UNDO_MS } from "./TasksPage";
+import { groupOf, sheetLine, TaskList, UNDO_MS } from "./TasksPage";
+import { translate } from "../i18n";
 
 function withRouter(ui: ReactNode, at = "/") {
   const root = createRootRoute({ component: Outlet });
@@ -24,7 +25,11 @@ function withRouter(ui: ReactNode, at = "/") {
 }
 
 const task = (n: number, kind: TaskKindKey, title: string): TaskView => ({ key: `${kind}:${n}`, kind, id: BigInt(n), title, since_ns: BigInt(n), late: false });
-const sheets = [task(1, TaskKindKey.Timesheet, "Timesheet from Anh Le"), task(2, TaskKindKey.Timesheet, "Timesheet from Jessica Lam")];
+const matching = { worked_min: 2310, scheduled_min: 2310, overtime_min: 0, matches: true };
+const sheets = [
+  { ...task(1, TaskKindKey.Timesheet, "Timesheet from Anh Le"), sheet: matching },
+  { ...task(2, TaskKindKey.Timesheet, "Timesheet from Jessica Lam"), sheet: { ...matching, worked_min: 1860, scheduled_min: 1860 } },
+];
 const claim = task(3, TaskKindKey.Claim, "Expense claim from Kim Ngo: $86.20");
 const note = task(4, TaskKindKey.Reminder, "Order polish");
 
@@ -76,4 +81,40 @@ test("an old /tasks link opens Home › Needs you with its filter", async () => 
   expect(await screen.findByText("Full list")).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/home/needs-you");
   expect(router.state.location.search).toEqual({ tab: "approvals" });
+});
+
+test("shift requests have their own chip and are answered on the row (#617)", async () => {
+  const decide_shift_request = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  const ask = { ...task(5, TaskKindKey.Reminder, "Kim Ngo asks for a shift on Sat"), record: "shift_review:42" };
+  expect(groupOf(ask.kind, ask.record)).toBe("requests");
+  withRouter(<TaskList api={{ decide_shift_request, decide_task: vi.fn(), finish_task: vi.fn() } as never} tasks={[ask, note]} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Requests 1" }));
+  const row = screen.getByRole("listitem", { name: ask.title });
+  expect(row).toHaveTextContent("Shift");
+  fireEvent.click(screen.getByRole("button", { name: "Send back" }));
+  fireEvent.change(screen.getByLabelText(/why/i), { target: { value: "We're full that day" } });
+  fireEvent.submit(screen.getByLabelText(/why/i).closest("form")!);
+  await waitFor(() => expect(decide_shift_request).toHaveBeenCalledWith(42n, false, "We're full that day"));
+});
+
+test("only timesheets that match the schedule can be ticked (#617)", async () => {
+  const over = { ...task(6, TaskKindKey.Timesheet, "Timesheet from Kim Ngo"), sheet: { worked_min: 2535, scheduled_min: 2400, overtime_min: 135, matches: false } };
+  withRouter(<TaskList api={{ decide_task: vi.fn(), finish_task: vi.fn() } as never} tasks={[...sheets, over]} bulk />);
+  expect(await screen.findByRole("button", { name: "Select all 2 timesheets" })).toBeInTheDocument();
+  expect(screen.queryByRole("checkbox", { name: `Select ${over.title}` })).toBeNull();
+  expect(screen.getByRole("listitem", { name: over.title })).toHaveTextContent("42.25 h · 2.25 h over the schedule");
+  expect(screen.getByRole("listitem", { name: sheets[0].title })).toHaveTextContent("38.5 h · matches the schedule");
+  const t = (k: Parameters<typeof translate>[1], v?: Parameters<typeof translate>[2]) => translate("en", k, v);
+  expect(sheetLine({ worked_min: 600, scheduled_min: 0, overtime_min: 0, matches: false }, t as never)).toBe("10 h · no schedule that week");
+});
+
+test("the place filter narrows the list (#617)", async () => {
+  const at = (x: TaskView, place: bigint): TaskView => ({ ...x, node_id: place });
+  let place = "";
+  const set = vi.fn((id: string) => (place = id));
+  const list = [at(sheets[0], 1n), at(claim, 2n)];
+  const view = () => <TaskList api={{ decide_task: vi.fn(), finish_task: vi.fn() } as never} tasks={list} place={{ id: place, set, name: (id) => (id === 1n ? "Plano" : "Frisco") }} />;
+  withRouter(view());
+  fireEvent.change(await screen.findByRole("combobox", { name: "Place" }), { target: { value: "2" } });
+  expect(set).toHaveBeenCalledWith("2");
 });
