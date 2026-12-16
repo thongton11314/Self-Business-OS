@@ -5115,7 +5115,7 @@ fn preview_move(req: moves_api::MoveRequest) -> ApiResult<moves_api::MovePlanVie
 
 /// Moves a person to another place from a first day: the old job ends the day
 /// before, a linked job starts, and access moves at local midnight (#524,
-/// decision 0069). HR at both places or the owner. Returns the move's id.
+/// decision 0070). HR at both places or the owner. Returns the move's id.
 #[ic_cdk::update]
 fn move_person(req: moves_api::MoveRequest) -> ApiResult<u64> {
     let core = req.to_core()?;

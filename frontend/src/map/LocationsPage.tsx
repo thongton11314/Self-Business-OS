@@ -18,7 +18,7 @@ import { useAuth } from "../auth/auth";
 import { HealthKey, MapProviderKey, type JobSiteView, type MapPinView, type MapView } from "../bindings/organization/organization";
 import { money } from "../books/money";
 import { cluster, fitZoom, fromE6, project, toE6, unproject, type Point } from "./geo";
-import { loadGoogleMaps, type Google } from "./google";
+import { loadGoogleMaps, placesSearch, type Found, type Google, type Suggestion } from "./google";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
@@ -30,8 +30,7 @@ const pinLabel = (count: number, name: string, h: HealthKey) => (count > 1 ? tra
 type Placed = MapPinView & Point;
 type PlacedSite = JobSiteView & Point;
 type MapApi = Pick<Api, "locations_map" | "set_map_pin" | "set_map_provider" | "set_client_site_pin" | "update_node">;
-/** A place picked from the Google search: where it is and what Google calls it. */
-export type Found = { at: Point; name: string; address: string };
+export type { Found };
 /** What is being placed: an office or location, or a client job site. */
 type Target = { kind: "node" | "site"; id: bigint; name: string; unplaced?: boolean };
 export const SITE_COLOR = "#c2410c";
@@ -582,44 +581,129 @@ export function FoundReview({
 /** The Google search on top of the map (#501). With a place being placed, it says which one. */
 function AddressSearch({ load, placing, onFound }: { load: () => Promise<Google>; placing?: string; onFound: (f: Found) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const [msg, setMsg] = useState<string>();
+  const search = useRef<ReturnType<typeof placesSearch>>(undefined);
+  const asked = useRef(0);
+  const [text, setText] = useState("");
+  const [list, setList] = useState<Suggestion[]>([]);
+  const [state, setState] = useState<"idle" | "busy" | "none" | "error">("idle");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
   const found = useRef(onFound);
   found.current = onFound;
   const { t } = useT();
+  const q = text.trim();
+  // Ask Google once typing pauses, and only from 3 characters, to stay well under the daily cap.
   useEffect(() => {
-    let live = true;
-    load().then((g) => {
-      if (!live || !input.current) return;
-      const ac = new g.maps.places.Autocomplete(input.current, { componentRestrictions: { country: "us" }, fields: ["geometry", "name", "formatted_address"] });
-      ac.addListener("place_changed", () => {
-        const place = ac.getPlace();
-        const loc = place?.geometry?.location;
-        if (loc) {
-          setMsg(undefined);
-          found.current({ at: { lat: loc.lat(), lng: loc.lng() }, name: place.name ?? "", address: place.formatted_address ?? "" });
-        } else setMsg(translate(getLang(), "loc.pickSuggestion"));
-      });
-    });
-    return () => {
-      live = false;
-    };
-    // Load once: a new Autocomplete on every render would stack suggestion lists.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (q.length < 3) {
+      asked.current++;
+      setList([]);
+      setState("idle");
+      return;
+    }
+    const n = ++asked.current;
+    const timer = setTimeout(async () => {
+      setState("busy");
+      try {
+        search.current ??= placesSearch(await load());
+        const got = await search.current.suggest(q);
+        if (n !== asked.current) return;
+        setList(got);
+        setActive(0);
+        setState(got.length ? "idle" : "none");
+      } catch {
+        if (n === asked.current) setState("error");
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [q, load]);
   useEffect(() => {
     if (placing) input.current?.focus();
   }, [placing]);
+  const choose = async (s: Suggestion) => {
+    setOpen(false);
+    try {
+      const f = await s.pick();
+      if (!f) return setState("none");
+      setText(s.main);
+      setList([]);
+      found.current(f);
+    } catch {
+      setState("error");
+    }
+  };
+  const showList = open && list.length > 0;
   return (
-    <label className="block text-sm font-medium">
-      {placing ? t("loc.searchFor", { name: placing }) : t("loc.search")}
+    <div className="relative max-w-2xl text-sm">
+      <label htmlFor="loc-search" className="block font-medium">
+        {placing ? t("loc.searchFor", { name: placing }) : t("loc.search")}
+      </label>
       <input
+        id="loc-search"
         ref={input}
         type="search"
+        role="combobox"
+        aria-expanded={showList}
+        aria-controls="loc-search-list"
+        aria-autocomplete="list"
+        aria-activedescendant={showList ? `loc-opt-${active}` : undefined}
+        autoComplete="off"
         placeholder={t("loc.searchHint")}
-        className="mt-1 block h-11 w-full max-w-2xl rounded-lg border border-slate-300 px-3 text-base font-normal shadow-sm dark:border-slate-700 dark:bg-slate-900"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (!showList) return;
+          if (e.key === "ArrowDown") setActive((a) => Math.min(a + 1, list.length - 1));
+          else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
+          else if (e.key === "Enter") void choose(list[active]);
+          else if (e.key === "Escape") setOpen(false);
+          else return;
+          e.preventDefault();
+        }}
+        className="mt-1 block h-11 w-full rounded-lg border border-slate-300 px-3 text-base shadow-sm dark:border-slate-700 dark:bg-slate-900"
       />
-      {msg && <span className="text-xs font-normal text-slate-500">{msg}</span>}
-    </label>
+      {showList && (
+        <div
+          id="loc-search-list"
+          role="listbox"
+          aria-label={t("loc.search")}
+          className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900"
+        >
+          {list.map((s, i) => (
+            // The input handles the keys (arrows, Enter, Escape) for this list.
+            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
+            <div
+              key={s.id}
+              id={`loc-opt-${i}`}
+              role="option"
+              tabIndex={-1}
+              aria-selected={i === active}
+              className={"cursor-pointer px-3 py-2" + (i === active ? " bg-teal-50 dark:bg-teal-950" : "")}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => void choose(s)}
+            >
+              <span className="block font-medium">{s.main}</span>
+              {s.secondary && <span className="block text-xs text-slate-500">{s.secondary}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      <div aria-live="polite" className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+        {state === "busy" && t("loc.searching")}
+        {state === "none" && (
+          <>
+            <span className="block font-medium text-slate-800 dark:text-slate-200">{t("loc.noMatch", { text: q })}</span>
+            {placing ? t("loc.noMatchPlacing") : t("loc.noMatchHelp")}
+          </>
+        )}
+        {state === "error" && t("loc.searchFailed")}
+      </div>
+    </div>
   );
 }
 

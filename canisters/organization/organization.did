@@ -4551,7 +4551,7 @@ service : () -> {
   move_hire_start : (nat64, text) -> (Result_2);
   // Moves a person to another place from a first day: the old job ends the day
   // before, a linked job starts, and access moves at local midnight (#524,
-  // decision 0069). HR at both places or the owner. Returns the move's id.
+  // decision 0070). HR at both places or the owner. Returns the move's id.
   move_person : (MoveRequest) -> (Result_2);
   // The caller's cash pay receipts (#278).
   my_cash_receipts : () -> (Result_27) query;

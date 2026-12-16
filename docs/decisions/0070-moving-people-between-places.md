@@ -1,4 +1,4 @@
-# 0069. Moving people between places, and HR moves their access
+# 0070. Moving people between places, and HR moves their access
 
 - Status: Accepted
 - Approved: 2026-12-16 by the owner, in the project thread: mockup board 63 on the [streamlined experience canvas](https://claude.ai/artifact/3y5w3VjGAgB4wM7FXpugBt) ("Approve as drawn": only HR at both places or the owner moves someone), then decision card "When HR moves someone, may HR also move that person's app access to the new place?" (option "Yes, same role only"). Tracked in #524.

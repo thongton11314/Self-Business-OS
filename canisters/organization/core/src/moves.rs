@@ -1,4 +1,4 @@
-//! Moving a person to another place (#524; mockup board 63; decision 0069).
+//! Moving a person to another place (#524; mockup board 63; decision 0070).
 //!
 //! A move closes the person's job at the old place on the day before the first
 //! day, opens a linked job at the new place, and moves their access there at
@@ -24,7 +24,7 @@ use rusqlite::{Connection, OptionalExtension};
 pub const MAX_DAYS_AHEAD: i64 = 90;
 /// Longest reason, kept for HR and the owner only.
 pub const MAX_REASON: usize = 300;
-/// Roles HR moves with a person without being able to give them (0069).
+/// Roles HR moves with a person without being able to give them (0070).
 pub const HR_MOVES: &[Role] = &[Role::Staff, Role::LocationManager];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,7 +117,7 @@ struct Planned {
 }
 
 /// May the caller move this grant with the person? Never Owner or Admin
-/// access; HR moves Staff and Location manager access as it is (0069); anyone
+/// access; HR moves Staff and Location manager access as it is (0070); anyone
 /// else, the owner included, moves only a role they could give there now.
 fn may_move(conn: &Connection, ctx: &Ctx, g: &OldGrant, to_place: i64) -> CoreResult<bool> {
     let Some(role) = g.role else { return Ok(false) };

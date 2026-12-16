@@ -1,4 +1,4 @@
-// Move someone to another place (#524; mockup board 63; decision 0069). The
+// Move someone to another place (#524; mockup board 63; decision 0070). The
 // canister does the work in one call: the old job ends the day before, a linked
 // job starts on the first day, and access moves at the new place's local
 // midnight. This screen asks for the place and day, shows what will happen

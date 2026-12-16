@@ -198,14 +198,15 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-16 | Staging review for consistency, responsiveness and missing features: 32 screens at desktop, tablet and phone widths on the scenario data; 13 fixes filed by priority (#507 to #519), 5 planned features found unbuilt (#520 to #524), owner questions in #525 | [staging review](design/staging-review-2026-12-16.md) |
 | 2026-12-16 | Left menu: the owner chose to group it by the work like QuickBooks and Xero (Sales, Expenses, Bank, People, Insights with Plans, Reports, Accounting; Pinned and Settings at the bottom). Mockup board 60 approved the same day, build next; new issues from the visual pass on real staging: #527, #528 | [0067](decisions/0067-left-menu-grouped-by-the-work.md), #529 |
 | 2026-12-16 | Owners always see Integrations (menu and Admin page), even when an Admin exists; on staging the test runner's Admin had hidden it from the owner. Roles and Operations stay hidden per 0051 | [0066](decisions/0066-owners-always-see-integrations.md), #505 |
+| 2026-12-16 | Map search works again (#531): Google refuses its old search widget for projects made after March 2025, so typing a business name on Locations never returned anything on staging. The search now uses Places API (New) with our own suggestion list (from 3 characters, after a 300 ms pause, one session per search, fields name, address and location), says "No business or address found" with other ways to place the pin, and shows a plain message if Google refuses. Checked against the staging key in the browser | #531 |
 | 2026-12-16 | Feature order set by the owner: the review's phone, tablet and consistency fixes now, alongside moving people between places (#524) first, then booking (#520); rewards, voice and the outside-assistant connector later | [0068](decisions/0068-feature-order-after-staging-review.md), #525 |
-| 2026-12-16 | Move people between places and companies (#524): HR at both places or the owner moves a current job from a first day; access ends at the old place and starts at the new one at the same local midnight; HR moves Staff and Location manager access with the same role only; shifts removed, new-employer tasks, cancel until the first day; Ask's `plan_move` opens the form filled in. Mockup board 63 approved | [0069](decisions/0069-moving-people-between-places.md), #524 |
+| 2026-12-16 | Move people between places and companies (#524): HR at both places or the owner moves a current job from a first day; access ends at the old place and starts at the new one at the same local midnight; HR moves Staff and Location manager access with the same role only; shifts removed, new-employer tasks, cancel until the first day; Ask's `plan_move` opens the form filled in. Mockup board 63 approved | [0070](decisions/0070-moving-people-between-places.md), #524 |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
-| Nothing right now | | |
+| Team hours (today, this week, this year) under People › Time, then People › Reviews | #535, then #536 | Owner approved boards 61 and 62 and encrypted review text on 2026-12-16 ([0069](decisions/0069-team-hours-and-performance-reviews.md)) |
 
 ## Blocked or open
 

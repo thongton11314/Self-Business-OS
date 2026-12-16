@@ -1,4 +1,4 @@
--- Moving a person to another place (#524, mockup board 63, decision 0069).
+-- Moving a person to another place (#524, mockup board 63, decision 0070).
 -- The old job ends the day before the first day and a new job starts at the new
 -- place; this row links the two. Access moves at the new place's local midnight:
 -- the old grant's end and the new grant's start are the same instant, and the
