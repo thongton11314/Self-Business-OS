@@ -114,18 +114,28 @@ function Kpis({ home }: { home: HomeView }) {
 }
 
 /** Needs you with the actual items (up to 5), each opening its record. */
-function NeedsYouList({ home }: { home: HomeView }) {
+export function NeedsYouList({ home }: { home: HomeView }) {
   const { t, tn } = useT();
   const { api, principal } = useAuth();
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.tasks()) });
-  const items: TaskView[] = groupReviewReminders(tasks.data ?? [], localToday()).slice(0, 5);
+  const grouped: TaskView[] = groupReviewReminders(tasks.data ?? [], localToday());
+  const items = grouped.slice(0, 5);
   const waiting = home.needs_you.reduce((n, w) => n + w.count, 0);
+  // The badge counts what the card lists (tasks as grouped) plus its alerts.
+  const count = (tasks.data ? grouped.length : waiting) + home.alerts.length;
   return (
     <section className={`${card} min-w-0`} aria-label={t("home.needsYou")}>
       <h2 className="font-semibold">
-        {t("home.needsYou")} <span className="ml-1 rounded-full bg-teal-700 px-2 text-sm text-white">{(tasks.data?.length ?? waiting) + home.alerts.length}</span>
+        {t("home.needsYou")} <span className="ml-1 rounded-full bg-teal-700 px-2 text-sm text-white">{count}</span>
       </h2>
-      {items.length === 0 ? (
+      {items.length === 0 && home.alerts.length > 0 ? (
+        // Only alerts wait: say so instead of "nothing is waiting" next to a non-zero badge.
+        <p className="mt-2 text-sm">
+          <a href="#alerts" className="font-medium underline">
+            {tn("home.alerts", home.alerts.length)}
+          </a>
+        </p>
+      ) : items.length === 0 ? (
         <p className="mt-2 text-sm text-slate-500">{t("home.nothingWaiting")}</p>
       ) : (
         <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
