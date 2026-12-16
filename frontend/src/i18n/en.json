@@ -3497,5 +3497,8 @@
   "dash.chartTools": "Chart options for {title}",
   "dash.empty": "Nothing to show yet",
   "dash.emptyFor": "Nothing to show for {scope} yet",
-  "dash.emptyHint": "Pick another period or place above, or check that sales and bills are coming in."
+  "dash.emptyHint": "Pick another period or place above, or check that sales and bills are coming in.",
+  "bill.chip.late": "{days} days late",
+  "bill.chip.dueToday": "Due today",
+  "bill.chip.dueIn": "Due in {days} days"
 }

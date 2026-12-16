@@ -13994,5 +13994,17 @@
   "dash.emptyHint": {
     "text": "Hãy chọn kỳ hoặc địa điểm khác ở trên, hoặc kiểm tra doanh thu và hóa đơn đã được ghi nhận chưa.",
     "source": "268b491a"
+  },
+  "bill.chip.late": {
+    "text": "Trễ {days} ngày",
+    "source": "1a57a5d9"
+  },
+  "bill.chip.dueToday": {
+    "text": "Đến hạn hôm nay",
+    "source": "fd0fbc18"
+  },
+  "bill.chip.dueIn": {
+    "text": "Đến hạn sau {days} ngày",
+    "source": "f4f2fb48"
   }
 }
