@@ -78,6 +78,8 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0072](0072-moving-people-between-places.md) | Moving people between places: HR at both places or the owner; access moves at local midnight; HR moves Staff and Location manager access with the same role only, the rest goes to the owner; cancel until the first day (#524) | 2026-12-16 | Accepted |
 | [0073](0073-map-add-a-business-and-ownership.md) | Map: add a business in two clicks (search, pick, confirm); Owner or Admin ticks "I own or run this business", recorded in the audit trail; Place all from addresses, far-pin flag; setup uses the same search; hover card ranked for consumer businesses | 2026-12-16 | Accepted |
 | [0074](0074-interface-polish.md) | Interface polish: Needs you and alerts first on Home, filters every card follows, readable charts, health colors only with data, full width, one control style, row menus and chips, one company picker, Plans as a table; boards 80 to 88 (#572) | 2026-12-16 | Accepted |
+| [0075](0075-joining-and-leaving-progress.md) | Joining and leaving: a progress page for every hire and leaver, owners and due dates on each step, templates per job title, held items, licenses (warn only), documents signed on the phone, dated pay changes (HR within the range); boards 89 to 96 (#585) | 2026-12-16 | Accepted |
+| [0076](0076-faster-ci-and-merges.md) | Faster CI: PocketIC tests on three runners at once (cargo-nextest); frontend and docs-only PRs skip the backend steps but still build the Wasm and run the browser tests; `main` runs everything after each merge; weekly clean run; Done rows go in their own files under `docs/status/` (#557) | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 
