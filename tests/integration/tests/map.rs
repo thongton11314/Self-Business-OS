@@ -1,11 +1,13 @@
 //! The locations map through the real canister: an admin places a pin and
 //! confirms they own or run the business Google lists there; others can't (#544).
+//! The hover card reads today at a place (#549).
 #![cfg(not(target_arch = "wasm32"))]
 #![allow(dead_code)]
 
 use candid::Principal;
 use integration_tests::*;
 use organization::api::*;
+use organization::map_api::{MapView, PlaceTodayView};
 
 fn owner() -> Principal {
     user("owner")
@@ -116,4 +118,24 @@ fn only_admins_confirm_they_own_a_place() {
             .unwrap()
             .is_err())
     );
+    // The hover card: the owner reads today at the place; a stranger can't (#549).
+    let today =
+        call_query::<ApiResult<PlaceTodayView>>(&pic, id, owner(), "place_today", (location,))
+            .unwrap();
+    assert_eq!(today.node_id, location);
+    assert_eq!(today.sales_cents, None);
+    assert_eq!(today.on_now, Some(0));
+    assert!(call_query::<ApiResult<PlaceTodayView>>(
+        &pic,
+        id,
+        user("stranger"),
+        "place_today",
+        (location,)
+    )
+    .is_err());
+    let map = call_query::<ApiResult<MapView>>(&pic, id, owner(), "locations_map", ()).unwrap();
+    assert!(map
+        .pins
+        .iter()
+        .any(|p| p.node_id == location && p.alerts.is_empty()));
 }

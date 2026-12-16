@@ -238,6 +238,7 @@ export type Api = Pick<
   | "locations_map"
   | "set_map_pin"
   | "confirm_place_owner"
+  | "place_today"
   | "set_client_site_pin"
   | "save_client_site"
   | "archive_client_site"

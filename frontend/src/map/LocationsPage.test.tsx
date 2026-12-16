@@ -32,6 +32,7 @@ const pin = (id: number, name: string, health: HealthKey, lat?: number, lng?: nu
   lat_e6: lat === undefined ? undefined : BigInt(Math.round(lat * 1e6)),
   lng_e6: lng === undefined ? undefined : BigInt(Math.round(lng * 1e6)),
   can_edit: true,
+  alerts: [],
 });
 const pins = [pin(5, "Portland", HealthKey.Red, 45.5152, -122.6784), pin(6, "Salem", HealthKey.Green, 44.9429, -123.0351), pin(7, "Bend", HealthKey.Green)];
 const view = (provider: MapProviderKey, google_key?: string, sites: JobSiteView[] = []): MapView => ({ provider, google_key, pins, sites, can_configure: true });
@@ -86,6 +87,76 @@ test("the open map draws pins, opens the side panel and places a missing pin by 
   fireEvent.click(screen.getByRole("button", { name: "Place on map" }));
   fireEvent.click(map.firstElementChild!, { clientX: 10, clientY: 10 });
   await waitFor(() => expect(set_map_pin).toHaveBeenCalledWith(7n, expect.any(BigInt), expect.any(BigInt), false));
+});
+
+test("pointing at a pin shows today there, ranked for the owner, and a click keeps it with directions (#549)", async () => {
+  const place_today = vi.fn(async (id: bigint) => ({
+    __kind__: "Ok" as const,
+    Ok: {
+      node_id: id,
+      day: "2026-12-15",
+      sales_cents: 124_000n,
+      usual_sales_cents: 151_000n,
+      on_now: 1,
+      scheduled_now: 2,
+      not_in: ["Mai"],
+      labor_cents: 42_160n,
+      month_labor_bp: 2_900n,
+    },
+  }));
+  const withAlert = {
+    ...view(MapProviderKey.Open),
+    pins: pins.map((p) => (p.node_id === 5n ? { ...p, alerts: [{ text: "Portland is 18% over budget on Supplies", path: "/plans?tab=actual" }] } : p)),
+  };
+  wrap(<LocationsBody api={{ place_today } as never} view={withAlert} load={vi.fn()} />);
+  const dot = await screen.findByRole("button", { name: "Portland, in trouble" });
+  fireEvent.mouseEnter(dot);
+  const peek = await screen.findByRole("status", { name: "Today at Portland" });
+  await waitFor(() => expect(peek).toHaveTextContent("$1,240.00"));
+  expect(peek).toHaveTextContent("A usual Tuesday: $1,510.00");
+  expect(peek).toHaveTextContent("1 of 2 scheduled");
+  expect(peek).toHaveTextContent("Not in yet: Mai");
+  expect(peek).toHaveTextContent("Needs you here (1)");
+  expect(peek).toHaveTextContent("34% of sales");
+  expect(peek).toHaveTextContent("This month: 29%");
+  // Sales come before staff, staff before what needs you, labor last.
+  const text = peek.textContent!;
+  expect(text.indexOf("Today so far")).toBeLessThan(text.indexOf("On now"));
+  expect(text.indexOf("On now")).toBeLessThan(text.indexOf("Needs you here"));
+  expect(text.indexOf("Needs you here")).toBeLessThan(text.indexOf("Labor today"));
+  expect(place_today).toHaveBeenCalledWith(5n);
+  fireEvent.mouseLeave(dot);
+  await waitFor(() => expect(screen.queryByRole("status", { name: "Today at Portland" })).toBeNull());
+  fireEvent.click(dot);
+  const panel = await screen.findByRole("complementary", { name: "Portland details" });
+  await waitFor(() => expect(panel).toHaveTextContent("$1,240.00"));
+  expect(screen.getByRole("link", { name: "Portland is 18% over budget on Supplies" })).toHaveAttribute("href", "/plans?tab=actual");
+  expect(screen.getByRole("link", { name: "Directions" }).getAttribute("href")).toBe("https://www.google.com/maps/dir/?api=1&destination=45.515200,-122.678400");
+  // One read per place, kept for a minute.
+  expect(place_today).toHaveBeenCalledTimes(1);
+});
+
+test("parts the viewer can't see or that have no data are left out of the card", async () => {
+  const place_today = vi.fn(async (id: bigint) => ({
+    __kind__: "Ok" as const,
+    Ok: {
+      node_id: id,
+      day: "2026-12-15",
+      sales_cents: undefined,
+      usual_sales_cents: undefined,
+      on_now: undefined,
+      scheduled_now: undefined,
+      not_in: [],
+      labor_cents: undefined,
+      month_labor_bp: undefined,
+    },
+  }));
+  wrap(<LocationsBody api={{ place_today } as never} view={view(MapProviderKey.Open)} load={vi.fn()} />);
+  fireEvent.mouseEnter(await screen.findByRole("button", { name: "Salem, on track" }));
+  const peek = await screen.findByRole("status", { name: "Today at Salem" });
+  await waitFor(() => expect(peek).toHaveTextContent("Nothing to show for today yet"));
+  expect(peek).not.toHaveTextContent("Today so far");
+  expect(peek).not.toHaveTextContent("$0.00");
 });
 
 test("a typed point is checked before it is used", async () => {
