@@ -526,3 +526,29 @@ pub fn save_what_if(d: &dyn Driver, o: &mut Outcome) {
     );
     o.count("what-ifs saved", 1);
 }
+
+/// The review cycle HR starts at year end (#536). Reviews open with a self
+/// review task for each person and a review task for their reviewer. The text
+/// of a review is sealed in the browser with vetKeys, so the scenario writes
+/// none (a follow-up can seal text the way the browser does).
+pub const REVIEW_CYCLE: &str = "Fall 2026";
+
+pub fn start_reviews(d: &dyn Driver, o: &mut Outcome) {
+    use organization::perf_reviews_api::{PerfCycleInput, PerfCycleStarted};
+    let started: PerfCycleStarted = ok(
+        "HR starts the fall review cycle",
+        call(
+            d,
+            "linh-tran",
+            "start_perf_review_cycle",
+            (PerfCycleInput {
+                name: REVIEW_CYCLE.into(),
+                first_day: "2026-09-01".into(),
+                last_day: "2026-11-30".into(),
+                self_due: "2026-12-14".into(),
+                manager_due: "2026-12-21".into(),
+            },),
+        ),
+    );
+    o.count("reviews opened", u64::from(started.reviews));
+}

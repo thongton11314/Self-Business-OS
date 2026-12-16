@@ -1239,12 +1239,13 @@ fn run_day(
         step(o, b, 17, 45);
         close_month(d, o, period_of(&add_days(date, -5)));
     }
-    // 18:00 the run's last day: next year's budgets and a what-if. The owner
+    // 18:00 the run's last day: next year's budgets, a what-if and the review cycle. The owner
     // decides them, so not on the network.
     if date == END_DAY && !live {
         step(o, b, 18, 0);
         shop::plan_next_year(d, o);
         shop::save_what_if(d, o);
+        shop::start_reviews(d, o);
     }
     // 18:00: someone at a shop claims a small purchase now and then.
     if active {

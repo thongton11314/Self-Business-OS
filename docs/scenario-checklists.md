@@ -69,6 +69,11 @@ Key facts to look for are in **bold**; dates are in 2026.
 - [ ] Each approved budget starts from 2026's actual months plus 5%.
 - [ ] What-if: "Third Golden Crumb in Houston Heights" saved by Morgan Ellis (opens April 2027, $180,000 up front, half on a loan at 8% over 5 years).
 
+## Performance reviews (#536)
+
+- [ ] People › Reviews › Team: the **Fall 2026** cycle (September to November) with a review open for each person and none done yet.
+- [ ] A review shows the period's hours, overtime, on-time rate and no-shows from Team hours (try Diego Santos and Mai Nguyen).
+
 ## Books and reports (#96, #97, #98)
 
 - [ ] Reports › P&L for the organization, September to November: revenue for all four companies; Lone Star Taproom has bar revenue and cost of goods from Trinity Beverage Distributors.

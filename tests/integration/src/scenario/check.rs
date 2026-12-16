@@ -365,4 +365,16 @@ fn version_3(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
         wrong.is_empty(),
         wrong.join("; "),
     );
+
+    // The fall review cycle is open with a review per person.
+    let cycles: ApiResult<Vec<organization::perf_reviews_api::PerfCycleView>> =
+        read(d, "linh-tran", "perf_review_cycles", ());
+    push(
+        out,
+        "HR's fall review cycle is open".into(),
+        cycles
+            .as_ref()
+            .is_ok_and(|c| c.iter().any(|c| c.name == super::shop::REVIEW_CYCLE)),
+        format!("{cycles:?}"),
+    );
 }

@@ -49,12 +49,13 @@ The organization exists with its owner. Setup runs the week of 24 August 2026; a
 | 9 November (v3) | Linh | Moves Jessica Lam from Plano to Frisco from Monday 16 November (her Plano access ends, Frisco's starts that midnight) |
 | 7 December (v3) | Shop managers, owner | 2027 budget started from 2026 plus 5% and submitted; the owner approves six and sends Richardson back ("Rent goes up in March") |
 | 7 December (v3) | Morgan | Saves a what-if: a third Golden Crumb in Houston Heights from April, half on a loan at 8% |
+| 7 December (v3) | Linh | Starts the "Fall 2026" review cycle (September to November; self reviews due 14 December, reviews 21 December): each person gets a self-review task and their reviewer a review task. Review text is sealed with vetKeys in the browser, so the scenario writes none |
 
 Days that aren't usual, for the "same weekday" comparisons on Sales: a stormy Tuesday (13 October, 60% everywhere), the bars' night before Thanksgiving (25 November, 180%), Thanksgiving (salons closed, bakeries 180%, bars 60%) and Black Friday at the salons (130%).
 
 Bank lines read the way a bank feed words them (Plaid sandbox style): `PRAIRIE COMMERCIAL PROP DES:ACH PMT ID:00012`, `MAGNOLIA DENTAL GROUP DES:PAYMENT`, `BANKCARD MERCHANT DEP DES:SETTLEMENT`, `DEPOSIT BRANCH 0412`, `MONTHLY MAINTENANCE FEE`. They still arrive by statement file; real Plaid outcalls need mocked outcalls and are a follow-up.
 
-Version 3 makes 41,203 sales, 165 bills, 12 invoices, 130 bookkeeper clock-ins and 279 shop clock-ins against 288 published shifts, 28 approved timesheets, 63 claims, 607 drawer closes (2 reviewed by the owner), 1,352 matched bank lines and 12 filed by the fee rule, 12 month closes, 1 move, 7 budgets and 1 what-if (about 4,830 update calls, about 7 minutes). The test pins these numbers.
+Version 3 makes 41,203 sales, 165 bills, 12 invoices, 130 bookkeeper clock-ins and 279 shop clock-ins against 288 published shifts, 28 approved timesheets, 63 claims, 607 drawer closes (2 reviewed by the owner), 1,352 matched bank lines and 12 filed by the fee rule, 12 month closes, 1 move, 7 budgets, 1 what-if and 29 open reviews (about 4,830 update calls, about 7 minutes). The test pins these numbers.
 
 ## What the test checks
 
@@ -70,6 +71,7 @@ Version 3 makes 41,203 sales, 165 bills, 12 invoices, 130 bookkeeper clock-ins a
 - (v3) The move is on Jessica's record and her clock offers only Frisco.
 - (v3) No drawer close waits for the owner; cash drawers (1050) empty into bags every night, and bags, over and short (6950) and bank fees (6700) are in the balance checks.
 - (v3) 2027 budgets: approved at six shops, sent back at Richardson.
+- (v3) HR's "Fall 2026" review cycle is open.
 
 ## Run it
 
@@ -148,4 +150,4 @@ Everything is made up: names, `example.com` emails and invented street numbers i
 - Add a flow to `run_day` (or setup) as the person who would do it, and post its effect on the books with `Expected::post` so the balance checks cover it.
 - Keep it deterministic: draw every random number from the scenario's `Rng`, never from the clock or the canister.
 - Update the pinned counts in `tests/scenario.rs`, bump `SCENARIO_VERSION` and update this page in the same PR.
-- Ideas for version 4: performance reviews (#536, once on `main`), petty cash and paid-outs with receipt photos, payroll registers, refunds, Square sales and Plaid feeds with mocked outcalls, a hire who leaves, booking (#520).
+- Ideas for version 4: written and signed performance reviews (text sealed the way the browser does it), petty cash and paid-outs with receipt photos, payroll registers, refunds, Square sales and Plaid feeds with mocked outcalls, a hire who leaves, booking (#520).

@@ -87,6 +87,7 @@ fn a_real_quarter_runs_end_to_end() {
         ("months closed", 12),
         ("moves", 1),
         ("people joined", 28),
+        ("reviews opened", 29),
         ("sales", 41_203),
         ("shifts published", 288),
         ("shop clock-ins", 279),
