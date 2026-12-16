@@ -84,6 +84,37 @@ Key facts to look for are in **bold**; dates are in 2026.
 
 - [ ] Home shows cash, this month against last and location health for all eight places.
 - [ ] Tasks: no waiting drawer reviews or budgets (all decided in the run).
+- [ ] (v4) Home shows each company's margin target and cash floor (Lotus 18%, $25,000).
+- [ ] (v4) Tasks as Marcus Reed: Emily Chen's January vacation to decide. As Rosa Delgado: Olivia Grant's missed clock-in on 6 December. As Jake Whitfield: the owner's ice machine directive.
+
+## Time off and time fixes (#396, #459)
+
+- [ ] People › Time (or Tasks) as Kevin Pham: Anh Le's 21 to 24 December approved. As Rosa Delgado: Thu Ha's sick day on 3 December approved.
+- [ ] As Emily Chen: Me › time off shows her 4 to 8 January request waiting.
+- [ ] Time fixes in People › Time as Kevin Pham: Brianna Cole's 5 December 9:00 to 10:30 sent back with his note; as Rosa Delgado: Olivia Grant's 6 December 8:00 to 9:30 waiting.
+
+## Directives (#104)
+
+- [ ] Insights › Compare locations as the owner: two directives, Plano's holiday hours answered by Tina Vo, Lower Greenville's ice machine open until 18 December.
+
+## Bank reconciliation (#89)
+
+- [ ] Bank › Reconcile for each company, November: prepared by Priya Nair, signed off by Morgan Ellis, statement equal to the books, no lines to review.
+
+## Petty cash (#199)
+
+- [ ] Expenses › petty cash at Plano, Frisco and Richardson: a "Front desk tin" topped up with $300 and counted.
+- [ ] Frisco's count is $13.50 short and waits for someone other than Priya to review; Plano's is exact, Richardson's $2 short posted to over and short.
+
+## Customers (#520)
+
+- [ ] Sales › Customers as Tina Vo: Ashley Turner (marketing yes) and Monica Lee (phone only, no marketing). Bakeries have their own regulars.
+
+## Payroll (#259, #261, #262)
+
+- [ ] People › Payroll as the owner, Bluebonnet: twice-a-month schedule; 16 to 30 November approved, sent to the provider, register imported and posted on 4 December.
+- [ ] Ethan Brooks and Sofia Ramirez each see a pay stub for 16 to 30 November.
+- [ ] Other companies show the schedule and an open period (their shop time isn't approved as timesheets).
 
 ## Adding a checklist
 

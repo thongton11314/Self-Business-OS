@@ -190,7 +190,7 @@ pub(super) fn step_to(d: &dyn Driver, o: &mut Outcome, b: &mut Books, when: u64)
 }
 
 /// The person's job at a place (from their own Time screen), kept.
-fn job_at(
+pub(super) fn job_at(
     d: &dyn Driver,
     o: &Outcome,
     b: &mut Books,
