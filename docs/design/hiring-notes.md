@@ -68,7 +68,7 @@ Boards 90 and 91, decision [0075](../decisions/0075-joining-and-leaving-progress
 | Leaving steps added | Shifts after the last day removed (when the last day is recorded; each place's manager gets "Cover N shifts after X's last day", audit `shift.remove_after_last_day`), Last timesheet approved (the week of the last clock-in before access ends: waits on the person until sent, then the manager; late a week after access ends; not needed when they never clocked in), the final pay rule on the item tagged `final_pay` |
 | Final pay rule | From the person's work state and how they left (`leave_type` on the last day: resigned or let go). Texas: resigned, by the next regular payday; let go, within 6 days; not said, both shown. Other states: "check your state's rule" until a rule is added |
 | End access now | HR or the owner (`people.manage` at the leaver's place), after a last day is recorded, with a reason. Ends now every grant the caller could have given (the owner: all), the rest go to the owner with a task and email as for a last day. The access end moves to now. The owner is emailed when someone else does it. Audit `people.end_access_now` |
-| Not yet | Held items (#586), licenses (#587), documents (#588), pay changes (#589); the real-business scenario doesn't run a leaver yet |
+| Not yet | Pay changes (#589); the real-business scenario doesn't run a leaver yet |
 
 ## The new hire's phone page (#592)
 

@@ -6,6 +6,7 @@ import { PersonPay } from "./PayStubs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HiringPanel, PersonHr } from "../people/Hiring";
 import { PersonHolds } from "../people/HeldItems";
+import { PersonHrDocs } from "../people/HrDocs";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { JobMove, PersonMoves, moveFromLink, type MoveApi } from "../people/MoveJob";
 import { ok } from "../api/organization";
@@ -92,6 +93,7 @@ export function PeoplePage() {
           <>
             <PersonHr person={p} />
             <PersonHolds person={p} />
+            <PersonHrDocs person={p} />
           </>
         )}
         moves={api ? { api, link: moveFromLink(window.location.search) } : undefined}

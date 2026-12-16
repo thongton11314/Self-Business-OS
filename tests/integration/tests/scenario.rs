@@ -84,6 +84,7 @@ fn a_real_quarter_runs_end_to_end() {
         ("customers", 9),
         ("directives answered", 1),
         ("directives sent", 2),
+        ("documents signed", 6),
         ("drawer closes", 607),
         ("drawer closes reviewed", 2),
         ("home targets", 4),

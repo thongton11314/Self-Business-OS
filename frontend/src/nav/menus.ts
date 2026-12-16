@@ -120,6 +120,7 @@ export type SubId =
   | "joining"
   | "items"
   | "licenses"
+  | "documents"
   | "training"
   | "time"
   | "reviews"
@@ -170,6 +171,7 @@ const SUB_PATH: Record<SubId, string> = {
   joining: "/people/joining",
   items: "/people/items",
   licenses: "/people/licenses",
+  documents: "/people/documents",
   training: "/people/training",
   time: "/time",
   reviews: "/people/reviews",
@@ -204,7 +206,7 @@ const SUB_ORDER: Partial<Record<GroupId, SubId[]>> = {
   sales: ["salesToday", "customers", "booking", "invoices"],
   expenses: ["bills", "claims"],
   bank: ["inbox", "bankAccounts", "reconcile"],
-  people: ["team", "joining", "items", "licenses", "training", "time", "reviews", "payroll"],
+  people: ["team", "joining", "items", "licenses", "documents", "training", "time", "reviews", "payroll"],
   insights: ["overview", "dashboards", "oversight", "map", "plans"],
   accounting: ["chart", "journals", "periods"],
   settings: ["setup", "integrations", "invitations", "roles", "accessReview", "dashboardBuilder", "operations", "audit", "ownership"],
@@ -230,10 +232,10 @@ const ADMIN_SETTINGS: SubId[] = ["setup", "integrations", "invitations", "roles"
 
 /** Groups and sub-items each role brings. A person with several roles gets the union. */
 const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
-  [RoleKey.Owner]: [MANAGING, { people: ["payroll"] }, MONEY, { settings: [...ADMIN_SETTINGS, "accessReview"] }],
+  [RoleKey.Owner]: [MANAGING, { people: ["documents", "payroll"] }, MONEY, { settings: [...ADMIN_SETTINGS, "accessReview"] }],
   [RoleKey.Admin]: [MANAGING, { settings: ADMIN_SETTINGS }],
   [RoleKey.LocationManager]: [MANAGING, { settings: ["invitations"] }],
-  [RoleKey.HrManager]: [MANAGING, { people: ["payroll"] }],
+  [RoleKey.HrManager]: [MANAGING, { people: ["documents", "payroll"] }],
   [RoleKey.FinanceController]: [MANAGING, MONEY, { settings: ["audit"] }],
   [RoleKey.Accountant]: [{ home: ["homeOverview", "needsYou"] }, MONEY, { reports: [] }],
   [RoleKey.Cpa]: [{ home: [], accounting: ["chart", "journals", "periods"], reports: [] }],

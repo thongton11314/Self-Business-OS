@@ -379,6 +379,78 @@ pub fn hand_out_items(d: &dyn Driver, o: &mut Outcome) {
     }
 }
 
+/// Version 6 (#588): each salon company keeps a tips policy for every job
+/// title, and its staff sign it on their phones with their typed name.
+pub fn sign_documents(d: &dyn Driver, o: &mut Outcome) {
+    use organization::hr_docs_api::{
+        HrDocInput, HrDocKind, HrDocState, HrDocView, PersonHrDocView,
+    };
+    for c in o
+        .loading()
+        .filter(|c| c.sells == Sells::Salon)
+        .collect::<Vec<_>>()
+    {
+        let company = o.companies[c.key];
+        let have: Vec<HrDocView> = ok("documents", read(d, OWNER, "hr_docs", (company,)));
+        if !have.is_empty() {
+            continue;
+        }
+        let doc: u64 = ok(
+            "owner adds the tips policy",
+            call(
+                d,
+                OWNER,
+                "save_hr_doc",
+                (HrDocInput {
+                    id: None,
+                    company_id: company,
+                    name: "Tips policy".into(),
+                    kind: HrDocKind::Sign,
+                    archived: false,
+                    title_ids: vec![],
+                },),
+            ),
+        );
+        ok::<u64>(
+            "owner publishes the tips policy",
+            call(
+                d,
+                OWNER,
+                "publish_hr_doc",
+                (
+                    doc,
+                    format!(
+                        "{} tips policy\n\nCard tips are paid with the next payroll. \
+                         Cash tips are yours; report them when you clock out.",
+                        c.name
+                    ),
+                ),
+            ),
+        );
+        for p in c.places {
+            for s in staff_at(p.key) {
+                let mine: Vec<PersonHrDocView> =
+                    ok("my documents", read(d, s.slug, "my_hr_docs", ()));
+                for m in mine
+                    .iter()
+                    .filter(|m| m.doc_id == doc && m.state == HrDocState::ToDo)
+                {
+                    ok::<u64>(
+                        &format!("{} signs the tips policy", s.name),
+                        call(
+                            d,
+                            s.slug,
+                            "sign_hr_doc",
+                            (m.version_id.expect("published"), s.name.to_string()),
+                        ),
+                    );
+                    o.count("documents signed", 1);
+                }
+            }
+        }
+    }
+}
+
 /// After the day's sales file: the manager counts the drawer blind. Most
 /// counts are right or a little off; [`BIG_DIFFERENCES`] wait for the owner.
 /// The bag (counted less the float) is deposited the next day.

@@ -10,6 +10,7 @@ import { CodeSetup } from "../security/CodeSetup";
 import { EmailConfirm } from "../security/EmailConfirm";
 import { MyHoldings } from "../people/HeldItems";
 import { MyLicenses } from "../people/Licenses";
+import { MyHrDocs } from "../people/HrDocs";
 
 /** A screen whose features arrive with their own Release 1 issue. */
 export function PlaceholderPage({ item }: { item: MenuItem }) {
@@ -101,6 +102,7 @@ export function MePage({ roles }: { roles: readonly RoleKey[] }) {
       <MeProfile />
       <MyHoldings />
       <MyLicenses />
+      <MyHrDocs />
       <EmailConfirm />
       <CodeSetup />
     </section>

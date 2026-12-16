@@ -100,7 +100,11 @@ fn license(type_id: i64, person: i64, expires: &str) -> LicenseInput {
 
 fn audited(s: &Sample, action: &str) -> i64 {
     s.conn
-        .query_row("SELECT COUNT(*) FROM audit_event WHERE action = ?1", [action], |r| r.get(0))
+        .query_row(
+            "SELECT COUNT(*) FROM audit_event WHERE action = ?1",
+            [action],
+            |r| r.get(0),
+        )
         .unwrap()
 }
 
@@ -116,7 +120,11 @@ fn only_the_last_4_are_kept_and_shown() {
     let id = save(&s.conn, &at(HR, now()), &license(t, bao, "2027-06-30")).unwrap();
     let stored: String = s
         .conn
-        .query_row("SELECT number_last4 FROM license WHERE id = ?1", [id], |r| r.get(0))
+        .query_row(
+            "SELECT number_last4 FROM license WHERE id = ?1",
+            [id],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(stored, "5678");
     // HR's own entry counts at once.
@@ -126,7 +134,10 @@ fn only_the_last_4_are_kept_and_shown() {
     assert_eq!(l.licenses[0].place_id, Some(s.location_1));
     assert_eq!(audited(&s, "license.save"), 1);
     // Staff don't see others'; Bao sees his own.
-    assert!(list(&s.conn, &at(STAFF, now()), None).unwrap().licenses.is_empty());
+    assert!(list(&s.conn, &at(STAFF, now()), None)
+        .unwrap()
+        .licenses
+        .is_empty());
     assert_eq!(mine(&s.conn, &at(BAO, now())).unwrap().len(), 1);
 }
 
@@ -217,8 +228,13 @@ fn an_expired_license_warns_when_scheduling_but_never_blocks() {
     let e = save_checked(&s.conn, &at(MANAGER, now()), &shift("2026-12-17"), false).unwrap_err();
     assert!(format!("{e:?}").contains("expired on 2026-12-15"));
     save_checked(&s.conn, &at(MANAGER, now()), &shift("2026-12-17"), true).unwrap();
-    let week = crate::schedule::week(&s.conn, &at(MANAGER, now()), s.location_1, "2026-12-17").unwrap();
-    let warned: Vec<_> = week.shifts.iter().filter_map(|x| x.license_warning.clone()).collect();
+    let week =
+        crate::schedule::week(&s.conn, &at(MANAGER, now()), s.location_1, "2026-12-17").unwrap();
+    let warned: Vec<_> = week
+        .shifts
+        .iter()
+        .filter_map(|x| x.license_warning.clone())
+        .collect();
     assert_eq!(warned.len(), 1);
     // A renewal clears it.
     save(&s.conn, &at(HR, now()), &license(t, bao, "2028-12-15")).unwrap();
@@ -242,7 +258,13 @@ fn place_licenses_go_to_the_owner() {
         },
     )
     .unwrap();
-    assert_eq!(list(&s.conn, &at(OWNER, now()), None).unwrap().missing.len(), 1);
+    assert_eq!(
+        list(&s.conn, &at(OWNER, now()), None)
+            .unwrap()
+            .missing
+            .len(),
+        1
+    );
     let input = LicenseInput {
         type_id: t,
         person_id: None,
@@ -255,7 +277,13 @@ fn place_licenses_go_to_the_owner() {
     // Managers read their place's licenses but don't add them.
     assert!(save(&s.conn, &at(MANAGER, now()), &input).is_err());
     save(&s.conn, &at(HR, now()), &input).unwrap();
-    assert_eq!(list(&s.conn, &at(MANAGER, now()), Some(s.location_1)).unwrap().licenses.len(), 1);
+    assert_eq!(
+        list(&s.conn, &at(MANAGER, now()), Some(s.location_1))
+            .unwrap()
+            .licenses
+            .len(),
+        1
+    );
     assert_eq!(remind(&s.conn, now()).unwrap(), 1);
     let owner: i64 = s
         .conn

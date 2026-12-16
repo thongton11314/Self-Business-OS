@@ -36,6 +36,7 @@ pub mod holdings_api;
 pub mod home_api;
 #[cfg(test)]
 mod hostile_candid;
+pub mod hr_docs_api;
 pub mod insights_api;
 pub mod invoices_api;
 pub mod licenses_api;
@@ -5516,6 +5517,94 @@ fn check_license(license_id: u64) -> ApiResult<()> {
 fn my_licenses() -> ApiResult<Vec<licenses_api::LicenseView>> {
     guard::query("my_licenses", |c, ctx| {
         bos_core::licenses::mine(c, ctx).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// A company's onboarding documents with their latest version and how many
+/// signed (#588, board 95): HR or the owner.
+#[ic_cdk::query]
+fn hr_docs(company_id: u64) -> ApiResult<Vec<hr_docs_api::HrDocView>> {
+    let company = id(company_id)?;
+    guard::query("hr_docs", |c, ctx| {
+        bos_core::hr_docs::docs(c, ctx, company).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Adds or changes a document: name, kind, job titles, archived. HR or the
+/// owner.
+#[ic_cdk::update]
+fn save_hr_doc(input: hr_docs_api::HrDocInput) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("save_hr_doc", None, |c, ctx| {
+        bos_core::hr_docs::save_doc(c, ctx, &input).map(|v| v as u64)
+    })
+}
+
+/// Publishes a new version of a document's text; everyone who signed an
+/// older one gets a task to sign it. Returns the version's id.
+#[ic_cdk::update]
+fn publish_hr_doc(doc_id: u64, body: String) -> ApiResult<u64> {
+    let doc = id(doc_id)?;
+    guard::update("publish_hr_doc", None, |c, ctx| {
+        bos_core::hr_docs::publish(c, ctx, doc, &body).map(|v| v as u64)
+    })
+}
+
+/// A person's documents, signed or not. Managers see the state only.
+#[ic_cdk::query]
+fn person_hr_docs(person_id: u64) -> ApiResult<Vec<hr_docs_api::PersonHrDocView>> {
+    let person = id(person_id)?;
+    guard::query("person_hr_docs", |c, ctx| {
+        bos_core::hr_docs::of_person(c, ctx, person)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// The caller's own documents with the text to read; a new hire calls it
+/// before day one.
+#[ic_cdk::query]
+fn my_hr_docs() -> ApiResult<Vec<hr_docs_api::PersonHrDocView>> {
+    guard::query("my_hr_docs", |c, ctx| {
+        bos_core::hr_docs::mine(c, ctx).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Signs a version of one of the caller's own documents with their typed
+/// name. Returns the signature's id.
+#[ic_cdk::update]
+fn sign_hr_doc(version_id: u64, typed_name: String) -> ApiResult<u64> {
+    let version = id(version_id)?;
+    guard::update("sign_hr_doc", None, |c, ctx| {
+        bos_core::hr_docs::sign(c, ctx, version, &typed_name).map(|v| v as u64)
+    })
+}
+
+/// Adds a stored file as a person's upload (photo ID, work permit) for HR to
+/// review: the person, or HR or the owner for them.
+#[ic_cdk::update]
+fn add_hr_doc_upload(doc_id: u64, person_id: u64, file_id: u64) -> ApiResult<u64> {
+    let (doc, person, file) = (id(doc_id)?, id(person_id)?, id(file_id)?);
+    guard::update("add_hr_doc_upload", None, |c, ctx| {
+        bos_core::hr_docs::add_upload(c, ctx, doc, person, file).map(|v| v as u64)
+    })
+}
+
+/// HR or the owner marks an upload reviewed; only then does it count.
+#[ic_cdk::update]
+fn review_hr_doc_upload(upload_id: u64) -> ApiResult<()> {
+    let upload = id(upload_id)?;
+    guard::update("review_hr_doc_upload", None, |c, ctx| {
+        bos_core::hr_docs::review(c, ctx, upload)
+    })
+}
+
+/// The signed copy as a PDF, checked against its SHA-256: the person, HR or
+/// the owner. Audited.
+#[ic_cdk::update]
+fn signed_hr_doc_pdf(signature_id: u64) -> ApiResult<Vec<u8>> {
+    let signature = id(signature_id)?;
+    guard::update("signed_hr_doc_pdf", None, |c, ctx| {
+        bos_core::hr_docs::signed_pdf(c, ctx, signature)
     })
 }
 

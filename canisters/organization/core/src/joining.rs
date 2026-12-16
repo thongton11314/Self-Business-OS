@@ -565,6 +565,18 @@ fn joining(conn: &Connection, h: &Hire, now: u64) -> CoreResult<Pipeline> {
         steps.push(s);
     }
 
+    // Documents to sign or upload (#588): the hire signs on the phone; an
+    // upload counts once HR reviews it.
+    if let Some((needed, done, at)) = crate::hr_docs::hire_status(conn, h.person, h.company, now)? {
+        let mut s = skip("documents", WaitsOn::Person);
+        s.count = needed - done;
+        if done >= needed {
+            s.state = State::Done;
+            s.at_ns = at;
+        }
+        steps.push(s);
+    }
+
     // Payroll ID added: HR (or the owner) types the provider's employee ID.
     let mut s = skip("payroll_id", WaitsOn::Hr);
     if let Some(person) = h.person {

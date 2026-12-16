@@ -111,6 +111,7 @@ const STEP_TITLE: Record<string, MessageKey> = {
   last_timesheet: "join.step.lastTimesheet",
   items_handed: "join.step.itemsHanded",
   license: "join.step.license",
+  documents: "join.step.documents",
 };
 
 const OUTCOME: Record<string, MessageKey> = {
@@ -286,6 +287,7 @@ export function phases(p: JoinLeaveView): { title: MessageKey; steps: { s: JoinL
         payroll_id: "join.phase.checklist",
         items_handed: "join.phase.checklist",
         license: "join.phase.checklist",
+        documents: "join.phase.checklist",
         access_starts: "join.phase.firstDay",
         first_clock_in: "join.phase.firstDay",
       };
@@ -309,6 +311,7 @@ function StepDetail({ s, lang }: { s: JoinLeaveStep; lang: Parameters<typeof for
   if (s.key === "last_timesheet" && s.item) bits.push(t("join.detail.week", { date: shortDate(s.item) }));
   if (s.key === "first_clock_in") bits.push(t("join.detail.firstClockIn"));
   if (s.key === "license" && s.count > 0 && s.state !== StepState.Done) bits.push(t("join.detail.licensesLeft", { count: s.count }));
+  if (s.key === "documents" && s.count > 0 && s.state !== StepState.Done) bits.push(t("join.detail.documentsLeft", { count: s.count }));
   if (s.key === "items_handed" && s.count > 0) bits.push(t("join.detail.itemsHanded", { count: s.count }));
   if (s.key === "hand_back" && s.outcome && OUTCOME[s.outcome]) bits.push(t(OUTCOME[s.outcome]));
   if (s.rule && RULE[s.rule]) bits.push(t(RULE[s.rule]));
@@ -332,6 +335,7 @@ function stepLink(s: JoinLeaveStep): { path: string; label: MessageKey } | undef
   if (s.key === "last_timesheet") return { path: "/time", label: "join.action.time" };
   if (s.key === "items_handed") return { path: "/people/items", label: "join.action.items" };
   if (s.key === "license") return { path: "/people/licenses", label: "join.action.licenses" };
+  if (s.key === "documents") return { path: "/people/documents", label: "join.action.documents" };
   return undefined;
 }
 

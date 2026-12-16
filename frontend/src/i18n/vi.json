@@ -16126,5 +16126,261 @@
   "lic.mineHelp": {
     "text": "HR sẽ kiểm tra với thẻ của bạn trước khi tính.",
     "source": "b480c577"
+  },
+  "menu.sub.documents": {
+    "text": "Tài liệu",
+    "source": "5a036285"
+  },
+  "join.step.documents": {
+    "text": "Đã ký tài liệu",
+    "source": "677f164b"
+  },
+  "join.detail.documentsLeft": {
+    "text": "Còn {count} tài liệu cần ký hoặc duyệt",
+    "source": "707aa284"
+  },
+  "join.action.documents": {
+    "text": "Tài liệu",
+    "source": "5a036285"
+  },
+  "hrDoc.title": {
+    "text": "Tài liệu",
+    "source": "5a036285"
+  },
+  "hrDoc.intro": {
+    "text": "Chính sách, sổ tay nhân viên và thư mời làm việc để mọi người đọc và ký trên điện thoại, cùng các tệp tải lên như giấy tờ tùy thân để HR duyệt. Bản đã ký giữ tên đã gõ, thời gian, phiên bản và dấu vân tay của văn bản.",
+    "source": "2876b158"
+  },
+  "hrDoc.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "hrDoc.add": {
+    "text": "Thêm tài liệu",
+    "source": "8bcc8ded"
+  },
+  "hrDoc.none": {
+    "text": "Chưa có tài liệu nào.",
+    "source": "d80c6d6c"
+  },
+  "hrDoc.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "hrDoc.kind": {
+    "text": "Loại",
+    "source": "3ff50c63"
+  },
+  "hrDoc.kind.sign": {
+    "text": "Đọc và ký",
+    "source": "61ec82e9"
+  },
+  "hrDoc.kind.offer": {
+    "text": "Thư mời làm việc",
+    "source": "6b289bb3"
+  },
+  "hrDoc.kind.upload": {
+    "text": "Tải lên cho HR",
+    "source": "3bddf1cb"
+  },
+  "hrDoc.forTitles": {
+    "text": "Cho các chức danh",
+    "source": "2b3299d2"
+  },
+  "hrDoc.everyTitleHelp": {
+    "text": "Không chọn nghĩa là mọi chức danh.",
+    "source": "5c9750bf"
+  },
+  "hrDoc.everyTitle": {
+    "text": "Mọi chức danh",
+    "source": "457549e1"
+  },
+  "hrDoc.save": {
+    "text": "Lưu tài liệu",
+    "source": "f2da8cb1"
+  },
+  "hrDoc.text": {
+    "text": "Nội dung",
+    "source": "3e142d5e"
+  },
+  "hrDoc.instructions": {
+    "text": "Cần tải lên gì (không bắt buộc)",
+    "source": "64e634c0"
+  },
+  "hrDoc.offerFields": {
+    "text": "Được điền cho từng người: {fields}. Số tiền lương không đưa vào thư.",
+    "source": "8d55e51f"
+  },
+  "hrDoc.republishHelp": {
+    "text": "Ai đã ký phiên bản trước sẽ nhận việc cần ký phiên bản này. Chữ ký cũ vẫn được giữ.",
+    "source": "bda8e598"
+  },
+  "hrDoc.publish": {
+    "text": "Phát hành",
+    "source": "6c6229a8"
+  },
+  "hrDoc.publishNew": {
+    "text": "Phát hành phiên bản {n}",
+    "source": "f9b41cb4"
+  },
+  "hrDoc.publishTitle": {
+    "text": "Phiên bản mới của {name}",
+    "source": "05f83063"
+  },
+  "hrDoc.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "hrDoc.versionOn": {
+    "text": "phiên bản {n}, {date}",
+    "source": "6f30c097"
+  },
+  "hrDoc.notPublished": {
+    "text": "chưa phát hành",
+    "source": "f5f60f8e"
+  },
+  "hrDoc.signedCount": {
+    "text": "{done}/{n} đã ký",
+    "source": "11bc6c7a"
+  },
+  "hrDoc.reviewedCount": {
+    "text": "{done}/{n} đã duyệt",
+    "source": "fa4b4cc7"
+  },
+  "hrDoc.newVersionBtn": {
+    "text": "Phiên bản mới",
+    "source": "53af745d"
+  },
+  "hrDoc.write": {
+    "text": "Soạn",
+    "source": "665c79fc"
+  },
+  "hrDoc.editText": {
+    "text": "Soạn nội dung {name}",
+    "source": "7f349f40"
+  },
+  "hrDoc.archive": {
+    "text": "Lưu trữ",
+    "source": "73690b65"
+  },
+  "hrDoc.restore": {
+    "text": "Khôi phục",
+    "source": "d3a64fde"
+  },
+  "hrDoc.signedOn": {
+    "text": "Đã ký {date}",
+    "source": "e8a8849f"
+  },
+  "hrDoc.signed": {
+    "text": "Đã ký",
+    "source": "27c3ab35"
+  },
+  "hrDoc.newVersion": {
+    "text": "Có phiên bản mới cần ký",
+    "source": "7f2c50c3"
+  },
+  "hrDoc.withHr": {
+    "text": "HR đang duyệt",
+    "source": "c0c667b1"
+  },
+  "hrDoc.reviewed": {
+    "text": "Đã duyệt",
+    "source": "44037998"
+  },
+  "hrDoc.needed": {
+    "text": "Cần nộp",
+    "source": "dc508b54"
+  },
+  "hrDoc.toSign": {
+    "text": "Cần ký",
+    "source": "a60f1aed"
+  },
+  "hrDoc.signTitle": {
+    "text": "Ký {name}",
+    "source": "ed250f31"
+  },
+  "hrDoc.version": {
+    "text": "phiên bản {n}",
+    "source": "fe7505e3"
+  },
+  "hrDoc.agree": {
+    "text": "Tôi đã đọc và đồng ý.",
+    "source": "8fb2f4ae"
+  },
+  "hrDoc.typeName": {
+    "text": "Gõ họ tên đầy đủ để ký",
+    "source": "3f2ea54e"
+  },
+  "hrDoc.sign": {
+    "text": "Ký",
+    "source": "8f6340c4"
+  },
+  "hrDoc.signHelp": {
+    "text": "Tên bạn gõ, thời gian và dấu vân tay của chính văn bản này được lưu cùng bản đã ký mà bạn có thể mở lại sau.",
+    "source": "f0328477"
+  },
+  "hrDoc.uploadHelp": {
+    "text": "HR sẽ thêm giúp bạn. Hãy mang theo vào ngày đầu tiên.",
+    "source": "aa9c0b2e"
+  },
+  "hrDoc.read": {
+    "text": "Đọc và ký",
+    "source": "61ec82e9"
+  },
+  "hrDoc.readSign": {
+    "text": "Đọc và ký {name}",
+    "source": "b609624a"
+  },
+  "hrDoc.copy": {
+    "text": "Bản đã ký",
+    "source": "0c012b5e"
+  },
+  "hrDoc.copyOf": {
+    "text": "Bản đã ký của {name}",
+    "source": "87fb6300"
+  },
+  "hrDoc.mine": {
+    "text": "Tài liệu của bạn",
+    "source": "08f8f530"
+  },
+  "hrDoc.toSignTitle": {
+    "text": "Tài liệu cần ký",
+    "source": "58d4a55b"
+  },
+  "hrDoc.leftCount": {
+    "text": "Còn {n} việc cho bạn",
+    "source": "d87adbf8"
+  },
+  "hrDoc.allDone": {
+    "text": "Đã ký hết.",
+    "source": "6b9ada8e"
+  },
+  "hrDoc.personTitle": {
+    "text": "Tài liệu",
+    "source": "5a036285"
+  },
+  "hrDoc.markReviewed": {
+    "text": "Đánh dấu đã duyệt",
+    "source": "a8e7cf25"
+  },
+  "hrDoc.reviewOf": {
+    "text": "Đánh dấu {name} đã duyệt",
+    "source": "9b1a1106"
+  },
+  "hrDoc.uploadFor": {
+    "text": "Tải lên giúp họ",
+    "source": "5e3d4507"
+  },
+  "hrDoc.uploadOf": {
+    "text": "Tải {name} lên giúp họ",
+    "source": "6d21b61c"
+  },
+  "hrDoc.noFiles": {
+    "text": "Kho tệp chưa được thiết lập.",
+    "source": "95dc14b0"
+  },
+  "hrDoc.managerHelp": {
+    "text": "Bạn chỉ thấy đã xong hay chưa. Bản thân tài liệu chỉ HR và người đó xem được.",
+    "source": "e0e9723a"
   }
 }

@@ -49,6 +49,7 @@ pub mod hiring;
 pub mod holdings;
 pub mod home;
 pub mod hr_checklist;
+pub mod hr_docs;
 pub mod identity_link;
 pub mod insights;
 pub mod integrations;
