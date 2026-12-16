@@ -255,6 +255,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("set_digest_settings", Access::Guarded),
     ("locations_map", Access::Guarded),
     ("set_map_pin", Access::Guarded),
+    ("confirm_place_owner", Access::Guarded),
     ("set_map_provider", Access::Guarded),
     ("work_style", Access::Guarded),
     ("set_work_style", Access::Guarded),

@@ -18,7 +18,7 @@ import { useAuth } from "../auth/auth";
 import { HealthKey, MapProviderKey, type JobSiteView, type MapPinView, type MapView } from "../bindings/organization/organization";
 import { money } from "../books/money";
 import { cluster, fitZoom, fromE6, project, toE6, unproject, type Point } from "./geo";
-import { loadGoogleMaps, placesSearch, type Found, type Google, type Suggestion } from "./google";
+import { geocode, loadGoogleMaps, metres, placesSearch, type Found, type Google, type Suggestion } from "./google";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
@@ -29,7 +29,7 @@ const pinLabel = (count: number, name: string, h: HealthKey) => (count > 1 ? tra
 
 type Placed = MapPinView & Point;
 type PlacedSite = JobSiteView & Point;
-type MapApi = Pick<Api, "locations_map" | "set_map_pin" | "set_map_provider" | "set_client_site_pin" | "update_node">;
+type MapApi = Pick<Api, "locations_map" | "set_map_pin" | "set_map_provider" | "set_client_site_pin" | "update_node" | "confirm_place_owner">;
 export type { Found };
 /** What is being placed: an office or location, or a client job site. */
 type Target = { kind: "node" | "site"; id: bigint; name: string; unplaced?: boolean };
@@ -69,6 +69,7 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
   const [site, setSite] = useState<bigint>();
   const [found, setFound] = useState<Found>();
   const [focus, setFocus] = useState<Point>();
+  const [choosing, setChoosing] = useState(false);
   const { t, tn } = useT();
   const qc = useQueryClient();
   const pin = useMutation({
@@ -83,11 +84,13 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
       return qc.invalidateQueries({ queryKey: ["locations_map"] });
     },
   });
-  // Pin first, then the name and address, so a refused rename still leaves the pin.
+  // Pin first, then the name and address, so a refused rename still leaves the
+  // pin; then the owner's "I own or run this business" goes in the audit trail (#544).
   const fill = useMutation({
-    mutationFn: async (a: { id: bigint; at: Point; name: string; address: string }) => {
+    mutationFn: async (a: { id: bigint; at: Point; name?: string; address?: string; placeId?: string }) => {
       ok(await api.set_map_pin(a.id, toE6(a.at.lat), toE6(a.at.lng), true));
-      ok(await api.update_node(a.id, { name: a.name, address: a.address }));
+      if (a.name !== undefined) ok(await api.update_node(a.id, { name: a.name, address: a.address }));
+      if (a.placeId) ok(await api.confirm_place_owner(a.id, a.placeId));
     },
     onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ["locations_map"] }), qc.invalidateQueries({ queryKey: ["nodes"] }), qc.invalidateQueries({ queryKey: ["setup"] })]),
     onSuccess: () => {
@@ -118,10 +121,9 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
       {label}
     </button>
   );
-  const editable: Target[] = [
-    ...view.pins.filter((p) => p.can_edit).map((p) => ({ kind: "node" as const, id: p.node_id, name: p.name, unplaced: p.lat_e6 === undefined })),
-    ...view.sites.filter((x) => x.can_edit).map((x) => ({ kind: "site" as const, id: x.id, name: `${x.client_name} · ${x.name}`, unplaced: x.lat_e6 === undefined })),
-  ];
+  // The search is for the business's own storefronts and offices (B2C first);
+  // client job sites are placed from their own list (#544).
+  const editable: Target[] = view.pins.filter((p) => p.can_edit).map((p) => ({ kind: "node" as const, id: p.node_id, name: p.name, unplaced: p.lat_e6 === undefined }));
   const google = view.provider === MapProviderKey.Google ? view.google_key : undefined;
   const onFound = (f: Found) => {
     setFocus(f.at);
@@ -132,7 +134,9 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
     setPlacing(undefined);
     setFound(undefined);
     setFocus(undefined);
+    setChoosing(false);
   };
+  const fromAddress = useAddressPoints(google ? () => load(google) : undefined, view.pins);
   const showMap = view.provider === MapProviderKey.Open || (view.provider === MapProviderKey.Google && view.google_key);
   return (
     <div className="space-y-4">
@@ -154,7 +158,18 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
           {t("loc.page")}
         </p>
       )}
-      {google && editable.length > 0 && <AddressSearch load={() => load(google)} placing={placing?.name} onFound={onFound} />}
+      {google && editable.length > 0 && (
+        <AddressSearch
+          load={() => load(google)}
+          placing={placing?.name}
+          onFound={(f) => {
+            setChoosing(false);
+            onFound(f);
+          }}
+          onDropPin={() => (placing ? undefined : setChoosing(true))}
+        />
+      )}
+      {placing === undefined && !found && choosing && <WhichPlace places={editable} busy={false} onPick={(x) => (setChoosing(false), setPlacing(x))} onCancel={cancel} />}
       {placing === undefined && found && (
         <WhichPlace
           found={found}
@@ -164,6 +179,19 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
           onCancel={cancel}
         />
       )}
+      {placing?.kind === "node" && found && (
+        <FoundReview
+          key={`${found.at.lat},${found.at.lng}`}
+          current={placing.name}
+          found={found}
+          busy={pin.isPending || fill.isPending}
+          onSave={(name, address) => fill.mutate({ id: placing.id, at: found.at, name, address, placeId: found.placeId })}
+          onPinOnly={() => fill.mutate({ id: placing.id, at: found.at, placeId: found.placeId })}
+          onCancel={cancel}
+        />
+      )}
+      {fill.isError && <p className="text-sm text-red-700">{fill.error.message}</p>}
+      {placing === undefined && !found && <AutoPlace pins={view.pins} points={fromAddress} onPlace={(id, at) => api.set_map_pin(id, toE6(at.lat), toE6(at.lng), true).then(ok)} />}
       {placing !== undefined && <p className="text-sm font-medium">{t("loc.clickWhere", { name: placing.name })}</p>}
       <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
         <div>
@@ -172,7 +200,14 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
           )}
           {showMap && view.provider === MapProviderKey.Open && <OpenMap pins={pins} sites={sitePins} onPick={setSelected} onPickSite={pickSite} onMapClick={onMapClick} />}
           {showLoc && (
-            <PlaceList pins={view.pins} selected={selected} onPick={setSelected} onPlace={(id) => setPlacing({ kind: "node", id, name: view.pins.find((p) => p.node_id === id)?.name ?? "" })} />
+            <PlaceList
+              pins={view.pins}
+              selected={selected}
+              onPick={setSelected}
+              onPlace={(id) => setPlacing({ kind: "node", id, name: view.pins.find((p) => p.node_id === id)?.name ?? "" })}
+              points={fromAddress}
+              onMoveToAddress={(id, at) => pin.mutate({ target: { kind: "node", id, name: "" }, at, search: true })}
+            />
           )}
         </div>
         <div className="space-y-4">
@@ -182,18 +217,6 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
           )}
         </div>
       </div>
-      {placing?.kind === "node" && found && (
-        <FoundReview
-          key={`${found.at.lat},${found.at.lng}`}
-          current={placing.name}
-          found={found}
-          busy={pin.isPending || fill.isPending}
-          onSave={(name, address) => fill.mutate({ id: placing.id, at: found.at, name, address })}
-          onPinOnly={() => pin.mutate({ target: placing, at: found.at, search: true })}
-          onCancel={cancel}
-        />
-      )}
-      {fill.isError && <p className="text-sm text-red-700">{fill.error.message}</p>}
       {placing !== undefined && <ManualPin onSet={(at) => pin.mutate({ target: placing, at, search: false })} onCancel={cancel} />}
       {pin.isError && <p className="text-sm text-red-700">{pin.error.message}</p>}
       {view.can_configure && <ProviderSetting api={api} current={view.provider} />}
@@ -201,8 +224,30 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
   );
 }
 
-export function PlaceList({ pins, selected, onPick, onPlace }: { pins: readonly MapPinView[]; selected?: bigint; onPick: (id: bigint) => void; onPlace: (id: bigint) => void }) {
+/** A pin further than this from its saved address is flagged (#544). */
+export const FAR_M = 1609;
+
+export function PlaceList({
+  pins,
+  selected,
+  onPick,
+  onPlace,
+  points,
+  onMoveToAddress,
+}: {
+  pins: readonly MapPinView[];
+  selected?: bigint;
+  onPick: (id: bigint) => void;
+  onPlace: (id: bigint) => void;
+  points?: ReadonlyMap<bigint, Point>;
+  onMoveToAddress?: (id: bigint, at: Point) => void;
+}) {
   const { t } = useT();
+  const far = (p: MapPinView) => {
+    const at = points?.get(p.node_id);
+    if (!at || p.lat_e6 === undefined || p.lng_e6 === undefined) return undefined;
+    return metres(at, { lat: fromE6(p.lat_e6), lng: fromE6(p.lng_e6) }) > FAR_M ? at : undefined;
+  };
   if (pins.length === 0) return <p className={card}>{t("loc.none")}</p>;
   return (
     <ul className={card + " mt-3 divide-y divide-slate-200 dark:divide-slate-800"}>
@@ -212,11 +257,18 @@ export function PlaceList({ pins, selected, onPick, onPlace }: { pins: readonly 
             <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR[p.health] }} />
             {p.name}
             {p.reason && <span className="block text-sm text-slate-500">{p.reason}</span>}
+            {p.can_edit && far(p) && <span className="block text-sm font-semibold text-amber-700 dark:text-amber-400">{t("loc.farFromAddress", { address: p.address ?? "" })}</span>}
           </button>
-          {p.can_edit && (
-            <button type="button" className="shrink-0 text-xs underline" onClick={() => onPlace(p.node_id)}>
-              {p.lat_e6 === undefined ? t("loc.place") : t("loc.move")}
+          {p.can_edit && far(p) && onMoveToAddress ? (
+            <button type="button" className="h-11 shrink-0 rounded border border-slate-300 px-3 text-sm dark:border-slate-700" onClick={() => onMoveToAddress(p.node_id, far(p)!)}>
+              {t("loc.moveToAddress")}
             </button>
+          ) : (
+            p.can_edit && (
+              <button type="button" className="shrink-0 text-xs underline" onClick={() => onPlace(p.node_id)}>
+                {p.lat_e6 === undefined ? t("loc.place") : t("loc.move")}
+              </button>
+            )
           )}
         </li>
       ))}
@@ -543,6 +595,7 @@ export function FoundReview({
   const { t } = useT();
   const [name, setName] = useState(found.name.trim() || current);
   const [address, setAddress] = useState(plainAddress(found.address));
+  const [mine, setMine] = useState(false);
   const field = "mt-1 block w-full max-w-lg rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900";
   return (
     <form
@@ -550,7 +603,7 @@ export function FoundReview({
       aria-label={t("loc.foundTitle")}
       onSubmit={(e) => {
         e.preventDefault();
-        if (name.trim()) onSave(name.trim(), address.trim());
+        if (name.trim() && mine) onSave(name.trim(), address.trim());
       }}
     >
       <h2 className="text-base font-semibold">{t("loc.foundTitle")}</h2>
@@ -563,11 +616,22 @@ export function FoundReview({
         {t("loc.foundAddress")}
         <input className={field} value={address} onChange={(e) => setAddress(e.target.value)} />
       </label>
+      <div className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 dark:bg-slate-900">
+        <input id="loc-mine" type="checkbox" aria-describedby="loc-mine-note" className="mt-0.5 h-5 w-5" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+        <div>
+          <label htmlFor="loc-mine" className="block font-semibold">
+            {t("loc.ownerConfirm")}
+          </label>
+          <span id="loc-mine-note" className="block text-xs text-slate-500">
+            {t("loc.ownerConfirmNote")}
+          </span>
+        </div>
+      </div>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy || !name.trim()} className="rounded bg-teal-700 px-3 py-1 font-medium text-white disabled:opacity-50">
+        <button type="submit" disabled={busy || !name.trim() || !mine} className="h-11 rounded bg-teal-700 px-4 font-medium text-white disabled:opacity-50">
           {t("loc.foundSave")}
         </button>
-        <button type="button" disabled={busy} className="rounded border border-slate-300 px-3 py-1 dark:border-slate-700" onClick={onPinOnly}>
+        <button type="button" disabled={busy || !mine} className="h-11 rounded border border-slate-300 px-4 disabled:opacity-50 dark:border-slate-700" onClick={onPinOnly}>
           {t("loc.foundPinOnly")}
         </button>
         <button type="button" className="underline" onClick={onCancel}>
@@ -579,7 +643,23 @@ export function FoundReview({
 }
 
 /** The Google search on top of the map (#501). With a place being placed, it says which one. */
-function AddressSearch({ load, placing, onFound }: { load: () => Promise<Google>; placing?: string; onFound: (f: Found) => void }) {
+export function AddressSearch({
+  load,
+  label,
+  placing,
+  onFound,
+  onDropPin,
+  onTypeInstead,
+}: {
+  load: () => Promise<Google>;
+  label?: string;
+  placing?: string;
+  onFound: (f: Found) => void;
+  /** The map's ways out when nothing is found. */
+  onDropPin?: () => void;
+  /** Business setup's way out: type the name and address by hand (#545). */
+  onTypeInstead?: () => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const search = useRef<ReturnType<typeof placesSearch>>(undefined);
   const asked = useRef(0);
@@ -635,7 +715,7 @@ function AddressSearch({ load, placing, onFound }: { load: () => Promise<Google>
   return (
     <div className="relative max-w-2xl text-sm">
       <label htmlFor="loc-search" className="block font-medium">
-        {placing ? t("loc.searchFor", { name: placing }) : t("loc.search")}
+        {placing ? t("loc.searchFor", { name: placing }) : (label ?? t("loc.search"))}
       </label>
       <input
         id="loc-search"
@@ -695,20 +775,54 @@ function AddressSearch({ load, placing, onFound }: { load: () => Promise<Google>
       )}
       <div aria-live="polite" className="mt-1 text-xs text-slate-600 dark:text-slate-400">
         {state === "busy" && t("loc.searching")}
-        {state === "none" && (
-          <>
-            <span className="block font-medium text-slate-800 dark:text-slate-200">{t("loc.noMatch", { text: q })}</span>
-            {placing ? t("loc.noMatchPlacing") : t("loc.noMatchHelp")}
-          </>
+        {(state === "none" || state === "error") && (
+          <div className="mt-1 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800 dark:border-amber-900 dark:bg-amber-950 dark:text-slate-200">
+            {state === "none" ? (
+              <>
+                <p className="font-semibold">{t("loc.noMatch", { text: q })}</p>
+                <p>{t("loc.newOnGoogle")}</p>
+              </>
+            ) : (
+              <p className="font-semibold">{t("loc.searchFailed")}</p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {state === "none" && (
+                <button
+                  type="button"
+                  className="h-11 rounded border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900"
+                  onClick={() => {
+                    input.current?.focus();
+                    input.current?.select();
+                  }}
+                >
+                  {t("loc.tryAddress")}
+                </button>
+              )}
+              {onDropPin && (
+                <>
+                  <button type="button" className="h-11 rounded border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900" onClick={onDropPin}>
+                    {placing ? t("loc.clickWhere", { name: placing }) : t("loc.dropPin")}
+                  </button>
+                  <Link to="/setup" className="flex h-11 items-center rounded border border-slate-300 bg-white px-3 no-underline dark:border-slate-700 dark:bg-slate-900">
+                    {t("loc.addWithoutPin")}
+                  </Link>
+                </>
+              )}
+              {onTypeInstead && (
+                <button type="button" className="h-11 rounded border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900" onClick={onTypeInstead}>
+                  {t("biz.typeInstead")}
+                </button>
+              )}
+            </div>
+          </div>
         )}
-        {state === "error" && t("loc.searchFailed")}
       </div>
     </div>
   );
 }
 
 /** After a search without Place or Move: which of my places is this? (#501) */
-export function WhichPlace({ found, places, busy, onPick, onCancel }: { found: Found; places: readonly Target[]; busy: boolean; onPick: (t: Target) => void; onCancel: () => void }) {
+export function WhichPlace({ found, places, busy, onPick, onCancel }: { found?: Found; places: readonly Target[]; busy: boolean; onPick: (t: Target) => void; onCancel: () => void }) {
   const { t } = useT();
   const first = places.find((x) => x.unplaced) ?? places[0];
   const key = (x: Target) => `${x.kind}-${String(x.id)}`;
@@ -731,10 +845,12 @@ export function WhichPlace({ found, places, busy, onPick, onCancel }: { found: F
       }}
     >
       <h2 className="text-base font-semibold">{t("loc.whichTitle")}</h2>
-      <p>
-        <span className="font-medium">{found.name}</span>
-        {found.address && <span className="block text-slate-500">{plainAddress(found.address)}</span>}
-      </p>
+      {found && (
+        <p>
+          <span className="font-medium">{found.name}</span>
+          {found.address && <span className="block text-slate-500">{plainAddress(found.address)}</span>}
+        </p>
+      )}
       <label className="block">
         {t("loc.whichPlace")}
         <select className="mt-1 block h-11 w-full max-w-lg rounded border border-slate-300 px-2 dark:border-slate-700 dark:bg-slate-900" value={pick} onChange={(e) => setPick(e.target.value)}>
@@ -798,5 +914,63 @@ function ProviderSetting({ api, current }: { api: Pick<Api, "set_map_provider">;
         <option value={MapProviderKey.Off}>{t("loc.off")}</option>
       </select>
     </label>
+  );
+}
+
+/**
+ * Each editable place's saved address as a point (#544): used to place pins
+ * that are missing and to flag pins far from their address. Google only, and
+ * only for people who can move pins.
+ */
+function useAddressPoints(load: (() => Promise<Google>) | undefined, pins: readonly MapPinView[]): ReadonlyMap<bigint, Point> {
+  const [points, setPoints] = useState<ReadonlyMap<bigint, Point>>(new Map());
+  const todo = pins
+    .filter((p) => p.can_edit && p.address?.trim())
+    .map((p) => `${String(p.node_id)}\u0000${p.address!.trim()}`)
+    .slice(0, 25)
+    .join("\u0001");
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const on = !!load;
+  useEffect(() => {
+    if (!on || !todo) return;
+    let live = true;
+    (async () => {
+      const g = await loadRef.current!();
+      const out = new Map<bigint, Point>();
+      for (const row of todo.split("\u0001")) {
+        const [id, address] = row.split("\u0000");
+        const at = await geocode(g, address).catch(() => undefined);
+        if (at) out.set(BigInt(id), at);
+      }
+      if (live) setPoints(out);
+    })().catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [on, todo]);
+  return points;
+}
+
+/** "N places have an address but no pin": place them all from their addresses (#544). */
+export function AutoPlace({ pins, points, onPlace }: { pins: readonly MapPinView[]; points: ReadonlyMap<bigint, Point>; onPlace: (id: bigint, at: Point) => Promise<unknown> }) {
+  const { tn } = useT();
+  const qc = useQueryClient();
+  const ready = pins.filter((p) => p.can_edit && p.lat_e6 === undefined && points.has(p.node_id));
+  const all = useMutation({
+    mutationFn: async () => {
+      for (const p of ready) await onPlace(p.node_id, points.get(p.node_id)!);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["locations_map"] }),
+  });
+  if (ready.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm dark:border-teal-900 dark:bg-teal-950">
+      <p>{tn("loc.autoPlace", ready.length)}</p>
+      <button type="button" disabled={all.isPending} className="h-11 rounded bg-teal-700 px-4 font-semibold text-white disabled:opacity-50" onClick={() => all.mutate()}>
+        {tn("loc.placeAll", ready.length)}
+      </button>
+      {all.isError && <p className="w-full text-red-700">{all.error.message}</p>}
+    </div>
   );
 }
