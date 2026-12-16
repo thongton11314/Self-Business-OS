@@ -1,0 +1,1 @@
+| 2026-12-16 | Home and the Tasks inbox load as free queries (`home_view`, `task_inbox`), about 0.2 s instead of 1 to 2 s and no cycles per load; approving from Tasks sends the card as shown and the canister refuses it if the amount changed; `home` and `tasks` updates kept for Candid compatibility | #606, [0078](decisions/0078-home-and-tasks-as-free-queries.md) |

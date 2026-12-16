@@ -35,6 +35,7 @@ So: watch deploys and timers first; per-call cost matters only at much larger sc
 - **Queries are free and fast** (~200 ms), but one replica answers and the answer isn't certified. A faulty or malicious replica could show a wrong number.
 - **Updates go through consensus** (~1 to 2 s on a fiduciary or confidential subnet) and cost cycles, but the answer is trustworthy.
 - **Rule we use:** a screen's data is a query unless it is an amount someone approves on, or a read that must be logged (contact details, pay). Those are updates ([design doc](design/business-os-design.md), threat 7: verified amounts). The alternative, certified data, needs a Merkle tree over the data, which is hard over SQLite.
+- **Show by query, check at approval** ([0078](decisions/0078-home-and-tasks-as-free-queries.md)): Home and the Tasks inbox are queries; approving from Tasks sends the card's text as shown and the update refuses it if the canister's copy differs. A wrong number from one replica can be seen but never approved. Ours: Tasks was ~16M cycles a load and Home ~35M, about a quarter of what people's calls cost in the load test.
 - **Product rule from the owner:** don't change how a screen behaves just to save cycles. People come first; cost work must be invisible to them.
 - A query's heap changes are thrown away, so a query can't record anything (no audit row, no counter).
 - `inspect_message` runs on one replica, only for ingress updates (never queries, never inter-canister calls). Use it as a cheap filter to drop calls from strangers, never as the security check.
@@ -78,7 +79,7 @@ Three tools, cheapest first, all free because they run on a local replica:
 
 A checklist for the next project:
 
-- **Reads as queries**, except amounts people approve on and reads that must be logged (section 3). Keep the screen the same either way.
+- **Reads as queries**, except amounts people approve on and reads that must be logged (section 3); where an approval can re-check the amount shown, the list can be a query too. Keep the screen the same either way.
 - **No per-call setup.** Open databases, parse config and build caches in `init` and `post_upgrade`, keep them in the heap. Read anything that can change after install (environment variables set by the deploy tool) only when it's needed, not on every call.
 - **Touch less memory per call.** Index every lookup a screen makes; page lists by key, not offset; keep running totals and daily rollups instead of summing journal lines on each view.
 - **Batch writes.** One update that saves a whole form or a whole import chunk, not one call per field or row. Each update pays the 5M base fee and the fixed cost above.

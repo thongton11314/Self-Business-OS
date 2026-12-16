@@ -194,7 +194,8 @@ pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) 
     let failed: Vec<String> = people
         .iter()
         .filter_map(|p| {
-            let home: ApiResult<organization::home_api::HomeView> = call(d, p.slug, "home", ());
+            let home: ApiResult<organization::home_api::HomeView> =
+                read(d, p.slug, "home_view", ());
             home.err().map(|e| format!("{}: {e:?}", p.name))
         })
         .collect();

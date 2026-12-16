@@ -121,7 +121,7 @@ describe("approve and send back from Tasks (#387)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(`Approved: ${claim.title}`);
     expect(decide_task).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(UNDO_MS + 10);
-    expect(decide_task).toHaveBeenCalledWith("claim:4", true, "");
+    expect(decide_task).toHaveBeenCalledWith("claim:4", true, "", claim.title);
   });
 
   test("Undo puts it back and nothing is saved", async () => {
@@ -144,7 +144,7 @@ describe("approve and send back from Tasks (#387)", () => {
     fireEvent.click(send);
     expect(screen.getByRole("status")).toHaveTextContent("Sent back");
     await vi.advanceTimersByTimeAsync(UNDO_MS + 10);
-    expect(decide_task).toHaveBeenCalledWith("claim:4", false, "Receipt is cut off");
+    expect(decide_task).toHaveBeenCalledWith("claim:4", false, "Receipt is cut off", null);
   });
 
   test("a bill has Approve but no send-back (it's changed or voided on Bills)", async () => {
@@ -164,7 +164,7 @@ describe("approve and send back from Tasks (#387)", () => {
     fireEvent.pointerUp(card, { pointerType: "touch", clientX: 150 });
     expect(screen.getByRole("status")).toHaveTextContent("Approved");
     await vi.advanceTimersByTimeAsync(UNDO_MS + 10);
-    expect(decide_task).toHaveBeenCalledWith("claim:4", true, "");
+    expect(decide_task).toHaveBeenCalledWith("claim:4", true, "", claim.title);
   });
 
   test("a failed save brings the card back with a message", async () => {

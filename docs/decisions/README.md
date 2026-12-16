@@ -81,6 +81,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0075](0075-joining-and-leaving-progress.md) | Joining and leaving: a progress page for every hire and leaver, owners and due dates on each step, templates per job title, held items, licenses (warn only), documents signed on the phone, dated pay changes (HR within the range); boards 89 to 96 (#585) | 2026-12-16 | Accepted |
 | [0076](0076-faster-ci-and-merges.md) | Faster CI: PocketIC tests on three runners at once (cargo-nextest); frontend and docs-only PRs skip the backend steps but still build the Wasm and run the browser tests; `main` runs everything after each merge; weekly clean run; Done rows go in their own files under `docs/status/` (#557) | 2026-12-16 | Accepted |
 | [0077](0077-shift-requests-and-planning.md) | Shift requests and planning: staff ask for shifts, swap, give away and set availability, approved from Tasks with Remind (every 12 h; automatic after 24 h; owner after 2 business days); week grid with warnings, repeats, confirmations and rules per place; hours only; boards 97 to 101 (#599) | 2026-12-16 | Accepted |
+| [0078](0078-home-and-tasks-as-free-queries.md) | Home and the Tasks inbox load as free queries (`home_view`, `task_inbox`); approving from Tasks sends the card as shown and the canister refuses it if the amount changed; other approval lists, pay and contact reads stay updates | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 

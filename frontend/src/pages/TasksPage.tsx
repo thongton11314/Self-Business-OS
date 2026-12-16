@@ -46,7 +46,7 @@ const SWIPE_PX = 96;
 
 export function TasksPage() {
   const { api, files, principal } = useAuth();
-  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.tasks()), retry: false });
+  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.task_inbox()), retry: false });
   const { t } = useT();
   return (
     <section className="space-y-6">
@@ -164,7 +164,9 @@ function TaskText({ task }: { task: TaskView }) {
 
 /**
  * Decisions wait UNDO_MS behind an Undo, then go to `decide_task`. Leaving the
- * page saves any still waiting at once, so nothing decided is lost.
+ * page saves any still waiting at once, so nothing decided is lost. An approval
+ * sends the card's title as shown: Tasks is a free query, so the canister
+ * checks the amount the person saw before it approves (decision 0078).
  */
 export function useDecisions(api: Pick<Api, "decide_task">) {
   const qc = useQueryClient();
@@ -179,7 +181,7 @@ export function useDecisions(api: Pick<Api, "decide_task">) {
   const save = async (h: Held) => {
     timers.current.delete(h.task.key);
     try {
-      ok(await latest.current.api.decide_task(h.task.key, h.approve, h.note));
+      ok(await latest.current.api.decide_task(h.task.key, h.approve, h.note, h.approve ? h.task.title : null));
       await qc.invalidateQueries({ queryKey: ["tasks"] });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -193,7 +195,7 @@ export function useDecisions(api: Pick<Api, "decide_task">) {
     return () => {
       for (const { h, timer } of pending.values()) {
         clearTimeout(timer);
-        void now.current.api.decide_task(h.task.key, h.approve, h.note).then(() => now.current.qc.invalidateQueries({ queryKey: ["tasks"] }));
+        void now.current.api.decide_task(h.task.key, h.approve, h.note, h.approve ? h.task.title : null).then(() => now.current.qc.invalidateQueries({ queryKey: ["tasks"] }));
       }
       pending.clear();
     };

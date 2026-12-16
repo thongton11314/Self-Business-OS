@@ -114,7 +114,7 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
   const week = useQuery({ queryKey: ["my_timesheet_week", principal, mondayOf(now)], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_timesheet_week(mondayOf(now))) });
   const stubs = useQuery({ queryKey: ["my_pay_stubs", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_pay_stubs()), retry: false });
   const off = useQuery({ queryKey: ["my_time_off_requests", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_time_off_requests()) });
-  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.tasks()), retry: false });
+  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.task_inbox()), retry: false });
   const shifts = useQuery({ queryKey: ["my_schedule", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_schedule()), retry: false });
   const { actions, queued } = useClock();
 
