@@ -7,7 +7,8 @@
 
 1. Starting a review cycle names one company. Only people with a job at that company during the period get a review and its tasks; the reviewer is their manager there (their job's manager, else a location manager at their place there, else an owner).
 2. Someone who works at two companies gets a separate review from each company's cycle, each with that company's reviewer. Their reviews show together under Reviews › My reviews. Each company's team view shows only its own reviews (as today: `people.read` at the person's place; text sealed to that company's HR key).
-3. People › Reviews › Start a cycle always sends a company (the first one picked). The canister still accepts an input without one from older clients and covers every company the starter manages, with one review per person, as before.
+3. The cycle list shows each person only cycles for companies where they hold a role.
+4. People › Reviews › Start a cycle always sends a company (the first one picked). The canister still accepts an input without one from older clients and covers every company the starter manages, with one review per person, as before.
 
 ## Why
 
@@ -21,5 +22,5 @@ The owner wanted to test reviews at a test company on staging without opening re
 ## Consequences
 
 - `PerfCycleInput` gains `company_id : opt nat64` (backward compatible). The audit entry `people.review_cycle` ends with the company id or `all`.
-- The cycle list still shows every cycle's name to anyone with a role, so name cycles with the company ("2026 Lotus Petal") when several companies run one.
+- The cycle list shows a person only the cycles with a review at a company where they hold a role (at, above or below it), and the ones they started, so one company's cycle names stay out of sight at another.
 - Code: `perf_reviews::start_cycle`, `frontend/src/people/PerfReviews.tsx`.

@@ -453,15 +453,56 @@ pub fn start_cycle(conn: &Connection, ctx: &Ctx, input: &CycleInput) -> CoreResu
     Ok((cycle, opened))
 }
 
-/// Every cycle, newest first, for anyone with a role.
+/// The cycles for companies where the caller holds a role (#618, 0080), newest
+/// first: a cycle shows when one of its reviews is at such a company, or the
+/// caller started it. Other companies' cycles stay out of sight.
 pub fn cycles(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Cycle>> {
-    if access::active_grants(conn, &ctx.actor, ctx.now_ns)?.is_empty() {
+    let grants = access::active_grants(conn, &ctx.actor, ctx.now_ns)?;
+    if grants.is_empty() {
         return Err(CoreError::Denied("needs a role in this business".into()));
     }
+    // Companies a grant sits at, above or below.
+    let mut reach = std::collections::HashSet::new();
+    let all: Vec<i64> = conn
+        .prepare_cached("SELECT id FROM node WHERE kind = 'legal_entity'")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut below = std::collections::HashSet::new();
+    for g in &grants {
+        below.extend(access::ancestors(conn, g.node_id)?);
+    }
+    for c in all {
+        if below.contains(&c)
+            || access::ancestors(conn, c)?
+                .iter()
+                .any(|a| grants.iter().any(|g| g.node_id == *a))
+        {
+            reach.insert(c);
+        }
+    }
+    let mut at: std::collections::HashMap<i64, Vec<i64>> = std::collections::HashMap::new();
+    let mut stmt = conn.prepare_cached("SELECT DISTINCT cycle_id, company_id FROM perf_review")?;
+    for row in stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+        let (cycle, company) = row?;
+        at.entry(cycle).or_default().push(company);
+    }
     let mut stmt = conn.prepare_cached(
-        "SELECT id, name, first_day, last_day, self_due, manager_due FROM review_cycle ORDER BY id DESC LIMIT 50",
+        "SELECT id, name, first_day, last_day, self_due, manager_due, created_by FROM review_cycle ORDER BY id DESC",
     )?;
-    let out = stmt.query_map([], cycle_row)?.collect::<Result<_, _>>()?;
+    let mut out = Vec::new();
+    for row in stmt.query_map([], |r| Ok((cycle_row(r)?, r.get::<_, String>(6)?)))? {
+        let (c, by) = row?;
+        let seen = by == ctx.actor
+            || at
+                .get(&c.id)
+                .is_some_and(|cs| cs.iter().any(|x| reach.contains(x)));
+        if seen {
+            out.push(c);
+            if out.len() == 50 {
+                break;
+            }
+        }
+    }
     Ok(out)
 }
 

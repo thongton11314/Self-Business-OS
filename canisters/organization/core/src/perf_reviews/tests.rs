@@ -220,6 +220,17 @@ fn cycle_for_one_company() {
     let (all, n) = start_cycle(&s.conn, &at(OWNER), &only(None)).unwrap();
     assert_eq!(n, 4);
     assert_eq!(companies_of(all), vec![s.company_a, s.company_b]);
+    // Each company's people see only cycles that reach their company.
+    let ids = |actor: &str| -> Vec<i64> {
+        cycles(&s.conn, &at(actor))
+            .unwrap()
+            .into_iter()
+            .map(|c| c.id)
+            .collect()
+    };
+    assert_eq!(ids(OWNER), vec![all, a, b, w.cycle]);
+    assert_eq!(ids(HR), vec![all, a, w.cycle]);
+    assert_eq!(ids(STAFF), vec![all, a, w.cycle]);
     // HR at Company A can't start one for Company B; nothing is made.
     let before: i64 = s
         .conn
