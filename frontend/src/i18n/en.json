@@ -3242,5 +3242,6 @@
   "home.reviewApprovals": "Review approvals",
   "home.openTasks": "Open all tasks",
   "home.openMap": "Open the map",
-  "home.moneyOut": "Money out, {period}"
+  "home.moneyOut": "Money out, {period}",
+  "hire.past": "Started and closed ({count})"
 }

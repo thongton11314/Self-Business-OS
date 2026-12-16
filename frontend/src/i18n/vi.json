@@ -12974,5 +12974,9 @@
   "home.moneyOut": {
     "text": "Tiền chi, {period}",
     "source": "cfce03ac"
+  },
+  "hire.past": {
+    "text": "Đã bắt đầu và đã đóng ({count})",
+    "source": "4f1da34b"
   }
 }
