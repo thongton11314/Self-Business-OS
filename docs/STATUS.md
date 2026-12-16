@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-15. Update this file in the same PR whenever something here changes. Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
+Last updated: 2026-12-16. Update this file in the same PR whenever something here changes. Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
 
 ## Phase
 
@@ -194,6 +194,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-15 | Phone notifications ([0064](decisions/0064-phone-notifications-web-push.md)): on Me, "Turn on notifications on this phone" (with Send a test, and the list of the person's phones); shift reminders and "Still working?" then also arrive as phone notifications when the app is closed. The canister makes the app's VAPID key on first use and keeps it, encrypts each message to the phone and sends it by a non-replicated outcall (~9M cycles per phone); only Google, Mozilla, Apple and Microsoft push addresses are accepted; iPhone needs the app on the Home Screen. Migration 95 | #487 |
 | 2026-12-15 | Metadata fails a PR that adds merge-conflict markers (#488): lines added by the PR that are `<<<<<<< ...`, `>>>>>>> 4706dad (ci(platform): fail PRs that add merge-conflict markers)
 | 2026-12-16 | Locations map is search-first, like Google Maps (#501): with the Google map, one search box sits above the map for anyone who can edit a place; picking a result moves the map there with a marker and asks which office, location or client job site it is, then the #419 review card or the site's pin. Place or Move focuses the same box. The open map now drags (mouse and touch), fills a phone's width, zooms into a pressed cluster, and has finger-sized zoom buttons. No new Google fields or hosts. On staging the map stays the open map, with no search, until the owner pastes the Google Maps key on Integrations | #501 |
+| 2026-12-16 | Plaid is the bank feed: real banks connect through Plaid Link on its free Trial (10 banks); SimpleFIN stays built as a backup; Plaid Production still waits for the owner. Next step is the owner's Plaid sandbox key on staging | [0065](decisions/0065-plaid-is-the-bank-feed.md), #176 |
 
 ## In progress
 
@@ -211,7 +212,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend. Creating them comes first (the sign-in origin, backups and monitoring in #31 need them); real data and staff wait until the must-fix items in #31 are done, including the automated security review (#48, [0018](decisions/0018-automated-security-review.md)) |
 | Production monitor key | Owner, after the production canisters exist | #40: create the read-only `monitor` identity, add it as a status viewer of each production canister and paste its PEM as the `ICP_MONITOR_PEM` repo secret ([runbook](hosting-runbook.md#cycles-monitoring)). Until then the daily production job skips |
 | Bank choice for feeds | Owner | Open question in the design doc: which US banks |
-| Plaid keys | Owner | A Plaid account and its sandbox keys for the staging check; the free Trial keys for real banks. Plaid Production (billing) is the owner's call ([integrations.md](integrations.md)) |
+| Plaid keys | Owner (#176) | Plaid is the bank feed ([0065](decisions/0065-plaid-is-the-bank-feed.md)). A Plaid account and its sandbox key for the staging check; then the free Trial key (10 banks) for real banks. Plaid Production (billing) is the owner's call ([integrations.md](integrations.md)) |
 | Google Maps key | Locations map feature | Owner created the key (2026-12-12, staging address only); paste it into the staging Integrations page when the map ships ([integrations.md](integrations.md)) |
 | Email sending domain | Owner, before invitations ship | Resend needs a domain the owner controls |
 
