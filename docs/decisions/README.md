@@ -71,6 +71,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0065](0065-plaid-is-the-bank-feed.md) | Plaid is the bank feed (free Trial, 10 banks); SimpleFIN stays as a backup; Plaid Production still waits for the owner | 2026-12-16 | Accepted |
 | [0066](0066-owners-always-see-integrations.md) | Owners always see Integrations (menu and Admin page), even when an Admin exists; Roles and Operations stay hidden per 0051 | 2026-12-16 | Accepted |
 | [0067](0067-left-menu-grouped-by-the-work.md) | Left menu grouped by the work like QuickBooks and Xero: Sales, Expenses, Bank, People, Insights (with Plans), Reports, Accounting, with Pinned and Settings at the bottom; mockup board 60 (#529) | 2026-12-16 | Accepted |
+| [0068](0068-team-hours-and-performance-reviews.md) | Team hours tab (today, this week, this year) under People › Time, and People › Reviews: yearly cycles, self review then manager's 1 to 5 rating in 4 areas, review text encrypted with the HR vetKey; boards 61 and 62 (#534) | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 

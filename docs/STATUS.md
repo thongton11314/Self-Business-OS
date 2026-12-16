@@ -203,7 +203,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 
 | What | Issue | Notes |
 |---|---|---|
-| Nothing right now | | The streamlined experience (#386 to #392) is built and on staging |
+| Team hours (today, this week, this year) under People › Time, then People › Reviews | #535, then #536 | Owner approved boards 61 and 62 and encrypted review text on 2026-12-16 ([0068](decisions/0068-team-hours-and-performance-reviews.md)) |
 
 ## Blocked or open
 
@@ -211,7 +211,6 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 |---|---|---|
 | Release 3, Vietnamese interface (epic #13): the rest of it | Resumed 2026-12-14 as the final-product step ([0033](decisions/0033-vietnamese-interface-deferred.md) deferred it until now) | Done: catalog and switch (#270), every daily-work and people screen including Payroll (#271). Books and money screens (#272): Reports, Insights, Books, Bank, Bills and invoices, Sales and the cash drawer, Ask, Dashboards, Search and every Release 2 books screen (checks, transfers, splits, repeating bills, retainers, job sites, between companies, automatic top-up). Emails and common errors in each person's language (#274). In progress: Vietnamese for the Release 2 access and oversight screens as they merge. Translated by hand for now; the translation Action (#273) waits for the owner to create the Claude API key ($10 cap) |
 | Go-live gaps from the 2026-12-14 check ([go-live-check](design/go-live-check-2026-12-14.md)) | #287 to #291 | Security review (#287), authenticator codes (#288), access review (#289) and pay figures in the data map (#290) are done; open: owner questions on stored pay figures and the go-live commit (#291) |
-| Team hours (today, this week, this year) and performance reviews | Owner (#534) | Asked by the owner 2026-12-16; metrics and review shape agreed ("Go for this"). Mockup boards 61 and 62 on the [streamlined canvas](https://claude.ai/artifact/3y5w3VjGAgB4wM7FXpugBt); build issues #535 (Team hours tab under People › Time) and #536 (People › Reviews) wait for the mockup approval and the review-privacy answer |
 | Offline backup key as a staging controller | Owner (#33) | Runbook step 2; staging has only the owner identity and the CI key. Must be done before production is created |
 | Production canisters | Owner, after Release 1 is ready | Runbook step 5; owner-only spend. Creating them comes first (the sign-in origin, backups and monitoring in #31 need them); real data and staff wait until the must-fix items in #31 are done, including the automated security review (#48, [0018](decisions/0018-automated-security-review.md)) |
 | Production monitor key | Owner, after the production canisters exist | #40: create the read-only `monitor` identity, add it as a status viewer of each production canister and paste its PEM as the `ICP_MONITOR_PEM` repo secret ([runbook](hosting-runbook.md#cycles-monitoring)). Until then the daily production job skips |
