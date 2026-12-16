@@ -77,7 +77,7 @@ test("needs you links each kind and shows three alerts until asked for more", as
   expect(await screen.findByRole("link", { name: "2 expense claims" })).toHaveAttribute("href", "/expenses");
   expect(screen.getByRole("link", { name: "1 timesheet" })).toHaveAttribute("href", "/time");
   // The summary opens Tasks and the alerts; each alert opens where it is acted on (#365).
-  expect(screen.getByRole("link", { name: "3 approvals" })).toHaveAttribute("href", "/tasks");
+  expect(screen.getByRole("link", { name: "3 approvals" })).toHaveAttribute("href", "/home/needs-you");
   expect(screen.getByRole("link", { name: "4 alerts" })).toHaveAttribute("href", "#alerts");
   expect(screen.getByRole("link", { name: "one" })).toHaveAttribute("href", "/bills?tab=invoices");
   expect(screen.queryByText("four")).toBeNull();

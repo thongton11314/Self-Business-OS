@@ -32,6 +32,8 @@ export interface ShellViewProps {
   hide?: readonly SubId[];
   /** Pinned screens this person can still open, shown at the bottom of the menu (0067). */
   pinned?: readonly Place[];
+  /** How many things wait on this person, for Needs you in the menu and the phone bar (0078). */
+  needsYou?: number;
   children: ReactNode;
 }
 
@@ -62,7 +64,7 @@ const KIND_LABEL: Record<NodeKindKey, MessageKey> = {
 /** Pinned screens the side menu lists (the rest stay on Home). */
 export const MENU_PINS = 5;
 
-export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, pin, hide, pinned = [], children }: ShellViewProps) {
+export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, pin, hide, pinned = [], needsYou = 0, children }: ShellViewProps) {
   const groups = menuGroups(roles, undefined, hide);
   const loc = useRouterState({ select: (s) => s.location });
   const here = currentPlace(groups, loc.pathname, loc.searchStr ?? "");
@@ -141,7 +143,7 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
           <div className="sticky top-13 max-h-[calc(100vh-3.25rem)] overflow-y-auto p-3">
             <ul className="space-y-1">
               {work.map((g) => (
-                <MenuGroupItem key={g.id} group={g} here={here} label={label} />
+                <MenuGroupItem key={g.id} group={g} here={here} label={label} needsYou={needsYou} />
               ))}
             </ul>
             {pinned.length > 0 && (
@@ -178,6 +180,8 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
             <li key={i.id}>
               <Link to={i.path} className="block py-3 text-center text-xs text-slate-600 dark:text-slate-300" activeProps={{ className: "font-semibold text-teal-700 dark:text-teal-300" }}>
                 {label(i.id)}
+                {/* The count rides on Needs you, or on Home where Home carries the list (owners, board 103). */}
+                {(i.id === "tasks" || (i.id === "home" && !bar.some((b) => b.id === "tasks"))) && <Count n={needsYou} />}
               </Link>
             </li>
           ))}
@@ -191,7 +195,17 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
  * One group: its link opens the group's first screen, and its items show only
  * while the group is in use, so the menu fits a laptop screen (0067).
  */
-function MenuGroupItem({ group: g, here, label }: { group: MenuGroup; here: ReturnType<typeof currentPlace>; label: (id: string) => string }) {
+/** A small count beside a menu item; the list itself says the number in words, so screen readers skip it. */
+function Count({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <span aria-hidden="true" className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-teal-700 px-1.5 text-xs font-semibold text-white">
+      {n > 99 ? "99+" : n}
+    </span>
+  );
+}
+
+function MenuGroupItem({ group: g, here, label, needsYou = 0 }: { group: MenuGroup; here: ReturnType<typeof currentPlace>; label: (id: string) => string; needsYou?: number }) {
   const open = here?.group === g.id;
   // A group with items is marked by its current item; one without is the screen itself.
   const current = open && g.children.length === 0;
@@ -206,6 +220,7 @@ function MenuGroupItem({ group: g, here, label }: { group: MenuGroup; here: Retu
             <li key={c.id}>
               <AppLink path={c.path} className={`${subClass} ${here?.sub === c.id ? activeClass : ""}`} current={here?.sub === c.id}>
                 {label(`sub.${c.id}`)}
+                {c.id === "needsYou" && <Count n={needsYou} />}
               </AppLink>
             </li>
           ))}

@@ -11,19 +11,20 @@ describe("role-shaped menus (decision 0016)", () => {
   });
 
   test("the owner's desktop menu, with Booking hidden until Release 2", () => {
-    expect(labels(desktopMenu([RoleKey.Owner]))).toEqual(["Home", "Insights", "Locations", "Sales", "Tasks", "Reports", "Admin"]);
+    expect(labels(desktopMenu([RoleKey.Owner]))).toEqual(["Home", "Insights", "Locations", "Sales", "Needs you", "Reports", "Admin"]);
     expect(labels(desktopMenu([RoleKey.Owner], 2))).toContain("Booking");
   });
 
-  test("owners and managers get Home, Tasks, Ask, Reports, More on a phone", () => {
-    for (const r of [RoleKey.Owner, RoleKey.Admin, RoleKey.LocationManager, RoleKey.Accountant]) {
-      expect(labels(phoneBar([r]))).toEqual(["Home", "Tasks", "Ask", "Reports", "More"]);
+  test("managers get Home, Needs you, Ask, Reports, More on a phone; owners get Time in place of Needs you (0078)", () => {
+    for (const r of [RoleKey.Admin, RoleKey.LocationManager, RoleKey.Accountant]) {
+      expect(labels(phoneBar([r]))).toEqual(["Home", "Needs you", "Ask", "Reports", "More"]);
     }
+    expect(labels(phoneBar([RoleKey.Owner]))).toEqual(["Home", "Time", "Ask", "Reports", "More"]);
   });
 
   test("the accountant adds Bank, Books, and Bills and invoices", () => {
-    expect(labels(desktopMenu([RoleKey.Accountant]))).toEqual(["Home", "Bank", "Books", "Bills and invoices", "Tasks", "Reports"]);
-    expect(labels(desktopMenu([RoleKey.Owner, RoleKey.Accountant]))).toEqual(["Home", "Insights", "Locations", "Sales", "Bank", "Books", "Bills and invoices", "Tasks", "Reports", "Admin"]);
+    expect(labels(desktopMenu([RoleKey.Accountant]))).toEqual(["Home", "Bank", "Books", "Bills and invoices", "Needs you", "Reports"]);
+    expect(labels(desktopMenu([RoleKey.Owner, RoleKey.Accountant]))).toEqual(["Home", "Insights", "Locations", "Sales", "Bank", "Books", "Bills and invoices", "Needs you", "Reports", "Admin"]);
   });
 
   test("the CPA sees books and reports only", () => {
@@ -38,7 +39,7 @@ describe("role-shaped menus (decision 0016)", () => {
   });
 
   test("More lists what doesn't fit on the phone bar", () => {
-    expect(labels(moreMenu([RoleKey.Owner]))).toEqual(["Insights", "Locations", "Sales", "Admin"]);
+    expect(labels(moreMenu([RoleKey.Owner]))).toEqual(["Insights", "Locations", "Sales", "Needs you", "Admin"]);
   });
 
   test("a manager who also clocks in gets the manager bar, and More lists Me once", () => {
@@ -53,8 +54,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
 
   test("the owner sees every group, with Settings last", () => {
     expect(shape(menuGroups([RoleKey.Owner]))).toEqual([
-      "home",
-      "tasks",
+      "home(homeOverview,needsYou)",
       "sales(salesToday,customers,invoices)",
       "expenses(bills,claims)",
       "bank(inbox,bankAccounts,reconcile)",
@@ -76,8 +76,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
 
   test("a location manager gets claims, no Bank, Accounting or Payroll, and can invite staff", () => {
     expect(shape(menuGroups([RoleKey.LocationManager]))).toEqual([
-      "home",
-      "tasks",
+      "home(homeOverview,needsYou)",
       "sales(salesToday,customers)",
       "expenses(claims)",
       "people(team,joining,time,reviews)",
@@ -106,8 +105,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
 
   test("the accountant gets Sales (invoices), Expenses (bills), Bank, Reports and Accounting", () => {
     expect(shape(menuGroups([RoleKey.Accountant]))).toEqual([
-      "home",
-      "tasks",
+      "home(homeOverview,needsYou)",
       "sales(invoices)",
       "expenses(bills)",
       "bank(inbox,bankAccounts,reconcile)",
@@ -137,7 +135,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
     expect(screens).toEqual(
       new Set([
         "/home",
-        "/tasks",
+        "/home/needs-you",
         "/sales",
         "/bills",
         "/expenses",
@@ -185,7 +183,8 @@ describe("menus grouped by the work (0067, board 60)", () => {
       ["/admin/audit", "", "settings", "audit"],
       ["/admin", "", "settings", undefined],
       ["/locations/4", "", "insights", "map"],
-      ["/home", "", "home", undefined],
+      ["/home", "", "home", "homeOverview"],
+      ["/home/needs-you", "", "home", "needsYou"],
     ])("%s%s opens %s (%s)", (path, search, group, sub) => {
       expect(currentPlace(owner, path, search)).toEqual(sub ? { group, sub } : { group });
     });
