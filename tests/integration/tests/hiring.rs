@@ -94,9 +94,15 @@ fn a_hire_starts_on_its_day_and_a_last_day_ends_access() {
             },
         ],
     };
-    assert!(
-        update::<ApiResult<()>>(&pic, id, newbie, "save_hr_template", (template.clone(),)).is_err()
-    );
+    // Someone with no access is turned away before the canister runs it.
+    assert!(pic
+        .update_call(
+            id,
+            newbie,
+            "save_hr_template",
+            encode_one(template.clone()).unwrap()
+        )
+        .is_err());
     update::<ApiResult<()>>(&pic, id, owner, "save_hr_template", (template,)).unwrap();
     let saved = query::<ApiResult<HrTemplateView>>(
         &pic,

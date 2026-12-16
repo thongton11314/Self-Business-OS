@@ -5825,6 +5825,12 @@ fn sign_off_review(review_id: u64) -> ApiResult<()> {
     })
 }
 
+// The Candid service, for the test that keeps organization.did in step. Not in
+// the Wasm: the deployed module carries the committed .did as `candid:service`
+// metadata (icp.yaml), and the generated export grew past ICP's per-function
+// complexity limit (1,000,000) with #591's endpoints, so the module wouldn't
+// install.
+#[cfg(not(target_arch = "wasm32"))]
 ic_cdk::export_candid!();
 
 #[cfg(test)]
