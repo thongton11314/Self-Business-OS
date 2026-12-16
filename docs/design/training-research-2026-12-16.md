@@ -1,6 +1,6 @@
 # How other products run staff training (research, 2026-12-16)
 
-The owner asked how to set up training programs (Nail technician requirements, tool safety, how to behave, company rules), publish them, and have staff see them in their portal. This note compares 7shifts, Connecteam, Trainual, Homebase, Gusto, Rippling and BambooHR and ranks what fits Business OS. The owner approved the result as boards 107 to 114 ([0080](../decisions/0080-training-programs-and-announcements.md)). Feature claims are as each vendor states them.
+The owner asked how to set up training programs (Nail technician requirements, tool safety, how to behave, company rules), publish them, and have staff see them in their portal. This note compares 7shifts, Connecteam, Trainual, Homebase, Gusto, Rippling and BambooHR and ranks what fits Business OS. The owner approved the result as boards 107 to 114 ([0081](../decisions/0081-training-programs-and-announcements.md)). Feature claims are as each vendor states them.
 
 Before this, "Programs" in the app meant promotions, campaigns and loyalty ([0013](../decisions/0013-owner-insights-and-growth.md)), and the design doc listed training records under Later.
 

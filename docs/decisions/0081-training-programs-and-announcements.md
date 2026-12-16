@@ -1,4 +1,4 @@
-# 0080. Training programs and announcements under People › Training
+# 0081. Training programs and announcements under People › Training
 
 - Status: Accepted
 - Approved: 2026-12-16 by the owner, in the project thread (decision card "Approve the training and announcements mockups, boards 107 to 114?", option "Approve as drawn"); recorded on #624
