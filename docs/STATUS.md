@@ -199,13 +199,14 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-16 | Left menu: the owner chose to group it by the work like QuickBooks and Xero (Sales, Expenses, Bank, People, Insights with Plans, Reports, Accounting; Pinned and Settings at the bottom). Mockup board 60 approved the same day, build next; new issues from the visual pass on real staging: #527, #528 | [0067](decisions/0067-left-menu-grouped-by-the-work.md), #529 |
 | 2026-12-16 | Owners always see Integrations (menu and Admin page), even when an Admin exists; on staging the test runner's Admin had hidden it from the owner. Roles and Operations stay hidden per 0051 | [0066](decisions/0066-owners-always-see-integrations.md), #505 |
 | 2026-12-16 | Feature order set by the owner: the review's phone, tablet and consistency fixes now, alongside moving people between places (#524) first, then booking (#520); rewards, voice and the outside-assistant connector later | [0068](decisions/0068-feature-order-after-staging-review.md), #525 |
+| 2026-12-16 | Team hours: a tab under People › Time (opens first for owners and admins) showing today, this week or this year so far per person: worked against published shifts, on-time rate (clock-in within the place's grace, default 5 minutes, set in the clock rules), late starts, no-shows, overtime past 40 hours a week, who is in now, missed clock-outs and days off; place and name filters, audited CSV export; a "Team hours this week" widget and a `team_hours` Ask tool read the same. Migration 97. Labor cost share follows in #547 | #535, [0069](decisions/0069-team-hours-and-performance-reviews.md) |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
 | Move people between locations and companies, with history | #524 | Mockup board 63 for the owner's approval first; code waits for it ([0068](decisions/0068-feature-order-after-staging-review.md)) |
-| Team hours (today, this week, this year) under People › Time, then People › Reviews | #535, then #536 | Owner approved boards 61 and 62 and encrypted review text on 2026-12-16 ([0069](decisions/0069-team-hours-and-performance-reviews.md)) |
+| Performance reviews under People › Reviews (Team hours #535 is done) | #536 | Owner approved boards 61 and 62 and encrypted review text on 2026-12-16 ([0069](decisions/0069-team-hours-and-performance-reviews.md)) |
 
 ## Blocked or open
 

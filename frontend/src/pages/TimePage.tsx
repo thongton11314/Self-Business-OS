@@ -36,6 +36,7 @@ import { NodeKindKey } from "../bindings/organization/enums";
 import { useTabParam } from "../nav/tabs";
 import { useScope } from "../shell/Shell";
 import { TimelineTab } from "../time/Timeline";
+import { TeamHoursTab } from "../time/TeamHours";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -130,7 +131,9 @@ export function TimePage() {
   const { actions, queued, run } = useClock();
   const { t, tn } = useT();
   const plans = sees || manages;
-  const [tab, setTab] = useTabParam(plans ? (["clock", "timeline", "schedule"] as const) : (["clock", "timeline"] as const), "clock");
+  // Owners and admins rarely clock in: Team hours opens first for them (#535).
+  const leads = [RoleKey.Owner, RoleKey.Admin].some((r) => roles.has(r));
+  const [tab, setTab] = useTabParam(plans ? (["clock", "hours", "timeline", "schedule"] as const) : (["clock", "timeline"] as const), leads ? "hours" : "clock");
   const scope = useScope();
 
   if (mine.isLoading || nodes.isLoading) return <p>{t("time.loading")}</p>;
@@ -145,10 +148,16 @@ export function TimePage() {
       )}
       <Tabs
         label={t("time.title")}
-        tabs={[["clock", t("timeline.clockTab")], ["timeline", t("timeline.tab")], ...(plans ? [["schedule", t("schedule.tab")] as ["schedule", string]] : [])]}
+        tabs={[
+          ["clock", t("timeline.clockTab")],
+          ...(plans ? [["hours", t("hours.tab")] as ["hours", string]] : []),
+          ["timeline", t("timeline.tab")],
+          ...(plans ? [["schedule", t("schedule.tab")] as ["schedule", string]] : []),
+        ]}
         value={tab}
         onChange={setTab}
       />
+      {tab === "hours" && api && <TeamHoursTab api={api} nodes={(nodes.data ?? []).filter((n) => n.kind !== NodeKindKey.Organization)} scope={sees ? scope : undefined} />}
       {tab === "timeline" && api && <TimelineTab api={api} nodes={(nodes.data ?? []).filter((n) => n.kind !== NodeKindKey.Organization)} scope={sees ? scope : undefined} />}
       {tab === "schedule" && api && <SchedulePlanner api={api} nodes={nodes.data ?? []} />}
       {tab === "clock" && (

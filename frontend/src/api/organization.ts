@@ -185,6 +185,8 @@ export type Api = Pick<
   | "place_time"
   | "time_timeline"
   | "time_timeline_csv"
+  | "time_team_hours"
+  | "time_team_hours_csv"
   | "fix_time_entry"
   | "time_tag_rules"
   | "set_time_tag_rule"

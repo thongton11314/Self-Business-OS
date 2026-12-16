@@ -805,6 +805,20 @@ fn read_tools() -> Value {
             }
         },
         {
+            "name": "team_hours",
+            "description": "Team hours for today, this week (Monday to Sunday) or this year so far, at a place or everywhere the person sees: per person, hours worked and scheduled, overtime over 40 hours a week, hours this week, on-time rate (clock-in within the place's grace after a published shift's start), late starts, no-shows, whether they are clocked in now, missed clock-outs and days off. Someone without time access sees only their own.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "place_id": {"type": ["integer", "null"], "description": "A place id from list_places; null for every place."},
+                    "period": {"type": "string", "enum": ["today", "week", "year"], "description": "today, this week, or this year so far."}
+                },
+                "required": ["place_id", "period"],
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "bills_and_invoices_due",
             "description": "For one company: what it owes vendors (unpaid bills by vendor, by how late) and what clients owe it (unpaid invoices by client, by how late), in US dollars. Use list_places for the company id.",
             "strict": true,
@@ -913,6 +927,7 @@ pub fn run_tool(
         "team_by_state" => team_by_state(conn, ctx),
         "my_tasks" => my_tasks(conn, ctx, red),
         "who_worked_when" => who_worked_when(conn, ctx, red, input),
+        "team_hours" => team_hours(conn, ctx, red, input),
         "bills_and_invoices_due" => bills_and_invoices_due(conn, ctx, red, input),
         "bank_inbox" => bank_inbox(conn, ctx, input),
         "budget_vs_actual" => budget_vs_actual(conn, ctx, input),
@@ -1008,6 +1023,71 @@ fn who_worked_when(
         json!({"days": days, "people": t.rows.len(), "only_their_own": t.own_only, "rows": rows}),
         "Open the timeline",
         "/time?tab=timeline",
+    ))
+}
+
+/// The Time screen's Team hours through its own read (#535). Periods are at
+/// the organization's time zone.
+fn team_hours(
+    conn: &Connection,
+    ctx: &Ctx,
+    red: &mut Redactor,
+    input: &Value,
+) -> CoreResult<ToolOutput> {
+    let period = input["period"].as_str().unwrap_or("week");
+    let place = input["place_id"].as_i64();
+    let root = crate::org::root(conn)?.ok_or_else(|| CoreError::NotFound("organization".into()))?;
+    let tz = crate::org::get(conn, root)?.time_zone;
+    let today = crate::localtime::local_date(ctx.now_ns, &tz);
+    let day = crate::localtime::day_number(&today).unwrap_or(0);
+    let first = match period {
+        "today" => today.clone(),
+        "year" => format!("{}-01-01", &today[..4]),
+        _ => crate::localtime::add_days(&today, -crate::localtime::weekday(day))
+            .unwrap_or_else(|| today.clone()),
+    };
+    let from = crate::localtime::local_ns(&first, 0, &tz).unwrap_or(ctx.now_ns);
+    let to = match period {
+        "today" => crate::localtime::local_ns(
+            &crate::localtime::add_days(&today, 1).unwrap_or_default(),
+            0,
+            &tz,
+        ),
+        "year" => Some(ctx.now_ns.max(from + 1)),
+        _ => crate::localtime::local_ns(
+            &crate::localtime::add_days(&first, 7).unwrap_or_default(),
+            0,
+            &tz,
+        ),
+    }
+    .unwrap_or(ctx.now_ns.max(from + 1));
+    let t = crate::team_hours::team_hours(conn, ctx, place, from, to)?;
+    let hours = |m: u64| format!("{}.{:02}", m / 60, (m % 60) * 100 / 60);
+    let rows: Vec<Value> = t
+        .rows
+        .iter()
+        .take(LIST_CAP)
+        .map(|r| {
+            json!({
+                "person": red.text(&r.person_name),
+                "hours": hours(r.minutes),
+                "scheduled_hours": hours(r.scheduled_minutes),
+                "overtime_hours": hours(r.overtime_minutes),
+                "hours_this_week": hours(r.last_week_minutes),
+                "on_time_percent": r.on_time_pct(),
+                "late_starts": r.late,
+                "no_shows": r.no_shows,
+                "not_in_yet": r.not_in_yet,
+                "clocked_in_now": r.clocked_in_now,
+                "missed_clock_outs": r.missed_clock_outs,
+                "days_off": r.time_off_days,
+            })
+        })
+        .collect();
+    Ok(output(
+        json!({"period": period, "from": first, "people": t.rows.len(), "only_their_own": t.own_only, "rows": rows}),
+        "Open Team hours",
+        &format!("/time?tab=hours&period={period}"),
     ))
 }
 

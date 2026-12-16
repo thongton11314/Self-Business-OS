@@ -12686,5 +12686,193 @@
   "workStyle.staysRemote": {
     "text": "Những người có công việc từ xa vẫn giữ nguyên ({count} người hiện tại). Đổi công việc của họ trong mục Nhân sự nếu họ nay làm việc tại một địa điểm.",
     "source": "ffc8f4d3"
+  },
+  "hours.tab": {
+    "text": "Giờ làm của nhóm",
+    "source": "d9a63b2b"
+  },
+  "hours.title": {
+    "text": "Giờ làm của nhóm",
+    "source": "d9a63b2b"
+  },
+  "hours.period": {
+    "text": "Khoảng thời gian",
+    "source": "87248424"
+  },
+  "hours.today": {
+    "text": "Hôm nay",
+    "source": "e7c0775e"
+  },
+  "hours.week": {
+    "text": "Tuần này",
+    "source": "d7d31673"
+  },
+  "hours.year": {
+    "text": "Năm nay",
+    "source": "74433976"
+  },
+  "hours.summary": {
+    "text": "Tóm tắt",
+    "source": "414eb5b3"
+  },
+  "hours.tileWorked": {
+    "text": "Đã làm đến giờ",
+    "source": "86d0e48c"
+  },
+  "hours.tileWorkedWeek": {
+    "text": "Đã làm tuần này",
+    "source": "38fdbc41"
+  },
+  "hours.tileWorkedYear": {
+    "text": "Số giờ đã làm",
+    "source": "4327ee60"
+  },
+  "hours.tileIn": {
+    "text": "Đang chấm công vào",
+    "source": "dbd7b55b"
+  },
+  "hours.tileLate": {
+    "text": "Đi trễ hoặc chưa vào",
+    "source": "b7acfdda"
+  },
+  "hours.tileMissed": {
+    "text": "Quên chấm công ra",
+    "source": "27ace7c8"
+  },
+  "hours.tileOvertime": {
+    "text": "Tăng ca",
+    "source": "2bb4625e"
+  },
+  "hours.tileOnTime": {
+    "text": "Tỷ lệ đúng giờ",
+    "source": "361bf790"
+  },
+  "hours.tileNoShows": {
+    "text": "Vắng mặt không báo",
+    "source": "72175f6d"
+  },
+  "hours.ofScheduled": {
+    "text": "trên {hours} theo lịch",
+    "source": "c22db588"
+  },
+  "hours.people": {
+    "text": "{count} người",
+    "source": "a47a2f6f"
+  },
+  "hours.noShows": {
+    "text": "{count} lần vắng mặt",
+    "source": "ad48b17c"
+  },
+  "hours.missedSub": {
+    "text": "Vẫn mở sau 16 giờ",
+    "source": "3f0c7a9f"
+  },
+  "hours.overNear": {
+    "text": "{over} người quá 40 giờ, {near} người gần",
+    "source": "1bef9020"
+  },
+  "hours.overPeople": {
+    "text": "{count} người làm quá 40 giờ trong một tuần",
+    "source": "55a19bd2"
+  },
+  "hours.shiftsOnTime": {
+    "text": "{on} trên {all} ca",
+    "source": "7b87a5f9"
+  },
+  "hours.daysOff": {
+    "text": "{count} ngày nghỉ đã dùng",
+    "source": "3fbf13b9"
+  },
+  "hours.colIn": {
+    "text": "Giờ vào",
+    "source": "489116a3"
+  },
+  "hours.colNow": {
+    "text": "Hiện tại",
+    "source": "8b3dc597"
+  },
+  "hours.colWorked": {
+    "text": "Đã làm",
+    "source": "ec5c3081"
+  },
+  "hours.colScheduled": {
+    "text": "Theo lịch",
+    "source": "aa20a418"
+  },
+  "hours.colOnTime": {
+    "text": "Đúng giờ",
+    "source": "e7004209"
+  },
+  "hours.colOvertime": {
+    "text": "Tăng ca",
+    "source": "2bb4625e"
+  },
+  "hours.colVs": {
+    "text": "So với lịch",
+    "source": "37e686ef"
+  },
+  "hours.colAvgWeek": {
+    "text": "TB mỗi tuần",
+    "source": "6ba2f041"
+  },
+  "hours.colNoShows": {
+    "text": "Vắng mặt",
+    "source": "72175f6d"
+  },
+  "hours.colDaysOff": {
+    "text": "Ngày nghỉ",
+    "source": "da92455b"
+  },
+  "hours.colFlags": {
+    "text": "Lưu ý",
+    "source": "4222ebcc"
+  },
+  "hours.inNow": {
+    "text": "Đang làm",
+    "source": "76a3bcfa"
+  },
+  "hours.outAt": {
+    "text": "Ra lúc {time}",
+    "source": "5bd9d83a"
+  },
+  "hours.notIn": {
+    "text": "Chưa vào",
+    "source": "1b31deef"
+  },
+  "hours.flagNotIn": {
+    "text": "Chưa vào ca",
+    "source": "11dba238"
+  },
+  "hours.flagLate": {
+    "text": "Đi trễ",
+    "source": "03079941"
+  },
+  "hours.flagNoShows": {
+    "text": "{count} lần vắng mặt",
+    "source": "ad48b17c"
+  },
+  "hours.flagMissed": {
+    "text": "{count} lần quên chấm công ra",
+    "source": "75d76527"
+  },
+  "hours.flagOvertime": {
+    "text": "Tăng ca: {hours}",
+    "source": "a6541e43"
+  },
+  "hours.flagNear": {
+    "text": "Gần tăng ca: còn {hours}",
+    "source": "b922da9c"
+  },
+  "hours.empty": {
+    "text": "Không ai làm việc hoặc có lịch trong khoảng này.",
+    "source": "8ef2df75"
+  },
+  "hours.legend": {
+    "text": "Đúng giờ: chấm công vào không trễ hơn thời gian cho phép của nơi làm (5 phút nếu chưa đặt trong quy tắc chấm công) sau giờ bắt đầu ca đã công bố. Người không có lịch thì không có tỷ lệ đúng giờ. Chủ, quản trị, nhân sự và quản lý xem nơi của họ; nhân viên chỉ xem của mình.",
+    "source": "a5c5c54b"
+  },
+  "rules.grace": {
+    "text": "Đúng giờ nếu chấm công vào trong vòng (phút sau giờ bắt đầu ca)",
+    "source": "7de9894d"
   }
 }
