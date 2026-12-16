@@ -112,6 +112,7 @@ export type SubId =
   | "bankAccounts"
   | "reconcile"
   | "team"
+  | "joining"
   | "time"
   | "reviews"
   | "payroll"
@@ -156,6 +157,7 @@ const SUB_PATH: Record<SubId, string> = {
   bankAccounts: "/bank?tab=accounts",
   reconcile: "/bank?tab=reconcile",
   team: "/admin/people",
+  joining: "/people/joining",
   time: "/time",
   reviews: "/people/reviews",
   payroll: "/admin/payroll",
@@ -188,7 +190,7 @@ const SUB_ORDER: Partial<Record<GroupId, SubId[]>> = {
   sales: ["salesToday", "customers", "booking", "invoices"],
   expenses: ["bills", "claims"],
   bank: ["inbox", "bankAccounts", "reconcile"],
-  people: ["team", "time", "reviews", "payroll"],
+  people: ["team", "joining", "time", "reviews", "payroll"],
   insights: ["overview", "dashboards", "oversight", "map", "plans"],
   accounting: ["chart", "journals", "periods"],
   settings: ["setup", "integrations", "invitations", "roles", "accessReview", "dashboardBuilder", "operations", "audit", "ownership"],
@@ -203,7 +205,7 @@ const MANAGING: Shape = {
   tasks: [],
   sales: ["salesToday", "customers", "booking"],
   expenses: ["claims"],
-  people: ["team", "time", "reviews"],
+  people: ["team", "joining", "time", "reviews"],
   insights: ["overview", "dashboards", "oversight", "map", "plans"],
   reports: [],
   settings: [],

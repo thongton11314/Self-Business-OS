@@ -5353,6 +5353,20 @@ fn hr_checklists(person_id: u64) -> ApiResult<hiring_api::HrChecklists> {
     })
 }
 
+/// Everyone joining or leaving whom the caller may see, with every step and
+/// who it waits on (#590, board 89): in progress, and finished in the last 30
+/// days. A place narrows it to that place and its locations.
+#[ic_cdk::query]
+fn joining_leaving(place_id: Option<u64>) -> ApiResult<Vec<hiring_api::JoinLeaveView>> {
+    let place = place_id.map(id).transpose()?;
+    guard::query("joining_leaving", |c, ctx| {
+        Ok(bos_core::joining::progress(c, ctx, place)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
 /// Ticks or unticks a checklist item: HR and managers any item at the person's
 /// places; a new hire their own items, even before their start date.
 #[ic_cdk::update]
