@@ -15,6 +15,13 @@ pub fn arm() {
         if crate::frozen() {
             return;
         }
+        // Late onboarding and offboarding items reach their owners' Tasks
+        // first, so the nudge below can email them (#591).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| {
+                bos_core::hr_checklist::raise_late(tx, crate::now_ns())
+            })
+        });
         let sent =
             crate::db::with_conn(|c| bos_core::with_tx(c, |tx| t::nudge(tx, crate::now_ns())));
         // Bank accounts' books account changes whose 24 hours passed (#211).
