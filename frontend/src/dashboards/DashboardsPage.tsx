@@ -240,11 +240,11 @@ export function Widget({ w, onPick, scope }: { w: WidgetDataView; onPick?: (r: W
           <details className="relative ml-auto">
             <summary
               aria-label={t("dash.chartTools", { title: w.title })}
-              className="flex h-8 w-9 cursor-pointer list-none items-center justify-center rounded-md text-lg leading-none text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 [&::-webkit-details-marker]:hidden"
+              className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-md text-lg md:h-8 md:w-9 leading-none text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 [&::-webkit-details-marker]:hidden"
             >
               ⋯
             </summary>
-            <div className="absolute right-0 z-10 mt-1 flex w-52 flex-col rounded-lg border border-slate-200 bg-white p-1 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900 [&>button]:min-h-9 [&>button]:rounded-md [&>button]:px-3 [&>button]:text-left hover:[&>button]:bg-slate-100 dark:hover:[&>button]:bg-slate-800">
+            <div className="absolute right-0 z-10 mt-1 flex w-52 flex-col rounded-lg border border-slate-200 bg-white p-1 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900 [&>button]:min-h-11 md:[&>button]:min-h-9 [&>button]:rounded-md [&>button]:px-3 [&>button]:text-left hover:[&>button]:bg-slate-100 dark:hover:[&>button]:bg-slate-800">
               <button type="button" onClick={() => setTable(!table)}>
                 {table ? t("dash.hideTable") : t("dash.showTable")}
               </button>
