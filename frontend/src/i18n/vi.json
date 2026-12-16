@@ -4519,10 +4519,6 @@
     "text": "{ok} ổn định · {count} cần chú ý",
     "source": "871e6759"
   },
-  "loc.needKey": {
-    "text": "Bản đồ sẽ hiện khi chủ sở hữu kết nối khóa Google Maps ở trang",
-    "source": "2ecf7074"
-  },
   "loc.integrations": {
     "text": "Kết nối",
     "source": "e7fbaffa"
@@ -13826,5 +13822,9 @@
   "insight.noYearEarlier": {
     "text": "Tăng trưởng sẽ hiện khi có doanh thu cùng kỳ năm trước để so sánh. Mọi nơi ở đây đều mới trong năm nay.",
     "source": "ff366a4a"
+  },
+  "loc.needKeyOpen": {
+    "text": "Đây là bản đồ mở. Bản đồ Google sẽ hiện khi chủ doanh nghiệp kết nối khóa Google Maps trên trang",
+    "source": "157569ae"
   }
 }

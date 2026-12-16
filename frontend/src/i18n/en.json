@@ -1129,7 +1129,6 @@
   "loc.error": "Locations couldn't load. Try again in a moment.",
   "loc.counts.one": "{ok} on track · {count} needs attention",
   "loc.counts.other": "{ok} on track · {count} need attention",
-  "loc.needKey": "The map appears once the owner connects a Google Maps key on the",
   "loc.integrations": "Integrations",
   "loc.page": "page.",
   "loc.clickWhere": "Click the map where {name} is.",
@@ -3455,5 +3454,6 @@
   "rev.backToNow": "This period's reviews",
   "net.unreachable": "Business OS can't be reached right now. Check your connection, then try again.",
   "net.tryAgain": "Try again",
-  "insight.noYearEarlier": "Growth shows once there is revenue from the same months a year earlier to compare with. Every place here is new this year."
+  "insight.noYearEarlier": "Growth shows once there is revenue from the same months a year earlier to compare with. Every place here is new this year.",
+  "loc.needKeyOpen": "This is the open map. The Google map appears once the owner connects a Google Maps key on the"
 }
