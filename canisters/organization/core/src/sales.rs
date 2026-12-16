@@ -1060,18 +1060,54 @@ pub fn day_summaries(
     day: &str,
     unit: Option<i64>,
 ) -> CoreResult<Vec<DaySummary>> {
-    ledger::period_of(day)?;
+    range_summaries(conn, ctx, day, day, unit)
+}
+
+/// The longest range `range_summaries` adds up, so a reply stays small and
+/// within the query instruction budget (a quarter, for This month and its
+/// comparison).
+pub const MAX_RANGE_DAYS: i64 = 92;
+
+/// Sales from `from` to `to` (both included, YYYY-MM-DD) at every location
+/// the caller may read, or one location: each place's days added up, for the
+/// simpler Sales screen's week and month (decision 0069, #540). `day` is
+/// `from`; `journal_id` is only set for a single day.
+pub fn range_summaries(
+    conn: &Connection,
+    ctx: &Ctx,
+    from: &str,
+    to: &str,
+    unit: Option<i64>,
+) -> CoreResult<Vec<DaySummary>> {
+    ledger::period_of(from)?;
+    ledger::period_of(to)?;
+    let span = match (
+        crate::localtime::day_number(from),
+        crate::localtime::day_number(to),
+    ) {
+        (Some(a), Some(b)) => b - a + 1,
+        _ => return Err(CoreError::Invalid("dates are YYYY-MM-DD".into())),
+    };
+    if span < 1 {
+        return Err(CoreError::Invalid("the range ends before it starts".into()));
+    }
+    if span > MAX_RANGE_DAYS {
+        return Err(CoreError::Invalid(format!(
+            "a range is at most {MAX_RANGE_DAYS} days"
+        )));
+    }
+    let single = from == to;
     if let Some(u) = unit {
         require_read(conn, ctx, u)?;
     }
     let mut stmt = conn.prepare_cached(
         "SELECT id, name FROM node WHERE kind NOT IN ('organization', 'legal_entity')
            AND (?1 IS NULL OR id = ?1)
-           AND (id IN (SELECT unit_id FROM pos_connection) OR id IN (SELECT unit_id FROM pos_order WHERE business_day = ?2))
+           AND (id IN (SELECT unit_id FROM pos_connection) OR id IN (SELECT unit_id FROM pos_order WHERE business_day BETWEEN ?2 AND ?3))
          ORDER BY lower(name)",
     )?;
     let units = stmt
-        .query_map(rusqlite::params![unit, day], |r| {
+        .query_map(rusqlite::params![unit, from, to], |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -1083,14 +1119,14 @@ pub fn day_summaries(
         let mut s = DaySummary {
             unit_id: u,
             unit_name: name,
-            day: day.into(),
+            day: from.into(),
             ..Default::default()
         };
         let mut stmt = conn.prepare_cached(
             "SELECT bucket, business_line_id, SUM(amount_cents) FROM pos_entry
-             WHERE unit_id = ?1 AND for_day = ?2 GROUP BY bucket, business_line_id",
+             WHERE unit_id = ?1 AND for_day BETWEEN ?2 AND ?3 GROUP BY bucket, business_line_id",
         )?;
-        let rows = stmt.query_map((u, day), |r| {
+        let rows = stmt.query_map((u, from, to), |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, Option<i64>>(1)?,
@@ -1115,8 +1151,8 @@ pub fn day_summaries(
         }
         s.refund_count = conn.query_row(
             "SELECT COUNT(DISTINCT external_id) FROM pos_entry
-             WHERE unit_id = ?1 AND for_day = ?2 AND bucket LIKE 'refunds_%' AND amount_cents > 0",
-            (u, day),
+             WHERE unit_id = ?1 AND for_day BETWEEN ?2 AND ?3 AND bucket LIKE 'refunds_%' AND amount_cents > 0",
+            (u, from, to),
             |r| r.get(0),
         )?;
         let (visits, new): (u32, u32) = conn.query_row(
@@ -1124,27 +1160,29 @@ pub fn day_summaries(
                     COUNT(DISTINCT CASE WHEN customer_ref IS NOT NULL AND NOT EXISTS (
                         SELECT 1 FROM pos_order p2 WHERE p2.customer_ref = o.customer_ref
                           AND p2.business_day < o.business_day) THEN customer_ref END)
-             FROM pos_order o WHERE unit_id = ?1 AND business_day = ?2",
-            (u, day),
+             FROM pos_order o WHERE unit_id = ?1 AND business_day BETWEEN ?2 AND ?3",
+            (u, from, to),
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         s.visits = visits;
         s.new_customers = new;
         let refunds_card: i64 = conn.query_row(
             "SELECT COALESCE(SUM(amount_cents), 0) FROM pos_entry
-             WHERE unit_id = ?1 AND for_day = ?2 AND bucket = 'refunds_card'",
-            (u, day),
+             WHERE unit_id = ?1 AND for_day BETWEEN ?2 AND ?3 AND bucket = 'refunds_card'",
+            (u, from, to),
             |r| r.get(0),
         )?;
         s.expected_deposit_cents = s.card_cents - s.fees_cents - refunds_card;
-        s.journal_id = conn
-            .query_row(
-                "SELECT journal_id FROM pos_day WHERE unit_id = ?1 AND business_day = ?2",
-                (u, day),
-                |r| r.get::<_, Option<i64>>(0),
-            )
-            .optional()?
-            .flatten();
+        if single {
+            s.journal_id = conn
+                .query_row(
+                    "SELECT journal_id FROM pos_day WHERE unit_id = ?1 AND business_day = ?2",
+                    (u, from),
+                    |r| r.get::<_, Option<i64>>(0),
+                )
+                .optional()?
+                .flatten();
+        }
         out.push(s);
     }
     Ok(out)
@@ -1488,6 +1526,50 @@ mod tests {
             },
         )
         .unwrap();
+    }
+
+    #[test]
+    fn a_range_adds_up_its_days_and_is_capped() {
+        let s = sample();
+        file_place(&s);
+        let rows = vec![
+            file_row("A1", "2026-05-01", "Haircut", 5_000, TenderKind::Card),
+            file_row("A2", "2026-05-02", "Trim", 2_000, TenderKind::Cash),
+        ];
+        let at = sys("2026-05-03T20:00:00Z");
+        let mgr = Ctx {
+            now_ns: at.now_ns,
+            ..ctx(MANAGER)
+        };
+        import_file_rows(&s.conn, &mgr, s.location_1, &rows).unwrap();
+        post_closed_days(&s.conn, &at).unwrap();
+        let both =
+            &range_summaries(&s.conn, &ctx(OWNER), "2026-05-01", "2026-05-02", None).unwrap()[0];
+        assert_eq!(both.day, "2026-05-01");
+        assert_eq!(
+            (both.sales_cents, both.card_cents, both.cash_cents),
+            (7_000, 5_500, 2_200)
+        );
+        assert_eq!(both.visits, 2);
+        assert_eq!(both.journal_id, None, "a range names no single journal");
+        let one =
+            &range_summaries(&s.conn, &ctx(OWNER), "2026-05-02", "2026-05-02", None).unwrap()[0];
+        assert_eq!(
+            one,
+            &day_summaries(&s.conn, &ctx(OWNER), "2026-05-02", None).unwrap()[0]
+        );
+        assert!(one.journal_id.is_some());
+        // Backwards, too long or not a date: refused.
+        assert!(range_summaries(&s.conn, &ctx(OWNER), "2026-05-02", "2026-05-01", None).is_err());
+        assert!(range_summaries(&s.conn, &ctx(OWNER), "2026-01-01", "2026-04-03", None).is_err());
+        assert!(range_summaries(&s.conn, &ctx(OWNER), "2026-01-01", "2026-04-02", None).is_ok());
+        assert!(range_summaries(&s.conn, &ctx(OWNER), "May 1", "2026-05-02", None).is_err());
+        // Same guard as a day: someone without the place sees nothing of it.
+        assert!(
+            range_summaries(&s.conn, &ctx(STAFF), "2026-05-01", "2026-05-02", None)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]

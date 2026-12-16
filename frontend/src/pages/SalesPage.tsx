@@ -5,7 +5,9 @@
 // items with a business line. Square is read every 15 minutes and each closed
 // day posts to the books on its own. The canister decides who may do what.
 import { Tabs } from "../nav/Tabs";
-import { useTabParam } from "../nav/tabs";
+import { tabFromAddress, useTabParam } from "../nav/tabs";
+import { Link, Navigate } from "@tanstack/react-router";
+import { SalesToday, needsYou, periodRanges, type Period, type Range } from "./SalesToday";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { ok } from "../api/organization";
@@ -19,17 +21,15 @@ import {
   type NodeView,
   type PosConnectionsView,
   type PosItemView,
-  type SalesDayView,
   type SavePosConnection,
   type SquareLocationView,
 } from "../bindings/organization/organization";
 import { uploadFile } from "../api/files";
 import { useMe, useNodes } from "../shell/data";
 import { CashDrawers, type CashActions } from "./CashDrawer";
-import { dollars } from "./AdminPage";
 import { CustomersSection } from "./CustomersSection";
 import { PosImport, type PosImportActions } from "./PosImport";
-import { getLang, translate, useT } from "../i18n";
+import { useT } from "../i18n";
 import { withRequestKey } from "../api/requestKey";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
@@ -48,52 +48,18 @@ export type SalesActions = {
   setItemLine: (itemKey: string, line: bigint | undefined) => Promise<unknown>;
 };
 
-export function SalesPage() {
-  const { t } = useT();
-  const { api, principal, files } = useAuth();
+/** Reads, writes and refresh for point-of-sale setup, shared by Sales and Settings › Integrations. */
+function usePosSetup() {
+  const { api, principal } = useAuth();
   const qc = useQueryClient();
-  const [day, setDay] = useState(today());
   const nodes = useNodes(true).data ?? [];
-  const days = useQuery({
-    queryKey: ["sales-days", principal, day],
-    enabled: !!api,
-    queryFn: async () => ok(await api!.list_sales_days(day, null)),
-  });
-  const connections = useQuery({
-    queryKey: ["pos-connections", principal],
-    enabled: !!api,
-    queryFn: async () => ok(await api!.list_pos_connections()),
-  });
-  const items = useQuery({
-    queryKey: ["pos-items", principal],
-    enabled: !!api,
-    retry: false,
-    queryFn: async () => ok(await api!.list_pos_items()),
-  });
-  const catalogs = useQuery({
-    queryKey: ["catalogs", principal],
-    enabled: !!api,
-    retry: false,
-    queryFn: async () => ok(await api!.list_catalogs()),
-  });
-  const drawers = useQuery({
-    queryKey: ["cash-drawers", principal],
-    enabled: !!api,
-    retry: false,
-    queryFn: async () => ok(await api!.list_cash_drawers(null)),
-  });
-  const toReview = useQuery({
-    queryKey: ["cash-review", principal],
-    enabled: !!api,
-    retry: false,
-    queryFn: async () => ok(await api!.cash_closes_to_review()),
-  });
+  const connections = useQuery({ queryKey: ["pos-connections", principal], enabled: !!api, queryFn: async () => ok(await api!.list_pos_connections()) });
+  const items = useQuery({ queryKey: ["pos-items", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.list_pos_items()) });
+  const catalogs = useQuery({ queryKey: ["catalogs", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.list_catalogs()) });
   const refresh = () => {
-    qc.invalidateQueries({ queryKey: ["cash-drawers"] });
-    qc.invalidateQueries({ queryKey: ["cash-review"] });
-    qc.invalidateQueries({ queryKey: ["pos-connections"] });
-    qc.invalidateQueries({ queryKey: ["pos-items"] });
-    qc.invalidateQueries({ queryKey: ["sales-days"] });
+    void qc.invalidateQueries({ queryKey: ["pos-connections"] });
+    void qc.invalidateQueries({ queryKey: ["pos-items"] });
+    void qc.invalidateQueries({ queryKey: ["sales-range"] });
   };
   const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: refresh });
   const actions: SalesActions = {
@@ -112,8 +78,79 @@ export function SalesPage() {
         return r;
       },
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [api],
   );
+  const places = nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived);
+  const filePlaces = (connections.data?.connections ?? []).filter((c) => c.provider === PosProvider.File);
+  return { connections: connections.data, items: items.data, lines: catalogs.data?.business_lines ?? [], places, filePlaces, actions, importActions };
+}
+
+/**
+ * Point of sale setup in Settings › Integrations (decision 0069): which point of
+ * sale each place reads, menu items by business line, and file imports. Shown
+ * only to people who can manage points of sale.
+ */
+export function PointOfSaleSettings() {
+  const { t } = useT();
+  const s = usePosSetup();
+  if (s.items === undefined) return null;
+  return (
+    <section id="point-of-sale" aria-label={t("sales.pointOfSale")} className="mt-8 max-w-4xl space-y-6">
+      <h2 className="text-lg font-semibold">{t("sales.pointOfSale")}</h2>
+      <PosSetup connections={s.connections} units={s.places} lines={s.lines} items={s.items} actions={s.actions} />
+      {s.filePlaces.length > 0 && (
+        <div>
+          <h3 className="font-medium">{t("bank.tab.import")}</h3>
+          <PosImport places={s.filePlaces} actions={s.importActions} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function SalesPage() {
+  const { t } = useT();
+  const { api, principal, files } = useAuth();
+  const qc = useQueryClient();
+  const [period, setPeriod] = useState<Period>("yesterday");
+  const [now] = useState(() => new Date());
+  const ranges = useMemo(() => periodRanges(period, now), [period, now]);
+  const nodes = useNodes(true).data ?? [];
+  const range = (r: Range) => ({
+    queryKey: ["sales-range", principal, r.from, r.to],
+    enabled: !!api,
+    queryFn: async () => ok(await api!.list_sales_range(r.from, r.to, null)),
+  });
+  const days = useQuery(range(ranges.range));
+  const compare = useQuery(range(ranges.compare));
+  const connections = useQuery({ queryKey: ["pos-connections", principal], enabled: !!api, queryFn: async () => ok(await api!.list_pos_connections()) });
+  const items = useQuery({ queryKey: ["pos-items", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.list_pos_items()) });
+  const catalogs = useQuery({ queryKey: ["catalogs", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.list_catalogs()) });
+  const drawers = useQuery({ queryKey: ["cash-drawers", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.list_cash_drawers(null)) });
+  const toReview = useQuery({ queryKey: ["cash-review", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.cash_closes_to_review()) });
+  const yesterday = periodRanges("yesterday", now).range.from;
+  // A drawer the person can close that has no count for yesterday goes to Needs you.
+  const uncounted = useQuery({
+    queryKey: ["cash-uncounted", principal, yesterday, (drawers.data ?? []).map((d) => d.id.toString()).join(",")],
+    enabled: !!api && (drawers.data?.length ?? 0) > 0,
+    retry: false,
+    queryFn: async () => {
+      const out: { unit_name: string; day: string }[] = [];
+      for (const d of drawers.data ?? []) {
+        const day = ok(await api!.cash_drawer_day(d.id, yesterday));
+        if (day.can_close && day.close === undefined) out.push({ unit_name: d.unit_name, day: yesterday });
+      }
+      return out;
+    },
+  });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["cash-drawers"] });
+    void qc.invalidateQueries({ queryKey: ["cash-review"] });
+    void qc.invalidateQueries({ queryKey: ["cash-uncounted"] });
+    void qc.invalidateQueries({ queryKey: ["sales-range"] });
+  };
+  const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: refresh });
   const cashActions: CashActions = {
     day: async (d) => ok(await api!.cash_drawer_day(d, null)),
     saveDrawer: (d) => m.mutateAsync(async () => ok(await api!.save_cash_drawer(d))),
@@ -133,193 +170,91 @@ export function SalesPage() {
   const grants = useMe().data?.grants ?? [];
   const runsDrawers = grants.some((g) => g.mode === AccessMode.Operate && (g.role === RoleKey.Owner || g.role === RoleKey.LocationManager));
   const places = nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived);
-  const filePlaces = (connections.data?.connections ?? []).filter((c) => c.provider === PosProvider.File);
+  const canManage = items.data !== undefined;
+  const nothingConnected = connections.data !== undefined && connections.data.connections.length === 0;
+  const needs = needsYou(
+    {
+      squareError: connections.data?.square_error,
+      uncounted: uncounted.data ?? [],
+      toReview: toReview.data ?? [],
+      days: days.data ?? [],
+      compare: compare.data ?? [],
+    },
+    t,
+  );
+  const error = days.error ?? compare.error;
   return (
     <section>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t("sales.sales")}</h1>
-        <label className="text-sm">
-          Day <input type="date" className={input} value={day} max={today()} onChange={(e) => e.target.value && setDay(e.target.value)} />
-        </label>
-      </div>
-      {days.error ? (
+      <h1 className="text-2xl font-semibold">{t("sales.sales")}</h1>
+      {canManage && nothingConnected && (
+        <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {t("salesToday.connectFirst")}{" "}
+          <Link to="/admin/integrations" hash="point-of-sale" className="font-semibold underline">
+            {t("salesToday.connectLink")}
+          </Link>
+        </p>
+      )}
+      {error ? (
         <p role="alert" className="mt-3">
-          {days.error.message}
+          {error.message}
         </p>
       ) : days.isLoading ? (
         <p className="mt-3">{t("sales.loading")}</p>
       ) : (
         <SalesScreen
-          days={days.data ?? []}
-          connections={connections.data}
-          units={nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived)}
-          lines={catalogs.data?.business_lines ?? []}
-          items={items.data}
-          actions={actions}
-          fileImport={filePlaces.length ? <PosImport places={filePlaces} actions={importActions} /> : undefined}
+          today={
+            <SalesToday
+              period={period}
+              onPeriod={setPeriod}
+              ranges={ranges}
+              days={days.data ?? []}
+              compare={compare.data ?? []}
+              lines={catalogs.data?.business_lines ?? []}
+              needs={needs}
+              squareReadNs={connections.data?.square_last_read_ns}
+            />
+          }
           cash={
             runsDrawers || (drawers.data?.length ?? 0) > 0 || (toReview.data?.length ?? 0) > 0 ? (
               <CashDrawers drawers={drawers.data ?? []} units={runsDrawers ? places : []} toReview={toReview.data ?? []} actions={cashActions} />
             ) : undefined
           }
-          customers={<CustomersSection units={nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived)} />}
+          customers={<CustomersSection units={places} />}
         />
       )}
     </section>
   );
 }
 
-export function SalesScreen(p: {
-  days: SalesDayView[];
-  connections: PosConnectionsView | undefined;
-  units: NodeView[];
-  lines: BusinessLineView[];
-  /** Undefined when the caller can't manage points of sale. */
-  items: PosItemView[] | undefined;
-  actions: SalesActions;
-  /** The customers tab (#93), when given. */
-  customers?: ReactNode;
-  /** The file import tab (#91), when a place imports files. */
-  fileImport?: ReactNode;
-  /** The cash drawer tab (#92), when the caller runs or reviews drawers. */
-  cash?: ReactNode;
-}) {
+/**
+ * Today, the cash drawer and customers. Point of sale setup and file import live
+ * in Settings › Integrations now (decision 0069); their old tab links go there.
+ */
+export function SalesScreen(p: { today: ReactNode; customers?: ReactNode; cash?: ReactNode }) {
   const { t } = useT();
-  type SalesTab = "day" | "cash" | "customers" | "import" | "setup";
-  const canManage = p.items !== undefined;
-  const tabs: [SalesTab, string][] = [["day", t("sales.tab.day")]];
+  type SalesTab = "day" | "cash" | "customers";
+  const tabs: [SalesTab, string][] = [["day", t("salesToday.today")]];
   if (p.cash) tabs.push(["cash", t("sales.tab.cash")]);
   if (p.customers) tabs.push(["customers", t("sales.tab.customers")]);
-  if (p.fileImport) tabs.push(["import", t("bank.tab.import")]);
-  if (canManage) tabs.push(["setup", t("sales.pointOfSale")]);
-  // With no point of sale connected yet, whoever can connect one starts there (#366).
-  const nothingConnected = p.connections !== undefined && p.connections.connections.length === 0;
+  const asked = tabFromAddress();
   const [tab, setTab] = useTabParam<SalesTab>(
     tabs.map(([id]) => id),
-    canManage && nothingConnected ? "setup" : "day",
+    "day",
   );
+  if (asked === "setup" || asked === "import") return <Navigate to="/admin/integrations" hash="point-of-sale" replace />;
   return (
     <div className="mt-4">
       {tabs.length > 1 && <Tabs tabs={tabs} value={tab} onChange={setTab} label={t("menu.sales")} />}
       <div className="mt-4">
-        {tab === "day" && <Day days={p.days} lines={p.lines} connections={p.connections} />}
+        {tab === "day" && p.today}
         {tab === "cash" && p.cash}
         {tab === "customers" && p.customers}
-        {tab === "import" && p.fileImport}
-        {tab === "setup" && canManage && <Setup {...p} items={p.items!} />}
       </div>
     </div>
   );
 }
 
-function lineName(lines: BusinessLineView[], id: bigint | undefined): string {
-  if (id === undefined) return translate(getLang(), "sales.notTagged");
-  return lines.find((l) => l.id === id)?.name ?? translate(getLang(), "sales.lineN", { id: String(id) });
-}
-
-function Tile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className="text-lg font-semibold">{value}</p>
-    </div>
-  );
-}
-
-function Day({ days, lines, connections }: { days: SalesDayView[]; lines: BusinessLineView[]; connections: PosConnectionsView | undefined }) {
-  const { t } = useT();
-  const total = useMemo(() => {
-    const sum = (f: (d: SalesDayView) => bigint) => days.reduce((n, d) => n + f(d), 0n);
-    const visits = days.reduce((n, d) => n + d.visits, 0);
-    const sales = sum((d) => d.sales_cents);
-    return {
-      sales,
-      visits,
-      newCustomers: days.reduce((n, d) => n + d.new_customers, 0),
-      average: visits ? sales / BigInt(visits) : 0n,
-      fees: sum((d) => d.fees_cents),
-      deposit: sum((d) => d.expected_deposit_cents),
-    };
-  }, [days]);
-  const byLine = useMemo(() => {
-    const m = new Map<string, bigint>();
-    for (const d of days)
-      for (const l of d.by_line) {
-        const k = l.business_line_id?.toString() ?? "";
-        m.set(k, (m.get(k) ?? 0n) + l.net_cents);
-      }
-    return [...m.entries()].sort((a, b) => Number(b[1] - a[1]));
-  }, [days]);
-  const lastRead = connections?.square_last_read_ns;
-  const squareError = connections?.square_error;
-  if (days.length === 0) {
-    return <p className="text-sm text-slate-500">{t("sales.noSalesForThis")}</p>;
-  }
-  return (
-    <div className="space-y-4">
-      {squareError && (
-        <p role="alert" className="rounded-md bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          Square: {squareError}
-        </p>
-      )}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <Tile label={t("sales.sales")} value={dollars(total.sales)} />
-        <Tile label={t("sales.visits")} value={String(total.visits)} />
-        <Tile label={t("sales.newCustomers")} value={String(total.newCustomers)} />
-        <Tile label={t("sales.averageSale")} value={dollars(total.average)} />
-        <Tile label={t("sales.cardFees")} value={dollars(total.fees)} />
-        <Tile label={t("sales.cardDepositToExpect")} value={dollars(total.deposit)} />
-      </div>
-      <table className="w-full text-sm" aria-label={t("sales.salesByLocation")}>
-        <thead>
-          <tr className="text-left text-slate-500">
-            <th className="py-1">{t("sales.location")}</th>
-            <th className="text-right">{t("sales.sales")}</th>
-            <th className="text-right">{t("sales.tax")}</th>
-            <th className="text-right">{t("sales.tips")}</th>
-            <th className="text-right">{t("sales.card")}</th>
-            <th className="text-right">{t("sales.cash")}</th>
-            <th className="text-right">{t("sales.refunds")}</th>
-            <th className="text-right">{t("sales.visits")}</th>
-            <th className="pl-3">{t("sales.books")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.unit_id.toString()} className="border-t border-slate-100 dark:border-slate-800">
-              <td className="py-1">{d.unit_name}</td>
-              <td className="text-right">{dollars(d.sales_cents)}</td>
-              <td className="text-right">{dollars(d.tax_cents)}</td>
-              <td className="text-right">{dollars(d.tips_cents)}</td>
-              <td className="text-right">{dollars(d.card_cents)}</td>
-              <td className="text-right">{dollars(d.cash_cents)}</td>
-              <td className="text-right">
-                {dollars(d.refunds_cents)}
-                {d.refund_count > 0 && <span className="text-slate-500"> ({d.refund_count})</span>}
-              </td>
-              <td className="text-right">{d.visits}</td>
-              <td className="pl-3">{d.journal_id !== undefined ? t("sales.posted") : t("sales.postsAfterClose")}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <section aria-label={t("sales.salesByBusinessLine")}>
-        <h2 className="text-sm font-medium">{t("sales.byBusinessLine")}</h2>
-        <ul className="mt-1 text-sm">
-          {byLine.map(([k, v]) => (
-            <li key={k} className="flex justify-between border-t border-slate-100 py-1 dark:border-slate-800">
-              <span>{lineName(lines, k === "" ? undefined : BigInt(k))}</span>
-              <span>{dollars(v)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {lastRead !== undefined && <p className="text-xs text-slate-500">Square last read {new Date(Number(lastRead / 1_000_000n)).toLocaleString()}.</p>}
-    </div>
-  );
-}
-
-function Setup(p: { connections: PosConnectionsView | undefined; units: NodeView[]; lines: BusinessLineView[]; items: PosItemView[]; actions: SalesActions }) {
+export function PosSetup(p: { connections: PosConnectionsView | undefined; units: NodeView[]; lines: BusinessLineView[]; items: PosItemView[]; actions: SalesActions }) {
   const { t } = useT();
   const [square, setSquare] = useState<SquareLocationView[]>();
   const [error, setError] = useState<string>();
