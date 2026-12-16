@@ -46,6 +46,7 @@ pub mod groups;
 pub mod handover;
 pub mod hiring;
 pub mod home;
+pub mod hr_checklist;
 pub mod identity_link;
 pub mod insights;
 pub mod integrations;

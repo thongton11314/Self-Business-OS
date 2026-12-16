@@ -14391,6 +14391,290 @@
     "text": "Dùng cho việc gì (không bắt buộc)",
     "source": "6bc2f0a0"
   },
+  "join.step.payrollId": {
+    "text": "Đã thêm mã lương",
+    "source": "dd1e98b1"
+  },
+  "join.step.firstClockIn": {
+    "text": "Lần chấm công đầu tiên",
+    "source": "a446c051"
+  },
+  "join.step.shiftsRemoved": {
+    "text": "Đã gỡ ca sau ngày làm cuối",
+    "source": "8bdb6e69"
+  },
+  "join.step.lastTimesheet": {
+    "text": "Bảng chấm công cuối đã duyệt",
+    "source": "419b9d68"
+  },
+  "join.rule.txResigned": {
+    "text": "Texas: người này tự nghỉ, nên lương cuối phải trả trước kỳ lương thường kế tiếp",
+    "source": "f4e0edf0"
+  },
+  "join.rule.txLetGo": {
+    "text": "Texas: người này bị cho nghỉ, nên lương cuối phải trả trong vòng 6 ngày",
+    "source": "3c0351d2"
+  },
+  "join.rule.txUnsure": {
+    "text": "Texas: trước kỳ lương thường kế tiếp nếu tự nghỉ, trong vòng 6 ngày nếu bị cho nghỉ",
+    "source": "65e779eb"
+  },
+  "join.rule.checkState": {
+    "text": "Hãy kiểm tra quy định trả lương cuối của tiểu bang bạn",
+    "source": "d913dc0b"
+  },
+  "join.detail.shiftsRemoved": {
+    "text": "Đã gỡ {count} ca; quản lý có việc cần sắp người thay",
+    "source": "d8584ff3"
+  },
+  "join.detail.noShifts": {
+    "text": "Không có ca nào sau ngày làm cuối",
+    "source": "4f1d9378"
+  },
+  "join.detail.week": {
+    "text": "Tuần bắt đầu {date}",
+    "source": "2a6da322"
+  },
+  "join.detail.firstClockIn": {
+    "text": "Đánh dấu nhận việc hoàn tất",
+    "source": "873c57de"
+  },
+  "join.detail.due": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "join.detail.inReview": {
+    "text": "Đang chờ nhân sự duyệt",
+    "source": "be87d9a8"
+  },
+  "join.detail.needsReview": {
+    "text": "Nhân sự duyệt trước khi tính là xong",
+    "source": "31157e25"
+  },
+  "join.detail.skipped": {
+    "text": "Bỏ qua: {reason}",
+    "source": "ad50bab9"
+  },
+  "join.action.payroll": {
+    "text": "Mở Lương",
+    "source": "cf712424"
+  },
+  "join.action.time": {
+    "text": "Mở Giờ làm",
+    "source": "bea6a8e2"
+  },
+  "join.action.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "join.action.sendBack": {
+    "text": "Gửi lại",
+    "source": "0563bb4a"
+  },
+  "join.action.sendForReview": {
+    "text": "Đánh dấu xong, chờ duyệt",
+    "source": "1920ba75"
+  },
+  "join.action.skip": {
+    "text": "Bỏ qua",
+    "source": "c197c7e2"
+  },
+  "join.action.more": {
+    "text": "Thao tác cho {item}",
+    "source": "3dd6dc68"
+  },
+  "join.action.templates": {
+    "text": "Mẫu danh sách việc",
+    "source": "763f7e50"
+  },
+  "join.end.title": {
+    "text": "Kết thúc quyền truy cập ngay",
+    "source": "62fa6650"
+  },
+  "join.end.help": {
+    "text": "Quyền truy cập tự kết thúc lúc nửa đêm sau ngày làm cuối. Hãy kết thúc ngay nếu người này không được đăng nhập lại hôm nay. Chủ doanh nghiệp sẽ được báo.",
+    "source": "e5b535c8"
+  },
+  "join.end.reason": {
+    "text": "Lý do kết thúc ngay",
+    "source": "8a32b175"
+  },
+  "join.end.needReason": {
+    "text": "Hãy nêu lý do trước",
+    "source": "c0bf41ec"
+  },
+  "join.end.confirm": {
+    "text": "Kết thúc quyền truy cập ngay",
+    "source": "62fa6650"
+  },
+  "join.end.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "join.end.left": {
+    "text": "Đã kết thúc quyền truy cập. {count} vai trò bạn không thể kết thúc đã chuyển cho chủ doanh nghiệp.",
+    "source": "01ac7739"
+  },
+  "join.end.done": {
+    "text": "Đã kết thúc quyền truy cập.",
+    "source": "baf1711b"
+  },
+  "join.skip.title": {
+    "text": "Bỏ qua mục này",
+    "source": "12ce92a1"
+  },
+  "join.skip.reason": {
+    "text": "Vì sao không cần",
+    "source": "87ee4850"
+  },
+  "tpl.title": {
+    "text": "Mẫu danh sách việc",
+    "source": "763f7e50"
+  },
+  "tpl.help": {
+    "text": "Mỗi chức danh có thể có danh sách việc khi vào làm và khi nghỉ riêng. Chức danh không có sẽ dùng danh sách của công ty, và công ty không có sẽ dùng danh sách có sẵn. Thay đổi áp dụng cho các lần tuyển và ngày nghỉ được ghi sau khi lưu.",
+    "source": "034cc330"
+  },
+  "tpl.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "tpl.jobTitle": {
+    "text": "Chức danh",
+    "source": "fb1d97e2"
+  },
+  "tpl.companyDefault": {
+    "text": "Mặc định của công ty",
+    "source": "f0d22aa9"
+  },
+  "tpl.kind": {
+    "text": "Danh sách",
+    "source": "8d2937a1"
+  },
+  "tpl.kind.joining": {
+    "text": "Vào làm",
+    "source": "f1d367c7"
+  },
+  "tpl.kind.leaving": {
+    "text": "Nghỉ việc",
+    "source": "31adf17b"
+  },
+  "tpl.items": {
+    "text": "Các mục",
+    "source": "e036382f"
+  },
+  "tpl.source.title": {
+    "text": "Danh sách riêng của chức danh này",
+    "source": "bc7810a3"
+  },
+  "tpl.source.company": {
+    "text": "Danh sách của công ty",
+    "source": "4e526337"
+  },
+  "tpl.source.builtIn": {
+    "text": "Danh sách có sẵn",
+    "source": "3f84a940"
+  },
+  "tpl.dueHelp": {
+    "text": "Hạn: số ngày tính từ ngày bắt đầu. Dùng dấu trừ cho số ngày trước, ví dụ -3.",
+    "source": "fa1b68f7"
+  },
+  "tpl.dueHelpLeaving": {
+    "text": "Hạn: số ngày tính từ ngày làm cuối. Dùng dấu trừ cho số ngày trước, ví dụ -1.",
+    "source": "961ddc0b"
+  },
+  "tpl.item": {
+    "text": "Mục {n}",
+    "source": "84a969a6"
+  },
+  "tpl.owner": {
+    "text": "Chờ ai",
+    "source": "97ca0fe6"
+  },
+  "tpl.owner.newHire": {
+    "text": "Người mới",
+    "source": "b13dfa4c"
+  },
+  "tpl.owner.manager": {
+    "text": "Quản lý cửa hàng",
+    "source": "1ec317e9"
+  },
+  "tpl.owner.hr": {
+    "text": "Nhân sự",
+    "source": "6eeb4fbf"
+  },
+  "tpl.owner.owner": {
+    "text": "Chủ doanh nghiệp",
+    "source": "9b22be74"
+  },
+  "tpl.due": {
+    "text": "Hạn (ngày)",
+    "source": "125309d9"
+  },
+  "tpl.review": {
+    "text": "Nhân sự duyệt",
+    "source": "1858c4de"
+  },
+  "tpl.finalPay": {
+    "text": "Lương cuối",
+    "source": "34213e39"
+  },
+  "tpl.remove": {
+    "text": "Xóa mục {n}",
+    "source": "7636e1a0"
+  },
+  "tpl.removeShort": {
+    "text": "Xóa",
+    "source": "21a5901d"
+  },
+  "tpl.add": {
+    "text": "Thêm một mục",
+    "source": "d16a13ea"
+  },
+  "tpl.useCompany": {
+    "text": "Dùng danh sách của công ty",
+    "source": "045fa996"
+  },
+  "tpl.useBuiltIn": {
+    "text": "Dùng danh sách có sẵn",
+    "source": "3f81ae5f"
+  },
+  "tpl.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "tpl.saved": {
+    "text": "Đã lưu. Những người mới và ngày nghỉ mới sẽ nhận các mục này.",
+    "source": "d531f1e4"
+  },
+  "tpl.badDue": {
+    "text": "Hạn phải là số ngày nguyên",
+    "source": "889b9760"
+  },
+  "tpl.blank": {
+    "text": "Mục nào cũng cần có nội dung",
+    "source": "fa387aaf"
+  },
+  "tpl.empty": {
+    "text": "Thêm ít nhất một mục",
+    "source": "ac3c0687"
+  },
+  "hire.leaveType": {
+    "text": "Cách nghỉ việc",
+    "source": "bb625bfa"
+  },
+  "hire.leaveType.unsaid": {
+    "text": "Không nói rõ",
+    "source": "d27804ef"
+  },
+  "hire.leaveType.resigned": {
+    "text": "Tự nghỉ",
+    "source": "866503d8"
+  },
+  "hire.leaveType.letGo": {
+    "text": "Bị cho nghỉ",
+    "source": "f998886c"
+  },
   "home.scope.allPlaces": {
     "text": "tất cả địa điểm",
     "source": "387a8d9c"

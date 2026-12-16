@@ -121,6 +121,7 @@ pub fn record_path(record: &str) -> Option<String> {
         "open_shift" => "/time?tab=shifts".into(),
         "schedule" => "/today".into(),
         "job_move" => "/admin/people".into(),
+        "hr_task" => format!("/people/joining?item={id}"),
         "perf_review" | "perf_self" | "perf_ack" => format!("/people/reviews?review={id}"),
         _ => return None,
     })
@@ -636,8 +637,18 @@ pub fn nudge(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
             actor: principal.clone(),
             now_ns,
         };
-        let late = match approvals(conn, &ctx) {
-            Ok(list) => list.into_iter().filter(|t| t.late).collect::<Vec<_>>(),
+        // Late approvals, and late onboarding and offboarding items (#591).
+        let late = match inbox(conn, &ctx) {
+            Ok(list) => list
+                .into_iter()
+                .filter(|t| {
+                    t.late
+                        && (t.kind.is_approval()
+                            || t.record
+                                .as_deref()
+                                .is_some_and(|r| r.starts_with("hr_task:")))
+                })
+                .collect::<Vec<_>>(),
             Err(CoreError::Denied(_)) => continue,
             Err(e) => return Err(e),
         };

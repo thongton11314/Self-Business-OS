@@ -71,6 +71,49 @@ fn a_hire_starts_on_its_day_and_a_last_day_ends_access() {
     )
     .unwrap();
 
+    // The company's onboarding template (#591): HR or the owner save it, and
+    // a hire gets its items with owners and due dates.
+    let template = HrTemplateInput {
+        company_id: company,
+        job_title_id: None,
+        kind: ChecklistKind::Onboarding,
+        items: vec![
+            HrTemplateItem {
+                item: "Personal and tax details".into(),
+                owner_role: "new_hire".into(),
+                due_offset_days: Some(-1),
+                needs_review: false,
+                tag: None,
+            },
+            HrTemplateItem {
+                item: "Equipment ready".into(),
+                owner_role: "location_manager".into(),
+                due_offset_days: Some(-1),
+                needs_review: false,
+                tag: None,
+            },
+        ],
+    };
+    // Someone with no access is turned away before the canister runs it.
+    assert!(pic
+        .update_call(
+            id,
+            newbie,
+            "save_hr_template",
+            encode_one(template.clone()).unwrap()
+        )
+        .is_err());
+    update::<ApiResult<()>>(&pic, id, owner, "save_hr_template", (template,)).unwrap();
+    let saved = query::<ApiResult<HrTemplateView>>(
+        &pic,
+        id,
+        owner,
+        "hr_template",
+        (company, None::<u64>, ChecklistKind::Onboarding),
+    )
+    .unwrap();
+    assert_eq!((saved.source.as_str(), saved.items.len()), ("company", 2));
+
     let today = localtime::local_date(now_ns(&pic), TZ);
     let start = localtime::add_days(&today, 3).unwrap();
     let hire = update::<ApiResult<u64>>(
@@ -119,6 +162,12 @@ fn a_hire_starts_on_its_day_and_a_last_day_ends_access() {
         .unwrap()
         .expect("onboarding");
     assert_eq!(mine.start_date, start);
+    assert_eq!(mine.tasks.len(), 2);
+    assert_eq!(
+        mine.tasks[1].due_date,
+        localtime::add_days(&start, -1),
+        "due the day before the start"
+    );
     let me = query::<ApiResult<Me>>(&pic, id, newbie, "whoami", ()).unwrap();
     assert!(me.grants.is_empty(), "no access in force yet");
     assert!(query::<ApiResult<Vec<NodeView>>>(&pic, id, newbie, "list_nodes", ()).is_err());
@@ -147,6 +196,7 @@ fn a_hire_starts_on_its_day_and_a_last_day_ends_access() {
             person_id: approved.person_id,
             last_day: day.clone(),
             reason: "Moving away".into(),
+            leave_type: Some(LeaveType::Resigned),
         },),
     )
     .unwrap();
@@ -155,6 +205,25 @@ fn a_hire_starts_on_its_day_and_a_last_day_ends_access() {
         local_midnight_ns(&localtime::add_days(&day, 1).unwrap(), TZ).unwrap()
     );
     assert!(query::<ApiResult<Vec<NodeView>>>(&pic, id, newbie, "list_nodes", ()).is_ok());
+    // End access now (#591): denied at once, not at midnight; the leaver can't.
+    assert!(update::<ApiResult<u32>>(
+        &pic,
+        id,
+        newbie,
+        "end_access_now",
+        (approved.person_id, "Asked to leave".to_string()),
+    )
+    .is_err());
+    let left = update::<ApiResult<u32>>(
+        &pic,
+        id,
+        owner,
+        "end_access_now",
+        (approved.person_id, "Asked to leave".to_string()),
+    )
+    .unwrap();
+    assert_eq!(left, 0);
+    assert!(query::<ApiResult<Vec<NodeView>>>(&pic, id, newbie, "list_nodes", ()).is_err());
     set_ns(&pic, ends + 1_000_000_000);
     assert!(query::<ApiResult<Vec<NodeView>>>(&pic, id, newbie, "list_nodes", ()).is_err());
     assert!(pic

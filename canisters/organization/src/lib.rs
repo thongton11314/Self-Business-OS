@@ -5431,7 +5431,14 @@ fn move_hire_start(hire_id: u64, start_date: String) -> ApiResult<u64> {
 fn record_last_day(req: hiring_api::LastDayRequest) -> ApiResult<u64> {
     let person = id(req.person_id)?;
     guard::update("record_last_day", None, |c, ctx| {
-        bos_core::hiring::record_last_day(c, ctx, person, &req.last_day, &req.reason)
+        bos_core::hiring::record_last_day_as(
+            c,
+            ctx,
+            person,
+            &req.last_day,
+            &req.reason,
+            req.leave_type.map(|t| t.key()),
+        )
     })
 }
 
@@ -5506,6 +5513,73 @@ fn set_hr_task(task_id: u64, done: bool) -> ApiResult<()> {
     let task = id(task_id)?;
     guard::update("set_hr_task", None, |c, ctx| {
         bos_core::hiring::set_task(c, ctx, task, done)
+    })
+}
+
+/// The checklist template a job title gets (or the company's default), with
+/// where it came from (#591).
+#[ic_cdk::query]
+fn hr_template(
+    company_id: u64,
+    job_title_id: Option<u64>,
+    kind: hiring_api::ChecklistKind,
+) -> ApiResult<hiring_api::HrTemplateView> {
+    let company = id(company_id)?;
+    let title = job_title_id.map(id).transpose()?;
+    guard::query("hr_template", |c, ctx| {
+        Ok(
+            bos_core::hr_checklist::template(c, ctx, company, title, hiring_api::kind_in(kind))?
+                .into(),
+        )
+    })
+}
+
+/// Saves a checklist template: owners, due dates and reviews per item. HR or
+/// the owner. Empty items remove it. Items already made stay.
+#[ic_cdk::update]
+fn save_hr_template(req: hiring_api::HrTemplateInput) -> ApiResult<()> {
+    let company = id(req.company_id)?;
+    let title = req.job_title_id.map(id).transpose()?;
+    let items: Vec<_> = req.items.iter().map(|i| i.to_core()).collect();
+    guard::update("save_hr_template", None, |c, ctx| {
+        bos_core::hr_checklist::save_template(
+            c,
+            ctx,
+            company,
+            title,
+            hiring_api::kind_in(req.kind),
+            &items,
+        )
+    })
+}
+
+/// Approves a ticked item waiting for review (it counts as done), or sends it
+/// back. Not whoever ticked it.
+#[ic_cdk::update]
+fn review_hr_task(task_id: u64, approve: bool) -> ApiResult<()> {
+    let task = id(task_id)?;
+    guard::update("review_hr_task", None, |c, ctx| {
+        bos_core::hr_checklist::review(c, ctx, task, approve)
+    })
+}
+
+/// Skips a checklist item that isn't needed for this person, with a reason.
+#[ic_cdk::update]
+fn skip_hr_task(task_id: u64, reason: String) -> ApiResult<()> {
+    let task = id(task_id)?;
+    guard::update("skip_hr_task", None, |c, ctx| {
+        bos_core::hr_checklist::skip(c, ctx, task, &reason)
+    })
+}
+
+/// Ends a leaver's access now instead of at midnight after their last day:
+/// HR or the owner, with a reason. Grants the caller couldn't have given go to
+/// the owner; returns how many.
+#[ic_cdk::update]
+fn end_access_now(person_id: u64, reason: String) -> ApiResult<u32> {
+    let person = id(person_id)?;
+    guard::update("end_access_now", None, |c, ctx| {
+        bos_core::hr_checklist::end_access_now(c, ctx, person, &reason)
     })
 }
 
@@ -5883,10 +5957,11 @@ fn sign_off_review(review_id: u64) -> ApiResult<()> {
     })
 }
 
-// Native builds only: the .did is generated from it by a test
-// (scripts/update-candid.sh), and the deployed module gets `candid:service`
-// from the committed .did (icp.yaml). In the Wasm it was one 400 KB function
-// that passed the IC's per-function complexity limit (#595).
+// The Candid service, for the test that keeps organization.did in step. Not in
+// the Wasm: the deployed module carries the committed .did as `candid:service`
+// metadata (icp.yaml), and the generated export grew past ICP's per-function
+// complexity limit (1,000,000) with #591's endpoints, so the module wouldn't
+// install.
 #[cfg(not(target_arch = "wasm32"))]
 ic_cdk::export_candid!();
 

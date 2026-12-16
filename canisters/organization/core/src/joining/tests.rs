@@ -131,6 +131,15 @@ fn a_hire_moves_through_its_steps() {
     for t in items.iter().map(|s| s.task_id.unwrap()).collect::<Vec<_>>() {
         set_task(&s.conn, &at(MANAGER, now()), t, true).unwrap();
     }
+    // Documents need HR's review before they count (#591).
+    let p = one(&s, HR, now());
+    let review: Vec<&Step> = p.steps.iter().filter(|s| s.submitted).collect();
+    assert_eq!(review.len(), 1);
+    assert_eq!(
+        (review[0].state, review[0].waits_on),
+        (State::Waiting, WaitsOn::Hr)
+    );
+    crate::hr_checklist::review(&s.conn, &at(HR, now()), review[0].task_id.unwrap(), true).unwrap();
     let p = one(&s, HR, now());
     assert_eq!(p.status, Status::OnTrack, "only the start date is left");
     let start = st(&p, "access_starts").at_ns.unwrap();

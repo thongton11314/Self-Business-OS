@@ -56,7 +56,7 @@ test("recording a last day ends access and shows the offboarding checklist", asy
       __kind__: "Ok" as const,
       Ok: recorded
         ? {
-            tasks: [{ id: 9n, kind: ChecklistKind.Offboarding, item: "Equipment returned", by_new_hire: false, done: false }],
+            tasks: [{ id: 9n, kind: ChecklistKind.Offboarding, item: "Equipment returned", by_new_hire: false, done: false, needs_review: false, submitted: false }],
             last_day: { last_day: "2026-12-31", reason: "Moving away", access_ends_ns: 1_798_783_200_000_000_000n },
           }
         : { tasks: [] },
@@ -85,8 +85,8 @@ test("a new hire sees only onboarding, and ticks their own items", () => {
     start_date: "2026-12-20",
     starts_at_ns: 1_797_660_000_000_000_000n,
     tasks: [
-      { id: 1n, kind: ChecklistKind.Onboarding, item: "Personal and tax details", by_new_hire: true, done: false },
-      { id: 2n, kind: ChecklistKind.Onboarding, item: "Uniform", by_new_hire: false, done: false },
+      { id: 1n, kind: ChecklistKind.Onboarding, item: "Personal and tax details", by_new_hire: true, done: false, needs_review: false, submitted: false },
+      { id: 2n, kind: ChecklistKind.Onboarding, item: "Uniform", by_new_hire: false, done: false, needs_review: false, submitted: false },
     ],
   };
   const onTick = vi.fn();
