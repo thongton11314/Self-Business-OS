@@ -1,4 +1,4 @@
-# 0070. Design for consumer businesses first
+# 0071. Design for consumer businesses first
 
 - Status: Accepted
 - Approved: 2026-12-16 by the owner, in the project chat ("This application is for B2C mainly so let streamline for the design. For example, sales, salon, nails, bar, etc..")

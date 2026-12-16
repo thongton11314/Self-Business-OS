@@ -182,7 +182,7 @@ const DEFAULT_TAB: Record<string, string> = { "/sales": "day", "/bills": "bills"
 // Settings is last: the menu shows it at the bottom, under Pinned.
 const GROUP_ORDER: GroupId[] = ["home", "today", "tasks", "sales", "expenses", "bank", "people", "insights", "reports", "accounting", "time", "ask", "me", "settings"];
 const SUB_ORDER: Partial<Record<GroupId, SubId[]>> = {
-  // Consumer businesses first (0070): invoicing a business client comes last.
+  // Consumer businesses first (0071): invoicing a business client comes last.
   sales: ["salesToday", "customers", "booking", "invoices"],
   expenses: ["bills", "claims"],
   bank: ["inbox", "bankAccounts", "reconcile"],
