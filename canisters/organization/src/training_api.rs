@@ -1,0 +1,260 @@
+//! Candid types for training programs (#625, decision 0081, boards 107 to 109).
+
+use crate::announcements_api::AudienceView;
+use bos_core::training as t;
+use candid::CandidType;
+use serde::Deserialize;
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrainingStepKind {
+    Read,
+    Watch,
+    Quiz,
+    Show,
+}
+
+impl From<TrainingStepKind> for t::StepKind {
+    fn from(x: TrainingStepKind) -> Self {
+        match x {
+            TrainingStepKind::Read => t::StepKind::Read,
+            TrainingStepKind::Watch => t::StepKind::Watch,
+            TrainingStepKind::Quiz => t::StepKind::Quiz,
+            TrainingStepKind::Show => t::StepKind::Show,
+        }
+    }
+}
+
+impl From<t::StepKind> for TrainingStepKind {
+    fn from(x: t::StepKind) -> Self {
+        match x {
+            t::StepKind::Read => TrainingStepKind::Read,
+            t::StepKind::Watch => TrainingStepKind::Watch,
+            t::StepKind::Quiz => TrainingStepKind::Quiz,
+            t::StepKind::Show => TrainingStepKind::Show,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingQuestionView {
+    pub prompt: String,
+    pub answers: Vec<String>,
+    /// Index of the right answer.
+    pub right: u32,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingStepView {
+    pub kind: TrainingStepKind,
+    pub title: String,
+    pub body: String,
+    /// Read: a PDF in Files.
+    pub file_id: Option<u64>,
+    /// Watch: a YouTube or Vimeo link.
+    pub url: Option<String>,
+    pub minutes: u32,
+    /// Quiz: right answers needed to pass.
+    pub pass_mark: u32,
+    /// Quiz: tries before a manager resets it; 0 means no limit.
+    pub max_tries: u32,
+    pub questions: Vec<TrainingQuestionView>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingPlanView {
+    pub title: String,
+    pub audience: AudienceView,
+    /// New people: due this many days after their start date.
+    pub due_new_days: Option<u32>,
+    /// People already here: due on this date (YYYY-MM-DD).
+    pub due_fixed: Option<String>,
+    pub repeat_months: Option<u32>,
+    pub steps: Vec<TrainingStepView>,
+}
+
+impl From<TrainingPlanView> for t::Plan {
+    fn from(x: TrainingPlanView) -> Self {
+        t::Plan {
+            title: x.title,
+            audience: x.audience.into(),
+            due_new_days: x.due_new_days,
+            due_fixed: x.due_fixed,
+            repeat_months: x.repeat_months,
+            steps: x
+                .steps
+                .into_iter()
+                .map(|s| t::Step {
+                    kind: s.kind.into(),
+                    title: s.title,
+                    body: s.body,
+                    file_id: s.file_id.map(|i| i64::try_from(i).unwrap_or(-1)),
+                    url: s.url,
+                    minutes: s.minutes,
+                    pass_mark: s.pass_mark,
+                    max_tries: s.max_tries,
+                    questions: s
+                        .questions
+                        .into_iter()
+                        .map(|q| t::Question {
+                            prompt: q.prompt,
+                            answers: q.answers,
+                            right: q.right,
+                        })
+                        .collect(),
+                })
+                .collect(),
+        }
+    }
+}
+
+impl From<t::Plan> for TrainingPlanView {
+    fn from(x: t::Plan) -> Self {
+        TrainingPlanView {
+            title: x.title,
+            audience: x.audience.into(),
+            due_new_days: x.due_new_days,
+            due_fixed: x.due_fixed,
+            repeat_months: x.repeat_months,
+            steps: x
+                .steps
+                .into_iter()
+                .map(|s| TrainingStepView {
+                    kind: s.kind.into(),
+                    title: s.title,
+                    body: s.body,
+                    file_id: s.file_id.map(|i| i as u64),
+                    url: s.url,
+                    minutes: s.minutes,
+                    pass_mark: s.pass_mark,
+                    max_tries: s.max_tries,
+                    questions: s
+                        .questions
+                        .into_iter()
+                        .map(|q| TrainingQuestionView {
+                            prompt: q.prompt,
+                            answers: q.answers,
+                            right: q.right,
+                        })
+                        .collect(),
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingProgramView {
+    pub id: u64,
+    /// draft, published or archived.
+    pub status: String,
+    pub live_version: u32,
+    /// The version being edited, when there are unpublished changes.
+    pub draft_version: Option<u32>,
+    pub plan: TrainingPlanView,
+    pub audience_label: String,
+    /// People the shown plan reaches today.
+    pub reach: u32,
+    pub can_edit: bool,
+    pub updated_at_ns: u64,
+}
+
+impl From<t::Program> for TrainingProgramView {
+    fn from(x: t::Program) -> Self {
+        TrainingProgramView {
+            id: x.id as u64,
+            status: x.status,
+            live_version: x.live_version,
+            draft_version: x.draft_version,
+            plan: x.plan.into(),
+            audience_label: x.audience_label,
+            reach: x.reach,
+            can_edit: x.can_edit,
+            updated_at_ns: x.updated_at_ns,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingSummaryView {
+    pub id: u64,
+    pub title: String,
+    pub status: String,
+    pub live_version: u32,
+    pub has_draft: bool,
+    pub audience_label: String,
+    pub steps: u32,
+    pub minutes: u32,
+    pub due_new_days: Option<u32>,
+    pub due_fixed: Option<String>,
+    pub repeat_months: Option<u32>,
+    pub assigned: u32,
+    pub done: u32,
+    pub late: u32,
+    /// A manager's own program: their name.
+    pub made_by_manager: Option<String>,
+    pub can_edit: bool,
+}
+
+impl From<t::Summary> for TrainingSummaryView {
+    fn from(x: t::Summary) -> Self {
+        TrainingSummaryView {
+            id: x.id as u64,
+            title: x.title,
+            status: x.status,
+            live_version: x.live_version,
+            has_draft: x.has_draft,
+            audience_label: x.audience_label,
+            steps: x.steps,
+            minutes: x.minutes,
+            due_new_days: x.due_new_days,
+            due_fixed: x.due_fixed,
+            repeat_months: x.repeat_months,
+            assigned: x.assigned,
+            done: x.done,
+            late: x.late,
+            made_by_manager: x.made_by_manager,
+            can_edit: x.can_edit,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingGroupCount {
+    pub label: String,
+    pub count: u32,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingPublishPreview {
+    pub version: u32,
+    pub first: bool,
+    pub reach: u32,
+    pub finished: u32,
+    pub working: u32,
+    pub groups: Vec<TrainingGroupCount>,
+    pub due_now: String,
+}
+
+impl From<t::PublishPreview> for TrainingPublishPreview {
+    fn from(x: t::PublishPreview) -> Self {
+        TrainingPublishPreview {
+            version: x.version,
+            first: x.first,
+            reach: x.reach,
+            finished: x.finished,
+            working: x.working,
+            groups: x
+                .groups
+                .into_iter()
+                .map(|(label, count)| TrainingGroupCount { label, count })
+                .collect(),
+            due_now: x.due_now,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingTemplateView {
+    pub key: String,
+    pub title: String,
+}

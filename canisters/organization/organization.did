@@ -3327,14 +3327,18 @@ type Result_2 = variant { Ok : nat64; Err : ApiError };
 type Result_20 = variant { Ok : vec TransferCandidateView; Err : ApiError };
 type Result_200 = variant { Ok : TimelineView; Err : ApiError };
 type Result_201 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
-type Result_202 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_203 = variant { Ok : UndoneKind; Err : ApiError };
-type Result_204 = variant { Ok : SharedFilesView; Err : ApiError };
-type Result_205 = variant { Ok : vec WaitingBudgetView; Err : ApiError };
-type Result_206 = variant { Ok : Me; Err : ApiError };
-type Result_207 = variant { Ok : opt WorkStyleKey; Err : ApiError };
-type Result_208 = variant { Ok : MonthReviewOutcome; Err : ApiError };
+type Result_202 = variant { Ok : TrainingProgramView; Err : ApiError };
+type Result_203 = variant { Ok : vec TrainingSummaryView; Err : ApiError };
+type Result_204 = variant { Ok : TrainingPublishPreview; Err : ApiError };
+type Result_205 = variant { Ok : vec TrainingTemplateView; Err : ApiError };
+type Result_206 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_207 = variant { Ok : UndoneKind; Err : ApiError };
+type Result_208 = variant { Ok : SharedFilesView; Err : ApiError };
+type Result_209 = variant { Ok : vec WaitingBudgetView; Err : ApiError };
 type Result_21 = variant { Ok : vec BillAgingRow; Err : ApiError };
+type Result_210 = variant { Ok : Me; Err : ApiError };
+type Result_211 = variant { Ok : opt WorkStyleKey; Err : ApiError };
+type Result_212 = variant { Ok : MonthReviewOutcome; Err : ApiError };
 type Result_22 = variant { Ok : BudgetView; Err : ApiError };
 type Result_23 = variant { Ok : BudgetVersionsView; Err : ApiError };
 type Result_24 = variant { Ok : BudgetComparisonView; Err : ApiError };
@@ -4231,6 +4235,82 @@ type TopUpView = record {
   // The account the owner sends ICP to: this canister's principal.
   account : principal;
 };
+type TrainingGroupCount = record { count : nat32; label : text };
+type TrainingPlanView = record {
+  title : text;
+  // New people: due this many days after their start date.
+  due_new_days : opt nat32;
+  repeat_months : opt nat32;
+  audience : AudienceView;
+  steps : vec TrainingStepView;
+  // People already here: due on this date (YYYY-MM-DD).
+  due_fixed : opt text;
+};
+type TrainingProgramView = record {
+  id : nat64;
+  // draft, published or archived.
+  status : text;
+  live_version : nat32;
+  // The version being edited, when there are unpublished changes.
+  draft_version : opt nat32;
+  plan : TrainingPlanView;
+  updated_at_ns : nat64;
+  audience_label : text;
+  can_edit : bool;
+  // People the shown plan reaches today.
+  reach : nat32;
+};
+type TrainingPublishPreview = record {
+  first : bool;
+  groups : vec TrainingGroupCount;
+  due_now : text;
+  version : nat32;
+  finished : nat32;
+  working : nat32;
+  reach : nat32;
+};
+type TrainingQuestionView = record {
+  answers : vec text;
+  prompt : text;
+  // Index of the right answer.
+  right : nat32;
+};
+type TrainingStepKind = variant { Quiz; Read; Show; Watch };
+type TrainingStepView = record {
+  // Watch: a YouTube or Vimeo link.
+  url : opt text;
+  // Quiz: tries before a manager resets it; 0 means no limit.
+  max_tries : nat32;
+  title : text;
+  body : text;
+  kind : TrainingStepKind;
+  minutes : nat32;
+  // Quiz: right answers needed to pass.
+  pass_mark : nat32;
+  questions : vec TrainingQuestionView;
+  // Read: a PDF in Files.
+  file_id : opt nat64;
+};
+type TrainingSummaryView = record {
+  id : nat64;
+  status : text;
+  assigned : nat32;
+  title : text;
+  live_version : nat32;
+  due_new_days : opt nat32;
+  done : nat32;
+  late : nat32;
+  repeat_months : opt nat32;
+  minutes : nat32;
+  steps : nat32;
+  audience_label : text;
+  can_edit : bool;
+  // A manager's own program: their name.
+  made_by_manager : opt text;
+  has_draft : bool;
+  due_fixed : opt text;
+};
+type TrainingTemplateView = record { key : text; title : text };
 // The possible other side of a transfer (#296).
 type TransferCandidateView = record {
   legal_entity_id : nat64;
@@ -4387,6 +4467,8 @@ service : () -> {
   archive_loan : (nat64, bool) -> (Result_5);
   // Archives a company or location; everything is kept and can be restored.
   archive_node : (nat64) -> (Result_5);
+  // Archives a program: no new copies, records kept.
+  archive_training_program : (nat64) -> (Result_5);
   // Ask Business OS: answers a question in plain English with the caller's own
   // access, with "Open this" links. Personal details are replaced before the
   // question leaves Business OS and put back in the browser. Audited (no words).
@@ -5002,6 +5084,9 @@ service : () -> {
   preview_move : (MoveRequest) -> (Result_169) query;
   // Publishes the week's drafts and tells each person.
   publish_schedule : (nat64, text) -> (Result_7);
+  // Publishes the draft; `again` means everyone does it again. Returns how
+  // many people have it to do.
+  publish_training_program : (nat64, bool, bool) -> (Result_7);
   // The app's key for phone notifications (#487), made on first use. The browser
   // needs it to turn notifications on; the private half never leaves the canister.
   push_key : () -> (Result_46);
@@ -5189,6 +5274,8 @@ service : () -> {
   save_scenario : (opt nat64, nat64, text, vec LeverView) -> (Result_2);
   // Adds or changes a shift; it stays a draft until the week is published.
   save_shift : (ShiftInputView) -> (Result_2);
+  // Saves a new program (no id) or the draft of an existing one.
+  save_training_program : (opt nat64, TrainingPlanView) -> (Result_2);
   // Adds or changes a vendor with payment terms (accountants).
   save_vendor : (VendorView) -> (Result_2);
   // Saves the dashboard and its filters under a name, private or shared by link.
@@ -5427,12 +5514,24 @@ service : () -> {
   timesheets_to_approve : () -> (Result_201);
   // Records cash taken from a bank account into the fund.
   top_up_petty_cash : (PettyCashTopUpInput) -> (Result_2);
+  // Starts a draft from a starter template.
+  training_from_template : (text) -> (Result_2);
+  // One program for the builder: the draft when there is one.
+  training_program : (nat64) -> (Result_202) query;
+  // The Programs list: what the caller may see, with done and late counts.
+  training_programs : () -> (Result_203) query;
+  // What publishing the draft would do: who it goes to and who keeps it.
+  training_publish_preview : (nat64) -> (Result_204) query;
+  // How many people an audience reaches today, current and upcoming jobs.
+  training_reach : (AudienceView) -> (Result_7) query;
+  // The starter templates.
+  training_templates : () -> (Result_205) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_202) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_206) query;
   // Puts a line back in the inbox, reversing what its match posted.
   undo_bank_line : (nat64) -> (Result_5);
   // Takes back the caller's clock-in or clock-out from the last minute (#459).
-  undo_punch : () -> (Result_203);
+  undo_punch : () -> (Result_207);
   // Takes back a soft close. Accountant.
   undo_soft_close : (nat64, nat32) -> (Result_5);
   // Stops a bank account's feed; lines already in the inbox stay.
@@ -5446,7 +5545,7 @@ service : () -> {
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_5);
   // The files behind a share link, for whoever holds it.
-  view_shared_files : (text) -> (Result_204) query;
+  view_shared_files : (text) -> (Result_208) query;
   // Replaced by `open_shared_invoice`, which records each view (#212). Kept so
   // a page loaded before the change gets a clear answer instead of a missing method.
   view_shared_invoice : (text) -> (Result_149) query;
@@ -5458,13 +5557,13 @@ service : () -> {
   // Voids a draft that was never sent.
   void_invoice_draft : (nat64) -> (Result_5);
   // Budgets waiting for the caller's approval.
-  waiting_budgets : () -> (Result_205) query;
+  waiting_budgets : () -> (Result_209) query;
   // Who you are and the access you have now.
-  whoami : () -> (Result_206) query;
+  whoami : () -> (Result_210) query;
   // How the business works (0056): at its places, remote, or a mix. None until
   // the owner or an admin picks, which behaves as at its places.
-  work_style : () -> (Result_207) query;
+  work_style : () -> (Result_211) query;
   // Writes the Month in review for a signed-off version, once, within the
   // owner's Ask limits. A note instead when Ask can't go ahead.
-  write_month_review : (nat64) -> (Result_208);
+  write_month_review : (nat64) -> (Result_212);
 }
