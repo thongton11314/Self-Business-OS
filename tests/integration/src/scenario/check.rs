@@ -205,6 +205,7 @@ pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) 
         failed.join("; "),
     );
     version_3(d, o, &mut out);
+    version_4(d, o, &mut out);
     out
 }
 
@@ -378,5 +379,81 @@ fn version_3(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
             .as_ref()
             .is_ok_and(|c| c.iter().any(|c| c.name == super::shop::REVIEW_CYCLE)),
         format!("{cycles:?}"),
+    );
+}
+
+/// Version 4 (#564): the screens version 3 left empty have something to show,
+/// and some of it waits for a decision. Only where the run did them (not on
+/// the network).
+fn version_4(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
+    use super::extras;
+    use organization::directives_api::{DirectiveStatus, DirectiveView};
+    use organization::payroll_api::PayStubView;
+    use organization::time_api::{TimeFixView, TimeOffRequestView};
+    if !o.counts.contains_key("directives sent") {
+        return;
+    }
+    let off: ApiResult<Vec<TimeOffRequestView>> =
+        read(d, "marcus-reed", "time_off_requests_to_decide", ());
+    push(
+        out,
+        "a time-off request waits for the bakery manager".into(),
+        off.as_ref().is_ok_and(|v| v.len() == 1),
+        format!("{:?}", off.map(|v| v.len())),
+    );
+    let fixes: ApiResult<Vec<TimeFixView>> = read(d, "rosa-delgado", "time_fixes_to_approve", ());
+    push(
+        out,
+        "a time fix waits for the salon manager".into(),
+        fixes.as_ref().is_ok_and(|v| v.len() == 1),
+        format!("{:?}", fixes.map(|v| v.len())),
+    );
+    let open: ApiResult<Vec<DirectiveView>> = read(d, "jake-whitfield", "directives", ());
+    push(
+        out,
+        "the owner's directive is open for the bar manager".into(),
+        open.as_ref()
+            .is_ok_and(|v| v.iter().any(|x| x.status == DirectiveStatus::Open)),
+        format!("{:?}", open.map(|v| v.len())),
+    );
+    let mut wrong = Vec::new();
+    for c in o.loading() {
+        let banks: ApiResult<Vec<BankAccountView>> = read(
+            d,
+            "morgan-ellis",
+            "list_bank_accounts",
+            (o.companies[c.key],),
+        );
+        let Some(bank) = banks.ok().and_then(|b| b.first().map(|b| b.id)) else {
+            wrong.push(format!("{}: no bank account", c.name));
+            continue;
+        };
+        let rec: ApiResult<BankReconciliationView> = read(
+            d,
+            "morgan-ellis",
+            "bank_reconciliation",
+            (bank, "2026-11".to_string()),
+        );
+        match rec {
+            Ok(r)
+                if r.signed_off_by.is_some() && r.statement_end_cents == Some(r.book_end_cents) => {
+            }
+            other => wrong.push(format!("{}: {other:?}", c.name)),
+        }
+    }
+    push(
+        out,
+        "November's bank statement is signed off for every company".into(),
+        wrong.is_empty(),
+        wrong.join("; "),
+    );
+    let stubs: ApiResult<Vec<PayStubView>> = read(d, "ethan-brooks", "my_pay_stubs", ());
+    push(
+        out,
+        "a bookkeeper sees their pay stub".into(),
+        stubs
+            .as_ref()
+            .is_ok_and(|v| v.iter().any(|s| s.period_start == extras::PAY_START)),
+        format!("{:?}", stubs.map(|v| v.len())),
     );
 }
