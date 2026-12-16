@@ -29,7 +29,12 @@ async function dpk(api: VaultApi): Promise<DerivedPublicKey> {
 
 /** Seals fields to an identity (no key needed to encrypt). */
 export async function seal(api: VaultApi, identity: Uint8Array, f: SensitiveFields): Promise<Uint8Array> {
-  const msg = new TextEncoder().encode(JSON.stringify(f));
+  return sealJson(api, identity, f);
+}
+
+/** Seals any JSON value to an identity, such as a review's text (#536). */
+export async function sealJson(api: VaultApi, identity: Uint8Array, value: unknown): Promise<Uint8Array> {
+  const msg = new TextEncoder().encode(JSON.stringify(value));
   return IbeCiphertext.encrypt(await dpk(api), IbeIdentity.fromBytes(identity), msg, IbeSeed.random()).serialize();
 }
 
@@ -48,6 +53,11 @@ export async function key(api: VaultApi, target: { company: bigint; version?: nu
 }
 
 export function open(vetKey: VetKey, ciphertext: Uint8Array): SensitiveFields {
+  return openJson(vetKey, ciphertext) as SensitiveFields;
+}
+
+/** Opens a JSON value sealed with `sealJson`. */
+export function openJson(vetKey: VetKey, ciphertext: Uint8Array): unknown {
   const plain = IbeCiphertext.deserialize(ciphertext).decrypt(vetKey);
-  return JSON.parse(new TextDecoder().decode(plain)) as SensitiveFields;
+  return JSON.parse(new TextDecoder().decode(plain));
 }
