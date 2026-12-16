@@ -4591,10 +4591,6 @@
     "text": "và cộng đồng đóng góp",
     "source": "4c124adb"
   },
-  "loc.pickSuggestion": {
-    "text": "Chọn một gợi ý trong danh sách, hoặc bấm vào bản đồ.",
-    "source": "ddb8b626"
-  },
   "loc.search": {
     "text": "Tìm doanh nghiệp hoặc địa chỉ",
     "source": "41f21cf2"
@@ -4606,6 +4602,26 @@
   "loc.searchHint": {
     "text": "Tên doanh nghiệp hoặc địa chỉ",
     "source": "0acadd27"
+  },
+  "loc.searching": {
+    "text": "Đang tìm…",
+    "source": "2713de23"
+  },
+  "loc.noMatch": {
+    "text": "Không tìm thấy doanh nghiệp hay địa chỉ nào cho “{text}”.",
+    "source": "ba21f2f8"
+  },
+  "loc.noMatchHelp": {
+    "text": "Hãy thử số nhà, tên đường và thành phố. Vẫn không thấy? Bấm Đặt lên bản đồ cạnh địa điểm, rồi bấm vào vị trí trên bản đồ hoặc nhập tọa độ.",
+    "source": "08af1e32"
+  },
+  "loc.noMatchPlacing": {
+    "text": "Hãy thử số nhà, tên đường và thành phố, hoặc bấm vào vị trí trên bản đồ, hoặc nhập tọa độ bên dưới.",
+    "source": "d9aeef6e"
+  },
+  "loc.searchFailed": {
+    "text": "Google hiện không phản hồi. Hãy bấm vào vị trí trên bản đồ, hoặc nhập tọa độ.",
+    "source": "406ff950"
   },
   "loc.whichTitle": {
     "text": "Đây là địa điểm nào?",
