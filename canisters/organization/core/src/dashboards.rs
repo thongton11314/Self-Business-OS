@@ -142,6 +142,13 @@ pub const LIBRARY: &[WidgetInfo] = &[
         series: &["Worked today"],
     },
     WidgetInfo {
+        key: "team_hours_week",
+        title: "Team hours this week",
+        chart: "list",
+        measure: Measure::Minutes,
+        series: &["Worked", "Scheduled"],
+    },
+    WidgetInfo {
         key: "unusual_activity",
         title: "Unusual activity",
         chart: "list",
@@ -577,6 +584,7 @@ pub fn widget(
         "approvals_waiting" => approvals_waiting(conn, ctx, &s)?,
         "hours_this_week" => hours_this_week(conn, ctx, &s)?,
         "who_worked_today" => who_worked_today(conn, ctx, &s, filter)?,
+        "team_hours_week" => team_hours_week(conn, ctx, &s, filter)?,
         "unusual_activity" => unusual_activity(conn, ctx, &s, period)?,
         "headcount" => headcount(conn, &s, period)?,
         _ => unreachable!("every library widget is handled"),
@@ -1234,6 +1242,61 @@ fn who_worked_today(
         (0, _) => "Nobody has clocked in today yet.".into(),
         (n, 0) => format!("{n} worked today; {now_in} clocked in now."),
         (n, m) => format!("{n} worked today; {now_in} clocked in now, {m} missed a clock-out."),
+    };
+    Ok((finding, rows))
+}
+
+/// This week's Team hours (#535), through the Time screen's own read: each
+/// person's worked and scheduled minutes, red for a no-show, amber for a late
+/// start or less than 2 hours to overtime.
+fn team_hours_week(
+    conn: &Connection,
+    ctx: &Ctx,
+    s: &Scope,
+    f: &Filter,
+) -> CoreResult<(String, Vec<Row>)> {
+    if s.units_with(conn, cap::TIME_READ)?.is_empty() {
+        return Ok((NOTHING.into(), vec![]));
+    }
+    let from = local_midnight_ns(&s.week_start(), &s.tz);
+    let to = from + 7 * 86_400 * 1_000_000_000;
+    let t = crate::team_hours::team_hours(conn, ctx, f.location_id.or(f.company_id), from, to)?;
+    let near = crate::team_hours::WEEK_MINUTES - 120;
+    let rows: Vec<Row> = t
+        .rows
+        .iter()
+        .take(MAX_ROWS)
+        .map(|r| {
+            let status = if r.no_shows > 0 {
+                3
+            } else if r.late > 0 || r.last_week_minutes >= near {
+                2
+            } else if r.clocked_in_now {
+                1
+            } else {
+                0
+            };
+            Row {
+                status,
+                ..row(
+                    r.person_name.clone(),
+                    vec![r.minutes as i64, r.scheduled_minutes as i64],
+                )
+            }
+        })
+        .collect();
+    let (on, all) = t.rows.iter().fold((0, 0), |(on, all), r| {
+        (on + r.on_time, all + r.on_time + r.late + r.no_shows)
+    });
+    let over = t.rows.iter().filter(|r| r.overtime_minutes > 0).count();
+    let rate = (on * 100 + all / 2).checked_div(all);
+    let finding = match rate {
+        _ if t.rows.is_empty() => "Nobody has worked or been scheduled this week yet.".into(),
+        None => format!(
+            "{} people this week; no published shifts to check.",
+            t.rows.len()
+        ),
+        Some(p) => format!("{p}% of shifts started on time; {over} over 40 hours."),
     };
     Ok((finding, rows))
 }

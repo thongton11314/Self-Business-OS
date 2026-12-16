@@ -71,3 +71,27 @@
     overflow-wrap: break-word;
   }
 }
+
+/* Touch screens (#514, WCAG 2.5.8): buttons, links and pickers in the main area are
+   at least 44 px tall, by padding rather than larger text. Links inside a sentence
+   are exempt. Base layer, so a screen's own sizes for bigger targets still apply. */
+@media (pointer: coarse) {
+  @layer base {
+    main :is(button, select, summary, input:not([type="checkbox"], [type="radio"], [type="range"])),
+    main a:not(:is(p, label, h1, h2, h3, h4) a) {
+      min-height: 44px;
+    }
+    main button {
+      min-width: 44px;
+    }
+    /* A link is inline, so it needs a box to be tall; buttons already centre their text. */
+    main a:not(:is(p, label, h1, h2, h3, h4) a) {
+      display: inline-flex;
+      align-items: center;
+    }
+    main :is(input[type="checkbox"], input[type="radio"]) {
+      min-width: 24px;
+      min-height: 24px;
+    }
+  }
+}

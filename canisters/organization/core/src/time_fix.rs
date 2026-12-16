@@ -9,7 +9,8 @@
 //! - **Busy days:** a day with more clock-ins and outs than the place allows
 //!   (default 6) is flagged for the manager. Nothing is ever blocked.
 //! - **Rules:** Owners and Global Admins (`org.manage`) set the numbers for a
-//!   place and the places below it; the automatic clock-out limit (#460) lives here too.
+//!   place and the places below it; the automatic clock-out limit (#460) and the
+//!   on-time grace for Team hours (#535) live here too.
 
 use crate::access::{self, cap};
 use crate::localtime;
@@ -30,12 +31,14 @@ pub const MAX_PENDING: i64 = 10;
 pub const MAX_SHIFT_NS: u64 = 24 * NS_PER_HOUR;
 const MAX_REASON: usize = 300;
 
-/// The rules a place follows. Defaults: 12 hours, 6 punches, 7 days.
+/// The rules a place follows. Defaults: 12 hours, 6 punches, 7 days, 5 minutes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub auto_out_hours: u32,
     pub busy_punches: u32,
     pub fix_days: u32,
+    /// Minutes after a shift's start that still count as on time (#535).
+    pub late_grace_min: u32,
 }
 
 impl Default for Rules {
@@ -44,6 +47,7 @@ impl Default for Rules {
             auto_out_hours: 12,
             busy_punches: 6,
             fix_days: 7,
+            late_grace_min: 5,
         }
     }
 }
@@ -54,6 +58,7 @@ pub struct RuleSetting {
     pub auto_out_hours: Option<u32>,
     pub busy_punches: Option<u32>,
     pub fix_days: Option<u32>,
+    pub late_grace_min: Option<u32>,
 }
 
 /// The rules at a place: each number from the nearest place that sets it.
@@ -64,6 +69,7 @@ pub fn rules_at(conn: &Connection, place: i64) -> CoreResult<Rules> {
             r.auto_out_hours = r.auto_out_hours.or(s.auto_out_hours);
             r.busy_punches = r.busy_punches.or(s.busy_punches);
             r.fix_days = r.fix_days.or(s.fix_days);
+            r.late_grace_min = r.late_grace_min.or(s.late_grace_min);
         }
     }
     let d = Rules::default();
@@ -71,19 +77,22 @@ pub fn rules_at(conn: &Connection, place: i64) -> CoreResult<Rules> {
         auto_out_hours: r.auto_out_hours.unwrap_or(d.auto_out_hours),
         busy_punches: r.busy_punches.unwrap_or(d.busy_punches),
         fix_days: r.fix_days.unwrap_or(d.fix_days),
+        late_grace_min: r.late_grace_min.unwrap_or(d.late_grace_min),
     })
 }
 
 fn own_setting(conn: &Connection, node: i64) -> CoreResult<Option<RuleSetting>> {
     Ok(conn
         .query_row(
-            "SELECT auto_out_hours, busy_punches, fix_days FROM clock_rule WHERE node_id = ?1",
+            "SELECT auto_out_hours, busy_punches, fix_days, late_grace_min FROM clock_rule
+             WHERE node_id = ?1",
             [node],
             |r| {
                 Ok(RuleSetting {
                     auto_out_hours: r.get(0)?,
                     busy_punches: r.get(1)?,
                     fix_days: r.get(2)?,
+                    late_grace_min: r.get(3)?,
                 })
             },
         )
@@ -96,7 +105,8 @@ pub fn rule_settings(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<(i64, RuleS
         return Err(CoreError::Denied("needs a role in this business".into()));
     }
     let mut stmt = conn.prepare_cached(
-        "SELECT node_id, auto_out_hours, busy_punches, fix_days FROM clock_rule ORDER BY node_id",
+        "SELECT node_id, auto_out_hours, busy_punches, fix_days, late_grace_min FROM clock_rule
+         ORDER BY node_id",
     )?;
     let rows = stmt.query_map([], |r| {
         Ok((
@@ -105,6 +115,7 @@ pub fn rule_settings(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<(i64, RuleS
                 auto_out_hours: r.get(1)?,
                 busy_punches: r.get(2)?,
                 fix_days: r.get(3)?,
+                late_grace_min: r.get(4)?,
             },
         ))
     })?;
@@ -124,23 +135,25 @@ pub fn set_rules(conn: &Connection, ctx: &Ctx, node: i64, s: &RuleSetting) -> Co
     check(s.auto_out_hours, 4, 24, "the automatic clock-out")?;
     check(s.busy_punches, 2, 50, "the busy-day number")?;
     check(s.fix_days, 1, 31, "how far back fixes go")?;
+    check(s.late_grace_min, 0, 60, "the on-time grace")?;
     let before = own_setting(conn, node)?;
     if *s == RuleSetting::default() {
         conn.execute("DELETE FROM clock_rule WHERE node_id = ?1", [node])?;
     } else {
         conn.execute(
             "INSERT INTO clock_rule (node_id, auto_out_hours, busy_punches, fix_days, updated_by,
-                 updated_at_ns)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 updated_at_ns, late_grace_min)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT (node_id) DO UPDATE SET auto_out_hours = ?2, busy_punches = ?3,
-                 fix_days = ?4, updated_by = ?5, updated_at_ns = ?6",
+                 fix_days = ?4, updated_by = ?5, updated_at_ns = ?6, late_grace_min = ?7",
             rusqlite::params![
                 node,
                 s.auto_out_hours,
                 s.busy_punches,
                 s.fix_days,
                 &ctx.actor,
-                ctx.now_ns as i64
+                ctx.now_ns as i64,
+                s.late_grace_min
             ],
         )?;
     }

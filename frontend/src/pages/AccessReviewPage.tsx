@@ -1,6 +1,7 @@
 // Admin > Access review (#289; decision 0003 #10). Every 90 days the owner goes
 // through every grant in force and keeps or removes each one. The canister
 // allows only the owner and refuses removing their own access.
+import { AccessMode } from "../bindings/organization/enums";
 import { PersonLabel, usePeopleNames, type PersonName } from "../people/names";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -57,7 +58,7 @@ export function AccessReviewScreen({
   const overdue = data.due_ns <= now;
   return (
     <div>
-      <h1>{t("review.title")}</h1>
+      <h1 className="mb-2 text-2xl font-semibold">{t("review.title")}</h1>
       <p>{t("review.intro")}</p>
       <p role={overdue ? "status" : undefined}>{overdue ? t("review.overdue", { date: day(data.due_ns) }) : t("review.dueOn", { date: day(data.due_ns) })}</p>
       <div className="table-wrap">
@@ -77,7 +78,10 @@ export function AccessReviewScreen({
             {data.grants.map((g) => (
               <tr key={g.grant_id.toString()}>
                 <td>{g.person_name ? <span title={g.principal}>{g.person_name}</span> : <PersonLabel principal={g.principal} names={names} />}</td>
-                <td>{g.role_name}</td>
+                {/* Operate or oversee tells two grants for one person and place apart (#519). */}
+                <td>
+                  {g.role_name} · {g.mode === AccessMode.Operate ? t("admin.operate") : t("admin.oversee")}
+                </td>
                 <td>{g.node_name}</td>
                 <td>
                   {day(g.valid_from_ns)}

@@ -40,6 +40,7 @@ pub mod loyalty_api;
 pub mod mailer;
 pub mod map_api;
 pub mod money_in;
+pub mod moves_api;
 pub mod ops_api;
 pub mod outcall;
 pub mod payroll_api;
@@ -1165,6 +1166,26 @@ fn time_timeline_csv(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResu
     })
 }
 
+/// Team hours (#535): each person's worked and scheduled hours, on-time rate,
+/// no-shows, overtime and days off at a place and below (or everywhere the
+/// caller reaches), up to a year. Without `time.read`, only the caller's own row.
+#[ic_cdk::query]
+fn time_team_hours(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult<TeamHoursView> {
+    let place = place_id.map(id).transpose()?;
+    guard::query("time_team_hours", |c, ctx| {
+        Ok(bos_core::team_hours::team_hours(c, ctx, place, from_ns, to_ns)?.into())
+    })
+}
+
+/// Team hours as a CSV file, cells guarded against formulas. Audited.
+#[ic_cdk::update]
+fn time_team_hours_csv(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult<String> {
+    let place = place_id.map(id).transpose()?;
+    guard::update("time_team_hours_csv", None, |c, ctx| {
+        bos_core::team_hours::team_hours_csv(c, ctx, place, from_ns, to_ns)
+    })
+}
+
 /// A manager fixes someone's clock times, with a reason. Never their own.
 #[ic_cdk::update]
 fn fix_time_entry(
@@ -1821,7 +1842,7 @@ fn set_map_pin(node_id: u64, lat_e6: i64, lng_e6: i64, from_search: bool) -> Api
 }
 
 /// Records that the caller owns or runs the business Google lists for this
-/// office or location (#544, decision 0072). Admins and the owner; audited.
+/// office or location (#544, decision 0073). Admins and the owner; audited.
 #[ic_cdk::update]
 fn confirm_place_owner(node_id: u64, google_place_id: String) -> ApiResult<()> {
     let id = api::id(node_id)?;
@@ -4367,7 +4388,7 @@ fn list_sales_days(day: String, unit_id: Option<u64>) -> ApiResult<Vec<SalesDayV
 }
 
 /// Sales from `from` to `to` (both included, at most 92 days) at every location
-/// the caller may read, or one: each place's days added up (decision 0070).
+/// the caller may read, or one: each place's days added up (decision 0072).
 #[ic_cdk::query]
 fn list_sales_range(
     from: String,
@@ -5127,6 +5148,47 @@ fn record_last_day(req: hiring_api::LastDayRequest) -> ApiResult<u64> {
     let person = id(req.person_id)?;
     guard::update("record_last_day", None, |c, ctx| {
         bos_core::hiring::record_last_day(c, ctx, person, &req.last_day, &req.reason)
+    })
+}
+
+/// What moving a person to another place would do (#524), without saving.
+#[ic_cdk::query]
+fn preview_move(req: moves_api::MoveRequest) -> ApiResult<moves_api::MovePlanView> {
+    let core = req.to_core()?;
+    guard::query("preview_move", |c, ctx| {
+        Ok(bos_core::moves::preview(c, ctx, &core)?.into())
+    })
+}
+
+/// Moves a person to another place from a first day: the old job ends the day
+/// before, a linked job starts, and access moves at local midnight (#524,
+/// decision 0072). HR at both places or the owner. Returns the move's id.
+#[ic_cdk::update]
+fn move_person(req: moves_api::MoveRequest) -> ApiResult<u64> {
+    let core = req.to_core()?;
+    guard::update("move_person", None, |c, ctx| {
+        bos_core::moves::move_person(c, ctx, &core).map(|id| id as u64)
+    })
+}
+
+/// Cancels a move before its first day: the old job and access come back.
+#[ic_cdk::update]
+fn cancel_move(move_id: u64) -> ApiResult<()> {
+    let mv = id(move_id)?;
+    guard::update("cancel_move", None, |c, ctx| {
+        bos_core::moves::cancel(c, ctx, mv)
+    })
+}
+
+/// A person's moves, newest first.
+#[ic_cdk::query]
+fn person_moves(person_id: u64) -> ApiResult<Vec<moves_api::MoveView>> {
+    let person = id(person_id)?;
+    guard::query("person_moves", |c, ctx| {
+        Ok(bos_core::moves::list(c, ctx, person)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     })
 }
 

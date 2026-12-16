@@ -100,6 +100,7 @@ fn rules_default_follow_the_place_above_and_only_owners_or_admins_set_them() {
         auto_out_hours: Some(10),
         busy_punches: None,
         fix_days: Some(3),
+        late_grace_min: Some(10),
     };
     assert!(set_rules(&s.conn, &at(MANAGER, NOW), s.location_1, &org).is_err());
     set_rules(&s.conn, &at(OWNER, NOW), s.root, &org).unwrap();
@@ -113,7 +114,8 @@ fn rules_default_follow_the_place_above_and_only_owners_or_admins_set_them() {
         Rules {
             auto_out_hours: 10,
             busy_punches: 8,
-            fix_days: 3
+            fix_days: 3,
+            late_grace_min: 10,
         }
     );
     let bad = RuleSetting {
@@ -121,6 +123,11 @@ fn rules_default_follow_the_place_above_and_only_owners_or_admins_set_them() {
         ..RuleSetting::default()
     };
     assert!(set_rules(&s.conn, &at(OWNER, NOW), s.root, &bad).is_err());
+    let slow = RuleSetting {
+        late_grace_min: Some(61),
+        ..RuleSetting::default()
+    };
+    assert!(set_rules(&s.conn, &at(OWNER, NOW), s.root, &slow).is_err());
     set_rules(
         &s.conn,
         &at(OWNER, NOW),

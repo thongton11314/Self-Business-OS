@@ -731,8 +731,28 @@ pub fn tools() -> Value {
     let mut all = read_tools();
     if let (Some(a), Value::Array(d)) = (all.as_array_mut(), draft_tools()) {
         a.extend(d);
+        a.push(move_tool());
     }
     all
+}
+
+/// Plans a move between places for the Move form (#524); nothing is saved.
+fn move_tool() -> Value {
+    json!({
+        "name": "plan_move",
+        "description": "Works out what moving a person to another place would do (#524): their last day at the old place, when their access moves (local midnight), shifts removed, and whether the new place is another employer. Nothing is saved: it returns a link to the Move form on the person's page, filled in, where the person checks it and presses Schedule move. person is the name or placeholder from the question; place_id is the new location or company from list_places; first_day is YYYY-MM-DD.",
+        "strict": true,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "person": {"type": "string"},
+                "place_id": {"type": "integer"},
+                "first_day": {"type": "string", "description": "YYYY-MM-DD, the first day at the new place."}
+            },
+            "required": ["person", "place_id", "first_day"],
+            "additionalProperties": false
+        }
+    })
 }
 
 fn read_tools() -> Value {
@@ -801,6 +821,20 @@ fn read_tools() -> Value {
                     "days": {"type": "integer", "description": "How many days back from now, 1 to 31."}
                 },
                 "required": ["place_id", "days"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "team_hours",
+            "description": "Team hours for today, this week (Monday to Sunday) or this year so far, at a place or everywhere the person sees: per person, hours worked and scheduled, overtime over 40 hours a week, hours this week, on-time rate (clock-in within the place's grace after a published shift's start), late starts, no-shows, whether they are clocked in now, missed clock-outs and days off. Someone without time access sees only their own.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "place_id": {"type": ["integer", "null"], "description": "A place id from list_places; null for every place."},
+                    "period": {"type": "string", "enum": ["today", "week", "year"], "description": "today, this week, or this year so far."}
+                },
+                "required": ["place_id", "period"],
                 "additionalProperties": false
             }
         },
@@ -913,6 +947,7 @@ pub fn run_tool(
         "team_by_state" => team_by_state(conn, ctx),
         "my_tasks" => my_tasks(conn, ctx, red),
         "who_worked_when" => who_worked_when(conn, ctx, red, input),
+        "team_hours" => team_hours(conn, ctx, red, input),
         "bills_and_invoices_due" => bills_and_invoices_due(conn, ctx, red, input),
         "bank_inbox" => bank_inbox(conn, ctx, input),
         "budget_vs_actual" => budget_vs_actual(conn, ctx, input),
@@ -920,6 +955,7 @@ pub fn run_tool(
         "draft_journal" => draft_journal(conn, ctx, input),
         "draft_invoice" => draft_invoice(conn, ctx, input),
         "draft_scenario" => draft_scenario(conn, ctx, input),
+        "plan_move" => plan_move(conn, ctx, red, input),
         _ => return error("there is no tool with that name"),
     };
     match out {
@@ -1008,6 +1044,71 @@ fn who_worked_when(
         json!({"days": days, "people": t.rows.len(), "only_their_own": t.own_only, "rows": rows}),
         "Open the timeline",
         "/time?tab=timeline",
+    ))
+}
+
+/// The Time screen's Team hours through its own read (#535). Periods are at
+/// the organization's time zone.
+fn team_hours(
+    conn: &Connection,
+    ctx: &Ctx,
+    red: &mut Redactor,
+    input: &Value,
+) -> CoreResult<ToolOutput> {
+    let period = input["period"].as_str().unwrap_or("week");
+    let place = input["place_id"].as_i64();
+    let root = crate::org::root(conn)?.ok_or_else(|| CoreError::NotFound("organization".into()))?;
+    let tz = crate::org::get(conn, root)?.time_zone;
+    let today = crate::localtime::local_date(ctx.now_ns, &tz);
+    let day = crate::localtime::day_number(&today).unwrap_or(0);
+    let first = match period {
+        "today" => today.clone(),
+        "year" => format!("{}-01-01", &today[..4]),
+        _ => crate::localtime::add_days(&today, -crate::localtime::weekday(day))
+            .unwrap_or_else(|| today.clone()),
+    };
+    let from = crate::localtime::local_ns(&first, 0, &tz).unwrap_or(ctx.now_ns);
+    let to = match period {
+        "today" => crate::localtime::local_ns(
+            &crate::localtime::add_days(&today, 1).unwrap_or_default(),
+            0,
+            &tz,
+        ),
+        "year" => Some(ctx.now_ns.max(from + 1)),
+        _ => crate::localtime::local_ns(
+            &crate::localtime::add_days(&first, 7).unwrap_or_default(),
+            0,
+            &tz,
+        ),
+    }
+    .unwrap_or(ctx.now_ns.max(from + 1));
+    let t = crate::team_hours::team_hours(conn, ctx, place, from, to)?;
+    let hours = |m: u64| format!("{}.{:02}", m / 60, (m % 60) * 100 / 60);
+    let rows: Vec<Value> = t
+        .rows
+        .iter()
+        .take(LIST_CAP)
+        .map(|r| {
+            json!({
+                "person": red.text(&r.person_name),
+                "hours": hours(r.minutes),
+                "scheduled_hours": hours(r.scheduled_minutes),
+                "overtime_hours": hours(r.overtime_minutes),
+                "hours_this_week": hours(r.last_week_minutes),
+                "on_time_percent": r.on_time_pct(),
+                "late_starts": r.late,
+                "no_shows": r.no_shows,
+                "not_in_yet": r.not_in_yet,
+                "clocked_in_now": r.clocked_in_now,
+                "missed_clock_outs": r.missed_clock_outs,
+                "days_off": r.time_off_days,
+            })
+        })
+        .collect();
+    Ok(output(
+        json!({"period": period, "from": first, "people": t.rows.len(), "only_their_own": t.own_only, "rows": rows}),
+        "Open Team hours",
+        &format!("/time?tab=hours&period={period}"),
     ))
 }
 
@@ -1225,6 +1326,98 @@ fn job_sites(conn: &Connection, ctx: &Ctx, input: &Value) -> CoreResult<ToolOutp
         link: Some(Link {
             label: "Locations map".into(),
             path: "/locations".into(),
+        }),
+        draft: None,
+    })
+}
+
+/// Plans a move for the Move form (#524); the person saves it there.
+fn plan_move(
+    conn: &Connection,
+    ctx: &Ctx,
+    red: &mut Redactor,
+    v: &Value,
+) -> CoreResult<ToolOutput> {
+    let asked = v["person"].as_str().unwrap_or("").trim().to_string();
+    let name = red
+        .map
+        .iter()
+        .find(|(t, _)| *t == asked)
+        .map(|(_, n)| n.clone())
+        .unwrap_or(asked);
+    let place = v["place_id"]
+        .as_i64()
+        .ok_or_else(|| CoreError::Invalid("place_id is required".into()))?;
+    let first_day = v["first_day"].as_str().unwrap_or("").trim().to_string();
+    let n = crate::org::get(conn, place)?;
+    let (company, location) = match n.legal_entity_id {
+        Some(c) if c != place => (c, Some(place)),
+        _ => (place, None),
+    };
+    let ids: Vec<i64> = conn
+        .prepare_cached("SELECT id FROM person WHERE display_name = ?1 COLLATE NOCASE LIMIT 5")?
+        .query_map([&name], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut jobs = Vec::new();
+    for id in ids {
+        if let Ok(p) = crate::people::get_person(conn, ctx, id) {
+            jobs.extend(
+                p.jobs
+                    .into_iter()
+                    .filter(|j| j.current && j.end_date.is_none()),
+            );
+        }
+    }
+    let job = match jobs.as_slice() {
+        [one] => one.clone(),
+        [] => {
+            return Err(CoreError::NotFound(
+                "no one by that name with a current job the person can see".into(),
+            ))
+        }
+        _ => {
+            return Err(CoreError::Invalid(
+                "more than one current job matches; ask which place they move from".into(),
+            ))
+        }
+    };
+    let plan = crate::moves::preview(
+        conn,
+        ctx,
+        &crate::moves::MoveInput {
+            job_id: job.id,
+            company_id: company,
+            location_id: location,
+            first_day: first_day.clone(),
+            job_title_id: None,
+            manager_id: None,
+            reason: None,
+        },
+    )?;
+    let from = crate::org::get(conn, plan.from_place)?.name;
+    Ok(ToolOutput {
+        content: json!({
+            "person": red.name(&name),
+            "from": from,
+            "to": n.name,
+            "last_day": plan.last_day,
+            "first_day": plan.first_day,
+            "access_moves_at_local_midnight": crate::localtime::local_time_hm(plan.moves_at_ns, &plan.time_zone),
+            "access_moving": plan.access_moving,
+            "access_left_for_owner": plan.access_left,
+            "shifts_removed": plan.shifts_removed,
+            "claims_waiting_at_old_place": plan.claims_waiting,
+            "new_employer": plan.new_employer,
+            "saved": false,
+        })
+        .to_string(),
+        is_error: false,
+        link: Some(Link {
+            label: "Open the Move form".into(),
+            path: format!(
+                "/admin/people?person={}&move={}&to={}&day={}",
+                plan.person_id, job.id, place, plan.first_day
+            ),
         }),
         draft: None,
     })

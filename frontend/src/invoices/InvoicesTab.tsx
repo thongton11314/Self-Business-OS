@@ -25,7 +25,7 @@ import { button, input, primary, table, th } from "../books/style";
 import { daysBetween, lineAmount, parseQty, qtyText } from "./math";
 import { RetainerPanel, type RetainerActions } from "./Retainer";
 import { JobSitesPanel, type JobSiteActions } from "./JobSites";
-import { dateLocale, formatDate, getLang, translate, useT, type MessageKey } from "../i18n";
+import { dateLocale, formatDate, getLang, translate, useT, type MessageKey, shortDate } from "../i18n";
 import { withRequestKey } from "../api/requestKey";
 
 export type Rights = { work: boolean; approveCredits: boolean };
@@ -232,7 +232,7 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
                   </button>
                 </td>
                 <td>{i.client_name}</td>
-                <td>{i.due_date ?? ""}</td>
+                <td className="whitespace-nowrap">{i.due_date ? shortDate(i.due_date) : ""}</td>
                 <td>
                   {t(STATUS_LABEL[i.status])}
                   {isOverdue(i, on) && <span className="ml-1 text-red-600">overdue</span>}

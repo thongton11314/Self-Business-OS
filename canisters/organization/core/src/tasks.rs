@@ -116,6 +116,7 @@ pub fn record_path(record: &str) -> Option<String> {
         "auto_out" => "/time".into(),
         "shift" => "/today".into(),
         "schedule" => "/today".into(),
+        "job_move" => "/admin/people".into(),
         _ => return None,
     })
 }

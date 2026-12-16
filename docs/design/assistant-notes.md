@@ -73,6 +73,7 @@ Five more read tools, each calling the screen's own core read with the caller's 
 |---|---|---|
 | `my_tasks` | `tasks::inbox`; each item carries `open`, the path where it is acted on (`Task::path`, #365) | `/tasks` |
 | `who_worked_when` | `timeline::timeline` (#390): hours, overtime, shifts, missed clock-outs and edits per person over the last 1 to 31 days; staff get only their own row | `/time?tab=timeline` |
+| `team_hours` | `team_hours::team_hours` (#535): today, this week or this year so far: hours worked and scheduled, overtime, on-time rate, late starts, no-shows, who is in now, missed clock-outs and days off per person; staff get only their own row | `/time?tab=hours&period=…` |
 | `bills_and_invoices_due` | `bills::aging` and `invoices::aging` for one company; totals and late amounts, vendor and client names redacted | `/bills?tab=bills` |
 | `bank_inbox` | `bank::list_accounts`: lines waiting per account (name and last 4 only) | `/bank?tab=inbox` |
 | `budget_vs_actual` | `budget_actual::compare` for a company or one of its places over a month range | `/plans?tab=actual` |

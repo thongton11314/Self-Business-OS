@@ -22,3 +22,6 @@ export function useMedia(query: string) {
 
 /** Under 640 px, Tailwind's `sm` breakpoint. */
 export const PHONE = "(max-width: 639px)";
+
+/** From 1024 px, Tailwind's `lg` breakpoint. */
+export const DESKTOP = "(min-width: 1024px)";

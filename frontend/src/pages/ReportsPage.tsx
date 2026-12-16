@@ -19,6 +19,8 @@ import { MonthEndVersions, SalesTaxReport } from "../reports/MonthEnd";
 import { useRoles } from "../shell/Shell";
 import { RoleKey } from "../bindings/organization/organization";
 import { useT, type MessageKey } from "../i18n";
+import { Tabs } from "../nav/Tabs";
+import { useTabParam } from "../nav/tabs";
 
 type View = StatementKind | "TrialBalance" | "SalesTax" | "MonthEnd";
 
@@ -36,6 +38,15 @@ export function linkFilters(search: string): { scope?: string; from?: number; to
     basis: q.get("basis") === "cash" ? BasisKey.Cash : undefined,
   };
 }
+/** Each view's name in the address, `/reports?tab=balance-sheet` (#511, decision 0037). */
+const SLUG: Record<View, string> = {
+  [StatementKind.ProfitAndLoss]: "pnl",
+  [StatementKind.BalanceSheet]: "balance-sheet",
+  [StatementKind.CashFlow]: "cash-flow",
+  TrialBalance: "trial-balance",
+  SalesTax: "sales-tax",
+  MonthEnd: "month-end",
+};
 const isStatement = (v: View): v is StatementKind => (Object.values(StatementKind) as string[]).includes(v);
 
 export function ReportsPage() {
@@ -54,7 +65,12 @@ export function ReportsPage() {
   const fyMonth = nodes.find((n) => n.id === company)?.entity?.fiscal_year_start_month ?? 1;
   const [from, setFrom] = useState(link.from ?? fiscalYearStart(thisMonth, fyMonth));
   const [to, setTo] = useState(link.to ?? thisMonth);
-  const [view, setView] = useState<View>(link.view ?? StatementKind.ProfitAndLoss);
+  const views: View[] = [StatementKind.ProfitAndLoss, StatementKind.BalanceSheet, StatementKind.CashFlow, ...(company !== undefined ? (["TrialBalance", "SalesTax", "MonthEnd"] as const) : [])];
+  const [tab, setTab] = useTabParam(
+    views.map((v) => SLUG[v]),
+    SLUG[link.view ?? StatementKind.ProfitAndLoss],
+  );
+  const view = views.find((v) => SLUG[v] === tab) ?? StatementKind.ProfitAndLoss;
   const [basis, setBasis] = useState<BasisKey>(link.basis ?? BasisKey.Accrual);
   const [drill, setDrill] = useState<{ refs: DrillRef[]; label: string } | null>(null);
   const unit = scope?.__kind__ === "Unit" ? scope.Unit : undefined;
@@ -105,7 +121,6 @@ export function ReportsPage() {
     account_type: AccountTypeKey.Asset,
   }));
 
-  const views: View[] = [StatementKind.ProfitAndLoss, StatementKind.BalanceSheet, StatementKind.CashFlow, ...(company !== undefined ? (["TrialBalance", "SalesTax", "MonthEnd"] as const) : [])];
   const VIEW_LABEL: Record<string, MessageKey> = { TrialBalance: "report.view.trialBalance", SalesTax: "report.view.salesTax", MonthEnd: "report.view.monthEnd" };
   return (
     <section className="space-y-4">
@@ -128,13 +143,7 @@ export function ReportsPage() {
         )}
       </header>
       {api && <MonthReviews api={api} />}
-      <nav aria-label={t("report.title")} className="flex flex-wrap gap-1">
-        {views.map((v) => (
-          <button key={v} type="button" aria-pressed={view === v} className={`${button} ${view === v ? "bg-teal-50 font-medium dark:bg-teal-950" : ""}`} onClick={() => (setView(v), setDrill(null))}>
-            {t(VIEW_LABEL[v] ?? KIND_LABEL[v as StatementKind])}
-          </button>
-        ))}
-      </nav>
+      <Tabs label={t("report.title")} tabs={views.map((v) => [SLUG[v], t(VIEW_LABEL[v] ?? KIND_LABEL[v as StatementKind])] as const)} value={tab} onChange={(next) => (setTab(next), setDrill(null))} />
       {view !== "MonthEnd" && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {view !== StatementKind.BalanceSheet && view !== "SalesTax" && <MonthPicker label={t("report.from")} value={from} onChange={setFrom} />}
