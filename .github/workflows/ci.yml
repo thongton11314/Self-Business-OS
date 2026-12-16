@@ -13,6 +13,14 @@
 #     main without deploying staging (decision 0052, #439); staging deploys only
 #     for big updates. Benchmarks and Reproducible build also run here.
 #   - Docs-only changes skip Rust, Benchmarks and Reproducible build (#139).
+#   - A PR that changes only frontend/ and docs (decision 0076, #557) still runs
+#     Rust, but only the Wasm build and the browser tests; format, lint, unit and
+#     PocketIC tests are for backend changes. main always runs every step.
+#   - Rust is the required check: it passes when "Rust build, unit and browser
+#     tests" and the three "PocketIC tests" shards, which run side by side, all
+#     passed (0076, #557).
+#   - Every Monday a scheduled run repeats Rust on main without the build cache,
+#     so a stale cache can't hide a broken build (#557).
 # See docs/testing.md#ci-minutes.
 name: CI
 
@@ -20,12 +28,17 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  schedule:
+    # Weekly clean Rust run on main, without the build cache (#557).
+    - cron: "23 9 * * 1"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The weekly clean run has its own group: it neither cancels nor is cancelled
+  # by the run after a merge.
+  group: ci-${{ github.ref }}${{ github.event_name == 'schedule' && '-weekly' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -34,21 +47,29 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      backend: ${{ steps.diff.outputs.backend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - name: Does this change touch anything but docs?
+      - name: Does this change touch anything but docs? Anything but frontend and docs?
         id: diff
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |
           # code=false only when every changed file is docs; any doubt -> true.
+          # --no-renames lists both sides of a move, so a file moved out of the
+          # backend counts as a backend change.
           # *.md outside these paths is not docs: tests read benchmarks/organization.md.
+          # backend=false only on a PR (dispatch) whose every changed file is docs
+          # or under frontend/ (0076, #557); main and the weekly run are always true.
+          # No Rust code reads frontend/; a change that needs the backend touches
+          # canisters/ or a .did file, which is outside frontend/.
           code=true
+          backend=true
           if [[ "$EVENT" == "workflow_dispatch" ]]; then
             # A PR branch: everything it changes since it left main (fetch-depth 0 has origin/main).
             base=$(git merge-base origin/main HEAD || true)
@@ -56,16 +77,31 @@ jobs:
             base="$BEFORE"
           fi
           if [[ -n "$base" && ! "$base" =~ ^0+$ ]] \
-             && files=$(git diff --name-only "$base" HEAD) && [[ -n "$files" ]]; then
+             && files=$(git diff --name-only --no-renames "$base" HEAD) && [[ -n "$files" ]]; then
             echo "$files"
-            if ! grep -qvE '^(docs/|README\.md$|CLAUDE\.md$|\.github/ISSUE_TEMPLATE/|\.github/pull_request_template\.md$|\.github/copilot-instructions\.md$)' <<<"$files"; then
+            docs='^(docs/|README\.md$|CLAUDE\.md$|\.github/ISSUE_TEMPLATE/|\.github/pull_request_template\.md$|\.github/copilot-instructions\.md$)'
+            if ! grep -qvE "$docs" <<<"$files"; then
               code=false
+            fi
+            if [[ "$EVENT" == "workflow_dispatch" ]]; then
+              # Plain bash, no pipes: an error can't turn into a skip.
+              others=0
+              while IFS= read -r f; do
+                [[ "$f" =~ $docs || "$f" == frontend/* ]] || others=$((others + 1))
+              done <<<"$files"
+              if (( others == 0 )); then
+                backend=false
+              fi
             fi
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          echo "backend=$backend" | tee -a "$GITHUB_OUTPUT"
 
-  rust:
-    name: Rust
+  rust-build:
+    # Format, lint, unit tests, the Wasm and the browser tests. The PocketIC
+    # tests run beside it in three shards (pocketic, #557); the required `Rust`
+    # check below passes only when both do.
+    name: Rust build, unit and browser tests
     needs: changes
     # PRs (dispatch) and main after merge (push): post-merge validation, 0052.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
@@ -75,17 +111,28 @@ jobs:
       - name: Install pinned toolchain (rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        # The weekly run builds from scratch (#557).
+        if: github.event_name != 'schedule'
         with:
           shared-key: rust
+      - name: Frontend-only change
+        if: needs.changes.outputs.backend == 'false'
+        run: |
+          echo "### Frontend and docs only" >> "$GITHUB_STEP_SUMMARY"
+          echo "This PR changes only frontend/ and docs, so format, lint, unit and PocketIC tests are skipped (decision 0076). The canister Wasm is still built and the browser tests run against it. main runs every step after the merge." >> "$GITHUB_STEP_SUMMARY"
       - name: Format
+        if: needs.changes.outputs.backend != 'false'
         run: cargo fmt --all --check
       - name: Lint
+        if: needs.changes.outputs.backend != 'false'
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Install cargo-llvm-cov (coverage, #52)
+        if: needs.changes.outputs.backend != 'false'
         run: |
           rustup component add llvm-tools-preview
           cargo install cargo-llvm-cov --version 0.9.4 --locked
       - name: Unit tests with coverage (includes Candid interface check)
+        if: needs.changes.outputs.backend != 'false'
         run: |
           cargo llvm-cov --workspace --exclude integration-tests --locked --json --summary-only --output-path "$RUNNER_TEMP/rust-cov.json"
           jq -r '.data[0].totals | "### Rust unit test coverage\n\n| Lines | Functions | Regions |\n|---:|---:|---:|\n| \(.lines.percent*10|round/10)% | \(.functions.percent*10|round/10)% | \(.regions.percent*10|round/10)% |\n\nIntegration tests (PocketIC) are not counted."' "$RUNNER_TEMP/rust-cov.json" >> "$GITHUB_STEP_SUMMARY"
@@ -97,19 +144,6 @@ jobs:
           cargo install wasi2ic --version 0.2.16 --locked
       - name: Build organization canister Wasm (SQLite, wasm32-wasip1 plus wasi2ic)
         run: scripts/build-organization.sh
-      - name: Baselines for upgrade and Candid compatibility
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/test-baselines.sh "$RUNNER_TEMP/baselines"
-      - name: Integration, upgrade and Candid compatibility tests (PocketIC)
-        env:
-          CANDID_BASELINE_DIR: ${{ runner.temp }}/baselines/candid
-        run: |
-          if [[ -d "$RUNNER_TEMP/baselines/release-wasm" ]]; then
-            export PREVIOUS_RELEASE_WASM_DIR="$RUNNER_TEMP/baselines/release-wasm"
-            export PREVIOUS_RELEASE_CANDID_DIR="$RUNNER_TEMP/baselines/candid/release"
-          fi
-          cargo test -p integration-tests --locked
       # Browser tests (#51): the app built with the test sign-in, against a local
       # replica running the Wasm built above. Here rather than in its own job, so
       # the Wasm and the PocketIC server don't have to be built or fetched twice.
@@ -136,6 +170,86 @@ jobs:
           path: frontend/test-results/
           if-no-files-found: ignore
           retention-days: 14
+
+  pocketic:
+    # PocketIC integration, upgrade and Candid tests, split over three runners
+    # so they finish in about the time of the longest test (#557, decision 0076).
+    # Skipped only for a PR that changes nothing but frontend/ and docs.
+    name: PocketIC tests (${{ matrix.shard.name }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.changes.outputs.backend != 'false' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          # The two long scenarios (about 2 and 1.5 minutes alone) get a runner;
+          # the other tests are dealt out in turn to two runners (slice).
+          - { name: scenarios, filter: "binary(scenario) | binary(scenario_live)", partition: "", save: true }
+          - { name: 1 of 2, filter: "not (binary(scenario) | binary(scenario_live))", partition: "--partition slice:1/2", save: false }
+          - { name: 2 of 2, filter: "not (binary(scenario) | binary(scenario_live))", partition: "--partition slice:2/2", save: false }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        # The weekly run builds from scratch (#557). One shard saves the cache
+        # (it holds cargo-nextest too); the others only read it.
+        if: github.event_name != 'schedule'
+        with:
+          shared-key: pocketic
+          save-if: ${{ matrix.shard.save }}
+      - name: Build canister Wasm
+        run: cargo build --workspace --exclude organization --exclude bos-core --exclude integration-tests --target wasm32-unknown-unknown --release --locked
+      - name: Install WASI SDK and wasi2ic (SQLite in the organization canister)
+        run: |
+          sudo scripts/install-wasi-sdk.sh /opt/wasi-sdk
+          cargo install wasi2ic --version 0.2.16 --locked
+      - name: Build organization canister Wasm (SQLite, wasm32-wasip1 plus wasi2ic)
+        run: scripts/build-organization.sh
+      - name: Baselines for upgrade and Candid compatibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/test-baselines.sh "$RUNNER_TEMP/baselines"
+      - name: Install cargo-nextest (runs the test files in parallel, #557)
+        run: cargo install cargo-nextest --version 0.9.154 --locked
+      - name: Integration, upgrade and Candid compatibility tests (PocketIC)
+        env:
+          CANDID_BASELINE_DIR: ${{ runner.temp }}/baselines/candid
+          FILTER: ${{ matrix.shard.filter }}
+          SHARD_PARTITION: ${{ matrix.shard.partition }}
+        run: |
+          if [[ -d "$RUNNER_TEMP/baselines/release-wasm" ]]; then
+            export PREVIOUS_RELEASE_WASM_DIR="$RUNNER_TEMP/baselines/release-wasm"
+            export PREVIOUS_RELEASE_CANDID_DIR="$RUNNER_TEMP/baselines/candid/release"
+          fi
+          # This shard's slice (.config/nextest.toml has the CI profile).
+          # The three slices together are every test cargo test runs here.
+          read -ra partition <<<"$SHARD_PARTITION"
+          cargo nextest run -p integration-tests --locked --profile ci \
+            -E "$FILTER" "${partition[@]}"
+
+  rust:
+    # The required check. Passes only when the build job and every PocketIC
+    # shard passed (the shards may be skipped only for a frontend and docs-only PR).
+    name: Rust
+    needs: [changes, rust-build, pocketic]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Build and PocketIC results
+        env:
+          BUILD: ${{ needs.rust-build.result }}
+          TESTS: ${{ needs.pocketic.result }}
+          BACKEND: ${{ needs.changes.outputs.backend }}
+        run: |
+          echo "build=$BUILD pocketic=$TESTS backend=$BACKEND"
+          [[ "$BUILD" == success ]] || { echo "::error::Rust build, unit or browser tests: $BUILD"; exit 1; }
+          if [[ "$TESTS" == success || ( "$TESTS" == skipped && "$BACKEND" == false ) ]]; then
+            exit 0
+          fi
+          echo "::error::PocketIC tests: $TESTS"
+          exit 1
 
   benchmarks:
     # Instruction counts on the year-three dataset (issue #38). Fails when a
@@ -222,6 +336,10 @@ jobs:
         run: scripts/test-check-pr-metadata.sh
       - name: Smoke test parsing tests (invariants)
         run: scripts/test-invariants.sh
+      - name: Status row files (docs/status, #557)
+        run: |
+          scripts/test-status-fold.sh
+          scripts/status-fold.sh --check
 
   reproducible-build:
     name: Reproducible build
