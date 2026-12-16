@@ -28,6 +28,7 @@ const SCREENS = [
   "/admin/integrations",
   "/admin/operations",
   "/admin/audit",
+  "/admin/access-review",
 ];
 const WIDTHS = [375, 390, 430];
 
@@ -84,4 +85,47 @@ test("no screen scrolls sideways on a phone", async ({ page }, info) => {
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.getByRole("link", { name: "Search" }).click();
   await expect(page).toHaveURL(/\/search$/);
+});
+
+// Tablets (#507): Access review's table used to push the whole page sideways at 820 px.
+test("no screen scrolls sideways on a tablet", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "desktop project only");
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "I joined with a passkey" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Home|Good (morning|afternoon|evening)/ })).toBeVisible();
+  const misses: string[] = [];
+  for (const path of SCREENS) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const o = await overflow(page);
+    if (o.by > 1) misses.push(`820px ${path}: ${o.by}px too wide (${o.what})`);
+  }
+  expect(misses).toEqual([]);
+});
+
+// Tab rows are one line on a phone and scroll sideways (#511).
+test("tab rows stay on one line on a phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "phone widths only");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "I joined with a passkey" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Home|Good (morning|afternoon|evening)/ })).toBeVisible();
+  const misses: string[] = [];
+  let checked = 0;
+  // Screens without a company yet show no tabs; those are passed over.
+  for (const path of ["/bank", "/books", "/sales", "/insights", "/reports", "/oversight", "/plans"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const row = page.getByRole("tablist").first();
+    if ((await row.count()) === 0) continue;
+    checked++;
+    const box = await row.boundingBox();
+    if (box && box.height > 48) misses.push(`${path}: tab row is ${Math.round(box.height)}px tall`);
+  }
+  expect(checked).toBeGreaterThan(0);
+  expect(misses).toEqual([]);
 });

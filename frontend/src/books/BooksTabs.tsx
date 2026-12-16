@@ -19,7 +19,9 @@ import {
 import { money, periodLabel, readTrialBalanceCsv, trialBalanceTemplate, type OpeningFile } from "./money";
 import { button, input, primary, table, th } from "./style";
 import type { MessageKey } from "../i18n";
-import { useT } from "../i18n";
+import { useT, shortDate } from "../i18n";
+import { RowActions } from "../ui/RowActions";
+import { StatusChip, type Tone } from "../ui/StatusChip";
 
 export const TYPE_LABEL: Record<AccountTypeKey, MessageKey> = {
   [AccountTypeKey.Asset]: "books.type.asset",
@@ -136,31 +138,33 @@ export function AccountsTab({ accounts, canEdit, actions }: { accounts: readonly
                 {t(TYPE_LABEL[a.account_type])}
                 {a.bank && ` · ${t("books.bankOrCardShort")}`}
               </td>
-              <td className="space-x-1 text-right">
-                {actions.setBank && !a.archived && (a.bank || canBeBank(a.account_type)) && (
-                  <button className={button} type="button" onClick={() => act.run(() => actions.setBank!(a.id, !a.bank))}>
-                    {a.bank ? t("books.notBank") : t("books.markBank")}
-                  </button>
-                )}
-                {canEdit && editing !== a.id && (
-                  <>
-                    {!a.archived && (
-                      <button
-                        className={button}
-                        type="button"
-                        onClick={() => {
-                          setEditing(a.id);
-                          setNewName(a.name);
-                        }}
-                      >
-                        {t("books.rename")}
-                      </button>
-                    )}
-                    <button className={button} type="button" onClick={() => act.run(() => actions.setArchived(a.id, !a.archived))}>
-                      {a.archived ? t("books.restore") : t("books.archive")}
+              <td className="text-right">
+                <RowActions>
+                  {actions.setBank && !a.archived && (a.bank || canBeBank(a.account_type)) && (
+                    <button className={button} type="button" onClick={() => act.run(() => actions.setBank!(a.id, !a.bank))}>
+                      {a.bank ? t("books.notBank") : t("books.markBank")}
                     </button>
-                  </>
-                )}
+                  )}
+                  {canEdit && editing !== a.id && (
+                    <>
+                      {!a.archived && (
+                        <button
+                          className={button}
+                          type="button"
+                          onClick={() => {
+                            setEditing(a.id);
+                            setNewName(a.name);
+                          }}
+                        >
+                          {t("books.rename")}
+                        </button>
+                      )}
+                      <button className={button} type="button" onClick={() => act.run(() => actions.setArchived(a.id, !a.archived))}>
+                        {a.archived ? t("books.restore") : t("books.archive")}
+                      </button>
+                    </>
+                  )}
+                </RowActions>
               </td>
             </tr>
           ))}
@@ -205,6 +209,14 @@ export const STATUS_LABEL: Record<JournalStatus, MessageKey> = {
   [JournalStatus.Escalated]: "books.status.escalated",
   [JournalStatus.Posted]: "books.status.posted",
   [JournalStatus.Rejected]: "books.status.rejected",
+};
+
+const STATUS_TONE: Record<JournalStatus, Tone> = {
+  [JournalStatus.Draft]: "neutral",
+  [JournalStatus.Submitted]: "wait",
+  [JournalStatus.Escalated]: "wait",
+  [JournalStatus.Posted]: "good",
+  [JournalStatus.Rejected]: "bad",
 };
 
 export type JournalActions = {
@@ -264,14 +276,16 @@ export function JournalsTab({
             return [
               <tr key={String(j.id)} className="cursor-pointer border-t border-slate-200 dark:border-slate-800" onClick={() => setOpen(open === j.id ? null : j.id)}>
                 <td className="py-1">{String(j.id)}</td>
-                <td>{j.entry_date}</td>
+                <td className="whitespace-nowrap">{shortDate(j.entry_date)}</td>
                 <td>
                   {j.memo}
                   {j.reverses_journal_id !== undefined && ` ${t("books.reverses", { id: j.reverses_journal_id })}`}
                   {j.partner_journal_id !== undefined && ` ${t("books.withPartner", { id: j.partner_journal_id })}`}
                 </td>
                 <td className="text-right">{money(j.total_cents)}</td>
-                <td>{t(STATUS_LABEL[j.status])}</td>
+                <td>
+                  <StatusChip tone={STATUS_TONE[j.status]}>{t(STATUS_LABEL[j.status])}</StatusChip>
+                </td>
               </tr>,
               open === j.id && (
                 <tr key={`${j.id}-detail`}>
@@ -436,7 +450,7 @@ export function LedgerTab({
         <tbody>
           {lines.map((l) => (
             <tr key={String(l.line_id)} className="border-t border-slate-100 dark:border-slate-800">
-              <td className="py-1">{l.entry_date}</td>
+              <td className="whitespace-nowrap py-1">{shortDate(l.entry_date)}</td>
               <td>
                 {onJournal ? (
                   <button type="button" className="text-teal-700 hover:underline dark:text-teal-400" onClick={() => onJournal(l.journal_id)}>

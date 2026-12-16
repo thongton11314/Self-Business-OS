@@ -1,15 +1,6 @@
 // Guided setup checklist (#74; design doc "Guided setup", mockup board 4). The
 // canister decides each step's status; this file holds the words and links.
-import {
-  AccessMode,
-  NodeKindKey,
-  RoleKey,
-  SetupStatus,
-  SetupStepKey,
-  type GrantView,
-  type NodeView,
-  type SetupStepView,
-} from "../bindings/organization/organization";
+import { AccessMode, NodeKindKey, RoleKey, SetupStatus, SetupStepKey, type GrantView, type NodeView, type SetupStepView } from "../bindings/organization/organization";
 
 export interface StepInfo {
   title: string;
@@ -41,13 +32,15 @@ export const STEP_INFO: Record<SetupStepKey, StepInfo> = {
     title: "Bank accounts",
     minutes: 5,
     desc: "Connect your business bank accounts so cash and transactions update every morning. Business OS can only read transactions; it never moves money.",
-    later: "Bank connections arrive with the Bank screens. Skip this for now and come back later.",
+    path: "/bank?tab=accounts",
+    cta: "Add a bank account",
   },
   [SetupStepKey.OpeningBalances]: {
     title: "Opening balances",
     minutes: 5,
     desc: "Enter what each bank account and location holds on your start date, or upload a trial balance from your CPA.",
-    later: "Opening balances arrive with the Books screens. Skip this for now and come back later.",
+    path: "/books?tab=opening-balances",
+    cta: "Enter opening balances",
   },
   [SetupStepKey.Team]: {
     title: "Invite your team",
@@ -67,7 +60,8 @@ export const STEP_INFO: Record<SetupStepKey, StepInfo> = {
     title: "Point of sale and customers",
     minutes: 3,
     desc: "Connect Square for each location, or upload sales files from any point of sale.",
-    later: "Point-of-sale connections arrive with the Sales screens. Skip this for now and come back later.",
+    path: "/sales?tab=setup",
+    cta: "Connect a point of sale",
   },
   [SetupStepKey.Dashboard]: {
     title: "Your dashboard",
@@ -106,8 +100,5 @@ export function minutesLeft(steps: readonly SetupStepView[]): number {
 /** Owner or Admin in operate mode at the organization: the people setup is for. */
 export function managesOrganization(grants: readonly GrantView[], nodes: readonly NodeView[]): boolean {
   const root = nodes.find((n) => n.kind === NodeKindKey.Organization)?.id;
-  return (
-    root !== undefined &&
-    grants.some((g) => g.node_id === root && g.mode === AccessMode.Operate && (g.role === RoleKey.Owner || g.role === RoleKey.Admin))
-  );
+  return root !== undefined && grants.some((g) => g.node_id === root && g.mode === AccessMode.Operate && (g.role === RoleKey.Owner || g.role === RoleKey.Admin));
 }

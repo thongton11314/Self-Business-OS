@@ -23,8 +23,9 @@ import { money, parseMoney, today } from "../books/money";
 import { button, input, primary, table, th } from "../books/style";
 import { Comments } from "../search/Comments";
 import { RepeatingBills } from "./RepeatingBills";
-import { getLang, translate, useT, type MessageKey } from "../i18n";
+import { getLang, translate, useT, type MessageKey, shortDate } from "../i18n";
 import { withRequestKey } from "../api/requestKey";
+import { RowActions } from "../ui/RowActions";
 
 export type BillRights = { enter: boolean; approve: boolean; pay: boolean };
 
@@ -112,7 +113,7 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
               <span>{b.kind === BillKind.Credit ? t("bill.creditAmount", { amount: money(b.total_cents) }) : money(b.total_cents)}</span>
               <span>
                 {b.vendor_ref ? `#${b.vendor_ref} · ` : ""}
-                {b.bill_date} · {units.find((u) => u.id === b.unit_id)?.name ?? company.name}
+                {shortDate(b.bill_date)} · {units.find((u) => u.id === b.unit_id)?.name ?? company.name}
               </span>
               {b.duplicate_of !== undefined && <span className="text-amber-700 dark:text-amber-300">Same invoice number as bill {String(b.duplicate_of)}</span>}
               <button className={primary} onClick={() => run(async () => ok(await api.approve_bill(b.id)))}>
@@ -398,6 +399,8 @@ export function BillForm({
   );
 }
 
+const BILL_PAGE = 50;
+
 export function BillList({
   bills,
   accounts,
@@ -420,6 +423,10 @@ export function BillList({
   // A task or link can name a bill (`?bill=7`, #365): it opens with its comments, highlighted.
   const [asked] = useState(() => recordFromAddress("bill"));
   const [open, setOpen] = useState<bigint | undefined>(asked);
+  // 50 at a time (#509); a bill opened by a link shows even when it is further down.
+  const [limit, setLimit] = useState(BILL_PAGE);
+  const at = asked === undefined ? -1 : bills.findIndex((b) => b.id === asked);
+  const upTo = Math.max(limit, at + 1);
   useEffect(() => {
     if (asked !== undefined) document.getElementById(`bill-${asked}`)?.scrollIntoView?.({ block: "center" });
   }, [asked, bills.length]);
@@ -456,7 +463,7 @@ export function BillList({
             </tr>
           </thead>
           <tbody>
-            {bills.map((b) => (
+            {bills.slice(0, upTo).map((b) => (
               <Fragment key={String(b.id)}>
                 <tr
                   id={`bill-${b.id}`}
@@ -469,40 +476,42 @@ export function BillList({
                     {b.kind === BillKind.Credit && " (credit)"}
                     {b.duplicate_of !== undefined && <span className="ml-1 text-amber-700">duplicate number?</span>}
                   </td>
-                  <td>{b.due_date}</td>
+                  <td className="whitespace-nowrap">{shortDate(b.due_date)}</td>
                   <td>{money(b.total_cents)}</td>
                   <td>{money(b.total_cents - b.paid_cents)}</td>
                   <td>{t(STATUS[b.status])}</td>
-                  <td className="space-x-1 text-right">
-                    {rights.enter && b.status === BillStatus.Draft && (
-                      <button className={button} onClick={() => onSubmit(b.id)}>
-                        {t("bill.sendForApproval")}
-                      </button>
-                    )}
-                    {rights.enter && (b.status === BillStatus.Draft || b.status === BillStatus.Submitted) && (
-                      <button className={button} onClick={() => onVoid(b.id)}>
-                        {t("bill.void")}
-                      </button>
-                    )}
-                    {rights.pay && b.status === BillStatus.Posted && (
-                      <button
-                        className={button}
-                        onClick={() =>
-                          setPaying({
-                            id: b.id,
-                            amount: (Number(b.total_cents - b.paid_cents) / 100).toFixed(2),
-                            account: payFrom[0] ? String(payFrom[0].id) : "",
-                          })
-                        }
-                      >
-                        {b.kind === BillKind.Credit ? t("bill.recordRefund") : t("bill.recordPayment")}
-                      </button>
-                    )}
-                    {comments && (
-                      <button className={button} aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? undefined : b.id)}>
-                        {t("bill.comments")}
-                      </button>
-                    )}
+                  <td className="text-right">
+                    <RowActions>
+                      {rights.enter && b.status === BillStatus.Draft && (
+                        <button className={button} onClick={() => onSubmit(b.id)}>
+                          {t("bill.sendForApproval")}
+                        </button>
+                      )}
+                      {rights.enter && (b.status === BillStatus.Draft || b.status === BillStatus.Submitted) && (
+                        <button className={button} onClick={() => onVoid(b.id)}>
+                          {t("bill.void")}
+                        </button>
+                      )}
+                      {rights.pay && b.status === BillStatus.Posted && (
+                        <button
+                          className={button}
+                          onClick={() =>
+                            setPaying({
+                              id: b.id,
+                              amount: (Number(b.total_cents - b.paid_cents) / 100).toFixed(2),
+                              account: payFrom[0] ? String(payFrom[0].id) : "",
+                            })
+                          }
+                        >
+                          {b.kind === BillKind.Credit ? t("bill.recordRefund") : t("bill.recordPayment")}
+                        </button>
+                      )}
+                      {comments && (
+                        <button className={button} aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? undefined : b.id)}>
+                          {t("bill.comments")}
+                        </button>
+                      )}
+                    </RowActions>
                   </td>
                 </tr>
                 {comments && open === b.id && (
@@ -516,6 +525,11 @@ export function BillList({
             ))}
           </tbody>
         </table>
+      )}
+      {bills.length > upTo && (
+        <button type="button" className={button} onClick={() => setLimit(upTo + BILL_PAGE)}>
+          {t("ui.showMore")}
+        </button>
       )}
       {paying && (
         <div className="flex flex-wrap items-end gap-2 text-sm">

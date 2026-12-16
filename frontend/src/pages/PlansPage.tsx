@@ -461,13 +461,13 @@ export function PlansPage() {
   if (tab === "overview")
     return (
       <div>
-        <h1>{t("plans.title")}</h1>
+        <h1 className="mb-2 text-2xl font-semibold">{t("plans.title")}</h1>
         <PlansOverview />
       </div>
     );
   return (
     <div>
-      <h1>{t("plans.title")}</h1>
+      <h1 className="mb-2 text-2xl font-semibold">{t("plans.title")}</h1>
       <Link to="/plans" search={{ tab: "overview" }} className="mb-2 inline-flex min-h-11 items-center text-sm font-semibold underline">
         {t("plansHome.back")}
       </Link>

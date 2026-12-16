@@ -6,7 +6,7 @@
 import { forwardRef } from "react";
 import type { WidgetDataView, WidgetRowView } from "../bindings/organization/organization";
 import { fmt } from "./format";
-import { getLang, translate, type MessageKey } from "../i18n";
+import { getLang, translate, type MessageKey, localizeDates } from "../i18n";
 
 export const PALETTE = ["#0072B2", "#E69F00", "#009E73", "#CC79A7"];
 const STATUS = ["#94a3b8", "#16a34a", "#d97706", "#dc2626"];
@@ -57,10 +57,10 @@ export const Chart = forwardRef<SVGSVGElement, { w: WidgetDataView; onPick?: Pic
         {min < 0 && <line x1="0" x2={W} y1={y(0n)} y2={y(0n)} stroke="#94a3b8" strokeDasharray="4 3" />}
         <polyline points={rows.map((r, i) => `${x(i)},${y(r.values[0])}`).join(" ")} fill="none" stroke={PALETTE[0]} strokeWidth="2" />
         <text x="0" y={H - 4} fontSize="10" fill="currentColor">
-          {rows[0].label}
+          {localizeDates(rows[0].label)}
         </text>
         <text x={W} y={H - 4} fontSize="10" textAnchor="end" fill="currentColor">
-          {rows[rows.length - 1].label}
+          {localizeDates(rows[rows.length - 1].label)}
         </text>
       </svg>
     );

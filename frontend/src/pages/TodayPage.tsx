@@ -123,7 +123,7 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
   const hour = new Date(now).getHours();
   const hello = hour < 12 ? "today.morning" : hour < 18 ? "today.afternoon" : "today.evening";
   return (
-    <section className="mx-auto max-w-md space-y-4">
+    <section className="space-y-4">
       <WorkSwitch side="mine" />
       <header>
         <p className="text-sm text-slate-600 dark:text-slate-400">{dayText(today, { weekday: "long", month: "short", day: "numeric" })}</p>

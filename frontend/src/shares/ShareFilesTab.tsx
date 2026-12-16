@@ -6,6 +6,7 @@ import { ApiFailure, ok, type Api } from "../api/organization";
 import { ShareLinkState, ShareOutcome, type ShareLinkView } from "../bindings/organization/organization";
 import { button, input, primary, table, th } from "../books/style";
 import { sizeText } from "./save";
+import { RowActions } from "../ui/RowActions";
 
 const STATE: Record<ShareLinkState, string> = {
   [ShareLinkState.Active]: "Active",
@@ -68,9 +69,7 @@ export function ShareFilesTab({ api, entity }: { api: Api; entity: bigint }) {
     <div className="space-y-6">
       <section aria-label="New share link">
         <h2 className="text-lg font-semibold">Share files</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          The person you send the link to signs in (no account needed) and can download for up to 7 days. You can turn it off any time.
-        </p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">The person you send the link to signs in (no account needed) and can download for up to 7 days. You can turn it off any time.</p>
         <ul className="mt-2 max-h-64 overflow-y-auto rounded-md border border-slate-200 p-2 text-sm dark:border-slate-800">
           {(files.data ?? []).map((f) => (
             <li key={String(f.id)}>
@@ -90,8 +89,7 @@ export function ShareFilesTab({ api, entity }: { api: Api; entity: bigint }) {
           }}
         >
           <label className="text-sm">
-            Name{" "}
-            <input className={input} placeholder="2026 tax files" value={label} onChange={(e) => setLabel(e.target.value)} />
+            Name <input className={input} placeholder="2026 tax files" value={label} onChange={(e) => setLabel(e.target.value)} />
           </label>
           <label className="text-sm">
             Works for{" "}
@@ -171,15 +169,17 @@ function LinkRow({ api, link }: { api: Api; link: ShareLinkView }) {
           {link.downloads}
           {link.refused > 0 && <span className="ml-1 text-red-600">({link.refused} refused)</span>}
         </td>
-        <td className="space-x-1 text-right">
-          <button className={button} onClick={() => setOpen(!open)}>
-            {open ? "Hide log" : "Log"}
-          </button>
-          {link.state === ShareLinkState.Active && (
-            <button className={button} disabled={revoke.isPending} onClick={() => revoke.mutate()}>
-              Turn off
+        <td className="text-right">
+          <RowActions>
+            <button className={button} onClick={() => setOpen(!open)}>
+              {open ? "Hide log" : "Log"}
             </button>
-          )}
+            {link.state === ShareLinkState.Active && (
+              <button className={button} disabled={revoke.isPending} onClick={() => revoke.mutate()}>
+                Turn off
+              </button>
+            )}
+          </RowActions>
         </td>
       </tr>
       {open && (

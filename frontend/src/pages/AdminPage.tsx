@@ -237,16 +237,20 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
       {(pending.data?.length ?? 0) > 0 && (
         <>
           <h3 className="mt-4 text-sm font-semibold">{t("admin.waiting")}</h3>
-          <table className="mt-1 w-full text-left text-sm">
-            <GrantHeader />
-            <tbody>{groupGrants(pending.data!).map((g) => row(g, true))}</tbody>
-          </table>
+          <div className="table-wrap mt-1">
+            <table className="w-full text-left text-sm">
+              <GrantHeader />
+              <tbody>{groupGrants(pending.data!).map((g) => row(g, true))}</tbody>
+            </table>
+          </div>
         </>
       )}
-      <table className="mt-4 w-full text-left text-sm">
-        <GrantHeader />
-        <tbody>{groupGrants(grants.data ?? []).map((g) => row(g, false))}</tbody>
-      </table>
+      <div className="table-wrap mt-4">
+        <table className="w-full text-left text-sm">
+          <GrantHeader />
+          <tbody>{groupGrants(grants.data ?? []).map((g) => row(g, false))}</tbody>
+        </table>
+      </div>
       {grants.isError && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           {grants.error.message}

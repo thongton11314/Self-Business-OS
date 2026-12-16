@@ -1,6 +1,7 @@
 // Guided setup (#74; mockup board 4): the steps on the left, the current step on
 // the right. Progress saves as you go; every step but the first can be skipped.
-import { Link, useNavigate } from "@tanstack/react-router";
+import { AppLink } from "../nav/AppLink";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { SetupChange, SetupStatus, SetupStepKey, type SetupStepView } from "../bindings/organization/organization";
 import { STEP_INFO, managesOrganization, minutesLeft, summarize } from "../setup/steps";
@@ -152,9 +153,9 @@ export function SetupScreen({
       )}
       <div className="mt-5 flex flex-wrap gap-2">
         {step.available && info.path && (
-          <Link to={info.path} className={primary}>
+          <AppLink path={info.path} className={primary}>
             {info.cta}
-          </Link>
+          </AppLink>
         )}
         {step.manual_done && step.status !== SetupStatus.Done && (
           <button type="button" className={secondary} disabled={busy} onClick={() => act(SetupChange.MarkDone)}>
