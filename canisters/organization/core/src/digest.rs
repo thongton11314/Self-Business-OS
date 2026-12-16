@@ -250,7 +250,12 @@ pub fn compose(conn: &Connection, ctx: &Ctx, origin: Option<&str>) -> CoreResult
         text.push('\n');
         for p in &h.places {
             let health = tr(
+                // A color word only with data behind it (#575, decision 0074).
                 match p.health {
+                    home::Health::Green if p.revenue_cents <= 0 => "digest.health.no_data",
+                    home::Health::Green if p.target_margin_bp.is_none() => {
+                        "digest.health.no_target"
+                    }
                     home::Health::Green => "digest.health.green",
                     home::Health::Amber => "digest.health.amber",
                     home::Health::Red => "digest.health.red",
@@ -625,6 +630,19 @@ mod tests {
             })
             .unwrap();
         assert!(!text.contains(&l2));
+    }
+
+    #[test]
+    fn a_place_with_no_sales_is_not_called_on_track() {
+        let s = sample();
+        people(&s);
+        let ctx = Ctx {
+            actor: OWNER.into(),
+            now_ns: utc(2026, 12, 14, 13),
+        };
+        let (_, text) = compose(&s.conn, &ctx, None).unwrap();
+        assert!(text.contains("(no sales yet"), "{text}");
+        assert!(!text.contains("(on track"), "{text}");
     }
 
     #[test]

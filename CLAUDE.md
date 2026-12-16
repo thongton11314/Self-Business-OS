@@ -4,7 +4,7 @@ Business OS is the owner's ICP + Rust back-office app. Chat history and Claude m
 
 ## Read first, every session
 
-1. `docs/STATUS.md`: where the project is, what's blocked, what's next.
+1. `docs/STATUS.md` and the row files in `docs/status/`: where the project is, what's blocked, what's next.
 2. `docs/decisions/README.md` and the records it lists: what the owner approved. Don't contradict them; propose a new record instead.
 3. `docs/design/business-os-design.md`: full design detail (snapshot of the live design doc).
 4. `docs/hosting-runbook.md` before touching hosting, release or security config.
@@ -14,7 +14,7 @@ Business OS is the owner's ICP + Rust back-office app. Chat history and Claude m
 ## Keep the memory current
 
 - A decision changed or was made: add a record in `docs/decisions/` (copy `template.md`; supersede, don't rewrite). Only the owner approves decisions; link where they did.
-- Project state changed (something done, started, blocked or unblocked): update `docs/STATUS.md`.
+- Project state changed (something done, started, blocked or unblocked): update `docs/STATUS.md`. Something done: don't append to the Done table; add one file `docs/status/YYYY-MM-DD-<issue>-<slug>.md` holding its row (`| date | what | where |`), so PRs don't collide on the table's last line ([0076](docs/decisions/0076-faster-ci-and-merges.md)). `scripts/status-fold.sh` folds those files into the table now and then.
 - The live design doc changed: refresh the snapshot in `docs/design/` in the same PR.
 - The `Metadata` check fails a PR that touches `icp.yaml`, `deny.toml`, `build/`, `scripts/`, `.github/workflows/`, or a `.did` file without also changing `docs/`. Only add the `no-docs-needed` label when nothing in the docs is affected, and say why in the PR.
 
@@ -52,7 +52,7 @@ Goal: take a task from Ready to merged without stopping to ask.
 - Tests added for new behavior; CI (Rust, Frontend, Security, Metadata) green.
 - Candid changes backward compatible, or the break is explained and approved.
 - Security notes from the issue addressed; no secrets or personal data in code, logs or fixtures.
-- `docs/STATUS.md` and decision records updated if anything changed; choices made are listed in the PR.
+- `docs/STATUS.md` (or a `docs/status/` row file) and decision records updated if anything changed; choices made are listed in the PR.
 - Merged to `main` and the post-merge CI on `main` green (integration and browser tests on a local replica, with screenshots); on staging with the next deploy (owner's request or every 20 merges) ([0052](docs/decisions/0052-staging-deploys-for-big-updates.md)), and checked there if user-facing.
 - AI-ready and easy to reach ([0037](docs/decisions/0037-ai-ready-and-easy-navigation.md)): logic sits in one guarded core function used by the screen, the endpoint and any Ask tool; the screen has a menu place or link and a real route, and tasks link to where they are acted on.
 

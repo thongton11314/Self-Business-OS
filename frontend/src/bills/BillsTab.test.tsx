@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { Api } from "../api/organization";
 import { AccountTypeKey, BillKind, BillStatus, NodeKindKey, type BillView } from "../bindings/organization/organization";
-import { BillsTab } from "./BillsTab";
+import { BillsTab, billChip } from "./BillsTab";
+import { translate, type MessageKey } from "../i18n";
 
 const company = {
   id: 9n,
@@ -144,4 +145,15 @@ test("a posted bill takes a partial payment from the bank", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
   await waitFor(() => expect(pay).toHaveBeenCalledWith(7n, expect.any(String), 5000n, 10n, expect.any(String)));
+});
+
+test("a bill's status is a chip that says how late or how soon (#577)", () => {
+  const t = (k: string, v?: Record<string, unknown>) => translate("en", k as MessageKey, v as never);
+  const bill = { status: BillStatus.Posted, due_date: "2026-12-14", total_cents: 112_626n, paid_cents: 0n };
+  const { rerender } = render(billChip(bill, "2026-12-16", t));
+  expect(screen.getByText("2 days late")).toBeInTheDocument();
+  rerender(billChip({ ...bill, due_date: "2026-12-18" }, "2026-12-16", t));
+  expect(screen.getByText("Due in 2 days")).toBeInTheDocument();
+  rerender(billChip({ ...bill, paid_cents: 112_626n, status: BillStatus.Paid }, "2026-12-16", t));
+  expect(screen.getByText("Paid")).toBeInTheDocument();
 });

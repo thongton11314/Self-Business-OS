@@ -1,6 +1,6 @@
 # Hiring, onboarding and offboarding notes (#77)
 
-Design doc "Onboarding" and "Offboarding", mockup board 11, approval matrix row "Hire or pay rate change".
+Design doc "Onboarding" and "Offboarding", mockup board 11, approval matrix row "Hire or pay rate change". Progress view, owners and due dates, held items, licenses, documents and dated pay changes: boards 89 to 96, decision [0075](../decisions/0075-joining-and-leaving-progress.md) (#586 to #592).
 
 ## Flow
 
@@ -38,6 +38,19 @@ The ingress filter normally drops update calls from callers with no grant in for
 ## Not in this change
 
 Documents and signed policies inside onboarding (the items are ticked; the documents go through Files), pay changes, and re-sending an expired invite (an approved hire's invite lasts seven days, like any invite; HR can send a new one from Invitations).
+
+## Joining and leaving progress (#590)
+
+Board 89 to 91, decision [0075](../decisions/0075-joining-and-leaving-progress.md). Code: `bos_core::joining::progress`, endpoint `joining_leaving` (query), Ask tool `joining_and_leaving`, page People › Joining and leaving (`/people/joining`).
+
+| Piece | Rule |
+|---|---|
+| Who sees whom | `people.read` at the hire's place, or the place of the leaver's last job: HR per company, location managers at their location, the owner everywhere. Anyone else gets an empty list |
+| Which rows | Hire requests and last days in progress, and those finished or turned down in the last 30 days (newest 300 of each looked at) |
+| Joining steps | Hire requested, hire approved (HR, or the owner outside the range), invite sent (by email or link), invite opened (late when revoked or within 24 hours of its expiry), let in (a link with no email waits on whoever sent or approved it), email confirmed (the sign-in's confirmed email, 0042), each onboarding item (the new hire's own or the manager's), access starts (local midnight on the start date; late if it passed and nobody signed in) |
+| Leaving steps | Last day recorded, open invites cancelled, access ends (local midnight after the last day), roles the recorder couldn't end (waits on the owner; late once access should have ended), each offboarding item |
+| States | The first open step waits on someone; once the checklist is reached every open item waits at once. Stuck when any step is late, On track when only dated steps are left, Done when every step is |
+| Writes | None. Ticking an item is `set_hr_task`; the rest link to Invitations, Tasks or the access review |
 
 ## Moving someone to another place (#524)
 

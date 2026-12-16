@@ -10,12 +10,19 @@ function phone(on: boolean) {
   window.matchMedia = ((q: string) => ({ matches: on && q.includes("max-width: 639px"), addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 }
 
-test("row buttons sit side by side on a desktop", () => {
+test("two or more row actions fold into one ⋯ menu on a desktop too (#577); one stays a button", () => {
   phone(false);
-  render(
+  const { container, rerender } = render(
     <RowActions>
       <button>Record payment</button>
       <button>Comments</button>
+    </RowActions>,
+  );
+  expect(screen.getByLabelText("More actions").className).toContain("h-8");
+  expect(container.querySelector("details")).not.toBeNull();
+  rerender(
+    <RowActions>
+      <button>Record payment</button>
     </RowActions>,
   );
   expect(screen.getByRole("button", { name: "Record payment" })).toBeVisible();

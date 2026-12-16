@@ -237,3 +237,123 @@ impl From<h::MyOnboarding> for MyOnboardingView {
         }
     }
 }
+
+/// What a joining or leaving step is waiting for (#590).
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepState {
+    Done,
+    Waiting,
+    Late,
+    Scheduled,
+    NotStarted,
+    Skipped,
+}
+
+/// Whom a step waits on.
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WaitsOn {
+    Person,
+    Manager,
+    Hr,
+    Owner,
+    App,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JoinLeaveStatus {
+    Stuck,
+    Waiting,
+    OnTrack,
+    Done,
+    Cancelled,
+}
+
+/// One step of someone joining or leaving.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JoinLeaveStep {
+    /// hire_requested, hire_approved, invite_sent, invite_opened, let_in,
+    /// email_confirmed, checklist, access_starts, last_day, invites_cancelled,
+    /// access_ends, roles_left.
+    pub key: String,
+    pub state: StepState,
+    pub waits_on: WaitsOn,
+    pub who: Option<String>,
+    pub at_ns: Option<u64>,
+    pub due_ns: Option<u64>,
+    /// A checklist item: tick it with set_hr_task.
+    pub task_id: Option<u64>,
+    pub item: Option<String>,
+    pub count: u32,
+}
+
+/// Someone joining or leaving, with every step in order.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct JoinLeaveView {
+    pub leaving: bool,
+    pub hire_id: Option<u64>,
+    pub person_id: Option<u64>,
+    pub name: String,
+    pub place_id: u64,
+    pub place: String,
+    pub job_title: Option<String>,
+    /// Start date or last day, YYYY-MM-DD.
+    pub date: String,
+    pub steps: Vec<JoinLeaveStep>,
+    pub status: JoinLeaveStatus,
+    /// Index of the next step in `steps`.
+    pub next: Option<u32>,
+    pub finished_at_ns: Option<u64>,
+}
+
+impl From<bos_core::joining::Pipeline> for JoinLeaveView {
+    fn from(p: bos_core::joining::Pipeline) -> Self {
+        use bos_core::joining as j;
+        Self {
+            leaving: p.kind == j::Kind::Leaving,
+            hire_id: p.hire_id.map(u),
+            person_id: p.person_id.map(u),
+            name: p.name,
+            place_id: u(p.place_id),
+            place: p.place,
+            job_title: p.job_title,
+            date: p.date,
+            steps: p
+                .steps
+                .into_iter()
+                .map(|s| JoinLeaveStep {
+                    key: s.key,
+                    state: match s.state {
+                        j::State::Done => StepState::Done,
+                        j::State::Waiting => StepState::Waiting,
+                        j::State::Late => StepState::Late,
+                        j::State::Scheduled => StepState::Scheduled,
+                        j::State::NotStarted => StepState::NotStarted,
+                        j::State::Skipped => StepState::Skipped,
+                    },
+                    waits_on: match s.waits_on {
+                        j::WaitsOn::Person => WaitsOn::Person,
+                        j::WaitsOn::Manager => WaitsOn::Manager,
+                        j::WaitsOn::Hr => WaitsOn::Hr,
+                        j::WaitsOn::Owner => WaitsOn::Owner,
+                        j::WaitsOn::App => WaitsOn::App,
+                    },
+                    who: s.who,
+                    at_ns: s.at_ns,
+                    due_ns: s.due_ns,
+                    task_id: s.task_id.map(u),
+                    item: s.item,
+                    count: s.count,
+                })
+                .collect(),
+            status: match p.status {
+                j::Status::Stuck => JoinLeaveStatus::Stuck,
+                j::Status::Waiting => JoinLeaveStatus::Waiting,
+                j::Status::OnTrack => JoinLeaveStatus::OnTrack,
+                j::Status::Done => JoinLeaveStatus::Done,
+                j::Status::Cancelled => JoinLeaveStatus::Cancelled,
+            },
+            next: p.next.map(|i| i as u32),
+            finished_at_ns: p.finished_at_ns,
+        }
+    }
+}

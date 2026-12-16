@@ -6,7 +6,7 @@
 // never change the books.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import {
@@ -23,6 +23,7 @@ import { money, parseMoney, periodOfDate } from "../books/money";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { useNodes } from "../shell/data";
 import { defaultYear } from "./PlansPage";
+import { StatusChip, type Tone } from "../ui/StatusChip";
 
 const UNIT_KINDS = [NodeKindKey.HeadOffice, NodeKindKey.HoldingOffice, NodeKindKey.Location];
 const dollars = (c: bigint) => money(c).replace(/\.00$/, "");
@@ -30,11 +31,11 @@ const card = "flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-
 const chip = "min-h-11 rounded-full border px-4 text-sm font-semibold";
 const chipOn = "border-teal-700 bg-teal-50 text-teal-900 dark:border-teal-400 dark:bg-teal-950 dark:text-teal-100";
 const chipOff = "border-slate-300 dark:border-slate-700";
+const chipSm = "min-h-9 rounded-full border px-3 text-xs font-semibold";
 const primary = "min-h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-400 dark:text-slate-950";
 const plain =
   "flex min-h-11 items-center justify-center rounded-lg border border-slate-300 px-4 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const warnText = "text-amber-800 dark:text-amber-300";
-const goodText = "text-emerald-800 dark:text-emerald-300";
 
 type T = (k: MessageKey, v?: Record<string, string | number>) => string;
 
@@ -87,20 +88,6 @@ export function monthAgainstPlan(c: BudgetComparisonView): { salesPct?: number; 
   return { salesPct: pct(salesA, salesB), spendPct: pct(spendA, spendB), worst };
 }
 
-function Bar({ label, pct, warn }: { label: string; pct: number; warn: boolean }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex justify-between text-sm">
-        <span>{label}</span>
-        <strong>{pct}%</strong>
-      </div>
-      <div className="h-2.5 rounded bg-slate-100 dark:bg-slate-800" aria-hidden="true">
-        <div className={`h-2.5 rounded ${warn ? "bg-amber-600" : "bg-teal-700 dark:bg-teal-400"}`} style={{ width: `${Math.min(100, Math.max(2, pct))}%` }} />
-      </div>
-    </div>
-  );
-}
-
 function CashAhead() {
   const { api, principal } = useAuth();
   const { t } = useT();
@@ -136,12 +123,16 @@ function CashAhead() {
 
 const GROWTH = [0, 5, 10, 15];
 
-function PlaceCard({ unit, year }: { unit: NodeView; year: number }) {
+/**
+ * One place's plan as a table row (#579, board 88; was one card per place on
+ * board 72): its status, what the plan says, and one button. Each row reads its
+ * own versions, through the same guarded calls as before.
+ */
+function PlaceRow({ unit, year, startAll, onState }: { unit: NodeView; year: number; startAll: number; onState: (id: bigint, startable: boolean) => void }) {
   const { api, principal } = useAuth();
   const { t } = useT();
   const qc = useQueryClient();
   const [growth, setGrowth] = useState(5);
-  const [note, setNote] = useState("");
   const versions = useQuery({ queryKey: ["budget_versions", principal, unit.id.toString(), year], enabled: !!api, queryFn: async () => ok(await api!.budget_versions(unit.id, year)) });
   const state = placeState(versions.data?.versions ?? []);
   const waitingId = state.kind === "waiting" ? state.version.id : undefined;
@@ -159,109 +150,144 @@ function PlaceCard({ unit, year }: { unit: NodeView; year: number }) {
     void qc.invalidateQueries({ queryKey: ["tasks"] });
   };
   const start = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (g: number) => {
       const id = ok(await api!.start_budget(unit.id, year));
-      ok(await api!.fill_budget_from_last_year(id, growth));
+      ok(await api!.fill_budget_from_last_year(id, g));
       return id;
     },
     onSuccess: refresh,
   });
-  const decide = useMutation({ mutationFn: async (approve: boolean) => ok(await api!.decide_budget(waitingId!, approve, note)), onSuccess: refresh });
+  const decide = useMutation({ mutationFn: async (approve: boolean) => ok(await api!.decide_budget(waitingId!, approve, "")), onSuccess: refresh });
+  const startable = !!versions.data && state.kind === "none" && versions.data.can_draft;
+  useEffect(() => onState(unit.id, startable), [unit.id, startable, onState]);
+  // "Start all from last year" above the table starts every row that has no plan yet.
+  const seen = useRef(startAll);
+  useEffect(() => {
+    if (startAll !== seen.current) {
+      seen.current = startAll;
+      if (startable && !start.isPending) start.mutate(5);
+    }
+  }, [startAll, startable, start]);
   const edit = { tab: "budgets", unit: unit.id.toString() };
   const error = (versions.error ?? start.error ?? decide.error) as Error | null;
-  const tag: Record<PlaceState["kind"], [MessageKey, string]> = {
-    none: ["plansHome.tagNone", warnText],
-    draft: ["plansHome.tagDraft", "text-slate-600 dark:text-slate-300"],
-    waiting: ["plansHome.tagWaiting", warnText],
-    approved: ["plansHome.tagApproved", goodText],
+  const chipOf: Record<PlaceState["kind"], [MessageKey, Tone]> = {
+    none: ["plansHome.tagNone", "neutral"],
+    draft: ["plansHome.tagDraft", "neutral"],
+    waiting: ["plansHome.tagWaiting", "wait"],
+    approved: ["plansHome.tagApproved", "good"],
   };
   const m = against.data ? monthAgainstPlan(against.data) : undefined;
-  const [tagKey, tagCls] = tag[state.kind];
+  const [chipKey, tone] = chipOf[state.kind];
   return (
-    <section aria-label={unit.name} className={card}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{unit.name}</h2>
-        {versions.data && <span className={`text-sm font-semibold ${tagCls}`}>{t(tagKey)}</span>}
-      </div>
-      {error && <p role="alert">{error.message}</p>}
-      {versions.data && state.kind === "none" && (
-        <>
-          {versions.data.can_draft ? (
-            <>
-              <p className="text-sm text-slate-700 dark:text-slate-300">{t("plansHome.noneAsk", { place: unit.name })}</p>
-              <div role="group" aria-label={t("plansHome.growth")} className="flex flex-wrap gap-2">
-                {GROWTH.map((g) => (
-                  <button key={g} type="button" aria-pressed={g === growth} className={`${chip} ${g === growth ? chipOn : chipOff}`} onClick={() => setGrowth(g)}>
-                    {g === 0 ? t("plansHome.same") : `+${g}%`}
-                  </button>
-                ))}
-              </div>
-              <button type="button" className={primary} disabled={start.isPending} onClick={() => start.mutate()}>
-                {t("plansHome.start")}
+    <tr aria-label={unit.name} className="border-t border-slate-100 align-middle dark:border-slate-800">
+      <th scope="row" className="py-3 pr-3 text-left font-semibold">
+        {unit.name}
+      </th>
+      <td className="py-3 pr-3">{versions.data && <StatusChip tone={tone}>{t(chipKey)}</StatusChip>}</td>
+      <td className="py-3 pr-3 text-sm text-slate-700 dark:text-slate-300">
+        {error && <p role="alert">{error.message}</p>}
+        {startable && (
+          <div role="group" aria-label={t("plansHome.growth")} className="flex flex-wrap gap-1.5">
+            {GROWTH.map((g) => (
+              <button key={g} type="button" aria-pressed={g === growth} className={`${chipSm} ${g === growth ? chipOn : chipOff}`} onClick={() => setGrowth(g)}>
+                {g === 0 ? t("plansHome.same") : `+${g}%`}
               </button>
-            </>
-          ) : (
-            <p className="text-sm text-slate-700 dark:text-slate-300">{t("plansHome.noneWait")}</p>
-          )}
-        </>
-      )}
-      {state.kind === "draft" && (
-        <>
-          <p className="text-sm text-slate-700 dark:text-slate-300">
-            {state.version.status === BudgetStatus.Returned ? t("plansHome.returned", { note: state.version.note || "-" }) : t("plansHome.draftText", { sales: dollars(state.version.money_in_cents) })}
-          </p>
-          <Link to="/plans" search={edit} className={plain}>
-            {t("plansHome.continue")}
-          </Link>
-        </>
-      )}
-      {state.kind === "waiting" && (
-        <>
-          <p className="text-sm text-slate-700 dark:text-slate-300">{t("plansHome.waitingText", { who: state.version.updated_by })}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col">
-              <span className="text-sm text-slate-600 dark:text-slate-400">{t("plansHome.sales")}</span>
-              <strong className="text-lg">{dollars(state.version.money_in_cents)}</strong>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm text-slate-600 dark:text-slate-400">{t("plansHome.profit")}</span>
-              <strong className="text-lg">{dollars(state.version.money_in_cents - state.version.money_out_cents)}</strong>
-            </div>
+            ))}
           </div>
-          {detail.data?.can_decide ? (
-            <>
-              <label className="flex flex-col gap-1 text-sm">
-                {t("plansHome.noteLabel")}
-                <input className="min-h-11 rounded-lg border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-900" value={note} onChange={(e) => setNote(e.target.value)} />
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className={`${primary} flex-1`} disabled={decide.isPending} onClick={() => decide.mutate(true)}>
-                  {t("plansHome.approve")}
-                </button>
-                <button type="button" className={plain} disabled={decide.isPending} onClick={() => decide.mutate(false)}>
-                  {t("plansHome.sendBack")}
-                </button>
-              </div>
-            </>
-          ) : (
+        )}
+        {versions.data && state.kind === "none" && !versions.data.can_draft && t("plansHome.noneWait")}
+        {state.kind === "draft" &&
+          (state.version.status === BudgetStatus.Returned ? t("plansHome.returned", { note: state.version.note || "-" }) : t("plansHome.rowDraft", { sales: dollars(state.version.money_in_cents) }))}
+        {state.kind === "waiting" &&
+          t("plansHome.rowWaiting", { who: state.version.updated_by, sales: dollars(state.version.money_in_cents), profit: dollars(state.version.money_in_cents - state.version.money_out_cents) })}
+        {state.kind === "approved" &&
+          (m?.worst
+            ? t("plansHome.worst", { name: m.worst.name, amount: dollars(m.worst.over), pct: m.worst.pct })
+            : m?.salesPct !== undefined
+              ? t("plansHome.rowSalesPct", { pct: m.salesPct })
+              : t("plansHome.onPlan"))}
+      </td>
+      <td className="py-3 text-right">
+        <div className="flex flex-wrap justify-end gap-2">
+          {startable && (
+            <button type="button" className={primary} disabled={start.isPending} onClick={() => start.mutate(growth)}>
+              {t("plansHome.startShort")}
+            </button>
+          )}
+          {state.kind === "draft" && (
             <Link to="/plans" search={edit} className={plain}>
-              {t("plansHome.look")}
+              {t("plansHome.continue")}
             </Link>
           )}
-        </>
-      )}
-      {state.kind === "approved" && (
-        <>
-          {m?.salesPct !== undefined && <Bar label={t("plansHome.salesMonth")} pct={m.salesPct} warn={m.salesPct < 90} />}
-          {m?.spendPct !== undefined && <Bar label={t("plansHome.spendMonth")} pct={m.spendPct} warn={m.spendPct > 100} />}
-          <p className="text-sm text-slate-700 dark:text-slate-300">
-            {m?.worst ? t("plansHome.worst", { name: m.worst.name, amount: dollars(m.worst.over), pct: m.worst.pct }) : t("plansHome.onPlan")}
-          </p>
-          <Link to="/plans" search={m?.worst ? { tab: "actual" } : edit} className={plain}>
-            {m?.worst ? t("plansHome.seeOver") : t("plansHome.look")}
-          </Link>
-        </>
-      )}
+          {state.kind === "waiting" &&
+            (detail.data?.can_decide ? (
+              <>
+                <button type="button" className={primary} disabled={decide.isPending} onClick={() => decide.mutate(true)}>
+                  {t("plansHome.approve")}
+                </button>
+                <Link to="/plans" search={edit} className={plain}>
+                  {t("plansHome.sendBack")}
+                </Link>
+              </>
+            ) : (
+              <Link to="/plans" search={edit} className={plain}>
+                {t("plansHome.look")}
+              </Link>
+            ))}
+          {state.kind === "approved" && (
+            <Link to="/plans" search={m?.worst ? { tab: "actual" } : edit} className={plain}>
+              {m?.worst ? t("plansHome.seeOver") : t("plansHome.look")}
+            </Link>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+/** Every place's plan in one table, with "Start all" for those without one. */
+export function PlacesTable({ units, yearOf }: { units: NodeView[]; yearOf: (u: NodeView) => number }) {
+  const { t } = useT();
+  const [startAll, setStartAll] = useState(0);
+  const [startable, setStartable] = useState<Record<string, boolean>>({});
+  const onState = useCallback((id: bigint, can: boolean) => setStartable((s) => (s[id.toString()] === can ? s : { ...s, [id.toString()]: can })), []);
+  const none = Object.values(startable).filter(Boolean).length;
+  return (
+    <section aria-label={t("plansHome.places")} className={card}>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold">{t("plansHome.places")}</h2>
+        {none > 0 && <StatusChip>{t("plansHome.noPlanCount", { count: none, total: units.length })}</StatusChip>}
+        {none > 1 && (
+          <button type="button" className={`${plain} ml-auto`} onClick={() => setStartAll((n) => n + 1)}>
+            {t("plansHome.startAll", { count: none })}
+          </button>
+        )}
+      </div>
+      <div className="table-wrap">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <th scope="col" className="py-2 pr-3">
+                {t("plansHome.colPlace")}
+              </th>
+              <th scope="col" className="py-2 pr-3">
+                {t("plansHome.colStatus")}
+              </th>
+              <th scope="col" className="py-2 pr-3">
+                {t("plansHome.colPlan")}
+              </th>
+              <th scope="col" className="py-2">
+                <span className="sr-only">{t("plansHome.colAction")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {units.map((u) => (
+              <PlaceRow key={u.id.toString()} unit={u} year={yearOf(u)} startAll={startAll} onState={onState} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -460,11 +486,7 @@ export function PlansOverview() {
       </div>
       <CashAhead />
       {units.length === 0 && <p>{t("plans.noUnits")}</p>}
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {units.map((u) => (
-          <PlaceCard key={u.id.toString()} unit={u} year={defaultYear(today, fyOf(u))} />
-        ))}
-      </div>
+      {units.length > 0 && <PlacesTable units={units} yearOf={(u) => defaultYear(today, fyOf(u))} />}
       {scope !== undefined && <TryAChange scope={scope} />}
       <p className="text-sm text-slate-600 dark:text-slate-400">{t("plansHome.gridNote")}</p>
     </div>

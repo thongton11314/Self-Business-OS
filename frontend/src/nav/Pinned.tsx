@@ -42,7 +42,7 @@ export function PinButton({ place, pins, onChange }: { place?: Place; pins: read
   );
 }
 
-const linkCls = "block rounded-md border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900";
+const linkCls = "inline-flex items-center rounded-md border border-slate-200 px-2.5 py-1 text-sm hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900";
 
 /** Pinned, then Recent, each only for screens these roles still open. */
 export function PinnedAndRecent({ pins, recent, roles }: { pins: readonly Place[]; recent: readonly Place[]; roles: readonly RoleKey[] }) {
@@ -51,31 +51,25 @@ export function PinnedAndRecent({ pins, recent, roles }: { pins: readonly Place[
   const pinnedPaths = new Set(pinned.map((p) => p.path));
   const lately = recent.filter((p) => canOpen(p.path, roles) && !pinnedPaths.has(p.path));
   if (pinned.length === 0 && lately.length === 0) return null;
-  const list = (items: readonly Place[]) => (
-    <ul className="grid gap-2 sm:grid-cols-3">
-      {items.map((p) => (
-        <li key={p.path}>
-          <Link to={p.path} className={linkCls}>
-            {p.title}
-          </Link>
-        </li>
-      ))}
-    </ul>
+  // One slim line of links each (#573, board 80), so Home leads with what needs you.
+  const line = (label: string, items: readonly Place[]) => (
+    <section aria-label={label} className="flex flex-wrap items-center gap-1.5">
+      <h2 className="mr-1 text-xs uppercase tracking-wide text-slate-500">{label}</h2>
+      <ul className="contents">
+        {items.map((p) => (
+          <li key={p.path}>
+            <Link to={p.path} className={linkCls}>
+              {p.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
   return (
-    <div className="space-y-3">
-      {pinned.length > 0 && (
-        <section aria-label={t("pins.pinned")}>
-          <h2 className="mb-2 text-xs uppercase tracking-wide text-slate-500">{t("pins.pinned")}</h2>
-          {list(pinned)}
-        </section>
-      )}
-      {lately.length > 0 && (
-        <section aria-label={t("pins.recent")}>
-          <h2 className="mb-2 text-xs uppercase tracking-wide text-slate-500">{t("pins.recent")}</h2>
-          {list(lately)}
-        </section>
-      )}
+    <div className="space-y-1.5">
+      {pinned.length > 0 && line(t("pins.pinned"), pinned)}
+      {lately.length > 0 && line(t("pins.recent"), lately)}
     </div>
   );
 }

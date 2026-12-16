@@ -2,27 +2,24 @@
 // as two tabs.
 import { Tabs } from "../nav/Tabs";
 import { useTabParam } from "../nav/tabs";
-import { NodeKindKey, RoleKey } from "../bindings/organization/organization";
+import { RoleKey } from "../bindings/organization/organization";
 import { peekDraft } from "../assistant/drafts";
 import { useAuth } from "../auth/auth";
 import { InvoicesTab } from "../invoices/InvoicesTab";
 import { BillsTab } from "../bills/BillsTab";
 import { useNodes } from "../shell/data";
-import { useRoles, useScope } from "../shell/Shell";
-import { input } from "../books/style";
-import { useState } from "react";
-import { companyFor, unitsOf } from "./BooksPage";
+import { useRoles } from "../shell/Shell";
+import { CompanyAsk, useCompany } from "../shell/company";
+import { unitsOf } from "./BooksPage";
 import { useT } from "../i18n";
 
 export function BillsPage() {
   const { t } = useT();
   const { api, principal, files } = useAuth();
   const roles = useRoles();
-  const scope = useScope();
   const nodes = useNodes(true).data ?? [];
-  const [picked, setPicked] = useState<bigint | undefined>();
-  const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
-  const company = picked !== undefined ? nodes.find((n) => n.id === picked) : companyFor(nodes, scope);
+  const pick = useCompany(nodes);
+  const company = pick.companies.find((c) => c.id === pick.company);
   const has = (...r: RoleKey[]) => r.some((x) => roles.includes(x));
   const rights = {
     work: has(RoleKey.Accountant),
@@ -39,18 +36,7 @@ export function BillsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         <h1 className="mr-auto text-2xl font-semibold">{t("bill.billsAndInvoices")}</h1>
-        {companies.length > 1 && (
-          <label className="text-sm">
-            Company{" "}
-            <select className={input} value={String(company?.id ?? "")} onChange={(e) => setPicked(BigInt(e.target.value))}>
-              {companies.map((c) => (
-                <option key={String(c.id)} value={String(c.id)}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <CompanyAsk pick={pick} />
       </div>
       {!api || !company ? (
         <p className="text-slate-500">{t("bill.noCompanyToShow")}</p>

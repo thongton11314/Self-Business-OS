@@ -5,6 +5,7 @@
 // (#260) and imports the provider's register, which posts to the books (#261).
 // Pay rates and bank details stay with the provider. The canister
 // decides who may read or approve; this screen only hides what can't be used.
+import { CompanyAsk, useCompany } from "../shell/company";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok } from "../api/organization";
@@ -14,7 +15,6 @@ import { applyRegisterMapping, guessRegisterMapping, MAX_REGISTER_ROWS, REGISTER
 import { useAuth } from "../auth/auth";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import {
-  NodeKindKey,
   PayPeriodStatus,
   PayScheduleKind,
   PayWaitReason,
@@ -22,7 +22,6 @@ import {
   PayrollLayout,
   RoleKey,
   TimeOffKind,
-  type NodeView,
   type PayLineView,
   type PaySchedule,
   type PayrollDashboardView,
@@ -37,8 +36,9 @@ import { useMe, useNodes } from "../shell/data";
 import { dollars } from "./AdminPage";
 import { openPayDetails, PeriodChanges, type OpenedPay } from "./PayChanges";
 import { PayMethods, PeriodCashReceipts } from "./CashPay";
+import { FIELD } from "../ui/controls";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
+const input = FIELD;
 const button = "rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const primary = "rounded-md bg-teal-700 px-3 py-1 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60";
 
@@ -806,9 +806,8 @@ export function PayrollPage() {
   const me = useMe();
   const grants = me.data?.grants ?? [];
   const nodes = useNodes(grants.length > 0);
-  const companies: NodeView[] = (nodes.data ?? []).filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
-  const [picked, setPicked] = useState<bigint>();
-  const company = picked ?? companies[0]?.id;
+  const pick = useCompany(nodes.data ?? []);
+  const { company } = pick;
   const [start, setStart] = useState<string>();
   const qc = useQueryClient();
   const overview = useQuery({
@@ -871,23 +870,7 @@ export function PayrollPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">{t("pay.title")}</h1>
-        {companies.length > 1 && (
-          <select
-            className={input}
-            aria-label={t("pay.company")}
-            value={company?.toString()}
-            onChange={(e) => {
-              setPicked(BigInt(e.target.value));
-              setStart(undefined);
-            }}
-          >
-            {companies.map((c) => (
-              <option key={c.id.toString()} value={c.id.toString()}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        )}
+        <CompanyAsk pick={pick} onPick={() => setStart(undefined)} />
       </div>
       <p className="text-sm text-slate-500">{t("pay.lead")}</p>
       {overview.isError && (

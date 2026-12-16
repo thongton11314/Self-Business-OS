@@ -7,9 +7,10 @@ import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { useT } from "../i18n";
 import type { MyEmailView } from "../bindings/organization/organization";
+import { FIELD } from "../ui/controls";
 
 const button = "rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700 disabled:opacity-60";
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
+const input = FIELD;
 export const EMAIL_KEY = ["my_email_status"];
 
 export function EmailConfirm() {

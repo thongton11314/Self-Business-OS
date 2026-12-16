@@ -6,10 +6,11 @@ import { useState } from "react";
 import { TimesheetStatus, type NodeView, type TimesheetDetailView, type TimesheetWeekView } from "../bindings/organization/organization";
 import { clockText, dayText } from "./TimePage";
 import { longDate, useT, type MessageKey } from "../i18n";
+import { FIELD, SECONDARY } from "../ui/controls";
 
-const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
+const button = SECONDARY;
 const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60";
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
+const input = FIELD;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

@@ -5227,10 +5227,6 @@
     "text": "Bảng lương",
     "source": "3b673e3a"
   },
-  "pay.company": {
-    "text": "Công ty",
-    "source": "c1bf0f5c"
-  },
   "pay.lead": {
     "text": "Dùng được với mọi nhà cung cấp dịch vụ lương: duyệt kỳ lương ở đây, xuất cho nhà cung cấp, rồi nhập sổ lương của họ.",
     "source": "b04c720d"
@@ -7526,10 +7522,6 @@
   "books.title": {
     "text": "Sổ sách",
     "source": "d9d036b1"
-  },
-  "books.company": {
-    "text": "Công ty",
-    "source": "c1bf0f5c"
   },
   "books.sections": {
     "text": "Các mục sổ sách",
@@ -13067,10 +13059,6 @@
     "text": "Tổng quan doanh nghiệp",
     "source": "820c9682"
   },
-  "home.reviewApprovals": {
-    "text": "Xem các phê duyệt",
-    "source": "781bcbf1"
-  },
   "home.openTasks": {
     "text": "Mở mọi việc",
     "source": "ace8427c"
@@ -13078,10 +13066,6 @@
   "home.openMap": {
     "text": "Mở bản đồ",
     "source": "1cc3bc34"
-  },
-  "home.moneyOut": {
-    "text": "Tiền chi, {period}",
-    "source": "cfce03ac"
   },
   "hire.past": {
     "text": "Đã bắt đầu và đã đóng ({count})",
@@ -13231,10 +13215,6 @@
     "text": "Đã duyệt",
     "source": "c699109a"
   },
-  "plansHome.noneAsk": {
-    "text": "Chưa có kế hoạch. Bắt đầu từ kết quả năm ngoái của {place}. Bạn dự kiến bán nhiều hơn bao nhiêu?",
-    "source": "b340f830"
-  },
   "plansHome.noneWait": {
     "text": "Chưa có kế hoạch. Quản lý hoặc kế toán sẽ lập.",
     "source": "dd93e183"
@@ -13247,14 +13227,6 @@
     "text": "Như cũ",
     "source": "4d38965b"
   },
-  "plansHome.start": {
-    "text": "Lập kế hoạch",
-    "source": "11ff673f"
-  },
-  "plansHome.draftText": {
-    "text": "Bản nháp với doanh số {sales}. Gửi duyệt khi thấy ổn.",
-    "source": "059833bd"
-  },
   "plansHome.returned": {
     "text": "Đã trả lại: {note}",
     "source": "2b1c86ac"
@@ -13262,22 +13234,6 @@
   "plansHome.continue": {
     "text": "Tiếp tục kế hoạch",
     "source": "cf0be83a"
-  },
-  "plansHome.waitingText": {
-    "text": "{who} đã gửi kế hoạch này để bạn duyệt.",
-    "source": "c9402633"
-  },
-  "plansHome.sales": {
-    "text": "Doanh số",
-    "source": "2ed1f157"
-  },
-  "plansHome.profit": {
-    "text": "Lợi nhuận",
-    "source": "a3017967"
-  },
-  "plansHome.noteLabel": {
-    "text": "Ghi chú (không bắt buộc)",
-    "source": "5b254838"
   },
   "plansHome.approve": {
     "text": "Duyệt kế hoạch",
@@ -13290,14 +13246,6 @@
   "plansHome.look": {
     "text": "Xem kế hoạch",
     "source": "3c539eae"
-  },
-  "plansHome.salesMonth": {
-    "text": "Doanh số tháng này so với kế hoạch",
-    "source": "3835fbf9"
-  },
-  "plansHome.spendMonth": {
-    "text": "Chi tiêu tháng này so với kế hoạch",
-    "source": "9e0a6517"
   },
   "plansHome.worst": {
     "text": "{name} vượt kế hoạch {amount} ({pct}%).",
@@ -13918,5 +13866,493 @@
   "loc.needKeyOpen": {
     "text": "Đây là bản đồ mở. Bản đồ Google sẽ hiện khi chủ doanh nghiệp kết nối khóa Google Maps trên trang",
     "source": "157569ae"
+  },
+  "menu.sub.joining": {
+    "text": "Vào làm và nghỉ việc",
+    "source": "ef65023a"
+  },
+  "join.title": {
+    "text": "Vào làm và nghỉ việc",
+    "source": "ef65023a"
+  },
+  "join.loading": {
+    "text": "Đang tải danh sách người vào làm và nghỉ việc…",
+    "source": "2f441e76"
+  },
+  "join.tile.starting": {
+    "text": "Bắt đầu trong 14 ngày tới",
+    "source": "43f0cb9c"
+  },
+  "join.tile.leaving": {
+    "text": "Sắp nghỉ",
+    "source": "31adf17b"
+  },
+  "join.tile.stuck": {
+    "text": "Bị kẹt hoặc trễ",
+    "source": "b6933514"
+  },
+  "join.tile.finished": {
+    "text": "Xong trong 30 ngày qua",
+    "source": "ac21b5f1"
+  },
+  "join.filter.open": {
+    "text": "Đang làm · {count}",
+    "source": "f7f2f477"
+  },
+  "join.filter.stuck": {
+    "text": "Bị kẹt · {count}",
+    "source": "a3a2c4c9"
+  },
+  "join.filter.finished": {
+    "text": "Đã xong",
+    "source": "a7b2cec3"
+  },
+  "join.place": {
+    "text": "Nơi làm",
+    "source": "9ad2489c"
+  },
+  "join.allPlaces": {
+    "text": "Mọi nơi",
+    "source": "a52efdbc"
+  },
+  "join.joining": {
+    "text": "Vào làm",
+    "source": "f1d367c7"
+  },
+  "join.leaving": {
+    "text": "Nghỉ việc",
+    "source": "31adf17b"
+  },
+  "join.col.person": {
+    "text": "Người",
+    "source": "c36eeba0"
+  },
+  "join.col.date": {
+    "text": "Ngày",
+    "source": "3b527379"
+  },
+  "join.col.progress": {
+    "text": "Tiến độ",
+    "source": "1a36a166"
+  },
+  "join.col.next": {
+    "text": "Bước tiếp theo · ai",
+    "source": "4ffd9803"
+  },
+  "join.col.status": {
+    "text": "Trạng thái",
+    "source": "005ef20f"
+  },
+  "join.starts": {
+    "text": "Bắt đầu {date}",
+    "source": "14df7ddc"
+  },
+  "join.started": {
+    "text": "Đã bắt đầu {date}",
+    "source": "1001236e"
+  },
+  "join.lastDay": {
+    "text": "Ngày cuối {date}",
+    "source": "1e9d4499"
+  },
+  "join.left": {
+    "text": "Đã nghỉ {date}",
+    "source": "3b8b5190"
+  },
+  "join.progress": {
+    "text": "{done} trên {total}",
+    "source": "e654802e"
+  },
+  "join.status.stuck": {
+    "text": "Bị kẹt",
+    "source": "8212272b"
+  },
+  "join.status.waitingOn": {
+    "text": "Đang chờ {who}",
+    "source": "1f6bdd27"
+  },
+  "join.status.onTrack": {
+    "text": "Đúng tiến độ",
+    "source": "6b6f80f7"
+  },
+  "join.status.done": {
+    "text": "Xong",
+    "source": "8dd31791"
+  },
+  "join.status.cancelled": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "join.who.person": {
+    "text": "Người đó",
+    "source": "7b5b8101"
+  },
+  "join.who.manager": {
+    "text": "Quản lý",
+    "source": "edf9006c"
+  },
+  "join.who.hr": {
+    "text": "Nhân sự",
+    "source": "6eeb4fbf"
+  },
+  "join.who.owner": {
+    "text": "Chủ sở hữu",
+    "source": "9b22be74"
+  },
+  "join.who.app": {
+    "text": "Tự động",
+    "source": "616a6784"
+  },
+  "join.step.hireRequested": {
+    "text": "Đã đề nghị tuyển",
+    "source": "89bae463"
+  },
+  "join.step.hireApproved": {
+    "text": "Duyệt tuyển dụng",
+    "source": "30b9fa9a"
+  },
+  "join.step.inviteSent": {
+    "text": "Đã gửi lời mời",
+    "source": "22f1290e"
+  },
+  "join.step.inviteOpened": {
+    "text": "Mở lời mời và đăng nhập",
+    "source": "b34fc53b"
+  },
+  "join.step.letIn": {
+    "text": "Cho vào",
+    "source": "fa9279d1"
+  },
+  "join.step.emailConfirmed": {
+    "text": "Xác nhận email",
+    "source": "a54d430e"
+  },
+  "join.step.accessStarts": {
+    "text": "Quyền truy cập bắt đầu",
+    "source": "6bcea450"
+  },
+  "join.step.lastDay": {
+    "text": "Đã ghi ngày làm cuối",
+    "source": "92bea43d"
+  },
+  "join.step.invitesCancelled": {
+    "text": "Đã hủy các lời mời còn mở",
+    "source": "3274a804"
+  },
+  "join.step.accessEnds": {
+    "text": "Quyền truy cập kết thúc",
+    "source": "66beeb5f"
+  },
+  "join.step.rolesLeft": {
+    "text": "Vai trò người ghi không thể kết thúc",
+    "source": "468b9935"
+  },
+  "join.phase.approval": {
+    "text": "Duyệt tuyển dụng",
+    "source": "ec33a085"
+  },
+  "join.phase.app": {
+    "text": "Vào ứng dụng",
+    "source": "620dae03"
+  },
+  "join.phase.checklist": {
+    "text": "Danh sách việc cần làm",
+    "source": "08a568ef"
+  },
+  "join.phase.firstDay": {
+    "text": "Ngày đầu tiên",
+    "source": "6714a87f"
+  },
+  "join.phase.lastDay": {
+    "text": "Ghi ngày làm cuối",
+    "source": "5b0acbd7"
+  },
+  "join.phase.access": {
+    "text": "Kết thúc quyền truy cập",
+    "source": "a987c524"
+  },
+  "join.phase.handBack": {
+    "text": "Bàn giao và các bước cuối",
+    "source": "308939a5"
+  },
+  "join.legend.done": {
+    "text": "Xong",
+    "source": "8dd31791"
+  },
+  "join.legend.waiting": {
+    "text": "Đang chờ một người",
+    "source": "c246e07d"
+  },
+  "join.legend.late": {
+    "text": "Trễ hoặc bị kẹt",
+    "source": "4dc92d62"
+  },
+  "join.legend.scheduled": {
+    "text": "Tự động diễn ra vào một ngày",
+    "source": "7f8c2dd4"
+  },
+  "join.legend.notStarted": {
+    "text": "Chưa bắt đầu",
+    "source": "d27b474f"
+  },
+  "join.legend.skipped": {
+    "text": "Không cần nữa",
+    "source": "0bf35ccf"
+  },
+  "join.detail.rolesLeft": {
+    "text": "Còn mở: {count}. Chủ sở hữu có việc cần xem lại",
+    "source": "59f3ff19"
+  },
+  "join.detail.noRolesLeft": {
+    "text": "Không còn",
+    "source": "a1f7764c"
+  },
+  "join.detail.byEmail": {
+    "text": "Qua email",
+    "source": "092ac1b4"
+  },
+  "join.detail.byQr": {
+    "text": "Qua đường liên kết hoặc mã QR",
+    "source": "b86726c9"
+  },
+  "join.detail.doneAt": {
+    "text": "{when}",
+    "source": "3437d42d"
+  },
+  "join.detail.happensAt": {
+    "text": "Vào {when}",
+    "source": "d10c65d0"
+  },
+  "join.detail.until": {
+    "text": "Còn hiệu lực đến {when}",
+    "source": "4185008b"
+  },
+  "join.action.tick": {
+    "text": "Đánh dấu xong",
+    "source": "6bb395d0"
+  },
+  "join.action.undo": {
+    "text": "Hoàn tác",
+    "source": "71fd4acf"
+  },
+  "join.action.invitations": {
+    "text": "Mở Lời mời",
+    "source": "587bb7dd"
+  },
+  "join.action.tasks": {
+    "text": "Mở Việc cần làm",
+    "source": "1aebc5eb"
+  },
+  "join.action.review": {
+    "text": "Xem lại",
+    "source": "6ae55601"
+  },
+  "join.action.record": {
+    "text": "Mở Nhân viên",
+    "source": "8e0dd06b"
+  },
+  "join.action.hire": {
+    "text": "Đề nghị tuyển hoặc ghi ngày làm cuối",
+    "source": "a27590f6"
+  },
+  "join.back": {
+    "text": "Quay lại danh sách",
+    "source": "7e4af768"
+  },
+  "join.joiningTitle": {
+    "text": "{name} sắp vào làm tại {place}",
+    "source": "b7ef9bab"
+  },
+  "join.leavingTitle": {
+    "text": "{name} sắp nghỉ tại {place}",
+    "source": "8986bc63"
+  },
+  "join.steps": {
+    "text": "Các bước",
+    "source": "d46b8bd4"
+  },
+  "join.side.progress": {
+    "text": "Tiến độ",
+    "source": "1a36a166"
+  },
+  "join.side.waitingOn": {
+    "text": "Đang chờ",
+    "source": "a20a3581"
+  },
+  "join.empty": {
+    "text": "Hiện không có ai vào làm hay nghỉ việc. Người mới và ngày làm cuối sẽ hiện ở đây.",
+    "source": "a0f5876b"
+  },
+  "join.emptyFilter": {
+    "text": "Không có gì cho bộ lọc này.",
+    "source": "e2250fc1"
+  },
+  "join.note": {
+    "text": "Mỗi thanh là các bước của một người theo thứ tự, từ đề nghị tuyển đến ngày quyền truy cập bắt đầu, hoặc từ ngày làm cuối đến khi quyền truy cập kết thúc. Mở một tên để xem từng bước và đang chờ ai. Nhân sự và chủ sở hữu thấy mọi nơi; quản lý cửa hàng thấy nơi của mình.",
+    "source": "16718f8f"
+  },
+  "home.scope.allPlaces": {
+    "text": "tất cả địa điểm",
+    "source": "387a8d9c"
+  },
+  "home.scope.every": {
+    "text": "Mọi thẻ đều hiển thị {where} · {period}",
+    "source": "c59dd5d9"
+  },
+  "home.scope.now": {
+    "text": "Hiện tại",
+    "source": "8b3dc597"
+  },
+  "home.scope.today": {
+    "text": "Hôm nay",
+    "source": "e7c0775e"
+  },
+  "home.scope.next13": {
+    "text": "13 tuần tới",
+    "source": "cef6f525"
+  },
+  "home.scope.thisMonth": {
+    "text": "Tháng này đến nay",
+    "source": "fff7cc6e"
+  },
+  "home.scope.upTo": {
+    "text": "Đến {period}",
+    "source": "25fa1424"
+  },
+  "home.noAlerts": {
+    "text": "Hiện không có cảnh báo.",
+    "source": "f4f874cf"
+  },
+  "home.revenueTile": {
+    "text": "Doanh thu",
+    "source": "0004fb3b"
+  },
+  "home.moneyOutTile": {
+    "text": "Tiền chi ra",
+    "source": "189b6977"
+  },
+  "home.dueOn": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "home.open": {
+    "text": "Mở",
+    "source": "538b10e9"
+  },
+  "home.health.noData": {
+    "text": "chưa có dữ liệu",
+    "source": "25708bd0"
+  },
+  "home.health.noTarget": {
+    "text": "chưa đặt mục tiêu",
+    "source": "54aaab5b"
+  },
+  "home.someNoData": {
+    "text": "{ok} đúng hướng · {none} chưa có dữ liệu",
+    "source": "8fb1a2bf"
+  },
+  "home.noSalesYet": {
+    "text": "Tháng này chưa ghi nhận doanh thu",
+    "source": "2aaad5ee"
+  },
+  "home.setTarget": {
+    "text": "Đặt mục tiêu",
+    "source": "69a28b41"
+  },
+  "dash.chartTools": {
+    "text": "Tùy chọn biểu đồ {title}",
+    "source": "684c628a"
+  },
+  "dash.empty": {
+    "text": "Chưa có gì để hiển thị",
+    "source": "8fd4b30a"
+  },
+  "dash.emptyFor": {
+    "text": "Chưa có gì để hiển thị cho {scope}",
+    "source": "8ed948cf"
+  },
+  "dash.emptyHint": {
+    "text": "Hãy chọn kỳ hoặc địa điểm khác ở trên, hoặc kiểm tra doanh thu và hóa đơn đã được ghi nhận chưa.",
+    "source": "268b491a"
+  },
+  "bill.chip.late": {
+    "text": "Trễ {days} ngày",
+    "source": "1a57a5d9"
+  },
+  "bill.chip.dueToday": {
+    "text": "Đến hạn hôm nay",
+    "source": "fd0fbc18"
+  },
+  "bill.chip.dueIn": {
+    "text": "Đến hạn sau {days} ngày",
+    "source": "f4f2fb48"
+  },
+  "plansHome.places": {
+    "text": "Địa điểm",
+    "source": "a808d03d"
+  },
+  "plansHome.noPlanCount": {
+    "text": "{count}/{total} chưa có kế hoạch",
+    "source": "df31a19f"
+  },
+  "plansHome.startAll": {
+    "text": "Bắt đầu cả {count} từ năm ngoái +5%",
+    "source": "e24ff923"
+  },
+  "plansHome.colPlace": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "plansHome.colStatus": {
+    "text": "Trạng thái",
+    "source": "005ef20f"
+  },
+  "plansHome.colPlan": {
+    "text": "Kế hoạch",
+    "source": "1eab5e32"
+  },
+  "plansHome.colAction": {
+    "text": "Thao tác",
+    "source": "0a77a91f"
+  },
+  "plansHome.rowDraft": {
+    "text": "Bản nháp với doanh thu {sales}",
+    "source": "3e16dbc3"
+  },
+  "plansHome.rowWaiting": {
+    "text": "Từ {who}: doanh thu {sales}, lợi nhuận {profit}",
+    "source": "651c5faa"
+  },
+  "plansHome.rowSalesPct": {
+    "text": "Doanh thu tháng này đạt {pct}% kế hoạch",
+    "source": "36dd76ca"
+  },
+  "plansHome.startShort": {
+    "text": "Bắt đầu",
+    "source": "0ae8097f"
+  },
+  "company.which": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "controls.dropOrChoose": {
+    "text": "Thả tệp vào đây, hoặc bấm để chọn",
+    "source": "283bb0b0"
+  },
+  "controls.chooseAnother": {
+    "text": "Bấm để chọn tệp khác",
+    "source": "b6301f4c"
+  },
+  "bank.statementFileHint": {
+    "text": "PDF hoặc ảnh sao kê ngân hàng",
+    "source": "ee8987cf"
+  },
+  "bank.rec.needBalance": {
+    "text": "Nhập số dư cuối kỳ để đối chiếu",
+    "source": "f5731442"
+  },
+  "shell.accountMenu": {
+    "text": "Hồ sơ của bạn và đăng xuất",
+    "source": "800d19a3"
   }
 }

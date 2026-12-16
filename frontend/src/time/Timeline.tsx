@@ -10,12 +10,13 @@ import { useState } from "react";
 import { ok, type Api } from "../api/organization";
 import type { NodeView, TimelineBarView, TimelineRowView, TimelineView } from "../bindings/organization/organization";
 import { dateLocale, useT } from "../i18n";
+import { FIELD, SECONDARY } from "../ui/controls";
 
 const NS_PER_MS = 1_000_000n;
 const nsOf = (ms: number): bigint => BigInt(Math.round(ms)) * NS_PER_MS;
 const msOf = (ns: bigint): number => Number(ns / NS_PER_MS);
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
+const input = FIELD;
+const button = SECONDARY;
 
 export type Mode = "day" | "week";
 

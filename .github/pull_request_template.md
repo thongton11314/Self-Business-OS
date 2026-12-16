@@ -26,7 +26,7 @@ Closes #
 
 ## Docs and decisions
 <!-- Required when this PR touches hosting, security, deploy workflows, icp.yaml or Candid. -->
-- [ ] `docs/STATUS.md` updated, or nothing in it changed
+- [ ] `docs/STATUS.md` updated (a Done row goes in its own file under `docs/status/`), or nothing in it changed
 - [ ] Decision record added in `docs/decisions/`, or no decision changed
 
 ## How it was tested

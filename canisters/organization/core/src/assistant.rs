@@ -839,6 +839,19 @@ fn read_tools() -> Value {
             }
         },
         {
+            "name": "joining_and_leaving",
+            "description": "Everyone joining or leaving at a place (or everywhere the person sees), from People, Joining and leaving: per person, joining or leaving, the start date or last day, steps done out of all, the next step (hire_approved, invite_opened, let_in, email_confirmed, checklist, access_starts, access_ends, roles_left and so on) and who it waits on (person, manager, hr, owner, app), and whether it is stuck (late), waiting, on track (only dated steps left), done or cancelled. Includes those finished in the last 30 days.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "place_id": {"type": ["integer", "null"], "description": "A place id from list_places; null for every place."}
+                },
+                "required": ["place_id"],
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "bills_and_invoices_due",
             "description": "For one company: what it owes vendors (unpaid bills by vendor, by how late) and what clients owe it (unpaid invoices by client, by how late), in US dollars. Use list_places for the company id.",
             "strict": true,
@@ -948,6 +961,7 @@ pub fn run_tool(
         "my_tasks" => my_tasks(conn, ctx, red),
         "who_worked_when" => who_worked_when(conn, ctx, red, input),
         "team_hours" => team_hours(conn, ctx, red, input),
+        "joining_and_leaving" => joining_and_leaving(conn, ctx, red, input),
         "bills_and_invoices_due" => bills_and_invoices_due(conn, ctx, red, input),
         "bank_inbox" => bank_inbox(conn, ctx, input),
         "budget_vs_actual" => budget_vs_actual(conn, ctx, input),
@@ -1329,6 +1343,54 @@ fn job_sites(conn: &Connection, ctx: &Ctx, input: &Value) -> CoreResult<ToolOutp
         }),
         draft: None,
     })
+}
+
+/// People › Joining and leaving through its own read (#590).
+fn joining_and_leaving(
+    conn: &Connection,
+    ctx: &Ctx,
+    red: &mut Redactor,
+    input: &Value,
+) -> CoreResult<ToolOutput> {
+    use crate::joining::{Kind, State, Status, WaitsOn};
+    let all = crate::joining::progress(conn, ctx, input["place_id"].as_i64())?;
+    let rows: Vec<Value> = all
+        .iter()
+        .take(LIST_CAP)
+        .map(|p| {
+            let next = p.next.map(|i| &p.steps[i]);
+            json!({
+                "person": red.name(&p.name),
+                "kind": if p.kind == Kind::Joining { "joining" } else { "leaving" },
+                "date": p.date,
+                "place": p.place,
+                "steps_done": p.done_count(),
+                "steps": p.steps.len(),
+                "next_step": next.map(|s| s.key.clone()),
+                "next_is_late": next.is_some_and(|s| s.state == State::Late),
+                "waits_on": next.map(|s| match s.waits_on {
+                    WaitsOn::Person => "person",
+                    WaitsOn::Manager => "manager",
+                    WaitsOn::Hr => "hr",
+                    WaitsOn::Owner => "owner",
+                    WaitsOn::App => "app",
+                }),
+                "status": match p.status {
+                    Status::Stuck => "stuck",
+                    Status::Waiting => "waiting",
+                    Status::OnTrack => "on_track",
+                    Status::Done => "done",
+                    Status::Cancelled => "cancelled",
+                },
+            })
+        })
+        .collect();
+    let stuck = all.iter().filter(|p| p.status == Status::Stuck).count();
+    Ok(output(
+        json!({"count": all.len(), "stuck": stuck, "rows": rows}),
+        "Open Joining and leaving",
+        "/people/joining",
+    ))
 }
 
 /// Plans a move for the Move form (#524); the person saves it there.
