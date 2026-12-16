@@ -1640,7 +1640,6 @@
   "pay.heading": "Payroll, {from} to {to}",
   "pay.loading": "Loading…",
   "pay.title": "Payroll",
-  "pay.company": "Company",
   "pay.lead": "Works with any payroll provider: approve the period here, export it for your provider, then import the provider's register.",
   "pay.field.provider_id": "Employee ID",
   "pay.field.gross": "Gross pay",
@@ -1914,7 +1913,6 @@
   "books.tab.share": "Share files",
   "books.noCompany": "No company to show yet. Add one in Admin, Business setup.",
   "books.title": "Books",
-  "books.company": "Company",
   "books.sections": "Books sections",
   "books.account": "Account",
   "books.allAccounts": "All accounts",
@@ -3502,5 +3500,6 @@
   "plansHome.rowDraft": "Draft with {sales} of sales",
   "plansHome.rowWaiting": "From {who}: {sales} of sales, {profit} profit",
   "plansHome.rowSalesPct": "Sales this month at {pct}% of plan",
-  "plansHome.startShort": "Start"
+  "plansHome.startShort": "Start",
+  "company.which": "Company"
 }

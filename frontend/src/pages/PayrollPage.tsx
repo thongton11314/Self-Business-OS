@@ -5,6 +5,7 @@
 // (#260) and imports the provider's register, which posts to the books (#261).
 // Pay rates and bank details stay with the provider. The canister
 // decides who may read or approve; this screen only hides what can't be used.
+import { CompanyAsk, useCompany } from "../shell/company";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok } from "../api/organization";
@@ -14,7 +15,6 @@ import { applyRegisterMapping, guessRegisterMapping, MAX_REGISTER_ROWS, REGISTER
 import { useAuth } from "../auth/auth";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import {
-  NodeKindKey,
   PayPeriodStatus,
   PayScheduleKind,
   PayWaitReason,
@@ -22,7 +22,6 @@ import {
   PayrollLayout,
   RoleKey,
   TimeOffKind,
-  type NodeView,
   type PayLineView,
   type PaySchedule,
   type PayrollDashboardView,
@@ -806,9 +805,8 @@ export function PayrollPage() {
   const me = useMe();
   const grants = me.data?.grants ?? [];
   const nodes = useNodes(grants.length > 0);
-  const companies: NodeView[] = (nodes.data ?? []).filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
-  const [picked, setPicked] = useState<bigint>();
-  const company = picked ?? companies[0]?.id;
+  const pick = useCompany(nodes.data ?? []);
+  const { company } = pick;
   const [start, setStart] = useState<string>();
   const qc = useQueryClient();
   const overview = useQuery({
@@ -871,23 +869,7 @@ export function PayrollPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">{t("pay.title")}</h1>
-        {companies.length > 1 && (
-          <select
-            className={input}
-            aria-label={t("pay.company")}
-            value={company?.toString()}
-            onChange={(e) => {
-              setPicked(BigInt(e.target.value));
-              setStart(undefined);
-            }}
-          >
-            {companies.map((c) => (
-              <option key={c.id.toString()} value={c.id.toString()}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        )}
+        <CompanyAsk pick={pick} onPick={() => setStart(undefined)} />
       </div>
       <p className="text-sm text-slate-500">{t("pay.lead")}</p>
       {overview.isError && (

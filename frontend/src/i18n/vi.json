@@ -5227,10 +5227,6 @@
     "text": "Bảng lương",
     "source": "3b673e3a"
   },
-  "pay.company": {
-    "text": "Công ty",
-    "source": "c1bf0f5c"
-  },
   "pay.lead": {
     "text": "Dùng được với mọi nhà cung cấp dịch vụ lương: duyệt kỳ lương ở đây, xuất cho nhà cung cấp, rồi nhập sổ lương của họ.",
     "source": "b04c720d"
@@ -7526,10 +7522,6 @@
   "books.title": {
     "text": "Sổ sách",
     "source": "d9d036b1"
-  },
-  "books.company": {
-    "text": "Công ty",
-    "source": "c1bf0f5c"
   },
   "books.sections": {
     "text": "Các mục sổ sách",
@@ -14014,5 +14006,9 @@
   "plansHome.startShort": {
     "text": "Bắt đầu",
     "source": "0ae8097f"
+  },
+  "company.which": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
   }
 }
