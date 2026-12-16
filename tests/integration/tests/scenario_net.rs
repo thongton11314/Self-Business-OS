@@ -90,7 +90,7 @@ fn the_runner_signs_calls_through_icp_cli() {
     // quarter's logic is rehearsed in `scenario_live.rs`; a second 24-hour wait
     // can't be waited out here, since live mode runs on real time.
     let setup = load_live(&d, Stage::Setup);
-    assert_eq!(setup.counts["people joined"], 23);
+    assert_eq!(setup.counts["people joined"], 29);
     let calls: u32 = d.calls.borrow().values().sum();
     eprintln!("setup over icp-cli: {calls} update calls");
     pic.stop_live();

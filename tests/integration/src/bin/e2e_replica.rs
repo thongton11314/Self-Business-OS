@@ -5,11 +5,14 @@
 //! one JSON line (`{"gateway": ..., "organization": ...}`) and keeps running
 //! until it is killed. `frontend/e2e/replica.mjs` starts it for Playwright.
 //!
-//! Usage: e2e_replica <owner principal> [port] [--scenario]
+//! Usage: e2e_replica <owner principal> [port] [--scenario] [--until=YYYY-MM-DD]
 //!
-//! `--scenario` loads the real-world scenario (#430, `docs/scenario.md`) first,
-//! so the app opens on three months of activity across three companies, with
-//! the test identity as their owner. Loading takes a few minutes.
+//! `--scenario` loads the real-world scenario (#430, #555, `docs/scenario.md`)
+//! first, so the app opens on three months of activity across four companies,
+//! with the test identity as their owner. Loading takes several minutes.
+//! `--until=` carries the shops' daily activity (sales, drawers, shifts and
+//! clock-ins, claims, bills) on past November to that day, so Today and
+//! this-week screens have numbers when the replica opens on the real date.
 #![cfg(not(target_arch = "wasm32"))]
 
 use candid::Principal;
@@ -23,7 +26,12 @@ use pocket_ic::EnvironmentVariable;
 fn main() {
     let all: Vec<String> = std::env::args().skip(1).collect();
     let with_scenario = all.iter().any(|a| a == "--scenario");
-    let mut args = all.into_iter().filter(|a| a != "--scenario");
+    let until = all
+        .iter()
+        .find_map(|a| a.strip_prefix("--until=").map(str::to_string));
+    let mut args = all
+        .into_iter()
+        .filter(|a| a != "--scenario" && !a.starts_with("--until="));
     let owner = Principal::from_text(
         args.next()
             .expect("usage: e2e_replica <owner principal> [port]"),
@@ -71,7 +79,10 @@ fn main() {
     .expect("bootstrap the test owner");
     if with_scenario {
         let d = PicDriver::new(&pic, organization, owner, TEST_APP_ORIGIN);
-        let o = scenario::load(&d);
+        let o = match &until {
+            Some(day) => scenario::load_until(&d, day),
+            None => scenario::load(&d),
+        };
         eprintln!(
             "scenario v{} loaded: {:?}",
             scenario::SCENARIO_VERSION,
