@@ -191,6 +191,7 @@ export type Api = Pick<
   | "time_timeline_csv"
   | "time_team_hours"
   | "time_team_hours_csv"
+  | "time_labor_share"
   | "perf_review_cycles"
   | "perf_review_team"
   | "my_perf_reviews"

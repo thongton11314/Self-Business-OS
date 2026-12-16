@@ -3433,5 +3433,10 @@
   "perf.meLink": "My performance reviews",
   "perf.hoursLink": "Hours, on-time rate and overtime for the year: Team hours",
   "perf.byPlace": "By place",
-  "perf.noPlace": "Company-wide"
+  "perf.noPlace": "Company-wide",
+  "hours.laborTitle": "Labor cost",
+  "hours.laborSub": "{labor} of {sales} in sales",
+  "hours.laborNoSales": "No sales yet",
+  "hours.laborHidden": "Hidden: fewer than 3 people worked here",
+  "hours.laborSource": "From the books: wages, payroll taxes and benefits against posted sales; it shows once payroll is posted."
 }

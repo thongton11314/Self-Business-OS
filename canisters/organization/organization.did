@@ -1823,6 +1823,21 @@ type JournalView = record {
   // The other company's half of an intercompany entry (#297).
   partner_journal_id : opt nat64;
 };
+// Labor cost against posted sales at one place, or the total (#547).
+type LaborShareView = record {
+  // Labor as a whole percent of sales; none without sales or when hidden.
+  pct : opt nat32;
+  people : nat32;
+  sales_cents : int64;
+  // None when fewer than 3 people worked there, so nobody's pay shows.
+  labor_cents : opt int64;
+  // None for the total.
+  place_id : opt nat64;
+};
+type LaborSharesView = record {
+  total : LaborShareView;
+  places : vec LaborShareView;
+};
 type LanguageKey = variant { Vietnamese; English };
 type LastDayRequest = record {
   person_id : nat64;
@@ -3149,19 +3164,20 @@ type Result_189 = variant { Ok : StatementView; Err : ApiError };
 type Result_19 = variant { Ok : vec BillAgingRow; Err : ApiError };
 type Result_190 = variant { Ok : vec TaskView; Err : ApiError };
 type Result_191 = variant { Ok : TeamView; Err : ApiError };
-type Result_192 = variant { Ok : vec TagRuleView; Err : ApiError };
-type Result_193 = variant { Ok : TeamHoursView; Err : ApiError };
-type Result_194 = variant { Ok : TimelineView; Err : ApiError };
-type Result_195 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
-type Result_196 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_197 = variant { Ok : UndoneKind; Err : ApiError };
-type Result_198 = variant { Ok : SharedFilesView; Err : ApiError };
-type Result_199 = variant { Ok : vec WaitingBudgetView; Err : ApiError };
+type Result_192 = variant { Ok : LaborSharesView; Err : ApiError };
+type Result_193 = variant { Ok : vec TagRuleView; Err : ApiError };
+type Result_194 = variant { Ok : TeamHoursView; Err : ApiError };
+type Result_195 = variant { Ok : TimelineView; Err : ApiError };
+type Result_196 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
+type Result_197 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_198 = variant { Ok : UndoneKind; Err : ApiError };
+type Result_199 = variant { Ok : SharedFilesView; Err : ApiError };
 type Result_2 = variant { Ok : nat64; Err : ApiError };
 type Result_20 = variant { Ok : BudgetView; Err : ApiError };
-type Result_200 = variant { Ok : Me; Err : ApiError };
-type Result_201 = variant { Ok : opt WorkStyleKey; Err : ApiError };
-type Result_202 = variant { Ok : MonthReviewOutcome; Err : ApiError };
+type Result_200 = variant { Ok : vec WaitingBudgetView; Err : ApiError };
+type Result_201 = variant { Ok : Me; Err : ApiError };
+type Result_202 = variant { Ok : opt WorkStyleKey; Err : ApiError };
+type Result_203 = variant { Ok : MonthReviewOutcome; Err : ApiError };
 type Result_21 = variant { Ok : BudgetVersionsView; Err : ApiError };
 type Result_22 = variant { Ok : BudgetComparisonView; Err : ApiError };
 type Result_23 = variant { Ok : OwnerRemovalView; Err : ApiError };
@@ -5166,35 +5182,38 @@ service : () -> {
   test_push : () -> (Result_47);
   // Time fixes waiting on the caller.
   time_fixes_to_approve : () -> (Result_140) query;
+  // Labor cost as a share of posted sales, per place and in total (#547).
+  // Owner and finance roles only (`ledger.read`).
+  time_labor_share : (opt nat64, nat64, nat64) -> (Result_192) query;
   // Waiting time-off requests the caller may decide (#396). Never their own.
   time_off_requests_to_decide : () -> (Result_141) query;
   // Where a tag is required at clock-out.
-  time_tag_rules : () -> (Result_192) query;
+  time_tag_rules : () -> (Result_193) query;
   // Team hours (#535): each person's worked and scheduled hours, on-time rate,
   // no-shows, overtime and days off at a place and below (or everywhere the
   // caller reaches), up to a year. Without `time.read`, only the caller's own row.
-  time_team_hours : (opt nat64, nat64, nat64) -> (Result_193) query;
+  time_team_hours : (opt nat64, nat64, nat64) -> (Result_194) query;
   // Team hours as a CSV file, cells guarded against formulas. Audited.
   time_team_hours_csv : (opt nat64, nat64, nat64) -> (Result_44);
   // Who worked when (#390): each person's clock-in to clock-out bars at a place
   // and below (or everywhere the caller reaches), up to 31 days. Without
   // `time.read`, only the caller's own row.
-  time_timeline : (opt nat64, nat64, nat64) -> (Result_194) query;
+  time_timeline : (opt nat64, nat64, nat64) -> (Result_195) query;
   // The timeline as a CSV file, cells guarded against formulas. Audited.
   time_timeline_csv : (opt nat64, nat64, nat64) -> (Result_44);
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Sheets waiting for the caller's approval, with their entries. An update call
   // so the hours shown come back certified.
-  timesheets_to_approve : () -> (Result_195);
+  timesheets_to_approve : () -> (Result_196);
   // Records cash taken from a bank account into the fund.
   top_up_petty_cash : (PettyCashTopUpInput) -> (Result_2);
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_196) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_197) query;
   // Puts a line back in the inbox, reversing what its match posted.
   undo_bank_line : (nat64) -> (Result_5);
   // Takes back the caller's clock-in or clock-out from the last minute (#459).
-  undo_punch : () -> (Result_197);
+  undo_punch : () -> (Result_198);
   // Takes back a soft close. Accountant.
   undo_soft_close : (nat64, nat32) -> (Result_5);
   // Stops a bank account's feed; lines already in the inbox stay.
@@ -5208,7 +5227,7 @@ service : () -> {
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_5);
   // The files behind a share link, for whoever holds it.
-  view_shared_files : (text) -> (Result_198) query;
+  view_shared_files : (text) -> (Result_199) query;
   // Replaced by `open_shared_invoice`, which records each view (#212). Kept so
   // a page loaded before the change gets a clear answer instead of a missing method.
   view_shared_invoice : (text) -> (Result_145) query;
@@ -5220,13 +5239,13 @@ service : () -> {
   // Voids a draft that was never sent.
   void_invoice_draft : (nat64) -> (Result_5);
   // Budgets waiting for the caller's approval.
-  waiting_budgets : () -> (Result_199) query;
+  waiting_budgets : () -> (Result_200) query;
   // Who you are and the access you have now.
-  whoami : () -> (Result_200) query;
+  whoami : () -> (Result_201) query;
   // How the business works (0056): at its places, remote, or a mix. None until
   // the owner or an admin picks, which behaves as at its places.
-  work_style : () -> (Result_201) query;
+  work_style : () -> (Result_202) query;
   // Writes the Month in review for a signed-off version, once, within the
   // owner's Ask limits. A note instead when Ask can't go ahead.
-  write_month_review : (nat64) -> (Result_202);
+  write_month_review : (nat64) -> (Result_203);
 }
