@@ -90,34 +90,25 @@ test("staff get Today, Time, Expenses, Ask, Me on the bottom bar and land on Tod
 test("the owner's desktop menu", async () => {
   renderApp({ api: fakeApi([RoleKey.Owner]) });
   const menu = await screen.findByRole("navigation", { name: "Main menu" });
-  // Grouped by what you do (#386, board 43); every screen has a place.
-  expect(items(menu)).toEqual([
-    "Home",
-    "Tasks",
-    "Insights",
-    "Overview",
-    "Dashboards",
-    "Compare locations",
-    "Map",
-    "Plans",
-    "Sales",
-    "People",
-    "Team",
-    "Time",
-    "Payroll",
-    "Money",
-    "Bank",
-    "Bills and invoices",
-    "Books",
-    "Reports",
-    "Admin",
-    "Business setup",
-    "Integrations",
-    "Operations",
-    "Audit trail",
-  ]);
+  // Grouped by the work (0067, board 60): on Home only the group headings show,
+  // with Settings at the bottom; the group in use opens.
+  expect(items(menu)).toEqual(["Home", "Tasks", "Sales", "Expenses", "Bank", "People", "Insights", "Reports", "Accounting", "Settings"]);
+  expect(within(menu).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   expect(items(screen.getByRole("navigation", { name: "Bottom bar" }))).toEqual(["Home", "Tasks", "Ask", "Reports", "More"]);
   expect(await screen.findByRole("combobox", { name: "Scope" })).toHaveDisplayValue("Organization: Sample Org");
+});
+
+test("on Settings only Settings is open, under Pinned at the bottom of the menu (0067)", async () => {
+  const pins = [{ path: "/bank?tab=inbox", title: "Bank · Inbox" }];
+  renderApp({ api: { ...fakeApi([RoleKey.Owner]), my_pins: async () => ({ __kind__: "Ok", Ok: pins }) } as unknown as Api }, "/admin");
+  const menu = await screen.findByRole("navigation", { name: "Main menu" });
+  // Pinned screens sit above Settings.
+  expect(await within(menu).findByRole("link", { name: "Bank · Inbox" })).toHaveAttribute("href", "/bank?tab=inbox");
+  const links = items(menu);
+  expect(links.slice(-10)).toEqual(["Settings", "Business setup", "Integrations", "Invitations", "Roles and access", "Access review", "Dashboards builder", "Operations", "Audit trail", "Ownership"]);
+  expect(links).not.toContain("Invoices");
+  expect(within(menu).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/admin");
+  expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
 });
 
 test("the welcome link asks the owner to sign in first", async () => {

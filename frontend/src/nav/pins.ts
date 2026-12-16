@@ -4,7 +4,7 @@
 // the person's roles no longer open (the screen checks access again anyway).
 import type { RoleKey } from "../bindings/organization/organization";
 import type { MessageKey } from "../i18n";
-import { ITEMS, menuGroups, phoneBar } from "./menus";
+import { ITEMS, menuGroups, phoneBar, splitPath } from "./menus";
 
 export interface Place {
   path: string;
@@ -20,9 +20,16 @@ const SKIP = new Set(["/", "/home", "/more", "/search"]);
 /** Every address the menus give these roles, with the message that names it. */
 function named(roles: readonly RoleKey[]): [string, MessageKey][] {
   const out: [string, MessageKey][] = [];
+  // A menu item that opens a tab (`/bills?tab=invoices`) names its screen, and the
+  // tab joins the name below ("Bills and invoices · Invoices").
+  const add = (path: string, key: MessageKey) => {
+    const [pathname, tab] = splitPath(path);
+    const screen = ITEMS.find((i) => i.path === pathname);
+    out.push(tab !== null && screen ? [pathname, `menu.${screen.id}`] : [path, key]);
+  };
   for (const g of menuGroups(roles)) {
-    for (const c of g.children) out.push([c.path, `menu.sub.${c.id}` as MessageKey]);
-    out.push([g.path, `menu.${g.id}` as MessageKey]);
+    for (const c of g.children) add(c.path, `menu.sub.${c.id}` as MessageKey);
+    add(g.path, `menu.${g.id}` as MessageKey);
   }
   for (const i of phoneBar(roles)) out.push([i.path, `menu.${i.id}` as MessageKey]);
   for (const id of ["me", "ask", "tasks"] as const) out.push([ITEMS.find((i) => i.id === id)!.path, `menu.${id}`]);
