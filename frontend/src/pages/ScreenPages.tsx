@@ -82,6 +82,10 @@ export function MePage({ roles }: { roles: readonly RoleKey[] }) {
           </dd>
         </div>
       </dl>
+      <AppLink path="/me/training" className="mt-4 flex min-h-11 items-center justify-between rounded-md border border-slate-200 px-3 text-sm font-medium dark:border-slate-700">
+        {t("myTrain.title")}
+        <span aria-hidden="true">›</span>
+      </AppLink>
       {!seesId && (
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer text-slate-500">{t("me.technical")}</summary>
