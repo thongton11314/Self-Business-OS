@@ -75,6 +75,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0069](0069-team-hours-and-performance-reviews.md) | Team hours tab (today, this week, this year) under People › Time, and People › Reviews: yearly cycles, self review then manager's 1 to 5 rating in 4 areas, review text encrypted with the HR vetKey; boards 61 and 62 (#534) | 2026-12-16 | Accepted |
 | [0070](0070-simpler-sales-and-plans-for-owners.md) | Simpler Sales and Plans for owners: answers first, one button per card; point of sale setup in Settings (#539) | 2026-12-16 | Accepted |
 | [0071](0071-consumer-businesses-first.md) | Design for consumer businesses first (retail, salons, nail bars, bars): sales, customers, staff and cash lead; invoices, client sites and hourly billing sit out of the main path | 2026-12-16 | Accepted |
+| [0072](0072-moving-people-between-places.md) | Moving people between places: HR at both places or the owner; access moves at local midnight; HR moves Staff and Location manager access with the same role only, the rest goes to the owner; cancel until the first day (#524) | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 
