@@ -1,5 +1,5 @@
-//! The real-world scenario end to end (#430): three companies, six places and
-//! 23 people run September to November 2026 through the canister's public
+//! The real-world scenario end to end (#430, #555): four companies, eight
+//! places and 29 people run September to November 2026 through the canister's public
 //! methods, then the books, reports and access are checked against what the
 //! scenario expects from its own data. See `docs/scenario.md`.
 #![cfg(not(target_arch = "wasm32"))]
@@ -69,19 +69,29 @@ fn a_real_quarter_runs_end_to_end() {
     // The same seed makes the same quarter: these numbers change only when the
     // scenario does (bump SCENARIO_VERSION and docs/scenario.md with them).
     let pinned: BTreeMap<&str, u64> = [
-        ("bank lines matched", 565),
-        ("bills", 127),
-        ("claims", 55),
-        ("claims approved", 55),
+        ("bank lines filed by a rule", 12),
+        ("bank lines matched", 1_352),
+        ("bills", 165),
+        ("budgets approved", 6),
+        ("budgets sent back", 1),
+        ("claims", 63),
+        ("claims approved", 63),
         ("clock-ins", 130),
-        ("companies", 3),
+        ("companies", 4),
+        ("drawer closes", 607),
+        ("drawer closes reviewed", 2),
         ("invoices", 12),
-        ("journals", 3),
-        ("locations", 6),
-        ("months closed", 9),
-        ("people joined", 22),
-        ("sales", 28_891),
+        ("journals", 4),
+        ("locations", 8),
+        ("map pins", 8),
+        ("months closed", 12),
+        ("moves", 1),
+        ("people joined", 28),
+        ("sales", 41_203),
+        ("shifts published", 288),
+        ("shop clock-ins", 279),
         ("timesheets approved", 28),
+        ("what-ifs saved", 1),
     ]
     .into_iter()
     .collect();
@@ -90,9 +100,9 @@ fn a_real_quarter_runs_end_to_end() {
         "scenario v{SCENARIO_VERSION} made different records"
     );
 
-    // Structure: 3 companies, 6 locations, everyone hired.
-    assert_eq!(o.companies.len(), 3);
-    assert_eq!(o.places.len(), 6);
+    // Structure: 4 companies, 8 locations, everyone hired.
+    assert_eq!(o.companies.len(), 4);
+    assert_eq!(o.places.len(), 8);
     assert_eq!(o.people.len(), data::PEOPLE.len());
 
     // Books balance and the canister's own invariants hold.
