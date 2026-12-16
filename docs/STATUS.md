@@ -216,12 +216,14 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-16 | Real-world scenario version 3, test data for consumer businesses ([scenario.md](scenario.md), [checklists](scenario-checklists.md)): a bar company (two places), map pins for all eight places, November shop shifts and clock-ins for Team hours (5-minute grace edge, no-shows, overtime), nightly blind drawer counts with bags matched in the bank and two over-$10 closes reviewed by the owner, bank lines worded like a feed with a fee rule, a move between salons, 2027 budgets, a what-if and the fall review cycle; 29 people, about 4,800 update calls, all checks pass. `e2e_replica --until=` carries daily activity to yesterday. Not loaded on staging (owner's go) | #555 |
 | 2026-12-16 | Real-world scenario version 4, fills screens that were empty (owner feedback) ([scenario.md](scenario.md), [checklists](scenario-checklists.md)): time-off requests and missed clock-in fixes (some waiting in Tasks), owner directives, November bank statements signed off for every company, petty cash at the salons, regular customers, Home targets, pay schedules and a posted pay period with pay stubs for the bookkeeping office. Dated December so the quarter's balances don't move. Local replica only; staging gets it with a later owner-approved load | #564 |
 | 2026-12-16 | Research: how Gusto, Rippling, BambooHR, 7shifts, Homebase, Personio and Workday run hiring, profiles, property, pay, onboarding and offboarding, compared with Business OS, with 10 patterns ranked for the owner (top: onboarding and offboarding pipeline, property held per person, licence expiry, documents to sign). Nothing decided | #583; [hr-lifecycle-research-2026-12-16.md](design/hr-lifecycle-research-2026-12-16.md) |
+| 2026-12-16 | Joining and leaving mockups approved, boards 89 to 96 ([0075](decisions/0075-joining-and-leaving-progress.md)): a progress page for every hire and leaver with who each step waits on, owners and due dates, templates per job title, held items, licenses (warn only), documents signed on the phone, dated pay changes (HR within the range) | #585; build issues #586 to #592 |
 
 ## In progress
 
 | What | Issue | Notes |
 |---|---|---|
 | Interface polish from the 2026-12-16 UI review, boards 80 to 88 approved ([0074](decisions/0074-interface-polish.md)) | #573 to #579 | Building 1 to 4 first (Home order and filters, charts, health colors), then layout and controls, tables, one company picker, Plans table |
+| Joining and leaving, boards 89 to 96 approved ([0075](decisions/0075-joining-and-leaving-progress.md)) | #586 to #592 | Filed and ready; #590 (progress page from today's data) first, then #591 and #586, then #592, #587, #588, #589 |
 | Move people between locations and companies, with history | #524 | Mockup board 63 for the owner's approval first; code waits for it ([0068](decisions/0068-feature-order-after-staging-review.md)) |
 
 ## Blocked or open
