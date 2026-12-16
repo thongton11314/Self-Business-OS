@@ -1002,9 +1002,12 @@ export function AutoPlace({ pins, points, onPlace }: { pins: readonly MapPinView
   const { tn } = useT();
   const qc = useQueryClient();
   const ready = pins.filter((p) => p.can_edit && p.lat_e6 === undefined && points.has(p.node_id));
+  // The places go in as the mutation's variables, not through the closure:
+  // useMutation picks up a new mutationFn only in an effect after render, so a
+  // click right as the button appears would place the earlier, empty list (#603).
   const all = useMutation({
-    mutationFn: async () => {
-      for (const p of ready) await onPlace(p.node_id, points.get(p.node_id)!);
+    mutationFn: async (todo: readonly { id: bigint; at: Point }[]) => {
+      for (const x of todo) await onPlace(x.id, x.at);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["locations_map"] }),
   });
@@ -1012,7 +1015,12 @@ export function AutoPlace({ pins, points, onPlace }: { pins: readonly MapPinView
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm dark:border-teal-900 dark:bg-teal-950">
       <p>{tn("loc.autoPlace", ready.length)}</p>
-      <button type="button" disabled={all.isPending} className="h-11 rounded bg-teal-700 px-4 font-semibold text-white disabled:opacity-50" onClick={() => all.mutate()}>
+      <button
+        type="button"
+        disabled={all.isPending}
+        className="h-11 rounded bg-teal-700 px-4 font-semibold text-white disabled:opacity-50"
+        onClick={() => all.mutate(ready.map((p) => ({ id: p.node_id, at: points.get(p.node_id)! })))}
+      >
         {tn("loc.placeAll", ready.length)}
       </button>
       {all.isError && <p className="w-full text-red-700">{all.error.message}</p>}

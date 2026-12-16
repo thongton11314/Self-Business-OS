@@ -3,6 +3,7 @@ import { NodeKindKey, TimesheetStatus, type NodeView, type TimesheetDetailView, 
 import { nsOf } from "./TimePage";
 import { ApproveScreen, MyWeekScreen, minutesText, mondayOf } from "./TimesheetScreens";
 import { loadVietnamese, setLanguage } from "../i18n";
+import { pressable } from "../test-utils";
 
 const NOW = new Date(2026, 11, 11, 12, 0).getTime(); // Friday, local time
 const nodes: NodeView[] = [{ id: 3n, kind: NodeKindKey.Location, name: "North", parent_id: 2n, time_zone: "America/Chicago", archived: false }];
@@ -79,7 +80,7 @@ test("managers approve, and sending back needs a note", async () => {
   fireEvent.change(screen.getByLabelText("Note for Ann"), { target: { value: "Fix Monday" } });
   fireEvent.click(screen.getByRole("button", { name: "Send back" }));
   await waitFor(() => expect(onDecide).toHaveBeenCalledWith(7n, false, "Fix Monday"));
-  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  fireEvent.click(await pressable("Approve"));
   await waitFor(() => expect(onDecide).toHaveBeenCalledWith(7n, true, "Fix Monday"));
 });
 
