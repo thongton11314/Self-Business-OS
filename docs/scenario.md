@@ -4,7 +4,7 @@ One owner's four companies run a full quarter through Business OS, entered the w
 
 - Code: `tests/integration/src/scenario/` (cast in `data.rs`, the run in `mod.rs`, how calls reach a canister in `driver.rs`).
 - Test: `tests/integration/tests/scenario.rs` (Rust job, about 3 minutes).
-- Version: `SCENARIO_VERSION = 3` (3: a bar company, map pins, shop shifts and clock-ins, cash drawers, bank-feed-style lines with a fee rule, a move, next year's budgets, #555; 2: one accountant per company, the owner matches the bank statements, #435), seed `0x0431_2026_0901`. Version 3's flows live in `shop.rs` and draw from their own random stream.
+- Version: `SCENARIO_VERSION = 4` (4: the screens version 3 left empty, see below, #564; 3: a bar company, map pins, shop shifts and clock-ins, cash drawers, bank-feed-style lines with a fee rule, a move, next year's budgets, #555; 2: one accountant per company, the owner matches the bank statements, #435), seed `0x0431_2026_0901`. Version 3's flows live in `shop.rs` and draw from their own random stream; version 4's live in `extras.rs` and draw none.
 - Checklists for clicking through each feature on the local replica: [scenario-checklists.md](scenario-checklists.md).
 
 ## The business
@@ -50,12 +50,20 @@ The organization exists with its owner. Setup runs the week of 24 August 2026; a
 | 7 December (v3) | Shop managers, owner | 2027 budget started from 2026 plus 5% and submitted; the owner approves six and sends Richardson back ("Rent goes up in March") |
 | 7 December (v3) | Morgan | Saves a what-if: a third Golden Crumb in Houston Heights from April, half on a loan at 8% |
 | 7 December (v3) | Linh | Starts the "Fall 2026" review cycle (September to November; self reviews due 14 December, reviews 21 December): each person gets a self-review task and their reviewer a review task. Review text is sealed with vetKeys in the browser, so the scenario writes none |
+| 7 December (v4) | Owner | A twice-a-month pay schedule for every company; margin targets and cash floors on Home |
+| 7 December (v4) | Anh Le, Thu Ha, Emily Chen; their managers | Time off: Anh's holiday week (Dec 21 to 24) and Thu's sick day (Dec 3) approved; Emily's January week left waiting for Marcus |
+| 7 December (v4) | Brianna Cole, Olivia Grant; their managers | Missed clock-ins: Brianna's early Saturday sent back by Kevin ("ask me before coming in early"); Olivia's delivery morning left waiting for Rosa |
+| 7 December (v4) | Owner, Tina, Jake | Directives: Plano's holiday hours (Tina answers); a second ice machine for Lower Greenville (open) |
+| 7 December (v4) | Priya, Morgan | November's bank statement agreed for every company (statement end = $20,000 opening plus every line and fee through November) and signed off |
+| 7 December (v4) | Priya | A $300 petty cash tin at each salon, topped up from the bank and counted; Frisco's count is $13.50 short and waits for review |
+| 7 December (v4) | Salon and bakery managers | Nine regular customers, some with marketing consent |
+| 7 December (v4) | Owner | Bluebonnet's 16 to 30 November pay period approved, marked sent to the provider, its register (IDs BB-101, BB-102) imported and posted on 4 December: both bookkeepers get a pay stub |
 
 Days that aren't usual, for the "same weekday" comparisons on Sales: a stormy Tuesday (13 October, 60% everywhere), the bars' night before Thanksgiving (25 November, 180%), Thanksgiving (salons closed, bakeries 180%, bars 60%) and Black Friday at the salons (130%).
 
 Bank lines read the way a bank feed words them (Plaid sandbox style): `PRAIRIE COMMERCIAL PROP DES:ACH PMT ID:00012`, `MAGNOLIA DENTAL GROUP DES:PAYMENT`, `BANKCARD MERCHANT DEP DES:SETTLEMENT`, `DEPOSIT BRANCH 0412`, `MONTHLY MAINTENANCE FEE`. They still arrive by statement file; real Plaid outcalls need mocked outcalls and are a follow-up.
 
-Version 3 makes 41,203 sales, 165 bills, 12 invoices, 130 bookkeeper clock-ins and 279 shop clock-ins against 288 published shifts, 28 approved timesheets, 63 claims, 607 drawer closes (2 reviewed by the owner), 1,352 matched bank lines and 12 filed by the fee rule, 12 month closes, 1 move, 7 budgets, 1 what-if and 29 open reviews (about 4,830 update calls, about 7 minutes). The test pins these numbers.
+Version 3 makes 41,203 sales, 165 bills, 12 invoices, 130 bookkeeper clock-ins and 279 shop clock-ins against 288 published shifts, 28 approved timesheets, 63 claims, 607 drawer closes (2 reviewed by the owner), 1,352 matched bank lines and 12 filed by the fee rule, 12 month closes, 1 move, 7 budgets, 1 what-if and 29 open reviews (about 4,830 update calls, about 7 minutes). Version 4 adds 3 time-off requests (2 approved), 2 time fixes, 2 directives (1 answered), 4 signed-off bank months, 3 petty cash funds, 9 customers, 4 Home targets, 4 pay schedules and 1 posted pay period with 2 stubs. The test pins these numbers.
 
 ## What the test checks
 
@@ -72,6 +80,10 @@ Version 3 makes 41,203 sales, 165 bills, 12 invoices, 130 bookkeeper clock-ins a
 - (v3) No drawer close waits for the owner; cash drawers (1050) empty into bags every night, and bags, over and short (6950) and bank fees (6700) are in the balance checks.
 - (v3) 2027 budgets: approved at six shops, sent back at Richardson.
 - (v3) HR's "Fall 2026" review cycle is open.
+- (v4) Something waits in Tasks: a time-off request for Marcus, a time fix for Rosa, an open directive for Jake.
+- (v4) November's bank statement is signed off for every company, at a statement balance equal to the books.
+- (v4) A bookkeeper sees their 16 to 30 November pay stub.
+- (v4) Everything is dated December, so the September to November balance checks don't move.
 
 ## Run it
 
@@ -150,4 +162,4 @@ Everything is made up: names, `example.com` emails and invented street numbers i
 - Add a flow to `run_day` (or setup) as the person who would do it, and post its effect on the books with `Expected::post` so the balance checks cover it.
 - Keep it deterministic: draw every random number from the scenario's `Rng`, never from the clock or the canister.
 - Update the pinned counts in `tests/scenario.rs`, bump `SCENARIO_VERSION` and update this page in the same PR.
-- Ideas for version 4: written and signed performance reviews (text sealed the way the browser does it), petty cash and paid-outs with receipt photos, payroll registers, refunds, Square sales and Plaid feeds with mocked outcalls, a hire who leaves, booking (#520).
+- Still empty after version 4 (ideas for version 5): written and signed performance reviews and month review write-ups (text sealed in the browser or written by Ask), petty cash purchases and paid-outs (need a receipt upload), refunds, Square sales and Plaid feeds with mocked outcalls, a hire who leaves, booking (#520), loans, repeating bills, dashboards and saved views, Compare locations groups.

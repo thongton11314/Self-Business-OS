@@ -176,24 +176,34 @@ export function Kpis({ home, cash, money: rev, filter, period }: { home: HomeVie
 }
 
 /** Needs you with the actual items (up to 5), each with one button to act on it. */
-function NeedsYouList({ home }: { home: HomeView }) {
-  const { t } = useT();
+export function NeedsYouList({ home }: { home: HomeView }) {
+  const { t, tn } = useT();
   const { api, principal } = useAuth();
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.tasks()) });
-  const items: TaskView[] = groupReviewReminders(tasks.data ?? [], localToday()).slice(0, 5);
+  const grouped: TaskView[] = groupReviewReminders(tasks.data ?? [], localToday());
+  const items = grouped.slice(0, 5);
   const waiting = home.needs_you.reduce((n, w) => n + w.count, 0);
+  // The badge counts what the card lists (tasks as grouped) plus its alerts.
+  const count = (tasks.data ? grouped.length : waiting) + home.alerts.length;
   return (
     <section className={`${card} min-w-0`} aria-label={t("home.needsYou")}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-semibold">
-          {t("home.needsYou")} <span className="ml-1 rounded-full bg-teal-700 px-2 text-sm text-white">{tasks.data?.length ?? waiting}</span>
+          {t("home.needsYou")} <span className="ml-1 rounded-full bg-teal-700 px-2 text-sm text-white">{count}</span>
         </h2>
         <ScopeTag text={t("home.scope.now")} />
         <Link to="/tasks" className="ml-auto text-sm font-medium text-teal-700 underline-offset-2 hover:underline dark:text-teal-400">
           {t("home.openTasks")}
         </Link>
       </div>
-      {items.length === 0 ? (
+      {items.length === 0 && home.alerts.length > 0 ? (
+        // Only alerts wait: say so instead of "nothing is waiting" next to a non-zero badge.
+        <p className="mt-2 text-sm">
+          <a href="#alerts" className="font-medium underline">
+            {tn("home.alerts", home.alerts.length)}
+          </a>
+        </p>
+      ) : items.length === 0 ? (
         <p className="mt-2 text-sm text-slate-500">{t("home.nothingWaiting")}</p>
       ) : (
         <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
