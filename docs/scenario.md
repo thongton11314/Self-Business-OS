@@ -124,7 +124,7 @@ The network can't move the clock, so the staging run differs from the local one 
 - Last month's bank reconciliation is prepared and signed off where no lines wait for review. Staging's statements were imported from the same lines the books hold, so the statement balance is taken as the books' balance.
 - Left for the owner, because only the owner may do them: pay schedules and payroll registers, budget and directive decisions, and Home targets.
 
-`scenario_live` runs the catch-up on the first three companies, then on the bar, then checks that a third run adds nothing.
+A company whose people's access hasn't started yet (the runner's grants start 24 hours later) waits for the next run: the quarter stage says so, loads the rest and runs the catch-up for the companies that are in. So the catch-up can run the same day as a setup, for the companies already there. `scenario_live` runs the quarter the day of setup (nothing loads), then the first three companies with the catch-up, then the bar, then checks that a further run adds nothing.
 
 | Local run | On staging |
 |---|---|

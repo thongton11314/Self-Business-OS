@@ -47,7 +47,12 @@ pub(super) fn catch_up(d: &dyn Driver, o: &mut Outcome, b: &mut Books, origin: &
             .filter(|k| !not_yet.contains(k))
             .collect(),
     );
+    if o.only.as_ref().is_some_and(|k| k.is_empty()) {
+        o.only = saved;
+        return;
+    }
     let mut rng = Rng::new(SEED ^ 0x0571);
+    super::shop::add_drawers(d, o);
     shifts_and_hours(d, o, b, &today);
     sales_this_month(d, o, &mut rng, b, &today);
     wages_this_month(d, o, &today);
@@ -59,6 +64,11 @@ pub(super) fn catch_up(d: &dyn Driver, o: &mut Outcome, b: &mut Books, origin: &
     budgets(d, o);
     reconcile_last_month(d, o, &today);
     o.only = saved;
+}
+
+/// Whether `place` belongs to a company this catch-up covers.
+fn loaded(o: &Outcome, place: &str) -> bool {
+    o.loading().any(|c| c.places.iter().any(|p| p.key == place))
 }
 
 /// Monday of the week `date` is in.
@@ -365,6 +375,9 @@ fn bluebonnet_invoices(d: &dyn Driver, o: &mut Outcome, today: &str, origin: &st
 
 fn customers(d: &dyn Driver, o: &mut Outcome) {
     for &(place, first, last, email, phone, marketing) in CUSTOMERS {
+        if !loaded(o, place) {
+            continue;
+        }
         let contact = email.or(phone).expect("contact");
         // Before the first customer is saved there's no matching key yet:
         // nobody to find.
@@ -401,6 +414,9 @@ fn customers(d: &dyn Driver, o: &mut Outcome) {
 
 fn petty_cash(d: &dyn Driver, o: &mut Outcome) {
     for &(place, top_up, counted) in PETTY_CASH {
+        if !loaded(o, place) {
+            continue;
+        }
         let have: Vec<PettyCashFundView> = ok(
             "petty cash funds",
             read(d, "priya-nair", "list_petty_cash", (Some(o.places[place]),)),
@@ -470,7 +486,7 @@ fn time_off(d: &dyn Driver, o: &mut Outcome, today: &str) {
             "Visiting my parents",
         ),
         (
-            "kayla-moss",
+            "noah-patel",
             TimeOffRequestKind::Unpaid,
             6,
             6,
@@ -478,6 +494,9 @@ fn time_off(d: &dyn Driver, o: &mut Outcome, today: &str) {
         ),
     ];
     for (slug, kind, from, to, note) in asks {
+        if !loaded(o, person(slug).place.expect("place")) {
+            continue;
+        }
         let mine: Vec<TimeOffRequestView> =
             ok("my time off", read(d, slug, "my_time_off_requests", ()));
         if !mine.is_empty() {
