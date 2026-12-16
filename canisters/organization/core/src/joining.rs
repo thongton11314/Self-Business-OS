@@ -75,8 +75,18 @@ pub struct Step {
     /// A checklist item's id and words.
     pub task_id: Option<i64>,
     pub item: Option<String>,
-    /// How many (roles left for the owner).
+    /// How many (roles left for the owner, shifts removed).
     pub count: u32,
+    /// A checklist item's local due date (#591).
+    pub due_date: Option<String>,
+    /// Ticking it sends it to HR for review.
+    pub needs_review: bool,
+    /// Ticked and waiting for review.
+    pub submitted: bool,
+    pub skip_reason: Option<String>,
+    /// The final pay rule to show: `tx_resigned`, `tx_let_go`, `tx_unsure`,
+    /// `check_state` (see [`crate::hr_checklist::final_pay_rule`]).
+    pub rule: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,6 +139,11 @@ fn step(key: &str, state: State, waits_on: WaitsOn) -> Step {
         task_id: None,
         item: None,
         count: 0,
+        due_date: None,
+        needs_review: false,
+        submitted: false,
+        skip_reason: None,
+        rule: None,
     }
 }
 
@@ -167,12 +182,19 @@ struct Task {
     by_person: bool,
     done_by: Option<String>,
     done_at_ns: Option<u64>,
+    owner_role: Option<String>,
+    due_offset_days: Option<i64>,
+    needs_review: bool,
+    submitted: bool,
+    skip_reason: Option<String>,
+    tag: Option<String>,
 }
 
 fn tasks(conn: &Connection, person: i64, kind: &str) -> CoreResult<Vec<Task>> {
     let mut stmt = conn.prepare_cached(
-        "SELECT id, item, by_new_hire, done_by, done_at_ns FROM hr_task
-         WHERE person_id = ?1 AND kind = ?2 ORDER BY position, id",
+        "SELECT id, item, by_new_hire, done_by, done_at_ns, owner_role, due_offset_days,
+                needs_review, submitted_by IS NOT NULL, skip_reason, tag
+         FROM hr_task WHERE person_id = ?1 AND kind = ?2 ORDER BY position, id",
     )?;
     let rows = stmt
         .query_map((person, kind), |r| {
@@ -182,10 +204,25 @@ fn tasks(conn: &Connection, person: i64, kind: &str) -> CoreResult<Vec<Task>> {
                 by_person: r.get::<_, i64>(2)? != 0,
                 done_by: r.get(3)?,
                 done_at_ns: r.get::<_, Option<i64>>(4)?.map(|v| v as u64),
+                owner_role: r.get(5)?,
+                due_offset_days: r.get(6)?,
+                needs_review: r.get::<_, i64>(7)? != 0,
+                submitted: r.get(8)?,
+                skip_reason: r.get(9)?,
+                tag: r.get(10)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
+}
+
+/// Where a checklist item sits: the anchor date, the place and its time zone.
+struct Ctx2<'a> {
+    date: &'a str,
+    place: i64,
+    tz: &'a str,
+    person: i64,
+    now: u64,
 }
 
 fn checklist(
@@ -193,21 +230,53 @@ fn checklist(
     t: &Task,
     other: WaitsOn,
     other_name: &Option<String>,
+    at: &Ctx2<'_>,
 ) -> CoreResult<Step> {
-    let mut s = step(
-        "checklist",
-        if t.done_at_ns.is_some() {
-            State::Done
-        } else {
-            State::NotStarted
-        },
-        if t.by_person { WaitsOn::Person } else { other },
-    );
+    let waits_on = match t.owner_role.as_deref() {
+        _ if t.submitted => WaitsOn::Hr,
+        Some("new_hire") => WaitsOn::Person,
+        Some("hr_manager") => WaitsOn::Hr,
+        Some("owner") => WaitsOn::Owner,
+        Some(_) => WaitsOn::Manager,
+        None if t.by_person => WaitsOn::Person,
+        None => other,
+    };
+    let due = crate::hr_checklist::due_date(at.date, t.due_offset_days);
+    let late_at = match &due {
+        Some(d) => crate::hr_checklist::late_at_ns(d, at.tz)?,
+        None => None,
+    };
+    let state = if t.done_at_ns.is_some() {
+        State::Done
+    } else if t.skip_reason.is_some() {
+        State::Skipped
+    } else if late_at.is_some_and(|l| at.now >= l) {
+        State::Late
+    } else {
+        State::NotStarted
+    };
+    let mut s = step("checklist", state, waits_on);
     s.task_id = Some(t.id);
     s.item = Some(t.item.clone());
     s.at_ns = t.done_at_ns;
+    s.due_ns = late_at;
+    s.due_date = due;
+    s.needs_review = t.needs_review;
+    s.submitted = t.submitted && t.done_at_ns.is_none();
+    s.skip_reason = t.skip_reason.clone();
     s.who = match &t.done_by {
         Some(p) => Some(name_of(conn, p)?),
+        None if t.submitted || t.owner_role.as_deref().is_some_and(|r| r != "new_hire") => {
+            let role = if t.submitted {
+                Some("hr_manager")
+            } else {
+                t.owner_role.as_deref()
+            };
+            match crate::hr_checklist::holders(conn, at.person, role, at.place, at.now)?.first() {
+                Some(p) => Some(name_of(conn, p)?),
+                None => None,
+            }
+        }
         None if !t.by_person => other_name.clone(),
         None => None,
     };
@@ -241,7 +310,11 @@ fn finish(mut p: Pipeline, now_ns: u64) -> Pipeline {
         Status::Stuck
     } else if p.steps.iter().any(|s| s.state == State::Waiting) {
         Status::Waiting
-    } else if p.steps.iter().any(|s| s.state != State::Done) {
+    } else if p
+        .steps
+        .iter()
+        .any(|s| !matches!(s.state, State::Done | State::Skipped))
+    {
         Status::OnTrack
     } else {
         Status::Done
@@ -424,12 +497,20 @@ fn joining(conn: &Connection, h: &Hire, now: u64) -> CoreResult<Pipeline> {
     steps.push(s);
 
     if let Some(person) = h.person {
+        let at = Ctx2 {
+            date: &h.start,
+            place,
+            tz: &tz,
+            person,
+            now,
+        };
         for t in tasks(conn, person, "onboarding")? {
             let mut c = checklist(
                 conn,
                 &t,
                 WaitsOn::Manager,
                 &manager.clone().or(Some(requester.clone())),
+                &at,
             )?;
             if cancelled && c.state != State::Done {
                 c.state = State::Skipped;
@@ -437,6 +518,31 @@ fn joining(conn: &Connection, h: &Hire, now: u64) -> CoreResult<Pipeline> {
             steps.push(c);
         }
     }
+
+    // Payroll ID added: HR (or the owner) types the provider's employee ID.
+    let mut s = skip("payroll_id", WaitsOn::Hr);
+    if let Some(person) = h.person {
+        let at: Option<i64> = conn
+            .query_row(
+                "SELECT updated_at_ns FROM payroll_provider_id WHERE company_id = ?1 AND person_id = ?2",
+                (h.company, person),
+                |r| r.get(0),
+            )
+            .optional()?;
+        let used: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM payroll_provider_id WHERE company_id = ?1)",
+            [h.company],
+            |r| r.get(0),
+        )?;
+        if let Some(at) = at {
+            s.state = State::Done;
+            s.at_ns = Some(at as u64);
+        } else if !used {
+            // A company that doesn't export to a payroll provider has no IDs.
+            s.state = State::Skipped;
+        }
+    }
+    steps.push(s);
 
     let starts = local_midnight_ns(&h.start, &tz)?;
     let redeemed = inv.as_ref().is_some_and(|i| i.8.is_some());
@@ -454,6 +560,42 @@ fn joining(conn: &Connection, h: &Hire, now: u64) -> CoreResult<Pipeline> {
         WaitsOn::App,
     );
     s.at_ns = Some(starts);
+    steps.push(s);
+
+    // The first clock-in ends onboarding.
+    let mut s = step(
+        "first_clock_in",
+        if cancelled {
+            State::Skipped
+        } else if now >= starts {
+            State::NotStarted
+        } else {
+            State::Scheduled
+        },
+        WaitsOn::Person,
+    );
+    s.who = Some(h.name.clone());
+    let mut clocked: Option<u64> = None;
+    if let Some(person) = h.person {
+        clocked = conn
+            .query_row(
+                "SELECT MIN(started_at_ns) FROM time_entry WHERE person_id = ?1 AND started_at_ns >= ?2",
+                rusqlite::params![person, starts.saturating_sub(DAY_NS) as i64],
+                |r| r.get::<_, Option<i64>>(0),
+            )?
+            .map(|v| v as u64);
+    }
+    if let Some(at) = clocked {
+        s.state = State::Done;
+        s.at_ns = Some(at);
+    } else if !cancelled
+        && steps
+            .iter()
+            .all(|x| matches!(x.state, State::Done | State::Skipped))
+    {
+        // Someone who never clocks in (salaried) finishes with the rest.
+        s.state = State::Skipped;
+    }
     steps.push(s);
 
     let p = Pipeline {
@@ -474,7 +616,14 @@ fn joining(conn: &Connection, h: &Hire, now: u64) -> CoreResult<Pipeline> {
         next: None,
         finished_at_ns: if cancelled { h.decided_at } else { None },
     };
-    Ok(finish(p, now))
+    let mut p = finish(p, now);
+    if let Some(at) = clocked {
+        // The first clock-in marks onboarding done (board 90).
+        p.status = Status::Done;
+        p.next = None;
+        p.finished_at_ns = Some(at);
+    }
+    Ok(p)
 }
 
 struct Leaver {
@@ -483,6 +632,8 @@ struct Leaver {
     ends: u64,
     by: String,
     at: u64,
+    leave_type: Option<String>,
+    shifts_removed: u32,
 }
 
 fn leaving(conn: &Connection, l: &Leaver, now: u64) -> CoreResult<Option<Pipeline>> {
@@ -499,7 +650,7 @@ fn leaving(conn: &Connection, l: &Leaver, now: u64) -> CoreResult<Option<Pipelin
         return Ok(None);
     };
     let place = location.unwrap_or(company);
-    let (place_name, _) = place_name(conn, place)?;
+    let (place_name, tz) = place_name(conn, place)?;
     let name: String = conn.query_row(
         "SELECT display_name FROM person WHERE id = ?1",
         [l.person],
@@ -516,6 +667,12 @@ fn leaving(conn: &Connection, l: &Leaver, now: u64) -> CoreResult<Option<Pipelin
 
     let mut s = step("invites_cancelled", State::Done, WaitsOn::App);
     s.at_ns = Some(l.at);
+    steps.push(s);
+
+    // Shifts after the last day came off the schedule; the manager covers them.
+    let mut s = step("shifts_removed", State::Done, WaitsOn::App);
+    s.at_ns = Some(l.at);
+    s.count = l.shifts_removed;
     steps.push(s);
 
     let mut s = step(
@@ -561,8 +718,32 @@ fn leaving(conn: &Connection, l: &Leaver, now: u64) -> CoreResult<Option<Pipelin
     }
     steps.push(s);
 
+    let at = Ctx2 {
+        date: &l.last_day,
+        place,
+        tz: &tz,
+        person: l.person,
+        now,
+    };
+    let rule = crate::hr_checklist::final_pay_rule(
+        crate::work_style::person_work_state(conn, l.person, company)?.as_deref(),
+        l.leave_type.as_deref(),
+    );
+    let sheet = last_timesheet(conn, l, &tz, now, manager.clone())?;
+    let mut sheet = Some(sheet);
     for t in tasks(conn, l.person, "offboarding")? {
-        steps.push(checklist(conn, &t, WaitsOn::Manager, &manager)?);
+        let mut c = checklist(conn, &t, WaitsOn::Manager, &manager, &at)?;
+        if t.tag.as_deref() == Some("final_pay") {
+            c.rule = Some(rule.into());
+            // The last timesheet comes just before final pay (board 91).
+            if let Some(s) = sheet.take() {
+                steps.push(s);
+            }
+        }
+        steps.push(c);
+    }
+    if let Some(s) = sheet {
+        steps.push(s);
     }
 
     let p = Pipeline {
@@ -580,6 +761,55 @@ fn leaving(conn: &Connection, l: &Leaver, now: u64) -> CoreResult<Option<Pipelin
         finished_at_ns: None,
     };
     Ok(Some(finish(p, now)))
+}
+
+/// The last week the leaver worked: approved (done), submitted (waits on the
+/// manager) or not yet sent (waits on them). Nobody worked: nothing to approve.
+fn last_timesheet(
+    conn: &Connection,
+    l: &Leaver,
+    tz: &str,
+    now: u64,
+    manager: Option<String>,
+) -> CoreResult<Step> {
+    let mut s = step("last_timesheet", State::NotStarted, WaitsOn::Person);
+    let last: Option<i64> = conn.query_row(
+        "SELECT MAX(started_at_ns) FROM time_entry WHERE person_id = ?1 AND started_at_ns < ?2",
+        rusqlite::params![l.person, l.ends as i64],
+        |r| r.get(0),
+    )?;
+    let Some(last) = last else {
+        s.state = State::Skipped;
+        s.waits_on = WaitsOn::App;
+        return Ok(s);
+    };
+    let week = crate::localtime::week_start(last as u64, tz);
+    s.item = Some(week.clone());
+    let sheets: Vec<(String, Option<i64>)> = conn
+        .prepare_cached(
+            "SELECT status, decided_at_ns FROM timesheet WHERE person_id = ?1 AND week_start = ?2",
+        )?
+        .query_map((l.person, &week), |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    if !sheets.is_empty() && sheets.iter().all(|(st, _)| st == "approved") {
+        s.state = State::Done;
+        s.waits_on = WaitsOn::Manager;
+        s.at_ns = sheets
+            .iter()
+            .filter_map(|(_, at)| *at)
+            .max()
+            .map(|v| v as u64);
+        return Ok(s);
+    }
+    if sheets.iter().any(|(st, _)| st == "submitted") {
+        s.waits_on = WaitsOn::Manager;
+        s.who = manager;
+    }
+    // A week after access ends it is late.
+    if now >= l.ends + 7 * DAY_NS {
+        s.state = State::Late;
+    }
+    Ok(s)
 }
 
 fn readable(conn: &Connection, ctx: &Ctx, place: i64) -> bool {
@@ -648,7 +878,8 @@ pub fn progress(conn: &Connection, ctx: &Ctx, place: Option<i64>) -> CoreResult<
 
     // The newest last day per person.
     let mut stmt = conn.prepare(
-        "SELECT o.person_id, o.last_day, o.access_ends_ns, o.recorded_by, o.recorded_at_ns
+        "SELECT o.person_id, o.last_day, o.access_ends_ns, o.recorded_by, o.recorded_at_ns,
+                o.leave_type, o.shifts_removed
          FROM offboarding o
          WHERE o.id = (SELECT MAX(id) FROM offboarding WHERE person_id = o.person_id)
          ORDER BY o.id DESC LIMIT ?1",
@@ -661,6 +892,8 @@ pub fn progress(conn: &Connection, ctx: &Ctx, place: Option<i64>) -> CoreResult<
                 ends: r.get::<_, i64>(2)? as u64,
                 by: r.get(3)?,
                 at: r.get::<_, i64>(4)? as u64,
+                leave_type: r.get(5)?,
+                shifts_removed: r.get::<_, i64>(6)? as u32,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;

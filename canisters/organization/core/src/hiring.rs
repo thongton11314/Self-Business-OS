@@ -132,6 +132,16 @@ pub struct Task {
     pub by_new_hire: bool,
     pub done_by: Option<String>,
     pub done_at_ns: Option<u64>,
+    /// Who it waits on: `new_hire`, `location_manager`, `hr_manager`, `owner`
+    /// (#591). None on items made before templates: the manager.
+    pub owner_role: Option<String>,
+    /// Local date it is due, from the start date or last day.
+    pub due_date: Option<String>,
+    pub needs_review: bool,
+    /// Ticked and waiting for review.
+    pub submitted: bool,
+    pub skip_reason: Option<String>,
+    pub tag: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -464,7 +474,13 @@ pub fn approve(
             job_id
         ],
     )?;
-    add_tasks(conn, person_id, "onboarding", ONBOARDING)?;
+    crate::hr_checklist::open(
+        conn,
+        person_id,
+        crate::hr_checklist::Kind::Onboarding,
+        h.company_id,
+        h.job_title_id,
+    )?;
     audit::record(
         conn,
         ctx,
@@ -550,24 +566,6 @@ pub fn move_start(conn: &Connection, ctx: &Ctx, id: i64, date: &str) -> CoreResu
     Ok(new)
 }
 
-fn add_tasks(conn: &Connection, person: i64, kind: &str, items: &[(&str, bool)]) -> CoreResult<()> {
-    let open: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM hr_task WHERE person_id = ?1 AND kind = ?2 AND done_at_ns IS NULL",
-        (person, kind),
-        |r| r.get(0),
-    )?;
-    if open > 0 {
-        return Ok(()); // A checklist already running isn't doubled (a rehire, a moved date).
-    }
-    for (i, (item, mine)) in items.iter().enumerate() {
-        conn.execute(
-            "INSERT INTO hr_task (person_id, kind, item, by_new_hire, position) VALUES (?1, ?2, ?3, ?4, ?5)",
-            rusqlite::params![person, kind, item, *mine as i64, i as i64],
-        )?;
-    }
-    Ok(())
-}
-
 /// The places of a person's jobs that are current or haven't started.
 fn person_places(conn: &Connection, person: i64) -> CoreResult<Vec<(i64, String)>> {
     let mut stmt = conn.prepare(
@@ -630,13 +628,27 @@ pub(crate) fn owners(conn: &Connection, now_ns: u64) -> CoreResult<Vec<String>> 
 }
 
 /// Records a last day: every grant ends at local midnight after it, open
-/// invites are cancelled, current jobs end, and the offboarding checklist opens.
+/// invites are cancelled, current jobs end, shifts after it are removed and the
+/// offboarding checklist opens.
 pub fn record_last_day(
     conn: &Connection,
     ctx: &Ctx,
     person: i64,
     last_day: &str,
     reason: &str,
+) -> CoreResult<u64> {
+    record_last_day_as(conn, ctx, person, last_day, reason, None)
+}
+
+/// [`record_last_day`] with how they left (`resigned` or `let_go`), for the
+/// final pay rule (#591).
+pub fn record_last_day_as(
+    conn: &Connection,
+    ctx: &Ctx,
+    person: i64,
+    last_day: &str,
+    reason: &str,
+    leave_type: Option<&str>,
 ) -> CoreResult<u64> {
     signed_in(ctx)?;
     let places = person_places(conn, person)?;
@@ -650,6 +662,9 @@ pub fn record_last_day(
     if reason.is_empty() || reason.chars().count() > 300 {
         return Err(invalid("give the reason, in up to 300 characters"));
     }
+    if leave_type.is_some_and(|t| !matches!(t, "resigned" | "let_go")) {
+        return Err(invalid("they resigned or were let go"));
+    }
     let next =
         localtime::add_days(last_day, 1).ok_or_else(|| invalid("the last day is YYYY-MM-DD"))?;
     let tz = &places[0].1;
@@ -660,65 +675,20 @@ pub fn record_last_day(
             "someone else records your own last day".into(),
         ));
     }
-    // Every grant still to come or running, pending Owner and Admin ones too.
-    let mut grants: Vec<(i64, String, i64)> = Vec::new();
-    for p in &who {
-        let mut stmt = conn.prepare_cached(
-            "SELECT id, role, node_id FROM access_grant
-             WHERE principal = ?1 AND revoked_at_ns IS NULL AND (valid_to_ns IS NULL OR valid_to_ns > ?2)",
-        )?;
-        let rows = stmt.query_map((p, ends as i64), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-        for g in rows {
-            grants.push(g?);
-        }
-    }
-    let owner = is_owner(conn, ctx)?;
-    let mut left = Vec::new();
-    for (id, role, node) in &grants {
-        let role = Role::from_key(role);
-        let high = matches!(role, Some(Role::Owner | Role::Admin));
-        if high && !owner {
-            return Err(CoreError::Denied(
-                "only the owner ends an owner's or admin's access".into(),
-            ));
-        }
-        // End only what the caller could have given; the rest goes to the owner
-        // (#197), so a location manager can't remove someone's company-wide role.
-        let may =
-            owner || role.is_some_and(|r| access::check_delegation(conn, ctx, r, *node).is_ok());
-        if may {
-            conn.execute(
-                "UPDATE access_grant SET valid_to_ns = ?2 WHERE id = ?1",
-                (id, ends as i64),
-            )?;
-        } else {
-            left.push(*id);
-        }
-    }
-    if !left.is_empty() {
-        crate::email::notify_owner(
-            conn,
-            ctx,
-            "A leaver still has access",
-            &format!(
-                "{} recorded a last day of {last_day} for person {person}, but {} of their \
-                 grants are outside what they can end. Review them in Admin, Access.",
-                ctx.actor,
-                left.len()
-            ),
-        )?;
-        for o in owners(conn, ctx.now_ns)? {
-            crate::tasks::assign(
-                conn,
-                ctx,
-                &o,
-                "End a leaver's remaining access",
-                &format!("person:{person}"),
-                None,
-                Some(last_day),
-            )?;
-        }
-    }
+    // The job that ends says which template applies.
+    let (company, title): (i64, Option<i64>) = conn.query_row(
+        "SELECT company_id, job_title_id FROM job WHERE person_id = ?1 AND end_date IS NULL
+         ORDER BY start_date DESC, id DESC LIMIT 1",
+        [person],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    crate::hr_checklist::end_grants(
+        conn,
+        ctx,
+        person,
+        ends,
+        &format!("recorded a last day of {last_day}"),
+    )?;
     conn.execute(
         "UPDATE staff_invite SET status = 'revoked', revoked_by = ?2, revoked_at_ns = ?3
          WHERE status IN ('open', 'awaiting_approval')
@@ -730,12 +700,29 @@ pub fn record_last_day(
         "UPDATE job SET end_date = ?2 WHERE person_id = ?1 AND end_date IS NULL",
         (person, last_day),
     )?;
+    let removed = crate::hr_checklist::remove_shifts_after(conn, ctx, person, last_day)?;
     conn.execute(
-        "INSERT INTO offboarding (person_id, last_day, reason, access_ends_ns, recorded_by, recorded_at_ns)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        rusqlite::params![person, last_day, reason, ends as i64, ctx.actor, ctx.now_ns as i64],
+        "INSERT INTO offboarding (person_id, last_day, reason, access_ends_ns, recorded_by,
+             recorded_at_ns, leave_type, shifts_removed)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        rusqlite::params![
+            person,
+            last_day,
+            reason,
+            ends as i64,
+            ctx.actor,
+            ctx.now_ns as i64,
+            leave_type,
+            removed
+        ],
     )?;
-    add_tasks(conn, person, "offboarding", OFFBOARDING)?;
+    crate::hr_checklist::open(
+        conn,
+        person,
+        crate::hr_checklist::Kind::Offboarding,
+        company,
+        title,
+    )?;
     audit::record(
         conn,
         ctx,
@@ -747,27 +734,61 @@ pub fn record_last_day(
     Ok(ends)
 }
 
-fn task_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
-    Ok(Task {
-        id: r.get(0)?,
-        person_id: r.get(1)?,
-        kind: r.get(2)?,
-        item: r.get(3)?,
-        by_new_hire: r.get::<_, i64>(4)? != 0,
-        done_by: r.get(5)?,
-        done_at_ns: r.get::<_, Option<i64>>(6)?.map(|v| v as u64),
-    })
+const TASK_COLUMNS: &str = "id, person_id, kind, item, by_new_hire, done_by, done_at_ns,
+     owner_role, due_offset_days, needs_review, submitted_by IS NOT NULL, skip_reason, tag";
+
+/// A row and its due offset; the due date is filled in by [`with_due`].
+fn task_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<(Task, Option<i64>)> {
+    Ok((
+        Task {
+            id: r.get(0)?,
+            person_id: r.get(1)?,
+            kind: r.get(2)?,
+            item: r.get(3)?,
+            by_new_hire: r.get::<_, i64>(4)? != 0,
+            done_by: r.get(5)?,
+            done_at_ns: r.get::<_, Option<i64>>(6)?.map(|v| v as u64),
+            owner_role: r.get(7)?,
+            due_date: None,
+            needs_review: r.get::<_, i64>(9)? != 0,
+            submitted: r.get(10)?,
+            skip_reason: r.get(11)?,
+            tag: r.get(12)?,
+        },
+        r.get(8)?,
+    ))
+}
+
+fn with_due(conn: &Connection, rows: Vec<(Task, Option<i64>)>) -> CoreResult<Vec<Task>> {
+    use crate::hr_checklist::{anchor, due_date, Kind};
+    let mut anchors: Vec<(i64, String, Option<String>)> = Vec::new();
+    let mut out = Vec::new();
+    for (mut t, offset) in rows {
+        let date = match anchors
+            .iter()
+            .find(|(p, k, _)| *p == t.person_id && *k == t.kind)
+        {
+            Some((_, _, d)) => d.clone(),
+            None => {
+                let d = anchor(conn, t.person_id, Kind::from_key(&t.kind))?.map(|a| a.date);
+                anchors.push((t.person_id, t.kind.clone(), d.clone()));
+                d
+            }
+        };
+        t.due_date = date.and_then(|d| due_date(&d, offset));
+        out.push(t);
+    }
+    Ok(out)
 }
 
 fn tasks_of(conn: &Connection, person: i64) -> CoreResult<Vec<Task>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, person_id, kind, item, by_new_hire, done_by, done_at_ns FROM hr_task
-         WHERE person_id = ?1 ORDER BY kind, position, id",
-    )?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {TASK_COLUMNS} FROM hr_task WHERE person_id = ?1 ORDER BY kind, position, id"
+    ))?;
     let rows = stmt
         .query_map([person], task_row)?
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(rows)
+    with_due(conn, rows)
 }
 
 /// A person's checklists and last day, for HR and their managers.
@@ -814,12 +835,14 @@ fn my_person(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<(i64, String)>> 
 }
 
 /// Ticks or unticks a checklist item. HR and managers (people.staffing) tick any
-/// item at the person's places; the new hire ticks their own items.
+/// item at the person's places; the new hire ticks their own items. Ticking an
+/// item that needs a review sends it to HR; it counts as done once they approve
+/// (#591). Unticking reopens it, skipped or not.
 pub fn set_task(conn: &Connection, ctx: &Ctx, task: i64, done: bool) -> CoreResult<()> {
     signed_in(ctx)?;
-    let t = conn
+    let (t, _) = conn
         .query_row(
-            "SELECT id, person_id, kind, item, by_new_hire, done_by, done_at_ns FROM hr_task WHERE id = ?1",
+            &format!("SELECT {TASK_COLUMNS} FROM hr_task WHERE id = ?1"),
             [task],
             task_row,
         )
@@ -843,14 +866,25 @@ pub fn set_task(conn: &Connection, ctx: &Ctx, task: i64, done: bool) -> CoreResu
             ));
         }
     }
-    conn.execute(
-        "UPDATE hr_task SET done_by = ?2, done_at_ns = ?3 WHERE id = ?1",
-        rusqlite::params![
-            task,
-            done.then(|| ctx.actor.clone()),
-            done.then_some(ctx.now_ns as i64)
-        ],
-    )?;
+    if !done {
+        crate::hr_checklist::reopen(conn, task)?;
+    } else if t.needs_review {
+        if t.done_at_ns.is_some() || t.submitted {
+            return Ok(());
+        }
+        // The owner's late reminders go; HR's review reminders come.
+        crate::hr_checklist::reopen(conn, task)?;
+        crate::hr_checklist::settled(conn, ctx, task)?;
+        crate::hr_checklist::submit(conn, ctx, task)?;
+        return Ok(());
+    } else {
+        conn.execute(
+            "UPDATE hr_task SET done_by = ?2, done_at_ns = ?3, skip_reason = NULL,
+                 submitted_by = NULL, submitted_at_ns = NULL WHERE id = ?1",
+            rusqlite::params![task, ctx.actor, ctx.now_ns as i64],
+        )?;
+        crate::hr_checklist::settled(conn, ctx, task)?;
+    }
     audit::record(
         conn,
         ctx,
@@ -886,7 +920,10 @@ pub fn my_onboarding(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<MyOnboar
         .into_iter()
         .filter(|t| t.kind == "onboarding")
         .collect();
-    if tasks.iter().all(|t| t.done_at_ns.is_some()) {
+    if tasks
+        .iter()
+        .all(|t| t.done_at_ns.is_some() || t.skip_reason.is_some())
+    {
         return Ok(None);
     }
     let node = org::get(conn, place)?;

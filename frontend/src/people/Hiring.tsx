@@ -10,6 +10,7 @@ import { useAuth } from "../auth/auth";
 import {
   ChecklistKind,
   HireStatus,
+  LeaveType,
   NodeKindKey,
   PayTypeKey,
   RoleKey,
@@ -442,6 +443,7 @@ export function PersonHrScreen({ api, principal, person }: { api: HrApi; princip
   });
   const [day, setDay] = useState("");
   const [reason, setReason] = useState("");
+  const [how, setHow] = useState<"" | LeaveType>("");
   const [error, setError] = useState<string>();
   const { t: tr } = useT();
   if (!lists.data) return null;
@@ -452,7 +454,7 @@ export function PersonHrScreen({ api, principal, person }: { api: HrApi; princip
     e.preventDefault();
     setError(undefined);
     try {
-      ok(await api.record_last_day({ person_id: person.id, last_day: day, reason }));
+      ok(await api.record_last_day({ person_id: person.id, last_day: day, reason, leave_type: how || undefined }));
       await qc.invalidateQueries({ queryKey: key });
     } catch (x) {
       setError(err(x));
@@ -484,6 +486,14 @@ export function PersonHrScreen({ api, principal, person }: { api: HrApi; princip
           <label className="flex-1">
             {tr("hire.reason")}
             <input required maxLength={300} className={input} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <label>
+            {tr("hire.leaveType")}
+            <select className={input} value={how} onChange={(e) => setHow(e.target.value as "" | LeaveType)}>
+              <option value="">{tr("hire.leaveType.unsaid")}</option>
+              <option value={LeaveType.Resigned}>{tr("hire.leaveType.resigned")}</option>
+              <option value={LeaveType.LetGo}>{tr("hire.leaveType.letGo")}</option>
+            </select>
           </label>
           <button type="submit" className={button}>
             {tr("hire.recordLastDay")}
