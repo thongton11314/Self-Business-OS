@@ -3,6 +3,7 @@
 // week as bars, the next payday with an estimate that stays hidden until asked
 // for, coming time off, and what is waiting for them. Everything links to the
 // screen where it is done (decision 0037).
+import { MyAnnouncementsCard } from "../people/MyAnnouncements";
 import { ClockInButtons } from "../time/ClockInButtons";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -151,6 +152,7 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
       {inDir && week.data && <WeekCard week={week.data} nowMs={now} />}
       {inDir && stubs.data && api && person && <PaydayCard api={api} vault={vault} personId={person.id} stubs={stubs.data} nowMs={now} />}
       {inDir && off.data && <TimeOffCard requests={off.data} today={today} />}
+      {api && <MyAnnouncementsCard api={api} principal={principal} />}
       {tasks.data && <ForYouCard tasks={tasks.data} />}
     </section>
   );
