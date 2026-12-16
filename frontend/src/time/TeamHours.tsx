@@ -7,7 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
-import type { NodeView, TeamHoursRowView, TeamHoursView } from "../bindings/organization/organization";
+import type { LaborSharesView, NodeView, TeamHoursRowView, TeamHoursView } from "../bindings/organization/organization";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { hm } from "./Timeline";
 
@@ -191,7 +191,42 @@ export function TeamHoursScreen({ data, period, nodes }: { data: TeamHoursView; 
 }
 
 /** The Team hours tab: today, this week or this year, a place and a name filter, and Export CSV. */
-export function TeamHoursTab({ api, nodes, scope }: { api: Pick<Api, "time_team_hours" | "time_team_hours_csv">; nodes: readonly NodeView[]; scope?: bigint }) {
+/** Dollars without cents: 123456 cents -> "$1,235". */
+const dollars = (cents: bigint | number) => (Number(cents) / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+/**
+ * Labor cost as a share of posted sales (#547): wages, payroll taxes and
+ * benefits from the books against sales posted for the same days. Owner and
+ * finance roles only; below 3 people at a place the canister keeps labor back.
+ */
+export function LaborTile({ data }: { data: LaborSharesView }) {
+  const { t } = useT();
+  const s = data.total;
+  const value = s.sales_cents <= 0n ? t("hours.laborNoSales") : s.pct === undefined ? "–" : `${s.pct}%`;
+  const sub =
+    s.sales_cents <= 0n ? t("hours.laborSource") : s.labor_cents === undefined ? t("hours.laborHidden") : t("hours.laborSub", { labor: dollars(s.labor_cents), sales: dollars(s.sales_cents) });
+  return (
+    <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700" data-testid="labor-tile">
+      <span className="block text-sm text-slate-600 dark:text-slate-400">{t("hours.laborTitle")}</span>
+      <span className="block text-2xl font-semibold tabular-nums">{value}</span>
+      <span className="block text-xs text-slate-600 dark:text-slate-400">{sub}</span>
+      {s.sales_cents > 0n && <span className="block text-xs text-slate-500">{t("hours.laborSource")}</span>}
+    </div>
+  );
+}
+
+export function TeamHoursTab({
+  api,
+  nodes,
+  scope,
+  labor = false,
+}: {
+  api: Pick<Api, "time_team_hours" | "time_team_hours_csv" | "time_labor_share">;
+  nodes: readonly NodeView[];
+  scope?: bigint;
+  /** The caller reads the books (owner and finance roles): show labor cost. */
+  labor?: boolean;
+}) {
   const { t } = useT();
   const [nowMs] = useState(() => Date.now());
   const [period, setPeriodState] = useState<Period>(() => periodFromAddress());
@@ -209,6 +244,12 @@ export function TeamHoursTab({ api, nodes, scope }: { api: Pick<Api, "time_team_
   const q = useQuery({
     queryKey: ["time_team_hours", at?.toString(), fromMs, toMs],
     queryFn: async () => ok(await api.time_team_hours(at, nsOf(fromMs), nsOf(toMs))),
+  });
+  const laborQ = useQuery({
+    queryKey: ["time_labor_share", at?.toString(), fromMs, toMs],
+    enabled: labor && period !== "today",
+    queryFn: async () => ok(await api.time_labor_share(at, nsOf(fromMs), nsOf(toMs))),
+    retry: false,
   });
   const shown: TeamHoursView | undefined = q.data && {
     ...q.data,
@@ -269,6 +310,7 @@ export function TeamHoursTab({ api, nodes, scope }: { api: Pick<Api, "time_team_
       )}
       {q.isLoading && <p className="text-sm text-slate-500">{t("time.loading")}</p>}
       {q.error && <p role="alert">{q.error.message}</p>}
+      {labor && period !== "today" && laborQ.data && <LaborTile data={laborQ.data} />}
       {shown && <TeamHoursScreen data={shown} period={period} nodes={nodes} />}
       <p className="text-xs text-slate-500">{t("hours.legend")}</p>
     </section>
