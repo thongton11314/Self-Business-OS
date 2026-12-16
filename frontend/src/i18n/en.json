@@ -3501,5 +3501,10 @@
   "plansHome.rowWaiting": "From {who}: {sales} of sales, {profit} profit",
   "plansHome.rowSalesPct": "Sales this month at {pct}% of plan",
   "plansHome.startShort": "Start",
-  "company.which": "Company"
+  "company.which": "Company",
+  "controls.dropOrChoose": "Drop a file here, or click to choose",
+  "controls.chooseAnother": "Click to choose another file",
+  "bank.statementFileHint": "PDF or photo of the bank statement",
+  "bank.rec.needBalance": "Enter the ending balance to reconcile",
+  "shell.accountMenu": "Your profile and sign out"
 }

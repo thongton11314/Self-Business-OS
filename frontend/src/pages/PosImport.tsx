@@ -7,9 +7,10 @@ import type { PosConnectionView, PosFileResult, PosFileRow } from "../bindings/o
 import { DATE_FORMATS, MAX_FILE_BYTES, readRows } from "../imports/bankfile";
 import type { Row } from "../imports/batch";
 import { applyPosMapping, guessPosMapping, posCalls, type PosMapping } from "../imports/posfile";
+import { FIELD, PRIMARY } from "../ui/controls";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
+const input = FIELD;
+const primary = PRIMARY;
 
 export type PosImportActions = {
   mapping: (unit: bigint) => Promise<string | undefined>;
@@ -111,8 +112,7 @@ export function PosImport({ places, actions }: { places: PosConnectionView[]; ac
           </select>
         </label>
         <label>
-          Sales file (CSV or Excel){" "}
-          <input type="file" accept=".csv,.xlsx" onChange={(e) => pick(e.target.files?.[0])} />
+          Sales file (CSV or Excel) <input type="file" accept=".csv,.xlsx" onChange={(e) => pick(e.target.files?.[0])} />
         </label>
       </div>
       {error && (

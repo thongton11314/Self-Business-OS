@@ -18,10 +18,11 @@ import {
 import { dollars } from "./AdminPage";
 import { signed } from "./BankPage";
 import { useT, type MessageKey, shortDate } from "../i18n";
+import { FIELD, PRIMARY, SECONDARY } from "../ui/controls";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
-const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
+const input = FIELD;
+const button = SECONDARY;
+const primary = PRIMARY;
 
 export type MatchActions = {
   match: (lineId: bigint, parts: BankMatchPart[]) => Promise<unknown>;

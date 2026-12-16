@@ -14010,5 +14010,25 @@
   "company.which": {
     "text": "Công ty",
     "source": "c1bf0f5c"
+  },
+  "controls.dropOrChoose": {
+    "text": "Thả tệp vào đây, hoặc bấm để chọn",
+    "source": "283bb0b0"
+  },
+  "controls.chooseAnother": {
+    "text": "Bấm để chọn tệp khác",
+    "source": "b6301f4c"
+  },
+  "bank.statementFileHint": {
+    "text": "PDF hoặc ảnh sao kê ngân hàng",
+    "source": "ee8987cf"
+  },
+  "bank.rec.needBalance": {
+    "text": "Nhập số dư cuối kỳ để đối chiếu",
+    "source": "f5731442"
+  },
+  "shell.accountMenu": {
+    "text": "Hồ sơ của bạn và đăng xuất",
+    "source": "800d19a3"
   }
 }

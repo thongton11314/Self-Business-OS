@@ -36,8 +36,9 @@ import { useMe, useNodes } from "../shell/data";
 import { dollars } from "./AdminPage";
 import { openPayDetails, PeriodChanges, type OpenedPay } from "./PayChanges";
 import { PayMethods, PeriodCashReceipts } from "./CashPay";
+import { FIELD } from "../ui/controls";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
+const input = FIELD;
 const button = "rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const primary = "rounded-md bg-teal-700 px-3 py-1 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60";
 

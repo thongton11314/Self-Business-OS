@@ -10,12 +10,13 @@ import { NodeKindKey, type LoanTermsView, type LoanView, type NodeView, type Pas
 import { dollars, parseDollars } from "./AdminPage";
 import { parsePercent, percent } from "./CatalogsSection";
 import { dateLocale, formatDate, getLang, translate, useT, type MessageKey, type Vars } from "../i18n";
+import { FIELD, PRIMARY, SECONDARY } from "../ui/controls";
 
 const tr = (key: MessageKey, vars?: Vars) => translate(getLang(), key, vars);
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
-const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
+const input = FIELD;
+const button = SECONDARY;
+const primary = PRIMARY;
 const whole = (c: bigint) => dollars(c).replace(/\.00$/, "");
 
 /** The terms in force on `today` (YYYY-MM-DD): the latest on or before it, else the first. */

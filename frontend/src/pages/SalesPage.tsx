@@ -31,9 +31,10 @@ import { CustomersSection } from "./CustomersSection";
 import { PosImport, type PosImportActions } from "./PosImport";
 import { useT } from "../i18n";
 import { withRequestKey } from "../api/requestKey";
+import { FIELD, SECONDARY } from "../ui/controls";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
+const input = FIELD;
+const button = SECONDARY;
 
 /** Today as YYYY-MM-DD in this browser's time zone. */
 export function today(now = new Date()): string {
