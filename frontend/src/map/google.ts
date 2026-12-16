@@ -23,3 +23,42 @@ export function loadGoogleMaps(key: string): Promise<Google> {
   });
   return loading;
 }
+
+/** A place picked from the Google search: where it is and what Google calls it. */
+export type Found = { at: { lat: number; lng: number }; name: string; address: string };
+/** One line in our own suggestion list. */
+export type Suggestion = { id: string; main: string; secondary: string; pick: () => Promise<Found | undefined> };
+
+/**
+ * Search with Places API (New) (#531). The legacy `places.Autocomplete` widget
+ * isn't available to Google projects made after March 2025, so we ask for
+ * suggestions ourselves and draw the list. One session token covers the typing
+ * and the single details call, so a search bills as one session; the fields
+ * stay name, address and location.
+ */
+export function placesSearch(g: Google) {
+  const places = g.maps.places;
+  let token = new places.AutocompleteSessionToken();
+  return {
+    async suggest(input: string): Promise<Suggestion[]> {
+      const { suggestions } = await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input, sessionToken: token, includedRegionCodes: ["us"] });
+      return (suggestions as Google[])
+        .map((s) => s.placePrediction)
+        .filter(Boolean)
+        .slice(0, 5)
+        .map((p: Google, i: number) => ({
+          id: String(p.placeId ?? i),
+          main: String(p.mainText ?? p.text ?? ""),
+          secondary: String(p.secondaryText ?? ""),
+          pick: async () => {
+            const place = p.toPlace();
+            await place.fetchFields({ fields: ["displayName", "formattedAddress", "location"] });
+            token = new places.AutocompleteSessionToken();
+            const loc = place.location;
+            if (!loc) return undefined;
+            return { at: { lat: loc.lat(), lng: loc.lng() }, name: place.displayName ?? "", address: place.formattedAddress ?? "" };
+          },
+        }));
+    },
+  };
+}

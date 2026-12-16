@@ -197,6 +197,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-16 | Plaid is the bank feed: real banks connect through Plaid Link on its free Trial (10 banks); SimpleFIN stays built as a backup; Plaid Production still waits for the owner. Next step is the owner's Plaid sandbox key on staging | [0065](decisions/0065-plaid-is-the-bank-feed.md), #176 |
 | 2026-12-16 | Staging review for consistency, responsiveness and missing features: 32 screens at desktop, tablet and phone widths on the scenario data; 13 fixes filed by priority (#507 to #519), 5 planned features found unbuilt (#520 to #524), owner questions in #525 | [staging review](design/staging-review-2026-12-16.md) |
 | 2026-12-16 | Owners always see Integrations (menu and Admin page), even when an Admin exists; on staging the test runner's Admin had hidden it from the owner. Roles and Operations stay hidden per 0051 | [0066](decisions/0066-owners-always-see-integrations.md), #505 |
+| 2026-12-16 | Map search works again (#531): Google refuses its old search widget for projects made after March 2025, so typing a business name on Locations never returned anything on staging. The search now uses Places API (New) with our own suggestion list (from 3 characters, after a 300 ms pause, one session per search, fields name, address and location), says "No business or address found" with other ways to place the pin, and shows a plain message if Google refuses. Checked against the staging key in the browser | #531 |
 
 ## In progress
 
