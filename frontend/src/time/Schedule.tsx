@@ -96,170 +96,173 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
     });
   if (places.length === 0) return null;
   return (
-    <section aria-labelledby="schedule-title" className="space-y-3">
-      <h2 id="schedule-title" className="text-lg font-semibold">
-        {t("schedule.title")}
-      </h2>
-      <p className="text-sm text-slate-600 dark:text-slate-400">{t("schedule.help")}</p>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1 text-sm">
-          {t("schedule.place")}
-          <select className={input} value={place} onChange={(e) => setPlace(e.target.value)}>
-            {places.map((n) => (
-              <option key={n.id.toString()} value={n.id.toString()}>
-                {n.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className={button} onClick={() => setDate(addDays(w?.week_start ?? date, -7))}>
-          {t("schedule.prev")}
-        </button>
-        <span className="min-h-11 py-2 font-medium">{w ? t("schedule.weekOf", { date: longDate(w.week_start) }) : ""}</span>
-        <button type="button" className={button} onClick={() => setDate(addDays(w?.week_start ?? date, 7))}>
-          {t("schedule.next")}
-        </button>
-      </div>
-      {week.error && (
-        <p role="alert" className="text-sm text-red-600">
-          {week.error.message}
-        </p>
-      )}
-      {w && (
-        <>
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <caption className="sr-only">{t("schedule.weekOf", { date: longDate(w.week_start) })}</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="p-1 text-left">
-                    {t("schedule.person")}
-                  </th>
-                  {days.map((d) => (
-                    <th key={d} scope="col" className="p-1 text-left whitespace-nowrap">
-                      {d.slice(5)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {w.people.map((p) => (
-                  <tr key={p.id.toString()} className="border-t border-slate-200 dark:border-slate-800">
-                    <th scope="row" className="p-1 text-left font-medium">
-                      {p.name}
+    <div className="space-y-6">
+      <section aria-labelledby="schedule-title" className="space-y-3">
+        <h2 id="schedule-title" className="text-lg font-semibold">
+          {t("schedule.title")}
+        </h2>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t("schedule.help")}</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1 text-sm">
+            {t("schedule.place")}
+            <select className={input} value={place} onChange={(e) => setPlace(e.target.value)}>
+              {places.map((n) => (
+                <option key={n.id.toString()} value={n.id.toString()}>
+                  {n.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className={button} onClick={() => setDate(addDays(w?.week_start ?? date, -7))}>
+            {t("schedule.prev")}
+          </button>
+          <span className="min-h-11 py-2 font-medium">{w ? t("schedule.weekOf", { date: longDate(w.week_start) }) : ""}</span>
+          <button type="button" className={button} onClick={() => setDate(addDays(w?.week_start ?? date, 7))}>
+            {t("schedule.next")}
+          </button>
+        </div>
+        {week.error && (
+          <p role="alert" className="text-sm text-red-600">
+            {week.error.message}
+          </p>
+        )}
+        {w && (
+          <>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <caption className="sr-only">{t("schedule.weekOf", { date: longDate(w.week_start) })}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className="p-1 text-left">
+                      {t("schedule.person")}
                     </th>
                     {days.map((d) => (
-                      <td key={d} className="p-1 align-top">
-                        {w.shifts
-                          .filter((s) => s.person_id === p.id && s.day === d)
-                          .map((s) => (
-                            <span
-                              key={s.id.toString()}
-                              className={`mb-1 block rounded px-1 whitespace-nowrap ${s.published ? "bg-teal-50 dark:bg-teal-950" : "border border-dashed border-amber-500"}`}
-                            >
-                              {span(s)}
-                              {!s.published && <span className="sr-only"> {t("schedule.draft")}</span>}
-                              <button
-                                type="button"
-                                className="ml-1 min-h-6 px-1 text-red-700 underline dark:text-red-400"
-                                aria-label={t("schedule.remove", { name: p.name, day: d })}
-                                disabled={busy}
-                                onClick={() =>
-                                  act(async () => {
-                                    ok(await api.remove_shift(s.id));
-                                    return t("schedule.removed");
-                                  })
-                                }
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                      </td>
+                      <th key={d} scope="col" className="p-1 text-left whitespace-nowrap">
+                        {d.slice(5)}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {w.people.length === 0 && <p className="text-sm text-slate-600 dark:text-slate-400">{t("schedule.nobody")}</p>}
-          {w.people.length > 0 && (
-            <div className="flex flex-wrap items-end gap-2">
-              <label className="flex flex-col gap-1 text-sm">
-                {t("schedule.person")}
-                <select className={input} value={person} onChange={(e) => setPerson(e.target.value)}>
+                </thead>
+                <tbody>
                   {w.people.map((p) => (
-                    <option key={p.id.toString()} value={p.id.toString()}>
-                      {p.name}
-                    </option>
+                    <tr key={p.id.toString()} className="border-t border-slate-200 dark:border-slate-800">
+                      <th scope="row" className="p-1 text-left font-medium">
+                        {p.name}
+                      </th>
+                      {days.map((d) => (
+                        <td key={d} className="p-1 align-top">
+                          {w.shifts
+                            .filter((s) => s.person_id === p.id && s.day === d)
+                            .map((s) => (
+                              <span
+                                key={s.id.toString()}
+                                className={`mb-1 block rounded px-1 whitespace-nowrap ${s.published ? "bg-teal-50 dark:bg-teal-950" : "border border-dashed border-amber-500"}`}
+                              >
+                                {span(s)}
+                                {!s.published && <span className="sr-only"> {t("schedule.draft")}</span>}
+                                <button
+                                  type="button"
+                                  className="ml-1 min-h-6 px-1 text-red-700 underline dark:text-red-400"
+                                  aria-label={t("schedule.remove", { name: p.name, day: d })}
+                                  disabled={busy}
+                                  onClick={() =>
+                                    act(async () => {
+                                      ok(await api.remove_shift(s.id));
+                                      return t("schedule.removed");
+                                    })
+                                  }
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                        </td>
+                      ))}
+                    </tr>
                   ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1 text-sm">
-                {t("schedule.day")}
-                <select className={input} value={day || days[0]} onChange={(e) => setDay(e.target.value)}>
-                  {days.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1 text-sm">
-                {t("schedule.start")}
-                <input type="time" className={input} value={start} onChange={(e) => setStart(e.target.value)} />
-              </label>
-              <label className="flex flex-col gap-1 text-sm">
-                {t("schedule.end")}
-                <input type="time" className={input} value={end} onChange={(e) => setEnd(e.target.value)} />
-              </label>
-              <button type="button" className={button} disabled={busy} onClick={add}>
-                {t("schedule.add")}
+                </tbody>
+              </table>
+            </div>
+            {w.people.length === 0 && <p className="text-sm text-slate-600 dark:text-slate-400">{t("schedule.nobody")}</p>}
+            {w.people.length > 0 && (
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="flex flex-col gap-1 text-sm">
+                  {t("schedule.person")}
+                  <select className={input} value={person} onChange={(e) => setPerson(e.target.value)}>
+                    {w.people.map((p) => (
+                      <option key={p.id.toString()} value={p.id.toString()}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-sm">
+                  {t("schedule.day")}
+                  <select className={input} value={day || days[0]} onChange={(e) => setDay(e.target.value)}>
+                    {days.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-sm">
+                  {t("schedule.start")}
+                  <input type="time" className={input} value={start} onChange={(e) => setStart(e.target.value)} />
+                </label>
+                <label className="flex flex-col gap-1 text-sm">
+                  {t("schedule.end")}
+                  <input type="time" className={input} value={end} onChange={(e) => setEnd(e.target.value)} />
+                </label>
+                <button type="button" className={button} disabled={busy} onClick={add}>
+                  {t("schedule.add")}
+                </button>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={button}
+                disabled={busy}
+                onClick={() =>
+                  act(async () => {
+                    const n = ok(await api.copy_last_week(BigInt(place), w.week_start));
+                    return t("schedule.copied", { count: n });
+                  })
+                }
+              >
+                {t("schedule.copy")}
+              </button>
+              <button
+                type="button"
+                className={primary}
+                disabled={busy || drafts === 0}
+                onClick={() =>
+                  act(async () => {
+                    const n = ok(await api.publish_schedule(BigInt(place), w.week_start));
+                    return t("schedule.published", { count: n });
+                  })
+                }
+              >
+                {t("schedule.publish", { count: drafts })}
               </button>
             </div>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={button}
-              disabled={busy}
-              onClick={() =>
-                act(async () => {
-                  const n = ok(await api.copy_last_week(BigInt(place), w.week_start));
-                  return t("schedule.copied", { count: n });
-                })
-              }
-            >
-              {t("schedule.copy")}
-            </button>
-            <button
-              type="button"
-              className={primary}
-              disabled={busy || drafts === 0}
-              onClick={() =>
-                act(async () => {
-                  const n = ok(await api.publish_schedule(BigInt(place), w.week_start));
-                  return t("schedule.published", { count: n });
-                })
-              }
-            >
-              {t("schedule.publish", { count: drafts })}
-            </button>
-          </div>
-        </>
-      )}
-      {msg && (
-        <p role="status" className="text-sm text-teal-800 dark:text-teal-300">
-          {msg}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
-      )}
+          </>
+        )}
+        {msg && (
+          <p role="status" className="text-sm text-teal-800 dark:text-teal-300">
+            {msg}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-red-600">
+            {error}
+          </p>
+        )}
+      </section>
+      {/* Its own section, beside the plan: requests and open shifts (#595). */}
       <ShiftRequestsPanel api={api} place={place} />
-    </section>
+    </div>
   );
 }
 
