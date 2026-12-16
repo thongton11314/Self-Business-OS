@@ -157,6 +157,7 @@ fn the_staging_run_works_without_moving_the_clock() {
     // bar on the second.
     for what in [
         "shifts from the sheet",
+        "sales days this month",
         "wage journals",
         "customers",
         "petty cash funds",
@@ -172,6 +173,7 @@ fn the_staging_run_works_without_moving_the_clock() {
     assert!(old.counts["invoices"] > 0 && old.counts["reviews opened"] > 0);
     for what in [
         "shifts from the sheet",
+        "sales days this month",
         "wage journals",
         "budgets submitted",
     ] {
@@ -196,6 +198,7 @@ fn the_staging_run_works_without_moving_the_clock() {
         "reviews opened",
         "bank months signed off",
         "sales",
+        "sales days this month",
     ] {
         assert_eq!(
             again.counts.get(what),
