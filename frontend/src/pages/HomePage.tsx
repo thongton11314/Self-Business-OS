@@ -51,7 +51,7 @@ export function HomePage() {
   const roles = useRoles();
   const manages = managesOrganization(grants, nodes);
   const setup = useSetup(manages);
-  const home = useQuery({ queryKey: ["home", principal], enabled: !!api, queryFn: async () => ok(await api!.home()), retry: false });
+  const home = useQuery({ queryKey: ["home", principal], enabled: !!api, queryFn: async () => ok(await api!.home_view()), retry: false });
   const style = useWorkStyle();
   // The team by state shows for remote and mixed businesses (0056, board 55).
   const teamWanted = style.data === WorkStyleKey.Remote || style.data === WorkStyleKey.Mixed;

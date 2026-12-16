@@ -1773,8 +1773,18 @@ fn set_bill_repeat_state(repeat_id: u64, action: RepeatAction) -> ApiResult<()> 
 }
 
 /// The caller's Home: cash, what needs them, alerts, location health and what
-/// is coming up, shaped by their own grants. An update call so the amounts are
-/// consensus-backed (review S3).
+/// is coming up, shaped by their own grants. A free query (decision 0079):
+/// nothing is approved from Home's numbers; approving goes through
+/// `decide_task` or the record's own screen, which check the amount.
+#[ic_cdk::query]
+fn home_view() -> ApiResult<HomeView> {
+    guard::query("home_view", |c, ctx| {
+        bos_core::home::home(c, ctx).map(Into::into)
+    })
+}
+
+/// Home as a paid update call, kept so the Candid interface stays backward
+/// compatible; the app reads `home_view` (decision 0079).
 #[ic_cdk::update]
 fn home() -> ApiResult<HomeView> {
     guard::update("home", None, |c, ctx| {
@@ -1803,7 +1813,20 @@ fn home_targets() -> ApiResult<Vec<HomeTargetView>> {
 }
 
 /// The caller's tasks: approvals waiting for them under their current grants,
-/// their reminders and mentions. An update call, like Home (review S3).
+/// their reminders and mentions. A free query (decision 0079); approving one
+/// sends back the card's text and `decide_task` checks it.
+#[ic_cdk::query]
+fn task_inbox() -> ApiResult<Vec<TaskView>> {
+    guard::query("task_inbox", |c, ctx| {
+        Ok(bos_core::tasks::inbox(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Tasks as a paid update call, kept so the Candid interface stays backward
+/// compatible; the app reads `task_inbox` (decision 0079).
 #[ic_cdk::update]
 fn tasks() -> ApiResult<Vec<TaskView>> {
     guard::update("tasks", None, |c, ctx| {
@@ -1825,13 +1848,15 @@ fn add_reminder(reminder: ReminderView) -> ApiResult<u64> {
 
 /// Approves, or sends back with a note, an approval from the Tasks inbox by
 /// its key, such as `claim:12` (#387). Same rules as each item's own screen.
+/// An approval passes `shown`, the card's title as the person saw it (amount
+/// included); it is refused if the canister's copy differs (decision 0079).
 #[ic_cdk::update]
-fn decide_task(key: String, approve: bool, note: String) -> ApiResult<()> {
-    if key.len() > 64 || note.len() > 1_000 {
+fn decide_task(key: String, approve: bool, note: String, shown: Option<String>) -> ApiResult<()> {
+    if key.len() > 64 || note.len() > 1_000 || shown.as_ref().is_some_and(|t| t.len() > 1_000) {
         return Err(ApiError::Invalid("too long".into()));
     }
     guard::update("decide_task", None, |c, ctx| {
-        bos_core::tasks::decide(c, ctx, &key, approve, &note)
+        bos_core::tasks::decide(c, ctx, &key, approve, &note, shown.as_deref())
     })
 }
 
@@ -5299,7 +5324,14 @@ fn move_hire_start(hire_id: u64, start_date: String) -> ApiResult<u64> {
 fn record_last_day(req: hiring_api::LastDayRequest) -> ApiResult<u64> {
     let person = id(req.person_id)?;
     guard::update("record_last_day", None, |c, ctx| {
-        bos_core::hiring::record_last_day(c, ctx, person, &req.last_day, &req.reason)
+        bos_core::hiring::record_last_day_as(
+            c,
+            ctx,
+            person,
+            &req.last_day,
+            &req.reason,
+            req.leave_type.map(|t| t.key()),
+        )
     })
 }
 
@@ -5374,6 +5406,73 @@ fn set_hr_task(task_id: u64, done: bool) -> ApiResult<()> {
     let task = id(task_id)?;
     guard::update("set_hr_task", None, |c, ctx| {
         bos_core::hiring::set_task(c, ctx, task, done)
+    })
+}
+
+/// The checklist template a job title gets (or the company's default), with
+/// where it came from (#591).
+#[ic_cdk::query]
+fn hr_template(
+    company_id: u64,
+    job_title_id: Option<u64>,
+    kind: hiring_api::ChecklistKind,
+) -> ApiResult<hiring_api::HrTemplateView> {
+    let company = id(company_id)?;
+    let title = job_title_id.map(id).transpose()?;
+    guard::query("hr_template", |c, ctx| {
+        Ok(
+            bos_core::hr_checklist::template(c, ctx, company, title, hiring_api::kind_in(kind))?
+                .into(),
+        )
+    })
+}
+
+/// Saves a checklist template: owners, due dates and reviews per item. HR or
+/// the owner. Empty items remove it. Items already made stay.
+#[ic_cdk::update]
+fn save_hr_template(req: hiring_api::HrTemplateInput) -> ApiResult<()> {
+    let company = id(req.company_id)?;
+    let title = req.job_title_id.map(id).transpose()?;
+    let items: Vec<_> = req.items.iter().map(|i| i.to_core()).collect();
+    guard::update("save_hr_template", None, |c, ctx| {
+        bos_core::hr_checklist::save_template(
+            c,
+            ctx,
+            company,
+            title,
+            hiring_api::kind_in(req.kind),
+            &items,
+        )
+    })
+}
+
+/// Approves a ticked item waiting for review (it counts as done), or sends it
+/// back. Not whoever ticked it.
+#[ic_cdk::update]
+fn review_hr_task(task_id: u64, approve: bool) -> ApiResult<()> {
+    let task = id(task_id)?;
+    guard::update("review_hr_task", None, |c, ctx| {
+        bos_core::hr_checklist::review(c, ctx, task, approve)
+    })
+}
+
+/// Skips a checklist item that isn't needed for this person, with a reason.
+#[ic_cdk::update]
+fn skip_hr_task(task_id: u64, reason: String) -> ApiResult<()> {
+    let task = id(task_id)?;
+    guard::update("skip_hr_task", None, |c, ctx| {
+        bos_core::hr_checklist::skip(c, ctx, task, &reason)
+    })
+}
+
+/// Ends a leaver's access now instead of at midnight after their last day:
+/// HR or the owner, with a reason. Grants the caller couldn't have given go to
+/// the owner; returns how many.
+#[ic_cdk::update]
+fn end_access_now(person_id: u64, reason: String) -> ApiResult<u32> {
+    let person = id(person_id)?;
+    guard::update("end_access_now", None, |c, ctx| {
+        bos_core::hr_checklist::end_access_now(c, ctx, person, &reason)
     })
 }
 
@@ -5751,6 +5850,12 @@ fn sign_off_review(review_id: u64) -> ApiResult<()> {
     })
 }
 
+// The Candid service, for the test that keeps organization.did in step. Not in
+// the Wasm: the deployed module carries the committed .did as `candid:service`
+// metadata (icp.yaml), and the generated export grew past ICP's per-function
+// complexity limit (1,000,000) with #591's endpoints, so the module wouldn't
+// install.
+#[cfg(not(target_arch = "wasm32"))]
 ic_cdk::export_candid!();
 
 #[cfg(test)]
