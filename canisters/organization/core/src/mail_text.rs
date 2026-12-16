@@ -147,6 +147,14 @@ const TEXT: &[(&str, &str, &str)] = &[
         "Your access to {org} now works only from your new sign-in. The old one no longer has access. Set up your authenticator app and confirm your email again on Me if you used them. If this wasn't you, tell the owner at once.",
         "Quyền truy cập {org} của bạn giờ chỉ dùng được từ lần đăng nhập mới. Lần đăng nhập cũ không còn quyền truy cập. Nếu trước đây bạn dùng ứng dụng xác thực và email đã xác nhận, hãy thiết lập lại ở trang Tôi. Nếu không phải bạn, hãy báo ngay cho chủ sở hữu.",
     ),
+    // Announcements (#628): only the title leaves the app; the message stays on Today.
+    ("announcement.push", "Open Today to read it.", "Mở Hôm nay để đọc."),
+    ("announcement.reminder", "Reminder: {title}", "Nhắc lại: {title}"),
+    (
+        "announcement.email",
+        "There's a new announcement for you: {title}\n\nOpen Business OS and look on Today to read it.\n",
+        "Bạn có thông báo mới: {title}\n\nMở Business OS và xem ở trang Hôm nay để đọc.\n",
+    ),
 ];
 
 /// The text for `key` in `lang`, with `{name}` placeholders filled. An unknown

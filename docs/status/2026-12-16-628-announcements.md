@@ -1,0 +1,1 @@
+| 2026-12-16 | Announcements staff confirm they read: owner and Global Admin anywhere, HR in their company, location managers at their place; pick companies, places and job titles, preview the count, send with phone and email, read counts and a once-a-day Remind; unread news on Today ([0081](decisions/0081-training-programs-and-announcements.md), board 114) | #628 |

@@ -1,0 +1,1 @@
+| 2026-12-16 | A role for each place approved, boards 115 to 120 ([0082](decisions/0082-a-role-for-each-place.md), supersedes 0048): a person can be a manager at one place and Staff at another with one sign-in, roles add up, Owner, Global Admin and CPA stay one role only; build in #631 to #633 | #630; [mockups](https://claude.ai/artifact/3y5w3VjGAgB4wM7FXpugBt) |
