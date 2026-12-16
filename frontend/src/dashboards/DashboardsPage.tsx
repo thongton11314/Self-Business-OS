@@ -22,7 +22,7 @@ import {
 } from "../bindings/organization/organization";
 import { useNodes } from "../shell/data";
 import { NoCompanyNote } from "../shell/EmptyPage";
-import { Chart, DataTable, ListOrTiles } from "./Chart";
+import { Chart, DataTable, ListOrTiles, allZero } from "./Chart";
 import { downloadCsv, downloadPng } from "./format";
 import { SavedViews, setViewParam, viewParam } from "./SavedViews";
 import { useT } from "../i18n";
@@ -228,33 +228,55 @@ export function Widget({ w, onPick, scope }: { w: WidgetDataView; onPick?: (r: W
   const { t } = useT();
   const svg = useRef<SVGSVGElement>(null);
   const [table, setTable] = useState(false);
-  const isSvg = w.chart !== "list" && w.chart !== "tiles" && w.rows.length > 0;
+  // Nothing to draw: say so instead of an empty frame or bare axes (#574, board 82).
+  const empty = w.chart !== "list" && w.chart !== "tiles" && (w.rows.length === 0 || allZero(w));
+  const isSvg = !empty && w.chart !== "list" && w.chart !== "tiles";
   return (
     <article className={card + (w.wide ? " md:col-span-2" : "")} aria-label={w.title}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-400">{w.title}</h2>
         {scope && <ScopeTag text={scope} />}
+        {w.rows.length > 0 && (
+          <details className="relative ml-auto">
+            <summary
+              aria-label={t("dash.chartTools", { title: w.title })}
+              className="flex h-8 w-9 cursor-pointer list-none items-center justify-center rounded-md text-lg leading-none text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 [&::-webkit-details-marker]:hidden"
+            >
+              ⋯
+            </summary>
+            <div className="absolute right-0 z-10 mt-1 flex w-52 flex-col rounded-lg border border-slate-200 bg-white p-1 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900 [&>button]:min-h-9 [&>button]:rounded-md [&>button]:px-3 [&>button]:text-left hover:[&>button]:bg-slate-100 dark:hover:[&>button]:bg-slate-800">
+              <button type="button" onClick={() => setTable(!table)}>
+                {table ? t("dash.hideTable") : t("dash.showTable")}
+              </button>
+              <button type="button" onClick={() => downloadCsv(w)}>
+                {t("ask.csv")}
+              </button>
+              {isSvg && (
+                <button type="button" onClick={() => svg.current && downloadPng(w, svg.current)}>
+                  {t("ask.png")}
+                </button>
+              )}
+            </div>
+          </details>
+        )}
       </div>
       <p className="mt-1 font-medium">{w.finding}</p>
       <div className="mt-2">
-        <Chart ref={svg} w={w} onPick={onPick} />
-        <ListOrTiles w={w} onPick={onPick} />
+        {empty ? (
+          <div className="flex min-h-28 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-sm dark:border-slate-700 dark:bg-slate-900">
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="1.6">
+              <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+            </svg>
+            <p className="font-medium">{scope ? t("dash.emptyFor", { scope }) : t("dash.empty")}</p>
+            <p className="text-slate-600 dark:text-slate-400">{t("dash.emptyHint")}</p>
+          </div>
+        ) : (
+          <>
+            <Chart ref={svg} w={w} onPick={onPick} />
+            <ListOrTiles w={w} onPick={onPick} />
+          </>
+        )}
       </div>
-      {w.rows.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-3 text-xs">
-          <button type="button" className="underline" onClick={() => setTable(!table)}>
-            {table ? t("dash.hideTable") : t("dash.showTable")}
-          </button>
-          <button type="button" className="underline" onClick={() => downloadCsv(w)}>
-            {t("ask.csv")}
-          </button>
-          {isSvg && (
-            <button type="button" className="underline" onClick={() => svg.current && downloadPng(w, svg.current)}>
-              {t("ask.png")}
-            </button>
-          )}
-        </div>
-      )}
       {table && <DataTable w={w} />}
     </article>
   );

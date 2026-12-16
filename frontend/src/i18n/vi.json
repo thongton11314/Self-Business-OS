@@ -13978,5 +13978,21 @@
   "home.setTarget": {
     "text": "Đặt mục tiêu",
     "source": "69a28b41"
+  },
+  "dash.chartTools": {
+    "text": "Tùy chọn biểu đồ {title}",
+    "source": "684c628a"
+  },
+  "dash.empty": {
+    "text": "Chưa có gì để hiển thị",
+    "source": "8fd4b30a"
+  },
+  "dash.emptyFor": {
+    "text": "Chưa có gì để hiển thị cho {scope}",
+    "source": "8ed948cf"
+  },
+  "dash.emptyHint": {
+    "text": "Hãy chọn kỳ hoặc địa điểm khác ở trên, hoặc kiểm tra doanh thu và hóa đơn đã được ghi nhận chưa.",
+    "source": "268b491a"
   }
 }
