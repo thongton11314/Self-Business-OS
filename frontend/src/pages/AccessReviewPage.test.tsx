@@ -67,3 +67,14 @@ test("the owner resets someone's authenticator codes from the review", async () 
   await waitFor(() => expect(resetCodes).toHaveBeenCalledWith("p-2"));
   expect(await screen.findByRole("button", { name: "Codes reset" })).toBeInTheDocument();
 });
+
+test("two grants for one person and place say how they differ (#519)", () => {
+  const both: AccessReviewView = { ...data, grants: [grant(1n, "Owner Ona", false), { ...grant(3n, "Owner Ona", false), mode: AccessMode.Oversee }] };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AccessReviewScreen data={both} now={NS("2026-12-14T12:00:00Z")} actions={{ finish: vi.fn() }} onDone={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText("Location manager · Operate")).toBeTruthy();
+  expect(screen.getByText("Location manager · Oversee")).toBeTruthy();
+});
