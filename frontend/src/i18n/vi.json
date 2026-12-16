@@ -4531,10 +4531,6 @@
     "text": "{ok} ổn định · {count} cần chú ý",
     "source": "871e6759"
   },
-  "loc.needKey": {
-    "text": "Bản đồ sẽ hiện khi chủ sở hữu kết nối khóa Google Maps ở trang",
-    "source": "2ecf7074"
-  },
   "loc.integrations": {
     "text": "Kết nối",
     "source": "e7fbaffa"
@@ -13870,5 +13866,57 @@
   "hours.laborSource": {
     "text": "Từ sổ sách: lương, thuế lương và phúc lợi so với doanh thu đã ghi; hiện khi lương đã được ghi sổ.",
     "source": "24daef3d"
+  },
+  "tasks.reviews.one": {
+    "text": "Rà soát {period}: {place} chưa ký duyệt",
+    "source": "7a13232f"
+  },
+  "tasks.reviews.many.one": {
+    "text": "Rà soát {period}: {count} địa điểm chưa ký duyệt",
+    "source": "7ff65677"
+  },
+  "tasks.reviews.many.other": {
+    "text": "Rà soát {period}: {count} địa điểm chưa ký duyệt",
+    "source": "2204c57a"
+  },
+  "tasks.reviews.daysLate.one": {
+    "text": "Trễ {count} ngày",
+    "source": "126e585e"
+  },
+  "tasks.reviews.daysLate.other": {
+    "text": "Trễ {count} ngày",
+    "source": "8b413e49"
+  },
+  "tasks.reviews.monthsLate.one": {
+    "text": "Trễ {count} tháng",
+    "source": "5c402eea"
+  },
+  "tasks.reviews.monthsLate.other": {
+    "text": "Trễ {count} tháng",
+    "source": "7647169d"
+  },
+  "rev.periodHeading": {
+    "text": "Rà soát {period}",
+    "source": "c9d0e097"
+  },
+  "rev.backToNow": {
+    "text": "Rà soát kỳ này",
+    "source": "cbb3da91"
+  },
+  "net.unreachable": {
+    "text": "Hiện không kết nối được Business OS. Hãy kiểm tra kết nối rồi thử lại.",
+    "source": "660919d2"
+  },
+  "net.tryAgain": {
+    "text": "Thử lại",
+    "source": "213e90fa"
+  },
+  "insight.noYearEarlier": {
+    "text": "Tăng trưởng sẽ hiện khi có doanh thu cùng kỳ năm trước để so sánh. Mọi nơi ở đây đều mới trong năm nay.",
+    "source": "ff366a4a"
+  },
+  "loc.needKeyOpen": {
+    "text": "Đây là bản đồ mở. Bản đồ Google sẽ hiện khi chủ doanh nghiệp kết nối khóa Google Maps trên trang",
+    "source": "157569ae"
   }
 }

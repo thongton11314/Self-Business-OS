@@ -3,6 +3,7 @@
 // or IC0509 ("stopping"). Calls go through `watchMaintenance`, which notes such a
 // rejection; the notice then covers the screen until a call gets through again.
 import { useSyncExternalStore } from "react";
+import { noteFailure, noteReached } from "./unreachable";
 
 const STOPPED_CODES = new Set(["IC0508", "IC0509"]);
 const STOPPED_TEXT = /\b(is stopped|is stopping)\b/i;
@@ -47,9 +48,11 @@ export function watchMaintenance<T extends object>(actor: T): T {
         const result = value.apply(target, args);
         if (!(result instanceof Promise)) return result;
         return result.then(
-          (r) => (set(false), r),
+          (r) => (set(false), noteReached(), r),
           (e: unknown) => {
             if (isStoppedError(e)) set(true);
+            // A 5xx or a dropped network gets one plain sentence (#516).
+            else throw noteFailure(e);
             throw e;
           },
         );

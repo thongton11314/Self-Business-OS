@@ -141,7 +141,9 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
     setChoosing(false);
   };
   const fromAddress = useAddressPoints(google ? () => load(google) : undefined, view.pins);
-  const showMap = view.provider === MapProviderKey.Open || (view.provider === MapProviderKey.Google && view.google_key);
+  // Google with no key yet shows the open map (#516, decision 0027) until a key is added.
+  const openMap = view.provider === MapProviderKey.Open || (view.provider === MapProviderKey.Google && !view.google_key);
+  const showMap = view.provider !== MapProviderKey.Off;
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600 dark:text-slate-400">{tn("loc.counts", counts.off, { ok: counts.on })}</p>
@@ -154,7 +156,7 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
       )}
       {view.provider === MapProviderKey.Google && !view.google_key && view.pins.length > 0 && (
         <p className={card + " text-sm"}>
-          {t("loc.needKey")}{" "}
+          {t("loc.needKeyOpen")}{" "}
           <Link to="/admin/integrations" className="underline">
             {t("loc.integrations")}
           </Link>
@@ -203,7 +205,7 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
             {showMap && view.provider === MapProviderKey.Google && view.google_key && (
               <GoogleMapView apiKey={view.google_key} load={load} focus={focus} pins={pins} sites={sitePins} onPick={setSelected} onHover={setHover} onPickSite={pickSite} onMapClick={onMapClick} />
             )}
-            {showMap && view.provider === MapProviderKey.Open && <OpenMap pins={pins} sites={sitePins} onPick={setSelected} onHover={setHover} onPickSite={pickSite} onMapClick={onMapClick} />}
+            {showMap && openMap && <OpenMap pins={pins} sites={sitePins} onPick={setSelected} onHover={setHover} onPickSite={pickSite} onMapClick={onMapClick} />}
             {showMap && hovered && (
               <div className="pointer-events-none absolute left-3 top-3 z-10 hidden md:block">
                 <HoverCard api={api} pin={hovered} />

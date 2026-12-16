@@ -10,6 +10,7 @@ import { useAuth } from "../auth/auth";
 import { ReviewCheckKind, ReviewFrequency, type ReviewSummaryView, type ReviewTemplateView, type ReviewView } from "../bindings/organization/organization";
 import { button, input, primary } from "../books/style";
 import { dateLocale, useT, type MessageKey } from "../i18n";
+import { periodLabel } from "../tasks/reviewReminders";
 
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" });
 const dayNs = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" });
@@ -88,6 +89,12 @@ export function ReviewCard({ review, actions, onCorrection }: { review: ReviewVi
       ) : null}
     </section>
   );
+}
+
+/** The period asked for in the address, such as "2026-08" or "2026-Q3". */
+export function periodFromAddress(search: string = window.location.search): string | undefined {
+  const p = new URLSearchParams(search).get("period");
+  return p && /^\d{4}-(0[1-9]|1[0-2]|Q[1-4])$/.test(p) ? p : undefined;
 }
 
 /** "This period's reviews". */
@@ -205,7 +212,9 @@ export function Reviews({ isOwner, onCorrection }: { isOwner: boolean; onCorrect
   const qc = useQueryClient();
   const [picked, setPicked] = useState<bigint | undefined>();
   const [editing, setEditing] = useState(false);
-  const list = useQuery({ queryKey: ["reviews", principal], enabled: !!api, queryFn: async () => ok(await api!.reviews(null)) });
+  // A late-review row in Tasks opens its period (#518): ?period=2026-08.
+  const [period, setPeriod] = useState(() => periodFromAddress());
+  const list = useQuery({ queryKey: ["reviews", principal, period], enabled: !!api, queryFn: async () => ok(await api!.reviews(period ?? null)) });
   const id = picked ?? list.data?.[0]?.id;
   const review = useQuery({ queryKey: ["review", principal, String(id)], enabled: !!api && id !== undefined, queryFn: async () => ok(await api!.review(id!)) });
   const template = useQuery({ queryKey: ["review_template", principal], enabled: !!api && isOwner && editing, queryFn: async () => ok(await api!.review_template()) });
@@ -239,8 +248,20 @@ export function Reviews({ isOwner, onCorrection }: { isOwner: boolean; onCorrect
       </div>
       <div className="min-w-[16rem] flex-1 space-y-3">
         <section className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <h2 className="text-base font-semibold">{t("rev.thisPeriod")}</h2>
+          <h2 className="text-base font-semibold">{period ? t("rev.periodHeading", { period: periodLabel(period) }) : t("rev.thisPeriod")}</h2>
           <ReviewList list={list.data ?? []} picked={id} onPick={setPicked} />
+          {period ? (
+            <button
+              type="button"
+              className="text-sm underline"
+              onClick={() => {
+                setPicked(undefined);
+                setPeriod(undefined);
+              }}
+            >
+              {t("rev.backToNow")}
+            </button>
+          ) : null}
           <p className="text-xs text-slate-600 dark:text-slate-400">{t("rev.how")}</p>
           {isOwner && !editing ? (
             <button type="button" className="text-sm font-semibold underline" onClick={() => setEditing(true)}>

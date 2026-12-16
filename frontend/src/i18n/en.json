@@ -1132,7 +1132,6 @@
   "loc.error": "Locations couldn't load. Try again in a moment.",
   "loc.counts.one": "{ok} on track · {count} needs attention",
   "loc.counts.other": "{ok} on track · {count} need attention",
-  "loc.needKey": "The map appears once the owner connects a Google Maps key on the",
   "loc.integrations": "Integrations",
   "loc.page": "page.",
   "loc.clickWhere": "Click the map where {name} is.",
@@ -3466,5 +3465,18 @@
   "hours.laborSub": "{labor} of {sales} in sales",
   "hours.laborNoSales": "No sales yet",
   "hours.laborHidden": "Hidden: fewer than 3 people worked here",
-  "hours.laborSource": "From the books: wages, payroll taxes and benefits against posted sales; it shows once payroll is posted."
+  "hours.laborSource": "From the books: wages, payroll taxes and benefits against posted sales; it shows once payroll is posted.",
+  "tasks.reviews.one": "{period} review: {place} isn't signed off",
+  "tasks.reviews.many.one": "{period} reviews: {count} location not signed off",
+  "tasks.reviews.many.other": "{period} reviews: {count} locations not signed off",
+  "tasks.reviews.daysLate.one": "{count} day late",
+  "tasks.reviews.daysLate.other": "{count} days late",
+  "tasks.reviews.monthsLate.one": "{count} month late",
+  "tasks.reviews.monthsLate.other": "{count} months late",
+  "rev.periodHeading": "{period} reviews",
+  "rev.backToNow": "This period's reviews",
+  "net.unreachable": "Business OS can't be reached right now. Check your connection, then try again.",
+  "net.tryAgain": "Try again",
+  "insight.noYearEarlier": "Growth shows once there is revenue from the same months a year earlier to compare with. Every place here is new this year.",
+  "loc.needKeyOpen": "This is the open map. The Google map appears once the owner connects a Google Maps key on the"
 }

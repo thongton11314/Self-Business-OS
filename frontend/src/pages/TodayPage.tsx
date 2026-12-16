@@ -30,6 +30,7 @@ import { ClockCheckMode } from "../bindings/organization/enums";
 import { clockText, hoursText as elapsedText, msOf, nsOf, useClock, type ClockActions } from "./TimePage";
 import { KIND, STATUS } from "./TimeOffScreens";
 import { minutesText, mondayOf } from "./TimesheetScreens";
+import { groupReviewReminders, localToday } from "../tasks/reviewReminders";
 
 const card = "space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800";
 const big = "min-h-14 w-full rounded-xl bg-teal-600 px-4 text-lg font-semibold text-white hover:bg-teal-700 disabled:opacity-60";
@@ -379,17 +380,19 @@ export function ForYouCard({ tasks }: { tasks: readonly TaskView[] }) {
         <p className="text-sm text-slate-600 dark:text-slate-400">{t("today.nothingForYou")}</p>
       ) : (
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-          {tasks.slice(0, 3).map((x) => (
-            <li key={String(x.id)}>
-              <AppLink path={x.path ?? "/tasks"} className="flex min-h-11 items-center justify-between gap-2 py-2">
-                <span>
-                  {x.title}
-                  {x.late && <span className="ml-2 text-xs font-semibold text-red-700 dark:text-red-400">{t("today.late")}</span>}
-                </span>
-                <span aria-hidden="true">›</span>
-              </AppLink>
-            </li>
-          ))}
+          {groupReviewReminders(tasks, localToday())
+            .slice(0, 3)
+            .map((x) => (
+              <li key={x.key}>
+                <AppLink path={x.path ?? "/tasks"} className="flex min-h-11 items-center justify-between gap-2 py-2">
+                  <span>
+                    {x.title}
+                    {x.late && <span className="ml-2 text-xs font-semibold text-red-700 dark:text-red-400">{t("today.late")}</span>}
+                  </span>
+                  <span aria-hidden="true">›</span>
+                </AppLink>
+              </li>
+            ))}
         </ul>
       )}
       <AppLink path="/tasks" className={link}>

@@ -63,10 +63,12 @@ test("with the map off, no Google script loads and the list still shows every pl
   expect(screen.queryByTestId("open-map")).toBeNull();
 });
 
-test("Google without a key shows how to connect it and loads nothing", async () => {
+test("Google without a key shows the open map with pins, says how to connect it, and loads no Google script", async () => {
   const load = vi.fn(async () => ({}));
   wrap(<LocationsBody api={{} as never} view={view(MapProviderKey.Google)} load={load} />);
   expect(await screen.findByText(/connects a Google Maps key/)).toBeInTheDocument();
+  expect(screen.getByTestId("open-map").querySelectorAll("img").length).toBeGreaterThan(0);
+  expect(screen.getByRole("button", { name: "Portland, in trouble" })).toBeInTheDocument();
   expect(load).not.toHaveBeenCalled();
 });
 
