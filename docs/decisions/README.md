@@ -47,7 +47,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0041](0041-staging-deploys-once-per-phase.md) | Staging deploys once per phase, from the Deploy staging button, not on every merge (#351) | 2026-12-14 | Superseded by 0052 |
 | [0042](0042-owners-only-by-handover-with-confirmed-email.md) | Owners only by handover; emails confirmed by a one-time link, required on both sides of a handover and for owner alerts (#369) | 2026-12-14 | Accepted |
 | [0043](0043-staff-sign-in-stays-internet-identity.md) | Staff sign in with Internet Identity; invites by text and moving a lost sign-in | 2026-12-14 | Accepted |
-| [0044](0044-streamlined-menus-approvals-ask-profile-timeline.md) | Grouped menus, approving from Tasks, Ask side panel, My profile with picture, month in review, recent and pinned, team time timeline (#364); mockups 43 to 49 | 2026-12-14 | Accepted |
+| [0044](0044-streamlined-menus-approvals-ask-profile-timeline.md) | Grouped menus, approving from Tasks, Ask side panel, My profile with picture, month in review, recent and pinned, team time timeline (#364); mockups 43 to 49 | 2026-12-14 | Accepted (menu groups updated by 0067) |
 | [0045](0045-identity-link-beside-internet-identity.md) | Keep a provider-neutral identity link beside each Internet Identity sign-in ([resilience flow](../design/sign-in-resilience.md)) | 2026-12-14 | Accepted |
 | [0046](0046-staff-phone-one-tap-sign-in-and-today.md) | Staff phone: one-tap sign-in, email-locked invites, Today screen, time-off requests (#384); mockups 50 to 51 | 2026-12-14 | Accepted |
 | [0047](0047-resend-default-email-company-domain-later.md) | Resend is the email provider: test sender first, company domain later (#398) | 2026-12-14 | Accepted |
@@ -70,6 +70,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0064](0064-phone-notifications-web-push.md) | Shift reminders and "Still working?" also go to phones by web push: the app's VAPID key is made and kept in the canister, opt-in per phone on Me, only known push services, encrypted to the phone (#468, #487) | 2026-12-15 | Accepted |
 | [0065](0065-plaid-is-the-bank-feed.md) | Plaid is the bank feed (free Trial, 10 banks); SimpleFIN stays as a backup; Plaid Production still waits for the owner | 2026-12-16 | Accepted |
 | [0066](0066-owners-always-see-integrations.md) | Owners always see Integrations (menu and Admin page), even when an Admin exists; Roles and Operations stay hidden per 0051 | 2026-12-16 | Accepted |
+| [0067](0067-left-menu-grouped-by-the-work.md) | Left menu grouped by the work like QuickBooks and Xero: Sales, Expenses, Bank, People, Insights (with Plans), Reports, Accounting, with Pinned and Settings at the bottom; board 60 to approve before building (#529) | 2026-12-16 | Accepted (mockup pending) |
 
 ## Adding or changing a decision
 
