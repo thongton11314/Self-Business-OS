@@ -415,7 +415,7 @@ fn jobs_of(conn: &Connection, person_id: Option<i64>, today: &str) -> CoreResult
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn job(conn: &Connection, id: i64, today: &str) -> CoreResult<Job> {
+pub(crate) fn job(conn: &Connection, id: i64, today: &str) -> CoreResult<Job> {
     conn.query_row(&format!("{JOB_SELECT} WHERE j.id = ?1"), [id], |r| {
         row_to_job(r, today)
     })
@@ -712,7 +712,11 @@ fn event(
 
 /// Checks a job's place: a company, and optionally one of its locations or
 /// offices, both open. Returns the place node.
-fn check_place(conn: &Connection, company: i64, location: Option<i64>) -> CoreResult<i64> {
+pub(crate) fn check_place(
+    conn: &Connection,
+    company: i64,
+    location: Option<i64>,
+) -> CoreResult<i64> {
     let c = org::get(conn, company)?;
     if c.kind != org::NodeKind::LegalEntity {
         return Err(CoreError::Invalid("a job belongs to a company".into()));
