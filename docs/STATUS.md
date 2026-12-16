@@ -229,7 +229,6 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 
 | What | Issue | Notes |
 |---|---|---|
-| Interface polish from the 2026-12-16 UI review, boards 80 to 88 approved ([0074](decisions/0074-interface-polish.md)) | #573 to #579 | Building 1 to 4 first (Home order and filters, charts, health colors), then layout and controls, tables, one company picker, Plans table |
 | Joining and leaving, boards 89 to 96 approved ([0075](decisions/0075-joining-and-leaving-progress.md)) | #586 to #592 | Filed and ready; #590 (progress page from today's data) first, then #591 and #586, then #592, #587, #588, #589 |
 | Move people between locations and companies, with history | #524 | Mockup board 63 for the owner's approval first; code waits for it ([0068](decisions/0068-feature-order-after-staging-review.md)) |
 
