@@ -148,7 +148,8 @@ test("with no job sites, the chips stay hidden", async () => {
 });
 
 /** A stand-in for the Google Maps script: a map that does nothing and Places API (New) search. */
-function fakeGoogle(place: unknown, opts: { none?: boolean; fail?: boolean } = {}) {
+function fakeGoogle(place: unknown, opts: { none?: boolean; fail?: boolean; geo?: Record<string, { lat: number; lng: number }> } = {}) {
+  const geo = opts.geo ?? {};
   const obj = () => ({ addListener: () => ({ remove() {} }), setMap() {}, fitBounds() {}, getZoom: () => 4, panTo() {}, setCenter() {}, setZoom() {}, extend() {}, isEmpty: () => true });
   const fetchFields = vi.fn(async () => {});
   const fetchSuggestions = vi.fn(async (req: { input: string }) => {
@@ -175,6 +176,9 @@ function fakeGoogle(place: unknown, opts: { none?: boolean; fail?: boolean } = {
       },
       SymbolPath: { CIRCLE: 0 },
       event: { trigger() {}, addListener: () => ({ remove() {} }) },
+      Geocoder: function () {
+        return { geocode: async ({ address }: { address: string }) => ({ results: geo[address] ? [{ geometry: { location: { lat: () => geo[address].lat, lng: () => geo[address].lng } } }] : [] }) };
+      },
       places: {
         AutocompleteSessionToken: function () {
           return {};
@@ -197,17 +201,21 @@ test("picking a Google result offers its name and address, and Save sets the pin
   const { g, pick } = fakeGoogle(found);
   const set_map_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
   const update_node = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
-  wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
+  const confirm_place_owner = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  wrap(<LocationsBody api={{ set_map_pin, update_node, confirm_place_owner } as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
   fireEvent.click((await screen.findAllByRole("button", { name: "Place on map" }))[0]);
   await screen.findByText("Search for where Bend is");
   await pick();
   const form = await screen.findByRole("form", { name: "Found on Google" });
+  expect(screen.getByRole("button", { name: "Save pin, name and address" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox", { name: /I own or run this business/ }));
   expect(screen.getByLabelText(/^Name/)).toHaveValue("The One Nail Bar");
   expect(screen.getByLabelText("Street address")).toHaveValue("123 Main St, Providence, RI 02903");
   expect(form).toHaveTextContent("Now: Bend");
   fireEvent.click(screen.getByRole("button", { name: "Save pin, name and address" }));
   await waitFor(() => expect(update_node).toHaveBeenCalledWith(7n, { name: "The One Nail Bar", address: "123 Main St, Providence, RI 02903" }));
   expect(set_map_pin).toHaveBeenCalledWith(7n, 41_820_000n, -71_410_000n, true);
+  await waitFor(() => expect(confirm_place_owner).toHaveBeenCalledWith(7n, "p1"));
   await waitFor(() => expect(screen.queryByRole("form", { name: "Found on Google" })).toBeNull());
 });
 
@@ -215,14 +223,17 @@ test("Pin only keeps the name and address, and an empty name can't be saved", as
   const { g, pick } = fakeGoogle(found);
   const set_map_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
   const update_node = vi.fn();
-  wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
+  const confirm_place_owner = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  wrap(<LocationsBody api={{ set_map_pin, update_node, confirm_place_owner } as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
   fireEvent.click((await screen.findAllByRole("button", { name: "Place on map" }))[0]);
   await screen.findByText("Search for where Bend is");
   await pick();
   fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: " " } });
+  fireEvent.click(screen.getByRole("checkbox", { name: /I own or run this business/ }));
   expect(screen.getByRole("button", { name: "Save pin, name and address" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Pin only" }));
   await waitFor(() => expect(set_map_pin).toHaveBeenCalledWith(7n, 41_820_000n, -71_410_000n, true));
+  await waitFor(() => expect(confirm_place_owner).toHaveBeenCalledWith(7n, "p1"));
   expect(update_node).not.toHaveBeenCalled();
 });
 
@@ -235,7 +246,8 @@ test("the Google search sits on top of the map without pressing Place, and a pic
   const { g, pick } = fakeGoogle(found);
   const set_map_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
   const update_node = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
-  wrap(<LocationsBody api={{ set_map_pin, update_node } as never} view={view(MapProviderKey.Google, "AIzaKey", sites)} load={async () => g} />);
+  const confirm_place_owner = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  wrap(<LocationsBody api={{ set_map_pin, update_node, confirm_place_owner } as never} view={view(MapProviderKey.Google, "AIzaKey", sites)} load={async () => g} />);
   expect(await screen.findByRole("combobox", { name: "Search for the business or address" })).toBeInTheDocument();
   await pick();
   const which = await screen.findByRole("form", { name: "Which place is this?" });
@@ -243,21 +255,23 @@ test("the Google search sits on top of the map without pressing Place, and a pic
   const select = screen.getByLabelText("Put the pin on");
   expect(select).toHaveValue("node-7");
   expect(screen.getByRole("option", { name: "Bend (no pin yet)" })).toBeInTheDocument();
-  expect(screen.getByRole("option", { name: "Harbor Dental · Main office" })).toBeInTheDocument();
+  // B2C first: the search offers our own places, not client job sites.
+  expect(screen.queryByRole("option", { name: "Harbor Dental · Main office" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(await screen.findByRole("form", { name: "Found on Google" })).toHaveTextContent("Now: Bend");
+  fireEvent.click(screen.getByRole("checkbox", { name: /I own or run this business/ }));
   fireEvent.click(screen.getByRole("button", { name: "Pin only" }));
   await waitFor(() => expect(set_map_pin).toHaveBeenCalledWith(7n, 41_820_000n, -71_410_000n, true));
 });
 
-test("a searched place can go on a client job site", async () => {
+test("a client job site is placed by search from its own list", async () => {
   const { g, pick } = fakeGoogle(found);
   const set_client_site_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
   wrap(<LocationsBody api={{ set_client_site_pin } as never} view={view(MapProviderKey.Google, "AIzaKey", sites)} load={async () => g} />);
-  await screen.findByRole("combobox", { name: /^Search for/ });
+  const places = await screen.findAllByRole("button", { name: "Place on map" });
+  fireEvent.click(places[places.length - 1]);
+  await screen.findByText("Search for where Lakeview HOA · Clubhouse is");
   await pick();
-  fireEvent.change(await screen.findByLabelText("Put the pin on"), { target: { value: "site-2" } });
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(set_client_site_pin).toHaveBeenCalledWith(2n, 41_820_000n, -71_410_000n, true));
 });
 
@@ -321,8 +335,13 @@ test("when Google finds nothing, the search says so and offers other ways", asyn
   wrap(<LocationsBody api={{} as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
   fireEvent.change(await screen.findByRole("combobox", { name: /^Search for/ }), { target: { value: "zzz no such place" } });
   expect(await screen.findByText("No business or address found for “zzz no such place”.")).toBeInTheDocument();
-  expect(screen.getByText(/Try the street address with the city/)).toBeInTheDocument();
+  expect(screen.getByText(/New businesses can take a few weeks/)).toBeInTheDocument();
   expect(screen.queryByRole("listbox")).toBeNull();
+  expect(screen.getByRole("button", { name: "Search the street address" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Add it without a pin" })).toHaveAttribute("href", "/setup");
+  fireEvent.click(screen.getByRole("button", { name: "Drop the pin on the map" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  expect((await screen.findAllByText("Click the map where Bend is.")).length).toBeGreaterThan(0);
 });
 
 test("when Google refuses, a plain message shows and the map click still works", async () => {
@@ -330,4 +349,28 @@ test("when Google refuses, a plain message shows and the map click still works",
   wrap(<LocationsBody api={{} as never} view={view(MapProviderKey.Google, "AIzaKey")} load={async () => g} />);
   fireEvent.change(await screen.findByRole("combobox", { name: /^Search for/ }), { target: { value: "one nail" } });
   expect(await screen.findByText(/Google search isn't answering right now/)).toBeInTheDocument();
+});
+
+test("places with an address but no pin are placed from their addresses, and a pin far from its address is flagged", async () => {
+  const { g } = fakeGoogle(found, {
+    geo: { "1 Bond St, Bend, OR": { lat: 44.05, lng: -121.31 }, "1 Main St, Portland, OR": { lat: 45.52, lng: -122.68 }, "9 Far Rd, Salem, OR": { lat: 44.0, lng: -120.0 } },
+  });
+  const set_map_pin = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null }));
+  const withAddresses = {
+    ...view(MapProviderKey.Google, "AIzaKey"),
+    pins: [
+      { ...pins[0], address: "1 Main St, Portland, OR" },
+      { ...pins[1], address: "9 Far Rd, Salem, OR" },
+      { ...pins[2], address: "1 Bond St, Bend, OR" },
+    ],
+  };
+  wrap(<LocationsBody api={{ set_map_pin } as never} view={withAddresses} load={async () => g} />);
+  expect(await screen.findByText("1 place has an address but no pin. Put it on the map from its address?")).toBeInTheDocument();
+  const salem = screen.getByRole("listitem", { name: "Salem, on track" });
+  expect(salem).toHaveTextContent("Pin is far from its address (9 Far Rd, Salem, OR)");
+  expect(screen.getByRole("listitem", { name: "Portland, in trouble" })).not.toHaveTextContent("far from its address");
+  fireEvent.click(screen.getByRole("button", { name: "Place it" }));
+  await waitFor(() => expect(set_map_pin).toHaveBeenCalledWith(7n, 44_050_000n, -121_310_000n, true));
+  fireEvent.click(screen.getByRole("button", { name: "Move to the address" }));
+  await waitFor(() => expect(set_map_pin).toHaveBeenCalledWith(6n, 44_000_000n, -120_000_000n, true));
 });

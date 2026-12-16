@@ -4611,17 +4611,57 @@
     "text": "Không tìm thấy doanh nghiệp hay địa chỉ nào cho “{text}”.",
     "source": "ba21f2f8"
   },
-  "loc.noMatchHelp": {
-    "text": "Hãy thử số nhà, tên đường và thành phố. Vẫn không thấy? Bấm Đặt lên bản đồ cạnh địa điểm, rồi bấm vào vị trí trên bản đồ hoặc nhập tọa độ.",
-    "source": "08af1e32"
-  },
-  "loc.noMatchPlacing": {
-    "text": "Hãy thử số nhà, tên đường và thành phố, hoặc bấm vào vị trí trên bản đồ, hoặc nhập tọa độ bên dưới.",
-    "source": "d9aeef6e"
-  },
   "loc.searchFailed": {
     "text": "Google hiện không phản hồi. Hãy bấm vào vị trí trên bản đồ, hoặc nhập tọa độ.",
     "source": "406ff950"
+  },
+  "loc.ownerConfirm": {
+    "text": "Tôi là chủ hoặc người điều hành doanh nghiệp này.",
+    "source": "7274cb9c"
+  },
+  "loc.ownerConfirmNote": {
+    "text": "Được ghi vào nhật ký kiểm tra cùng tên của bạn và địa điểm trên Google.",
+    "source": "e2cd3db3"
+  },
+  "loc.newOnGoogle": {
+    "text": "Doanh nghiệp mới có thể mất vài tuần mới hiện trên Google. Hãy thử một trong các cách sau:",
+    "source": "786f91ff"
+  },
+  "loc.tryAddress": {
+    "text": "Tìm theo địa chỉ",
+    "source": "a449d999"
+  },
+  "loc.dropPin": {
+    "text": "Đặt ghim trên bản đồ",
+    "source": "0951e578"
+  },
+  "loc.addWithoutPin": {
+    "text": "Thêm mà không cần ghim",
+    "source": "2109fa8d"
+  },
+  "loc.autoPlace.one": {
+    "text": "{count} địa điểm có địa chỉ nhưng chưa có ghim. Đặt lên bản đồ theo địa chỉ?",
+    "source": "759d2132"
+  },
+  "loc.autoPlace.other": {
+    "text": "{count} địa điểm có địa chỉ nhưng chưa có ghim. Đặt lên bản đồ theo địa chỉ?",
+    "source": "85622afa"
+  },
+  "loc.placeAll.one": {
+    "text": "Đặt ghim",
+    "source": "86876ea9"
+  },
+  "loc.placeAll.other": {
+    "text": "Đặt cả {count}",
+    "source": "35c3e02c"
+  },
+  "loc.farFromAddress": {
+    "text": "Ghim ở xa địa chỉ ({address})",
+    "source": "278d5e34"
+  },
+  "loc.moveToAddress": {
+    "text": "Chuyển về địa chỉ",
+    "source": "65d26576"
   },
   "loc.whichTitle": {
     "text": "Đây là địa điểm nào?",
