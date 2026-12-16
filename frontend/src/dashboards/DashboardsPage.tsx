@@ -3,6 +3,7 @@
 // with the filter bar, clicks a bar or tile to narrow it to that place or
 // client, and exports any widget as PNG or CSV. Every widget is computed by the
 // canister for the viewer's grants, so a manager sees only their places.
+import { ScopeTag } from "../home/ScopeTag";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -223,14 +224,17 @@ export function BoardBody({ api, which, view, onPick }: { api: Pick<Api, "save_m
   );
 }
 
-export function Widget({ w, onPick }: { w: WidgetDataView; onPick?: (r: WidgetRowView) => void }) {
+export function Widget({ w, onPick, scope }: { w: WidgetDataView; onPick?: (r: WidgetRowView) => void; scope?: string }) {
   const { t } = useT();
   const svg = useRef<SVGSVGElement>(null);
   const [table, setTable] = useState(false);
   const isSvg = w.chart !== "list" && w.chart !== "tiles" && w.rows.length > 0;
   return (
     <article className={card + (w.wide ? " md:col-span-2" : "")} aria-label={w.title}>
-      <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-400">{w.title}</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-400">{w.title}</h2>
+        {scope && <ScopeTag text={scope} />}
+      </div>
       <p className="mt-1 font-medium">{w.finding}</p>
       <div className="mt-2">
         <Chart ref={svg} w={w} onPick={onPick} />

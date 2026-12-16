@@ -98,9 +98,9 @@ export function HomeBody({
     <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0 space-y-4">
         <NeedsYou waiting={home.needs_you} alerts={home.alerts.length} />
+        {home.alerts.length > 0 && <Alerts alerts={home.alerts} />}
         {home.cash && <CashCard cash={home.cash} />}
         {home.month && <MonthCards month={home.month} />}
-        {home.alerts.length > 0 && <Alerts alerts={home.alerts} />}
         <Shortcuts home={home} staffOnly={staffOnly} />
       </div>
       <div className="min-w-0 space-y-4">
@@ -269,13 +269,16 @@ const HEALTH_WORD: Record<HealthKey, MessageKey> = {
   [HealthKey.Red]: "home.health.red",
 };
 
-export function Alerts({ alerts }: { alerts: readonly AlertView[] }) {
+export function Alerts({ alerts, tag }: { alerts: readonly AlertView[]; tag?: React.ReactNode }) {
   const [all, setAll] = useState(false);
   const shown = all ? alerts : alerts.slice(0, 3);
   const { t } = useT();
   return (
     <div id="alerts" className={card}>
-      <h2 className="font-semibold">{t("home.alertsTitle")}</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">{t("home.alertsTitle")}</h2>
+        {tag}
+      </div>
       <ul className="mt-2 space-y-1 text-sm">
         {shown.map((a, i) => (
           <li key={i} className="flex items-start gap-2">
@@ -295,13 +298,16 @@ export function Alerts({ alerts }: { alerts: readonly AlertView[] }) {
   );
 }
 
-export function Places({ places }: { places: readonly PlaceHealthView[] }) {
+export function Places({ places, tag }: { places: readonly PlaceHealthView[]; tag?: React.ReactNode }) {
   const troubled = places.filter((p) => p.health !== HealthKey.Green).length;
   const { t, tn } = useT();
   return (
     <div className={card}>
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-semibold">{t("home.locations")}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold">
+          {t("home.locations")}
+          {tag}
+        </h2>
         <span className="text-xs text-slate-500">{troubled === 0 ? t("home.allOnTrack", { count: places.length }) : tn("home.someTroubled", troubled, { ok: places.length - troubled })}</span>
       </div>
       {places.length > 1 && (

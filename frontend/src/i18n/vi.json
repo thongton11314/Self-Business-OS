@@ -13067,10 +13067,6 @@
     "text": "Tổng quan doanh nghiệp",
     "source": "820c9682"
   },
-  "home.reviewApprovals": {
-    "text": "Xem các phê duyệt",
-    "source": "781bcbf1"
-  },
   "home.openTasks": {
     "text": "Mở mọi việc",
     "source": "ace8427c"
@@ -13078,10 +13074,6 @@
   "home.openMap": {
     "text": "Mở bản đồ",
     "source": "1cc3bc34"
-  },
-  "home.moneyOut": {
-    "text": "Tiền chi, {period}",
-    "source": "cfce03ac"
   },
   "hire.past": {
     "text": "Đã bắt đầu và đã đóng ({count})",
@@ -13918,5 +13910,53 @@
   "loc.needKeyOpen": {
     "text": "Đây là bản đồ mở. Bản đồ Google sẽ hiện khi chủ doanh nghiệp kết nối khóa Google Maps trên trang",
     "source": "157569ae"
+  },
+  "home.scope.allPlaces": {
+    "text": "tất cả địa điểm",
+    "source": "387a8d9c"
+  },
+  "home.scope.every": {
+    "text": "Mọi thẻ đều hiển thị {where} · {period}",
+    "source": "c59dd5d9"
+  },
+  "home.scope.now": {
+    "text": "Hiện tại",
+    "source": "8b3dc597"
+  },
+  "home.scope.today": {
+    "text": "Hôm nay",
+    "source": "e7c0775e"
+  },
+  "home.scope.next13": {
+    "text": "13 tuần tới",
+    "source": "cef6f525"
+  },
+  "home.scope.thisMonth": {
+    "text": "Tháng này đến nay",
+    "source": "fff7cc6e"
+  },
+  "home.scope.upTo": {
+    "text": "Đến {period}",
+    "source": "25fa1424"
+  },
+  "home.noAlerts": {
+    "text": "Hiện không có cảnh báo.",
+    "source": "f4f874cf"
+  },
+  "home.revenueTile": {
+    "text": "Doanh thu",
+    "source": "0004fb3b"
+  },
+  "home.moneyOutTile": {
+    "text": "Tiền chi ra",
+    "source": "189b6977"
+  },
+  "home.dueOn": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "home.open": {
+    "text": "Mở",
+    "source": "538b10e9"
   }
 }
