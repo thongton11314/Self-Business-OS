@@ -12854,5 +12854,229 @@
   "salesToday.connectLink": {
     "text": "Thiết lập máy bán hàng",
     "source": "a1817d69"
+  },
+  "plansHome.title": {
+    "text": "Kế hoạch {year}",
+    "source": "e632c571"
+  },
+  "plansHome.intro": {
+    "text": "Doanh số và chi tiêu bạn dự kiến cho từng địa điểm trong {year}. Không có gì ở đây thay đổi sổ sách.",
+    "source": "8ab986a8"
+  },
+  "plansHome.back": {
+    "text": "Quay lại kế hoạch",
+    "source": "272604d3"
+  },
+  "plansHome.cashTitle": {
+    "text": "Tiền mặt trong 13 tuần tới",
+    "source": "33189898"
+  },
+  "plansHome.cashAbove": {
+    "text": "Tiền mặt luôn trên mức sàn {floor}. Thấp nhất là {lowest}, tuần bắt đầu {week}.",
+    "source": "c760f650"
+  },
+  "plansHome.cashUnder": {
+    "text": "Tiền mặt có thể xuống dưới mức sàn {floor} vào tuần bắt đầu {week}.",
+    "source": "d3f25c2f"
+  },
+  "plansHome.cashNoFloor": {
+    "text": "Tiền mặt thấp nhất là {lowest}, tuần bắt đầu {week}. Đặt mức sàn để được cảnh báo.",
+    "source": "3a5e064f"
+  },
+  "plansHome.weekByWeek": {
+    "text": "Xem từng tuần",
+    "source": "16925983"
+  },
+  "plansHome.tagNone": {
+    "text": "Chưa có kế hoạch",
+    "source": "e1333b55"
+  },
+  "plansHome.tagDraft": {
+    "text": "Bản nháp",
+    "source": "89eb712c"
+  },
+  "plansHome.tagWaiting": {
+    "text": "Đang chờ bạn",
+    "source": "e8233afc"
+  },
+  "plansHome.tagApproved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "plansHome.noneAsk": {
+    "text": "Chưa có kế hoạch. Bắt đầu từ kết quả năm ngoái của {place}. Bạn dự kiến bán nhiều hơn bao nhiêu?",
+    "source": "b340f830"
+  },
+  "plansHome.noneWait": {
+    "text": "Chưa có kế hoạch. Quản lý hoặc kế toán sẽ lập.",
+    "source": "dd93e183"
+  },
+  "plansHome.growth": {
+    "text": "Mức tăng dự kiến",
+    "source": "69b6e0ec"
+  },
+  "plansHome.same": {
+    "text": "Như cũ",
+    "source": "4d38965b"
+  },
+  "plansHome.start": {
+    "text": "Lập kế hoạch",
+    "source": "11ff673f"
+  },
+  "plansHome.draftText": {
+    "text": "Bản nháp với doanh số {sales}. Gửi duyệt khi thấy ổn.",
+    "source": "059833bd"
+  },
+  "plansHome.returned": {
+    "text": "Đã trả lại: {note}",
+    "source": "2b1c86ac"
+  },
+  "plansHome.continue": {
+    "text": "Tiếp tục kế hoạch",
+    "source": "cf0be83a"
+  },
+  "plansHome.waitingText": {
+    "text": "{who} đã gửi kế hoạch này để bạn duyệt.",
+    "source": "c9402633"
+  },
+  "plansHome.sales": {
+    "text": "Doanh số",
+    "source": "2ed1f157"
+  },
+  "plansHome.profit": {
+    "text": "Lợi nhuận",
+    "source": "a3017967"
+  },
+  "plansHome.noteLabel": {
+    "text": "Ghi chú (không bắt buộc)",
+    "source": "5b254838"
+  },
+  "plansHome.approve": {
+    "text": "Duyệt kế hoạch",
+    "source": "e4c75f15"
+  },
+  "plansHome.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "plansHome.look": {
+    "text": "Xem kế hoạch",
+    "source": "3c539eae"
+  },
+  "plansHome.salesMonth": {
+    "text": "Doanh số tháng này so với kế hoạch",
+    "source": "3835fbf9"
+  },
+  "plansHome.spendMonth": {
+    "text": "Chi tiêu tháng này so với kế hoạch",
+    "source": "9e0a6517"
+  },
+  "plansHome.worst": {
+    "text": "{name} vượt kế hoạch {amount} ({pct}%).",
+    "source": "50545462"
+  },
+  "plansHome.onPlan": {
+    "text": "Tháng này không có khoản nào vượt kế hoạch.",
+    "source": "24cfd74b"
+  },
+  "plansHome.seeOver": {
+    "text": "Xem khoản vượt",
+    "source": "eb8575de"
+  },
+  "plansHome.tryTitle": {
+    "text": "Thử một thay đổi",
+    "source": "a29f8127"
+  },
+  "plansHome.tryText": {
+    "text": "Xem ảnh hưởng tới lợi nhuận và tiền mặt trước khi quyết định. Thử không thay đổi kế hoạch hay sổ sách.",
+    "source": "f9904699"
+  },
+  "plansHome.lever.prices": {
+    "text": "Tăng giá",
+    "source": "8731c537"
+  },
+  "plansHome.lever.hire": {
+    "text": "Tuyển thêm người",
+    "source": "63c2a7bb"
+  },
+  "plansHome.lever.place": {
+    "text": "Mở địa điểm mới",
+    "source": "8b5a8147"
+  },
+  "plansHome.lever.promo": {
+    "text": "Chạy khuyến mãi",
+    "source": "c7a4c6dc"
+  },
+  "plansHome.lever.drop": {
+    "text": "Doanh số giảm",
+    "source": "00c42d1c"
+  },
+  "plansHome.lever.line": {
+    "text": "Thêm dịch vụ mới",
+    "source": "3ec0a9f5"
+  },
+  "plansHome.f.byHowMuch": {
+    "text": "Tăng bao nhiêu (%)",
+    "source": "dd613bbd"
+  },
+  "plansHome.f.costMonth": {
+    "text": "Chi phí mỗi tháng ($)",
+    "source": "75444d5a"
+  },
+  "plansHome.f.salesMonth": {
+    "text": "Doanh số mang lại mỗi tháng ($)",
+    "source": "209cd2e7"
+  },
+  "plansHome.f.setup": {
+    "text": "Chi phí ban đầu ($)",
+    "source": "66ec8c44"
+  },
+  "plansHome.f.moreSales": {
+    "text": "Doanh số tăng trong thời gian chạy (%)",
+    "source": "2b92367e"
+  },
+  "plansHome.f.lostMonth": {
+    "text": "Doanh số mất mỗi tháng ($)",
+    "source": "cf54226d"
+  },
+  "plansHome.fillIn": {
+    "text": "Điền các ô để xem kết quả.",
+    "source": "56f99383"
+  },
+  "plansHome.moreProfit": {
+    "text": "Lợi nhuận năm đầu tăng khoảng {amount}.",
+    "source": "1a1f438a"
+  },
+  "plansHome.lessProfit": {
+    "text": "Lợi nhuận năm đầu giảm khoảng {amount}.",
+    "source": "bd1b374a"
+  },
+  "plansHome.paysBack": {
+    "text": "Hoàn vốn ở tháng {m}.",
+    "source": "96597079"
+  },
+  "plansHome.cashUnderIf": {
+    "text": "Tiền mặt sẽ xuống dưới mức sàn {floor} ở tháng {m}.",
+    "source": "d5a4cb93"
+  },
+  "plansHome.cashLowest": {
+    "text": "Tiền mặt thấp nhất sẽ là {amount}, ở tháng {m}.",
+    "source": "ffb729e0"
+  },
+  "plansHome.save": {
+    "text": "Lưu để so sánh",
+    "source": "3138dae2"
+  },
+  "plansHome.saved": {
+    "text": "Đã lưu",
+    "source": "8a6979e4"
+  },
+  "plansHome.moreOptions": {
+    "text": "Thêm tùy chọn",
+    "source": "bff24c7e"
+  },
+  "plansHome.gridNote": {
+    "text": "Quản lý và kế toán lập kế hoạch chi tiết vẫn dùng bảng theo tháng và tài khoản cùng các phiên bản trong Tiếp tục kế hoạch hoặc Xem kế hoạch.",
+    "source": "3a04c809"
   }
 }

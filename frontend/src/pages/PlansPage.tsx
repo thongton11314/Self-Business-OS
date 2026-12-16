@@ -20,6 +20,7 @@ import { RoleKey } from "../bindings/organization/organization";
 import { BudgetVsActual } from "./BudgetVsActual";
 import { CashForecast } from "./CashForecast";
 import { WhatIf } from "./WhatIf";
+import { PlansOverview } from "./PlansOverview";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const UNIT_KINDS = [NodeKindKey.HeadOffice, NodeKindKey.HoldingOffice, NodeKindKey.Location];
@@ -449,16 +450,27 @@ function ForecastTab() {
 
 export function PlansPage() {
   const { t } = useT();
-  const [tab, setTab] = useTabParam<Tab>(["budgets", "actual", "forecast", "whatif"], "budgets");
+  // One page first (decision 0070, board 72); the detailed screens stay one link away.
+  const [tab, setTab] = useTabParam<Tab | "overview">(["overview", "budgets", "actual", "forecast", "whatif"], "overview");
   const tabs: [Tab, MessageKey][] = [
     ["budgets", "plans.tabBudgets"],
     ["actual", "plans.tabActual"],
     ["forecast", "plans.tabForecast"],
     ["whatif", "plans.tabWhatIf"],
   ];
+  if (tab === "overview")
+    return (
+      <div>
+        <h1>{t("plans.title")}</h1>
+        <PlansOverview />
+      </div>
+    );
   return (
     <div>
       <h1>{t("plans.title")}</h1>
+      <Link to="/plans" search={{ tab: "overview" }} className="mb-2 inline-flex min-h-11 items-center text-sm font-semibold underline">
+        {t("plansHome.back")}
+      </Link>
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <Tabs className="flex-1" tabs={tabs.map(([k, label]) => [k, t(label)] as const)} value={tab} onChange={setTab} label={t("plans.title")} />
         <Link to="/reports" className="pb-2 text-sm underline">
