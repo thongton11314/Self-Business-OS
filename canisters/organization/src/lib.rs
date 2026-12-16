@@ -1820,6 +1820,16 @@ fn set_map_pin(node_id: u64, lat_e6: i64, lng_e6: i64, from_search: bool) -> Api
     })
 }
 
+/// Records that the caller owns or runs the business Google lists for this
+/// office or location (#544, decision 0070). Admins and the owner; audited.
+#[ic_cdk::update]
+fn confirm_place_owner(node_id: u64, google_place_id: String) -> ApiResult<()> {
+    let id = api::id(node_id)?;
+    guard::update("confirm_place_owner", Some(id), |c, ctx| {
+        bos_core::locations_map::confirm_owner(c, ctx, id, &google_place_id)
+    })
+}
+
 /// Adds (id 0) or changes a client job site (#330).
 #[ic_cdk::update]
 fn save_client_site(site: JobSiteInput) -> ApiResult<u64> {

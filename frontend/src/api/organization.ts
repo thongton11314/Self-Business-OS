@@ -221,6 +221,7 @@ export type Api = Pick<
   | "set_digest_settings"
   | "locations_map"
   | "set_map_pin"
+  | "confirm_place_owner"
   | "set_client_site_pin"
   | "save_client_site"
   | "archive_client_site"
