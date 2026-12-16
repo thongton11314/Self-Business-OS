@@ -49,6 +49,9 @@ export interface PayChangeRow {
   first: boolean;
 }
 
+/** Minutes as hours, such as "6.5 h". */
+export const hoursText = (m: bigint | number) => `${Math.round((Number(m) / 60) * 100) / 100} h`;
+
 const samePay = (a?: SensitiveFields, b?: SensitiveFields) => a?.pay_cents === b?.pay_cents && (a?.pay_per ?? "hour") === (b?.pay_per ?? "hour");
 
 /** Pay changes saved during the period. A save that changed only other private details is left out. */
@@ -189,6 +192,9 @@ export function PeriodChanges({ dash, load, kind }: { dash: PayrollDashboardView
                 {t(j.kind === JobChangeKind.Started ? "payc.job.started" : "payc.job.ended", { name: j.person_name, date: j.date })}
                 {j.place_name ? t("payc.job.at", { place: j.place_name }) : ""}
               </li>
+            ))}
+            {(o.details.rate_splits ?? []).map((r) => (
+              <li key={`s-${r.change_id}`}>{t("payc.split", { name: r.person_name, date: r.date, before: hoursText(r.minutes_before), from: hoursText(r.minutes_from) })}</li>
             ))}
             {pay.map((r, k) =>
               !o.details.can_open ? (

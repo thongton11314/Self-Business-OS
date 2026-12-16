@@ -57,6 +57,7 @@ pub mod intercompany;
 pub mod invitations;
 pub mod invite;
 pub mod invoices;
+pub mod job_changes;
 pub mod joining;
 pub mod ledger;
 pub mod licenses;

@@ -117,6 +117,7 @@ pub const MIGRATIONS: &[(u32, &str)] = &[
     (105, include_str!("migrations/0105_held_items.sql")),
     (106, include_str!("migrations/0106_licenses.sql")),
     (107, include_str!("migrations/0107_hr_documents.sql")),
+    (108, include_str!("migrations/0108_job_changes.sql")),
 ];
 
 /// Migrations that rebuild a table other tables point at. SQLite needs foreign

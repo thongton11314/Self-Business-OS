@@ -13,6 +13,7 @@ import { JoiningLeavingPage } from "./people/JoiningLeaving";
 import { HeldItemsPage } from "./people/HeldItems";
 import { LicensesPage } from "./people/Licenses";
 import { HrDocsPage } from "./people/HrDocs";
+import { ChangesPage } from "./people/JobChanges";
 // Every screen loads on first visit (#44), so the first page load stays small.
 import {
   AdminPage,
@@ -139,6 +140,7 @@ const joiningRoute = createRoute({ getParentRoute: () => appRoute, path: "/peopl
 const myTrainingRoute = createRoute({ getParentRoute: () => appRoute, path: "/me/training", component: MyTrainingPage });
 const trainingRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/training", component: under("people", TrainingPage) });
 const licensesRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/licenses", component: under("people", LicensesPage) });
+const changesRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/changes", component: under("people", ChangesPage) });
 const hrDocsRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/documents", component: under("people", HrDocsPage) });
 const heldItemsRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/items", component: under("people", HeldItemsPage) });
 const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: under("people", PayrollPage) });
@@ -194,6 +196,7 @@ const routeTree = rootRoute.addChildren([
     heldItemsRoute,
     licensesRoute,
     hrDocsRoute,
+    changesRoute,
     dashboardsRoute,
     dashboardBuilderRoute,
     auditRoute,

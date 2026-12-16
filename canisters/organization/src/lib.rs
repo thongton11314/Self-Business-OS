@@ -39,6 +39,7 @@ mod hostile_candid;
 pub mod hr_docs_api;
 pub mod insights_api;
 pub mod invoices_api;
+pub mod job_changes_api;
 pub mod licenses_api;
 pub mod loyalty_api;
 pub mod mailer;
@@ -5517,6 +5518,90 @@ fn check_license(license_id: u64) -> ApiResult<()> {
 fn my_licenses() -> ApiResult<Vec<licenses_api::LicenseView>> {
     guard::query("my_licenses", |c, ctx| {
         bos_core::licenses::mine(c, ctx).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Inside or outside the job title's range for new pay (#589, board 96): the
+/// band only, never the range.
+#[ic_cdk::query]
+fn job_change_band(
+    job_id: u64,
+    new_title_id: Option<u64>,
+    new_pay_type: Option<PayTypeKey>,
+    cents: u64,
+) -> ApiResult<job_changes_api::ChangeBand> {
+    let job = id(job_id)?;
+    let title = new_title_id.map(id).transpose()?;
+    let cents = i64::try_from(cents).map_err(|_| ApiError::Invalid("enter the pay".into()))?;
+    let pay_type = new_pay_type.map(|p| match p {
+        PayTypeKey::Hourly => bos_core::catalogs::PayType::Hourly,
+        PayTypeKey::Salary => bos_core::catalogs::PayType::Salary,
+    });
+    guard::query("job_change_band", |c, ctx| {
+        bos_core::job_changes::band(c, ctx, job, title, pay_type, cents).map(Into::into)
+    })
+}
+
+/// Asks for a pay or job change with a date it takes effect. HR approves
+/// inside the range, the owner outside it or back-dated.
+#[ic_cdk::update]
+fn request_job_change(input: job_changes_api::JobChangeInput) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("request_job_change", None, |c, ctx| {
+        bos_core::job_changes::request(c, ctx, &input).map(|v| v as u64)
+    })
+}
+
+/// Approves (with the person's record sealed with the new pay, for a pay
+/// change) or sends back with a note.
+#[ic_cdk::update]
+fn decide_job_change(
+    change_id: u64,
+    approve: bool,
+    note: String,
+    sealed: Option<job_changes_api::ApplySealedInput>,
+) -> ApiResult<()> {
+    let change = id(change_id)?;
+    let sealed = sealed.map(bos_core::job_changes::ApplySealed::from);
+    guard::update("decide_job_change", None, |c, ctx| {
+        bos_core::job_changes::decide(c, ctx, change, approve, &note, sealed.as_ref())
+    })
+}
+
+/// Cancels a change that hasn't applied: whoever asked, or HR and the owner.
+#[ic_cdk::update]
+fn cancel_job_change(change_id: u64) -> ApiResult<()> {
+    let change = id(change_id)?;
+    guard::update("cancel_job_change", None, |c, ctx| {
+        bos_core::job_changes::cancel(c, ctx, change)
+    })
+}
+
+/// Changes waiting for approval or for their date that the caller may see.
+#[ic_cdk::query]
+fn waiting_job_changes() -> ApiResult<Vec<job_changes_api::JobChangeRequestView>> {
+    guard::query("waiting_job_changes", |c, ctx| {
+        bos_core::job_changes::waiting(c, ctx).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// A person's changes, newest first.
+#[ic_cdk::query]
+fn person_job_changes(person_id: u64) -> ApiResult<Vec<job_changes_api::JobChangeRequestView>> {
+    let person = id(person_id)?;
+    guard::query("person_job_changes", |c, ctx| {
+        bos_core::job_changes::of_person(c, ctx, person)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// A person's dated history: hire, moves, changes, reviews, last day.
+#[ic_cdk::query]
+fn person_history(person_id: u64) -> ApiResult<Vec<job_changes_api::HistoryEventView>> {
+    let person = id(person_id)?;
+    guard::query("person_history", |c, ctx| {
+        bos_core::job_changes::history(c, ctx, person)
+            .map(|v| v.into_iter().map(Into::into).collect())
     })
 }
 

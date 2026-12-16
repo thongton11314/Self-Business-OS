@@ -58,7 +58,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
       "sales(salesToday,customers,invoices)",
       "expenses(bills,claims)",
       "bank(inbox,bankAccounts,reconcile)",
-      "people(team,joining,items,licenses,documents,training,time,reviews,payroll)",
+      "people(team,joining,items,licenses,documents,changes,training,time,reviews,payroll)",
       "insights(overview,dashboards,oversight,map,plans)",
       "reports",
       "accounting(chart,journals,periods)",
@@ -91,7 +91,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
       menuGroups([RoleKey.HrManager])
         .find((g) => g.id === "people")
         ?.children.map((c) => c.id),
-    ).toEqual(["team", "joining", "items", "licenses", "documents", "training", "time", "reviews", "payroll"]);
+    ).toEqual(["team", "joining", "items", "licenses", "documents", "changes", "training", "time", "reviews", "payroll"]);
     const fc = shape(menuGroups([RoleKey.FinanceController]));
     expect(fc).toEqual(expect.arrayContaining(["bank(inbox,bankAccounts,reconcile)", "accounting(chart,journals,periods)", "settings(audit)"]));
   });
@@ -149,6 +149,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
         "/people/items",
         "/people/licenses",
         "/people/documents",
+        "/people/changes",
         "/insights",
         "/dashboards",
         "/oversight",

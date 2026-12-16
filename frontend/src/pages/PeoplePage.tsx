@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HiringPanel, PersonHr } from "../people/Hiring";
 import { PersonHolds } from "../people/HeldItems";
 import { PersonHrDocs } from "../people/HrDocs";
+import { PersonHistory } from "../people/JobChanges";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { JobMove, PersonMoves, moveFromLink, type MoveApi } from "../people/MoveJob";
 import { ok } from "../api/organization";
@@ -94,6 +95,7 @@ export function PeoplePage() {
             <PersonHr person={p} />
             <PersonHolds person={p} />
             <PersonHrDocs person={p} />
+            <PersonHistory person={p} titles={(catalogs.data?.job_titles ?? []).filter((x) => !x.archived)} />
           </>
         )}
         moves={api ? { api, link: moveFromLink(window.location.search) } : undefined}
