@@ -12954,5 +12954,25 @@
   "ui.showMore": {
     "text": "Xem thêm",
     "source": "cdacaedd"
+  },
+  "home.board.label": {
+    "text": "Tổng quan doanh nghiệp",
+    "source": "820c9682"
+  },
+  "home.reviewApprovals": {
+    "text": "Xem các phê duyệt",
+    "source": "781bcbf1"
+  },
+  "home.openTasks": {
+    "text": "Mở mọi việc",
+    "source": "ace8427c"
+  },
+  "home.openMap": {
+    "text": "Mở bản đồ",
+    "source": "1cc3bc34"
+  },
+  "home.moneyOut": {
+    "text": "Tiền chi, {period}",
+    "source": "cfce03ac"
   }
 }

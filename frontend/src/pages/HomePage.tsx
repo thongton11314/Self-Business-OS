@@ -5,6 +5,8 @@
 // alerts and location health; a manager their location and approvals; staff
 // their shortcuts; the accountant the bank inbox.
 import { AppLink } from "../nav/AppLink";
+import { OwnerBoard } from "../home/OwnerBoard";
+import { DESKTOP, useMedia } from "../ui/useMedia";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -54,6 +56,8 @@ export function HomePage() {
   const teamWanted = style.data === WorkStyleKey.Remote || style.data === WorkStyleKey.Mixed;
   const team = useTeamByState(teamWanted);
   const { t } = useT();
+  // The owner's desktop dashboard from 1024 px (#515, board 7); phones keep the stack.
+  const board = useMedia(DESKTOP) && roles.includes(RoleKey.Owner);
   return (
     <section className="space-y-6">
       <WorkSwitch side="business" />
@@ -68,7 +72,12 @@ export function HomePage() {
       <MyPlaces roles={roles} />
       {home.isLoading && <p className="text-slate-500">{t("home.loading")}</p>}
       {home.isError && <p className="text-slate-500">{t("home.error")}</p>}
-      {home.data && <HomeBody home={home.data} roles={roles} style={style.data ?? null} team={teamWanted ? team.data : undefined} />}
+      {home.data &&
+        (board ? (
+          <OwnerBoard home={home.data} />
+        ) : (
+          <HomeBody home={home.data} roles={roles} style={style.data ?? null} team={teamWanted ? team.data : undefined} />
+        ))}
       {api && <MonthReviews api={api} write />}
       {api && roles.includes(RoleKey.Owner) && <Targets api={api} nodes={nodes} />}
     </section>
