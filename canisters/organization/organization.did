@@ -2645,6 +2645,9 @@ type PerfCycleInput = record {
   first_day : text;
   self_due : text;
   name : text;
+  // Only this company (#618); none covers every company the caller manages
+  // people at.
+  company_id : opt nat64;
   last_day : text;
 };
 type PerfCycleStarted = record { reviews : nat32; cycle_id : nat64 };

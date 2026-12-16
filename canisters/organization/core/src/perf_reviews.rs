@@ -1,8 +1,10 @@
 //! Performance reviews (#536; decision 0069; mockup board 62).
 //!
 //! - **Cycle:** someone with `people.manage` (HR, the owner) starts a cycle for
-//!   a period, yearly by default. Everyone with a job at a company the starter
-//!   manages during the period gets one review, with a reviewer: their job's
+//!   a period, yearly by default, for one company (#618, decision 0080; an
+//!   older client's input without one covers every company the starter
+//!   manages). Everyone with a job at that company during the period gets one
+//!   review, with a reviewer: their job's
 //!   manager, else a location manager at their place, else an owner. Nobody
 //!   reviews themselves. Each person gets a self-review task and each reviewer a
 //!   review task.
@@ -70,6 +72,9 @@ pub struct CycleInput {
     pub last_day: String,
     pub self_due: String,
     pub manager_due: String,
+    /// Only this company (#618); none covers every company the starter
+    /// manages people at.
+    pub company_id: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -299,10 +304,20 @@ fn pick_reviewer(
     by_role("owner", root)
 }
 
-/// Starts a cycle for the companies the caller manages people at. Returns the
-/// cycle id and how many reviews it opened. Audited.
+/// Starts a cycle for the companies the caller manages people at, or for one
+/// of them (#618). Returns the cycle id and how many reviews it opened. Audited.
 pub fn start_cycle(conn: &Connection, ctx: &Ctx, input: &CycleInput) -> CoreResult<(i64, u32)> {
-    let companies = companies_with(conn, ctx, cap::PEOPLE_MANAGE)?;
+    let mut companies = companies_with(conn, ctx, cap::PEOPLE_MANAGE)?;
+    if let Some(c) = input.company_id {
+        let kind: Option<String> = conn
+            .query_row("SELECT kind FROM node WHERE id = ?1", [c], |r| r.get(0))
+            .optional()?;
+        if kind.as_deref() != Some("legal_entity") {
+            return Err(CoreError::Invalid(format!("{c} is not a company")));
+        }
+        access::authorize(conn, ctx, cap::PEOPLE_MANAGE, c)?;
+        companies.retain(|&x| x == c);
+    }
     if companies.is_empty() {
         access::authorize(conn, ctx, cap::PEOPLE_MANAGE, root(conn)?)?;
     }
@@ -425,7 +440,15 @@ pub fn start_cycle(conn: &Connection, ctx: &Ctx, input: &CycleInput) -> CoreResu
         &audit::Event::ok("people.review_cycle")
             .node(root)
             .record(&format!("review_cycle:{cycle}"))
-            .after(format!("{name}|{first}|{last}|{opened}").as_bytes()),
+            .after(
+                format!(
+                    "{name}|{first}|{last}|{opened}|{}",
+                    input
+                        .company_id
+                        .map_or_else(|| "all".to_string(), |c| c.to_string())
+                )
+                .as_bytes(),
+            ),
     )?;
     Ok((cycle, opened))
 }

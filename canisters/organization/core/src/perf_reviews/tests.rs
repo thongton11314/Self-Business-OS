@@ -100,6 +100,7 @@ fn input() -> CycleInput {
         last_day: "2026-12-31".into(),
         self_due: "2027-01-10".into(),
         manager_due: "2027-01-20".into(),
+        company_id: None,
     }
 }
 
@@ -161,6 +162,95 @@ fn cycle_assigns_reviewers_and_tasks() {
     let mut bad = input();
     bad.last_day = "2025-12-31".into();
     assert!(start_cycle(&w.s.conn, &at(HR), &bad).is_err());
+}
+
+/// #618: a cycle for one company leaves the starter's other companies alone.
+#[test]
+fn cycle_for_one_company() {
+    let w = world();
+    let s = &w.s;
+    people::save_person(
+        &s.conn,
+        &at(OWNER),
+        &PersonInput {
+            id: None,
+            display_name: "Bo".into(),
+            work_email: None,
+            work_phone: None,
+            principal: None,
+            personal: None,
+        },
+        Some(&JobInput {
+            id: None,
+            person_id: 0,
+            company_id: s.company_b,
+            location_id: Some(s.location_3),
+            job_title_id: None,
+            manager_id: None,
+            start_date: "2025-01-06".into(),
+            end_date: None,
+            pay_type: PayType::Hourly,
+            remote: None,
+        }),
+    )
+    .unwrap();
+    let only = |company: Option<i64>| CycleInput {
+        company_id: company,
+        ..input()
+    };
+    let companies_of = |cycle: i64| -> Vec<i64> {
+        let mut st = s
+            .conn
+            .prepare("SELECT DISTINCT company_id FROM perf_review WHERE cycle_id = ?1 ORDER BY 1")
+            .unwrap();
+        st.query_map([cycle], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    // Company B alone: only Bo.
+    let (b, n) = start_cycle(&s.conn, &at(OWNER), &only(Some(s.company_b))).unwrap();
+    assert_eq!(n, 1);
+    assert_eq!(companies_of(b), vec![s.company_b]);
+    // Company A alone: the three at Location 1.
+    let (a, n) = start_cycle(&s.conn, &at(OWNER), &only(Some(s.company_a))).unwrap();
+    assert_eq!(n, 3);
+    assert_eq!(companies_of(a), vec![s.company_a]);
+    // No company: everything the owner manages, as before.
+    let (all, n) = start_cycle(&s.conn, &at(OWNER), &only(None)).unwrap();
+    assert_eq!(n, 4);
+    assert_eq!(companies_of(all), vec![s.company_a, s.company_b]);
+    // HR at Company A can't start one for Company B; nothing is made.
+    let before: i64 = s
+        .conn
+        .query_row("SELECT count(*) FROM review_cycle", [], |r| r.get(0))
+        .unwrap();
+    assert!(matches!(
+        start_cycle(&s.conn, &at(HR), &only(Some(s.company_b))),
+        Err(CoreError::Denied(_))
+    ));
+    // A location or a missing id isn't a company.
+    for bad in [s.location_1, 999_999] {
+        assert!(matches!(
+            start_cycle(&s.conn, &at(OWNER), &only(Some(bad))),
+            Err(CoreError::Invalid(_))
+        ));
+    }
+    let after: i64 = s
+        .conn
+        .query_row("SELECT count(*) FROM review_cycle", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(before, after);
+    // The audit names the company.
+    let audited: i64 = s
+        .conn
+        .query_row(
+            "SELECT count(*) FROM audit_event WHERE action = 'people.review_cycle' AND outcome = 'ok'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(audited, 4);
 }
 
 #[test]
