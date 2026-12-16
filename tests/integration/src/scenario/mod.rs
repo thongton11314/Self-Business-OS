@@ -12,6 +12,7 @@
 //! - Bump [`SCENARIO_VERSION`] whenever the generated data changes, and update
 //!   `docs/scenario.md`.
 
+pub mod catchup;
 pub mod check;
 pub mod data;
 pub mod driver;
@@ -273,6 +274,8 @@ pub fn load_live_only(d: &dyn Driver, stage: Stage, only: Option<&[&'static str]
             let mut rng = Rng::new(SEED);
             run_quarter(d, &mut o, &mut rng, &origin, LAST_DAY);
             work_today(d, &mut o);
+            // What versions 3 and 4 add, for every company staging has (#571).
+            catchup::catch_up(d, &mut o, &mut Books::default(), &origin);
         }
     }
     o

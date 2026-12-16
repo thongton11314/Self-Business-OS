@@ -108,11 +108,23 @@ The same scenario runs on staging from the manual **Scenario on staging** workfl
 
 1. Run the workflow with stage **principal**. Its summary shows the runner's sign-in ID. The owner gives it the Admin role at the organization in the app (People, Access). That starts 24 hours later.
 2. Run stage **setup**: Avery adds the companies, places, titles and business lines and invites everyone. HR and posting roles given by an Admin start 24 hours later.
-3. Run stage **quarter** a day later (about 3 hours; the first run took 3 h 11 min): directory records, vendors, clients and banks, then September to November, then today's clock-ins, then the checks above. The summary lists every check and the invariants; the run fails if any fails.
+3. Run stage **quarter** a day later (about 3 hours; the first run took 3 h 11 min): directory records, vendors, clients and banks, then September to November, then today's clock-ins, then the catch-up below, then the checks above. The summary lists every check and the invariants; the run fails if any fails.
 
 Each person signs their own calls through icp-cli with a key derived from the staging deploy key ([0062](decisions/0062-staging-scenario-keys-from-the-deploy-key.md)), so the same people come back each stage and nothing is stored in between. The keys are app sign-ins only, never canister controllers; taking the runner's Admin role away in the app stops it.
 
 The network can't move the clock, so the staging run differs from the local one (`Driver::moves_clock`). Version 3 on staging adds the bar company, map pins, drawers and the fee rule, but skips past shifts, clock-ins and drawer counts (both must happen on the day), the move (its first day is past) and the budgets (the owner decides them). On an organization that already holds an earlier version, the quarter stage loads only the companies with no bank account yet (`not_loaded_yet`), so earlier months, bills and statements are never doubled; people who already have access get the same role at the new company, and directory records are reused by name. `scenario_live` rehearses exactly that: the first three companies, then the bar alone, then a run that loads nothing. The owner chose this way to add version 3 to staging on 2026-12-16 (#555).
+
+**Catch-up (#571).** A signed-in walk-through of staging (2026-12-16) found screens with nothing to show, because staging holds version 2 and the later flows ran on the local replica only. After loading new companies, the quarter stage now runs `catchup.rs` for every company whose quarter is in, dated from the run's own day. Each step looks first and skips what is there, so a second run adds nothing:
+
+- The past six days' shop shifts are planned and published, and the hours are entered from the paper sign-in sheet as time fixes the managers approve (fixes are the app's way to add past time, up to 7 days back). Team hours then shows hours and on-time rates.
+- Wages for the month so far: one journal per company, with a wages and payroll-tax line per place (each person's scheduled hours at their rate, managers 40 hours a week, 7.65% employer taxes) paid from the bank. The accountant enters it and the finance controller approves it, so labor cost and margins read right.
+- This month's point-of-sale files from the 1st to yesterday, so Sales has the current month.
+- Bluebonnet invoices each hourly client for last month's bookkeeping.
+- The same customers, petty cash and Fall 2026 review cycle as version 4 (reviews due 7 and 14 days out). Time off asked ahead, waiting for the managers. 2027 budgets submitted at every shop.
+- Last month's bank reconciliation is prepared and signed off where no lines wait for review. Staging's statements were imported from the same lines the books hold, so the statement balance is taken as the books' balance.
+- Left for the owner, because only the owner may do them: pay schedules and payroll registers, budget and directive decisions, and Home targets.
+
+`scenario_live` runs the catch-up on the first three companies, then on the bar, then checks that a third run adds nothing.
 
 | Local run | On staging |
 |---|---|

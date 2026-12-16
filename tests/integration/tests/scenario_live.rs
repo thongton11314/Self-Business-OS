@@ -148,9 +148,57 @@ fn the_staging_run_works_without_moving_the_clock() {
     assert!(failed.is_empty(), "failed checks: {failed:#?}");
 
     // A third run finds nothing left to load and doubles nothing.
+    // The catch-up (#571) filled the earlier companies on the first run and the
+    // bar on the second.
+    for what in [
+        "shifts from the sheet",
+        "wage journals",
+        "customers",
+        "petty cash funds",
+        "budgets submitted",
+        "time off asked",
+    ] {
+        assert!(
+            old.counts.get(what).is_some_and(|n| *n > 0),
+            "{what}: {:?}",
+            old.counts
+        );
+    }
+    assert!(old.counts["invoices"] > 0 && old.counts["reviews opened"] > 0);
+    for what in [
+        "shifts from the sheet",
+        "wage journals",
+        "budgets submitted",
+    ] {
+        assert!(
+            o.counts.get(what).is_some_and(|n| *n > 0),
+            "taproom {what}: {:?}",
+            o.counts
+        );
+    }
+
+    // A third run finds everything there and adds nothing.
     let again = load_live(&d, Stage::Quarter);
     assert_eq!(again.only, Some(vec![]));
     assert_eq!(again.counts.get("bills"), None);
+    for what in [
+        "shifts from the sheet",
+        "wage journals",
+        "customers",
+        "petty cash funds",
+        "budgets submitted",
+        "time off asked",
+        "reviews opened",
+        "bank months signed off",
+        "sales",
+    ] {
+        assert_eq!(
+            again.counts.get(what),
+            None,
+            "{what} again: {:?}",
+            again.counts
+        );
+    }
 
     let inv: InvariantsView =
         call_query::<ApiResult<InvariantsView>>(&pic, id, controller, "invariants", ()).unwrap();
