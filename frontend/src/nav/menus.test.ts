@@ -133,7 +133,7 @@ describe("grouped menus (#386, decision 0044, board 43)", () => {
   });
 });
 
-test("an owner's menu leaves out technical settings while there is an Admin (0051)", () => {
+test("an owner's menu leaves out Operations but keeps Integrations while there is an Admin (0051, 0066)", () => {
   const admin = menuGroups([RoleKey.Owner], undefined, SETTINGS_SUBS).find((g) => g.id === "admin");
-  expect(admin?.children.map((c) => c.id)).toEqual(["setup", "audit"]);
+  expect(admin?.children.map((c) => c.id)).toEqual(["setup", "integrations", "audit"]);
 });

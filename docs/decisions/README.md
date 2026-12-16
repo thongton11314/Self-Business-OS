@@ -54,7 +54,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0048](0048-one-role-per-person.md) | One role per person: invites are for new people, roles change in Access (#407) | 2026-12-14 | Accepted |
 | [0049](0049-staff-never-see-icp.md) | Staff never see ICP: provider buttons first, passkey tucked away (#421) | 2026-12-14 | Accepted |
 | [0050](0050-several-owners-and-stepping-down.md) | Several owners: co-owners through the handover with a 24-hour wait, any owner removes another or steps down after 24 hours, admins step down; at least one owner and one admin stay (#432) | 2026-12-15 | Accepted |
-| [0051](0051-admins-above-owners-for-access-and-setup.md) | Admins above owners for access and setup: Admins add and remove Admins and owners (24-hour waits), owners run money and people, settings hidden from owners while an Admin exists, owners act as Admins when there is none | 2026-12-15 | Accepted |
+| [0051](0051-admins-above-owners-for-access-and-setup.md) | Admins above owners for access and setup: Admins add and remove Admins and owners (24-hour waits), owners run money and people, settings hidden from owners while an Admin exists (Integrations excepted by 0066), owners act as Admins when there is none | 2026-12-15 | Accepted |
 | [0052](0052-staging-deploys-for-big-updates.md) | Staging deploys when the owner asks or every 20 merges; every merge is validated on a local replica in CI instead (#439) | 2026-12-15 | Accepted |
 | [0053](0053-real-scenario-in-the-staging-organization.md) | A real-world scenario (3 companies, 6 places, 24 people, a quarter of activity) kept in the repo as shared test data, run on staging inside the owner's organization by a revocable scenario-runner Admin after development is finished (#430, #431) | 2026-12-15 | Accepted |
 | [0054](0054-owner-works-every-company-bank-inbox.md) | The owner can be the second person on any company's bank inbox: `bank.operate` in every company, and posting only inside a bank-inbox step (#435) | 2026-12-15 | Accepted |
@@ -69,6 +69,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0063](0063-owner-direct-grants-start-at-once.md) | The owner's direct access grants start at once, Global Admin included; others' Admin, HR and posting grants, invites and sign-in moves still wait 24 hours; the owner is still emailed (#478) | 2026-12-15 | Accepted |
 | [0064](0064-phone-notifications-web-push.md) | Shift reminders and "Still working?" also go to phones by web push: the app's VAPID key is made and kept in the canister, opt-in per phone on Me, only known push services, encrypted to the phone (#468, #487) | 2026-12-15 | Accepted |
 | [0065](0065-plaid-is-the-bank-feed.md) | Plaid is the bank feed (free Trial, 10 banks); SimpleFIN stays as a backup; Plaid Production still waits for the owner | 2026-12-16 | Accepted |
+| [0066](0066-owners-always-see-integrations.md) | Owners always see Integrations (menu and Admin page), even when an Admin exists; Roles and Operations stay hidden per 0051 | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 
