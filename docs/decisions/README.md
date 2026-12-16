@@ -80,6 +80,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0074](0074-interface-polish.md) | Interface polish: Needs you and alerts first on Home, filters every card follows, readable charts, health colors only with data, full width, one control style, row menus and chips, one company picker, Plans as a table; boards 80 to 88 (#572) | 2026-12-16 | Accepted |
 | [0075](0075-joining-and-leaving-progress.md) | Joining and leaving: a progress page for every hire and leaver, owners and due dates on each step, templates per job title, held items, licenses (warn only), documents signed on the phone, dated pay changes (HR within the range); boards 89 to 96 (#585) | 2026-12-16 | Accepted |
 | [0076](0076-faster-ci-and-merges.md) | Faster CI: PocketIC tests on three runners at once (cargo-nextest); frontend and docs-only PRs skip the backend steps but still build the Wasm and run the browser tests; `main` runs everything after each merge; weekly clean run; Done rows go in their own files under `docs/status/` (#557) | 2026-12-16 | Accepted |
+| [0077](0077-shift-requests-and-planning.md) | Shift requests and planning: staff ask for shifts, swap, give away and set availability, approved from Tasks with Remind (every 12 h; automatic after 24 h; owner after 2 business days); week grid with warnings, repeats, confirmations and rules per place; hours only; boards 97 to 101 (#599) | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 
