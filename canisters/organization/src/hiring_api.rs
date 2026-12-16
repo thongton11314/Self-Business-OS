@@ -159,6 +159,15 @@ pub struct HrTaskView {
     pub by_new_hire: bool,
     pub done: bool,
     pub done_at_ns: Option<u64>,
+    /// Who it waits on: new_hire, location_manager, hr_manager or owner (#591).
+    pub owner_role: Option<String>,
+    /// Local date it is due, YYYY-MM-DD.
+    pub due_date: Option<String>,
+    /// Ticking it sends it to HR; it counts once they approve.
+    pub needs_review: bool,
+    /// Ticked and waiting for review.
+    pub submitted: bool,
+    pub skip_reason: Option<String>,
 }
 
 impl From<h::Task> for HrTaskView {
@@ -174,6 +183,11 @@ impl From<h::Task> for HrTaskView {
             by_new_hire: t.by_new_hire,
             done: t.done_at_ns.is_some(),
             done_at_ns: t.done_at_ns,
+            owner_role: t.owner_role,
+            due_date: t.due_date,
+            needs_review: t.needs_review,
+            submitted: t.submitted,
+            skip_reason: t.skip_reason,
         }
     }
 }
@@ -211,6 +225,106 @@ pub struct LastDayRequest {
     /// YYYY-MM-DD: the last day worked. Access ends at local midnight after it.
     pub last_day: String,
     pub reason: String,
+    /// How they left, for the final pay rule (#591).
+    pub leave_type: Option<LeaveType>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LeaveType {
+    Resigned,
+    LetGo,
+}
+
+impl LeaveType {
+    pub fn key(self) -> &'static str {
+        match self {
+            LeaveType::Resigned => "resigned",
+            LeaveType::LetGo => "let_go",
+        }
+    }
+}
+
+/// One item of a checklist template (#591).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct HrTemplateItem {
+    pub item: String,
+    /// new_hire, location_manager, hr_manager or owner.
+    pub owner_role: String,
+    /// Days from the start date or last day; negative is before.
+    pub due_offset_days: Option<i32>,
+    pub needs_review: bool,
+    /// final_pay shows the state's final pay rule (leaving only).
+    pub tag: Option<String>,
+}
+
+/// A checklist template: a job title's, or the company's default.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct HrTemplateView {
+    pub company_id: u64,
+    pub job_title_id: Option<u64>,
+    pub kind: ChecklistKind,
+    pub items: Vec<HrTemplateItem>,
+    /// Where the items came from: title, company or built_in.
+    pub source: String,
+    pub updated_by: Option<String>,
+    pub updated_at_ns: Option<u64>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct HrTemplateInput {
+    pub company_id: u64,
+    /// None saves the company's default.
+    pub job_title_id: Option<u64>,
+    pub kind: ChecklistKind,
+    /// Empty removes the template, so the next one up applies.
+    pub items: Vec<HrTemplateItem>,
+}
+
+pub fn kind_in(k: ChecklistKind) -> bos_core::hr_checklist::Kind {
+    match k {
+        ChecklistKind::Onboarding => bos_core::hr_checklist::Kind::Onboarding,
+        ChecklistKind::Offboarding => bos_core::hr_checklist::Kind::Offboarding,
+    }
+}
+
+impl HrTemplateItem {
+    pub fn to_core(&self) -> bos_core::hr_checklist::TemplateItem {
+        bos_core::hr_checklist::TemplateItem {
+            item: self.item.clone(),
+            owner_role: self.owner_role.clone(),
+            due_offset_days: self.due_offset_days.map(i64::from),
+            needs_review: self.needs_review,
+            tag: self.tag.clone(),
+        }
+    }
+}
+
+impl From<bos_core::hr_checklist::Template> for HrTemplateView {
+    fn from(t: bos_core::hr_checklist::Template) -> Self {
+        use bos_core::hr_checklist::Kind;
+        HrTemplateView {
+            company_id: u(t.company_id),
+            job_title_id: t.job_title_id.map(u),
+            kind: match t.kind {
+                Kind::Onboarding => ChecklistKind::Onboarding,
+                Kind::Offboarding => ChecklistKind::Offboarding,
+            },
+            items: t
+                .items
+                .into_iter()
+                .map(|i| HrTemplateItem {
+                    item: i.item,
+                    owner_role: i.owner_role,
+                    due_offset_days: i.due_offset_days.map(|d| d as i32),
+                    needs_review: i.needs_review,
+                    tag: i.tag,
+                })
+                .collect(),
+            source: t.source.into(),
+            updated_by: t.updated_by,
+            updated_at_ns: t.updated_at_ns,
+        }
+    }
 }
 
 /// What a new hire sees until their onboarding items are done.
@@ -284,6 +398,14 @@ pub struct JoinLeaveStep {
     pub task_id: Option<u64>,
     pub item: Option<String>,
     pub count: u32,
+    /// A checklist item's local due date (#591).
+    pub due_date: Option<String>,
+    pub needs_review: bool,
+    /// Ticked and waiting for review: approve with review_hr_task.
+    pub submitted: bool,
+    pub skip_reason: Option<String>,
+    /// Final pay rule: tx_resigned, tx_let_go, tx_unsure or check_state.
+    pub rule: Option<String>,
 }
 
 /// Someone joining or leaving, with every step in order.
@@ -343,6 +465,11 @@ impl From<bos_core::joining::Pipeline> for JoinLeaveView {
                     task_id: s.task_id.map(u),
                     item: s.item,
                     count: s.count,
+                    due_date: s.due_date,
+                    needs_review: s.needs_review,
+                    submitted: s.submitted,
+                    skip_reason: s.skip_reason,
+                    rule: s.rule,
                 })
                 .collect(),
             status: match p.status {

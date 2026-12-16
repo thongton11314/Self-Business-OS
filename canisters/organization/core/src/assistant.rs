@@ -840,7 +840,7 @@ fn read_tools() -> Value {
         },
         {
             "name": "joining_and_leaving",
-            "description": "Everyone joining or leaving at a place (or everywhere the person sees), from People, Joining and leaving: per person, joining or leaving, the start date or last day, steps done out of all, the next step (hire_approved, invite_opened, let_in, email_confirmed, checklist, access_starts, access_ends, roles_left and so on) and who it waits on (person, manager, hr, owner, app), and whether it is stuck (late), waiting, on track (only dated steps left), done or cancelled. Includes those finished in the last 30 days.",
+            "description": "Everyone joining or leaving at a place (or everywhere the person sees), from People, Joining and leaving: per person, joining or leaving, the start date or last day, steps done out of all, the next step (hire_approved, invite_opened, let_in, email_confirmed, checklist, access_starts, access_ends, roles_left and so on) and who it waits on (person, manager, hr, owner, app), the next step's due date, checklist items past their due date, and whether it is stuck (late), waiting, on track (only dated steps left), done or cancelled. Includes those finished in the last 30 days.",
             "strict": true,
             "input_schema": {
                 "type": "object",
@@ -1368,6 +1368,14 @@ fn joining_and_leaving(
                 "steps": p.steps.len(),
                 "next_step": next.map(|s| s.key.clone()),
                 "next_is_late": next.is_some_and(|s| s.state == State::Late),
+                "next_due": next.and_then(|s| s.due_date.clone()),
+                // Checklist items past their due date (#591).
+                "late_items": p
+                    .steps
+                    .iter()
+                    .filter(|s| s.state == State::Late && s.key == "checklist")
+                    .filter_map(|s| s.item.as_deref().map(|i| red.text(i)))
+                    .collect::<Vec<_>>(),
                 "waits_on": next.map(|s| match s.waits_on {
                     WaitsOn::Person => "person",
                     WaitsOn::Manager => "manager",
