@@ -18,7 +18,7 @@ Day to day it's friendly, because most entries make themselves: Square days post
 
 ## Mockups
 
-Boards 121 to 128 on the [streamlined experience canvas](https://claude.ai/artifact/3y5w3VjGAgB4wM7FXpugBt), styled from the current UI on `main`. They wait for the owner in #635, except board 127, which the owner approved ([0083](../decisions/0083-second-person-only-when-there-is-one.md)).
+Boards 121 to 128 on the [streamlined experience canvas](https://claude.ai/artifact/3y5w3VjGAgB4wM7FXpugBt), styled from the current UI on `main`. The owner approved them all on 2026-12-16 ([0083](../decisions/0083-second-person-only-when-there-is-one.md) for board 127, [0084](../decisions/0084-easy-bookkeeping-for-owners.md) for the rest); build issues #638 to #643.
 
 | Board | What |
 |---|---|

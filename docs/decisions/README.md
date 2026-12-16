@@ -84,6 +84,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0078](0078-tasks-folded-into-needs-you.md) | Tasks folded into Home's Needs you: one list grouped by kind with Approve on the row, a full page at Home › Needs you with filters and bulk approve, no Tasks menu item, /tasks still works; boards 102 to 106 (#607) | 2026-12-16 | Accepted |
 | [0079](0079-home-and-tasks-as-free-queries.md) | Home and the Tasks inbox load as free queries (`home_view`, `task_inbox`); approving from Tasks sends the card as shown and the canister refuses it if the amount changed; other approval lists, pay and contact reads stay updates | 2026-12-16 | Accepted |
 | [0083](0083-second-person-only-when-there-is-one.md) | A second person checks journals, bank rules, imported bank lines and reconciliations only while a company has two or more people who can work its books; a sole bookkeeper approves their own, marked Self-approved in the audit trail and the CPA package; limits and 24-hour waits stay; board 127 | 2026-12-16 | Accepted |
+| [0084](0084-easy-bookkeeping-for-owners.md) | Bookkeeping made easy for owners: inbox lines explained with Confirm or Change, close matches with the fee booked in one step, Record money in plain words, a live reconcile, Accounting opens on Start here; boards 121 to 128 (#638 to #643) | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 
