@@ -4,7 +4,7 @@ One owner's four companies run a full quarter through Business OS, entered the w
 
 - Code: `tests/integration/src/scenario/` (cast in `data.rs`, the run in `mod.rs`, how calls reach a canister in `driver.rs`).
 - Test: `tests/integration/tests/scenario.rs` (Rust job, about 3 minutes).
-- Version: `SCENARIO_VERSION = 4` (4: the screens version 3 left empty, see below, #564; 3: a bar company, map pins, shop shifts and clock-ins, cash drawers, bank-feed-style lines with a fee rule, a move, next year's budgets, #555; 2: one accountant per company, the owner matches the bank statements, #435), seed `0x0431_2026_0901`. Version 3's flows live in `shop.rs` and draw from their own random stream; version 4's live in `extras.rs` and draw none.
+- Version: `SCENARIO_VERSION = 5` (5: two announcements from board 114, one read count, #628; 4: the screens version 3 left empty, see below, #564; 3: a bar company, map pins, shop shifts and clock-ins, cash drawers, bank-feed-style lines with a fee rule, a move, next year's budgets, #555; 2: one accountant per company, the owner matches the bank statements, #435), seed `0x0431_2026_0901`. Version 3's flows live in `shop.rs` and draw from their own random stream; version 4's live in `extras.rs` and draw none.
 - Checklists for clicking through each feature on the local replica: [scenario-checklists.md](scenario-checklists.md).
 
 ## The business
@@ -63,7 +63,7 @@ Days that aren't usual, for the "same weekday" comparisons on Sales: a stormy Tu
 
 Bank lines read the way a bank feed words them (Plaid sandbox style): `PRAIRIE COMMERCIAL PROP DES:ACH PMT ID:00012`, `MAGNOLIA DENTAL GROUP DES:PAYMENT`, `BANKCARD MERCHANT DEP DES:SETTLEMENT`, `DEPOSIT BRANCH 0412`, `MONTHLY MAINTENANCE FEE`. They still arrive by statement file; real Plaid outcalls need mocked outcalls and are a follow-up.
 
-Version 3 makes 41,203 sales, 165 bills, 12 invoices, 130 bookkeeper clock-ins and 279 shop clock-ins against 288 published shifts, 28 approved timesheets, 63 claims, 607 drawer closes (2 reviewed by the owner), 1,352 matched bank lines and 12 filed by the fee rule, 12 month closes, 1 move, 7 budgets, 1 what-if and 29 open reviews (about 4,830 update calls, about 7 minutes). Version 4 adds 3 time-off requests (2 approved), 2 time fixes, 2 directives (1 answered), 4 signed-off bank months, 3 petty cash funds, 9 customers, 4 Home targets, 4 pay schedules and 1 posted pay period with 2 stubs. The test pins these numbers.
+Version 3 makes 41,203 sales, 165 bills, 12 invoices, 130 bookkeeper clock-ins and 279 shop clock-ins against 288 published shifts, 28 approved timesheets, 63 claims, 607 drawer closes (2 reviewed by the owner), 1,352 matched bank lines and 12 filed by the fee rule, 12 month closes, 1 move, 7 budgets, 1 what-if and 29 open reviews (about 4,830 update calls, about 7 minutes). Version 4 adds 3 time-off requests (2 approved), 2 time fixes, 2 directives (1 answered), 4 signed-off bank months, 3 petty cash funds, 9 customers, 4 Home targets, 4 pay schedules and 1 posted pay period with 2 stubs. Version 5 adds 2 announcements (Holiday hours to everyone from the owner, New glove rule to Plano from its manager) and 3 confirmed reads; Jessica, moved to Frisco, sees only the first. The test pins these numbers.
 
 ## What the test checks
 
