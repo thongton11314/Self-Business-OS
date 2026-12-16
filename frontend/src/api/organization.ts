@@ -340,6 +340,7 @@ export type Api = Pick<
   | "list_pos_items"
   | "set_pos_item_line"
   | "list_sales_days"
+  | "list_sales_range"
   | "import_pos_file"
   | "pos_file_mapping"
   | "save_pos_file_mapping"

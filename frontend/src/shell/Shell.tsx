@@ -3,7 +3,7 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Avatar } from "../people/Avatar";
 import { PinButton, usePins } from "../nav/Pinned";
-import { addressOf, recordVisit, titleOf } from "../nav/pins";
+import { addressOf, canOpen, recordVisit, titleOf } from "../nav/pins";
 import { Suspense, createContext, useContext, useEffect, useMemo, useState } from "react";
 import { AskPanel, OnboardingGate } from "../pages/lazy";
 import { useAuth } from "../auth/auth";
@@ -141,6 +141,7 @@ export function Shell() {
           }
           avatar={<Avatar name={profile.data?.person?.display_name ?? ""} fileId={profile.data?.person?.picture_file_id} size="md" />}
           pin={<PinButton place={here} pins={pins.pins} onChange={pins.set} />}
+          pinned={pins.pins.filter((p) => canOpen(p.path, roles))}
         >
           {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
           {profile.data && !profile.data.person && <JoinBanner />}

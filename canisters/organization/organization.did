@@ -4494,6 +4494,9 @@ service : () -> {
   list_roles : () -> (Result_120) query;
   // Sales for a day (YYYY-MM-DD) at every location the caller may read, or one.
   list_sales_days : (text, opt nat64) -> (Result_121) query;
+  // Sales from `from` to `to` (both included, at most 92 days) at every location
+  // the caller may read, or one: each place's days added up (decision 0070).
+  list_sales_range : (text, text, opt nat64) -> (Result_121) query;
   // A company's share links with their state and download counts.
   list_share_links : (nat64) -> (Result_122) query;
   // The company's SimpleFIN accounts, with balances, to pick one for a bank
