@@ -1973,6 +1973,17 @@ fn locations_map() -> ApiResult<MapView> {
     })
 }
 
+/// Today at one office or location for the map's hover card: sales against a
+/// usual day, who is working, labor so far (#549). Each part only where the
+/// caller's grants reach it.
+#[ic_cdk::query]
+fn place_today(node_id: u64) -> ApiResult<map_api::PlaceTodayView> {
+    let id = api::id(node_id)?;
+    guard::query("place_today", |c, ctx| {
+        bos_core::place_today::today(c, ctx, id).map(Into::into)
+    })
+}
+
 /// Places or moves an office's or location's pin (admins and the owner).
 #[ic_cdk::update]
 fn set_map_pin(node_id: u64, lat_e6: i64, lng_e6: i64, from_search: bool) -> ApiResult<()> {

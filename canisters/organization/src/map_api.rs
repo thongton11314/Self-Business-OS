@@ -47,6 +47,50 @@ pub struct MapPinView {
     pub margin_bp: Option<i64>,
     pub target_margin_bp: Option<i64>,
     pub can_edit: bool,
+    /// Home's alerts about this place, worst first (#549).
+    pub alerts: Vec<MapPinAlertView>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct MapPinAlertView {
+    pub text: String,
+    /// Where it is acted on, such as `/plans?tab=actual`.
+    pub path: String,
+}
+
+/// Today at one place, for the map's hover card (#549).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PlaceTodayView {
+    pub node_id: u64,
+    /// The place's local date, YYYY-MM-DD.
+    pub day: String,
+    pub sales_cents: Option<i64>,
+    /// Average full-day sales on this weekday over the last 8 weeks.
+    pub usual_sales_cents: Option<i64>,
+    pub on_now: Option<u32>,
+    pub scheduled_now: Option<u32>,
+    /// Scheduled now but not clocked in (schedule managers only).
+    pub not_in: Vec<String>,
+    /// Labor so far today at the job titles' cost rates.
+    pub labor_cents: Option<i64>,
+    /// This month's labor as a share of revenue, in basis points.
+    pub month_labor_bp: Option<i64>,
+}
+
+impl From<bos_core::place_today::PlaceToday> for PlaceTodayView {
+    fn from(t: bos_core::place_today::PlaceToday) -> Self {
+        Self {
+            node_id: t.node_id as u64,
+            day: t.day,
+            sales_cents: t.sales_cents,
+            usual_sales_cents: t.usual_sales_cents,
+            on_now: t.on_now,
+            scheduled_now: t.scheduled_now,
+            not_in: t.not_in,
+            labor_cents: t.labor_cents,
+            month_labor_bp: t.month_labor_bp,
+        }
+    }
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -152,6 +196,14 @@ impl From<m::MapView> for MapView {
                     margin_bp: p.margin_bp,
                     target_margin_bp: p.target_margin_bp,
                     can_edit: p.can_edit,
+                    alerts: p
+                        .alerts
+                        .into_iter()
+                        .map(|a| MapPinAlertView {
+                            text: a.text,
+                            path: a.path,
+                        })
+                        .collect(),
                 })
                 .collect(),
         }
