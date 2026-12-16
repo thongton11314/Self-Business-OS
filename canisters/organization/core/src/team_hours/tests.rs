@@ -1,7 +1,7 @@
 use super::*;
 use crate::access::{Mode, Role};
 use crate::catalogs::PayType;
-use crate::fixture::{give, sample, Sample, HR, MANAGER, OWNER, STRANGER};
+use crate::fixture::{give, sample, Sample, CONTROLLER, HR, MANAGER, OWNER, STRANGER};
 use crate::people::{self, JobInput, PersonInput};
 use crate::schedule::{self, ShiftInput};
 use crate::time::{clock_in, clock_out, my_time, ClockOut};
@@ -9,6 +9,7 @@ use crate::time_fix::{set_rules, RuleSetting};
 
 const ANN: &str = "aaaaa-aaaaa";
 const BAO: &str = "bbbbb-bbbbb";
+const CY: &str = "ccccc-ccccc";
 const HOUR: u64 = 60 * NS_PER_MIN;
 const TZ: &str = "America/Chicago";
 
@@ -303,4 +304,130 @@ fn the_dashboard_widget_reads_the_same_team_hours() {
     );
     let own = widget(&s.conn, &at(ANN, now()), &slot, &f).unwrap();
     assert!(own.rows.is_empty());
+}
+
+/// Posts one day's sales and labor at a place, as the books would.
+fn book(s: &Sample, unit: i64, day: &str, sales: i64, labor: i64) {
+    let c = &s.conn;
+    for (code, kind) in [("4000", "revenue"), ("6000", "expense"), ("1000", "asset")] {
+        c.execute(
+            "INSERT OR IGNORE INTO account (legal_entity_id, code, name, account_type, created_at_ns)
+             VALUES (?1, ?2, ?2, ?3, 1)",
+            rusqlite::params![s.company_a, code, kind],
+        )
+        .unwrap();
+    }
+    let acct = |code: &str| -> i64 {
+        c.query_row(
+            "SELECT id FROM account WHERE legal_entity_id = ?1 AND code = ?2",
+            rusqlite::params![s.company_a, code],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+    c.execute(
+        "INSERT INTO journal (legal_entity_id, entry_date, period, status, total_cents, created_by, created_at_ns)
+         VALUES (?1, ?2, ?3, 'draft', ?4, 'test', 1)",
+        rusqlite::params![s.company_a, day, day[..7].replace('-', "").parse::<i64>().unwrap(), sales + labor],
+    )
+    .unwrap();
+    let j = c.last_insert_rowid();
+    let line = |a: i64, d: i64, cr: i64| {
+        c.execute(
+            "INSERT INTO journal_line (journal_id, account_id, unit_id, debit_cents, credit_cents) VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![j, a, unit, d, cr],
+        )
+        .unwrap();
+    };
+    line(acct("1000"), sales, 0);
+    line(acct("4000"), 0, sales);
+    line(acct("6000"), labor, 0);
+    line(acct("1000"), 0, labor);
+    c.execute("UPDATE journal SET status = 'posted' WHERE id = ?1", [j])
+        .unwrap();
+}
+
+fn share(s: &Sample, who: &str) -> CoreResult<(Vec<LaborShare>, LaborShare)> {
+    labor_share(
+        &s.conn,
+        &at(who, now()),
+        None,
+        monday(),
+        monday() + 7 * 24 * HOUR,
+    )
+}
+
+#[test]
+fn labor_share_needs_the_books_and_hides_pay_below_three_people() {
+    let (s, _, _) = week();
+    book(&s, s.location_1, "2026-12-15", 400_000, 100_000);
+    book(&s, s.location_1, "2026-12-07", 999_999, 999_999);
+    // Managers and HR see hours, not labor cost.
+    for who in [MANAGER, HR, ANN, STRANGER] {
+        assert!(share(&s, who).is_err(), "{who}");
+    }
+    // Two people worked: sales show, labor stays hidden.
+    let (rows, total) = share(&s, OWNER).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        (rows[0].place_id, rows[0].sales_cents, rows[0].people),
+        (Some(s.location_1), 400_000, 2)
+    );
+    assert_eq!(rows[0].labor_cents, None);
+    assert_eq!(total.pct(), None);
+    // A third person: labor is 25% of sales, for the owner and the controller.
+    give(
+        &s.conn,
+        MANAGER,
+        CY,
+        Role::Staff,
+        s.location_1,
+        Mode::Operate,
+    );
+    people::save_person(
+        &s.conn,
+        &at(HR, monday() - 30 * 24 * HOUR),
+        &PersonInput {
+            id: None,
+            display_name: "Cy".into(),
+            work_email: None,
+            work_phone: None,
+            principal: Some(CY.into()),
+            personal: None,
+        },
+        Some(&JobInput {
+            id: None,
+            person_id: 0,
+            company_id: s.company_a,
+            location_id: Some(s.location_1),
+            job_title_id: None,
+            manager_id: None,
+            start_date: "2026-01-05".into(),
+            end_date: None,
+            pay_type: PayType::Hourly,
+            remote: None,
+        }),
+    )
+    .unwrap();
+    work(&s, CY, t("2026-12-14", 9, 0), Some(t("2026-12-14", 12, 0)));
+    for who in [OWNER, CONTROLLER] {
+        let (rows, total) = share(&s, who).unwrap();
+        assert_eq!(rows[0].labor_cents, Some(100_000), "{who}");
+        assert_eq!(rows[0].pct(), Some(25));
+        assert_eq!(
+            (total.sales_cents, total.labor_cents, total.people),
+            (400_000, Some(100_000), 3)
+        );
+    }
+    // Another place: nothing posted, so nothing to show.
+    let (rows, total) = labor_share(
+        &s.conn,
+        &at(OWNER, now()),
+        Some(s.location_2),
+        monday(),
+        monday() + 7 * 24 * HOUR,
+    )
+    .unwrap();
+    assert!(rows.is_empty());
+    assert_eq!((total.sales_cents, total.pct()), (0, None));
 }

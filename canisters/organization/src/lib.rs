@@ -1179,6 +1179,20 @@ fn time_team_hours(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult
     })
 }
 
+/// Labor cost as a share of posted sales, per place and in total (#547).
+/// Owner and finance roles only (`ledger.read`).
+#[ic_cdk::query]
+fn time_labor_share(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult<LaborSharesView> {
+    let place = place_id.map(id).transpose()?;
+    guard::query("time_labor_share", |c, ctx| {
+        let (places, total) = bos_core::team_hours::labor_share(c, ctx, place, from_ns, to_ns)?;
+        Ok(LaborSharesView {
+            places: places.into_iter().map(Into::into).collect(),
+            total: total.into(),
+        })
+    })
+}
+
 /// Team hours as a CSV file, cells guarded against formulas. Audited.
 #[ic_cdk::update]
 fn time_team_hours_csv(place_id: Option<u64>, from_ns: u64, to_ns: u64) -> ApiResult<String> {

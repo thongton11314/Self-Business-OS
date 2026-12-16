@@ -13847,6 +13847,26 @@
     "text": "Toàn công ty",
     "source": "c9f1ebfc"
   },
+  "hours.laborTitle": {
+    "text": "Chi phí nhân công",
+    "source": "9f4d1612"
+  },
+  "hours.laborSub": {
+    "text": "{labor} trên {sales} doanh thu",
+    "source": "b5d8a279"
+  },
+  "hours.laborNoSales": {
+    "text": "Chưa có doanh thu",
+    "source": "76f5ce0c"
+  },
+  "hours.laborHidden": {
+    "text": "Ẩn: ít hơn 3 người làm việc ở đây",
+    "source": "2cc455a3"
+  },
+  "hours.laborSource": {
+    "text": "Từ sổ sách: lương, thuế lương và phúc lợi so với doanh thu đã ghi; hiện khi lương đã được ghi sổ.",
+    "source": "24daef3d"
+  },
   "tasks.reviews.one": {
     "text": "Rà soát {period}: {place} chưa ký duyệt",
     "source": "7a13232f"

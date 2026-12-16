@@ -3,7 +3,7 @@ import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testin
 import type { ReactNode } from "react";
 import { AuthValueProvider, type Auth } from "../auth/auth";
 import type { TeamHoursRowView, TeamHoursView } from "../bindings/organization/organization";
-import { onTimeRate, periodFromAddress, periodRange, rowFlags, TeamHoursScreen, TeamHoursTab } from "./TeamHours";
+import { LaborTile, onTimeRate, periodFromAddress, periodRange, rowFlags, TeamHoursScreen, TeamHoursTab } from "./TeamHours";
 
 const signedIn = { state: "signed-in", principal: "aaaaa-aa", signIn: async () => {}, signOut: async () => {} } as unknown as Auth;
 const wrapper = ({ children }: { children: ReactNode }) => <AuthValueProvider value={signedIn}>{children}</AuthValueProvider>;
@@ -120,4 +120,38 @@ test("the tab opens on today, switches to the year, and exports through the cani
   expect(await screen.findByText("Hours worked")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
   await waitFor(() => expect(csv).toHaveBeenCalled());
+});
+
+const share = (sales: bigint, labor: bigint | undefined, pct: number | undefined) => ({ place_id: undefined, sales_cents: sales, labor_cents: labor, people: 4, pct });
+
+test("labor cost shows for the books' readers on this week and the year, never today", async () => {
+  window.history.replaceState(null, "", "/time?tab=hours&period=week");
+  const laborShare = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: { places: [], total: share(400_000n, 100_000n, 25) } }));
+  const api = { time_team_hours: vi.fn(async () => ({ __kind__: "Ok" as const, Ok: data([row({ minutes: 60n })]) })), time_team_hours_csv: vi.fn(), time_labor_share: laborShare };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TeamHoursTab api={api as never} nodes={nodes} labor />
+    </QueryClientProvider>,
+  );
+  const tile = await screen.findByTestId("labor-tile");
+  expect(tile.textContent).toContain("25%");
+  expect(tile.textContent).toContain("$1,000 of $4,000 in sales");
+  fireEvent.click(screen.getByRole("button", { name: "Today" }));
+  await waitFor(() => expect(screen.queryByTestId("labor-tile")).toBeNull());
+  expect(laborShare).toHaveBeenCalledTimes(1);
+});
+
+test("labor cost says no sales yet, hides small places, and isn't asked for without the books", async () => {
+  expect(render(<LaborTile data={{ places: [], total: share(0n, 0n, undefined) }} />).container.textContent).toContain("No sales yet");
+  expect(render(<LaborTile data={{ places: [], total: share(500n, undefined, undefined) }} />).container.textContent).toContain("Hidden: fewer than 3 people");
+  window.history.replaceState(null, "", "/time?tab=hours&period=week");
+  const laborShare = vi.fn();
+  const api = { time_team_hours: vi.fn(async () => ({ __kind__: "Ok" as const, Ok: data([row({ minutes: 60n })]) })), time_team_hours_csv: vi.fn(), time_labor_share: laborShare };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TeamHoursTab api={api as never} nodes={nodes} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findAllByRole("row", { name: /Ann/ })).not.toHaveLength(0);
+  expect(laborShare).not.toHaveBeenCalled();
 });

@@ -415,5 +415,135 @@ pub fn team_hours_csv(
     Ok(out)
 }
 
+/// Wages, payroll taxes and benefits in the books (as on Home and Insights).
+const LABOR_FROM: &str = "6000";
+const LABOR_TO: &str = "6030";
+/// Below this many people at a place, labor cost would show someone's pay.
+pub const MIN_PEOPLE_FOR_LABOR: u32 = 3;
+
+/// Labor cost against sales at one place, or the total (`place_id` none).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LaborShare {
+    pub place_id: Option<i64>,
+    /// Posted sales (revenue accounts) in the range.
+    pub sales_cents: i64,
+    /// Posted wages, payroll taxes and benefits (6000 to 6029); none when
+    /// fewer than `MIN_PEOPLE_FOR_LABOR` people worked there.
+    pub labor_cents: Option<i64>,
+    /// People who clocked time there in the range.
+    pub people: u32,
+}
+
+impl LaborShare {
+    /// Labor as a whole percent of sales; none without sales or when hidden.
+    pub fn pct(&self) -> Option<u32> {
+        let labor = self.labor_cents?;
+        if self.sales_cents <= 0 {
+            return None;
+        }
+        Some(
+            ((labor.max(0) as i128 * 100 + self.sales_cents as i128 / 2) / self.sales_cents as i128)
+                as u32,
+        )
+    }
+}
+
+/// Labor cost as a share of sales per place and in total (#547), from the
+/// posted books between the local days holding `from_ns` and `to_ns`. Needs
+/// `ledger.read` (the owner and finance roles); places come from the caller's
+/// grants and `place`. A place where fewer than 3 people worked shows sales
+/// only, so nobody's pay can be worked out.
+pub fn labor_share(
+    conn: &Connection,
+    ctx: &Ctx,
+    place: Option<i64>,
+    from_ns: u64,
+    to_ns: u64,
+) -> CoreResult<(Vec<LaborShare>, LaborShare)> {
+    check_range(from_ns, to_ns)?;
+    let grants = access::active_grants(conn, &ctx.actor, ctx.now_ns)?;
+    if !grants
+        .iter()
+        .any(|g| access::grants_allow(std::slice::from_ref(g), cap::LEDGER_READ, &[g.node_id]))
+    {
+        return Err(CoreError::Denied(
+            "labor cost needs access to the books".into(),
+        ));
+    }
+    let root = org::root(conn)?.ok_or_else(|| CoreError::NotFound("organization".into()))?;
+    let tz = org::get(conn, root)?.time_zone;
+    let first = localtime::local_date(from_ns, &tz);
+    let last = localtime::local_date(to_ns - 1, &tz);
+    let mut stmt = conn.prepare_cached(&format!(
+        "SELECT l.unit_id,
+             coalesce(sum(CASE WHEN a.account_type = 'revenue' THEN l.credit_cents - l.debit_cents END), 0),
+             coalesce(sum(CASE WHEN a.account_type = 'expense' AND a.code >= '{LABOR_FROM}' AND a.code < '{LABOR_TO}'
+                          THEN l.debit_cents - l.credit_cents END), 0)
+         FROM journal_line l JOIN journal j ON j.id = l.journal_id JOIN account a ON a.id = l.account_id
+         WHERE j.status = 'posted' AND j.entry_date BETWEEN ?1 AND ?2
+           AND a.account_type IN ('revenue', 'expense')
+         GROUP BY l.unit_id"
+    ))?;
+    let money = stmt
+        .query_map([&first, &last], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT place_id, count(DISTINCT person_id) FROM time_entry
+         WHERE started_at_ns < ?2 AND (ended_at_ns IS NULL OR ended_at_ns > ?1)
+         GROUP BY place_id",
+    )?;
+    let people: HashMap<i64, u32> = stmt
+        .query_map([from_ns as i64, to_ns as i64], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)? as u32))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut rows = Vec::new();
+    let mut total = LaborShare::default();
+    let mut total_labor = 0i64;
+    let mut counted = std::collections::HashSet::new();
+    for (unit, sales, labor) in money {
+        let a = access::ancestors(conn, unit)?;
+        if !access::grants_allow(&grants, cap::LEDGER_READ, &a)
+            || place.is_some_and(|p| !a.contains(&p))
+        {
+            continue;
+        }
+        let n = people.get(&unit).copied().unwrap_or(0);
+        total.sales_cents += sales;
+        total_labor += labor;
+        total.people += n;
+        counted.insert(unit);
+        if sales == 0 && labor == 0 {
+            continue;
+        }
+        rows.push(LaborShare {
+            place_id: Some(unit),
+            sales_cents: sales,
+            labor_cents: (n >= MIN_PEOPLE_FOR_LABOR).then_some(labor),
+            people: n,
+        });
+    }
+    // People with time at places that posted nothing still count to the total.
+    for (unit, n) in &people {
+        if counted.contains(unit) {
+            continue;
+        }
+        let a = access::ancestors(conn, *unit)?;
+        if access::grants_allow(&grants, cap::LEDGER_READ, &a)
+            && place.is_none_or(|p| a.contains(&p))
+        {
+            total.people += n;
+        }
+    }
+    total.labor_cents = (total.people >= MIN_PEOPLE_FOR_LABOR).then_some(total_labor);
+    Ok((rows, total))
+}
+
 #[cfg(test)]
 mod tests;
