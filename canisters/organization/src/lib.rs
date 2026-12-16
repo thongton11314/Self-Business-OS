@@ -1773,7 +1773,7 @@ fn set_bill_repeat_state(repeat_id: u64, action: RepeatAction) -> ApiResult<()> 
 }
 
 /// The caller's Home: cash, what needs them, alerts, location health and what
-/// is coming up, shaped by their own grants. A free query (decision 0078):
+/// is coming up, shaped by their own grants. A free query (decision 0079):
 /// nothing is approved from Home's numbers; approving goes through
 /// `decide_task` or the record's own screen, which check the amount.
 #[ic_cdk::query]
@@ -1784,7 +1784,7 @@ fn home_view() -> ApiResult<HomeView> {
 }
 
 /// Home as a paid update call, kept so the Candid interface stays backward
-/// compatible; the app reads `home_view` (decision 0078).
+/// compatible; the app reads `home_view` (decision 0079).
 #[ic_cdk::update]
 fn home() -> ApiResult<HomeView> {
     guard::update("home", None, |c, ctx| {
@@ -1813,7 +1813,7 @@ fn home_targets() -> ApiResult<Vec<HomeTargetView>> {
 }
 
 /// The caller's tasks: approvals waiting for them under their current grants,
-/// their reminders and mentions. A free query (decision 0078); approving one
+/// their reminders and mentions. A free query (decision 0079); approving one
 /// sends back the card's text and `decide_task` checks it.
 #[ic_cdk::query]
 fn task_inbox() -> ApiResult<Vec<TaskView>> {
@@ -1826,7 +1826,7 @@ fn task_inbox() -> ApiResult<Vec<TaskView>> {
 }
 
 /// Tasks as a paid update call, kept so the Candid interface stays backward
-/// compatible; the app reads `task_inbox` (decision 0078).
+/// compatible; the app reads `task_inbox` (decision 0079).
 #[ic_cdk::update]
 fn tasks() -> ApiResult<Vec<TaskView>> {
     guard::update("tasks", None, |c, ctx| {
@@ -1849,7 +1849,7 @@ fn add_reminder(reminder: ReminderView) -> ApiResult<u64> {
 /// Approves, or sends back with a note, an approval from the Tasks inbox by
 /// its key, such as `claim:12` (#387). Same rules as each item's own screen.
 /// An approval passes `shown`, the card's title as the person saw it (amount
-/// included); it is refused if the canister's copy differs (decision 0078).
+/// included); it is refused if the canister's copy differs (decision 0079).
 #[ic_cdk::update]
 fn decide_task(key: String, approve: bool, note: String, shown: Option<String>) -> ApiResult<()> {
     if key.len() > 64 || note.len() > 1_000 || shown.as_ref().is_some_and(|t| t.len() > 1_000) {

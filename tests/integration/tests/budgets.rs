@@ -107,7 +107,7 @@ fn a_manager_drafts_and_the_owner_approves() {
     update::<ApiResult<()>>(&pic, id, manager, "submit_budget", (b,)).unwrap();
 
     // The owner finds it in Tasks and approves it.
-    // Tasks is a free query (decision 0078), so approving from it must name
+    // Tasks is a free query (decision 0079), so approving from it must name
     // the card as the owner saw it.
     let tasks: Vec<TaskView> = query::<ApiResult<_>>(&pic, id, owner, "task_inbox", ()).unwrap();
     let card = tasks

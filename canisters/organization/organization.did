@@ -4490,7 +4490,7 @@ service : () -> {
   // Approves, or sends back with a note, an approval from the Tasks inbox by
   // its key, such as `claim:12` (#387). Same rules as each item's own screen.
   // An approval passes `shown`, the card's title as the person saw it (amount
-  // included); it is refused if the canister's copy differs (decision 0078).
+  // included); it is refused if the canister's copy differs (decision 0079).
   decide_task : (text, bool, text, opt text) -> (Result_5);
   // Approves a time fix, or sends it back with a note.
   decide_time_fix : (nat64, bool, opt text) -> (Result_5);
@@ -4602,12 +4602,12 @@ service : () -> {
   // A company's hire requests the caller can see, newest first.
   hire_requests : (nat64) -> (Result_79) query;
   // Home as a paid update call, kept so the Candid interface stays backward
-  // compatible; the app reads `home_view` (decision 0078).
+  // compatible; the app reads `home_view` (decision 0079).
   home : () -> (Result_80);
   // Margin targets and cash floors at places the caller reads.
   home_targets : () -> (Result_81) query;
   // The caller's Home: cash, what needs them, alerts, location health and what
-  // is coming up, shaped by their own grants. A free query (decision 0078):
+  // is coming up, shaped by their own grants. A free query (decision 0079):
   // nothing is approved from Home's numbers; approving goes through
   // `decide_task` or the record's own screen, which check the amount.
   home_view : () -> (Result_80) query;
@@ -5258,11 +5258,11 @@ service : () -> {
   // Tags the caller's open entry to a client or project.
   tag_time : (TimeTag) -> (Result_5);
   // The caller's tasks: approvals waiting for them under their current grants,
-  // their reminders and mentions. A free query (decision 0078); approving one
+  // their reminders and mentions. A free query (decision 0079); approving one
   // sends back the card's text and `decide_task` checks it.
   task_inbox : () -> (Result_192) query;
   // Tasks as a paid update call, kept so the Candid interface stays backward
-  // compatible; the app reads `task_inbox` (decision 0078).
+  // compatible; the app reads `task_inbox` (decision 0079).
   tasks : () -> (Result_192);
   // The team the caller can see, by the state remote people work from and by
   // place for everyone else, with how many are clocked in. Counts only.

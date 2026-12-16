@@ -384,7 +384,7 @@ export function ForYouCard({ tasks }: { tasks: readonly TaskView[] }) {
             .slice(0, 3)
             .map((x) => (
               <li key={x.key}>
-                <AppLink path={x.path ?? "/tasks"} className="flex min-h-11 items-center justify-between gap-2 py-2">
+                <AppLink path={x.path ?? "/home/needs-you"} className="flex min-h-11 items-center justify-between gap-2 py-2">
                   <span>
                     {x.title}
                     {x.late && <span className="ml-2 text-xs font-semibold text-red-700 dark:text-red-400">{t("today.late")}</span>}
@@ -395,7 +395,7 @@ export function ForYouCard({ tasks }: { tasks: readonly TaskView[] }) {
             ))}
         </ul>
       )}
-      <AppLink path="/tasks" className={link}>
+      <AppLink path="/home/needs-you" className={link}>
         {t("today.allTasks")}
       </AppLink>
     </div>

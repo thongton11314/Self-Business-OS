@@ -306,7 +306,7 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
 /// A bill has no send-back: it is changed or voided on the Bills screen.
 ///
 /// The inbox is read by a query, which one replica answers without consensus
-/// (decision 0078). So an approval carries `shown`, the card's text as the
+/// (decision 0079). So an approval carries `shown`, the card's text as the
 /// person saw it, amount included; it goes through only if that is still what
 /// the canister holds, so a wrong amount from a faulty replica can't be
 /// approved.
@@ -353,7 +353,7 @@ pub fn decide(
 const APPROVAL_PREFIXES: &[&str] = &["claim", "timesheet", "bill", "invoice_credit", "budget"];
 
 /// Refuses an approval unless the card the person saw matches the canister's
-/// own copy now (decision 0078).
+/// own copy now (decision 0079).
 fn check_shown(conn: &Connection, ctx: &Ctx, key: &str, shown: Option<&str>) -> CoreResult<()> {
     let now = approvals(conn, ctx)?;
     let Some(task) = now.iter().find(|t| t.key == key) else {
@@ -863,7 +863,7 @@ mod tests {
 
     #[test]
     fn an_approval_must_match_the_card_the_person_saw() {
-        // Decision 0078: the inbox is a query, so the approval re-checks it.
+        // Decision 0079: the inbox is a query, so the approval re-checks it.
         let (s, _, id) = setup();
         let key = format!("claim:{id}");
         let mai = at(MAI, NOW);

@@ -14,8 +14,8 @@ import { money, periodLabel } from "../books/money";
 import { thisMonth } from "../dashboards/DashboardsPage";
 import { ScopeTag } from "./ScopeTag";
 import { FilterBar, Widget } from "../dashboards/DashboardsPage";
-import { localizeDates, shortDate, useT } from "../i18n";
-import { AppLink } from "../nav/AppLink";
+import { useT } from "../i18n";
+import { TaskList } from "../pages/TasksPage";
 import { useNodes } from "../shell/data";
 import { Alerts, Places, change, pct } from "../pages/HomePage";
 import { groupReviewReminders, localToday } from "../tasks/reviewReminders";
@@ -175,13 +175,16 @@ export function Kpis({ home, cash, money: rev, filter, period }: { home: HomeVie
   );
 }
 
-/** Needs you with the actual items (up to 5), each with one button to act on it. */
+/** Rows Home's Needs you shows before "See N more" (board 102). */
+const NEEDS_ROWS = 6;
+
+/** Needs you: the task list itself (Tasks folded into Home, 0078), with the alerts counted in its badge. */
 export function NeedsYouList({ home }: { home: HomeView }) {
   const { t, tn } = useT();
   const { api, principal } = useAuth();
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.task_inbox()) });
   const grouped: TaskView[] = groupReviewReminders(tasks.data ?? [], localToday());
-  const items = grouped.slice(0, 5);
+  const items = grouped;
   const waiting = home.needs_you.reduce((n, w) => n + w.count, 0);
   // The badge counts what the card lists (tasks as grouped) plus its alerts.
   const count = (tasks.data ? grouped.length : waiting) + home.alerts.length;
@@ -192,7 +195,7 @@ export function NeedsYouList({ home }: { home: HomeView }) {
           {t("home.needsYou")} <span className="ml-1 rounded-full bg-teal-700 px-2 text-sm text-white">{count}</span>
         </h2>
         <ScopeTag text={t("home.scope.now")} />
-        <Link to="/tasks" className="ml-auto text-sm font-medium text-teal-700 underline-offset-2 hover:underline dark:text-teal-400">
+        <Link to="/home/needs-you" className="ml-auto text-sm font-medium text-teal-700 underline-offset-2 hover:underline dark:text-teal-400">
           {t("home.openTasks")}
         </Link>
       </div>
@@ -206,21 +209,8 @@ export function NeedsYouList({ home }: { home: HomeView }) {
       ) : items.length === 0 ? (
         <p className="mt-2 text-sm text-slate-500">{t("home.nothingWaiting")}</p>
       ) : (
-        <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
-          {items.map((x) => (
-            <li key={x.key} className="flex items-center gap-3 py-2">
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{localizeDates(x.title)}</p>
-                {x.due_date && <p className={`whitespace-nowrap ${x.late ? "text-red-700 dark:text-red-400" : "text-slate-500"}`}>{t("home.dueOn", { date: shortDate(x.due_date) })}</p>}
-              </div>
-              {x.path && (
-                <AppLink path={x.path} className="shrink-0 rounded-md bg-teal-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-800">
-                  {t("home.open")}
-                </AppLink>
-              )}
-            </li>
-          ))}
-        </ul>
+        // The task list itself (0078, board 102): grouped by kind, Approve and Send back on the row.
+        api && tasks.data && <TaskList api={api} tasks={tasks.data} compact={NEEDS_ROWS} />
       )}
     </section>
   );

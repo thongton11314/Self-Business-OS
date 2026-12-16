@@ -1,4 +1,4 @@
-# 0078. Home and Tasks load as free queries; approvals check what was shown
+# 0079. Home and Tasks load as free queries; approvals check what was shown
 
 - Status: Accepted
 - Approved: 2026-12-16 by the owner, on the decision card "Switch Home and Tasks to free calls, with amounts checked at approval?" ("Yes, Home and Tasks as free calls") in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSd6MZX6S1fmHK4fYB8yEFgXj)

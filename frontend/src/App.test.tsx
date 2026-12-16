@@ -92,9 +92,10 @@ test("the owner's desktop menu", async () => {
   const menu = await screen.findByRole("navigation", { name: "Main menu" });
   // Grouped by the work (0067, board 60): on Home only the group headings show,
   // with Settings at the bottom; the group in use opens.
-  expect(items(menu)).toEqual(["Home", "Tasks", "Sales", "Expenses", "Bank", "People", "Insights", "Reports", "Accounting", "Settings"]);
-  expect(within(menu).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-  expect(items(screen.getByRole("navigation", { name: "Bottom bar" }))).toEqual(["Home", "Tasks", "Ask", "Reports", "More"]);
+  expect(items(menu)).toEqual(["Home", "Overview", "Needs you", "Sales", "Expenses", "Bank", "People", "Insights", "Reports", "Accounting", "Settings"]);
+  // Tasks is Home › Needs you (0078): on Home, Overview is the current item.
+  expect(within(menu).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  expect(items(screen.getByRole("navigation", { name: "Bottom bar" }))).toEqual(["Home", "Time", "Ask", "Reports", "More"]);
   expect(await screen.findByRole("combobox", { name: "Scope" })).toHaveDisplayValue("Organization: Sample Org");
 });
 

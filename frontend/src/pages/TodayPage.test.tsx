@@ -191,9 +191,9 @@ test("For you shows the first three tasks, each linking to where it is done", ()
   render(<ForYouCard tasks={[task(1n, "/expenses"), task(2n), task(3n), task(4n)]} />);
   expect(screen.getAllByRole("listitem")).toHaveLength(3);
   expect(screen.getByRole("link", { name: /Task 1/ })).toHaveAttribute("href", "/expenses");
-  expect(screen.getByRole("link", { name: /Task 2/ })).toHaveAttribute("href", "/tasks");
+  expect(screen.getByRole("link", { name: /Task 2/ })).toHaveAttribute("href", "/home/needs-you");
   expect(screen.getByText("Late")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "See all tasks" })).toHaveAttribute("href", "/tasks");
+  expect(screen.getByRole("link", { name: "See all tasks" })).toHaveAttribute("href", "/home/needs-you");
 });
 
 test("a shift clocked out automatically asks the person to fix the time they left", () => {

@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { NodeKindKey } from "../bindings/organization/enums";
 import type { NodeView, ScheduleWeekView, ShiftView } from "../bindings/organization/organization";
 import { addDays, meters, minOf, minText, MyShifts, NearWork, NearWorkSetting, SchedulePlanner } from "./Schedule";
+import { pressable } from "../test-utils";
 
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
 const nodes: NodeView[] = [
@@ -57,7 +58,7 @@ test("a manager adds a shift, sees the draft and publishes the week", async () =
   fireEvent.change(screen.getByLabelText("Ends"), { target: { value: "15:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Add a shift" }));
   await waitFor(() => expect(api.save_shift).toHaveBeenCalledWith({ id: undefined, place_id: 3n, person_id: 7n, day: "2026-12-21", start_min: 420, end_min: 900 }));
-  fireEvent.click(screen.getByRole("button", { name: "Publish to the team (1 new)" }));
+  fireEvent.click(await pressable("Publish to the team (1 new)"));
   await waitFor(() => expect(api.publish_schedule).toHaveBeenCalledWith(3n, "2026-12-21"));
   expect(await screen.findByText("Published 1 shifts; each person was told")).toBeInTheDocument();
 });

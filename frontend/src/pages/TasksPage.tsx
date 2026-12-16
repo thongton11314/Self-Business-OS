@@ -1,4 +1,4 @@
-// Tasks (#104): one inbox per person of approvals waiting for them, their
+// Needs you (Tasks until 0078, #607; at Home › Needs you, and as Home's card): one inbox per person of approvals waiting for them, their
 // reminders and mentions, with due dates (design doc module 13, mockup board 2).
 // Approvals come from the approval queues under the caller's current grants, so
 // one decided by another approver leaves every inbox on the next load.
@@ -7,6 +7,8 @@
 // The decision waits a few seconds behind an Undo; on a phone, swipe right to
 // approve and left to send back.
 import { AppLink } from "../nav/AppLink";
+import { Link } from "@tanstack/react-router";
+import { useTabParam } from "../nav/tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { ok, type Api } from "../api/organization";
@@ -39,21 +41,37 @@ export function dueLabel(date: string): string {
 }
 
 const APPROVALS = new Set<TaskKindKey>([TaskKindKey.Claim, TaskKindKey.Timesheet, TaskKindKey.Bill, TaskKindKey.InvoiceCredit, TaskKindKey.Budget]);
+
+/** The filter chips over the list (board 102): every item belongs to one group. */
+export const KIND_GROUPS = ["all", "approvals", "reminders"] as const;
+export type KindGroup = (typeof KIND_GROUPS)[number];
+const GROUP_LABEL: Record<KindGroup, MessageKey> = { all: "needs.all", approvals: "needs.approvals", reminders: "needs.reminders" };
+export function groupOf(kind: TaskKindKey): Exclude<KindGroup, "all"> {
+  return APPROVALS.has(kind) ? "approvals" : "reminders";
+}
+/** Rows that may be approved together (board 104): timesheets, each still decided on its own by the canister. */
+export function bulkable(task: TaskView): boolean {
+  return task.kind === TaskKindKey.Timesheet;
+}
 /** How long a decision waits behind its Undo before it is saved. */
 export const UNDO_MS = 5_000;
 /** How far a card is swiped before it counts. */
 const SWIPE_PX = 96;
 
+/** Home › Needs you: the whole list, filtered by kind in the address (?tab=approvals). */
 export function TasksPage() {
   const { api, files, principal } = useAuth();
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.task_inbox()), retry: false });
   const { t } = useT();
+  const [kind, setKind] = useTabParam<KindGroup>(KIND_GROUPS, "all");
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t("tasks.title")}</h1>
+      <h1 className="text-2xl font-semibold">{t("needs.title")}</h1>
       {tasks.isLoading && <p className="text-slate-500">{t("tasks.loading")}</p>}
       {tasks.isError && <p className="text-slate-500">{t("tasks.loadError")}</p>}
-      {tasks.data && api && <TaskList api={api} tasks={tasks.data} receipt={files ? async (fileId) => blobToDataUrl(await downloadFile(api, files, fileId)) : undefined} />}
+      {tasks.data && api && (
+        <TaskList api={api} tasks={tasks.data} kind={kind} onKind={setKind} bulk receipt={files ? async (fileId) => blobToDataUrl(await downloadFile(api, files, fileId)) : undefined} />
+      )}
       {api && <AddReminder api={api} />}
     </section>
   );
@@ -61,7 +79,26 @@ export function TasksPage() {
 
 type Held = { task: TaskView; approve: boolean; note: string };
 
-export function TaskList({ api, tasks, receipt }: { api: Pick<Api, "finish_task" | "decide_task">; tasks: readonly TaskView[]; receipt?: (fileId: bigint) => Promise<string> }) {
+export function TaskList({
+  api,
+  tasks,
+  receipt,
+  kind: kindProp,
+  onKind,
+  bulk = false,
+  compact,
+}: {
+  api: Pick<Api, "finish_task" | "decide_task">;
+  tasks: readonly TaskView[];
+  receipt?: (fileId: bigint) => Promise<string>;
+  /** The kind chip that is on; kept inside the list when no `onKind` is given. */
+  kind?: KindGroup;
+  onKind?: (k: KindGroup) => void;
+  /** Tick timesheets and approve them together (Home › Needs you). */
+  bulk?: boolean;
+  /** Home's card: this many rows, no frame, and a link to the full list for the rest. */
+  compact?: number;
+}) {
   // Done takes the task off the list at once; it comes back if the save fails (#44).
   // A grouped row of late reviews (#518) finishes every reminder it stands for.
   const finish = useOptimisticSave<readonly bigint[], null, readonly TaskView[]>({
@@ -75,23 +112,98 @@ export function TaskList({ api, tasks, receipt }: { api: Pick<Api, "finish_task"
   const decisions = useDecisions(api);
   const { t } = useT();
   const [today] = useState(() => localToday());
-  const shown: ShownTask[] = groupReviewReminders(
+  const all: ShownTask[] = groupReviewReminders(
     tasks.filter((x) => !decisions.hidden.has(x.key)),
     today,
   );
-  // 20 at a time (#509).
-  const [limit, setLimit] = useState(TASK_PAGE);
+  const [ownKind, setOwnKind] = useState<KindGroup>("all");
+  const kind = kindProp ?? ownKind;
+  const pickKind = onKind ?? setOwnKind;
+  const counts = { all: all.length, approvals: 0, reminders: 0 };
+  for (const x of all) counts[groupOf(x.kind)]++;
+  const shown = kind === "all" ? all : all.filter((x) => groupOf(x.kind) === kind);
+  // 20 at a time (#509); Home's card shows a few and links to the rest.
+  const [limit, setLimit] = useState(compact ?? TASK_PAGE);
   const late = shown.filter((x) => x.late).length;
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const canBulk = bulk ? shown.filter(bulkable) : [];
+  const chosen = canBulk.filter((x) => picked.has(x.key));
+  const toggle = (key: string) =>
+    setPicked((set) => {
+      const next = new Set(set);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const chips = all.length > 0 && (
+    <div role="group" aria-label={t("needs.kinds")} className="flex flex-wrap gap-2">
+      {KIND_GROUPS.filter((g) => g === "all" || counts[g] > 0).map((g) => (
+        <button
+          key={g}
+          type="button"
+          aria-pressed={kind === g}
+          onClick={() => pickKind(g)}
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm md:min-h-9 ${
+            kind === g ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900" : "border-slate-300 dark:border-slate-700"
+          }`}
+        >
+          {t(GROUP_LABEL[g])} <b>{counts[g]}</b>
+        </button>
+      ))}
+    </div>
+  );
+  const rows = (
+    <ul className="mt-2 divide-y divide-slate-200 overflow-hidden dark:divide-slate-800">
+      {shown.slice(0, limit).map((task) =>
+        APPROVALS.has(task.kind) ? (
+          <ApprovalRow
+            key={task.key}
+            task={task}
+            receipt={receipt}
+            onDecide={(approve, note) => decisions.hold({ task, approve, note })}
+            pick={bulk && bulkable(task) ? { on: picked.has(task.key), toggle: () => toggle(task.key) } : undefined}
+          />
+        ) : (
+          <li key={task.key} aria-label={task.title} className="flex items-start justify-between gap-3 py-3">
+            <TaskText task={task} />
+            <button
+              type="button"
+              className="min-h-11 rounded border border-slate-300 px-3 text-sm md:min-h-9 dark:border-slate-700"
+              disabled={finish.isPending}
+              onClick={() => finish.mutate(task.ids ?? [task.id])}
+            >
+              {t("tasks.done")}
+            </button>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+  const undoBar = decisions.last && (
+    <div role="status" className="flex items-center justify-between gap-3 rounded-lg bg-teal-50 px-4 py-2 text-sm font-medium text-teal-900 dark:bg-teal-950 dark:text-teal-100">
+      <span>{decisions.count > 1 ? t("needs.decidedMany", { count: decisions.count }) : t(decisions.last.approve ? "tasks.approved" : "tasks.sentBack", { title: decisions.last.task.title })}</span>
+      <button type="button" className="min-h-11 rounded border border-teal-700 px-3 dark:border-teal-300" onClick={() => decisions.undoAll()}>
+        {t("tasks.undo")}
+      </button>
+    </div>
+  );
+  if (compact !== undefined)
+    return (
+      <div className="mt-2 space-y-2">
+        {undoBar}
+        {chips}
+        {rows}
+        {shown.length > limit && (
+          <Link to="/home/needs-you" search={kind === "all" ? {} : { tab: kind }} className="text-sm font-medium text-teal-700 underline-offset-2 hover:underline dark:text-teal-400">
+            {t("needs.seeMore", { count: shown.length - limit })}
+          </Link>
+        )}
+      </div>
+    );
   return (
     <div className="space-y-3">
-      {decisions.last && (
-        <div role="status" className="flex items-center justify-between gap-3 rounded-lg bg-teal-50 px-4 py-2 text-sm font-medium text-teal-900 dark:bg-teal-950 dark:text-teal-100">
-          <span>{t(decisions.last.approve ? "tasks.approved" : "tasks.sentBack", { title: decisions.last.task.title })}</span>
-          <button type="button" className="min-h-11 rounded border border-teal-700 px-3 dark:border-teal-300" onClick={() => decisions.undo(decisions.last!.task.key)}>
-            {t("tasks.undo")}
-          </button>
-        </div>
-      )}
+      {undoBar}
+      {chips}
       {decisions.error && (
         <p role="alert" className="text-sm text-red-700">
           {t("tasks.decideFailed", { error: decisions.error })}
@@ -101,29 +213,35 @@ export function TaskList({ api, tasks, receipt }: { api: Pick<Api, "finish_task"
         <p className={card}>{t("tasks.empty")}</p>
       ) : (
         <div className={card}>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            {t("tasks.open", { count: shown.length })}
-            {late > 0 ? ` · ${t("tasks.lateCount", { count: late })}` : ""}
-          </p>
-          <ul className="mt-2 divide-y divide-slate-200 overflow-hidden dark:divide-slate-800">
-            {shown.slice(0, limit).map((task) =>
-              APPROVALS.has(task.kind) ? (
-                <ApprovalRow key={task.key} task={task} receipt={receipt} onDecide={(approve, note) => decisions.hold({ task, approve, note })} />
-              ) : (
-                <li key={task.key} aria-label={task.title} className="flex items-start justify-between gap-3 py-3">
-                  <TaskText task={task} />
-                  <button
-                    type="button"
-                    className="rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700"
-                    disabled={finish.isPending}
-                    onClick={() => finish.mutate(task.ids ?? [task.id])}
-                  >
-                    {t("tasks.done")}
-                  </button>
-                </li>
-              ),
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              {t("tasks.open", { count: shown.length })}
+              {late > 0 ? ` · ${t("tasks.lateCount", { count: late })}` : ""}
+            </p>
+            {canBulk.length > 1 && (
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="min-h-11 rounded border border-slate-300 px-3 text-sm md:min-h-9 dark:border-slate-700"
+                  onClick={() => setPicked(new Set(chosen.length === canBulk.length ? [] : canBulk.map((x) => x.key)))}
+                >
+                  {chosen.length === canBulk.length ? t("needs.selectNone") : t("needs.selectTimesheets", { count: canBulk.length })}
+                </button>
+                <button
+                  type="button"
+                  disabled={chosen.length === 0}
+                  className="min-h-11 rounded bg-teal-700 px-3 text-sm font-semibold text-white disabled:opacity-50 md:min-h-9"
+                  onClick={() => {
+                    for (const task of chosen) decisions.hold({ task, approve: true, note: "" });
+                    setPicked(new Set());
+                  }}
+                >
+                  {t("needs.approveSelected", { count: chosen.length })}
+                </button>
+              </div>
             )}
-          </ul>
+          </div>
+          {rows}
           {shown.length > limit && (
             <button type="button" className="mt-2 rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700" onClick={() => setLimit(limit + TASK_PAGE)}>
               {t("ui.showMore")}
@@ -166,7 +284,7 @@ function TaskText({ task }: { task: TaskView }) {
  * Decisions wait UNDO_MS behind an Undo, then go to `decide_task`. Leaving the
  * page saves any still waiting at once, so nothing decided is lost. An approval
  * sends the card's title as shown: Tasks is a free query, so the canister
- * checks the amount the person saw before it approves (decision 0078).
+ * checks the amount the person saw before it approves (decision 0079).
  */
 export function useDecisions(api: Pick<Api, "decide_task">) {
   const qc = useQueryClient();
@@ -203,11 +321,18 @@ export function useDecisions(api: Pick<Api, "decide_task">) {
   return {
     hidden: new Set(held.map((h) => h.task.key)),
     last: held.at(-1),
+    count: held.length,
     error,
     hold(h: Held) {
       setError(undefined);
       setHeld((list) => [...list.filter((x) => x.task.key !== h.task.key), h]);
       timers.current.set(h.task.key, { h, timer: setTimeout(() => void save(h), UNDO_MS) });
+    },
+    /** Undo every decision still waiting (one Undo for a bulk approve). */
+    undoAll() {
+      for (const p of timers.current.values()) clearTimeout(p.timer);
+      timers.current.clear();
+      setHeld([]);
     },
     undo(key: string) {
       const p = timers.current.get(key);
@@ -218,7 +343,17 @@ export function useDecisions(api: Pick<Api, "decide_task">) {
   };
 }
 
-function ApprovalRow({ task, receipt, onDecide }: { task: TaskView; receipt?: (fileId: bigint) => Promise<string>; onDecide: (approve: boolean, note: string) => void }) {
+function ApprovalRow({
+  task,
+  receipt,
+  onDecide,
+  pick,
+}: {
+  task: TaskView;
+  receipt?: (fileId: bigint) => Promise<string>;
+  onDecide: (approve: boolean, note: string) => void;
+  pick?: { on: boolean; toggle: () => void };
+}) {
   const { t } = useT();
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState("");
@@ -264,6 +399,7 @@ function ApprovalRow({ task, receipt, onDecide }: { task: TaskView; receipt?: (f
           setDx(0);
         }}
       >
+        {pick && <input type="checkbox" className="mt-1 h-6 w-6 accent-teal-700" checked={pick.on} onChange={pick.toggle} aria-label={t("needs.selectOne", { title: task.title })} />}
         {task.file_id !== undefined && receipt && (
           <div className="h-20 w-16 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
             {thumb.data && <img src={thumb.data} alt={t("tasks.receipt")} className="h-full w-full object-cover" />}
