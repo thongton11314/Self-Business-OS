@@ -1,4 +1,4 @@
-# 0068. Team hours for today, this week and the year, and performance reviews
+# 0069. Team hours for today, this week and the year, and performance reviews
 
 - Status: Accepted
 - Approved: 2026-12-16 by the owner, in the project thread ("Go for this" on the suggested metrics, then the decision card "Approve mockups 61 and 62 for team hours and reviews?", option "Approve, encrypt review text"), recorded on #534
@@ -29,6 +29,6 @@ The owner asked to see all staff hours for today, this week and the year, and as
 
 ## Consequences
 
-- #535 adds a read-only Team hours core function, a per-place grace setting and daily rollups for the year view, within the screen budget (#38).
+- #535 adds a read-only Team hours core function (aggregated in SQL so a year stays within the screen budget, #38) and a per-place on-time grace in the clock rules.
 - #536 adds review tables (one numbered migration), `reviews.manage` and `reviews.write` capabilities, and vetKey-encrypted text fields; it depends on #535 for the facts.
 - Mockup boards 61 and 62 on the [streamlined canvas](https://claude.ai/artifact/3y5w3VjGAgB4wM7FXpugBt) are approved.
