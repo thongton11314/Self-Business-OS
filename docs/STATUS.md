@@ -4,7 +4,7 @@ Last updated: 2026-12-16. Update this file in the same PR whenever something her
 
 ## Phase
 
-Releases 1 and 2 are built, merged and running on staging, with the Vietnamese interface throughout (Release 3, #13). Production isn't created yet: it waits on the owner's steps in the [go-live check](design/go-live-check-2026-12-14.md) (#33, #291). The 2026-12-14 [experience review](design/ux-review-2026-12-14.md) filed fixes for deep links, Ask tools and empty states (#365 to #367) and owner questions on menus and approvals (#364).
+Releases 1 and 2 are built, merged and running on staging, with the Vietnamese interface throughout (Release 3, #13). Production isn't created yet: it waits on the owner's steps in the [go-live check](design/go-live-check-2026-12-14.md) (#33, #291). The 2026-12-14 [experience review](design/ux-review-2026-12-14.md) filed fixes for deep links, Ask tools and empty states (#365 to #367) and owner questions on menus and approvals (#364). The 2026-12-16 [staging review](design/staging-review-2026-12-16.md) filed consistency and phone fixes (#507 to #519) and five planned features not yet built (#520 to #524), with their order for the owner in #525.
 
 ## Done
 
@@ -194,6 +194,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | 2026-12-15 | Phone notifications ([0064](decisions/0064-phone-notifications-web-push.md)): on Me, "Turn on notifications on this phone" (with Send a test, and the list of the person's phones); shift reminders and "Still working?" then also arrive as phone notifications when the app is closed. The canister makes the app's VAPID key on first use and keeps it, encrypts each message to the phone and sends it by a non-replicated outcall (~9M cycles per phone); only Google, Mozilla, Apple and Microsoft push addresses are accepted; iPhone needs the app on the Home Screen. Migration 95 | #487 |
 | 2026-12-15 | Metadata fails a PR that adds merge-conflict markers (#488): lines added by the PR that are `<<<<<<< ...`, `>>>>>>> 4706dad (ci(platform): fail PRs that add merge-conflict markers)
 | 2026-12-16 | Plaid is the bank feed: real banks connect through Plaid Link on its free Trial (10 banks); SimpleFIN stays built as a backup; Plaid Production still waits for the owner. Next step is the owner's Plaid sandbox key on staging | [0065](decisions/0065-plaid-is-the-bank-feed.md), #176 |
+| 2026-12-16 | Staging review for consistency, responsiveness and missing features: 32 screens at desktop, tablet and phone widths on the scenario data; 13 fixes filed by priority (#507 to #519), 5 planned features found unbuilt (#520 to #524), owner questions in #525 | [staging review](design/staging-review-2026-12-16.md) |
 
 ## In progress
 
