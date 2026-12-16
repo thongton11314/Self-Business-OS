@@ -37,3 +37,14 @@ test("someone else signs off", async () => {
   expect(await screen.findByText("Signed off by controller")).toBeInTheDocument();
   expect(screen.queryByLabelText("Statement ending balance")).toBeNull();
 });
+
+test("Reconcile waits for an ending balance and says so", async () => {
+  show(base);
+  await screen.findByText("Not reconciled");
+  expect(screen.getByRole("combobox", { name: "Month" })).toHaveValue(lastMonth());
+  const go = screen.getByRole("button", { name: "Reconcile" });
+  expect(go).toBeDisabled();
+  expect(screen.getByText("Enter the ending balance to reconcile")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Statement ending balance"), { target: { value: "1200.00" } });
+  expect(go).toBeEnabled();
+});

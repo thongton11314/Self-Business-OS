@@ -137,6 +137,8 @@ const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path
 const auditRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/audit", component: underAdmin(AuditPage) });
 const operationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/operations", component: underAdmin(OperationsPage) });
 const searchRoute = createRoute({ getParentRoute: () => appRoute, path: "/search", component: SearchPage });
+// Tasks became Home › Needs you (0078): old links, emails and pins still land, with their filter.
+const tasksRoute = createRoute({ getParentRoute: () => appRoute, path: "/tasks", component: () => <Navigate to="/home/needs-you" search={(s: Record<string, unknown>) => s} replace /> });
 const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup", component: SetupPage });
 
 /** A sub-page with the breadcrumb of its place in the menu above it (#371, #386). */
@@ -183,6 +185,7 @@ const routeTree = rootRoute.addChildren([
     operationsRoute,
     searchRoute,
     setupRoute,
+    tasksRoute,
   ]),
 ]);
 

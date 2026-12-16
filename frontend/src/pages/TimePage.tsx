@@ -38,9 +38,10 @@ import { useTabParam } from "../nav/tabs";
 import { useScope } from "../shell/Shell";
 import { TimelineTab } from "../time/Timeline";
 import { TeamHoursTab } from "../time/TeamHours";
+import { FIELD, SECONDARY } from "../ui/controls";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
+const input = FIELD;
+const button = SECONDARY;
 const big = "w-full rounded-xl bg-teal-600 px-4 py-4 text-lg font-semibold text-white hover:bg-teal-700 disabled:opacity-60 sm:w-auto";
 
 const NS_PER_MS = 1_000_000n;

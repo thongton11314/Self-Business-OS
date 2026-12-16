@@ -4,9 +4,10 @@ import { useState, type FormEvent } from "react";
 import { useT } from "../i18n";
 import { Avatar } from "./Avatar";
 import { PictureError } from "./picture";
+import { FIELD, PRIMARY } from "../ui/controls";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
+const input = FIELD;
+const primary = PRIMARY;
 const plain = "rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 
 /** "Tell your team who you are": a name and work phone, then you're in the directory. */

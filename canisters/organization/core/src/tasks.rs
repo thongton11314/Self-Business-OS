@@ -117,6 +117,7 @@ pub fn record_path(record: &str) -> Option<String> {
         "auto_out" => "/time".into(),
         "shift" => "/today".into(),
         "shift_request" => "/time?tab=shifts".into(),
+        "shift_review" => "/time?tab=schedule".into(),
         "open_shift" => "/time?tab=shifts".into(),
         "schedule" => "/today".into(),
         "job_move" => "/admin/people".into(),
@@ -306,12 +307,19 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
 /// (#387). Each kind goes through the same core function as its own screen,
 /// so limits, "never your own", the 24-hour holds and the audit all apply.
 /// A bill has no send-back: it is changed or voided on the Bills screen.
+///
+/// The inbox is read by a query, which one replica answers without consensus
+/// (decision 0079). So an approval carries `shown`, the card's text as the
+/// person saw it, amount included; it goes through only if that is still what
+/// the canister holds, so a wrong amount from a faulty replica can't be
+/// approved.
 pub fn decide(
     conn: &Connection,
     ctx: &Ctx,
     key: &str,
     approve: bool,
     note: &str,
+    shown: Option<&str>,
 ) -> CoreResult<()> {
     signed_in(ctx)?;
     let (prefix, id) = key
@@ -321,6 +329,9 @@ pub fn decide(
     let note = note.trim();
     if !approve && note.is_empty() && prefix != "invoice_credit" {
         return Err(CoreError::Invalid("say why you are sending it back".into()));
+    }
+    if approve && APPROVAL_PREFIXES.contains(&prefix) {
+        check_shown(conn, ctx, key, shown)?;
     }
     match (prefix, approve) {
         ("claim", true) => claims::approve(conn, ctx, id).map(|_| ()),
@@ -339,6 +350,26 @@ pub fn decide(
             "this task has nothing to approve".into(),
         )),
     }
+}
+
+/// Task keys that are approvals, whose card text carries the amount.
+const APPROVAL_PREFIXES: &[&str] = &["claim", "timesheet", "bill", "invoice_credit", "budget"];
+
+/// Refuses an approval unless the card the person saw matches the canister's
+/// own copy now (decision 0079).
+fn check_shown(conn: &Connection, ctx: &Ctx, key: &str, shown: Option<&str>) -> CoreResult<()> {
+    let now = approvals(conn, ctx)?;
+    let Some(task) = now.iter().find(|t| t.key == key) else {
+        return Err(CoreError::Invalid(
+            "this is no longer waiting for you; reload Tasks".into(),
+        ));
+    };
+    if shown != Some(task.title.as_str()) {
+        return Err(CoreError::Invalid(
+            "this changed since you opened it; reload Tasks and check it again".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// The caller's inbox: late first, then by due date, then oldest first.
@@ -787,23 +818,23 @@ mod tests {
         let key = format!("claim:{id}");
         let mai = at(MAI, NOW);
         assert!(matches!(
-            decide(&s.conn, &at(ANN, NOW), &key, true, ""),
+            decide(&s.conn, &at(ANN, NOW), &key, true, "", None),
             Err(CoreError::Denied(_) | CoreError::Invalid(_) | CoreError::NotFound(_))
         ));
         assert!(matches!(
-            decide(&s.conn, &mai, &key, false, "  "),
+            decide(&s.conn, &mai, &key, false, "  ", None),
             Err(CoreError::Invalid(_))
         ));
         assert!(matches!(
-            decide(&s.conn, &mai, "bill:1", false, "wrong amount"),
+            decide(&s.conn, &mai, "bill:1", false, "wrong amount", None),
             Err(CoreError::Invalid(_))
         ));
         assert!(matches!(
-            decide(&s.conn, &mai, "reminder:1", true, ""),
+            decide(&s.conn, &mai, "reminder:1", true, "", None),
             Err(CoreError::Invalid(_))
         ));
-        assert!(decide(&s.conn, &mai, "claim:x", true, "").is_err());
-        decide(&s.conn, &mai, &key, false, "Receipt is cut off").unwrap();
+        assert!(decide(&s.conn, &mai, "claim:x", true, "", None).is_err());
+        decide(&s.conn, &mai, &key, false, "Receipt is cut off", None).unwrap();
         assert!(
             !keys(&s, MAI, NOW).contains(&key),
             "sent back leaves the inbox"
@@ -819,8 +850,37 @@ mod tests {
     fn approving_from_tasks_approves_the_claim() {
         let (s, _, id) = setup();
         let key = format!("claim:{id}");
-        decide(&s.conn, &at(MAI, NOW), &key, true, "").unwrap();
+        let shown = title(&s, MAI, &key);
+        decide(&s.conn, &at(MAI, NOW), &key, true, "", Some(&shown)).unwrap();
         assert!(!keys(&s, MAI, NOW).contains(&key));
+    }
+
+    fn title(s: &Sample, who: &str, key: &str) -> String {
+        inbox(&s.conn, &at(who, NOW))
+            .unwrap()
+            .into_iter()
+            .find(|t| t.key == key)
+            .expect("in the inbox")
+            .title
+    }
+
+    #[test]
+    fn an_approval_must_match_the_card_the_person_saw() {
+        // Decision 0079: the inbox is a query, so the approval re-checks it.
+        let (s, _, id) = setup();
+        let key = format!("claim:{id}");
+        let mai = at(MAI, NOW);
+        let shown = title(&s, MAI, &key);
+        assert!(shown.contains('$'), "the card shows the amount: {shown}");
+        for wrong in [None, Some("Expense claim from Ann: $1.00 at Shop")] {
+            assert!(matches!(
+                decide(&s.conn, &mai, &key, true, "", wrong),
+                Err(CoreError::Invalid(_))
+            ));
+        }
+        assert!(keys(&s, MAI, NOW).contains(&key), "nothing approved");
+        // Sending back needs no match: it moves no money.
+        decide(&s.conn, &mai, &key, false, "Receipt is cut off", None).unwrap();
     }
 
     #[test]

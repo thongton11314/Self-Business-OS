@@ -5,6 +5,7 @@
 // alerts and location health; a manager their location and approvals; staff
 // their shortcuts; the accountant the bank inbox.
 import { AppLink } from "../nav/AppLink";
+import { DOT_CLASS, SHOWN_WORD, isColored, shownHealth } from "../home/health";
 import { OwnerBoard } from "../home/OwnerBoard";
 import { DESKTOP, useMedia } from "../ui/useMedia";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,7 +51,7 @@ export function HomePage() {
   const roles = useRoles();
   const manages = managesOrganization(grants, nodes);
   const setup = useSetup(manages);
-  const home = useQuery({ queryKey: ["home", principal], enabled: !!api, queryFn: async () => ok(await api!.home()), retry: false });
+  const home = useQuery({ queryKey: ["home", principal], enabled: !!api, queryFn: async () => ok(await api!.home_view()), retry: false });
   const style = useWorkStyle();
   // The team by state shows for remote and mixed businesses (0056, board 55).
   const teamWanted = style.data === WorkStyleKey.Remote || style.data === WorkStyleKey.Mixed;
@@ -98,9 +99,9 @@ export function HomeBody({
     <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0 space-y-4">
         <NeedsYou waiting={home.needs_you} alerts={home.alerts.length} />
+        {home.alerts.length > 0 && <Alerts alerts={home.alerts} />}
         {home.cash && <CashCard cash={home.cash} />}
         {home.month && <MonthCards month={home.month} />}
-        {home.alerts.length > 0 && <Alerts alerts={home.alerts} />}
         <Shortcuts home={home} staffOnly={staffOnly} />
       </div>
       <div className="min-w-0 space-y-4">
@@ -173,7 +174,7 @@ export function NeedsYou({ waiting, alerts }: { waiting: readonly WaitingView[];
         {t("home.needsYou")} <span className="ml-1 rounded-full bg-white px-2 text-sm text-teal-800">{total + alerts}</span>
       </h2>
       <p className="text-sm opacity-90">
-        <Link to="/tasks" className="underline-offset-2 hover:underline">
+        <Link to="/home/needs-you" className="underline-offset-2 hover:underline">
           {tn("home.approvals", total)}
         </Link>
         {" · "}
@@ -269,13 +270,16 @@ const HEALTH_WORD: Record<HealthKey, MessageKey> = {
   [HealthKey.Red]: "home.health.red",
 };
 
-export function Alerts({ alerts }: { alerts: readonly AlertView[] }) {
+export function Alerts({ alerts, tag }: { alerts: readonly AlertView[]; tag?: React.ReactNode }) {
   const [all, setAll] = useState(false);
   const shown = all ? alerts : alerts.slice(0, 3);
   const { t } = useT();
   return (
     <div id="alerts" className={card}>
-      <h2 className="font-semibold">{t("home.alertsTitle")}</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">{t("home.alertsTitle")}</h2>
+        {tag}
+      </div>
       <ul className="mt-2 space-y-1 text-sm">
         {shown.map((a, i) => (
           <li key={i} className="flex items-start gap-2">
@@ -295,14 +299,21 @@ export function Alerts({ alerts }: { alerts: readonly AlertView[] }) {
   );
 }
 
-export function Places({ places }: { places: readonly PlaceHealthView[] }) {
-  const troubled = places.filter((p) => p.health !== HealthKey.Green).length;
+export function Places({ places, tag }: { places: readonly PlaceHealthView[]; tag?: React.ReactNode }) {
   const { t, tn } = useT();
+  const shown = places.map((p) => shownHealth(p.health, p.revenue_cents, p.target_margin_bp));
+  const troubled = shown.filter((s) => s === "watch" || s === "act").length;
+  const blank = shown.filter((s) => !isColored(s)).length;
+  const good = places.length - troubled - blank;
+  const summary = troubled > 0 ? tn("home.someTroubled", troubled, { ok: good }) : blank > 0 ? t("home.someNoData", { ok: good, none: blank }) : t("home.allOnTrack", { count: places.length });
   return (
     <div className={card}>
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-semibold">{t("home.locations")}</h2>
-        <span className="text-xs text-slate-500">{troubled === 0 ? t("home.allOnTrack", { count: places.length }) : tn("home.someTroubled", troubled, { ok: places.length - troubled })}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold">
+          {t("home.locations")}
+          {tag}
+        </h2>
+        <span className="text-xs text-slate-500">{summary}</span>
       </div>
       {places.length > 1 && (
         <Link to="/oversight" className="text-sm underline">
@@ -310,22 +321,37 @@ export function Places({ places }: { places: readonly PlaceHealthView[] }) {
         </Link>
       )}
       <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
-        {places.map((p) => (
-          <li key={String(p.unit_id)} className="py-2 text-sm" aria-label={t("home.placeLabel", { name: p.name, health: t(HEALTH_WORD[p.health]) })}>
-            <div className="flex items-center gap-2">
-              <span className={`h-3 w-3 shrink-0 rounded-full ${DOT[p.health]}`} />
-              <Link to="/reports" className="font-medium hover:underline">
-                {p.name}
-              </Link>
-              <span className="ml-auto">{money(p.revenue_cents)}</span>
-            </div>
-            <p className="ml-5 text-slate-600 dark:text-slate-400">
-              {t("home.placeLine", { labor: money(p.labor_cents), margin: p.margin_bp === undefined ? t("home.noRevenueLower") : pct(p.margin_bp) })}
-              {p.target_margin_bp !== undefined && t("home.placeTarget", { pct: pct(p.target_margin_bp) })}
-            </p>
-            {p.reason && <p className="ml-5 text-red-700 dark:text-red-400">{p.reason}</p>}
-          </li>
-        ))}
+        {places.map((p, i) => {
+          const s = shown[i];
+          return (
+            <li key={String(p.unit_id)} className="py-2 text-sm" aria-label={t("home.placeLabel", { name: p.name, health: t(SHOWN_WORD[s]) })}>
+              <div className="flex items-center gap-2">
+                <span className={`h-3 w-3 shrink-0 rounded-full ${DOT_CLASS[s]}`} />
+                <Link to="/reports" className="font-medium hover:underline">
+                  {p.name}
+                </Link>
+                <span className="ml-auto">{s === "nodata" ? t(SHOWN_WORD[s]) : money(p.revenue_cents)}</span>
+              </div>
+              {s === "nodata" ? (
+                <p className="ml-5 text-slate-600 dark:text-slate-400">{t("home.noSalesYet")}</p>
+              ) : (
+                <p className="ml-5 text-slate-600 dark:text-slate-400">
+                  {t("home.placeLine", { labor: money(p.labor_cents), margin: p.margin_bp === undefined ? t("home.noRevenueLower") : pct(p.margin_bp) })}
+                  {p.target_margin_bp !== undefined && t("home.placeTarget", { pct: pct(p.target_margin_bp) })}
+                  {s === "notarget" && (
+                    <>
+                      {" · "}
+                      <a href="#targets" className="underline">
+                        {t("home.setTarget")}
+                      </a>
+                    </>
+                  )}
+                </p>
+              )}
+              {p.reason && <p className="ml-5 text-red-700 dark:text-red-400">{p.reason}</p>}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -404,7 +430,7 @@ export function Targets({ api, nodes }: { api: Pick<Api, "home_targets" | "set_h
   const chosen = places.find((p) => String(p.id) === node) ?? places[0];
   const current = targets.data?.find((t) => t.node_id === chosen.id);
   return (
-    <details className={card}>
+    <details id="targets" className={card}>
       <summary className="cursor-pointer font-semibold">{t("home.targets")}</summary>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{t("home.targetsHelp")}</p>
       <div className="mt-2 flex flex-wrap items-end gap-2 text-sm">

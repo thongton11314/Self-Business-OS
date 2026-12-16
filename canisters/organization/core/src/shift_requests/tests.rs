@@ -86,6 +86,13 @@ fn staff_ask_a_manager_approves_and_the_shift_is_published() {
     assert!(titles(&s, MANAGER, now())
         .iter()
         .any(|t| t.contains("Ann asks for a shift on 2026-12-26, 10:00 AM to 6:00 PM")));
+    // Needs you opens the Schedule's Requests panel for the approver.
+    let task = tasks::inbox(&s.conn, &at(MANAGER, now()))
+        .unwrap()
+        .into_iter()
+        .find(|t| t.title.contains("Ann asks for a shift"))
+        .unwrap();
+    assert_eq!(task.path().as_deref(), Some("/time?tab=schedule"));
     let mine_now = mine(&s.conn, &a).unwrap();
     assert_eq!(mine_now.len(), 1);
     assert_eq!(mine_now[0].status, Status::Pending);
@@ -107,6 +114,9 @@ fn staff_ask_a_manager_approves_and_the_shift_is_published() {
     assert!(titles(&s, ANN, now() + NS_PER_HOUR)
         .iter()
         .any(|t| t.starts_with("You got the shift on 2026-12-26")));
+    assert!(!titles(&s, MANAGER, now() + NS_PER_HOUR)
+        .iter()
+        .any(|t| t.contains("Ann asks for a shift")));
     assert!(to_approve(&s.conn, &m).unwrap().is_empty());
     // Answered once only.
     assert!(decide(&s.conn, &m, id, false, Some("no")).is_err());

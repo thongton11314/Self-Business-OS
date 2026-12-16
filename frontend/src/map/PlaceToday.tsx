@@ -7,11 +7,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ok, type Api } from "../api/organization";
+import { PIN_COLOR, shownHealth } from "../home/health";
 import { HealthKey, type MapPinView, type PlaceTodayView } from "../bindings/organization/organization";
 import { money } from "../books/money";
 import { getLang, useT } from "../i18n";
 
 export const COLOR: Record<HealthKey, string> = { [HealthKey.Green]: "#16a34a", [HealthKey.Amber]: "#d97706", [HealthKey.Red]: "#dc2626" };
+/** A pin's health as shown (#575): grey without sales or a target behind green. */
+export const pinShown = (p: Pick<MapPinView, "health" | "revenue_cents" | "target_margin_bp">) => shownHealth(p.health, p.revenue_cents, p.target_margin_bp);
+export const pinColor = (p: Pick<MapPinView, "health" | "revenue_cents" | "target_margin_bp">) => PIN_COLOR[pinShown(p)];
 
 export type TodayApi = Partial<Pick<Api, "place_today">>;
 
@@ -116,7 +120,7 @@ export function HoverCard({ api, pin }: { api: TodayApi; pin: MapPinView }) {
   return (
     <div role="status" aria-label={t("loc.today.title", { name: pin.name })} className="w-72 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
       <p className="font-semibold">
-        <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR[pin.health] }} />
+        <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: pinColor(pin) }} />
         {pin.name}
       </p>
       {pin.reason && <p className="mb-2 text-slate-500">{pin.reason}</p>}

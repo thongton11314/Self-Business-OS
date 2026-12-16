@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { MeasureKey, NodeKindKey, RoleKey, type DashboardDataView, type NodeView, type WidgetDataView } from "../bindings/organization/organization";
 import { Editor, MAX_WIDGETS } from "./DashboardBuilder";
-import { BoardBody, FilterBar, fromPeriod, toPeriod } from "./DashboardsPage";
+import { BoardBody, FilterBar, Widget, fromPeriod, toPeriod } from "./DashboardsPage";
+import { allZero, fmtShort, wrap as wrapLabel } from "./Chart";
 import { fmt, toCsv } from "./format";
 
 function wrap(ui: ReactNode) {
@@ -125,4 +126,26 @@ test("a full dashboard can't take another widget", async () => {
   expect(await screen.findByLabelText("Add a widget")).toBeDisabled();
   expect(screen.getByText(/This dashboard is full/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Remove dashboard" })).toBeInTheDocument();
+});
+
+test("charts keep full names, and an all-zero chart shows a message instead of a frame (#574)", () => {
+  expect(wrapLabel("Lone Star Taproom Lower Greenville", 120, 11)).toEqual(["Lone Star Taproom", "Lower Greenville"]);
+  expect(wrapLabel("Lotus Petal Plano", 200, 11)).toEqual(["Lotus Petal Plano"]);
+  expect(fmtShort(18_492_040n, { measure: MeasureKey.Money })).toBe("$185k");
+  expect(fmtShort(1_249_000n, { measure: MeasureKey.Money })).toBe("$12.5k");
+  const zero: WidgetDataView = {
+    widget: "revenue_expenses",
+    title: "Revenue and expenses",
+    chart: "bars",
+    measure: MeasureKey.Money,
+    series: ["Revenue", "Expenses"],
+    finding: "No revenue or expenses posted for Nov 2026 yet.",
+    period: 202611,
+    wide: false,
+    rows: [{ label: "Nov", status: 0, values: BigInt64Array.from([0n, 0n]) }],
+  };
+  expect(allZero(zero)).toBe(true);
+  render(<Widget w={zero} scope="Nov 2026" />);
+  expect(screen.getByText("Nothing to show for Nov 2026 yet")).toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: zero.finding })).not.toBeInTheDocument();
 });

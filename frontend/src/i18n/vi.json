@@ -116,8 +116,8 @@
     "source": "7cfd61b2"
   },
   "menu.tasks": {
-    "text": "Công việc",
-    "source": "399e986d"
+    "text": "Việc cần bạn",
+    "source": "eb883ee1"
   },
   "menu.reports": {
     "text": "Báo cáo",
@@ -1394,10 +1394,6 @@
   "tasks.late": {
     "text": "Trễ hạn · {due}",
     "source": "de361310"
-  },
-  "tasks.title": {
-    "text": "Công việc",
-    "source": "399e986d"
   },
   "tasks.loading": {
     "text": "Đang tải…",
@@ -5227,10 +5223,6 @@
     "text": "Bảng lương",
     "source": "3b673e3a"
   },
-  "pay.company": {
-    "text": "Công ty",
-    "source": "c1bf0f5c"
-  },
   "pay.lead": {
     "text": "Dùng được với mọi nhà cung cấp dịch vụ lương: duyệt kỳ lương ở đây, xuất cho nhà cung cấp, rồi nhập sổ lương của họ.",
     "source": "b04c720d"
@@ -7526,10 +7518,6 @@
   "books.title": {
     "text": "Sổ sách",
     "source": "d9d036b1"
-  },
-  "books.company": {
-    "text": "Công ty",
-    "source": "c1bf0f5c"
   },
   "books.sections": {
     "text": "Các mục sổ sách",
@@ -13067,21 +13055,13 @@
     "text": "Tổng quan doanh nghiệp",
     "source": "820c9682"
   },
-  "home.reviewApprovals": {
-    "text": "Xem các phê duyệt",
-    "source": "781bcbf1"
-  },
   "home.openTasks": {
-    "text": "Mở mọi việc",
-    "source": "ace8427c"
+    "text": "Mở toàn bộ danh sách",
+    "source": "60266245"
   },
   "home.openMap": {
     "text": "Mở bản đồ",
     "source": "1cc3bc34"
-  },
-  "home.moneyOut": {
-    "text": "Tiền chi, {period}",
-    "source": "cfce03ac"
   },
   "hire.past": {
     "text": "Đã bắt đầu và đã đóng ({count})",
@@ -13231,10 +13211,6 @@
     "text": "Đã duyệt",
     "source": "c699109a"
   },
-  "plansHome.noneAsk": {
-    "text": "Chưa có kế hoạch. Bắt đầu từ kết quả năm ngoái của {place}. Bạn dự kiến bán nhiều hơn bao nhiêu?",
-    "source": "b340f830"
-  },
   "plansHome.noneWait": {
     "text": "Chưa có kế hoạch. Quản lý hoặc kế toán sẽ lập.",
     "source": "dd93e183"
@@ -13247,14 +13223,6 @@
     "text": "Như cũ",
     "source": "4d38965b"
   },
-  "plansHome.start": {
-    "text": "Lập kế hoạch",
-    "source": "11ff673f"
-  },
-  "plansHome.draftText": {
-    "text": "Bản nháp với doanh số {sales}. Gửi duyệt khi thấy ổn.",
-    "source": "059833bd"
-  },
   "plansHome.returned": {
     "text": "Đã trả lại: {note}",
     "source": "2b1c86ac"
@@ -13262,22 +13230,6 @@
   "plansHome.continue": {
     "text": "Tiếp tục kế hoạch",
     "source": "cf0be83a"
-  },
-  "plansHome.waitingText": {
-    "text": "{who} đã gửi kế hoạch này để bạn duyệt.",
-    "source": "c9402633"
-  },
-  "plansHome.sales": {
-    "text": "Doanh số",
-    "source": "2ed1f157"
-  },
-  "plansHome.profit": {
-    "text": "Lợi nhuận",
-    "source": "a3017967"
-  },
-  "plansHome.noteLabel": {
-    "text": "Ghi chú (không bắt buộc)",
-    "source": "5b254838"
   },
   "plansHome.approve": {
     "text": "Duyệt kế hoạch",
@@ -13290,14 +13242,6 @@
   "plansHome.look": {
     "text": "Xem kế hoạch",
     "source": "3c539eae"
-  },
-  "plansHome.salesMonth": {
-    "text": "Doanh số tháng này so với kế hoạch",
-    "source": "3835fbf9"
-  },
-  "plansHome.spendMonth": {
-    "text": "Chi tiêu tháng này so với kế hoạch",
-    "source": "9e0a6517"
   },
   "plansHome.worst": {
     "text": "{name} vượt kế hoạch {amount} ({pct}%).",
@@ -14446,5 +14390,213 @@
   "shiftReq.openNote": {
     "text": "Dùng cho việc gì (không bắt buộc)",
     "source": "6bc2f0a0"
+  },
+  "home.scope.allPlaces": {
+    "text": "tất cả địa điểm",
+    "source": "387a8d9c"
+  },
+  "home.scope.every": {
+    "text": "Mọi thẻ đều hiển thị {where} · {period}",
+    "source": "c59dd5d9"
+  },
+  "home.scope.now": {
+    "text": "Hiện tại",
+    "source": "8b3dc597"
+  },
+  "home.scope.today": {
+    "text": "Hôm nay",
+    "source": "e7c0775e"
+  },
+  "home.scope.next13": {
+    "text": "13 tuần tới",
+    "source": "cef6f525"
+  },
+  "home.scope.thisMonth": {
+    "text": "Tháng này đến nay",
+    "source": "fff7cc6e"
+  },
+  "home.scope.upTo": {
+    "text": "Đến {period}",
+    "source": "25fa1424"
+  },
+  "home.noAlerts": {
+    "text": "Hiện không có cảnh báo.",
+    "source": "f4f874cf"
+  },
+  "home.revenueTile": {
+    "text": "Doanh thu",
+    "source": "0004fb3b"
+  },
+  "home.moneyOutTile": {
+    "text": "Tiền chi ra",
+    "source": "189b6977"
+  },
+  "home.health.noData": {
+    "text": "chưa có dữ liệu",
+    "source": "25708bd0"
+  },
+  "home.health.noTarget": {
+    "text": "chưa đặt mục tiêu",
+    "source": "54aaab5b"
+  },
+  "home.someNoData": {
+    "text": "{ok} đúng hướng · {none} chưa có dữ liệu",
+    "source": "8fb1a2bf"
+  },
+  "home.noSalesYet": {
+    "text": "Tháng này chưa ghi nhận doanh thu",
+    "source": "2aaad5ee"
+  },
+  "home.setTarget": {
+    "text": "Đặt mục tiêu",
+    "source": "69a28b41"
+  },
+  "dash.chartTools": {
+    "text": "Tùy chọn biểu đồ {title}",
+    "source": "684c628a"
+  },
+  "dash.empty": {
+    "text": "Chưa có gì để hiển thị",
+    "source": "8fd4b30a"
+  },
+  "dash.emptyFor": {
+    "text": "Chưa có gì để hiển thị cho {scope}",
+    "source": "8ed948cf"
+  },
+  "dash.emptyHint": {
+    "text": "Hãy chọn kỳ hoặc địa điểm khác ở trên, hoặc kiểm tra doanh thu và hóa đơn đã được ghi nhận chưa.",
+    "source": "268b491a"
+  },
+  "bill.chip.late": {
+    "text": "Trễ {days} ngày",
+    "source": "1a57a5d9"
+  },
+  "bill.chip.dueToday": {
+    "text": "Đến hạn hôm nay",
+    "source": "fd0fbc18"
+  },
+  "bill.chip.dueIn": {
+    "text": "Đến hạn sau {days} ngày",
+    "source": "f4f2fb48"
+  },
+  "plansHome.places": {
+    "text": "Địa điểm",
+    "source": "a808d03d"
+  },
+  "plansHome.noPlanCount": {
+    "text": "{count}/{total} chưa có kế hoạch",
+    "source": "df31a19f"
+  },
+  "plansHome.startAll": {
+    "text": "Bắt đầu cả {count} từ năm ngoái +5%",
+    "source": "e24ff923"
+  },
+  "plansHome.colPlace": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "plansHome.colStatus": {
+    "text": "Trạng thái",
+    "source": "005ef20f"
+  },
+  "plansHome.colPlan": {
+    "text": "Kế hoạch",
+    "source": "1eab5e32"
+  },
+  "plansHome.colAction": {
+    "text": "Thao tác",
+    "source": "0a77a91f"
+  },
+  "plansHome.rowDraft": {
+    "text": "Bản nháp với doanh thu {sales}",
+    "source": "3e16dbc3"
+  },
+  "plansHome.rowWaiting": {
+    "text": "Từ {who}: doanh thu {sales}, lợi nhuận {profit}",
+    "source": "651c5faa"
+  },
+  "plansHome.rowSalesPct": {
+    "text": "Doanh thu tháng này đạt {pct}% kế hoạch",
+    "source": "36dd76ca"
+  },
+  "plansHome.startShort": {
+    "text": "Bắt đầu",
+    "source": "0ae8097f"
+  },
+  "company.which": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "controls.dropOrChoose": {
+    "text": "Thả tệp vào đây, hoặc bấm để chọn",
+    "source": "283bb0b0"
+  },
+  "controls.chooseAnother": {
+    "text": "Bấm để chọn tệp khác",
+    "source": "b6301f4c"
+  },
+  "bank.statementFileHint": {
+    "text": "PDF hoặc ảnh sao kê ngân hàng",
+    "source": "ee8987cf"
+  },
+  "bank.rec.needBalance": {
+    "text": "Nhập số dư cuối kỳ để đối chiếu",
+    "source": "f5731442"
+  },
+  "shell.accountMenu": {
+    "text": "Hồ sơ của bạn và đăng xuất",
+    "source": "800d19a3"
+  },
+  "needs.title": {
+    "text": "Việc cần bạn",
+    "source": "eb883ee1"
+  },
+  "needs.all": {
+    "text": "Tất cả",
+    "source": "75afe364"
+  },
+  "needs.approvals": {
+    "text": "Phê duyệt",
+    "source": "d16fc86f"
+  },
+  "needs.reminders": {
+    "text": "Nhắc việc",
+    "source": "4841b654"
+  },
+  "needs.kinds": {
+    "text": "Lọc theo loại",
+    "source": "2ce8def9"
+  },
+  "needs.decidedMany": {
+    "text": "{count} quyết định đang chờ lưu",
+    "source": "ab0a5cda"
+  },
+  "needs.seeMore": {
+    "text": "Xem thêm {count}",
+    "source": "1f371d08"
+  },
+  "needs.selectNone": {
+    "text": "Bỏ chọn",
+    "source": "50a6b1e0"
+  },
+  "needs.selectTimesheets": {
+    "text": "Chọn tất cả {count} bảng chấm công",
+    "source": "acf3dd2a"
+  },
+  "needs.approveSelected": {
+    "text": "Duyệt {count} mục đã chọn",
+    "source": "45512672"
+  },
+  "needs.selectOne": {
+    "text": "Chọn {title}",
+    "source": "42d31c5d"
+  },
+  "menu.sub.homeOverview": {
+    "text": "Tổng quan",
+    "source": "6a494fba"
+  },
+  "menu.sub.needsYou": {
+    "text": "Việc cần bạn",
+    "source": "eb883ee1"
   }
 }

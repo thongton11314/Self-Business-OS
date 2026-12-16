@@ -2,6 +2,7 @@
 // bank and card accounts, file import with a saved column mapping per bank, and
 // the bank inbox where every line lands once. Accountants operate; controllers,
 // the owner and the CPA read. The canister decides who may do what.
+import { CompanyAsk, useCompany } from "../shell/company";
 import { Tabs } from "../nav/Tabs";
 import { useTabParam } from "../nav/tabs";
 import { EmptyPage } from "../shell/EmptyPage";
@@ -37,10 +38,11 @@ import { Reconcile, type ReconcileActions } from "./BankReconcile";
 import { Checks, type CheckActions } from "./BankChecks";
 import { uploadFile } from "../api/files";
 import { dateLocale, useT, type MessageKey, shortDate } from "../i18n";
+import { FIELD, PRIMARY, SECONDARY } from "../ui/controls";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
-const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
+const input = FIELD;
+const button = SECONDARY;
+const primary = PRIMARY;
 
 export const KIND_LABEL: Record<BankAccountKind, MessageKey> = {
   [BankAccountKind.Checking]: "bank.kind.checking",
@@ -102,9 +104,8 @@ export function BankPage() {
   const { api, principal, files } = useAuth();
   const qc = useQueryClient();
   const nodes = useNodes(true).data ?? [];
-  const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
-  const [picked, setPicked] = useState<bigint>();
-  const company = picked ?? companies[0]?.id;
+  const pick = useCompany(nodes);
+  const { companies, company } = pick;
   const enabled = !!api && company !== undefined;
   const accounts = useQuery({
     queryKey: ["bank-accounts", principal, company?.toString()],
@@ -225,18 +226,7 @@ export function BankPage() {
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{t("bank.bank")}</h1>
-        {companies.length > 1 && (
-          <label className="text-sm">
-            Company{" "}
-            <select className={input} value={company?.toString()} onChange={(e) => setPicked(BigInt(e.target.value))}>
-              {companies.map((c) => (
-                <option key={c.id.toString()} value={c.id.toString()}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <CompanyAsk pick={pick} />
       </div>
       {accounts.error ? (
         <p role="alert" className="mt-3">

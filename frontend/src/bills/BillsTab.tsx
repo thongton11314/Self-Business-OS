@@ -26,6 +26,7 @@ import { RepeatingBills } from "./RepeatingBills";
 import { getLang, translate, useT, type MessageKey, shortDate } from "../i18n";
 import { withRequestKey } from "../api/requestKey";
 import { RowActions } from "../ui/RowActions";
+import { StatusChip } from "../ui/StatusChip";
 
 export type BillRights = { enter: boolean; approve: boolean; pay: boolean };
 
@@ -36,6 +37,18 @@ const STATUS: Record<BillStatus, MessageKey> = {
   [BillStatus.Paid]: "bill.status.paid",
   [BillStatus.Void]: "bill.status.void",
 };
+
+/** A bill's status as a chip with words (#577, board 86): how late or how soon for one still owed. */
+export function billChip(b: Pick<BillView, "status" | "due_date" | "total_cents" | "paid_cents">, on: string, t: ReturnType<typeof useT>["t"]) {
+  if (b.status === BillStatus.Posted && b.total_cents > b.paid_cents) {
+    const days = Math.round((Date.parse(b.due_date) - Date.parse(on)) / 86_400_000);
+    if (days < 0) return <StatusChip tone="bad">{t("bill.chip.late", { days: -days })}</StatusChip>;
+    if (days === 0) return <StatusChip tone="wait">{t("bill.chip.dueToday")}</StatusChip>;
+    if (days <= 3) return <StatusChip tone="wait">{t("bill.chip.dueIn", { days })}</StatusChip>;
+  }
+  const tone = b.status === BillStatus.Paid ? "good" : b.status === BillStatus.Submitted ? "wait" : "neutral";
+  return <StatusChip tone={tone}>{t(STATUS[b.status])}</StatusChip>;
+}
 
 const errText = (e: unknown) => (e instanceof ApiFailure ? e.message : translate(getLang(), "bill.unreachable"));
 
@@ -479,7 +492,7 @@ export function BillList({
                   <td className="whitespace-nowrap">{shortDate(b.due_date)}</td>
                   <td>{money(b.total_cents)}</td>
                   <td>{money(b.total_cents - b.paid_cents)}</td>
-                  <td>{t(STATUS[b.status])}</td>
+                  <td>{billChip(b, today(), t)}</td>
                   <td className="text-right">
                     <RowActions>
                       {rights.enter && b.status === BillStatus.Draft && (

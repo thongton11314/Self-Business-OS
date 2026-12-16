@@ -14,6 +14,7 @@ import { ROLE_LABEL, assignableAt, assignableRoles, grantableAt, isDelayed, mode
 import { settingsHiddenFor, useMe, useNodes, useOwners } from "../shell/data";
 import { rolesAt } from "../nav/scope";
 import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
+import { FIELD } from "../ui/controls";
 
 const NS_PER_MS = 1_000_000n;
 
@@ -41,7 +42,7 @@ export function parseDollars(text: string): bigint | undefined | null {
   return BigInt(whole) * 100n + BigInt((frac + "00").slice(0, 2));
 }
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
+const input = FIELD;
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800";
 
 export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigint }) {

@@ -114,7 +114,7 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
   const week = useQuery({ queryKey: ["my_timesheet_week", principal, mondayOf(now)], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_timesheet_week(mondayOf(now))) });
   const stubs = useQuery({ queryKey: ["my_pay_stubs", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_pay_stubs()), retry: false });
   const off = useQuery({ queryKey: ["my_time_off_requests", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_time_off_requests()) });
-  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.tasks()), retry: false });
+  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.task_inbox()), retry: false });
   const shifts = useQuery({ queryKey: ["my_schedule", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_schedule()), retry: false });
   const { actions, queued } = useClock();
 
@@ -384,7 +384,7 @@ export function ForYouCard({ tasks }: { tasks: readonly TaskView[] }) {
             .slice(0, 3)
             .map((x) => (
               <li key={x.key}>
-                <AppLink path={x.path ?? "/tasks"} className="flex min-h-11 items-center justify-between gap-2 py-2">
+                <AppLink path={x.path ?? "/home/needs-you"} className="flex min-h-11 items-center justify-between gap-2 py-2">
                   <span>
                     {x.title}
                     {x.late && <span className="ml-2 text-xs font-semibold text-red-700 dark:text-red-400">{t("today.late")}</span>}
@@ -395,7 +395,7 @@ export function ForYouCard({ tasks }: { tasks: readonly TaskView[] }) {
             ))}
         </ul>
       )}
-      <AppLink path="/tasks" className={link}>
+      <AppLink path="/home/needs-you" className={link}>
         {t("today.allTasks")}
       </AppLink>
     </div>

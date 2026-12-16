@@ -77,7 +77,7 @@ test("needs you links each kind and shows three alerts until asked for more", as
   expect(await screen.findByRole("link", { name: "2 expense claims" })).toHaveAttribute("href", "/expenses");
   expect(screen.getByRole("link", { name: "1 timesheet" })).toHaveAttribute("href", "/time");
   // The summary opens Tasks and the alerts; each alert opens where it is acted on (#365).
-  expect(screen.getByRole("link", { name: "3 approvals" })).toHaveAttribute("href", "/tasks");
+  expect(screen.getByRole("link", { name: "3 approvals" })).toHaveAttribute("href", "/home/needs-you");
   expect(screen.getByRole("link", { name: "4 alerts" })).toHaveAttribute("href", "#alerts");
   expect(screen.getByRole("link", { name: "one" })).toHaveAttribute("href", "/bills?tab=invoices");
   expect(screen.queryByText("four")).toBeNull();
@@ -184,4 +184,25 @@ test("a mixed business keeps location health and adds remote people by state", a
   expect(await screen.findByText("3 at your places and 1 remote in 1 states. 0 clocked in now.")).toBeInTheDocument();
   expect(screen.getByText("Remote · WA")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Locations" })).toBeInTheDocument();
+});
+
+test("a place with no sales has no color and says so; one without a target offers to set it (#575)", () => {
+  withRouter(
+    <HomeBody
+      roles={[RoleKey.Owner]}
+      home={{
+        ...empty,
+        places: [
+          { unit_id: 7n, company_id: 2n, name: "Bluebonnet Houston Office", health: HealthKey.Green, revenue_cents: 0n, expense_cents: 0n, labor_cents: 0n },
+          { unit_id: 8n, company_id: 2n, name: "Golden Crumb South Congress", health: HealthKey.Green, revenue_cents: 1_883_000n, expense_cents: 1_500_000n, labor_cents: 400_000n, margin_bp: 2_034n },
+        ],
+      }}
+    />,
+  );
+  return waitFor(() => {
+    expect(screen.getByLabelText("Bluebonnet Houston Office, no data yet")).toBeInTheDocument();
+    expect(screen.getByLabelText("Golden Crumb South Congress, no target set")).toBeInTheDocument();
+    expect(screen.getByText("Set a target")).toBeInTheDocument();
+    expect(screen.getByText("0 on track · 2 with no data yet")).toBeInTheDocument();
+  });
 });

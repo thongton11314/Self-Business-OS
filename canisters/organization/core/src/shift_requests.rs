@@ -287,6 +287,19 @@ fn record(id: i64) -> String {
     format!("shift_request:{id}")
 }
 
+/// The approvers' tasks carry their own record so Needs you opens the
+/// Schedule's Requests panel, where they answer, not the person's Shifts tab.
+fn review_record(id: i64) -> String {
+    format!("shift_review:{id}")
+}
+
+/// Takes a request's tasks off everyone's list: the approvers' and the person's.
+fn finish_tasks(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
+    tasks::finish_record(conn, ctx, &record(id))?;
+    tasks::finish_record(conn, ctx, &review_record(id))?;
+    Ok(())
+}
+
 fn event(conn: &Connection, ctx: &Ctx, action: &str, place: i64, rec: &str) -> CoreResult<()> {
     audit::record(conn, ctx, &audit::Event::ok(action).node(place).record(rec)).map(|_| ())
 }
@@ -300,7 +313,7 @@ fn tell_approvers(conn: &Connection, ctx: &Ctx, r: &Request, title: &str) -> Cor
             ctx,
             &who,
             title,
-            &record(r.id),
+            &review_record(r.id),
             Some(r.place_id),
             None,
         )?;
@@ -679,7 +692,7 @@ fn close_others(
                  decided_at_ns = ?4 WHERE id = ?1",
             rusqlite::params![o.id, why, &ctx.actor, ctx.now_ns as i64],
         )?;
-        tasks::finish_record(conn, ctx, &record(o.id))?;
+        finish_tasks(conn, ctx, o.id)?;
         tell_person(
             conn,
             ctx,
@@ -776,7 +789,7 @@ pub fn decide(
         r.place_id,
         &record(id),
     )?;
-    tasks::finish_record(conn, ctx, &record(id))?;
+    finish_tasks(conn, ctx, id)?;
     let slot = slot_text(&r.day, r.start_min, r.end_min);
     let title = if approve {
         format!("You got the shift on {slot}")
@@ -797,7 +810,7 @@ pub fn cancel(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
          WHERE id = ?1",
         rusqlite::params![id, &ctx.actor, ctx.now_ns as i64],
     )?;
-    tasks::finish_record(conn, ctx, &record(id))?;
+    finish_tasks(conn, ctx, id)?;
     event(
         conn,
         ctx,
@@ -838,7 +851,7 @@ pub fn remind(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<u32> {
         "UPDATE shift_request SET reminded_at_ns = ?2 WHERE id = ?1",
         rusqlite::params![id, ctx.now_ns as i64],
     )?;
-    tasks::finish_record(conn, ctx, &record(id))?;
+    finish_tasks(conn, ctx, id)?;
     let n = tell_approvers(
         conn,
         ctx,
@@ -896,7 +909,7 @@ pub fn tick(conn: &Connection, now_ns: u64) -> CoreResult<Tick> {
                 "UPDATE shift_request SET status = 'expired', decided_at_ns = ?2 WHERE id = ?1",
                 rusqlite::params![r.id, now_ns as i64],
             )?;
-            tasks::finish_record(conn, &ctx, &record(r.id))?;
+            finish_tasks(conn, &ctx, r.id)?;
             tell_person(
                 conn,
                 &ctx,

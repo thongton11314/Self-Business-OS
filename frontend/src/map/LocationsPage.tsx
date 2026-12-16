@@ -20,7 +20,7 @@ import { money } from "../books/money";
 import { cluster, fitZoom, fromE6, project, toE6, unproject, type Point } from "./geo";
 import { geocode, loadGoogleMaps, metres, placesSearch, type Found, type Google, type Suggestion } from "./google";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
-import { COLOR, directionsUrl, HoverCard, TodayLines, usePlaceToday, type TodayApi } from "./PlaceToday";
+import { COLOR, directionsUrl, pinColor, pinShown, HoverCard, TodayLines, usePlaceToday, type TodayApi } from "./PlaceToday";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 export { COLOR };
@@ -105,7 +105,7 @@ export function LocationsBody({ api, view, load }: { api: MapApi; view: MapView;
   const pins = showLoc ? placed(view.pins) : [];
   const sites = showSites ? view.sites.filter((x) => !weekOnly || x.this_week) : [];
   const sitePins = placedSites(sites);
-  const counts = { on: view.pins.filter((p) => p.health === HealthKey.Green).length, off: view.pins.filter((p) => p.health !== HealthKey.Green).length };
+  const counts = { on: view.pins.filter((p) => pinShown(p) === "good").length, off: view.pins.filter((p) => pinShown(p) !== "good").length };
   const chosen = view.pins.find((p) => p.node_id === selected);
   const hovered = hover === selected ? undefined : view.pins.find((p) => p.node_id === hover);
   const onMapClick = placing !== undefined ? (at: Point) => pin.mutate({ target: placing, at, search: false }) : undefined;
@@ -267,7 +267,7 @@ export function PlaceList({
       {pins.map((p) => (
         <li key={String(p.node_id)} aria-label={pinLabel(1, p.name, p.health)} className={"flex items-start justify-between gap-2 py-2" + (p.node_id === selected ? " font-medium" : "")}>
           <button type="button" className="text-left" onClick={() => onPick(p.node_id)}>
-            <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR[p.health] }} />
+            <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: pinColor(p) }} />
             {p.name}
             {p.reason && <span className="block text-sm text-slate-500">{p.reason}</span>}
             {p.can_edit && far(p) && <span className="block text-sm font-semibold text-amber-700 dark:text-amber-400">{t("loc.farFromAddress", { address: p.address ?? "" })}</span>}
@@ -332,7 +332,7 @@ function SidePanel({ api, p }: { api: TodayApi; p: MapPinView }) {
       <h2 className="text-lg font-semibold">{p.name}</h2>
       {p.address && <p className="text-slate-500">{p.address}</p>}
       <p>
-        <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR[p.health] }} />
+        <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: pinColor(p) }} />
         {p.reason ?? t("loc.onTrack")}
       </p>
       <section aria-label={t("loc.today.title", { name: p.name })} className="border-y border-slate-200 py-2 dark:border-slate-800">
@@ -455,7 +455,7 @@ export function OpenMap({
             type="button"
             aria-label={pinLabel(g.length, g[0].name, g[0].health)}
             className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white text-xs font-semibold text-white shadow"
-            style={{ left: q.x - left, top: q.y - top, background: COLOR[worst], width: g.length > 1 ? 28 : 16, height: g.length > 1 ? 28 : 16 }}
+            style={{ left: q.x - left, top: q.y - top, background: g.length === 1 ? pinColor(g[0]) : COLOR[worst], width: g.length > 1 ? 28 : 16, height: g.length > 1 ? 28 : 16 }}
             onMouseEnter={() => g.length === 1 && onHover?.(g[0].node_id)}
             onMouseLeave={() => onHover?.(undefined)}
             onFocus={() => g.length === 1 && onHover?.(g[0].node_id)}
@@ -554,7 +554,14 @@ function GoogleMapView({
               position: { lat: grp[0].lat, lng: grp[0].lng },
               title: pinLabel(grp.length, grp[0].name, grp[0].health),
               label: grp.length > 1 ? { text: String(grp.length), color: "#fff" } : undefined,
-              icon: { path: g.maps.SymbolPath.CIRCLE, scale: grp.length > 1 ? 14 : 8, fillColor: COLOR[worst], fillOpacity: 1, strokeColor: "#fff", strokeWeight: 2 },
+              icon: {
+                path: g.maps.SymbolPath.CIRCLE,
+                scale: grp.length > 1 ? 14 : 8,
+                fillColor: grp.length === 1 ? pinColor(grp[0]) : COLOR[worst],
+                fillOpacity: 1,
+                strokeColor: "#fff",
+                strokeWeight: 2,
+              },
             });
             m.addListener("click", () => (grp.length > 1 ? map.setZoom((map.getZoom() ?? 4) + 2) || map.panTo(m.getPosition()) : onPickRef.current(grp[0].node_id)));
             if (grp.length === 1) {
@@ -995,9 +1002,12 @@ export function AutoPlace({ pins, points, onPlace }: { pins: readonly MapPinView
   const { tn } = useT();
   const qc = useQueryClient();
   const ready = pins.filter((p) => p.can_edit && p.lat_e6 === undefined && points.has(p.node_id));
+  // The places go in as the mutation's variables, not through the closure:
+  // useMutation picks up a new mutationFn only in an effect after render, so a
+  // click right as the button appears would place the earlier, empty list (#603).
   const all = useMutation({
-    mutationFn: async () => {
-      for (const p of ready) await onPlace(p.node_id, points.get(p.node_id)!);
+    mutationFn: async (todo: readonly { id: bigint; at: Point }[]) => {
+      for (const x of todo) await onPlace(x.id, x.at);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["locations_map"] }),
   });
@@ -1005,7 +1015,12 @@ export function AutoPlace({ pins, points, onPlace }: { pins: readonly MapPinView
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm dark:border-teal-900 dark:bg-teal-950">
       <p>{tn("loc.autoPlace", ready.length)}</p>
-      <button type="button" disabled={all.isPending} className="h-11 rounded bg-teal-700 px-4 font-semibold text-white disabled:opacity-50" onClick={() => all.mutate()}>
+      <button
+        type="button"
+        disabled={all.isPending}
+        className="h-11 rounded bg-teal-700 px-4 font-semibold text-white disabled:opacity-50"
+        onClick={() => all.mutate(ready.map((p) => ({ id: p.node_id, at: points.get(p.node_id)! })))}
+      >
         {tn("loc.placeAll", ready.length)}
       </button>
       {all.isError && <p className="w-full text-red-700">{all.error.message}</p>}

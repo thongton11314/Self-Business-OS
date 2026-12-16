@@ -32,6 +32,8 @@ export interface ShellViewProps {
   hide?: readonly SubId[];
   /** Pinned screens this person can still open, shown at the bottom of the menu (0067). */
   pinned?: readonly Place[];
+  /** How many things wait on this person, for Needs you in the menu and the phone bar (0078). */
+  needsYou?: number;
   children: ReactNode;
 }
 
@@ -62,7 +64,7 @@ const KIND_LABEL: Record<NodeKindKey, MessageKey> = {
 /** Pinned screens the side menu lists (the rest stay on Home). */
 export const MENU_PINS = 5;
 
-export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, pin, hide, pinned = [], children }: ShellViewProps) {
+export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, pin, hide, pinned = [], needsYou = 0, children }: ShellViewProps) {
   const groups = menuGroups(roles, undefined, hide);
   const loc = useRouterState({ select: (s) => s.location });
   const here = currentPlace(groups, loc.pathname, loc.searchStr ?? "");
@@ -74,8 +76,8 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
   const current = scopes.find((s) => s.id === scope);
   const shortcut = askShortcut();
   return (
-    <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-slate-200 bg-white/90 px-4 py-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
+    <div className="flex min-h-screen flex-col bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <header className="sticky top-0 z-10 flex h-13 shrink-0 items-center gap-2 border-b border-slate-200 bg-white/90 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
         <Logo />
         {/* The name shows only where it fits on one line (#508); the logo stands for it below. */}
         <span className="hidden whitespace-nowrap font-semibold lg:inline">{t("app.name")}</span>
@@ -86,7 +88,7 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
             <select
               aria-label={t("shell.scope")}
               title={current ? scopeLabel(current, t).trim() : undefined}
-              className="w-full max-w-[11rem] truncate rounded-md border border-slate-300 bg-white px-2 py-1 sm:w-auto sm:max-w-[14rem] lg:max-w-[18rem] xl:max-w-none dark:border-slate-700 dark:bg-slate-900"
+              className="h-9 w-full max-w-[11rem] truncate rounded-md border border-slate-300 bg-white px-2 sm:w-auto sm:max-w-[14rem] lg:max-w-[18rem] xl:max-w-none dark:border-slate-700 dark:bg-slate-900"
               value={scope?.toString() ?? ""}
               onChange={(e) => onScope(BigInt(e.target.value))}
             >
@@ -99,7 +101,7 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
           </label>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Link to="/search" className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm sm:inline text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <Link to="/search" className="hidden whitespace-nowrap h-9 items-center rounded-md px-2 text-sm sm:inline-flex text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
             {t("shell.search")}
           </Link>
           {onAsk ? (
@@ -108,12 +110,12 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
               type="button"
               aria-expanded={!!askOpen}
               onClick={onAsk}
-              className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800"
+              className="hidden h-9 items-center whitespace-nowrap rounded-md px-2 text-sm text-slate-600 hover:bg-slate-100 md:inline-flex dark:text-slate-300 dark:hover:bg-slate-800"
             >
               {t("shell.ask")} <kbd className="ml-1 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400">{shortcut}</kbd>
             </button>
           ) : (
-            <Link to="/ask" className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800">
+            <Link to="/ask" className="hidden h-9 items-center whitespace-nowrap rounded-md px-2 text-sm text-slate-600 hover:bg-slate-100 md:inline-flex dark:text-slate-300 dark:hover:bg-slate-800">
               {t("shell.ask")} <kbd className="ml-1 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400">{shortcut}</kbd>
             </Link>
           )}
@@ -121,54 +123,54 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
           <span className="hidden sm:inline">
             <ThemeToggle />
           </span>
-          {avatar && (
-            <Link to="/me" title={t("profile.myProfile")} className="rounded-full p-0.5 hover:ring-2 hover:ring-teal-300">
-              {/* The initials are decoration; the link's name is the hidden text. */}
-              <span aria-hidden="true">{avatar}</span>
-              <span className="sr-only">{t("profile.myProfile")}</span>
-            </Link>
+          {avatar ? (
+            <PictureMenu avatar={avatar} onSignOut={onSignOut} />
+          ) : (
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="hidden h-9 items-center whitespace-nowrap rounded-md px-2 text-sm text-slate-600 hover:bg-slate-100 sm:inline-flex dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              {t("shell.signOut")}
+            </button>
           )}
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 sm:inline dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            {t("shell.signOut")}
-          </button>
           <PhoneMenu onSignOut={onSignOut} />
         </div>
       </header>
-      <div className="flex">
-        <nav aria-label={t("shell.mainMenu")} className="hidden w-56 shrink-0 border-r border-slate-200 p-3 md:block dark:border-slate-800">
-          <ul className="space-y-1">
-            {work.map((g) => (
-              <MenuGroupItem key={g.id} group={g} here={here} label={label} />
-            ))}
-          </ul>
-          {pinned.length > 0 && (
-            <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
-              <h2 className="px-3 pb-1 text-xs uppercase tracking-wide text-slate-500">{t("pins.pinned")}</h2>
-              <ul>
-                {pinned.slice(0, MENU_PINS).map((p) => (
-                  <li key={p.path}>
-                    <AppLink path={p.path} className={subClass}>
-                      <span aria-hidden="true">★ </span>
-                      {p.title}
-                    </AppLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {settings && (
-            <ul className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
-              <MenuGroupItem group={settings} here={here} label={label} />
+      {/* The menu runs the full height beside the content (#576, board 84). */}
+      <div className="flex flex-1">
+        <nav aria-label={t("shell.mainMenu")} className="hidden w-56 shrink-0 border-r border-slate-200 md:block dark:border-slate-800">
+          <div className="sticky top-13 max-h-[calc(100vh-3.25rem)] overflow-y-auto p-3">
+            <ul className="space-y-1">
+              {work.map((g) => (
+                <MenuGroupItem key={g.id} group={g} here={here} label={label} needsYou={needsYou} />
+              ))}
             </ul>
-          )}
+            {pinned.length > 0 && (
+              <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+                <h2 className="px-3 pb-1 text-xs uppercase tracking-wide text-slate-500">{t("pins.pinned")}</h2>
+                <ul>
+                  {pinned.slice(0, MENU_PINS).map((p) => (
+                    <li key={p.path}>
+                      <AppLink path={p.path} className={subClass}>
+                        <span aria-hidden="true">★ </span>
+                        {p.title}
+                      </AppLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {settings && (
+              <ul className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+                <MenuGroupItem group={settings} here={here} label={label} />
+              </ul>
+            )}
+          </div>
         </nav>
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-8">
-          {/* One content width for every screen (#512, board 7): full width up to 1320 px. */}
-          <div className="mx-auto w-full max-w-[1320px]">{children}</div>
+        <main className="min-w-0 flex-1 p-4 pb-24 md:px-8 md:py-6">
+          {/* Content spans the width beside the menu (#576, board 84; was capped at 1320 px, #512). */}
+          <div className="w-full">{children}</div>
         </main>
         {askPanel}
       </div>
@@ -178,6 +180,8 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
             <li key={i.id}>
               <Link to={i.path} className="block py-3 text-center text-xs text-slate-600 dark:text-slate-300" activeProps={{ className: "font-semibold text-teal-700 dark:text-teal-300" }}>
                 {label(i.id)}
+                {/* The count rides on Needs you, or on Home where Home carries the list (owners, board 103). */}
+                {(i.id === "tasks" || (i.id === "home" && !bar.some((b) => b.id === "tasks"))) && <Count n={needsYou} />}
               </Link>
             </li>
           ))}
@@ -191,7 +195,17 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
  * One group: its link opens the group's first screen, and its items show only
  * while the group is in use, so the menu fits a laptop screen (0067).
  */
-function MenuGroupItem({ group: g, here, label }: { group: MenuGroup; here: ReturnType<typeof currentPlace>; label: (id: string) => string }) {
+/** A small count beside a menu item; the list itself says the number in words, so screen readers skip it. */
+function Count({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <span aria-hidden="true" className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-teal-700 px-1.5 text-xs font-semibold text-white">
+      {n > 99 ? "99+" : n}
+    </span>
+  );
+}
+
+function MenuGroupItem({ group: g, here, label, needsYou = 0 }: { group: MenuGroup; here: ReturnType<typeof currentPlace>; label: (id: string) => string; needsYou?: number }) {
   const open = here?.group === g.id;
   // A group with items is marked by its current item; one without is the screen itself.
   const current = open && g.children.length === 0;
@@ -206,12 +220,36 @@ function MenuGroupItem({ group: g, here, label }: { group: MenuGroup; here: Retu
             <li key={c.id}>
               <AppLink path={c.path} className={`${subClass} ${here?.sub === c.id ? activeClass : ""}`} current={here?.sub === c.id}>
                 {label(`sub.${c.id}`)}
+                {c.id === "needsYou" && <Count n={needsYou} />}
               </AppLink>
             </li>
           ))}
         </ul>
       )}
     </li>
+  );
+}
+
+/** The picture opens a small menu: My profile and Sign out (#576, board 84). */
+function PictureMenu({ avatar, onSignOut }: { avatar: ReactNode; onSignOut(): void }) {
+  const { t } = useT();
+  const item = "flex h-9 w-full items-center whitespace-nowrap rounded-md px-3 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800";
+  return (
+    <details className="relative">
+      <summary title={t("profile.myProfile")} className="flex h-9 cursor-pointer list-none items-center rounded-full p-0.5 hover:ring-2 hover:ring-teal-300 [&::-webkit-details-marker]:hidden">
+        {/* The initials are decoration; the summary's name is the hidden text. */}
+        <span aria-hidden="true">{avatar}</span>
+        <span className="sr-only">{t("shell.accountMenu")}</span>
+      </summary>
+      <div className="absolute right-0 z-20 mt-1 w-44 rounded-md border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+        <Link to="/me" className={item}>
+          {t("profile.myProfile")}
+        </Link>
+        <button type="button" onClick={onSignOut} className={`${item} hidden sm:flex`}>
+          {t("shell.signOut")}
+        </button>
+      </div>
+    </details>
   );
 }
 

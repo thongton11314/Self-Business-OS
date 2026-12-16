@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NodeKindKey, PayTypeKey, type JobView, type NodeView, type PersonView } from "../bindings/organization/organization";
 import { PeopleScreen, filterPeople, placeName, titleText, type PeopleActions } from "./PeoplePage";
 import { loadVietnamese, setLanguage } from "../i18n";
+import { pressable } from "../test-utils";
 
 const node = (id: bigint, kind: NodeKindKey, name: string, parent?: bigint, entity?: bigint): NodeView => ({
   id,
@@ -120,7 +121,7 @@ test("a remote job picks a state, takes its time zone and shows as Remote", asyn
   const arg = (actions.savePerson as ReturnType<typeof vi.fn>).mock.calls[0][0];
   expect(arg.first_job.remote).toEqual({ state: "AZ", time_zone: "America/Phoenix" });
   // Back at a location: the remote details go.
-  fireEvent.click(screen.getByRole("button", { name: "Add person" }));
+  fireEvent.click(await pressable("Add person"));
   fireEvent.click(screen.getByRole("radio", { name: "At a location" }));
   expect(screen.queryByLabelText("Works from (state)")).toBeNull();
 });

@@ -4,7 +4,7 @@ import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-route
 import { Avatar } from "../people/Avatar";
 import { PinButton, usePins } from "../nav/Pinned";
 import { addressOf, canOpen, recordVisit, titleOf } from "../nav/pins";
-import { Suspense, createContext, useContext, useEffect, useMemo, useState } from "react";
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AskPanel, OnboardingGate } from "../pages/lazy";
 import { useAuth } from "../auth/auth";
 import { DEFAULT_HOURS, PRIVILEGED_HOURS, readSession, sessionEndsAt, sessionHours, writeSession } from "../auth/session";
@@ -19,6 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ok } from "../api/organization";
 import { LanguageKey, RoleKey } from "../bindings/organization/enums";
 import { setLanguage, getLang, useT } from "../i18n";
+import { groupReviewReminders, localToday } from "../tasks/reviewReminders";
 
 const RolesContext = createContext<readonly RoleKey[]>([]);
 export const useRoles = () => useContext(RolesContext);
@@ -26,6 +27,10 @@ export const RolesProvider = RolesContext.Provider;
 const ScopeContext = createContext<bigint | undefined>(undefined);
 export const useScope = () => useContext(ScopeContext);
 export const ScopeProvider = ScopeContext.Provider;
+const SetScopeContext = createContext<(id: bigint) => void>(() => {});
+/** Moves the top bar's scope, as a company screen's inline question does (#578). */
+export const useSetScope = () => useContext(SetScopeContext);
+export const SetScopeProvider = SetScopeContext.Provider;
 
 const SCOPE_KEY = "bos.scope";
 /** The signed-in person's name and picture, kept in memory only (#528). */
@@ -120,6 +125,14 @@ export function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [principal, here?.path, here?.title]);
   const pins = usePins();
+  // The Needs you count for the menu and phone bar (0078): the same cached list Home shows.
+  const listsTasks = roles.some((r) => r !== RoleKey.Staff);
+  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api && listsTasks, retry: false, queryFn: async () => ok(await api!.task_inbox()) });
+  const needsYou = tasks.data ? groupReviewReminders(tasks.data, localToday()).length : 0;
+  const moveScope = useCallback((id: bigint) => {
+    localStorage.setItem(SCOPE_KEY, id.toString());
+    setScope(id);
+  }, []);
 
   if (me.isPending) return <Centered>{t("shell.loading")}</Centered>;
   if (me.isError) return <Centered>{t("shell.accessError", { error: me.error.message })}</Centered>;
@@ -136,37 +149,37 @@ export function Shell() {
   return (
     <RolesProvider value={roles}>
       <ScopeProvider value={current}>
-        <ShellView
-          roles={roles}
-          hide={hide}
-          scopes={options}
-          scope={current}
-          onScope={(id) => {
-            localStorage.setItem(SCOPE_KEY, id.toString());
-            setScope(id);
-          }}
-          onSignOut={() => signOut()}
-          askOpen={askOpen}
-          onAsk={() => setAskOpen((o) => !o)}
-          askPanel={
-            askOpen && (
-              <Suspense fallback={null}>
-                <AskPanel onClose={() => setAskOpen(false)} />
-              </Suspense>
-            )
-          }
-          avatar={<Avatar name={face.name} fileId={face.fileId} size="md" />}
-          pin={<PinButton place={here} pins={pins.pins} onChange={pins.set} />}
-          pinned={pins.pins.filter((p) => canOpen(p.path, roles))}
-        >
-          {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
-          {profile.data && !profile.data.person && <JoinBanner />}
-          <CodePrompt />
-          {/* Screens load on first visit (#44); the menus stay while one loads. */}
-          <Suspense fallback={<p className="p-4 text-sm text-slate-500">{t("shell.loading")}</p>}>
-            <Outlet />
-          </Suspense>
-        </ShellView>
+        <SetScopeProvider value={moveScope}>
+          <ShellView
+            roles={roles}
+            hide={hide}
+            scopes={options}
+            scope={current}
+            onScope={moveScope}
+            onSignOut={() => signOut()}
+            askOpen={askOpen}
+            onAsk={() => setAskOpen((o) => !o)}
+            askPanel={
+              askOpen && (
+                <Suspense fallback={null}>
+                  <AskPanel onClose={() => setAskOpen(false)} />
+                </Suspense>
+              )
+            }
+            avatar={<Avatar name={face.name} fileId={face.fileId} size="md" />}
+            pin={<PinButton place={here} pins={pins.pins} onChange={pins.set} />}
+            pinned={pins.pins.filter((p) => canOpen(p.path, roles))}
+            needsYou={needsYou}
+          >
+            {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
+            {profile.data && !profile.data.person && <JoinBanner />}
+            <CodePrompt />
+            {/* Screens load on first visit (#44); the menus stay while one loads. */}
+            <Suspense fallback={<p className="p-4 text-sm text-slate-500">{t("shell.loading")}</p>}>
+              <Outlet />
+            </Suspense>
+          </ShellView>
+        </SetScopeProvider>
       </ScopeProvider>
     </RolesProvider>
   );

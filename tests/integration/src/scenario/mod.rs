@@ -12,6 +12,7 @@
 //! - Bump [`SCENARIO_VERSION`] whenever the generated data changes, and update
 //!   `docs/scenario.md`.
 
+pub mod catchup;
 pub mod check;
 pub mod data;
 pub mod driver;
@@ -239,14 +240,23 @@ pub fn not_loaded_yet(d: &dyn Driver, o: &Outcome) -> Vec<&'static str> {
     COMPANIES
         .iter()
         .filter(|c| {
-            let banks: Vec<BankAccountView> = ok(
-                "bank accounts",
-                read(d, "priya-nair", "list_bank_accounts", (o.companies[c.key],)),
-            );
-            banks.is_empty()
+            let banks: ApiResult<Vec<BankAccountView>> =
+                read(d, "priya-nair", "list_bank_accounts", (o.companies[c.key],));
+            // Refused: the accountant's access there hasn't started yet.
+            banks.is_err() || banks.is_ok_and(|b| b.is_empty())
         })
         .map(|c| c.key)
         .collect()
+}
+
+/// Whether the people who load a company can work there yet: access the
+/// runner gives starts 24 hours later (#571), so a company set up less than a
+/// day ago waits for the next run.
+pub fn ready(d: &dyn Driver, o: &Outcome, company: &str) -> bool {
+    let id = o.companies[company];
+    let banks: ApiResult<Vec<BankAccountView>> = read(d, "priya-nair", "list_bank_accounts", (id,));
+    let people: ApiResult<Vec<PersonView>> = read(d, "linh-tran", "list_people", (Some(id),));
+    banks.is_ok() && people.is_ok()
 }
 
 /// [`load_live`], with the quarter stage limited to `only` companies instead
@@ -263,16 +273,28 @@ pub fn load_live_only(d: &dyn Driver, stage: Stage, only: Option<&[&'static str]
         }
         Stage::Quarter => {
             find_places(d, &mut o);
-            o.only = Some(match only {
+            let (now, later): (Vec<&'static str>, Vec<&'static str>) = match only {
                 Some(keys) => keys.to_vec(),
                 None => not_loaded_yet(d, &o),
-            });
+            }
+            .into_iter()
+            .partition(|k| ready(d, &o, k));
+            if !later.is_empty() {
+                eprintln!(
+                    "{later:?} wait for their access to start; run the quarter again tomorrow"
+                );
+            }
+            o.only = Some(now);
             eprintln!("loading the quarter for {:?}", o.only);
             add_records(d, &mut o);
             setup_money(d, &mut o);
             let mut rng = Rng::new(SEED);
             run_quarter(d, &mut o, &mut rng, &origin, LAST_DAY);
-            work_today(d, &mut o);
+            if !not_loaded_yet(d, &o).contains(&"bluebonnet") {
+                work_today(d, &mut o);
+            }
+            // What versions 3 and 4 add, for every company staging has (#571).
+            catchup::catch_up(d, &mut o, &mut Books::default(), &origin);
         }
     }
     o
@@ -432,10 +454,22 @@ fn add_records(d: &dyn Driver, o: &mut Outcome) {
         "directory",
         read(d, "linh-tran", "list_people", (None::<u64>,)),
     );
+    let waiting = not_loaded_yet(d, o);
     for p in live_people() {
         if let Some(found) = have.iter().find(|x| x.display_name == p.name) {
             o.people.insert(p.slug, found.id);
             continue;
+        }
+        // Nothing new loads this run, or the person works at a company that
+        // waits for tomorrow's: their record waits too.
+        if o.only.as_ref().is_some_and(|k| k.is_empty()) {
+            continue;
+        }
+        if let Some(pl) = p.place {
+            let c = company_of_place(pl).key;
+            if waiting.contains(&c) && !o.loading().any(|k| k.key == c) {
+                continue;
+            }
         }
         let by = "linh-tran";
         let link = (p.slug != by).then(|| d.principal(p.slug).to_text());

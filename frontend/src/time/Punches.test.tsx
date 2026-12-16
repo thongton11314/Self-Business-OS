@@ -10,6 +10,7 @@ import { ClockRules } from "./ClockRules";
 import { FixApprovals, FixTime, nsOfLocal } from "./FixTime";
 import { TimelineScreen } from "./Timeline";
 import { UndoBar } from "./UndoBar";
+import { pressable } from "../test-utils";
 
 const ME = "aaaaa-aa";
 function wrap(api: Record<string, unknown> = {}) {
@@ -79,7 +80,7 @@ test("a manager approves a fix, or sends it back with a reason", async () => {
   fireEvent.change(screen.getByLabelText("Why are you sending it back?"), { target: { value: "You came at 10" } });
   fireEvent.click(back);
   await waitFor(() => expect(onDecide).toHaveBeenCalledWith(9n, false, "You came at 10"));
-  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  fireEvent.click(await pressable("Approve"));
   await waitFor(() => expect(onDecide).toHaveBeenCalledWith(9n, true));
 });
 
