@@ -116,6 +116,8 @@ pub fn record_path(record: &str) -> Option<String> {
         "still_working" => "/today".into(),
         "auto_out" => "/time".into(),
         "shift" => "/today".into(),
+        "shift_request" => "/time?tab=shifts".into(),
+        "open_shift" => "/time?tab=shifts".into(),
         "schedule" => "/today".into(),
         "job_move" => "/admin/people".into(),
         "perf_review" | "perf_self" | "perf_ack" => format!("/people/reviews?review={id}"),

@@ -8,6 +8,7 @@ import type { MyScheduleView, NodeView, ShiftView } from "../bindings/organizati
 import { NodeKindKey } from "../bindings/organization/enums";
 import { ok, type Api } from "../api/organization";
 import { longDate, useT } from "../i18n";
+import { ShiftRequestsPanel } from "./ShiftRequests";
 
 const input = "min-h-11 rounded-md border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900";
 const button = "min-h-11 rounded-md border border-slate-300 px-4 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -257,6 +258,7 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
           {error}
         </p>
       )}
+      <ShiftRequestsPanel api={api} place={place} />
     </section>
   );
 }

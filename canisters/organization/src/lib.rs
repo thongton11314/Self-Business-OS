@@ -58,6 +58,7 @@ pub mod schedule_api;
 pub mod search_api;
 pub mod sensitive_api;
 pub mod shares_api;
+pub mod shift_requests_api;
 pub mod tasks_api;
 pub mod time_api;
 pub mod topup_api;
@@ -98,6 +99,7 @@ use schedule_api::*;
 use search_api::*;
 use sensitive_api::*;
 use shares_api::*;
+use shift_requests_api::*;
 use tasks_api::*;
 use time_api::*;
 use work_style_api::*;
@@ -1092,6 +1094,111 @@ fn cancel_time_fix(fix_id: u64) -> ApiResult<()> {
     let fix = id(fix_id)?;
     guard::update("cancel_time_fix", None, |c, ctx| {
         bos_core::time_fix::cancel(c, ctx, fix)
+    })
+}
+
+/// Asks for a shift: an open shift, or any day and time at one of the caller's
+/// places (#595). Each approver there gets a task.
+#[ic_cdk::update]
+fn ask_for_shift(input: ShiftAskInput) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    guard::update("ask_for_shift", None, |c, ctx| {
+        bos_core::shift_requests::ask(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// The caller's shift requests: waiting ones and the last 30 days.
+#[ic_cdk::query]
+fn my_shift_requests() -> ApiResult<Vec<ShiftRequestView>> {
+    guard::query("my_shift_requests", |c, ctx| {
+        Ok(bos_core::shift_requests::mine(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Shift requests waiting on the caller.
+#[ic_cdk::query]
+fn shift_requests_to_approve() -> ApiResult<Vec<ShiftRequestView>> {
+    guard::query("shift_requests_to_approve", |c, ctx| {
+        Ok(bos_core::shift_requests::to_approve(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Approves a shift request (the shift is published) or sends it back.
+#[ic_cdk::update]
+fn decide_shift_request(request_id: u64, approve: bool, note: Option<String>) -> ApiResult<()> {
+    let req = id(request_id)?;
+    if note.as_ref().is_some_and(|n| n.len() > 2_000) {
+        return Err(ApiError::Invalid("too long".into()));
+    }
+    guard::update("decide_shift_request", None, |c, ctx| {
+        bos_core::shift_requests::decide(c, ctx, req, approve, note.as_deref())
+    })
+}
+
+/// The person takes back a shift request that is still waiting.
+#[ic_cdk::update]
+fn cancel_shift_request(request_id: u64) -> ApiResult<()> {
+    let req = id(request_id)?;
+    guard::update("cancel_shift_request", None, |c, ctx| {
+        bos_core::shift_requests::cancel(c, ctx, req)
+    })
+}
+
+/// The person reminds the approvers (once every 12 hours).
+#[ic_cdk::update]
+fn remind_shift_request(request_id: u64) -> ApiResult<u32> {
+    let req = id(request_id)?;
+    let n = guard::update("remind_shift_request", None, |c, ctx| {
+        bos_core::shift_requests::remind(c, ctx, req)
+    })?;
+    push_api::kick();
+    Ok(n)
+}
+
+/// Posts an open shift people at the place can ask for.
+#[ic_cdk::update]
+fn post_open_shift(input: ShiftSlotInput) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    guard::update("post_open_shift", None, |c, ctx| {
+        bos_core::shift_requests::post_open(c, ctx, &core).map(|v| v as u64)
+    })
+}
+
+/// Takes an open shift down; waiting requests for it are closed.
+#[ic_cdk::update]
+fn remove_open_shift(open_shift_id: u64) -> ApiResult<()> {
+    let open = id(open_shift_id)?;
+    guard::update("remove_open_shift", None, |c, ctx| {
+        bos_core::shift_requests::remove_open(c, ctx, open)
+    })
+}
+
+/// Open shifts ahead at a place, for its planners.
+#[ic_cdk::query]
+fn open_shifts_at(place_id: u64) -> ApiResult<Vec<OpenShiftView>> {
+    let place = id(place_id)?;
+    guard::query("open_shifts_at", |c, ctx| {
+        Ok(bos_core::shift_requests::open_at(c, ctx, place)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Open shifts the caller could ask for.
+#[ic_cdk::query]
+fn my_open_shifts() -> ApiResult<Vec<OpenShiftView>> {
+    guard::query("my_open_shifts", |c, ctx| {
+        Ok(bos_core::shift_requests::open_for_me(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     })
 }
 
@@ -5751,6 +5858,11 @@ fn sign_off_review(review_id: u64) -> ApiResult<()> {
     })
 }
 
+// Native builds only: the .did is generated from it by a test
+// (scripts/update-candid.sh), and the deployed module gets `candid:service`
+// from the committed .did (icp.yaml). In the Wasm it was one 400 KB function
+// that passed the IC's per-function complexity limit (#595).
+#[cfg(not(target_arch = "wasm32"))]
 ic_cdk::export_candid!();
 
 #[cfg(test)]
