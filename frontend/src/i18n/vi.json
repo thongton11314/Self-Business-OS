@@ -3103,6 +3103,18 @@
     "text": "Thêm văn phòng hoặc địa điểm",
     "source": "76d6f269"
   },
+  "biz.searchLocation": {
+    "text": "Thêm địa điểm: tìm trên Google",
+    "source": "b693a4e4"
+  },
+  "biz.typeInstead": {
+    "text": "Tự nhập tên và địa chỉ",
+    "source": "be80ce22"
+  },
+  "biz.foundNote": {
+    "text": "Địa điểm được đặt ghim theo Google, và việc này được ghi vào nhật ký kiểm tra.",
+    "source": "092f706e"
+  },
   "biz.kind": {
     "text": "Loại",
     "source": "3ff50c63"
@@ -4570,6 +4582,66 @@
   "loc.reports": {
     "text": "Mở báo cáo địa điểm",
     "source": "69d3904f"
+  },
+  "loc.today.title": {
+    "text": "Hôm nay tại {name}",
+    "source": "57db090c"
+  },
+  "loc.today.sales": {
+    "text": "Hôm nay đến giờ",
+    "source": "9dc653d5"
+  },
+  "loc.today.usual": {
+    "text": "Một {weekday} thường: {amount}",
+    "source": "dfe5fd98"
+  },
+  "loc.today.onNow": {
+    "text": "Đang làm",
+    "source": "0f3fe1a8"
+  },
+  "loc.today.onNowLine": {
+    "text": "{on} trên {scheduled} người theo lịch",
+    "source": "dd7f79d7"
+  },
+  "loc.today.clockedIn": {
+    "text": "{on} người đã chấm công vào",
+    "source": "59f92610"
+  },
+  "loc.today.notIn": {
+    "text": "Chưa vào: {names}",
+    "source": "3a9bd4f9"
+  },
+  "loc.today.needs": {
+    "text": "Cần bạn ở đây ({count})",
+    "source": "8b7ee90f"
+  },
+  "loc.today.labor": {
+    "text": "Chi phí nhân công hôm nay",
+    "source": "8b76df54"
+  },
+  "loc.today.laborShare": {
+    "text": "{share} doanh thu",
+    "source": "884ca70d"
+  },
+  "loc.today.laborSoFar": {
+    "text": "{amount} đến giờ",
+    "source": "29a7af1c"
+  },
+  "loc.today.laborMonth": {
+    "text": "Tháng này: {share}",
+    "source": "55b2fd14"
+  },
+  "loc.today.empty": {
+    "text": "Chưa có gì cho hôm nay",
+    "source": "93aa55b8"
+  },
+  "loc.today.loading": {
+    "text": "Đang tải hôm nay…",
+    "source": "e4d48c98"
+  },
+  "loc.directions": {
+    "text": "Chỉ đường",
+    "source": "bd67727b"
   },
   "loc.places": {
     "text": "{count} địa điểm",
