@@ -1,6 +1,6 @@
 # 0067. Left menu grouped by the work, settings at the bottom
 
-- Status: Accepted (layout); mockup board 60 waits for the owner's approval before it is built
+- Status: Accepted. Mockup board 60 approved by the owner on 2026-12-16 in the project thread ("Approve, build it")
 - Approved: 2026-12-16 by the owner, in the project thread (decision card "How should we arrange the left menu?", option "Regroup like QuickBooks and Xero"), recorded on #529
 - Updates [0044](0044-streamlined-menus-approvals-ask-profile-timeline.md) Q1 (grouped menus). Phone bars stay as in [0016](0016-design-review-answers.md)
 
@@ -34,6 +34,6 @@ The 2026-12-16 staging review ([staging-review-2026-12-16.md](../design/staging-
 
 ## Consequences
 
-- Board 60 is approved first; then one build issue changes `menuGroups` in `frontend/src/nav/menus.ts`, the breadcrumbs and More on phones, with Vietnamese labels.
+- Board 60 is approved; the build issue changes `menuGroups` in `frontend/src/nav/menus.ts`, the breadcrumbs and More on phones, with Vietnamese labels.
 - Bills and invoices splits into two screens or two entry points onto the same tabs; routes like `/bills?tab=invoices` keep working.
 - Role menus stay shaped by grants (0016, 0051); tests in `menus.test.ts` cover each role.
