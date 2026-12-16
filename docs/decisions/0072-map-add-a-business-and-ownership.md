@@ -1,4 +1,4 @@
-# 0071. Add a business on the map in two clicks; owners confirm it's theirs
+# 0072. Add a business on the map in two clicks; owners confirm it's theirs
 
 - Status: Accepted
 - Approved: 2026-12-16 by the owner, in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSd9EEcZ8mwy6jaoL5nGojKAV): "Confirm and record (free)" on the ownership card; "Sound good" on mockup boards 60 and 60b; "Go ahead all" on board 60c, the hover card. Mockups: [Business OS map: add a business in two clicks](https://claude.ai/artifact/GwF76qcfcAb2yu8GjWb9Fq).

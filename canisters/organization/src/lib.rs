@@ -1821,7 +1821,7 @@ fn set_map_pin(node_id: u64, lat_e6: i64, lng_e6: i64, from_search: bool) -> Api
 }
 
 /// Records that the caller owns or runs the business Google lists for this
-/// office or location (#544, decision 0071). Admins and the owner; audited.
+/// office or location (#544, decision 0072). Admins and the owner; audited.
 #[ic_cdk::update]
 fn confirm_place_owner(node_id: u64, google_place_id: String) -> ApiResult<()> {
     let id = api::id(node_id)?;

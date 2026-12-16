@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { RoleKey } from "../bindings/organization/organization";
 import { useAuth } from "../auth/auth";
+import { AppLink } from "../nav/AppLink";
 import { moreGroups, type MenuItem } from "../nav/menus";
 import { ThemeToggle } from "../shell/ThemeToggle";
 import { MeProfile } from "./MeProfile";
@@ -28,16 +29,16 @@ export function MorePage({ roles }: { roles: readonly RoleKey[] }) {
       <ul className="mt-4 divide-y divide-slate-200 dark:divide-slate-800">
         {moreGroups(roles).map((g) => (
           <li key={g.id}>
-            <Link to={g.path} className="block py-3">
+            <AppLink path={g.path} className="block py-3">
               {t(`menu.${g.id}` as MessageKey)}
-            </Link>
+            </AppLink>
             {g.children.length > 0 && (
               <ul className="-mt-1 mb-2 flex flex-wrap gap-x-4 pl-3 text-sm">
                 {g.children.map((c) => (
                   <li key={c.id}>
-                    <Link to={c.path} className="block py-2 text-slate-600 dark:text-slate-300">
+                    <AppLink path={c.path} className="block py-2 text-slate-600 dark:text-slate-300">
                       {t(`menu.sub.${c.id}` as MessageKey)}
-                    </Link>
+                    </AppLink>
                   </li>
                 ))}
               </ul>

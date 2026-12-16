@@ -183,7 +183,7 @@ pub fn set_pin(
 
 /// Records that the caller owns or runs the business Google lists as
 /// `google_place_id`, and that it is this office or location (#544, decision
-/// 0071). Admins and the owner only, like placing the pin; the audit trail keeps
+/// 0072). Admins and the owner only, like placing the pin; the audit trail keeps
 /// who confirmed it, when, for which place, and a digest of Google's place id.
 pub fn confirm_owner(
     conn: &Connection,

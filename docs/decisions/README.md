@@ -74,7 +74,8 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0068](0068-feature-order-after-staging-review.md) | Feature order after the staging review: review fixes now alongside features; moving people between places (#524) first, then booking (#520); rewards, voice and the outside-assistant connector later (#525) | 2026-12-16 | Accepted |
 | [0069](0069-team-hours-and-performance-reviews.md) | Team hours tab (today, this week, this year) under People › Time, and People › Reviews: yearly cycles, self review then manager's 1 to 5 rating in 4 areas, review text encrypted with the HR vetKey; boards 61 and 62 (#534) | 2026-12-16 | Accepted |
 | [0070](0070-simpler-sales-and-plans-for-owners.md) | Simpler Sales and Plans for owners: answers first, one button per card; point of sale setup in Settings (#539) | 2026-12-16 | Accepted |
-| [0071](0071-map-add-a-business-and-ownership.md) | Map: add a business in two clicks (search, pick, confirm); Owner or Admin ticks "I own or run this business", recorded in the audit trail; Place all from addresses, far-pin flag; setup uses the same search; hover card ranked for consumer businesses | 2026-12-16 | Accepted |
+| [0071](0071-consumer-businesses-first.md) | Design for consumer businesses first (retail, salons, nail bars, bars): sales, customers, staff and cash lead; invoices, client sites and hourly billing sit out of the main path | 2026-12-16 | Accepted |
+| [0072](0072-map-add-a-business-and-ownership.md) | Map: add a business in two clicks (search, pick, confirm); Owner or Admin ticks "I own or run this business", recorded in the audit trail; Place all from addresses, far-pin flag; setup uses the same search; hover card ranked for consumer businesses | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 

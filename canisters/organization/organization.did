@@ -4162,7 +4162,7 @@ service : () -> {
   // address. Wrong codes are counted and slowed down, like invite links.
   confirm_email : (text) -> (Result_44);
   // Records that the caller owns or runs the business Google lists for this
-  // office or location (#544, decision 0071). Admins and the owner; audited.
+  // office or location (#544, decision 0072). Admins and the owner; audited.
   confirm_place_owner : (nat64, text) -> (Result_5);
   // Saves a service's key (replacing an earlier one). The key is never shown
   // again; the owner is emailed. Owner and admins.
