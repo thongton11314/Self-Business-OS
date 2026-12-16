@@ -12686,5 +12686,9 @@
   "workStyle.staysRemote": {
     "text": "Những người có công việc từ xa vẫn giữ nguyên ({count} người hiện tại). Đổi công việc của họ trong mục Nhân sự nếu họ nay làm việc tại một địa điểm.",
     "source": "ffc8f4d3"
+  },
+  "ui.rowActions": {
+    "text": "Thêm thao tác",
+    "source": "3074e04b"
   }
 }

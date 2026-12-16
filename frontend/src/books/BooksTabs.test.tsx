@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Principal } from "@icp-sdk/core/principal";
-import { AccountTypeKey, CloseCheckState, CloseItem, NodeKindKey, PeriodStatus, ReopenStatus, type CloseCheckView, type PeriodView } from "../bindings/organization/organization";
-import { AccountsTab, PeriodDetail, TrialBalanceTab, type PeriodActions } from "./BooksTabs";
+import { AccountTypeKey, CloseCheckState, JournalStatus, CloseItem, NodeKindKey, PeriodStatus, ReopenStatus, type CloseCheckView, type PeriodView } from "../bindings/organization/organization";
+import { AccountsTab, JournalsTab, PeriodDetail, TrialBalanceTab, type JournalActions, type PeriodActions } from "./BooksTabs";
 import { JournalForm } from "./JournalForm";
 
 const accounts = [
@@ -109,4 +109,23 @@ test("an accountant asks the owner to reopen; the owner approves", () => {
   expect(screen.queryByLabelText("Reason to reopen")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Approve" }));
   expect(a.decideReopen).toHaveBeenCalledWith(7n, true);
+});
+
+test("a journal's total and status are separate cells, the status a chip (#510)", () => {
+  const j = {
+    id: 7n,
+    status: JournalStatus.Posted,
+    legal_entity_id: 9n,
+    reviews: [],
+    period: 202609,
+    entry_date: "2026-09-09",
+    memo: "Rent",
+    created_by: Principal.anonymous(),
+    lines: [],
+    total_cents: 156249n,
+  };
+  render(<JournalsTab journals={[j]} accounts={accounts} units={units} me="" canApprove={false} canDraft={false} actions={{} as JournalActions} hasMore={false} />);
+  const cells = screen.getAllByRole("cell");
+  expect(cells[3]).toHaveTextContent(/^\$1,562\.49$/);
+  expect(cells[4].querySelector(".rounded-full")).toHaveTextContent("Posted");
 });
