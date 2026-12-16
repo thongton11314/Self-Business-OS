@@ -52,6 +52,24 @@ Board 89 to 91, decision [0075](../decisions/0075-joining-and-leaving-progress.m
 | States | The first open step waits on someone; once the checklist is reached every open item waits at once. Stuck when any step is late, On track when only dated steps are left, Done when every step is |
 | Writes | None. Ticking an item is `set_hr_task`; the rest link to Invitations, Tasks or the access review |
 
+## Owners, due dates and templates (#591)
+
+Boards 90 and 91, decision [0075](../decisions/0075-joining-and-leaving-progress.md). Code: `bos_core::hr_checklist`, endpoints `hr_template`, `save_hr_template`, `review_hr_task`, `skip_hr_task`, `end_access_now`; screens People › Joining and leaving (item menus, End access now) and its Checklist templates view (`/people/joining?view=templates`).
+
+| Piece | Rule |
+|---|---|
+| Templates | Per company, per job title and kind (joining or leaving). A title with none uses the company's; a company with none uses the built-in lists (the old ones, now with owners and due dates). Up to 30 items, one line of up to 120 characters each. Saving with no items removes the template. Items already made never change. `people.manage` at the company saves; `people.read` reads. Audit `hr_template.save` |
+| Owner | `new_hire` (joining only), `location_manager`, `hr_manager` or `owner`. The item waits on everyone holding that role at the person's place or above it; when nobody does, the owners. The person never owns an item about themselves except their own. Items made before #591 have no owner and wait on the manager as before |
+| Due date | Days from the start date (joining) or last day (leaving), up to 90 either way; stored as the offset, so moving the start date moves every due date. Late from local midnight after the due day, in the place's zone |
+| Late items | The hourly run (`raise_late`, before the reminder email) gives each owner one Tasks reminder pointing at `hr_task:N`, which opens the person on the progress page. The hourly late email now includes these. Ticking, skipping or approving the item finishes the reminders. They are ordinary reminders, so they appear wherever Tasks appears (today's inbox, or Home's Needs you if Tasks folds into it) |
+| Review | An item marked "HR reviews" goes to Waiting for review when ticked, with a Tasks reminder for HR at the place. HR or a manager there approves (done) or sends it back; never whoever ticked it, nor the person. Audit `hr_task.submit`, `hr_task.review` |
+| Skip | `people.staffing` at the person's place, with a one-line reason up to 300 characters. Shown as Not needed with the reason; Undo reopens it. Audit `hr_task.skip` |
+| Joining steps added | Payroll ID added (done when the company has the person's payroll provider ID; not needed when the company uses none), First clock-in (any clock-in from the day before the start; it marks onboarding Done; someone who never clocks in finishes with the rest) |
+| Leaving steps added | Shifts after the last day removed (when the last day is recorded; each place's manager gets "Cover N shifts after X's last day", audit `shift.remove_after_last_day`), Last timesheet approved (the week of the last clock-in before access ends: waits on the person until sent, then the manager; late a week after access ends; not needed when they never clocked in), the final pay rule on the item tagged `final_pay` |
+| Final pay rule | From the person's work state and how they left (`leave_type` on the last day: resigned or let go). Texas: resigned, by the next regular payday; let go, within 6 days; not said, both shown. Other states: "check your state's rule" until a rule is added |
+| End access now | HR or the owner (`people.manage` at the leaver's place), after a last day is recorded, with a reason. Ends now every grant the caller could have given (the owner: all), the rest go to the owner with a task and email as for a last day. The access end moves to now. The owner is emailed when someone else does it. Audit `people.end_access_now` |
+| Not yet | Held items (#586), licenses (#587), documents (#588), pay changes (#589); the real-business scenario doesn't run a leaver yet |
+
 ## Moving someone to another place (#524)
 
 Mockup board 63; decision [0072](../decisions/0072-moving-people-between-places.md). Code: `bos_core::moves`.

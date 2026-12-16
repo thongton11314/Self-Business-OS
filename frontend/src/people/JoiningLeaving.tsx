@@ -3,9 +3,10 @@
 // waits on; open a row for that person's steps in order. The canister's
 // `joining_leaving` lays the steps out from what the app already records
 // (hire request, invite, sign-in, confirmed email, checklists, access dates)
-// and decides who sees whom. The only action here is ticking a checklist item
-// with the same `set_hr_task` as the person's page; other steps link to where
-// they are acted on.
+// and decides who sees whom. Checklist items are ticked, reviewed and skipped
+// here with the same calls as the person's page (#591); a leaver's access can
+// be ended now; other steps link to where they are acted on. Checklist
+// templates per job title are edited from here too.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
@@ -15,8 +16,11 @@ import { useAuth } from "../auth/auth";
 import { AppLink } from "../nav/AppLink";
 import { formatDateTime, shortDate, useT, type MessageKey } from "../i18n";
 import { StatusChip, type Tone } from "../ui/StatusChip";
+import { RowActions } from "../ui/RowActions";
+import { Button, FIELD } from "../ui/controls";
+import { ChecklistTemplates, type TemplateApi } from "./ChecklistTemplates";
 
-export type JoinApi = Pick<Api, "joining_leaving" | "set_hr_task">;
+export type JoinApi = Pick<Api, "joining_leaving" | "set_hr_task" | "review_hr_task" | "skip_hr_task" | "end_access_now">;
 
 const button = "min-h-11 rounded-md border border-slate-300 px-3 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const card = "rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950";
@@ -100,6 +104,17 @@ const STEP_TITLE: Record<string, MessageKey> = {
   invites_cancelled: "join.step.invitesCancelled",
   access_ends: "join.step.accessEnds",
   roles_left: "join.step.rolesLeft",
+  payroll_id: "join.step.payrollId",
+  first_clock_in: "join.step.firstClockIn",
+  shifts_removed: "join.step.shiftsRemoved",
+  last_timesheet: "join.step.lastTimesheet",
+};
+
+const RULE: Record<string, MessageKey> = {
+  tx_resigned: "join.rule.txResigned",
+  tx_let_go: "join.rule.txLetGo",
+  tx_unsure: "join.rule.txUnsure",
+  check_state: "join.rule.checkState",
 };
 
 function Segments({ p, wide = false }: { p: JoinLeaveView; wide?: boolean }) {
@@ -240,7 +255,15 @@ function Table({ rows, title, nowMs, onOpen }: { rows: readonly JoinLeaveView[];
 /** Steps grouped as on boards 90 and 91. */
 export function phases(p: JoinLeaveView): { title: MessageKey; steps: { s: JoinLeaveStep; i: number }[] }[] {
   const of: Record<string, MessageKey> = p.leaving
-    ? { last_day: "join.phase.lastDay", invites_cancelled: "join.phase.lastDay", access_ends: "join.phase.access", roles_left: "join.phase.access", checklist: "join.phase.handBack" }
+    ? {
+        last_day: "join.phase.lastDay",
+        invites_cancelled: "join.phase.lastDay",
+        shifts_removed: "join.phase.lastDay",
+        access_ends: "join.phase.access",
+        roles_left: "join.phase.access",
+        checklist: "join.phase.handBack",
+        last_timesheet: "join.phase.handBack",
+      }
     : {
         hire_requested: "join.phase.approval",
         hire_approved: "join.phase.approval",
@@ -249,7 +272,9 @@ export function phases(p: JoinLeaveView): { title: MessageKey; steps: { s: JoinL
         let_in: "join.phase.app",
         email_confirmed: "join.phase.app",
         checklist: "join.phase.checklist",
+        payroll_id: "join.phase.checklist",
         access_starts: "join.phase.firstDay",
+        first_clock_in: "join.phase.firstDay",
       };
   const out: { title: MessageKey; steps: { s: JoinLeaveStep; i: number }[] }[] = [];
   p.steps.forEach((s, i) => {
@@ -267,6 +292,14 @@ function StepDetail({ s, lang }: { s: JoinLeaveStep; lang: Parameters<typeof for
   const bits: string[] = [];
   if (s.key === "roles_left") bits.push(s.count > 0 ? t("join.detail.rolesLeft", { count: s.count }) : t("join.detail.noRolesLeft"));
   if (s.key === "invite_sent") bits.push(t(s.count > 0 ? "join.detail.byEmail" : "join.detail.byQr"));
+  if (s.key === "shifts_removed") bits.push(s.count > 0 ? t("join.detail.shiftsRemoved", { count: s.count }) : t("join.detail.noShifts"));
+  if (s.key === "last_timesheet" && s.item) bits.push(t("join.detail.week", { date: shortDate(s.item) }));
+  if (s.key === "first_clock_in") bits.push(t("join.detail.firstClockIn"));
+  if (s.rule && RULE[s.rule]) bits.push(t(RULE[s.rule]));
+  if (s.due_date && s.state !== StepState.Done && s.state !== StepState.Skipped) bits.push(t("join.detail.due", { date: shortDate(s.due_date) }));
+  if (s.submitted) bits.push(t("join.detail.inReview"));
+  else if (s.needs_review && s.state !== StepState.Done && s.state !== StepState.Skipped) bits.push(t("join.detail.needsReview"));
+  if (s.skip_reason) bits.push(t("join.detail.skipped", { reason: s.skip_reason }));
   if (s.at_ns !== undefined) bits.push(s.state === StepState.Done ? t("join.detail.doneAt", { when: when(s.at_ns) }) : t("join.detail.happensAt", { when: when(s.at_ns) }));
   if (s.due_ns !== undefined && s.state !== StepState.Done) bits.push(t("join.detail.until", { when: when(s.due_ns) }));
   bits.push(t(STATE_WORD[s.state]));
@@ -279,18 +312,112 @@ function stepLink(s: JoinLeaveStep): { path: string; label: MessageKey } | undef
   if (s.key === "invite_opened" || s.key === "invite_sent") return { path: "/admin/invitations", label: "join.action.invitations" };
   if (s.key === "let_in" || s.key === "hire_approved") return { path: "/tasks", label: "join.action.tasks" };
   if (s.key === "roles_left" && s.count > 0) return { path: "/admin/access-review", label: "join.action.review" };
+  if (s.key === "payroll_id") return { path: "/admin/payroll", label: "join.action.payroll" };
+  if (s.key === "last_timesheet") return { path: "/time", label: "join.action.time" };
   return undefined;
+}
+
+/** The actions on one checklist item, folded into the row's ⋯ menu. */
+function ItemActions({ s, busy, onTick, onReview, onSkip }: { s: JoinLeaveStep; busy: boolean; onTick: (done: boolean) => void; onReview: (approve: boolean) => void; onSkip: () => void }) {
+  const { t } = useT();
+  const settled = s.state === StepState.Done || s.state === StepState.Skipped;
+  const items = settled
+    ? [
+        <Button key="undo" disabled={busy} onClick={() => onTick(false)}>
+          {t("join.action.undo")}
+        </Button>,
+      ]
+    : s.submitted
+      ? [
+          <Button key="ok" disabled={busy} onClick={() => onReview(true)}>
+            {t("join.action.approve")}
+          </Button>,
+          <Button key="back" disabled={busy} onClick={() => onReview(false)}>
+            {t("join.action.sendBack")}
+          </Button>,
+        ]
+      : [
+          <Button key="tick" disabled={busy} onClick={() => onTick(true)}>
+            {t(s.needs_review ? "join.action.sendForReview" : "join.action.tick")}
+          </Button>,
+          <Button key="skip" disabled={busy} onClick={onSkip}>
+            {t("join.action.skip")}
+          </Button>,
+        ];
+  return <RowActions label={t("join.action.more", { item: s.item ?? "" })}>{items}</RowActions>;
+}
+
+/** End access now (board 91): with a reason, for HR or the owner. */
+function EndAccessNow({ p, api }: { p: JoinLeaveView; api: JoinApi }) {
+  const { t } = useT();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [done, setDone] = useState<string>();
+  const end = useMutation({
+    mutationFn: async () => ok(await api.end_access_now(p.person_id!, reason.trim())),
+    onSuccess: (left) => {
+      setDone(left > 0 ? t("join.end.left", { count: left }) : t("join.end.done"));
+      setOpen(false);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["joining_leaving"] }),
+  });
+  const ends = p.steps.find((s) => s.key === "access_ends");
+  if (!p.leaving || p.person_id === undefined || !ends || ends.state === StepState.Done) return done ? <p className="text-sm text-teal-800 dark:text-teal-300">{done}</p> : null;
+  return (
+    <section className={`${card} space-y-2`} aria-label={t("join.end.title")}>
+      <h2 className="font-semibold">{t("join.end.title")}</h2>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{t("join.end.help")}</p>
+      {open ? (
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            end.mutate();
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{t("join.end.reason")}</span>
+            <input className={FIELD} required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" disabledReason={reason.trim() ? undefined : t("join.end.needReason")} disabled={end.isPending}>
+              {t("join.end.confirm")}
+            </Button>
+            <Button onClick={() => setOpen(false)}>{t("join.end.cancel")}</Button>
+          </div>
+          {end.error && (
+            <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+              {String((end.error as Error).message ?? end.error)}
+            </p>
+          )}
+        </form>
+      ) : (
+        <Button onClick={() => setOpen(true)}>{t("join.end.title")}</Button>
+      )}
+      {done && <p className="text-sm text-teal-800 dark:text-teal-300">{done}</p>}
+    </section>
+  );
 }
 
 export function Detail({ p, api, onBack, nowMs }: { p: JoinLeaveView; api: JoinApi; onBack: () => void; nowMs: number }) {
   const { t, lang } = useT();
   const qc = useQueryClient();
   const [error, setError] = useState<string>();
-  const tick = useMutation({
-    mutationFn: async ({ id, done }: { id: bigint; done: boolean }) => ok(await api.set_hr_task(id, done)),
-    onError: (e) => setError(String((e as Error).message ?? e)),
+  const settle = {
+    onError: (e: unknown) => setError(String((e as Error).message ?? e)),
     onSettled: () => qc.invalidateQueries({ queryKey: ["joining_leaving"] }),
+  };
+  const tick = useMutation({ mutationFn: async ({ id, done }: { id: bigint; done: boolean }) => ok(await api.set_hr_task(id, done)), ...settle });
+  const review = useMutation({ mutationFn: async ({ id, approve }: { id: bigint; approve: boolean }) => ok(await api.review_hr_task(id, approve)), ...settle });
+  const skip = useMutation({
+    mutationFn: async ({ id, reason }: { id: bigint; reason: string }) => ok(await api.skip_hr_task(id, reason)),
+    ...settle,
+    onSuccess: () => setSkipping(undefined),
   });
+  const [skipping, setSkipping] = useState<bigint>();
+  const [skipReason, setSkipReason] = useState("");
+  const busy = tick.isPending || review.isPending || skip.isPending;
   const chip = statusChip(p, t);
   const waiting = new Map<string, number>();
   for (const s of p.steps) {
@@ -333,11 +460,37 @@ export function Detail({ p, api, onBack, nowMs }: { p: JoinLeaveView; api: JoinA
                           <span className="rounded border border-slate-200 px-1.5 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">{whoText(s, t)}</span>
                         </div>
                         <StepDetail s={s} lang={lang} />
+                        {skipping !== undefined && skipping === s.task_id && (
+                          <form
+                            aria-label={t("join.skip.title")}
+                            className="mt-2 flex flex-wrap items-end gap-2"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              skip.mutate({ id: s.task_id!, reason: skipReason.trim() });
+                            }}
+                          >
+                            <label className="flex flex-1 flex-col gap-1 text-sm">
+                              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{t("join.skip.reason")}</span>
+                              <input className={FIELD} required maxLength={300} value={skipReason} onChange={(e) => setSkipReason(e.target.value)} />
+                            </label>
+                            <Button type="submit" variant="primary" disabled={busy || !skipReason.trim()}>
+                              {t("join.action.skip")}
+                            </Button>
+                            <Button onClick={() => setSkipping(undefined)}>{t("join.end.cancel")}</Button>
+                          </form>
+                        )}
                       </div>
-                      {s.task_id !== undefined && s.state !== StepState.Skipped && (
-                        <button type="button" className={button} disabled={tick.isPending} onClick={() => tick.mutate({ id: s.task_id!, done: s.state !== StepState.Done })}>
-                          {t(s.state === StepState.Done ? "join.action.undo" : "join.action.tick")}
-                        </button>
+                      {s.task_id !== undefined && (
+                        <ItemActions
+                          s={s}
+                          busy={busy}
+                          onTick={(done) => tick.mutate({ id: s.task_id!, done })}
+                          onReview={(approve) => review.mutate({ id: s.task_id!, approve })}
+                          onSkip={() => {
+                            setSkipReason("");
+                            setSkipping(s.task_id);
+                          }}
+                        />
                       )}
                       {link && (
                         <AppLink path={link.path} className={button + " inline-flex items-center"}>
@@ -352,6 +505,7 @@ export function Detail({ p, api, onBack, nowMs }: { p: JoinLeaveView; api: JoinA
           ))}
         </section>
         <aside className="flex w-full flex-col gap-4 lg:w-80">
+          <EndAccessNow p={p} api={api} />
           <section className={`${card} space-y-2`}>
             <h2 className="text-xs font-semibold text-slate-600 dark:text-slate-400">{t("join.side.progress")}</h2>
             <div className="flex items-center gap-2">
@@ -381,11 +535,21 @@ export function Detail({ p, api, onBack, nowMs }: { p: JoinLeaveView; api: JoinA
   );
 }
 
-export function JoiningLeavingScreen({ api, nowMs }: { api: JoinApi; nowMs: number }) {
+/** The row a Tasks reminder points at (`?item=` is a checklist item's id). */
+export function rowOfItem(rows: readonly JoinLeaveView[], item: string | null): string | null {
+  if (!item) return null;
+  const p = rows.find((r) => r.steps.some((s) => s.task_id !== undefined && String(s.task_id) === item));
+  return p ? rowKey(p) : null;
+}
+
+export function JoiningLeavingScreen({ api, nowMs, templates }: { api: JoinApi; nowMs: number; templates?: TemplateApi }) {
   const { t } = useT();
   const [filter, setFilter] = useState<Filter>("open");
   const [place, setPlace] = useState("");
-  const [open, setOpen] = useState<string | null>(() => new URLSearchParams(window.location.search).get("open"));
+  const params = new URLSearchParams(window.location.search);
+  const [open, setOpen] = useState<string | null>(() => params.get("open"));
+  const [item] = useState<string | null>(() => params.get("item"));
+  const [view, setView] = useState<string | null>(() => params.get("view"));
   const q = useQuery({
     queryKey: ["joining_leaving"],
     queryFn: async () => ok(await api.joining_leaving(null)),
@@ -398,14 +562,30 @@ export function JoiningLeavingScreen({ api, nowMs }: { api: JoinApi; nowMs: numb
       </p>
     );
   const rows = q.data ?? [];
-  const opened = open ? rows.find((p) => rowKey(p) === open) : undefined;
-  const show = (key: string | null) => {
-    setOpen(key);
+  const want = open ?? rowOfItem(rows, item);
+  const opened = want ? rows.find((p) => rowKey(p) === want) : undefined;
+  const address = (name: string, value: string | null) => {
     const u = new URL(window.location.href);
-    if (key) u.searchParams.set("open", key);
-    else u.searchParams.delete("open");
+    u.searchParams.delete("item");
+    if (value) u.searchParams.set(name, value);
+    else u.searchParams.delete(name);
     window.history.replaceState(null, "", u);
   };
+  const show = (key: string | null) => {
+    setOpen(key);
+    address("open", key);
+  };
+  const showView = (v: string | null) => {
+    setView(v);
+    address("view", v);
+  };
+  if (view === "templates" && templates)
+    return (
+      <div className="space-y-4">
+        <Button onClick={() => showView(null)}>{t("join.back")}</Button>
+        <ChecklistTemplates api={templates} />
+      </div>
+    );
   if (opened) return <Detail p={opened} api={api} nowMs={nowMs} onBack={() => show(null)} />;
   const n = tiles(rows, nowMs);
   const shown = filterRows(rows, filter, place);
@@ -421,6 +601,7 @@ export function JoiningLeavingScreen({ api, nowMs }: { api: JoinApi; nowMs: numb
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-semibold">{t("join.title")}</h1>
+        {templates && <Button onClick={() => showView("templates")}>{t("join.action.templates")}</Button>}
         <AppLink path="/admin/people" className={button + " inline-flex items-center"}>
           {t("join.action.hire")}
         </AppLink>
@@ -490,5 +671,5 @@ export function JoiningLeavingPage() {
   const { api } = useAuth();
   const [nowMs] = useState(() => Date.now());
   if (!api) return null;
-  return <JoiningLeavingScreen api={api} nowMs={nowMs} />;
+  return <JoiningLeavingScreen api={api} nowMs={nowMs} templates={api} />;
 }
