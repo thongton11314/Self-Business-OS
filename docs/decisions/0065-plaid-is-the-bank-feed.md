@@ -1,7 +1,7 @@
 # 0065. Plaid is the bank feed; SimpleFIN stays as a backup
 
 - Status: Accepted
-- Approved: 2026-12-16 by the owner, in the project chat ("Bank should be used Plaid"), answering [#176](https://github.com/thongton11314/Self-Business-OS/issues/176). Amends [0020](0020-integrations-and-test-merges.md) #2.
+- Approved: 2026-12-16 by the owner, in the project chat ("Bank should be used Plaid"), answering [#176](https://github.com/thongton11314/Self-Business-OS/issues/176); SimpleFIN kept off as a backup chosen by the owner on the thread's decision card the same day. Amends [0020](0020-integrations-and-test-merges.md) #2.
 
 ## Decision
 
@@ -20,7 +20,7 @@ The owner asked for Plaid. It opens its own sign-in window inside the app, cover
 ## Rejected alternatives
 
 - SimpleFIN as the main feed: cheaper (about $15 a year) but the owner chose Plaid.
-- Removing SimpleFIN: offered to the owner in the thread; kept as a backup unless the owner asks for removal, because the Trial's 10 connections are counted for life.
+- Removing SimpleFIN: the owner chose to keep it as an off-by-default backup, because the Trial's 10 connections are counted for life.
 
 ## Consequences
 
