@@ -13958,5 +13958,25 @@
   "home.open": {
     "text": "Mở",
     "source": "538b10e9"
+  },
+  "home.health.noData": {
+    "text": "chưa có dữ liệu",
+    "source": "25708bd0"
+  },
+  "home.health.noTarget": {
+    "text": "chưa đặt mục tiêu",
+    "source": "54aaab5b"
+  },
+  "home.someNoData": {
+    "text": "{ok} đúng hướng · {none} chưa có dữ liệu",
+    "source": "8fb1a2bf"
+  },
+  "home.noSalesYet": {
+    "text": "Tháng này chưa ghi nhận doanh thu",
+    "source": "2aaad5ee"
+  },
+  "home.setTarget": {
+    "text": "Đặt mục tiêu",
+    "source": "69a28b41"
   }
 }

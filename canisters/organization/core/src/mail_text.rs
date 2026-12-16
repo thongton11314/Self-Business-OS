@@ -67,6 +67,8 @@ const TEXT: &[(&str, &str, &str)] = &[
     ("digest.health.green", "on track", "ổn định"),
     ("digest.health.amber", "needs a look", "cần xem lại"),
     ("digest.health.red", "in trouble", "đang gặp khó khăn"),
+    ("digest.health.no_data", "no sales yet", "chưa có doanh thu"),
+    ("digest.health.no_target", "no target set", "chưa đặt mục tiêu"),
     (
         "digest.place",
         "- {name}: revenue {revenue}, expenses {expenses} ({health}{reason})",

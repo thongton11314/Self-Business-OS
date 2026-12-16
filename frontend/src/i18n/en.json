@@ -3488,5 +3488,10 @@
   "home.revenueTile": "Revenue",
   "home.moneyOutTile": "Money out",
   "home.dueOn": "Due {date}",
-  "home.open": "Open"
+  "home.open": "Open",
+  "home.health.noData": "no data yet",
+  "home.health.noTarget": "no target set",
+  "home.someNoData": "{ok} on track · {none} with no data yet",
+  "home.noSalesYet": "No sales recorded this month yet",
+  "home.setTarget": "Set a target"
 }
