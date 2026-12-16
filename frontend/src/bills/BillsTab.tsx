@@ -25,6 +25,7 @@ import { Comments } from "../search/Comments";
 import { RepeatingBills } from "./RepeatingBills";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
 import { withRequestKey } from "../api/requestKey";
+import { RowActions } from "../ui/RowActions";
 
 export type BillRights = { enter: boolean; approve: boolean; pay: boolean };
 
@@ -473,36 +474,38 @@ export function BillList({
                   <td>{money(b.total_cents)}</td>
                   <td>{money(b.total_cents - b.paid_cents)}</td>
                   <td>{t(STATUS[b.status])}</td>
-                  <td className="space-x-1 text-right">
-                    {rights.enter && b.status === BillStatus.Draft && (
-                      <button className={button} onClick={() => onSubmit(b.id)}>
-                        {t("bill.sendForApproval")}
-                      </button>
-                    )}
-                    {rights.enter && (b.status === BillStatus.Draft || b.status === BillStatus.Submitted) && (
-                      <button className={button} onClick={() => onVoid(b.id)}>
-                        {t("bill.void")}
-                      </button>
-                    )}
-                    {rights.pay && b.status === BillStatus.Posted && (
-                      <button
-                        className={button}
-                        onClick={() =>
-                          setPaying({
-                            id: b.id,
-                            amount: (Number(b.total_cents - b.paid_cents) / 100).toFixed(2),
-                            account: payFrom[0] ? String(payFrom[0].id) : "",
-                          })
-                        }
-                      >
-                        {b.kind === BillKind.Credit ? t("bill.recordRefund") : t("bill.recordPayment")}
-                      </button>
-                    )}
-                    {comments && (
-                      <button className={button} aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? undefined : b.id)}>
-                        {t("bill.comments")}
-                      </button>
-                    )}
+                  <td className="text-right">
+                    <RowActions>
+                      {rights.enter && b.status === BillStatus.Draft && (
+                        <button className={button} onClick={() => onSubmit(b.id)}>
+                          {t("bill.sendForApproval")}
+                        </button>
+                      )}
+                      {rights.enter && (b.status === BillStatus.Draft || b.status === BillStatus.Submitted) && (
+                        <button className={button} onClick={() => onVoid(b.id)}>
+                          {t("bill.void")}
+                        </button>
+                      )}
+                      {rights.pay && b.status === BillStatus.Posted && (
+                        <button
+                          className={button}
+                          onClick={() =>
+                            setPaying({
+                              id: b.id,
+                              amount: (Number(b.total_cents - b.paid_cents) / 100).toFixed(2),
+                              account: payFrom[0] ? String(payFrom[0].id) : "",
+                            })
+                          }
+                        >
+                          {b.kind === BillKind.Credit ? t("bill.recordRefund") : t("bill.recordPayment")}
+                        </button>
+                      )}
+                      {comments && (
+                        <button className={button} aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? undefined : b.id)}>
+                          {t("bill.comments")}
+                        </button>
+                      )}
+                    </RowActions>
                   </td>
                 </tr>
                 {comments && open === b.id && (
