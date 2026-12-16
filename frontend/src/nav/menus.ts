@@ -93,13 +93,44 @@ export function allPaths(release = CURRENT_RELEASE): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Grouped desktop menu (#386, decision 0044, board 43): one place for every
-// screen, grouped by what you do. Routes don't move, so old links still work;
-// the phone bars above stay as in 0016 and "More" lists these groups.
+// Grouped desktop menu (#386, decision 0044; regrouped by the work in 0067,
+// board 60, #532): one place for every screen, grouped as QuickBooks and Xero
+// do. Routes don't move, so old links still work; a sub-item may open a tab
+// (`/bills?tab=invoices`). The phone bars above stay as in 0016 and "More"
+// lists these groups.
 
-export type GroupId = "home" | "today" | "tasks" | "insights" | "plans" | "sales" | "booking" | "people" | "money" | "reports" | "admin" | "time" | "expenses" | "ask" | "me";
+export type GroupId = "home" | "today" | "tasks" | "sales" | "expenses" | "bank" | "people" | "insights" | "reports" | "accounting" | "settings" | "time" | "ask" | "me";
 
-export type SubId = "overview" | "dashboards" | "oversight" | "map" | "team" | "time" | "payroll" | "bank" | "bills" | "books" | "setup" | "integrations" | "operations" | "audit";
+export type SubId =
+  | "salesToday"
+  | "customers"
+  | "invoices"
+  | "booking"
+  | "bills"
+  | "claims"
+  | "inbox"
+  | "bankAccounts"
+  | "reconcile"
+  | "team"
+  | "time"
+  | "payroll"
+  | "overview"
+  | "dashboards"
+  | "oversight"
+  | "map"
+  | "plans"
+  | "chart"
+  | "journals"
+  | "periods"
+  | "setup"
+  | "integrations"
+  | "invitations"
+  | "roles"
+  | "accessReview"
+  | "dashboardBuilder"
+  | "operations"
+  | "audit"
+  | "ownership";
 
 export interface MenuSub {
   id: SubId;
@@ -108,52 +139,86 @@ export interface MenuSub {
 
 export interface MenuGroup {
   id: GroupId;
-  /** Where the group's own link goes: its main screen, or its first sub-item. */
+  /** Where the group's own link goes: its first sub-item, or its screen. */
   path: string;
   children: MenuSub[];
 }
 
 const SUB_PATH: Record<SubId, string> = {
+  salesToday: "/sales?tab=day",
+  customers: "/sales?tab=customers",
+  invoices: "/bills?tab=invoices",
+  booking: "/booking",
+  bills: "/bills?tab=bills",
+  claims: "/expenses",
+  inbox: "/bank?tab=inbox",
+  bankAccounts: "/bank?tab=accounts",
+  reconcile: "/bank?tab=reconcile",
+  team: "/admin/people",
+  time: "/time",
+  payroll: "/admin/payroll",
   overview: "/insights",
   dashboards: "/dashboards",
   oversight: "/oversight",
   map: "/locations",
-  team: "/admin/people",
-  time: "/time",
-  payroll: "/admin/payroll",
-  bank: "/bank",
-  bills: "/bills",
-  books: "/books",
+  plans: "/plans",
+  chart: "/books?tab=accounts",
+  journals: "/books?tab=journals",
+  periods: "/books?tab=periods",
   setup: "/admin/business",
   integrations: "/admin/integrations",
+  invitations: "/admin/invitations",
+  roles: "/admin/roles",
+  accessReview: "/admin/access-review",
+  dashboardBuilder: "/admin/dashboards",
   operations: "/admin/operations",
   audit: "/admin/audit",
+  ownership: "/admin/owner",
 };
 
-const GROUP_ORDER: GroupId[] = ["home", "today", "tasks", "insights", "plans", "sales", "booking", "people", "money", "reports", "admin", "time", "expenses", "ask", "me"];
-const SUB_ORDER: Record<string, SubId[]> = {
-  insights: ["overview", "dashboards", "oversight", "map"],
+/** The tab a screen opens on when the address names none, so the menu marks the right item. */
+const DEFAULT_TAB: Record<string, string> = { "/sales": "day", "/bills": "bills", "/bank": "inbox", "/books": "journals" };
+
+// Settings is last: the menu shows it at the bottom, under Pinned.
+const GROUP_ORDER: GroupId[] = ["home", "today", "tasks", "sales", "expenses", "bank", "people", "insights", "reports", "accounting", "time", "ask", "me", "settings"];
+const SUB_ORDER: Partial<Record<GroupId, SubId[]>> = {
+  // Consumer businesses first (0069): invoicing a business client comes last.
+  sales: ["salesToday", "customers", "booking", "invoices"],
+  expenses: ["bills", "claims"],
+  bank: ["inbox", "bankAccounts", "reconcile"],
   people: ["team", "time", "payroll"],
-  money: ["bank", "bills", "books"],
-  admin: ["setup", "integrations", "operations", "audit"],
+  insights: ["overview", "dashboards", "oversight", "map", "plans"],
+  accounting: ["chart", "journals", "periods"],
+  settings: ["setup", "integrations", "invitations", "roles", "accessReview", "dashboardBuilder", "operations", "audit", "ownership"],
 };
-const GROUP_PATH: Partial<Record<GroupId, string>> = { plans: "/plans", people: "/admin/people", money: "/bank" };
-const GROUP_RELEASE: Partial<Record<GroupId, number>> = { booking: 2 };
+/** Groups whose link isn't their first sub-item: Settings opens access and limits. */
+const GROUP_PATH: Partial<Record<GroupId, string>> = { settings: "/admin" };
+const SUB_RELEASE: Partial<Record<SubId, number>> = { booking: 2 };
 
 type Shape = Partial<Record<GroupId, SubId[]>>;
-const MANAGING: Shape = { home: [], tasks: [], insights: ["overview", "dashboards", "oversight", "map"], plans: [], sales: [], booking: [], people: ["team", "time"], reports: [], admin: [] };
-const MONEY: Shape = { money: ["bank", "bills", "books"] };
-const ADMIN_SUBS: Shape = { admin: ["setup", "integrations", "operations", "audit"] };
+const MANAGING: Shape = {
+  home: [],
+  tasks: [],
+  sales: ["salesToday", "customers", "booking"],
+  expenses: ["claims"],
+  people: ["team", "time"],
+  insights: ["overview", "dashboards", "oversight", "map", "plans"],
+  reports: [],
+  settings: [],
+};
+const MONEY: Shape = { sales: ["invoices"], expenses: ["bills"], bank: ["inbox", "bankAccounts", "reconcile"], accounting: ["chart", "journals", "periods"] };
+// Settings follow the Admin page's links (adminLinks): who may open each page.
+const ADMIN_SETTINGS: SubId[] = ["setup", "integrations", "invitations", "roles", "dashboardBuilder", "operations", "audit", "ownership"];
 
 /** Groups and sub-items each role brings. A person with several roles gets the union. */
 const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
-  [RoleKey.Owner]: [MANAGING, { people: ["payroll"] }, MONEY, ADMIN_SUBS],
-  [RoleKey.Admin]: [MANAGING, ADMIN_SUBS],
-  [RoleKey.LocationManager]: [MANAGING],
+  [RoleKey.Owner]: [MANAGING, { people: ["payroll"] }, MONEY, { settings: [...ADMIN_SETTINGS, "accessReview"] }],
+  [RoleKey.Admin]: [MANAGING, { settings: ADMIN_SETTINGS }],
+  [RoleKey.LocationManager]: [MANAGING, { settings: ["invitations"] }],
   [RoleKey.HrManager]: [MANAGING, { people: ["payroll"] }],
-  [RoleKey.FinanceController]: [MANAGING, MONEY, { admin: ["audit"] }],
+  [RoleKey.FinanceController]: [MANAGING, MONEY, { settings: ["audit"] }],
   [RoleKey.Accountant]: [{ home: [], tasks: [] }, MONEY, { reports: [] }],
-  [RoleKey.Cpa]: [{ home: [], money: ["books"], reports: [] }],
+  [RoleKey.Cpa]: [{ home: [], accounting: ["chart", "journals", "periods"], reports: [] }],
   [RoleKey.Staff]: [{ today: [], time: [], expenses: [], ask: [], me: [] }],
 };
 
@@ -161,7 +226,7 @@ const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
  * Technical settings an owner doesn't see while the organization has an Admin (0051).
  * Integrations stays: the owner pastes every outside key there (0020, 0066).
  */
-export const SETTINGS_SUBS: SubId[] = ["operations"];
+export const SETTINGS_SUBS: SubId[] = ["roles", "operations"];
 
 /** The grouped desktop menu for these roles (empty when there are none), less any `hide` items. */
 export function menuGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE, hide: readonly SubId[] = []): MenuGroup[] {
@@ -170,7 +235,7 @@ export function menuGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE,
     for (const shape of GROUPS_BY_ROLE[r])
       for (const [g, list] of Object.entries(shape) as [GroupId, SubId[]][]) {
         const set = subs.get(g) ?? new Set<SubId>();
-        list.filter((s) => !hide.includes(s)).forEach((s) => set.add(s));
+        list.filter((s) => !hide.includes(s) && (SUB_RELEASE[s] ?? 1) <= release).forEach((s) => set.add(s));
         subs.set(g, set);
       }
   // A manager who also clocks in finds Time under People, not twice.
@@ -178,13 +243,10 @@ export function menuGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE,
   // Staff-only menus keep the phone bar's order (0016).
   const order: GroupId[] = subs.has("home") ? GROUP_ORDER : ["today", "time", "expenses", "ask", "me", ...GROUP_ORDER];
   return [...new Set(order)]
-    .filter((g) => subs.has(g) && (GROUP_RELEASE[g] ?? 1) <= release)
+    .filter((g) => subs.has(g))
     .map((g) => {
       const children = (SUB_ORDER[g] ?? []).filter((s) => subs.get(g)!.has(s)).map((s) => ({ id: s, path: SUB_PATH[s] }));
-      // The group's link opens its main screen, or its first sub-item when the
-      // person can't open that one (the CPA's Money is only Books).
-      const own = GROUP_PATH[g] ?? ITEMS.find((i) => i.id === g)?.path;
-      const path = children.length > 0 && !children.some((c) => c.path === own) && GROUP_PATH[g] ? children[0].path : (own ?? children[0]?.path ?? "/");
+      const path = GROUP_PATH[g] ?? children[0]?.path ?? ITEMS.find((i) => i.id === g)?.path ?? "/";
       return { id: g, path, children };
     });
 }
@@ -193,4 +255,34 @@ export function menuGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE,
 export function moreGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE): MenuGroup[] {
   const bar = new Set<string>(phoneBar(roles).map((i) => i.id));
   return menuGroups(roles, release).filter((g) => !bar.has(g.id) && g.id !== "me");
+}
+
+/** The screen and tab a menu path opens: "/bills?tab=invoices" -> ["/bills", "invoices"]. */
+export function splitPath(path: string): [string, string | null] {
+  const [pathname, query = ""] = path.split("?");
+  return [pathname, new URLSearchParams(query).get("tab")];
+}
+
+/**
+ * Which group is in use, and which of its items is current, for this address:
+ * only that group is open (0067). The closest match wins: the same screen and
+ * tab, then the same screen, then a page under it (`/locations/4`).
+ */
+export function currentPlace(groups: readonly MenuGroup[], pathname: string, search = ""): { group: GroupId; sub?: SubId } | undefined {
+  const asked = new URLSearchParams(search).get("tab") ?? DEFAULT_TAB[pathname] ?? null;
+  let best: { group: GroupId; sub?: SubId; score: number; len: number } | undefined;
+  const consider = (group: GroupId, path: string, sub?: SubId) => {
+    const [p, tab] = splitPath(path);
+    const same = pathname === p;
+    if (!same && !(p !== "/" && pathname.startsWith(p + "/"))) return;
+    // 3: same screen and tab; 2: same screen; 1: a page under it; 0: same screen, other tab.
+    const score = !same ? 1 : tab === null ? 2 : tab === asked ? 3 : 0;
+    if (!best || score > best.score || (score === best.score && p.length > best.len)) best = { group, sub, score, len: p.length };
+  };
+  for (const g of groups) {
+    for (const c of g.children) consider(g.id, c.path, c.id);
+    if (!g.children.some((c) => c.path === g.path)) consider(g.id, g.path);
+  }
+  if (!best) return undefined;
+  return best.score >= 1 && best.sub ? { group: best.group, sub: best.sub } : { group: best.group };
 }

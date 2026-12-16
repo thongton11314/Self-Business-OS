@@ -5,7 +5,7 @@
 import { useRouter } from "@tanstack/react-router";
 import type { MouseEvent, ReactNode } from "react";
 
-export function AppLink({ path, className, children }: { path: string; className?: string; children: ReactNode }) {
+export function AppLink({ path, className, current, children }: { path: string; className?: string; /** Marks the menu item for this screen. */ current?: boolean; children: ReactNode }) {
   const router = useRouter({ warn: false });
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (!router || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -13,7 +13,7 @@ export function AppLink({ path, className, children }: { path: string; className
     void router.history.push(path);
   };
   return (
-    <a href={path} className={className} onClick={onClick}>
+    <a href={path} className={className} onClick={onClick} aria-current={current ? "page" : undefined}>
       {children}
     </a>
   );

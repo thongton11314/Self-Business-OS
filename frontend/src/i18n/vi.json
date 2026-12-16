@@ -2288,8 +2288,8 @@
     "source": "bbbbd469"
   },
   "admin.title": {
-    "text": "Quản trị",
-    "source": "dcffa3b4"
+    "text": "Cài đặt",
+    "source": "4b058728"
   },
   "admin.noLimit": {
     "text": "Không giới hạn",
@@ -12187,10 +12187,6 @@
     "text": "Nhân sự",
     "source": "8390060e"
   },
-  "menu.money": {
-    "text": "Tài chính",
-    "source": "b34b4bef"
-  },
   "menu.sub.overview": {
     "text": "Tổng quan",
     "source": "6a494fba"
@@ -12219,18 +12215,6 @@
     "text": "Bảng lương",
     "source": "3b673e3a"
   },
-  "menu.sub.bank": {
-    "text": "Ngân hàng",
-    "source": "a274c5b7"
-  },
-  "menu.sub.bills": {
-    "text": "Hóa đơn",
-    "source": "d0e77660"
-  },
-  "menu.sub.books": {
-    "text": "Sổ sách",
-    "source": "d9d036b1"
-  },
   "menu.sub.setup": {
     "text": "Thiết lập doanh nghiệp",
     "source": "be038a82"
@@ -12246,6 +12230,86 @@
   "menu.sub.audit": {
     "text": "Nhật ký kiểm tra",
     "source": "34742914"
+  },
+  "menu.settings": {
+    "text": "Cài đặt",
+    "source": "4b058728"
+  },
+  "menu.accounting": {
+    "text": "Kế toán",
+    "source": "ab2f3a3c"
+  },
+  "menu.sub.salesToday": {
+    "text": "Hôm nay",
+    "source": "e7c0775e"
+  },
+  "menu.sub.customers": {
+    "text": "Khách hàng",
+    "source": "f4b7b47e"
+  },
+  "menu.sub.invoices": {
+    "text": "Hóa đơn bán hàng",
+    "source": "1a59b7f9"
+  },
+  "menu.sub.booking": {
+    "text": "Đặt lịch",
+    "source": "12a938f0"
+  },
+  "menu.sub.bills": {
+    "text": "Hóa đơn phải trả",
+    "source": "04be595d"
+  },
+  "menu.sub.claims": {
+    "text": "Đề nghị hoàn chi",
+    "source": "22a3e934"
+  },
+  "menu.sub.inbox": {
+    "text": "Hộp dữ liệu",
+    "source": "880e46db"
+  },
+  "menu.sub.bankAccounts": {
+    "text": "Tài khoản và dữ liệu ngân hàng",
+    "source": "9ca716ad"
+  },
+  "menu.sub.reconcile": {
+    "text": "Đối chiếu",
+    "source": "6b54cfd7"
+  },
+  "menu.sub.plans": {
+    "text": "Kế hoạch",
+    "source": "88c56053"
+  },
+  "menu.sub.chart": {
+    "text": "Tài khoản",
+    "source": "3167e71d"
+  },
+  "menu.sub.journals": {
+    "text": "Sổ nhật ký",
+    "source": "2e899571"
+  },
+  "menu.sub.periods": {
+    "text": "Kỳ kế toán",
+    "source": "157c54f5"
+  },
+  "menu.sub.invitations": {
+    "text": "Lời mời",
+    "source": "6c0a8e37"
+  },
+  "menu.sub.roles": {
+    "text": "Vai trò và quyền truy cập",
+    "source": "a883d78f"
+  },
+  "menu.sub.accessReview": {
+    "text": "Rà soát quyền truy cập",
+    "source": "451257ad"
+  },
+  "menu.sub.dashboardBuilder": {
+    "text": "Tạo bảng tổng quan",
+    "source": "e43d6b0f"
+  },
+  "menu.sub.ownership": {
+    "text": "Quyền sở hữu",
+    "source": "5bfe229e"
   },
   "tasks.approve": {
     "text": "Duyệt",
