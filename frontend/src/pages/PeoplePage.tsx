@@ -162,7 +162,6 @@ export function PeopleScreen({
           </button>
         )}
       </div>
-      {hiring}
       {adding && (
         <PersonForm
           companies={companies}
@@ -244,6 +243,8 @@ export function PeopleScreen({
           </table>
         </div>
       )}
+      {/* The directory first; hiring after it (#517). */}
+      {hiring}
     </section>
   );
 }

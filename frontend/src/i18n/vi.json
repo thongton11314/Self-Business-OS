@@ -12922,5 +12922,61 @@
   "ui.rowActions": {
     "text": "Thêm thao tác",
     "source": "3074e04b"
+  },
+  "bank.filter.review": {
+    "text": "Cần xem",
+    "source": "efec5b50"
+  },
+  "bank.filter.matched": {
+    "text": "Đã khớp",
+    "source": "9ad3fbb7"
+  },
+  "bank.filter.filed": {
+    "text": "Đã ghi sổ",
+    "source": "de1d0d05"
+  },
+  "bank.filter.excluded": {
+    "text": "Đã loại",
+    "source": "6a631cd7"
+  },
+  "bank.filter.all": {
+    "text": "Tất cả",
+    "source": "75afe364"
+  },
+  "bank.filter.label": {
+    "text": "Hiện dòng",
+    "source": "3ace47cf"
+  },
+  "bank.nothingToReview": {
+    "text": "Không có gì cần xem. Mọi dòng đã được khớp, ghi sổ hoặc loại.",
+    "source": "5bab18af"
+  },
+  "ui.showMore": {
+    "text": "Xem thêm",
+    "source": "cdacaedd"
+  },
+  "home.board.label": {
+    "text": "Tổng quan doanh nghiệp",
+    "source": "820c9682"
+  },
+  "home.reviewApprovals": {
+    "text": "Xem các phê duyệt",
+    "source": "781bcbf1"
+  },
+  "home.openTasks": {
+    "text": "Mở mọi việc",
+    "source": "ace8427c"
+  },
+  "home.openMap": {
+    "text": "Mở bản đồ",
+    "source": "1cc3bc34"
+  },
+  "home.moneyOut": {
+    "text": "Tiền chi, {period}",
+    "source": "cfce03ac"
+  },
+  "hire.past": {
+    "text": "Đã bắt đầu và đã đóng ({count})",
+    "source": "4f1da34b"
   }
 }

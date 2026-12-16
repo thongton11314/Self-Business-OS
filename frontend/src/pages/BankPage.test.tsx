@@ -121,3 +121,27 @@ test("a waiting change of books account shows and can be cancelled", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Cancel change" }));
   await waitFor(() => expect(actions.cancelLedgerChange).toHaveBeenCalledWith(1n));
 });
+
+test("the inbox opens on lines to review, filters by status and shows more (#509)", () => {
+  const onFilter = vi.fn();
+  const onMore = vi.fn();
+  render(
+    <BankScreen
+      company={10n}
+      accounts={[account()]}
+      ledgerAccounts={ledger}
+      units={units}
+      lines={[]}
+      canOperate
+      actions={{} as BankActions}
+      inbox={{ filter: "review", onFilter, hasMore: true, onMore }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("tab", { name: /Inbox/ }));
+  expect(screen.getByRole("button", { name: "To review" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(/Nothing to review/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Matched" }));
+  expect(onFilter).toHaveBeenCalledWith("matched");
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+  expect(onMore).toHaveBeenCalled();
+});

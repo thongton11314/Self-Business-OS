@@ -5,6 +5,8 @@
 // alerts and location health; a manager their location and approvals; staff
 // their shortcuts; the accountant the bank inbox.
 import { AppLink } from "../nav/AppLink";
+import { OwnerBoard } from "../home/OwnerBoard";
+import { DESKTOP, useMedia } from "../ui/useMedia";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -30,7 +32,7 @@ import {
 import { money, parseMoney, periodLabel } from "../books/money";
 import { STEP_INFO, managesOrganization, minutesLeft, summarize } from "../setup/steps";
 import { useSetup } from "../setup/data";
-import { getLang, translate, useT, type MessageKey } from "../i18n";
+import { getLang, translate, useT, type MessageKey, shortDate, localizeDates } from "../i18n";
 import { useMe, useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
 import { MyPlaces } from "../nav/Pinned";
@@ -54,8 +56,10 @@ export function HomePage() {
   const teamWanted = style.data === WorkStyleKey.Remote || style.data === WorkStyleKey.Mixed;
   const team = useTeamByState(teamWanted);
   const { t } = useT();
+  // The owner's desktop dashboard from 1024 px (#515, board 7); phones keep the stack.
+  const board = useMedia(DESKTOP) && roles.includes(RoleKey.Owner);
   return (
-    <section className="max-w-3xl space-y-6">
+    <section className="space-y-6">
       <WorkSwitch side="business" />
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t("home.title")}</h1>
@@ -68,7 +72,7 @@ export function HomePage() {
       <MyPlaces roles={roles} />
       {home.isLoading && <p className="text-slate-500">{t("home.loading")}</p>}
       {home.isError && <p className="text-slate-500">{t("home.error")}</p>}
-      {home.data && <HomeBody home={home.data} roles={roles} style={style.data ?? null} team={teamWanted ? team.data : undefined} />}
+      {home.data && (board ? <OwnerBoard home={home.data} /> : <HomeBody home={home.data} roles={roles} style={style.data ?? null} team={teamWanted ? team.data : undefined} />)}
       {api && <MonthReviews api={api} write />}
       {api && roles.includes(RoleKey.Owner) && <Targets api={api} nodes={nodes} />}
     </section>
@@ -90,15 +94,20 @@ export function HomeBody({
 }) {
   const staffOnly = roles.length > 0 && roles.every((r) => r === RoleKey.Staff);
   return (
-    <div className="space-y-4">
-      <NeedsYou waiting={home.needs_you} alerts={home.alerts.length} />
-      {home.cash && <CashCard cash={home.cash} />}
-      {home.month && <MonthCards month={home.month} />}
-      {home.alerts.length > 0 && <Alerts alerts={home.alerts} />}
-      {team && team.people > 0 && !staffOnly && <TeamCard team={team} />}
-      {home.places.length > 0 && style !== WorkStyleKey.Remote && <Places places={home.places} />}
-      {home.coming_up.length > 0 && <ComingUp items={home.coming_up} />}
-      <Shortcuts home={home} staffOnly={staffOnly} />
+    // Two columns on a wide screen (#512), one stack on phones and tablets.
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+      <div className="min-w-0 space-y-4">
+        <NeedsYou waiting={home.needs_you} alerts={home.alerts.length} />
+        {home.cash && <CashCard cash={home.cash} />}
+        {home.month && <MonthCards month={home.month} />}
+        {home.alerts.length > 0 && <Alerts alerts={home.alerts} />}
+        <Shortcuts home={home} staffOnly={staffOnly} />
+      </div>
+      <div className="min-w-0 space-y-4">
+        {team && team.people > 0 && !staffOnly && <TeamCard team={team} />}
+        {home.places.length > 0 && style !== WorkStyleKey.Remote && <Places places={home.places} />}
+        {home.coming_up.length > 0 && <ComingUp items={home.coming_up} />}
+      </div>
     </div>
   );
 }
@@ -271,8 +280,8 @@ export function Alerts({ alerts }: { alerts: readonly AlertView[] }) {
         {shown.map((a, i) => (
           <li key={i} className="flex items-start gap-2">
             <span role="img" className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[a.level]}`} aria-label={t(HEALTH_WORD[a.level])} />
-            <AppLink path={a.path} className="underline-offset-2 hover:underline">
-              {a.text}
+            <AppLink path={a.path} className="underline underline-offset-2">
+              {localizeDates(a.text)}
             </AppLink>
           </li>
         ))}
@@ -334,8 +343,8 @@ function ComingUp({ items }: { items: readonly DueView[] }) {
               {d.kind === DueKindKey.Bill ? t("home.payBill", { name: d.name }) : t("home.owesUs", { name: d.name })}
             </Link>
             <span className="ml-auto">{money(d.amount_cents)}</span>
-            <span className={d.overdue ? "font-semibold text-red-700 dark:text-red-400" : "text-slate-500"}>
-              {d.overdue ? t("home.overdueSince", { date: d.due_date }) : t("home.due", { date: d.due_date })}
+            <span className={`whitespace-nowrap ${d.overdue ? "font-semibold text-red-700 dark:text-red-400" : "text-slate-500"}`}>
+              {d.overdue ? t("home.overdueSince", { date: shortDate(d.due_date) }) : t("home.due", { date: shortDate(d.due_date) })}
             </span>
           </li>
         ))}

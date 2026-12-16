@@ -17,7 +17,7 @@ import {
 } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 import { centsOf } from "./BankMatch";
-import { useT, type MessageKey } from "../i18n";
+import { useT, type MessageKey, shortDate } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -182,7 +182,7 @@ function Entries({ view, actions, reload }: Part) {
         <tbody>
           {view.entries.map((e) => (
             <tr key={e.id.toString()} className="border-t border-slate-100 dark:border-slate-800">
-              <td className="py-1">{e.entry_date}</td>
+              <td className="whitespace-nowrap py-1">{shortDate(e.entry_date)}</td>
               <td>{t(kindText[e.kind])}</td>
               <td>
                 {e.description}
