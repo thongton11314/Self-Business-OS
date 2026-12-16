@@ -1,5 +1,5 @@
 import { RoleKey } from "../bindings/organization/organization";
-import { SETTINGS_SUBS, desktopMenu, homePath, isStaffOnly, menuGroups, moreGroups, moreMenu, phoneBar } from "./menus";
+import { SETTINGS_SUBS, currentPlace, desktopMenu, homePath, isStaffOnly, menuGroups, moreGroups, moreMenu, phoneBar, splitPath } from "./menus";
 
 const labels = (items: { label: string }[]) => items.map((i) => i.label);
 
@@ -48,46 +48,78 @@ describe("role-shaped menus (decision 0016)", () => {
   });
 });
 
-describe("grouped menus (#386, decision 0044, board 43)", () => {
+describe("menus grouped by the work (0067, board 60)", () => {
   const shape = (groups: ReturnType<typeof menuGroups>) => groups.map((g) => (g.children.length ? `${g.id}(${g.children.map((c) => c.id).join(",")})` : g.id));
 
-  test("the owner sees every group", () => {
+  test("the owner sees every group, with Settings last", () => {
     expect(shape(menuGroups([RoleKey.Owner]))).toEqual([
       "home",
       "tasks",
-      "insights(overview,dashboards,oversight,map)",
-      "plans",
-      "sales",
+      "sales(salesToday,customers,invoices)",
+      "expenses(bills,claims)",
+      "bank(inbox,bankAccounts,reconcile)",
       "people(team,time,payroll)",
-      "money(bank,bills,books)",
+      "insights(overview,dashboards,oversight,map,plans)",
       "reports",
-      "admin(setup,integrations,operations,audit)",
+      "accounting(chart,journals,periods)",
+      "settings(setup,integrations,invitations,roles,accessReview,dashboardBuilder,operations,audit,ownership)",
     ]);
   });
 
-  test("a location manager gets People without Payroll and no Money", () => {
-    expect(shape(menuGroups([RoleKey.LocationManager]))).toEqual(["home", "tasks", "insights(overview,dashboards,oversight,map)", "plans", "sales", "people(team,time)", "reports", "admin"]);
+  test("Booking joins Sales in Release 2", () => {
+    expect(
+      menuGroups([RoleKey.Owner], 2)
+        .find((g) => g.id === "sales")
+        ?.children.map((c) => c.id),
+    ).toEqual(["salesToday", "customers", "booking", "invoices"]);
   });
 
-  test("HR adds Payroll; a finance controller adds Money and the audit trail", () => {
+  test("a location manager gets claims, no Bank, Accounting or Payroll, and can invite staff", () => {
+    expect(shape(menuGroups([RoleKey.LocationManager]))).toEqual([
+      "home",
+      "tasks",
+      "sales(salesToday,customers)",
+      "expenses(claims)",
+      "people(team,time)",
+      "insights(overview,dashboards,oversight,map,plans)",
+      "reports",
+      "settings(invitations)",
+    ]);
+  });
+
+  test("HR adds Payroll; a finance controller adds the money groups and the audit trail", () => {
     expect(
       menuGroups([RoleKey.HrManager])
         .find((g) => g.id === "people")
         ?.children.map((c) => c.id),
     ).toEqual(["team", "time", "payroll"]);
-    const fc = menuGroups([RoleKey.FinanceController]);
-    expect(fc.find((g) => g.id === "money")?.children.map((c) => c.id)).toEqual(["bank", "bills", "books"]);
-    expect(fc.find((g) => g.id === "admin")?.children.map((c) => c.id)).toEqual(["audit"]);
+    const fc = shape(menuGroups([RoleKey.FinanceController]));
+    expect(fc).toEqual(expect.arrayContaining(["bank(inbox,bankAccounts,reconcile)", "accounting(chart,journals,periods)", "settings(audit)"]));
   });
 
-  test("the accountant gets Home, Tasks, Money and Reports", () => {
-    expect(shape(menuGroups([RoleKey.Accountant]))).toEqual(["home", "tasks", "money(bank,bills,books)", "reports"]);
+  test("an admin gets every setting but the owner's access review", () => {
+    const settings = menuGroups([RoleKey.Admin]).find((g) => g.id === "settings")!;
+    expect(settings.children.map((c) => c.id)).not.toContain("accessReview");
+    expect(settings.children).toHaveLength(8);
+    expect(settings.path).toBe("/admin");
   });
 
-  test("the CPA's Money is Books only, and the group link opens it", () => {
-    const money = menuGroups([RoleKey.Cpa]).find((g) => g.id === "money")!;
-    expect(money.children.map((c) => c.id)).toEqual(["books"]);
-    expect(money.path).toBe("/books");
+  test("the accountant gets Sales (invoices), Expenses (bills), Bank, Reports and Accounting", () => {
+    expect(shape(menuGroups([RoleKey.Accountant]))).toEqual([
+      "home",
+      "tasks",
+      "sales(invoices)",
+      "expenses(bills)",
+      "bank(inbox,bankAccounts,reconcile)",
+      "reports",
+      "accounting(chart,journals,periods)",
+    ]);
+    // The group link opens its first item.
+    expect(menuGroups([RoleKey.Accountant]).find((g) => g.id === "sales")?.path).toBe("/bills?tab=invoices");
+  });
+
+  test("the CPA gets Home, Reports and Accounting", () => {
+    expect(shape(menuGroups([RoleKey.Cpa]))).toEqual(["home", "reports", "accounting(chart,journals,periods)"]);
   });
 
   test("staff keep their five screens", () => {
@@ -100,40 +132,69 @@ describe("grouped menus (#386, decision 0044, board 43)", () => {
     expect(groups.map((g) => g.id)).toEqual(expect.arrayContaining(["expenses", "ask", "me"]));
   });
 
-  test("every sub-item points at a real screen, so old links keep working", () => {
-    const paths = new Set(menuGroups([RoleKey.Owner]).flatMap((g) => [g.path, ...g.children.map((c) => c.path)]));
-    expect(paths).toEqual(
+  test("every item points at a real screen, so old links keep working", () => {
+    const screens = new Set(menuGroups([RoleKey.Owner]).flatMap((g) => [g.path, ...g.children.map((c) => c.path)].map((p) => splitPath(p)[0])));
+    expect(screens).toEqual(
       new Set([
         "/home",
         "/tasks",
+        "/sales",
+        "/bills",
+        "/expenses",
+        "/bank",
+        "/admin/people",
+        "/time",
+        "/admin/payroll",
         "/insights",
         "/dashboards",
         "/oversight",
         "/locations",
         "/plans",
-        "/sales",
-        "/admin/people",
-        "/time",
-        "/admin/payroll",
-        "/bank",
-        "/bills",
-        "/books",
         "/reports",
+        "/books",
         "/admin",
         "/admin/business",
         "/admin/integrations",
+        "/admin/invitations",
+        "/admin/roles",
+        "/admin/access-review",
+        "/admin/dashboards",
         "/admin/operations",
         "/admin/audit",
+        "/admin/owner",
       ]),
     );
   });
 
   test("More on a phone lists the groups that aren't on the bar", () => {
-    expect(moreGroups([RoleKey.Owner]).map((g) => g.id)).toEqual(["insights", "plans", "sales", "people", "money", "admin"]);
+    expect(moreGroups([RoleKey.Owner]).map((g) => g.id)).toEqual(["sales", "expenses", "bank", "people", "insights", "accounting", "settings"]);
+  });
+
+  describe("only the group in use is open", () => {
+    const owner = menuGroups([RoleKey.Owner]);
+    test.each([
+      ["/bills", "?tab=invoices", "sales", "invoices"],
+      ["/bills", "?tab=bills", "expenses", "bills"],
+      ["/bills", "", "expenses", "bills"],
+      ["/bank", "?tab=reconcile", "bank", "reconcile"],
+      ["/bank", "?tab=feeds", "bank", undefined],
+      ["/books", "", "accounting", "journals"],
+      ["/admin/people", "", "people", "team"],
+      ["/admin/audit", "", "settings", "audit"],
+      ["/admin", "", "settings", undefined],
+      ["/locations/4", "", "insights", "map"],
+      ["/home", "", "home", undefined],
+    ])("%s%s opens %s (%s)", (path, search, group, sub) => {
+      expect(currentPlace(owner, path, search)).toEqual(sub ? { group, sub } : { group });
+    });
+
+    test("a screen outside the menu opens nothing", () => {
+      expect(currentPlace(owner, "/search")).toBeUndefined();
+    });
   });
 });
 
-test("an owner's menu leaves out Operations but keeps Integrations while there is an Admin (0051, 0066)", () => {
-  const admin = menuGroups([RoleKey.Owner], undefined, SETTINGS_SUBS).find((g) => g.id === "admin");
-  expect(admin?.children.map((c) => c.id)).toEqual(["setup", "integrations", "audit"]);
+test("an owner's menu leaves out Operations and Roles but keeps Integrations while there is an Admin (0051, 0066)", () => {
+  const settings = menuGroups([RoleKey.Owner], undefined, SETTINGS_SUBS).find((g) => g.id === "settings");
+  expect(settings?.children.map((c) => c.id)).toEqual(["setup", "integrations", "invitations", "accessReview", "dashboardBuilder", "audit", "ownership"]);
 });
