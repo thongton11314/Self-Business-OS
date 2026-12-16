@@ -178,7 +178,7 @@ fn instants(
 fn hm(min: u32) -> String {
     let h = (min / 60) % 24;
     let m = min % 60;
-    let h12 = if h % 12 == 0 { 12 } else { h % 12 };
+    let h12 = if h.is_multiple_of(12) { 12 } else { h % 12 };
     format!("{h12}:{m:02} {}", if h < 12 { "AM" } else { "PM" })
 }
 
