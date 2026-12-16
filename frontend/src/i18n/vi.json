@@ -13223,10 +13223,6 @@
     "text": "Đã duyệt",
     "source": "c699109a"
   },
-  "plansHome.noneAsk": {
-    "text": "Chưa có kế hoạch. Bắt đầu từ kết quả năm ngoái của {place}. Bạn dự kiến bán nhiều hơn bao nhiêu?",
-    "source": "b340f830"
-  },
   "plansHome.noneWait": {
     "text": "Chưa có kế hoạch. Quản lý hoặc kế toán sẽ lập.",
     "source": "dd93e183"
@@ -13239,14 +13235,6 @@
     "text": "Như cũ",
     "source": "4d38965b"
   },
-  "plansHome.start": {
-    "text": "Lập kế hoạch",
-    "source": "11ff673f"
-  },
-  "plansHome.draftText": {
-    "text": "Bản nháp với doanh số {sales}. Gửi duyệt khi thấy ổn.",
-    "source": "059833bd"
-  },
   "plansHome.returned": {
     "text": "Đã trả lại: {note}",
     "source": "2b1c86ac"
@@ -13254,22 +13242,6 @@
   "plansHome.continue": {
     "text": "Tiếp tục kế hoạch",
     "source": "cf0be83a"
-  },
-  "plansHome.waitingText": {
-    "text": "{who} đã gửi kế hoạch này để bạn duyệt.",
-    "source": "c9402633"
-  },
-  "plansHome.sales": {
-    "text": "Doanh số",
-    "source": "2ed1f157"
-  },
-  "plansHome.profit": {
-    "text": "Lợi nhuận",
-    "source": "a3017967"
-  },
-  "plansHome.noteLabel": {
-    "text": "Ghi chú (không bắt buộc)",
-    "source": "5b254838"
   },
   "plansHome.approve": {
     "text": "Duyệt kế hoạch",
@@ -13282,14 +13254,6 @@
   "plansHome.look": {
     "text": "Xem kế hoạch",
     "source": "3c539eae"
-  },
-  "plansHome.salesMonth": {
-    "text": "Doanh số tháng này so với kế hoạch",
-    "source": "3835fbf9"
-  },
-  "plansHome.spendMonth": {
-    "text": "Chi tiêu tháng này so với kế hoạch",
-    "source": "9e0a6517"
   },
   "plansHome.worst": {
     "text": "{name} vượt kế hoạch {amount} ({pct}%).",
@@ -14006,5 +13970,49 @@
   "bill.chip.dueIn": {
     "text": "Đến hạn sau {days} ngày",
     "source": "f4f2fb48"
+  },
+  "plansHome.places": {
+    "text": "Địa điểm",
+    "source": "a808d03d"
+  },
+  "plansHome.noPlanCount": {
+    "text": "{count}/{total} chưa có kế hoạch",
+    "source": "df31a19f"
+  },
+  "plansHome.startAll": {
+    "text": "Bắt đầu cả {count} từ năm ngoái +5%",
+    "source": "e24ff923"
+  },
+  "plansHome.colPlace": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "plansHome.colStatus": {
+    "text": "Trạng thái",
+    "source": "005ef20f"
+  },
+  "plansHome.colPlan": {
+    "text": "Kế hoạch",
+    "source": "1eab5e32"
+  },
+  "plansHome.colAction": {
+    "text": "Thao tác",
+    "source": "0a77a91f"
+  },
+  "plansHome.rowDraft": {
+    "text": "Bản nháp với doanh thu {sales}",
+    "source": "3e16dbc3"
+  },
+  "plansHome.rowWaiting": {
+    "text": "Từ {who}: doanh thu {sales}, lợi nhuận {profit}",
+    "source": "651c5faa"
+  },
+  "plansHome.rowSalesPct": {
+    "text": "Doanh thu tháng này đạt {pct}% kế hoạch",
+    "source": "36dd76ca"
+  },
+  "plansHome.startShort": {
+    "text": "Bắt đầu",
+    "source": "0ae8097f"
   }
 }
