@@ -8,7 +8,7 @@ use organization::api::*;
 use organization::books_api::*;
 
 use super::data::{self, Person};
-use super::driver::{call, read, Driver};
+use super::driver::{read, Driver};
 use super::{accounts, Outcome};
 
 /// One check and how it went.
