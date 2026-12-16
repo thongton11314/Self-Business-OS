@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
+import { DOT_CLASS, SHOWN_WORD, shownHealth } from "../home/health";
 import { HealthKey, NodeKindKey, RoleKey, type ComparisonView, type GroupView, type NodeView } from "../bindings/organization/organization";
 import { money } from "../books/money";
 import { input, primary } from "../books/style";
@@ -105,10 +106,16 @@ export function CompareTable({ data }: { data: ComparisonView }) {
                     <td className={num}>{share(r.labor_cents, r.sales_cents)}</td>
                     <td className={num}>{dollars(r.cash_cents)}</td>
                     <td className="px-2 py-2" title={r.reason}>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 rounded-full ${DOT[r.health]}`} />
-                        {t(HEALTH[r.health])}
-                      </span>
+                      {(() => {
+                        // A color only with sales behind it (#575); Compare has no targets, so no-target isn't judged here.
+                        const s = shownHealth(r.health, r.sales_cents, null);
+                        return (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 rounded-full ${s === "nodata" ? DOT_CLASS.nodata : DOT[r.health]}`} />
+                            {s === "nodata" ? t(SHOWN_WORD.nodata) : t(HEALTH[r.health])}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className={num}>{String(r.open_items)}</td>
                   </tr>

@@ -18,9 +18,10 @@ import { uploadFile } from "../api/files";
 import { JoinDirectory, PictureCard } from "../people/MyPicture";
 import { squarePicture } from "../people/picture";
 import { PAY_LABEL, opt, placeName, titleText } from "./PeoplePage";
+import { FIELD, PRIMARY } from "../ui/controls";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
+const input = FIELD;
+const primary = PRIMARY;
 
 /** Applies a saved theme on this device; System follows the device. */
 export function applyThemePref(t: ThemeKey): void {

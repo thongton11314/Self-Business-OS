@@ -1,5 +1,6 @@
-// Every screen has the same heading and width (#512): a 24 px semibold h1, and the
-// content starts at the same left edge with the same 1320 px cap (board 7).
+// Every screen has the same heading and width (#512): a 24 px semibold h1, the
+// content starts at the same left edge and spans the width beside the menu, and
+// the menu reaches the bottom of the window (#576, board 84).
 import { expect, test } from "@playwright/test";
 
 const SCREENS = ["/home", "/tasks", "/today", "/insights", "/oversight", "/plans", "/sales", "/bank", "/bills", "/books", "/reports", "/admin", "/admin/access-review"];
@@ -23,8 +24,11 @@ test("every screen shares one heading style and content width", async ({ page },
     if (box) {
       edge ??= box.x;
       if (Math.abs(box.x - edge) > 1) misses.push(`${path}: content starts at ${Math.round(box.x)}px, not ${Math.round(edge)}px`);
-      if (box.width > 1321) misses.push(`${path}: content is ${Math.round(box.width)}px wide`);
+      // 1440 px less the 224 px menu and 32 px padding each side.
+      if (box.width < 1440 - 224 - 64 - 2) misses.push(`${path}: content is only ${Math.round(box.width)}px wide`);
     }
+    const menu = await page.getByRole("navigation", { name: "Main menu" }).boundingBox();
+    if (menu && menu.y + menu.height < 899) misses.push(`${path}: the menu stops at ${Math.round(menu.y + menu.height)}px`);
   }
   expect(misses).toEqual([]);
 });

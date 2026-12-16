@@ -10,8 +10,9 @@ import { useMe, useNodes } from "../shell/data";
 import { WorkStyleKey, useSetWorkStyle, useWorkStyle } from "../setup/workStyle";
 import { WorkStylePicker } from "../setup/WorkStylePicker";
 import { useT } from "../i18n";
+import { PRIMARY } from "../ui/controls";
 
-const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
+const primary = PRIMARY;
 const secondary = "rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 
 export function SetupPage() {

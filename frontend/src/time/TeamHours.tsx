@@ -10,12 +10,13 @@ import { ok, type Api } from "../api/organization";
 import type { LaborSharesView, NodeView, TeamHoursRowView, TeamHoursView } from "../bindings/organization/organization";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { hm } from "./Timeline";
+import { FIELD, SECONDARY } from "../ui/controls";
 
 const NS_PER_MS = 1_000_000n;
 const nsOf = (ms: number): bigint => BigInt(Math.round(ms)) * NS_PER_MS;
 const msOf = (ns: bigint): number => Number(ns / NS_PER_MS);
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
+const input = FIELD;
+const button = SECONDARY;
 const chip = "min-h-11 rounded-full border border-slate-300 px-4 text-sm font-semibold dark:border-slate-700";
 const warn = "text-amber-700 dark:text-amber-300";
 

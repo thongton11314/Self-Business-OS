@@ -4,7 +4,7 @@
 // "Other"). Every chart has a table view for screen readers and a click on a
 // bar or tile narrows the dashboard to that place or client.
 import { forwardRef } from "react";
-import type { WidgetDataView, WidgetRowView } from "../bindings/organization/organization";
+import { MeasureKey, type WidgetDataView, type WidgetRowView } from "../bindings/organization/organization";
 import { fmt } from "./format";
 import { getLang, translate, type MessageKey, localizeDates } from "../i18n";
 
@@ -20,6 +20,39 @@ function maxOf(rows: readonly WidgetRowView[], cols: number[]): number {
   let m = 0;
   for (const r of rows) for (const i of cols) m = Math.max(m, Math.abs(Number(r.values[i] ?? 0n)));
   return m || 1;
+}
+
+/** About how wide a text is in the chart's font (Inter): 0.56 of the size per character. */
+export function textWidth(text: string, size: number): number {
+  return text.length * size * 0.56;
+}
+
+/** Splits a name into at most two lines that fit, ending the second with "…" if it must. */
+export function wrap(text: string, width: number, size: number): string[] {
+  if (textWidth(text, size) <= width) return [text];
+  const words = text.split(" ");
+  let first = words.shift() ?? "";
+  while (words.length > 0 && textWidth(`${first} ${words[0]}`, size) <= width) first = `${first} ${words.shift()}`;
+  let second = words.join(" ");
+  const fit = Math.max(Math.floor(width / (size * 0.56)), 2);
+  if (second.length > fit) second = second.slice(0, fit - 1) + "…";
+  return second ? [first, second] : [first];
+}
+
+const total = (r: WidgetRowView) => Array.from(r.values).reduce((a, v) => a + (v > 0n ? v : 0n), 0n);
+
+/** A value in few characters for a chart label: $12.4k, $184k, 512, 31.2%. */
+export function fmtShort(v: bigint, w: { measure: MeasureKey }): string {
+  if (w.measure === MeasureKey.Money) {
+    const d = Number(v) / 100;
+    return Math.abs(d) >= 1000 ? `$${(d / 1000).toFixed(Math.abs(d) >= 100_000 ? 0 : 1)}k` : `$${Math.round(d)}`;
+  }
+  return fmt(v, w.measure);
+}
+
+/** True when a chart has rows but every value is zero: drawn, it would be an empty frame. */
+export function allZero(w: { rows: readonly WidgetRowView[] }): boolean {
+  return w.rows.length > 0 && w.rows.every((r) => Array.from(r.values).every((v) => v === 0n));
 }
 
 function clickable(r: WidgetRowView, onPick?: Pick) {
@@ -46,16 +79,37 @@ export const Chart = forwardRef<SVGSVGElement, { w: WidgetDataView; onPick?: Pic
     );
   }
   if (w.chart === "line") {
-    const H = 160;
-    const max = maxOf(rows, [0]);
-    const min = Math.min(0, ...rows.map((r) => Number(r.values[0])));
+    // Start, lowest and end labelled with their values (#574, board 82).
+    const H = 180;
+    const top = 22;
+    const bottom = 22;
+    const vals = rows.map((r) => Number(r.values[0]));
+    const max = Math.max(...vals);
+    const lo = Math.min(...vals);
+    // A line of positive amounts (cash) starts near its lowest point, not at $0, so its shape shows.
+    const min = lo < 0 ? lo : Math.max(0, lo - (max - lo) * 0.5);
     const span = max - min || 1;
-    const y = (v: bigint) => H - 20 - ((Number(v) - min) / span) * (H - 30);
-    const x = (i: number) => (i / Math.max(rows.length - 1, 1)) * (W - 10) + 5;
+    const y = (v: bigint) => H - bottom - ((Number(v) - min) / span) * (H - top - bottom);
+    const x = (i: number) => (i / Math.max(rows.length - 1, 1)) * (W - 20) + 10;
+    const low = vals.indexOf(Math.min(...vals));
+    const marks = [...new Set([0, low, rows.length - 1])];
     return (
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={w.finding} className="w-full">
         {min < 0 && <line x1="0" x2={W} y1={y(0n)} y2={y(0n)} stroke="#94a3b8" strokeDasharray="4 3" />}
         <polyline points={rows.map((r, i) => `${x(i)},${y(r.values[0])}`).join(" ")} fill="none" stroke={PALETTE[0]} strokeWidth="2" />
+        {marks.map((i) => {
+          const anchor = i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle";
+          const below = i === low && i !== 0 && i !== rows.length - 1;
+          const cy = y(rows[i].values[0]);
+          return (
+            <g key={i}>
+              <circle cx={x(i)} cy={cy} r="3" fill="white" stroke={PALETTE[0]} strokeWidth="2" />
+              <text x={x(i)} y={below ? cy + 14 : cy - 7} fontSize="10" fontWeight="600" textAnchor={anchor} fill="currentColor">
+                {fmtShort(rows[i].values[0], w)}
+              </text>
+            </g>
+          );
+        })}
         <text x="0" y={H - 4} fontSize="10" fill="currentColor">
           {localizeDates(rows[0].label)}
         </text>
@@ -66,21 +120,41 @@ export const Chart = forwardRef<SVGSVGElement, { w: WidgetDataView; onPick?: Pic
     );
   }
   if (w.chart === "hbars") {
+    // Full names and values that fit (#574, board 82): the label column fits the
+    // longest name up to 40% of the width, longer names wrap to two lines, and
+    // room is kept after the longest bar for its value.
     const bar = 18;
-    const H = rows.length * (bar + 6) + 4;
+    const labelW = Math.min(W * 0.4, Math.max(...rows.map((r) => textWidth(r.label, 11))) + 8);
+    const lines = rows.map((r) => wrap(r.label, labelW - 8, 11));
+    const rowH = (i: number) => Math.max(bar, lines[i].length * 13) + 8;
+    const tops: number[] = [];
+    let acc = 2;
+    for (let i = 0; i < rows.length; i++) {
+      tops.push(acc);
+      acc += rowH(i);
+    }
+    const H = acc + 2;
     const max = maxOf(rows, [0]);
+    const valueW = Math.max(...rows.map((r) => textWidth(fmt(r.values[0], w.measure), 10))) + 8;
+    const room = Math.max(W - labelW - valueW, 40);
     return (
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={w.finding} className="w-full">
         {rows.map((r, i) => {
           const v = Number(r.values[0]);
-          const len = (Math.abs(v) / max) * (W - 130);
+          const len = (Math.abs(v) / max) * room;
+          const mid = (rowH(i) - 8) / 2;
           return (
-            <g key={i} transform={`translate(0 ${i * (bar + 6) + 2})`} {...clickable(r, onPick)}>
-              <text x="0" y={bar - 5} fontSize="11" fill="currentColor">
-                {r.label.length > 18 ? r.label.slice(0, 17) + "…" : r.label}
+            <g key={i} transform={`translate(0 ${tops[i]})`} {...clickable(r, onPick)}>
+              <text x="0" y={mid + 4 - (lines[i].length - 1) * 6.5} fontSize="11" fill="currentColor">
+                {lines[i].map((l, k) => (
+                  <tspan key={k} x="0" dy={k === 0 ? 0 : 13}>
+                    {l}
+                  </tspan>
+                ))}
               </text>
-              <rect x="110" y="0" width={Math.max(len, 1)} height={bar} fill={v < 0 ? STATUS[3] : PALETTE[0]} rx="2" />
-              <text x={114 + len} y={bar - 5} fontSize="10" fill="currentColor">
+              <rect x={labelW} y={mid - bar / 2} width={room} height={bar} fill="#94a3b8" opacity="0.15" rx="3" />
+              <rect x={labelW} y={mid - bar / 2} width={Math.max(len, 1)} height={bar} fill={v < 0 ? STATUS[3] : PALETTE[0]} rx="3" />
+              <text x={labelW + len + 4} y={mid + 4} fontSize="10" fontWeight="600" fill="currentColor">
                 {fmt(r.values[0], w.measure)}
               </text>
             </g>
@@ -91,7 +165,7 @@ export const Chart = forwardRef<SVGSVGElement, { w: WidgetDataView; onPick?: Pic
   }
   // Vertical bars: grouped ("bars") or stacked.
   const stacked = w.chart === "stacked";
-  const H = 160;
+  const H = 170;
   const cols = w.series.map((_, i) => i);
   const max = stacked ? Math.max(1, ...rows.map((r) => Array.from(r.values).reduce((a, v) => a + Math.max(Number(v), 0), 0))) : maxOf(rows, cols);
   const slot = (W - 10) / rows.length;
@@ -103,14 +177,21 @@ export const Chart = forwardRef<SVGSVGElement, { w: WidgetDataView; onPick?: Pic
         return (
           <g key={i} {...clickable(r, onPick)}>
             {cols.map((c) => {
-              const h = (Math.max(Number(r.values[c] ?? 0n), 0) / max) * (H - 30);
+              const h = (Math.max(Number(r.values[c] ?? 0n), 0) / max) * (H - 40);
               const x = 5 + i * slot + (stacked ? slot * 0.15 : slot * 0.1 + c * bw);
               const yv = stacked ? (top -= h) : H - 20 - h;
+              if (!stacked) top = Math.min(top, yv);
               return <rect key={c} x={x} y={yv} width={Math.max(bw - 1, 1)} height={h} fill={PALETTE[c % PALETTE.length]} />;
             })}
+            {/* The total on a stacked bar, or a single series' value (#574), where it fits. */}
+            {(stacked || cols.length === 1) && textWidth(fmtShort(total(r), w), 9) <= slot && (
+              <text x={5 + i * slot + slot / 2} y={top - 4} fontSize="9" fontWeight="600" textAnchor="middle" fill="currentColor">
+                {fmtShort(total(r), w)}
+              </text>
+            )}
             {(rows.length <= 6 || i % 3 === 0) && (
               <text x={5 + i * slot + slot / 2} y={H - 6} fontSize="9" textAnchor="middle" fill="currentColor">
-                {r.label.length > 10 ? r.label.slice(0, 9) + "…" : r.label}
+                {textWidth(r.label, 9) <= slot * (rows.length <= 6 ? 1 : 3) ? r.label : r.label.slice(0, 9) + "…"}
               </text>
             )}
           </g>

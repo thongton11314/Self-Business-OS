@@ -185,3 +185,24 @@ test("a mixed business keeps location health and adds remote people by state", a
   expect(screen.getByText("Remote · WA")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Locations" })).toBeInTheDocument();
 });
+
+test("a place with no sales has no color and says so; one without a target offers to set it (#575)", () => {
+  withRouter(
+    <HomeBody
+      roles={[RoleKey.Owner]}
+      home={{
+        ...empty,
+        places: [
+          { unit_id: 7n, company_id: 2n, name: "Bluebonnet Houston Office", health: HealthKey.Green, revenue_cents: 0n, expense_cents: 0n, labor_cents: 0n },
+          { unit_id: 8n, company_id: 2n, name: "Golden Crumb South Congress", health: HealthKey.Green, revenue_cents: 1_883_000n, expense_cents: 1_500_000n, labor_cents: 400_000n, margin_bp: 2_034n },
+        ],
+      }}
+    />,
+  );
+  return waitFor(() => {
+    expect(screen.getByLabelText("Bluebonnet Houston Office, no data yet")).toBeInTheDocument();
+    expect(screen.getByLabelText("Golden Crumb South Congress, no target set")).toBeInTheDocument();
+    expect(screen.getByText("Set a target")).toBeInTheDocument();
+    expect(screen.getByText("0 on track · 2 with no data yet")).toBeInTheDocument();
+  });
+});

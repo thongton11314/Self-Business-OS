@@ -1,6 +1,7 @@
 // Books (#95, #96): chart of accounts, journal entry, journals, trial balance,
 // general ledger, periods with the close checklist, and opening balances.
 // Keyboard: Alt+1 to Alt+7 switch tabs; on the journal form ⌘/Ctrl+Enter saves.
+import { CompanyAsk, useCompany } from "../shell/company";
 import { Tabs } from "../nav/Tabs";
 import { useSluggedTabParam } from "../nav/tabs";
 import { EmptyPage } from "../shell/EmptyPage";
@@ -18,7 +19,7 @@ import { ShareFilesTab } from "../shares/ShareFilesTab";
 import { fiscalYearStart, periodLabel, periodOfDate } from "../books/money";
 import { input } from "../books/style";
 import { useNodes } from "../shell/data";
-import { useRoles, useScope } from "../shell/Shell";
+import { useRoles } from "../shell/Shell";
 import { useT, type MessageKey } from "../i18n";
 import { withRequestKey } from "../api/requestKey";
 
@@ -36,14 +37,6 @@ const TAB_LABEL: Record<Tab, MessageKey> = {
   "Between companies": "books.tab.between",
 };
 
-/** The company the screens work on: the scope's company, else the first one visible. */
-export function companyFor(nodes: readonly NodeView[], scope: bigint | undefined): NodeView | undefined {
-  const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
-  const at = nodes.find((n) => n.id === scope);
-  const id = at?.kind === NodeKindKey.LegalEntity ? at.id : at?.legal_entity_id;
-  return companies.find((c) => c.id === id) ?? companies[0];
-}
-
 /** Offices and locations of a company (journal lines go to one of these). */
 export function unitsOf(nodes: readonly NodeView[], company: bigint | undefined): NodeView[] {
   return nodes.filter((n) => n.legal_entity_id === company && n.kind !== NodeKindKey.LegalEntity && !n.archived);
@@ -56,12 +49,13 @@ export function BooksPage() {
   const { api, principal, files } = useAuth();
   const qc = useQueryClient();
   const roles = useRoles();
-  const scope = useScope();
   const nodes = useNodes(true).data ?? [];
+  const pick = useCompany(nodes);
   const [aiDraft] = useState(() => takeDraft("Journal")?.Journal);
+  // An Ask draft names its company; otherwise the top bar's company (#578).
   const [picked, setPicked] = useState<bigint | undefined>(aiDraft?.legal_entity_id);
-  const company = picked !== undefined ? nodes.find((n) => n.id === picked) : companyFor(nodes, scope);
-  const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
+  const companies = pick.companies;
+  const company = companies.find((c) => c.id === (picked ?? pick.company));
   const entity = company?.id;
   const units = unitsOf(nodes, entity);
   const [tab, setTab] = useSluggedTabParam<Tab>(TABS, aiDraft ? "New entry" : "Journals");
@@ -155,15 +149,7 @@ export function BooksPage() {
     <section className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">{t("books.title")}</h1>
-        {companies.length > 1 && (
-          <select aria-label={t("books.company")} className={input} value={String(entity)} onChange={(e) => setPicked(BigInt(e.target.value))}>
-            {companies.map((c) => (
-              <option key={String(c.id)} value={String(c.id)}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        )}
+        <CompanyAsk pick={pick} onPick={() => setPicked(undefined)} />
       </header>
       <Tabs tabs={TABS.map((x) => [x, t(TAB_LABEL[x])] as const)} value={tab} onChange={setTab} label={t("books.sections")} />
 

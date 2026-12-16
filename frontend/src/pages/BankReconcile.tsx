@@ -5,11 +5,8 @@ import { useEffect, useState } from "react";
 import type { BankAccountView, BankReconciliationView } from "../bindings/organization/organization";
 import { dollars } from "./AdminPage";
 import { centsOf } from "./BankMatch";
-import { useT } from "../i18n";
-
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
-const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
-const primary = "rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60";
+import { dateLocale, useT } from "../i18n";
+import { Button, Field, FIELD, FileDrop, Select } from "../ui/controls";
 
 export type ReconcileActions = {
   load: (accountId: bigint, month: string) => Promise<BankReconciliationView>;
@@ -23,6 +20,14 @@ export type ReconcileActions = {
 export function lastMonth(now = new Date()): string {
   const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** The last 12 months, newest first, YYYY-MM: the month dropdown's choices. */
+export function recentMonths(now = new Date(), count = 12): string[] {
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
 }
 
 /** Cents from a signed dollars field: a card balance owed is negative. */
@@ -41,6 +46,7 @@ export function Reconcile(p: { accounts: BankAccountView[]; canPrepare: boolean;
   const [view, setView] = useState<BankReconciliationView>();
   const [statement, setStatement] = useState("");
   const [fileId, setFileId] = useState<bigint>();
+  const [fileName, setFileName] = useState<string>();
   const [error, setError] = useState<string>();
   const { load } = p.actions;
 
@@ -63,15 +69,21 @@ export function Reconcile(p: { accounts: BankAccountView[]; canPrepare: boolean;
   const signed = view?.signed_off_by !== undefined;
   return (
     <section aria-label={t("bank.reconcile")}>
-      <div className="flex flex-wrap items-end gap-2">
-        <select aria-label={t("bank.bankAccount")} className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
+      <div className="flex flex-wrap items-end gap-3">
+        <Select label={t("bank.bankAccount")} value={account} onChange={(e) => setAccount(e.target.value)}>
           {p.accounts.map((a) => (
             <option key={a.id.toString()} value={a.id.toString()}>
               {a.name}
             </option>
           ))}
-        </select>
-        <input aria-label={t("bank.month")} type="month" className={input} value={month} onChange={(e) => setMonth(e.target.value)} />
+        </Select>
+        <Select label={t("bank.month")} value={month} onChange={(e) => setMonth(e.target.value)}>
+          {recentMonths().map((m) => (
+            <option key={m} value={m}>
+              {new Date(Number(m.slice(0, 4)), Number(m.slice(5)) - 1, 1).toLocaleDateString(dateLocale(), { month: "long", year: "numeric" })}
+            </option>
+          ))}
+        </Select>
       </div>
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
@@ -96,48 +108,43 @@ export function Reconcile(p: { accounts: BankAccountView[]; canPrepare: boolean;
       )}
       {view && !signed && p.canPrepare && (
         <form
-          className="mt-3 flex flex-wrap items-end gap-2"
+          className="mt-4 grid max-w-xl gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (cents !== undefined) run(() => p.actions.prepare(BigInt(account), month, cents, fileId ?? null));
           }}
         >
-          <input
-            aria-label={t("bank.statementEndingBalance")}
-            placeholder={t("bank.statementEndingBalance")}
-            inputMode="decimal"
-            className={input}
-            value={statement}
-            onChange={(e) => setStatement(e.target.value)}
-          />
+          <Field label={t("bank.statementEndingBalance")} className="max-w-xs">
+            {(id) => <input id={id} inputMode="decimal" placeholder="$0.00" className={FIELD} value={statement} onChange={(e) => setStatement(e.target.value)} />}
+          </Field>
           {p.actions.upload && (
-            <label className="text-sm">
-              Statement file{" "}
-              <input
-                type="file"
-                accept="image/*,application/pdf"
-                aria-label={t("bank.statementFile")}
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (!f || !p.actions.upload) return;
-                  try {
-                    setFileId(await p.actions.upload(f));
-                  } catch (err) {
-                    setError((err as Error).message);
-                  }
-                }}
-              />
-            </label>
+            <FileDrop
+              label={t("bank.statementFile")}
+              hint={t("bank.statementFileHint")}
+              accept="image/*,application/pdf"
+              fileName={fileName}
+              onFile={async (f) => {
+                if (!p.actions.upload) return;
+                try {
+                  setFileId(await p.actions.upload(f));
+                  setFileName(f.name);
+                } catch (err) {
+                  setError((err as Error).message);
+                }
+              }}
+            />
           )}
-          <button type="submit" className={primary} disabled={cents === undefined}>
-            {t("bank.reconcile")}
-          </button>
+          <div>
+            <Button type="submit" variant="primary" disabledReason={cents === undefined ? t("bank.rec.needBalance") : undefined}>
+              {t("bank.reconcile")}
+            </Button>
+          </div>
         </form>
       )}
       {view && !signed && view.prepared_by !== undefined && view.prepared_by !== p.me && (
-        <button type="button" className={`${button} mt-3`} onClick={() => run(() => p.actions.signOff(BigInt(account), month))}>
+        <Button className="mt-3" onClick={() => run(() => p.actions.signOff(BigInt(account), month))}>
           {t("bank.rec.signOff", { month })}
-        </button>
+        </Button>
       )}
     </section>
   );
