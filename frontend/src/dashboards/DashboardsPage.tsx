@@ -50,6 +50,11 @@ export function fromPeriod(p?: number): string {
   return p ? `${Math.floor(p / 100)}-${String(p % 100).padStart(2, "0")}` : "";
 }
 
+/** This month as YYYYMM: what an empty Period means (#516), so the field never shows "--------- ----". */
+export function thisMonth(now: Date = new Date()): number {
+  return now.getFullYear() * 100 + now.getMonth() + 1;
+}
+
 export function DashboardsPage() {
   const { t } = useT();
   const { api, principal } = useAuth();
@@ -152,7 +157,7 @@ export function FilterBar({ nodes, filter, onChange }: { nodes: readonly NodeVie
     <div role="group" aria-label={t("ask.filters")} className="flex flex-wrap items-end gap-3 text-sm">
       <label>
         {t("ask.period")}
-        <input type="month" className={sel} value={fromPeriod(filter.period)} onChange={(e) => onChange({ ...filter, period: toPeriod(e.target.value) })} />
+        <input type="month" className={sel} value={fromPeriod(filter.period ?? thisMonth())} onChange={(e) => onChange({ ...filter, period: toPeriod(e.target.value) })} />
       </label>
       {companies.length > 1 && (
         <label>

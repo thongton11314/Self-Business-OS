@@ -13814,5 +13814,17 @@
   "rev.backToNow": {
     "text": "Rà soát kỳ này",
     "source": "cbb3da91"
+  },
+  "net.unreachable": {
+    "text": "Hiện không kết nối được Business OS. Hãy kiểm tra kết nối rồi thử lại.",
+    "source": "660919d2"
+  },
+  "net.tryAgain": {
+    "text": "Thử lại",
+    "source": "213e90fa"
+  },
+  "insight.noYearEarlier": {
+    "text": "Tăng trưởng sẽ hiện khi có doanh thu cùng kỳ năm trước để so sánh. Mọi nơi ở đây đều mới trong năm nay.",
+    "source": "ff366a4a"
   }
 }

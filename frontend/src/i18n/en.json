@@ -3452,5 +3452,8 @@
   "tasks.reviews.monthsLate.one": "{count} month late",
   "tasks.reviews.monthsLate.other": "{count} months late",
   "rev.periodHeading": "{period} reviews",
-  "rev.backToNow": "This period's reviews"
+  "rev.backToNow": "This period's reviews",
+  "net.unreachable": "Business OS can't be reached right now. Check your connection, then try again.",
+  "net.tryAgain": "Try again",
+  "insight.noYearEarlier": "Growth shows once there is revenue from the same months a year earlier to compare with. Every place here is new this year."
 }
