@@ -53,6 +53,7 @@ pub mod intercompany;
 pub mod invitations;
 pub mod invite;
 pub mod invoices;
+pub mod joining;
 pub mod ledger;
 pub mod limits;
 pub mod loans;

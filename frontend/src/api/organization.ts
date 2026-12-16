@@ -36,6 +36,7 @@ export type Api = Pick<
   | "move_hire_start"
   | "record_last_day"
   | "hr_checklists"
+  | "joining_leaving"
   | "set_hr_task"
   | "my_onboarding"
   | "list_petty_cash"
