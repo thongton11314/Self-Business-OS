@@ -1,4 +1,4 @@
-# 0069. Simpler Sales and Plans for owners: answers first, one button per card
+# 0070. Simpler Sales and Plans for owners: answers first, one button per card
 
 - Status: Accepted
 - Approved: 2026-12-16 by the owner, in the project thread (decision card "Approve the simpler Sales and Plans boards 70 to 72?", option "Approve, build it"); recorded on #539

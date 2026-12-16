@@ -4357,7 +4357,7 @@ fn list_sales_days(day: String, unit_id: Option<u64>) -> ApiResult<Vec<SalesDayV
 }
 
 /// Sales from `from` to `to` (both included, at most 92 days) at every location
-/// the caller may read, or one: each place's days added up (decision 0069).
+/// the caller may read, or one: each place's days added up (decision 0070).
 #[ic_cdk::query]
 fn list_sales_range(
     from: String,

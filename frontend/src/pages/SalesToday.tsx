@@ -1,4 +1,4 @@
-// Sales › Today, simplified for owners (decision 0069, #540, mockup boards 70
+// Sales › Today, simplified for owners (decision 0070, #540, mockup boards 70
 // and 71): one sentence on how we did against a fair comparison, three numbers,
 // a Needs you list with one button per line, places with their details folded
 // away, and what sold by business line. Pure helpers are exported for tests;

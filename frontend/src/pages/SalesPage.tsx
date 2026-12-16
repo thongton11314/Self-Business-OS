@@ -87,7 +87,7 @@ function usePosSetup() {
 }
 
 /**
- * Point of sale setup in Settings › Integrations (decision 0069): which point of
+ * Point of sale setup in Settings › Integrations (decision 0070): which point of
  * sale each place reads, menu items by business line, and file imports. Shown
  * only to people who can manage points of sale.
  */
@@ -228,7 +228,7 @@ export function SalesPage() {
 
 /**
  * Today, the cash drawer and customers. Point of sale setup and file import live
- * in Settings › Integrations now (decision 0069); their old tab links go there.
+ * in Settings › Integrations now (decision 0070); their old tab links go there.
  */
 export function SalesScreen(p: { today: ReactNode; customers?: ReactNode; cash?: ReactNode }) {
   const { t } = useT();

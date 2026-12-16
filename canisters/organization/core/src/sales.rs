@@ -1070,7 +1070,7 @@ pub const MAX_RANGE_DAYS: i64 = 92;
 
 /// Sales from `from` to `to` (both included, YYYY-MM-DD) at every location
 /// the caller may read, or one location: each place's days added up, for the
-/// simpler Sales screen's week and month (decision 0069, #540). `day` is
+/// simpler Sales screen's week and month (decision 0070, #540). `day` is
 /// `from`; `journal_id` is only set for a single day.
 pub fn range_summaries(
     conn: &Connection,
