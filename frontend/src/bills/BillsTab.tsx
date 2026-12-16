@@ -23,7 +23,7 @@ import { money, parseMoney, today } from "../books/money";
 import { button, input, primary, table, th } from "../books/style";
 import { Comments } from "../search/Comments";
 import { RepeatingBills } from "./RepeatingBills";
-import { getLang, translate, useT, type MessageKey } from "../i18n";
+import { getLang, translate, useT, type MessageKey, shortDate } from "../i18n";
 import { withRequestKey } from "../api/requestKey";
 import { RowActions } from "../ui/RowActions";
 
@@ -113,7 +113,7 @@ export function BillsTab({ api, files, company, units, rights }: { api: Api; fil
               <span>{b.kind === BillKind.Credit ? t("bill.creditAmount", { amount: money(b.total_cents) }) : money(b.total_cents)}</span>
               <span>
                 {b.vendor_ref ? `#${b.vendor_ref} · ` : ""}
-                {b.bill_date} · {units.find((u) => u.id === b.unit_id)?.name ?? company.name}
+                {shortDate(b.bill_date)} · {units.find((u) => u.id === b.unit_id)?.name ?? company.name}
               </span>
               {b.duplicate_of !== undefined && <span className="text-amber-700 dark:text-amber-300">Same invoice number as bill {String(b.duplicate_of)}</span>}
               <button className={primary} onClick={() => run(async () => ok(await api.approve_bill(b.id)))}>
@@ -476,7 +476,7 @@ export function BillList({
                     {b.kind === BillKind.Credit && " (credit)"}
                     {b.duplicate_of !== undefined && <span className="ml-1 text-amber-700">duplicate number?</span>}
                   </td>
-                  <td>{b.due_date}</td>
+                  <td className="whitespace-nowrap">{shortDate(b.due_date)}</td>
                   <td>{money(b.total_cents)}</td>
                   <td>{money(b.total_cents - b.paid_cents)}</td>
                   <td>{t(STATUS[b.status])}</td>

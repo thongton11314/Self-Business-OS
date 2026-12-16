@@ -13,7 +13,7 @@ import { ok, type Api } from "../api/organization";
 import { useOptimisticSave } from "../api/optimistic";
 import { useAuth } from "../auth/auth";
 import { TaskKindKey, type TaskView } from "../bindings/organization/organization";
-import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
+import { dateLocale, getLang, translate, useT, type MessageKey, localizeDates } from "../i18n";
 import { blobToDataUrl, downloadFile } from "../api/files";
 
 const TASK_PAGE = 20;
@@ -134,10 +134,10 @@ function TaskText({ task }: { task: TaskView }) {
       {task.path ? (
         // The canister names where each task is acted on (#365).
         <AppLink path={task.path} className="font-medium underline-offset-2 hover:underline">
-          {task.title}
+          {localizeDates(task.title)}
         </AppLink>
       ) : (
-        <p className="font-medium">{task.title}</p>
+        <p className="font-medium">{localizeDates(task.title)}</p>
       )}
       {task.due_date && (
         <p className={task.late ? "text-sm font-medium text-red-700 dark:text-red-400" : "text-sm text-slate-500"}>

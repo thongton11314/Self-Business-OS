@@ -36,7 +36,7 @@ import { LinePanel, Rules, type MatchActions } from "./BankMatch";
 import { Reconcile, type ReconcileActions } from "./BankReconcile";
 import { Checks, type CheckActions } from "./BankChecks";
 import { uploadFile } from "../api/files";
-import { dateLocale, useT, type MessageKey } from "../i18n";
+import { dateLocale, useT, type MessageKey, shortDate } from "../i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -435,7 +435,7 @@ function Inbox({
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
             {shown.map((l) => (
               <tr key={l.id.toString()}>
-                <td className="whitespace-nowrap py-2 pr-3">{l.posted_on}</td>
+                <td className="whitespace-nowrap py-2 pr-3">{shortDate(l.posted_on)}</td>
                 <td className="py-2 pr-3">
                   {openLine ? (
                     <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => open(l.id)}>
@@ -743,7 +743,7 @@ export function ImportFlow({ accounts, actions }: { accounts: BankAccountView[];
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {mapped.rows.slice(0, 8).map((r, i) => (
                 <tr key={i}>
-                  <td className="py-1 pr-3">{r.posted_on}</td>
+                  <td className="whitespace-nowrap py-1 pr-3">{shortDate(r.posted_on)}</td>
                   <td className="py-1 pr-3">{r.description}</td>
                   <td className="py-1 text-right tabular-nums">{signed(r.amount_cents)}</td>
                 </tr>

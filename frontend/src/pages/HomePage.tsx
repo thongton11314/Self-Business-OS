@@ -30,7 +30,7 @@ import {
 import { money, parseMoney, periodLabel } from "../books/money";
 import { STEP_INFO, managesOrganization, minutesLeft, summarize } from "../setup/steps";
 import { useSetup } from "../setup/data";
-import { getLang, translate, useT, type MessageKey } from "../i18n";
+import { getLang, translate, useT, type MessageKey, shortDate, localizeDates } from "../i18n";
 import { useMe, useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
 import { MyPlaces } from "../nav/Pinned";
@@ -277,7 +277,7 @@ export function Alerts({ alerts }: { alerts: readonly AlertView[] }) {
           <li key={i} className="flex items-start gap-2">
             <span role="img" className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[a.level]}`} aria-label={t(HEALTH_WORD[a.level])} />
             <AppLink path={a.path} className="underline-offset-2 hover:underline">
-              {a.text}
+              {localizeDates(a.text)}
             </AppLink>
           </li>
         ))}
@@ -339,8 +339,8 @@ function ComingUp({ items }: { items: readonly DueView[] }) {
               {d.kind === DueKindKey.Bill ? t("home.payBill", { name: d.name }) : t("home.owesUs", { name: d.name })}
             </Link>
             <span className="ml-auto">{money(d.amount_cents)}</span>
-            <span className={d.overdue ? "font-semibold text-red-700 dark:text-red-400" : "text-slate-500"}>
-              {d.overdue ? t("home.overdueSince", { date: d.due_date }) : t("home.due", { date: d.due_date })}
+            <span className={`whitespace-nowrap ${d.overdue ? "font-semibold text-red-700 dark:text-red-400" : "text-slate-500"}`}>
+              {d.overdue ? t("home.overdueSince", { date: shortDate(d.due_date) }) : t("home.due", { date: shortDate(d.due_date) })}
             </span>
           </li>
         ))}
