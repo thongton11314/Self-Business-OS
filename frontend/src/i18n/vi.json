@@ -13778,5 +13778,41 @@
   "perf.noPlace": {
     "text": "Toàn công ty",
     "source": "c9f1ebfc"
+  },
+  "tasks.reviews.one": {
+    "text": "Rà soát {period}: {place} chưa ký duyệt",
+    "source": "7a13232f"
+  },
+  "tasks.reviews.many.one": {
+    "text": "Rà soát {period}: {count} địa điểm chưa ký duyệt",
+    "source": "7ff65677"
+  },
+  "tasks.reviews.many.other": {
+    "text": "Rà soát {period}: {count} địa điểm chưa ký duyệt",
+    "source": "2204c57a"
+  },
+  "tasks.reviews.daysLate.one": {
+    "text": "Trễ {count} ngày",
+    "source": "126e585e"
+  },
+  "tasks.reviews.daysLate.other": {
+    "text": "Trễ {count} ngày",
+    "source": "8b413e49"
+  },
+  "tasks.reviews.monthsLate.one": {
+    "text": "Trễ {count} tháng",
+    "source": "5c402eea"
+  },
+  "tasks.reviews.monthsLate.other": {
+    "text": "Trễ {count} tháng",
+    "source": "7647169d"
+  },
+  "rev.periodHeading": {
+    "text": "Rà soát {period}",
+    "source": "c9d0e097"
+  },
+  "rev.backToNow": {
+    "text": "Rà soát kỳ này",
+    "source": "cbb3da91"
   }
 }

@@ -3443,5 +3443,14 @@
   "perf.meLink": "My performance reviews",
   "perf.hoursLink": "Hours, on-time rate and overtime for the year: Team hours",
   "perf.byPlace": "By place",
-  "perf.noPlace": "Company-wide"
+  "perf.noPlace": "Company-wide",
+  "tasks.reviews.one": "{period} review: {place} isn't signed off",
+  "tasks.reviews.many.one": "{period} reviews: {count} location not signed off",
+  "tasks.reviews.many.other": "{period} reviews: {count} locations not signed off",
+  "tasks.reviews.daysLate.one": "{count} day late",
+  "tasks.reviews.daysLate.other": "{count} days late",
+  "tasks.reviews.monthsLate.one": "{count} month late",
+  "tasks.reviews.monthsLate.other": "{count} months late",
+  "rev.periodHeading": "{period} reviews",
+  "rev.backToNow": "This period's reviews"
 }

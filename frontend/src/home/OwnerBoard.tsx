@@ -15,6 +15,7 @@ import { localizeDates, shortDate, useT } from "../i18n";
 import { AppLink } from "../nav/AppLink";
 import { useNodes } from "../shell/data";
 import { Alerts, Places, change, pct } from "../pages/HomePage";
+import { groupReviewReminders, localToday } from "../tasks/reviewReminders";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
 /** The board's widgets, from the Owner dashboard template. */
@@ -117,7 +118,7 @@ function NeedsYouList({ home }: { home: HomeView }) {
   const { t, tn } = useT();
   const { api, principal } = useAuth();
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.tasks()) });
-  const items: TaskView[] = (tasks.data ?? []).slice(0, 5);
+  const items: TaskView[] = groupReviewReminders(tasks.data ?? [], localToday()).slice(0, 5);
   const waiting = home.needs_you.reduce((n, w) => n + w.count, 0);
   return (
     <section className={`${card} min-w-0`} aria-label={t("home.needsYou")}>
