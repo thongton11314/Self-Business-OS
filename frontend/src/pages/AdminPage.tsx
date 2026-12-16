@@ -103,7 +103,8 @@ export function adminLinks(roles: readonly RoleKey[], settingsHidden = false): {
   if (roles.includes(RoleKey.Owner)) links.push({ to: "/admin/access-review", label: translate(getLang(), "admin.link.accessReview") });
   // Owners and admins (#326, 0050, 0051): handovers, co-owners and removals; the new owner arrives from their task.
   if (roles.some(isDelayed)) links.push({ to: "/admin/owner", label: translate(getLang(), "admin.link.owner") });
-  if (settings) links.push({ to: "/admin/integrations", label: translate(getLang(), "admin.link.integrations") });
+  // Integrations stays for owners even with an Admin: they paste the outside keys (0066).
+  if (roles.some(isDelayed)) links.push({ to: "/admin/integrations", label: translate(getLang(), "admin.link.integrations") });
   if (roles.some(isDelayed)) links.push({ to: "/admin/dashboards", label: translate(getLang(), "admin.link.dashboards") });
   if (settings) links.push({ to: "/admin/operations", label: translate(getLang(), "admin.link.operations") });
   // The audit trail: everyone who holds audit.read (the CPA also reaches it from Reports).
