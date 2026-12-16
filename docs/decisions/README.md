@@ -76,6 +76,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0070](0070-simpler-sales-and-plans-for-owners.md) | Simpler Sales and Plans for owners: answers first, one button per card; point of sale setup in Settings (#539) | 2026-12-16 | Accepted |
 | [0071](0071-consumer-businesses-first.md) | Design for consumer businesses first (retail, salons, nail bars, bars): sales, customers, staff and cash lead; invoices, client sites and hourly billing sit out of the main path | 2026-12-16 | Accepted |
 | [0072](0072-moving-people-between-places.md) | Moving people between places: HR at both places or the owner; access moves at local midnight; HR moves Staff and Location manager access with the same role only, the rest goes to the owner; cancel until the first day (#524) | 2026-12-16 | Accepted |
+| [0074](0074-faster-ci-and-merges.md) | Faster CI: PocketIC tests in parallel (cargo-nextest); frontend and docs-only PRs skip the backend steps but still build the Wasm and run the browser tests; `main` runs everything after each merge; weekly clean run; Done rows go in their own files under `docs/status/` (#557) | 2026-12-16 | Accepted |
 
 ## Adding or changing a decision
 

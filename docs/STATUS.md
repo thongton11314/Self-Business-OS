@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-16. Update this file in the same PR whenever something here changes. Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
+Last folded: 2026-12-16. Update this file in the same PR whenever something here changes, except Done rows: each goes in its own file under [status/](status/README.md) until `scripts/status-fold.sh` folds it into the table below ([0074](decisions/0074-faster-ci-and-merges.md)). Live work is on the [project board](https://github.com/users/thongton11314/projects/15).
 
 ## Phase
 

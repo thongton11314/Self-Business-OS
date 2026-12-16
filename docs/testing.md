@@ -78,7 +78,14 @@ The repo is private, so every job bills GitHub Actions minutes, rounded up to th
 
 **Docs-only changes.** The `Changes` job in CI lists the changed files (a PR branch against its merge-base with `main`; a push against `before`). If every file is under `docs/`, or is `README.md`, `CLAUDE.md`, an issue or PR template or `.github/copilot-instructions.md`, then Rust, Benchmarks and Reproducible build are skipped. A skipped required job reports as passed, so the skip only happens on a positive answer: if `Changes` fails or can't tell, every job runs. Other `.md` files are not docs (tests read `benchmarks/organization.md`). Frontend, Security, Metadata, the push CI on `main` and the staging deploy run as before.
 
-Considered and not done, because they would move a check to after the merge or the gain is small: benchmarks only on `main`, skipping CI on draft PRs, frontend-only or Rust-only path filters (the frontend bindings come from the `.did` files and the reproducible build includes the frontend), caching the WASI SDK (its install takes about 6 s).
+**Faster PR runs ([0074](decisions/0074-faster-ci-and-merges.md), #557).** Measured on 2026-12-16 (run 49735050671) the Rust job took about 20 minutes, 11 of them PocketIC tests run one file after another. Now:
+
+- The integration, upgrade and Candid tests run with `cargo nextest run -p integration-tests --profile ci`: each test in its own process, one per core, longest first (`.config/nextest.toml`), every failure reported. `cargo test -p integration-tests` still runs the same tests locally. A test must not depend on another test running in the same process.
+- On a PR, `Changes` also works out `backend`. It is `false` only when every changed file (listed with `--no-renames`) is docs or under `frontend/`. Then Rust skips format, lint, the unit tests, the baselines and the PocketIC tests, but still builds the canister Wasm and runs the browser tests on a local replica, and says so in the job summary. Anything else, any error, `main` and the weekly run: every step.
+- Every Monday at 09:23 UTC a scheduled run repeats the Rust job on `main` without the build cache (its own concurrency group, so it never cancels the post-merge run). Deploy staging and the release gate only look at `push` runs, so it doesn't trigger either.
+- Done rows for `docs/STATUS.md` go in their own files under `docs/status/` (see its README); `scripts/status-fold.sh` folds them in, and Security runs its tests and `--check`.
+
+Considered and not done, because they would move a check to after the merge or the gain is small: benchmarks only on `main`, skipping CI on draft PRs, skipping the Rust job outright for frontend changes (the browser tests run in it; 0074 skips only its backend steps), Rust-only path filters (the frontend bindings come from the `.did` files and the reproducible build includes the frontend), caching the WASI SDK (its install takes about 6 s).
 
 ## Schema migrations
 
