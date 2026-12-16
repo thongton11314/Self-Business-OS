@@ -8,6 +8,7 @@ import { ITEMS, CURRENT_RELEASE, homePath, isStaffOnly } from "./nav/menus";
 import { lastSide } from "./home/WorkSwitch";
 import { Centered, SignInPage } from "./pages/SignInPage";
 import { Shell, useRoles, useScope } from "./shell/Shell";
+import { PerfReviewsPage } from "./people/PerfReviews";
 // Every screen loads on first visit (#44), so the first page load stays small.
 import {
   AdminPage,
@@ -127,6 +128,7 @@ const oversightRoute = createRoute({ getParentRoute: () => appRoute, path: "/ove
 const accessReviewRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/access-review", component: underAdmin(AccessReviewPage) });
 const businessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/business", component: underAdmin(BusinessSetupPage) });
 const peopleRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/people", component: PeoplePage });
+const perfReviewsRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/reviews", component: under("people", PerfReviewsPage) });
 const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: under("people", PayrollPage) });
 const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: under("insights", DashboardsPage) });
 const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: underAdmin(DashboardBuilderPage) });
@@ -171,6 +173,7 @@ const routeTree = rootRoute.addChildren([
     businessRoute,
     peopleRoute,
     payrollRoute,
+    perfReviewsRoute,
     dashboardsRoute,
     dashboardBuilderRoute,
     auditRoute,

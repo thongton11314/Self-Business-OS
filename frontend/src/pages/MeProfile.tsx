@@ -95,6 +95,13 @@ export function MeProfile() {
           <Sensitive api={api} personId={me.id} companies={(nodes.data ?? []).filter((n) => me.jobs.some((j) => j.company_id === n.id))} mine />
         </div>
       )}
+      {me && (
+        <p className="mt-6 max-w-2xl">
+          <a className="text-teal-700 underline dark:text-teal-300" href="/people/reviews?tab=mine">
+            {t("perf.meLink")}
+          </a>
+        </p>
+      )}
     </>
   );
 }
