@@ -79,6 +79,7 @@ pub mod perf_reviews;
 pub mod period;
 pub mod petty_cash;
 pub mod pins;
+pub mod place_today;
 pub mod plaid;
 pub mod privacy;
 pub mod push;

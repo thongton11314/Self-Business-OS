@@ -28,4 +28,4 @@ Google and Yelp send a code to the listed phone, and Square checks the tax id ag
 
 - New canister method `confirm_place_owner(node_id, google_place_id)` (audit only, no migration). Issue #544.
 - Geocoding answers stay in memory only and are never stored on the device ([0027](0027-open-map-tiles-and-tab-data-copy.md)).
-- The hover card's "today" figures need a new per-place lookup for today's sales and labor.
+- The hover card's "today" figures come from a new read-only query `place_today(node_id)` (#549): sales so far against the average of the same weekday over the last 8 weeks (days with sales only), people clocked in against published shifts covering now, labor so far at the job titles' cost rates. Each part shows only where the viewer's grants reach it, and a part with no data is left out rather than shown as zero. "Open until 7 pm" on board 60c waits for store hours, which aren't stored yet.
