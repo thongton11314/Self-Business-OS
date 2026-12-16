@@ -1,11 +1,14 @@
 // The app frame: top bar with the scope switcher, a side menu on desktop and a
 // bottom bar on phones, both shaped by role (decision 0016). The desktop menu
-// is grouped by what you do (#386, decision 0044).
-import { Link } from "@tanstack/react-router";
+// is grouped by the work (#386, 0044; regrouped in 0067, board 60): only the
+// group in use is open, with Pinned and Settings at the bottom.
+import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { NodeKindKey } from "../bindings/organization/enums";
 import type { RoleKey } from "../bindings/organization/organization";
-import { menuGroups, phoneBar, type SubId } from "../nav/menus";
+import { AppLink } from "../nav/AppLink";
+import { currentPlace, menuGroups, phoneBar, type MenuGroup, type SubId } from "../nav/menus";
+import type { Place } from "../nav/pins";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { useT, type MessageKey } from "../i18n";
@@ -26,6 +29,8 @@ export interface ShellViewProps {
   pin?: ReactNode;
   /** Menu items to leave out: technical settings for an owner while there is an Admin (0051). */
   hide?: readonly SubId[];
+  /** Pinned screens this person can still open, shown at the bottom of the menu (0067). */
+  pinned?: readonly Place[];
   children: ReactNode;
 }
 
@@ -53,8 +58,15 @@ const KIND_LABEL: Record<NodeKindKey, MessageKey> = {
   [NodeKindKey.Location]: "scope.kind.Location",
 };
 
-export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, pin, hide, children }: ShellViewProps) {
+/** Pinned screens the side menu lists (the rest stay on Home). */
+export const MENU_PINS = 5;
+
+export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, onAsk, askPanel, avatar, pin, hide, pinned = [], children }: ShellViewProps) {
   const groups = menuGroups(roles, undefined, hide);
+  const loc = useRouterState({ select: (s) => s.location });
+  const here = currentPlace(groups, loc.pathname, loc.searchStr ?? "");
+  const work = groups.filter((g) => g.id !== "settings");
+  const settings = groups.find((g) => g.id === "settings");
   const bar = phoneBar(roles);
   const { t } = useT();
   const label = (id: string) => t(`menu.${id}` as MessageKey);
@@ -123,25 +135,30 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
       <div className="flex">
         <nav aria-label={t("shell.mainMenu")} className="hidden w-56 shrink-0 border-r border-slate-200 p-3 md:block dark:border-slate-800">
           <ul className="space-y-1">
-            {groups.map((g) => (
-              <li key={g.id}>
-                <Link to={g.path} className={linkClass} activeProps={{ className: activeClass }} activeOptions={{ exact: g.children.length > 0 }}>
-                  {label(g.id)}
-                </Link>
-                {g.children.length > 0 && (
-                  <ul className="mb-1 ml-3 border-l border-slate-200 pl-2 dark:border-slate-800">
-                    {g.children.map((c) => (
-                      <li key={c.id}>
-                        <Link to={c.path} className={subClass} activeProps={{ className: activeClass }}>
-                          {label(`sub.${c.id}`)}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
+            {work.map((g) => (
+              <MenuGroupItem key={g.id} group={g} here={here} label={label} />
             ))}
           </ul>
+          {pinned.length > 0 && (
+            <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <h2 className="px-3 pb-1 text-xs uppercase tracking-wide text-slate-500">{t("pins.pinned")}</h2>
+              <ul>
+                {pinned.slice(0, MENU_PINS).map((p) => (
+                  <li key={p.path}>
+                    <AppLink path={p.path} className={subClass}>
+                      <span aria-hidden="true">★ </span>
+                      {p.title}
+                    </AppLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {settings && (
+            <ul className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <MenuGroupItem group={settings} here={here} label={label} />
+            </ul>
+          )}
         </nav>
         <main className="min-w-0 flex-1 p-4 pb-24 md:p-8">{children}</main>
         {askPanel}
@@ -158,6 +175,34 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
         </ul>
       </nav>
     </div>
+  );
+}
+
+/**
+ * One group: its link opens the group's first screen, and its items show only
+ * while the group is in use, so the menu fits a laptop screen (0067).
+ */
+function MenuGroupItem({ group: g, here, label }: { group: MenuGroup; here: ReturnType<typeof currentPlace>; label: (id: string) => string }) {
+  const open = here?.group === g.id;
+  // A group with items is marked by its current item; one without is the screen itself.
+  const current = open && g.children.length === 0;
+  return (
+    <li>
+      <AppLink path={g.path} className={`${linkClass} ${current ? activeClass : open ? "font-medium" : ""}`} current={current}>
+        {label(g.id)}
+      </AppLink>
+      {open && g.children.length > 0 && (
+        <ul className="mb-1 ml-3 border-l border-slate-200 pl-2 dark:border-slate-800">
+          {g.children.map((c) => (
+            <li key={c.id}>
+              <AppLink path={c.path} className={`${subClass} ${here?.sub === c.id ? activeClass : ""}`} current={here?.sub === c.id}>
+                {label(`sub.${c.id}`)}
+              </AppLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }
 
