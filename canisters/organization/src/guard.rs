@@ -671,7 +671,10 @@ pub const BENCH_METHODS: &[(&str, Access)] = &[];
 /// Staging-only methods (the `staging-tools` feature, decision 0087; never in a
 /// release, and not in the Candid file).
 #[cfg(feature = "staging-tools")]
-pub const STAGING_METHODS: &[(&str, Access)] = &[("staging_make_owner", Access::Controller)];
+pub const STAGING_METHODS: &[(&str, Access)] = &[
+    ("staging_make_owner", Access::Controller),
+    ("staging_create_assistant", Access::Controller),
+];
 #[cfg(not(feature = "staging-tools"))]
 pub const STAGING_METHODS: &[(&str, Access)] = &[];
 
