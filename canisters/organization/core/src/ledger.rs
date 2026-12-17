@@ -248,9 +248,9 @@ pub fn create_account(conn: &Connection, ctx: &Ctx, a: &AccountInput) -> CoreRes
 /// it decides what a bank account may post to (#211). Audited.
 pub fn set_bank_flag(conn: &Connection, ctx: &Ctx, account_id: i64, bank: bool) -> CoreResult<()> {
     let (entity, _) = entity_of_account(conn, account_id)?;
-    if !crate::ops::is_owner(conn, ctx)? {
+    if !crate::ops::has_owner_powers(conn, ctx)? {
         return Err(CoreError::Denied(
-            "only the owner marks bank and card accounts".into(),
+            "only the owner or a Global Admin marks bank and card accounts".into(),
         ));
     }
     let t: String = conn.query_row(
@@ -1557,10 +1557,8 @@ mod tests {
             &ctx(ACCOUNTANT),
             s.company_b
         )));
-        assert!(
-            denied(list_accounts(&s.conn, &ctx(ADMIN), s.company_a)),
-            "admins are not bankers"
-        );
+        // A Global Admin reads the books like the owner (0088).
+        assert!(list_accounts(&s.conn, &ctx(ADMIN), s.company_a).is_ok());
     }
 
     #[test]
@@ -2079,7 +2077,7 @@ mod tests {
             migrate::current(&conn).unwrap();
             conn.execute(
                 "INSERT INTO schema_migration (version, applied_at_ns) VALUES (?1, 0)",
-                [v],
+                [*v as i64],
             )
             .unwrap();
         }

@@ -137,6 +137,8 @@ pub struct Request {
     pub week_min: u32,
     /// Another shift of theirs overlaps it.
     pub clash: bool,
+    /// Outside when they said they can work (approvers, #597); a warning only.
+    pub outside_availability: bool,
 }
 
 // ---------------------------------------------------------------- helpers
@@ -175,7 +177,7 @@ fn instants(
     Ok((s, e))
 }
 
-fn hm(min: u32) -> String {
+pub(crate) fn hm(min: u32) -> String {
     let h = (min / 60) % 24;
     let m = min % 60;
     let h12 = if h.is_multiple_of(12) { 12 } else { h % 12 };
@@ -209,7 +211,11 @@ fn week_minutes(conn: &Connection, person: i64, day: &str) -> CoreResult<u32> {
 
 /// Display names of the people it waits on; someone without a team record shows
 /// as "the owner" or "a manager".
-fn names_of(conn: &Connection, now_ns: u64, principals: &[String]) -> CoreResult<Vec<String>> {
+pub(crate) fn names_of(
+    conn: &Connection,
+    now_ns: u64,
+    principals: &[String],
+) -> CoreResult<Vec<String>> {
     let owners = owners::owner_principals(conn, now_ns)?;
     let mut out = Vec::new();
     for p in principals {
@@ -274,6 +280,7 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Request> {
         waiting_on: Vec::new(),
         week_min: 0,
         clash: false,
+        outside_availability: false,
     })
 }
 
@@ -416,6 +423,21 @@ pub fn post_open(conn: &Connection, ctx: &Ctx, input: &SlotInput) -> CoreResult<
         ],
     )?;
     let id = conn.last_insert_rowid();
+    // People who asked for alerts and can work then hear about it (#597).
+    let place_name: String = conn.query_row(
+        "SELECT name FROM node WHERE id = ?1",
+        [input.place_id],
+        |r| r.get(0),
+    )?;
+    crate::availability::alert_open(
+        conn,
+        ctx,
+        input.place_id,
+        &place_name,
+        day,
+        input.start_min,
+        input.end_min,
+    )?;
     event(
         conn,
         ctx,
@@ -667,6 +689,9 @@ pub fn to_approve(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Request>> {
         }
         r.week_min = week_minutes(conn, r.person_id, &r.day)?;
         r.clash = clash(conn, r.person_id, r.start_ns, r.end_ns)?;
+        r.outside_availability =
+            crate::availability::fits(conn, r.person_id, &r.day, r.start_min, r.end_min)?
+                == Some(false);
         out.push(r);
     }
     Ok(out)

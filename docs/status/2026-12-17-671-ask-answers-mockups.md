@@ -1,0 +1,1 @@
+| 2026-12-17 | Ask answers that look like Claude's chat replies: boards 129 to 132 approved by the owner with the recommended picks (own renderer, thumbs as counts, follow-ups from Claude) ([0090](decisions/0090-ask-answers-like-claude-chat.md)); build issue #672 | #671; [write-up](design/ask-answers-2026-12-17.md) |

@@ -15,7 +15,7 @@
 use super::{plan_of, Plan, StepKind};
 use crate::access::{self, cap};
 use crate::announcements as ann;
-use crate::{audit, localtime, people, tasks, time, time_fix, CoreError, CoreResult, Ctx};
+use crate::{audit, hr_docs, localtime, people, tasks, time, time_fix, CoreError, CoreResult, Ctx};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::BTreeMap;
 
@@ -66,6 +66,8 @@ pub struct StaffStep {
     pub pass_mark: u32,
     pub max_tries: u32,
     pub questions: Vec<StaffQuestion>,
+    /// Sign: the document's latest text and their signature.
+    pub doc: Option<hr_docs::StepDoc>,
     pub state: StepState,
     pub tries: u32,
     pub score: Option<u32>,
@@ -287,7 +289,11 @@ fn build(conn: &Connection, ctx: &Ctx, c: &CopyRow) -> CoreResult<Copy> {
             .enumerate()
             .map(|(i, s)| {
                 let p = prog.get(&(i as u32));
-                StaffStep {
+                let doc = match (s.kind, s.doc_id) {
+                    (StepKind::Sign, Some(d)) => hr_docs::step_doc(conn, d, person)?,
+                    _ => None,
+                };
+                Ok(StaffStep {
                     kind: s.kind,
                     title: s.title.clone(),
                     body: s.body.clone(),
@@ -304,12 +310,13 @@ fn build(conn: &Connection, ctx: &Ctx, c: &CopyRow) -> CoreResult<Copy> {
                             answers: q.answers.clone(),
                         })
                         .collect(),
+                    doc,
                     state: st[i],
                     tries: p.map(|x| x.1).unwrap_or(0),
                     score: p.and_then(|x| x.2),
-                }
+                })
             })
-            .collect(),
+            .collect::<CoreResult<_>>()?,
         sign_off_by,
         on_clock: time::open_of(conn, person, ctx.now_ns)?.is_some(),
         completed_at_ns: c.completed_at_ns,
@@ -576,6 +583,7 @@ pub fn step_done(conn: &Connection, ctx: &Ctx, id: i64, step: u32) -> CoreResult
             )?;
         }
         StepKind::Quiz => return Err(CoreError::Invalid("answer the questions first".into())),
+        StepKind::Sign => return Err(CoreError::Invalid("sign the document first".into())),
     }
     event(
         conn,
@@ -583,6 +591,40 @@ pub fn step_done(conn: &Connection, ctx: &Ctx, id: i64, step: u32) -> CoreResult
         "training.step_done",
         id,
         format!("step {}", step + 1),
+    )?;
+    let c = copy_row(conn, ctx, id)?;
+    finish_if_done(conn, ctx, &c, &plan)?;
+    build(conn, ctx, &copy_row(conn, ctx, id)?)
+}
+
+/// Signs a Sign step's document: "I agree" and the typed name, through the
+/// onboarding document signing (#588). The latest version is signed, so a
+/// program done again after the text changed signs the new version; one
+/// already signed (inside or outside training) isn't signed again.
+pub fn sign_step(
+    conn: &Connection,
+    ctx: &Ctx,
+    id: i64,
+    step: u32,
+    typed_name: &str,
+) -> CoreResult<Copy> {
+    let c = copy_row(conn, ctx, id)?;
+    let plan = plan(conn, &c)?;
+    now_step(conn, &c, &plan, step)?;
+    let s = &plan.steps[step as usize];
+    let doc = match (s.kind, s.doc_id) {
+        (StepKind::Sign, Some(d)) => d,
+        _ => return Err(CoreError::Invalid("this step isn't signed".into())),
+    };
+    mark_started(conn, ctx, &c)?;
+    let signature = hr_docs::sign_for_step(conn, ctx, doc, typed_name)?;
+    set_state(conn, ctx, id, step, "done", 0, None)?;
+    event(
+        conn,
+        ctx,
+        "training.sign",
+        id,
+        format!("step {} hr_doc_signature:{signature}", step + 1),
     )?;
     let c = copy_row(conn, ctx, id)?;
     finish_if_done(conn, ctx, &c, &plan)?;

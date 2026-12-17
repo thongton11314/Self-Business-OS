@@ -80,6 +80,7 @@ fn plan(title: &str, places: Vec<u64>) -> TrainingPlanView {
             pass_mark: 0,
             max_tries: 0,
             questions: vec![],
+            doc_id: None,
         }],
     }
 }
@@ -299,6 +300,7 @@ fn staff_do_their_training_and_the_canister_scores_the_quiz() {
             answers: vec!["Reuse".into(), "Throw away".into()],
             right: 1,
         }],
+        doc_id: None,
     });
     let program =
         update::<ApiResult<u64>>(&pic, id, owner, "save_training_program", (None::<u64>, p))
@@ -397,6 +399,7 @@ fn managers_see_and_sign_off_only_their_own_place() {
         pass_mark: 0,
         max_tries: 0,
         questions: vec![],
+        doc_id: None,
     }];
     let program =
         update::<ApiResult<u64>>(&pic, id, owner, "save_training_program", (None::<u64>, p))
@@ -448,4 +451,101 @@ fn managers_see_and_sign_off_only_their_own_place() {
     let csv =
         update::<ApiResult<String>>(&pic, id, tina, "training_progress_csv", (plano,)).unwrap();
     assert!(csv.contains("Ann,,Tool cleaning,1,Done"), "{csv}");
+}
+
+/// #645: a program ends with signing an onboarding document; the signed copy
+/// is kept and only the person signs their own step.
+#[test]
+fn a_sign_step_signs_the_onboarding_document_inside_the_program() {
+    use organization::hr_docs_api::{HrDocInput, HrDocKind};
+    let World {
+        pic,
+        id,
+        owner,
+        company,
+        plano,
+        ..
+    } = world();
+    let ann = user("ann");
+    let mut input = person("Ann", company, plano, "2026-01-05");
+    input.principal = Some(ann.to_string());
+    update::<ApiResult<u64>>(&pic, id, owner, "save_person", (input,)).unwrap();
+    grant(&pic, id, owner, ann, RoleKey::Staff, plano);
+    let doc = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "save_hr_doc",
+        (HrDocInput {
+            id: None,
+            company_id: company,
+            name: "Cleaning rules".into(),
+            kind: HrDocKind::Sign,
+            archived: false,
+            title_ids: vec![],
+        },),
+    )
+    .unwrap();
+    let text = "I follow the cleaning and disinfection rules.";
+    update::<ApiResult<u64>>(&pic, id, owner, "publish_hr_doc", (doc, text.to_string())).unwrap();
+    let mut p = plan("Cleaning", vec![plano]);
+    p.steps = vec![TrainingStepView {
+        kind: TrainingStepKind::Read,
+        title: "Sign the cleaning rules".into(),
+        body: String::new(),
+        file_id: None,
+        url: None,
+        minutes: 2,
+        pass_mark: 0,
+        max_tries: 0,
+        questions: vec![],
+        doc_id: Some(doc),
+    }];
+    let program =
+        update::<ApiResult<u64>>(&pic, id, owner, "save_training_program", (None::<u64>, p))
+            .unwrap();
+    update::<ApiResult<u32>>(
+        &pic,
+        id,
+        owner,
+        "publish_training_program",
+        (program, false, false),
+    )
+    .unwrap();
+    let copy =
+        query::<ApiResult<Vec<MyTrainingView>>>(&pic, id, ann, "my_training", ()).unwrap()[0].id;
+    let c = query::<ApiResult<TrainingCopyView>>(&pic, id, ann, "training_copy", (copy,)).unwrap();
+    let d = c.steps[0].doc.clone().unwrap();
+    assert_eq!((d.name.as_str(), d.body.as_str()), ("Cleaning rules", text));
+    assert!(!d.signed_latest);
+    // The owner isn't in the program: their tap on Ann's copy is refused.
+    assert!(update::<ApiResult<TrainingCopyView>>(
+        &pic,
+        id,
+        owner,
+        "sign_training_step",
+        (copy, 0u32, "Owner".to_string()),
+    )
+    .is_err());
+    let c = update::<ApiResult<TrainingCopyView>>(
+        &pic,
+        id,
+        ann,
+        "sign_training_step",
+        (copy, 0u32, "Ann Lee".to_string()),
+    )
+    .unwrap();
+    assert!(c.completed_at_ns.is_some());
+    let d = c.steps[0].doc.clone().unwrap();
+    assert!(d.signed_latest);
+    assert!(d.signed_at_ns.is_some_and(|t| t >= NOON_DEC_16));
+    let pdf = update::<ApiResult<Vec<u8>>>(
+        &pic,
+        id,
+        ann,
+        "signed_hr_doc_pdf",
+        (d.signature_id.unwrap(),),
+    )
+    .unwrap();
+    assert!(String::from_utf8_lossy(&pdf).contains("Ann Lee"));
 }

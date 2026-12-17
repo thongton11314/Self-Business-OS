@@ -11,7 +11,7 @@ import { dateLocale, useT, type MessageKey } from "../i18n";
 import { AppLink } from "../nav/AppLink";
 import { button, primary } from "../books/style";
 
-export type MyTrainingApi = Pick<Api, "my_training" | "training_copy" | "training_step_done" | "answer_training_quiz">;
+export type MyTrainingApi = Pick<Api, "my_training" | "training_copy" | "training_step_done" | "answer_training_quiz" | "sign_training_step" | "signed_hr_doc_pdf">;
 
 const card = "rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950";
 
@@ -40,12 +40,26 @@ function dueDate(iso: string): string {
   return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric" });
 }
 
-const KIND: Record<TrainingStepKind, MessageKey> = {
+/** A Sign step (#645) arrives as Read with its document. */
+const SIGN = "Sign" as const;
+type StepKindUi = TrainingStepKind | typeof SIGN;
+const kindOf = (s: TrainingStaffStep): StepKindUi => (s.doc ? SIGN : s.kind);
+
+const KIND: Record<StepKindUi, MessageKey> = {
   [TrainingStepKind.Read]: "train.kindRead",
   [TrainingStepKind.Watch]: "train.kindWatch",
   [TrainingStepKind.Quiz]: "train.kindQuiz",
   [TrainingStepKind.Show]: "train.kindShow",
+  [SIGN]: "train.kindSign",
 };
+
+function savePdf(bytes: Uint8Array | number[], name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([new Uint8Array(bytes) as BlobPart], { type: "application/pdf" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 
 const STATE: Record<TrainingStepState, MessageKey> = {
   [TrainingStepState.Done]: "myTrain.state.done",
@@ -220,6 +234,22 @@ function Player({ api, id, principal, onBack }: { api: MyTrainingApi; id: bigint
     },
     onError: (e) => setError(String((e as Error).message ?? e)),
   });
+  const sign = useMutation({
+    mutationFn: async ({ step, name }: { step: number; name: string }) => ok(await api.sign_training_step(id, step, name)),
+    onMutate: () => setError(""),
+    onSuccess: (c) => {
+      setResult(t("myTrain.signed"));
+      store(c);
+    },
+    onError: (e) => setError(String((e as Error).message ?? e)),
+  });
+  const pdf = useMutation({
+    mutationFn: async (s: TrainingStaffStep) => {
+      const d = s.doc!;
+      savePdf(ok(await api.signed_hr_doc_pdf(d.signature_id!)), `${d.name.replace(/[^\w-]+/g, "-").replace(/^-|-$/g, "") || "document"}-signed.pdf`);
+    },
+    onError: (e) => setError(String((e as Error).message ?? e)),
+  });
   if (copy.isError)
     return (
       <section className="max-w-lg space-y-3">
@@ -261,8 +291,9 @@ function Player({ api, id, principal, onBack }: { api: MyTrainingApi; id: bigint
           key={`${at}-${step.tries}-${step.state}`}
           step={step}
           signOffBy={c.sign_off_by}
-          busy={done.isPending || quiz.isPending}
+          busy={done.isPending || quiz.isPending || sign.isPending}
           onDone={() => done.mutate(at)}
+          onSign={(name) => sign.mutate({ step: at, name })}
           onAnswers={(answers) => quiz.mutate({ step: at, answers })}
         />
       )}
@@ -284,9 +315,15 @@ function Player({ api, id, principal, onBack }: { api: MyTrainingApi; id: bigint
             <li key={i} className="py-2">
               <p className="font-medium">{s.title}</p>
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                {t(KIND[s.kind])} · {t(STATE[s.state])}
+                {t(KIND[kindOf(s)])} · {t(STATE[s.state])}
                 {s.kind === TrainingStepKind.Show && s.state !== TrainingStepState.Done && c.sign_off_by.length > 0 ? ` · ${t("myTrain.signsOff", { names: c.sign_off_by.join(", ") })}` : ""}
+                {kindOf(s) === SIGN && s.state === TrainingStepState.Done && s.doc?.signed_at_ns !== undefined ? ` · ${t("myTrain.signedOn", { date: shortDate(s.doc.signed_at_ns) })}` : ""}
               </p>
+              {kindOf(s) === SIGN && s.state === TrainingStepState.Done && s.doc?.signature_id !== undefined && (
+                <button type="button" className="text-sm text-emerald-800 underline dark:text-emerald-400" disabled={pdf.isPending} onClick={() => pdf.mutate(s)}>
+                  {t("myTrain.signedCopy")}
+                </button>
+              )}
             </li>
           ))}
         </ol>
@@ -295,12 +332,26 @@ function Player({ api, id, principal, onBack }: { api: MyTrainingApi; id: bigint
   );
 }
 
-function StepCard({ step, signOffBy, busy, onDone, onAnswers }: { step: TrainingStaffStep; signOffBy: readonly string[]; busy: boolean; onDone: () => void; onAnswers: (a: number[]) => void }) {
+function StepCard({
+  step,
+  signOffBy,
+  busy,
+  onDone,
+  onAnswers,
+  onSign,
+}: {
+  step: TrainingStaffStep;
+  signOffBy: readonly string[];
+  busy: boolean;
+  onDone: () => void;
+  onAnswers: (a: number[]) => void;
+  onSign: (name: string) => void;
+}) {
   const { t } = useT();
   return (
     <article className={`${card} space-y-3`} aria-label={step.title}>
       <div className="flex items-center justify-between gap-2">
-        <span className="rounded-md bg-amber-100 px-2 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t(KIND[step.kind])}</span>
+        <span className="rounded-md bg-amber-100 px-2 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t(KIND[kindOf(step)])}</span>
         {step.minutes > 0 && <span className="text-xs text-slate-500">{t("myTrain.minutes", { n: String(step.minutes) })}</span>}
       </div>
       <h2 className="text-lg font-semibold">{step.title}</h2>
@@ -310,7 +361,9 @@ function StepCard({ step, signOffBy, busy, onDone, onAnswers }: { step: Training
           {t("myTrain.openVideo")}
         </a>
       )}
-      {step.kind === TrainingStepKind.Quiz ? (
+      {kindOf(step) === SIGN ? (
+        <SignForm step={step} busy={busy} onSign={onSign} />
+      ) : step.kind === TrainingStepKind.Quiz ? (
         step.state === TrainingStepState.Locked ? (
           <p className="text-sm text-slate-700 dark:text-slate-300">{t("myTrain.lockedNote")}</p>
         ) : (
@@ -324,6 +377,58 @@ function StepCard({ step, signOffBy, busy, onDone, onAnswers }: { step: Training
         </button>
       )}
     </article>
+  );
+}
+
+/** Read the document, tick "I agree", type your name, Sign (the signing from #588). */
+function SignForm({ step, busy, onSign }: { step: TrainingStaffStep; busy: boolean; onSign: (name: string) => void }) {
+  const { t } = useT();
+  const [agree, setAgree] = useState(false);
+  const [name, setName] = useState("");
+  const d = step.doc;
+  if (!d) return <p className="text-sm text-red-700">{t("myTrain.noDoc")}</p>;
+  if (d.signed_latest)
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-slate-700 dark:text-slate-300">{t("myTrain.alreadySigned", { name: d.name, date: shortDate(d.signed_at_ns) })}</p>
+        <button type="button" className={`${primary} min-h-11 w-full`} disabled={busy} onClick={() => onSign("")}>
+          {t("myTrain.markDone")}
+        </button>
+      </div>
+    );
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSign(name.trim());
+      }}
+    >
+      <p className="text-sm font-medium">
+        {d.name} <span className="font-normal text-slate-500">{t("hrDoc.version", { n: d.version })}</span>
+      </p>
+      <div role="region" aria-label={t("hrDoc.text")} className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
+        {d.body}
+      </div>
+      <label className="flex min-h-11 items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+        <span>{t("hrDoc.agree")}</span>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="font-medium">{t("hrDoc.typeName")}</span>
+        <input
+          className="min-h-11 rounded-md border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-900"
+          maxLength={120}
+          autoComplete="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <button type="submit" className={`${primary} min-h-11 w-full`} disabled={busy || !agree || !name.trim()}>
+        {t("hrDoc.sign")}
+      </button>
+      <p className="text-xs text-slate-500">{t("hrDoc.signHelp")}</p>
+    </form>
   );
 }
 

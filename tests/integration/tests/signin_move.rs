@@ -20,7 +20,7 @@ fn a_new_sign_in_takes_over_a_lost_ones_access() {
     let owner = user("owner");
     let sam_old = user("sam-old-phone");
     let sam_new = user("sam-new-phone");
-    let root = update::<ApiResult<u64>>(
+    update::<ApiResult<u64>>(
         &pic,
         id,
         controller,
@@ -40,7 +40,7 @@ fn a_new_sign_in_takes_over_a_lost_ones_access() {
         (GrantRequest {
             principal: sam_old,
             role: RoleKey::Staff,
-            node_id: root,
+            node_id: first_location(&pic, id, owner),
             mode: AccessMode::Operate,
             valid_from_ns: None,
             valid_to_ns: None,

@@ -299,7 +299,7 @@ fn approvers(conn: &Connection, company: i64, owner: bool, now_ns: u64) -> CoreR
             access::active_grants(conn, p, now_ns)
                 .map(|g| {
                     g.iter()
-                        .any(|g| g.role == Role::HrManager || g.role == Role::Owner)
+                        .any(|g| g.role == Role::HrManager || g.role.is_top())
                 })
                 .unwrap_or(false)
                 && can(conn, &c, cap::PEOPLE_MANAGE, company)

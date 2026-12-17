@@ -2,7 +2,7 @@ import { settingsHiddenFor } from "../shell/data";
 import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/organization";
 import { Principal } from "@icp-sdk/core/principal";
 import { assignableAt, assignableRoles, modesFor } from "../nav/roles";
-import { adminLinks, dollars, endOfDayNs, groupGrants, parseDollars } from "./AdminPage";
+import { adminLinks, dollars, endOfDayNs, groupGrants, parseDollars, staffAboveAPlace } from "./AdminPage";
 import { namesByPrincipal, shortId } from "../people/names";
 
 test("dollar amounts parse to cents", () => {
@@ -23,7 +23,9 @@ test("grants end at the close of the last day", () => {
 
 test("delegation and modes mirror the canister", () => {
   expect(assignableRoles([RoleKey.LocationManager])).toEqual([RoleKey.Staff]);
-  expect(assignableRoles([RoleKey.Admin])).not.toContain(RoleKey.Admin);
+  // A Global Admin gives Global Admin too, never Owner (0051, 0088).
+  expect(assignableRoles([RoleKey.Admin])).toContain(RoleKey.Admin);
+  expect(assignableRoles([RoleKey.Admin])).not.toContain(RoleKey.Owner);
   expect(assignableRoles([RoleKey.Owner])).toContain(RoleKey.Owner);
   expect(assignableRoles([RoleKey.Staff, RoleKey.Accountant])).toEqual([]);
   expect(modesFor(RoleKey.Cpa)).toEqual(["Oversee"]);
@@ -67,6 +69,11 @@ test("the owner role fits only the organization and a location manager only a lo
   expect(fitsPlace(RoleKey.Cpa, NodeKindKey.District)).toBe(true);
   expect(fitsPlace(RoleKey.Accountant, NodeKindKey.Region)).toBe(false);
   expect(fitsPlace(RoleKey.Owner, NodeKindKey.Region)).toBe(false);
+  // Staff only at an office or location, so they see only their own place (#673).
+  expect(fitsPlace(RoleKey.Staff, NodeKindKey.Location)).toBe(true);
+  expect(fitsPlace(RoleKey.Staff, NodeKindKey.HeadOffice)).toBe(true);
+  expect(fitsPlace(RoleKey.Staff, NodeKindKey.LegalEntity)).toBe(false);
+  expect(fitsPlace(RoleKey.Staff, NodeKindKey.Organization)).toBe(false);
 });
 
 test("an owner doesn't see Roles or Operations while there is an Admin, but keeps Integrations (0051, 0066)", () => {
@@ -121,6 +128,15 @@ test("one row per person, role, place and dates, Operate first (#366)", () => {
   const g = (id: number, mode: AccessMode, role = RoleKey.Owner) => ({ id: BigInt(id), principal: p, role, node_id: 1n, mode, valid_from_ns: 0n });
   const rows = groupGrants([g(1, AccessMode.Oversee), g(2, AccessMode.Operate), g(3, AccessMode.Operate, RoleKey.Staff)]);
   expect(rows.map((r) => r.map((x) => x.id))).toEqual([[2n, 1n], [3n]]);
+});
+
+test("Staff given for a whole company is flagged to move to a place (#673)", () => {
+  const p = Principal.anonymous();
+  const node = (id: number, kind: NodeKindKey) => ({ id: BigInt(id), name: `n${id}`, kind, time_zone: "America/Chicago", archived: false });
+  const nodes = [node(1, NodeKindKey.Organization), node(2, NodeKindKey.LegalEntity), node(3, NodeKindKey.Location), node(4, NodeKindKey.HeadOffice)];
+  const g = (id: number, at: number, role = RoleKey.Staff) => ({ id: BigInt(id), principal: p, role, node_id: BigInt(at), mode: AccessMode.Operate, valid_from_ns: 0n });
+  const flagged = staffAboveAPlace([g(1, 1), g(2, 2), g(3, 3), g(4, 4), g(5, 2, RoleKey.Accountant)], nodes as never);
+  expect(flagged.map((x) => x.id)).toEqual([1n, 2n]);
 });
 
 test("directory names and emails stand in for sign-in IDs", () => {

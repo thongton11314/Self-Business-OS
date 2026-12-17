@@ -331,11 +331,10 @@ mod tests {
     }
 
     #[test]
-    fn admins_and_everyone_else_are_denied() {
+    fn everyone_but_the_owner_and_global_admins_is_denied() {
         let s = sample();
-        for who in [
-            ADMIN, CONTROLLER, ACCOUNTANT, HR, MANAGER, STAFF, CPA, STRANGER,
-        ] {
+        assert!(list(&s.conn, &ctx(ADMIN)).is_ok(), "Global Admin (0088)");
+        for who in [CONTROLLER, ACCOUNTANT, HR, MANAGER, STAFF, CPA, STRANGER] {
             assert!(
                 matches!(list(&s.conn, &ctx(who)), Err(CoreError::Denied(_))),
                 "{who}"

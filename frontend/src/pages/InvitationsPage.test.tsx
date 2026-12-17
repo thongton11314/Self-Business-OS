@@ -48,6 +48,8 @@ test("roles you can invite follow the delegation rule", () => {
   expect(assignableRoles([RoleKey.Staff])).toEqual([]);
   expect(placesFor(RoleKey.LocationManager, NODES).map((n) => n.name)).toEqual(["Location 1"]);
   expect(placesFor(RoleKey.Owner, NODES).map((n) => n.name)).toEqual(["Sample Org"]);
+  // Staff only at an office or location (#673).
+  expect(placesFor(RoleKey.Staff, NODES).map((n) => n.name)).toEqual(["Location 1"]);
 });
 
 test("a manager invites staff and gets a QR code for the link", async () => {

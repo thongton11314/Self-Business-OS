@@ -13,6 +13,14 @@ on:
   # No "edited": the triage reads only labels and the milestone, never the title or body (#139).
   issues:
     types: [opened, reopened, labeled, unlabeled, milestoned, demilestoned]
+  # The merge train (#662) brings a PR up to date with GITHUB_TOKEN, which starts
+  # no pull_request run, so it dispatches this on the PR branch: the check lands
+  # on the new head like any other run.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to check (the branch must be its head)
+        required: true
 
 permissions:
   contents: read
@@ -20,7 +28,7 @@ permissions:
 jobs:
   pr:
     name: Metadata
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr != '')
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -31,7 +39,8 @@ jobs:
       # before pushing (CLAUDE.md, "Opening a PR").
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          # A dispatched run checks against main, every PR's base.
+          ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
           sparse-checkout: scripts/check-pr-metadata.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
@@ -39,7 +48,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
         # --wait 60: the create-PR API can't set labels, so the type label lands
         # a few seconds after "opened". Waiting for it stops false failures.
         run: |

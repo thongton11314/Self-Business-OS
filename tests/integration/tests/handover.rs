@@ -40,7 +40,7 @@ fn ownership_moves_after_the_wait_with_codes_on_both_sides() {
         (GrantRequest {
             principal: minh,
             role: RoleKey::Staff,
-            node_id: root,
+            node_id: first_location(&pic, id, owner),
             mode: AccessMode::Operate,
             valid_from_ns: None,
             valid_to_ns: None,
@@ -167,7 +167,7 @@ fn a_co_owner_joins_and_is_removed_after_24_hours() {
     let id = install(&pic, controller, built_wasm("organization"));
     let owner = user("owner");
     let minh = user("minh");
-    let root = update::<ApiResult<u64>>(
+    update::<ApiResult<u64>>(
         &pic,
         id,
         controller,
@@ -187,7 +187,7 @@ fn a_co_owner_joins_and_is_removed_after_24_hours() {
         (GrantRequest {
             principal: minh,
             role: RoleKey::Staff,
-            node_id: root,
+            node_id: first_location(&pic, id, owner),
             mode: AccessMode::Operate,
             valid_from_ns: None,
             valid_to_ns: None,
