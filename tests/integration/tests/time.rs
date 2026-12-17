@@ -424,3 +424,126 @@ fn people_turn_phone_notifications_on_and_off_for_their_own_phones() {
             .is_empty()
     );
 }
+
+/// Civil date (YYYY-MM-DD) for days since 1970-01-01.
+fn civil(days: i64) -> String {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+#[test]
+fn staff_ask_for_a_shift_and_the_manager_approves_it() {
+    use organization::shift_requests_api::*;
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let company = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let north = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "North".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+    let (hr, manager, staff) = (user("hr"), user("manager"), user("staff"));
+    grant(&pic, id, owner, hr, RoleKey::HrManager, company);
+    grant(&pic, id, owner, manager, RoleKey::LocationManager, north);
+    grant(&pic, id, owner, staff, RoleKey::Staff, north);
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        hr,
+        "save_person",
+        (person("Ann", job(company, Some(north)), Some(staff)),),
+    )
+    .unwrap();
+
+    let now = pic.get_time().as_nanos_since_unix_epoch();
+    let day = civil((now / 86_400_000_000_000) as i64 + 3);
+    let ask = ShiftAskInput::Slot(ShiftSlotInput {
+        place_id: north,
+        day: day.clone(),
+        start_min: 9 * 60,
+        end_min: 15 * 60,
+        note: Some("Can cover the morning".into()),
+    });
+    let req = update::<ApiResult<u64>>(&pic, id, staff, "ask_for_shift", (ask,)).unwrap();
+    let mine = query::<ApiResult<Vec<ShiftRequestView>>>(&pic, id, staff, "my_shift_requests", ())
+        .unwrap();
+    assert_eq!(mine.len(), 1);
+    assert!(matches!(mine[0].status, ShiftRequestStatus::Pending));
+    assert!(!mine[0].waiting_on.is_empty());
+
+    // Staff can't approve, even their own.
+    assert!(update::<ApiResult<()>>(
+        &pic,
+        id,
+        staff,
+        "decide_shift_request",
+        (req, true, None::<String>)
+    )
+    .is_err());
+    let queue = query::<ApiResult<Vec<ShiftRequestView>>>(
+        &pic,
+        id,
+        manager,
+        "shift_requests_to_approve",
+        (),
+    )
+    .unwrap();
+    assert_eq!(queue.iter().map(|r| r.id).collect::<Vec<_>>(), vec![req]);
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        manager,
+        "decide_shift_request",
+        (req, true, None::<String>),
+    )
+    .unwrap();
+    let mine = query::<ApiResult<Vec<ShiftRequestView>>>(&pic, id, staff, "my_shift_requests", ())
+        .unwrap();
+    assert!(matches!(mine[0].status, ShiftRequestStatus::Approved));
+    assert_eq!(mine[0].day, day);
+}

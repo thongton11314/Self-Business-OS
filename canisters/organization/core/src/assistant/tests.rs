@@ -299,7 +299,7 @@ fn the_request_carries_no_key_and_no_personal_details() {
     let v: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(v["model"], DEFAULT_MODEL);
     assert_eq!(v["tool_choice"]["type"], "auto");
-    assert_eq!(v["tools"].as_array().unwrap().len(), 17);
+    assert_eq!(v["tools"].as_array().unwrap().len(), 18);
     assert!(v["messages"][0]["content"]
         .as_str()
         .unwrap()
@@ -563,6 +563,13 @@ fn everyday_reads_answer_with_the_callers_access_and_a_link() {
             format!("/time?tab=hours&period={period}")
         );
     }
+    let o = run_tool(&s.conn, &at(STAFF), &mut r, "shift_requests", &json!({}));
+    assert!(
+        !o.is_error && o.content.contains("\"my_requests\""),
+        "{}",
+        o.content
+    );
+    assert_eq!(o.link.unwrap().path, "/time?tab=shifts");
     let o = run_tool(
         &s.conn,
         &at(OWNER),
@@ -600,6 +607,7 @@ fn no_tool_approves_posts_pays_or_sends() {
             "my_tasks",
             "who_worked_when",
             "team_hours",
+            "shift_requests",
             "joining_and_leaving",
             "bills_and_invoices_due",
             "bank_inbox",

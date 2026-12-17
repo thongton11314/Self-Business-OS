@@ -105,6 +105,7 @@ pub mod self_approval;
 pub mod sensitive;
 pub mod setup;
 pub mod shares;
+pub mod shift_requests;
 pub mod signin_move;
 pub mod simplefin;
 pub mod square;

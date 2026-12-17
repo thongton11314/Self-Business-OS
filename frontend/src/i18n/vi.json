@@ -14755,6 +14755,210 @@
     "text": "Mỗi thanh là các bước của một người theo thứ tự, từ đề nghị tuyển đến ngày quyền truy cập bắt đầu, hoặc từ ngày làm cuối đến khi quyền truy cập kết thúc. Mở một tên để xem từng bước và đang chờ ai. Nhân sự và chủ sở hữu thấy mọi nơi; quản lý cửa hàng thấy nơi của mình.",
     "source": "16718f8f"
   },
+  "shiftReq.tab": {
+    "text": "Ca của tôi",
+    "source": "247b12d0"
+  },
+  "shiftReq.upcoming": {
+    "text": "Ca làm của bạn",
+    "source": "04697a97"
+  },
+  "shiftReq.noShifts": {
+    "text": "Chưa có ca nào được công bố cho bạn.",
+    "source": "2e8e8ae7"
+  },
+  "shiftReq.mine": {
+    "text": "Yêu cầu của bạn",
+    "source": "b3cf3ba0"
+  },
+  "shiftReq.noneWaiting": {
+    "text": "Không có yêu cầu nào đang chờ.",
+    "source": "557e1271"
+  },
+  "shiftReq.waitingOn": {
+    "text": "Đang chờ {names} tại {place}",
+    "source": "6a8fbe27"
+  },
+  "shiftReq.aManager": {
+    "text": "một quản lý",
+    "source": "10b1e51b"
+  },
+  "shiftReq.remind": {
+    "text": "Nhắc {names}",
+    "source": "9e739a7a"
+  },
+  "shiftReq.remindAt": {
+    "text": "Bạn có thể nhắc lại lúc {time}",
+    "source": "f6a9c5cf"
+  },
+  "shiftReq.reminded": {
+    "text": "Đã nhắc: {count}",
+    "source": "550f14f6"
+  },
+  "shiftReq.autoRemind": {
+    "text": "Họ cũng tự nhận lời nhắc sau 24 giờ, và chủ doanh nghiệp sau 2 ngày làm việc.",
+    "source": "4cd3ce83"
+  },
+  "shiftReq.cancel": {
+    "text": "Hủy yêu cầu",
+    "source": "28568fb6"
+  },
+  "shiftReq.cancelled": {
+    "text": "Đã hủy yêu cầu",
+    "source": "166d7001"
+  },
+  "shiftReq.past": {
+    "text": "Yêu cầu trước đây ({count})",
+    "source": "047ca88b"
+  },
+  "shiftReq.openTitle": {
+    "text": "Ca trống",
+    "source": "e4d3843e"
+  },
+  "shiftReq.noOpen": {
+    "text": "Hiện không có ca trống tại nơi bạn làm.",
+    "source": "b465854f"
+  },
+  "shiftReq.askForIt": {
+    "text": "Xin ca này",
+    "source": "65189dea"
+  },
+  "shiftReq.sent": {
+    "text": "Đã gửi yêu cầu. Bạn sẽ thấy yêu cầu đang chờ ai ở trên.",
+    "source": "f59f5bf1"
+  },
+  "shiftReq.askTitle": {
+    "text": "Xin một ca",
+    "source": "08b278b6"
+  },
+  "shiftReq.askHelp": {
+    "text": "Chọn ngày và giờ tại nơi bạn làm. Yêu cầu đóng 24 giờ trước ca.",
+    "source": "13a8f86e"
+  },
+  "shiftReq.note": {
+    "text": "Ghi chú (không bắt buộc)",
+    "source": "5b254838"
+  },
+  "shiftReq.send": {
+    "text": "Gửi yêu cầu",
+    "source": "4a783e3a"
+  },
+  "shiftReq.teamTitle": {
+    "text": "Yêu cầu từ nhân viên",
+    "source": "2e728933"
+  },
+  "shiftReq.noneToApprove": {
+    "text": "Không có yêu cầu ca nào đang chờ bạn.",
+    "source": "802715fb"
+  },
+  "shiftReq.asks": {
+    "text": "{name} xin ca",
+    "source": "3c63962d"
+  },
+  "shiftReq.asksOpen": {
+    "text": "{name} xin ca trống",
+    "source": "9ce0e45a"
+  },
+  "shiftReq.weekIf": {
+    "text": "{hours} giờ trong tuần đó nếu được duyệt",
+    "source": "6a8488b5"
+  },
+  "shiftReq.clash": {
+    "text": "Trùng với một ca khác của họ. Hãy dời ca đó trước.",
+    "source": "b4721f98"
+  },
+  "shiftReq.theyReminded": {
+    "text": "{name} đã gửi lời nhắc",
+    "source": "9adc8335"
+  },
+  "shiftReq.why": {
+    "text": "Vì sao bạn trả lại?",
+    "source": "0002845b"
+  },
+  "shiftReq.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "shiftReq.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "shiftReq.approved": {
+    "text": "Đã duyệt: {name} nhận ca và đã được báo",
+    "source": "1d347a4f"
+  },
+  "shiftReq.sentBack": {
+    "text": "Đã trả lại cho {name}",
+    "source": "c8f0cc78"
+  },
+  "shiftReq.openHelp": {
+    "text": "Đăng một ca chưa ai nhận. Người làm ở đây có thể xin; bạn chọn ai nhận.",
+    "source": "08cd37eb"
+  },
+  "shiftReq.askedCount": {
+    "text": "Số người xin: {count}",
+    "source": "509aa2d0"
+  },
+  "shiftReq.remove": {
+    "text": "Gỡ xuống",
+    "source": "fa748b3a"
+  },
+  "shiftReq.removeOpen": {
+    "text": "Gỡ ca trống {slot}",
+    "source": "477aa054"
+  },
+  "shiftReq.openRemoved": {
+    "text": "Đã gỡ ca trống; ai đã xin đều được báo",
+    "source": "2dbbd82f"
+  },
+  "shiftReq.post": {
+    "text": "Đăng ca trống",
+    "source": "5c1260d9"
+  },
+  "shiftReq.openPosted": {
+    "text": "Đã đăng ca trống",
+    "source": "dba09314"
+  },
+  "shiftReq.status.pending": {
+    "text": "Đang chờ",
+    "source": "c9450e48"
+  },
+  "shiftReq.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "shiftReq.status.sentBack": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "shiftReq.status.cancelled": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "shiftReq.status.expired": {
+    "text": "Đã đóng, không có trả lời",
+    "source": "521c6aa4"
+  },
+  "shiftReq.status.filled": {
+    "text": "Người khác đã nhận",
+    "source": "2370e7d3"
+  },
+  "shiftReq.openDay": {
+    "text": "Ngày ca trống",
+    "source": "64f7c627"
+  },
+  "shiftReq.openStart": {
+    "text": "Ca trống bắt đầu",
+    "source": "c1e9241e"
+  },
+  "shiftReq.openEnd": {
+    "text": "Ca trống kết thúc",
+    "source": "ad630f41"
+  },
+  "shiftReq.openNote": {
+    "text": "Dùng cho việc gì (không bắt buộc)",
+    "source": "6bc2f0a0"
+  },
   "join.step.payrollId": {
     "text": "Đã thêm mã lương",
     "source": "dd1e98b1"
