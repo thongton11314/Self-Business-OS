@@ -234,6 +234,24 @@ fn licenses(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, today: &str) {
                             vec![]
                         },
                         archived: false,
+                        for_business: None,
+                        any_of: None,
+                        group: Some(
+                            if for_place {
+                                "Place permits"
+                            } else {
+                                "Professional"
+                            }
+                            .into(),
+                        ),
+                        issuer: Some(issuer.into()),
+                        short_name: None,
+                        expires: None,
+                        valid_months: Some(24),
+                        remind_days: None,
+                        renew_note: None,
+                        photo: None,
+                        ask_issued_on: None,
                     },),
                 ),
             );
@@ -280,6 +298,8 @@ fn licenses(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, today: &str) {
                             number: format!("{prefix}-{}", rng.range(100_000, 999_999)),
                             expires_on: Some(expires),
                             file_id: None,
+                            issued_on: None,
+                            new_type: None,
                         },),
                     ),
                 );

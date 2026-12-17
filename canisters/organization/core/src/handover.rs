@@ -10,9 +10,14 @@
 //! runbook), and no tokens or cycles move.
 //!
 //! Several owners (decision 0050): the owner can instead stay on as Owner, so
-//! the new person becomes a co-owner. Same codes and confirmed emails, but the
-//! wait after acceptance is 24 hours. Any owner can cancel an open handover,
+//! the new person becomes a co-owner. Any owner can cancel an open handover,
 //! and every owner is emailed at each step.
+//!
+//! Add owner (decision 0094): the co-owner offer is the only way to start one
+//! now. Any owner or Global Admin offers it; the new owner is an owner as soon
+//! as they accept with their code. New full handovers are refused (hand over by
+//! adding the new owner, then stepping down); one already open finishes under
+//! the old 72-hour rules.
 
 use crate::access::{self, Mode, Role};
 use crate::audit::{self, SYSTEM_ACTOR};
@@ -24,8 +29,12 @@ use rusqlite::{Connection, OptionalExtension};
 pub const EMAIL_REQUIRED: &str = "confirmed email required";
 /// Wait between acceptance and the change.
 pub const WAIT_NS: u64 = 72 * 60 * 60 * 1_000_000_000;
-/// Wait between acceptance and a co-owner taking effect (decision 0050).
-pub const CO_OWNER_WAIT_NS: u64 = 24 * 60 * 60 * 1_000_000_000;
+/// Wait between acceptance and a new owner taking effect: none, they are an
+/// owner as soon as they accept (decision 0094; it was 24 hours under 0050).
+pub const CO_OWNER_WAIT_NS: u64 = 0;
+/// Why a new full handover is refused (decision 0094).
+pub const HANDOVER_GONE: &str =
+    "hand over by adding the new owner, then stepping down; full handovers are gone";
 /// How long the new owner has to accept.
 pub const OFFER_NS: u64 = 7 * 24 * 60 * 60 * 1_000_000_000;
 
@@ -323,7 +332,8 @@ pub fn current(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<Handover>> {
     Ok(last.filter(|h| mine(h)))
 }
 
-/// The wait after acceptance: 72 hours for a handover, 24 for a co-owner.
+/// The wait after acceptance: 72 hours for a handover already open, none for a
+/// new owner (0094).
 pub fn wait_ns(keep_as: KeepAs) -> u64 {
     if keep_as == KeepAs::Owner {
         CO_OWNER_WAIT_NS
@@ -336,19 +346,39 @@ fn wait_hours(keep_as: KeepAs) -> u64 {
     wait_ns(keep_as) / (60 * 60 * 1_000_000_000)
 }
 
-/// The owner offers the organization to `to`, who must hold access now.
+/// Add owner (decision 0094): any owner or Global Admin offers ownership to
+/// `to`, who must hold access now. Only `KeepAs::Owner` starts; a full
+/// handover is refused.
 pub fn start(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreResult<Handover> {
-    let allowed = if keep_as == KeepAs::Owner {
-        // Admins add co-owners (decision 0051).
-        owners::acts_as_admin(conn, &ctx.actor, ctx.now_ns)?
-    } else {
-        is_owner(conn, &ctx.actor, ctx.now_ns)?
-    };
-    if !allowed {
+    if keep_as != KeepAs::Owner {
+        return Err(CoreError::Invalid(HANDOVER_GONE.into()));
+    }
+    if !owners::can_manage_owners(conn, &ctx.actor, ctx.now_ns)? {
         return Err(CoreError::Denied(
-            "only an owner hands over ownership, and a Global Admin adds a co-owner".into(),
+            "only an owner or a Global Admin adds an owner".into(),
         ));
     }
+    offer(conn, ctx, to, keep_as)
+}
+
+/// A full handover as it worked before 0094, so tests can open one the way
+/// installs still may have open.
+#[cfg(test)]
+pub(crate) fn start_legacy(
+    conn: &Connection,
+    ctx: &Ctx,
+    to: &str,
+    keep_as: KeepAs,
+) -> CoreResult<Handover> {
+    if !is_owner(conn, &ctx.actor, ctx.now_ns)? {
+        return Err(CoreError::Denied(
+            "only an owner hands over ownership".into(),
+        ));
+    }
+    offer(conn, ctx, to, keep_as)
+}
+
+fn offer(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreResult<Handover> {
     require_code(conn, ctx)?;
     if to == ctx.actor {
         return Err(CoreError::Invalid(
@@ -420,23 +450,26 @@ pub fn start(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreRes
         &format!("Ownership handover of {org} started"),
         &format!(
             "{} started {} {org} on Business OS {} {}. {} has 7 days to accept in the app, \
-             with an authenticator code. After acceptance there is a {}-hour wait, and any owner \
-             or {} can cancel until it ends. Afterwards {} {}. If you didn't expect this, cancel \
-             it in Admin, Owner.",
+             with an authenticator code. {}, and any owner, any Global Admin or {} can cancel \
+             until then. Afterwards {} {}. If you didn't expect this, cancel it in Settings, \
+             Owners.",
             h.from_name,
             if keep_as == KeepAs::Owner {
-                "sharing ownership of"
+                "adding an owner to"
             } else {
                 "handing over"
             },
-            if keep_as == KeepAs::Owner {
-                "with"
+            if keep_as == KeepAs::Owner { ":" } else { "to" },
+            h.to_name,
+            h.to_name,
+            if wait_ns(keep_as) == 0 {
+                "They are an owner as soon as they accept".to_string()
             } else {
-                "to"
+                format!(
+                    "After acceptance there is a {}-hour wait",
+                    wait_hours(keep_as)
+                )
             },
-            h.to_name,
-            h.to_name,
-            wait_hours(keep_as),
             h.to_name,
             h.from_name,
             match keep_as {
@@ -475,6 +508,11 @@ pub fn accept(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Handover> {
     tasks::finish_record(conn, ctx, &format!("handover:{id}"))?;
     let h = get(conn, id)?;
     audit_step(conn, ctx, "org.owner.handover.accept", &h)?;
+    if effective <= ctx.now_ns {
+        // A new owner takes effect at once (0094); the done email says so.
+        take_effect(conn, h, ctx.now_ns)?;
+        return get(conn, id);
+    }
     let org = org_name(conn)?;
     tell_both(
         conn,
@@ -571,9 +609,20 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
     else {
         return Ok(0);
     };
+    take_effect(conn, h, now_ns)
+}
+
+/// Moves the Owner role for an accepted handover whose wait is over. Returns 1
+/// when it took effect, 0 when it was cancelled because the person who started
+/// it no longer has the right.
+fn take_effect(conn: &Connection, h: Handover, now_ns: u64) -> CoreResult<u32> {
+    let ctx = Ctx {
+        actor: SYSTEM_ACTOR.into(),
+        now_ns,
+    };
     let org = org_name(conn)?;
     let from_ok = if h.keep_as == KeepAs::Owner {
-        owners::acts_as_admin(conn, &h.from, now_ns)?
+        owners::can_manage_owners(conn, &h.from, now_ns)?
     } else {
         is_owner(conn, &h.from, now_ns)?
     };
@@ -612,8 +661,13 @@ pub fn run_due(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
             (who, now_ns as i64, SYSTEM_ACTOR),
         )
     };
-    // One role per person (0048): the new owner's earlier role ends.
-    end_all(&h.to)?;
+    // One role per person (0048): the new owner's earlier role ends, except
+    // Global Admin, which may be held with Owner (0088 point 9, 0094).
+    conn.execute(
+        "UPDATE access_grant SET revoked_at_ns = ?2, revoked_by = ?3
+         WHERE principal = ?1 AND revoked_at_ns IS NULL AND role != 'admin'",
+        (&h.to, now_ns as i64, SYSTEM_ACTOR),
+    )?;
     add(&h.to, Role::Owner)?;
     if h.keep_as != KeepAs::Owner {
         end_all(&h.from)?;
@@ -727,7 +781,7 @@ mod tests {
         emails(&s);
         confirmed(&s, OWNER, T0);
         let t1 = T0 + 60 * 1_000_000_000;
-        let h = start(&s.conn, &at(OWNER, t1), ADMIN, KeepAs::Admin).unwrap();
+        let h = start_legacy(&s.conn, &at(OWNER, t1), ADMIN, KeepAs::Admin).unwrap();
         assert_eq!(h.status, Status::Offered);
         let open: i64 = s
             .conn
@@ -778,7 +832,7 @@ mod tests {
         let s = sample();
         emails(&s);
         confirmed(&s, OWNER, T0);
-        let h = start(
+        let h = start_legacy(
             &s.conn,
             &at(OWNER, T0 + 60_000_000_000),
             MANAGER,
@@ -797,20 +851,20 @@ mod tests {
     fn both_steps_need_a_fresh_code() {
         let s = sample();
         emails(&s);
-        let e = start(&s.conn, &at(OWNER, T0), ADMIN, KeepAs::Admin).unwrap_err();
+        let e = start_legacy(&s.conn, &at(OWNER, T0), ADMIN, KeepAs::Admin).unwrap_err();
         assert!(
             matches!(&e, CoreError::Denied(m) if m.starts_with(SETUP_REQUIRED)),
             "{e:?}"
         );
         confirmed(&s, OWNER, T0);
         let late = T0 + 20 * 60 * 1_000_000_000;
-        let e = start(&s.conn, &at(OWNER, late), ADMIN, KeepAs::Admin).unwrap_err();
+        let e = start_legacy(&s.conn, &at(OWNER, late), ADMIN, KeepAs::Admin).unwrap_err();
         assert!(
             matches!(&e, CoreError::Denied(m) if m.starts_with(CODE_REQUIRED)),
             "a code covers 15 minutes"
         );
         confirmed(&s, OWNER, late);
-        let h = start(
+        let h = start_legacy(
             &s.conn,
             &at(OWNER, late + 60_000_000_000),
             ADMIN,
@@ -830,7 +884,7 @@ mod tests {
         emails(&s);
         confirmed(&s, OWNER, T0);
         let t = T0 + 60_000_000_000;
-        let h = start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap();
+        let h = start_legacy(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap();
         assert!(matches!(
             cancel(&s.conn, &at(STAFF, t), h.id),
             Err(CoreError::Denied(_))
@@ -838,7 +892,7 @@ mod tests {
         let d = cancel(&s.conn, &at(ADMIN, t), h.id).unwrap();
         assert_eq!(d.status, Status::Declined);
 
-        let h = start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap();
+        let h = start_legacy(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap();
         confirmed(&s, ADMIN, t);
         accept(&s.conn, &at(ADMIN, t + 60_000_000_000), h.id).unwrap();
         let c = cancel(&s.conn, &at(OWNER, t + 2 * HOUR), h.id).unwrap();
@@ -856,20 +910,20 @@ mod tests {
         confirmed(&s, ADMIN, T0);
         let t = T0 + 60_000_000_000;
         assert!(matches!(
-            start(&s.conn, &at(ADMIN, t), STAFF, KeepAs::Admin),
+            start_legacy(&s.conn, &at(ADMIN, t), STAFF, KeepAs::Admin),
             Err(CoreError::Denied(_))
         ));
         assert!(matches!(
-            start(&s.conn, &at(OWNER, t), OWNER, KeepAs::Admin),
+            start_legacy(&s.conn, &at(OWNER, t), OWNER, KeepAs::Admin),
             Err(CoreError::Invalid(_))
         ));
         assert!(matches!(
-            start(&s.conn, &at(OWNER, t), "nobody", KeepAs::Admin),
+            start_legacy(&s.conn, &at(OWNER, t), "nobody", KeepAs::Admin),
             Err(CoreError::Invalid(_))
         ));
-        let h = start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap();
+        let h = start_legacy(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap();
         assert!(matches!(
-            start(&s.conn, &at(OWNER, t), STAFF, KeepAs::Admin),
+            start_legacy(&s.conn, &at(OWNER, t), STAFF, KeepAs::Admin),
             Err(CoreError::Invalid(_))
         ));
         assert!(matches!(
@@ -896,13 +950,13 @@ mod tests {
         let s = sample();
         confirmed(&s, OWNER, T0);
         let t = T0 + 60_000_000_000;
-        let e = start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap_err();
+        let e = start_legacy(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap_err();
         assert!(
             matches!(&e, CoreError::Invalid(m) if m.starts_with(EMAIL_REQUIRED) && m.contains("your own")),
             "{e:?}"
         );
         email_confirm::confirm_for_test(&s.conn, OWNER, "owner@example.com");
-        let e = start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap_err();
+        let e = start_legacy(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap_err();
         assert!(
             matches!(&e, CoreError::Invalid(m) if m.starts_with(EMAIL_REQUIRED) && !m.contains("your own")),
             "{e:?}"
@@ -915,9 +969,9 @@ mod tests {
                 [ADMIN],
             )
             .unwrap();
-        assert!(start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).is_err());
+        assert!(start_legacy(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).is_err());
         email_confirm::confirm_for_test(&s.conn, ADMIN, "ada@example.com");
-        let h = start(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap();
+        let h = start_legacy(&s.conn, &at(OWNER, t), ADMIN, KeepAs::Admin).unwrap();
         let to_ada: i64 = s
             .conn
             .query_row(

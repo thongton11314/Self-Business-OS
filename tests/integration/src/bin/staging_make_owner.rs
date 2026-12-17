@@ -10,8 +10,20 @@
 
 use std::process::Command;
 
-use candid::{Decode, Encode, Principal};
-use organization::api::ApiResult;
+use candid::{CandidType, Decode, Deserialize, Encode, Principal};
+
+/// The organization canister's `ApiError`, mirrored here: Candid decodes by
+/// shape, and a release build that compiles the organization crate twice
+/// (the Benchmarks job) can't match its type to this binary's.
+#[derive(CandidType, Deserialize, Debug)]
+#[allow(dead_code)] // the fields are read only through Debug
+enum ApiError {
+    Denied(String),
+    NotFound(String),
+    Invalid(String),
+    Internal,
+}
+type ApiResult<T> = Result<T, ApiError>;
 
 /// A sign-in ID as pasted: whitespace dropped, anonymous refused.
 fn principal(raw: &str) -> Result<Principal, String> {

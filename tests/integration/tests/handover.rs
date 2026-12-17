@@ -1,6 +1,7 @@
-//! Handing over ownership through the canister (#326): both steps need a code
-//! and both people a confirmed email (#369), and the hourly timer moves the
-//! Owner role once the 72-hour wait ends. Nobody is granted Owner directly.
+//! Owners through the canister (#326, decision 0094): adding an owner needs a
+//! code on both sides and both people a confirmed email (#369); the new owner
+//! is an owner on accepting. A full handover is refused: hand over by adding
+//! the new owner, then stepping down. Nobody is granted Owner directly.
 #![cfg(not(target_arch = "wasm32"))]
 
 use integration_tests::{call_query as query, call_update as update, *};
@@ -14,7 +15,7 @@ fn code(pic: &pocket_ic::PocketIc, secret: &[u8]) -> String {
 }
 
 #[test]
-fn ownership_moves_after_the_wait_with_codes_on_both_sides() {
+fn handing_over_is_adding_the_new_owner_then_stepping_down() {
     let pic = new_pic();
     let controller = test_controller();
     let id = install(&pic, controller, built_wasm("organization"));
@@ -50,13 +51,7 @@ fn ownership_moves_after_the_wait_with_codes_on_both_sides() {
     .unwrap();
 
     // No authenticator yet: refused with the setup prefix the app reacts to.
-    match update::<ApiResult<HandoverView>>(
-        &pic,
-        id,
-        owner,
-        "start_ownership_handover",
-        (minh, HandoverKeepAs::Admin),
-    ) {
+    match update::<ApiResult<HandoverView>>(&pic, id, owner, "offer_co_ownership", (minh,)) {
         Err(ApiError::Denied(m)) => assert!(m.starts_with("code-setup-required:"), "{m}"),
         other => panic!("{other:?}"),
     }
@@ -70,13 +65,7 @@ fn ownership_moves_after_the_wait_with_codes_on_both_sides() {
     )
     .unwrap();
     // Both people need a confirmed email (decision 0042).
-    match update::<ApiResult<HandoverView>>(
-        &pic,
-        id,
-        owner,
-        "start_ownership_handover",
-        (minh, HandoverKeepAs::Admin),
-    ) {
+    match update::<ApiResult<HandoverView>>(&pic, id, owner, "offer_co_ownership", (minh,)) {
         Err(ApiError::Invalid(m)) => assert!(m.starts_with("confirmed email required"), "{m}"),
         other => panic!("{other:?}"),
     }
@@ -117,14 +106,19 @@ fn ownership_moves_after_the_wait_with_codes_on_both_sides() {
         Err(ApiError::Invalid(_))
     ));
 
-    let h = update::<ApiResult<HandoverView>>(
-        &pic,
-        id,
-        owner,
-        "start_ownership_handover",
-        (minh, HandoverKeepAs::Admin),
-    )
-    .unwrap();
+    // A full handover isn't offered any more (0094).
+    assert!(matches!(
+        update::<ApiResult<HandoverView>>(
+            &pic,
+            id,
+            owner,
+            "start_ownership_handover",
+            (minh, HandoverKeepAs::Admin),
+        ),
+        Err(ApiError::Invalid(_))
+    ));
+    let h =
+        update::<ApiResult<HandoverView>>(&pic, id, owner, "offer_co_ownership", (minh,)).unwrap();
     assert_eq!(h.status, HandoverStatus::Offered);
 
     let s2 = [6u8; 20];
@@ -138,18 +132,25 @@ fn ownership_moves_after_the_wait_with_codes_on_both_sides() {
     .unwrap();
     let h = update::<ApiResult<HandoverView>>(&pic, id, minh, "accept_ownership_handover", (h.id,))
         .unwrap();
-    assert_eq!(h.status, HandoverStatus::Accepted);
+    // An owner as soon as they accept.
+    assert_eq!(h.status, HandoverStatus::Done);
+    let me = query::<ApiResult<Me>>(&pic, id, minh, "whoami", ()).unwrap();
+    assert!(me.grants.iter().any(|g| g.role == RoleKey::Owner));
 
-    // The hourly timer moves the role once 72 hours have passed.
-    for _ in 0..74 {
+    // The first owner steps down, staying on as Global Admin, after 24 hours.
+    update::<ApiResult<bool>>(&pic, id, owner, "confirm_code", (code(&pic, &s1),)).unwrap();
+    update::<ApiResult<OwnerRemovalView>>(
+        &pic,
+        id,
+        owner,
+        "start_owner_removal",
+        (owner, HandoverKeepAs::Admin),
+    )
+    .unwrap();
+    for _ in 0..26 {
         pic.advance_time(Duration::from_secs(60 * 60));
         pic.tick();
     }
-    let seen =
-        query::<ApiResult<Option<HandoverView>>>(&pic, id, minh, "ownership_handover", ()).unwrap();
-    assert_eq!(seen.map(|h| h.status), Some(HandoverStatus::Done));
-    let me = query::<ApiResult<Me>>(&pic, id, minh, "whoami", ()).unwrap();
-    assert!(me.grants.iter().any(|g| g.role == RoleKey::Owner));
     let old = query::<ApiResult<Me>>(&pic, id, owner, "whoami", ()).unwrap();
     assert!(
         old.grants.iter().all(|g| g.role == RoleKey::Admin),
@@ -157,11 +158,11 @@ fn ownership_moves_after_the_wait_with_codes_on_both_sides() {
     );
 }
 
-/// Several owners (decision 0050): a co-owner joins 24 hours after accepting,
+/// Several owners (decisions 0050, 0094): a new owner joins on accepting,
 /// both stay owners, and an owner removes the other after 24 hours; the owner
-/// being removed can't cancel it, and the last owner can't leave.
+/// being removed can object but not cancel, and the last owner can't leave.
 #[test]
-fn a_co_owner_joins_and_is_removed_after_24_hours() {
+fn an_owner_joins_on_accepting_and_is_removed_after_24_hours() {
     let pic = new_pic();
     let controller = test_controller();
     let id = install(&pic, controller, built_wasm("organization"));
@@ -227,11 +228,7 @@ fn a_co_owner_joins_and_is_removed_after_24_hours() {
     assert_eq!(h.co_owner, Some(true));
     let h = update::<ApiResult<HandoverView>>(&pic, id, minh, "accept_ownership_handover", (h.id,))
         .unwrap();
-    assert_eq!(h.status, HandoverStatus::Accepted);
-    for _ in 0..26 {
-        pic.advance_time(Duration::from_secs(60 * 60));
-        pic.tick();
-    }
+    assert_eq!(h.status, HandoverStatus::Done);
     let o = query::<ApiResult<OwnersView>>(&pic, id, owner, "owners_overview", ()).unwrap();
     let mut owners: Vec<_> = o.owners.iter().map(|m| m.principal).collect();
     owners.sort();
@@ -258,6 +255,11 @@ fn a_co_owner_joins_and_is_removed_after_24_hours() {
         update::<ApiResult<OwnerRemovalView>>(&pic, id, minh, "cancel_owner_removal", (r.id,)),
         Err(ApiError::Denied(_))
     ));
+    // The co-owner objects: it shows on the removal and doesn't stop it.
+    let r =
+        update::<ApiResult<OwnerRemovalView>>(&pic, id, minh, "object_to_owner_removal", (r.id,))
+            .unwrap();
+    assert!(r.objected_at_ns.is_some());
     for _ in 0..26 {
         pic.advance_time(Duration::from_secs(60 * 60));
         pic.tick();

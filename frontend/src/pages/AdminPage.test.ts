@@ -82,7 +82,7 @@ test("an owner doesn't see Roles or Operations while there is an Admin, but keep
   expect(labels).toContain("Integrations");
   expect(adminLinks([RoleKey.Admin]).map((l) => l.label)).toContain("Integrations");
   expect(adminLinks([RoleKey.Accountant]).map((l) => l.label)).not.toContain("Integrations");
-  expect(labels).toContain("Owner");
+  expect(labels).toContain("Owners");
   expect(settingsHiddenFor([RoleKey.Admin], 1)).toBe(false);
   expect(settingsHiddenFor([RoleKey.Owner], 0)).toBe(false);
   expect(settingsHiddenFor([RoleKey.Owner], 2)).toBe(true);
@@ -98,7 +98,7 @@ test("admin links follow the roles held", () => {
     "Invitations",
     "Roles",
     "Access review",
-    "Owner",
+    "Owners",
     "Integrations",
     "Dashboards",
     "Operations",
