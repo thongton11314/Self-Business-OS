@@ -104,9 +104,9 @@ pub fn recipient(conn: &Connection) -> CoreResult<Option<Recipient>> {
 /// next export at its own key (#194); setting it again restarts the wait. The
 /// first key ever set starts at once.
 pub fn set_recipient(conn: &Connection, ctx: &Ctx, text: &str) -> CoreResult<()> {
-    if !ops::is_owner(conn, ctx)? {
+    if !ops::has_owner_powers(conn, ctx)? {
         return Err(CoreError::Denied(
-            "only the owner sets the export key".into(),
+            "only the owner or a Global Admin sets the export key".into(),
         ));
     }
     age::parse_recipient(text)?;
@@ -389,8 +389,9 @@ mod tests {
     #[test]
     fn only_the_owner_sets_the_key() {
         let s = sample();
+        // The owner or a Global Admin (0088); nobody else.
         assert!(matches!(
-            set_recipient(&s.conn, &ctx(ADMIN), KEY),
+            set_recipient(&s.conn, &ctx(STAFF), KEY),
             Err(CoreError::Denied(_))
         ));
         assert!(matches!(

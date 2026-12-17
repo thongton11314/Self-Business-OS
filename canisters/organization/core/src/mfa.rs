@@ -117,7 +117,7 @@ pub fn pending_settings(conn: &Connection, now_ns: u64) -> CoreResult<Vec<Pendin
 }
 
 fn require_manager(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
-    if crate::ops::is_owner(conn, ctx)? {
+    if crate::ops::has_owner_powers(conn, ctx)? {
         return Ok(true);
     }
     let root = crate::org::root(conn)?
@@ -146,7 +146,7 @@ pub fn set_requirement(
     let by_owner = require_manager(conn, ctx)?;
     if role == Role::Owner && !by_owner {
         return Err(CoreError::Denied(
-            "only the owner changes codes for the Owner role".into(),
+            "only the owner or a Global Admin changes codes for the Owner role".into(),
         ));
     }
     let now_on = required_roles(conn, ctx.now_ns)?.contains(&role);
@@ -189,15 +189,18 @@ pub fn set_requirement(
     Ok(from)
 }
 
-/// Does the caller need a confirmed code for high-risk actions?
+/// Does the caller need a confirmed code for high-risk actions? A Global
+/// Admin holds the owner's powers, so they need one whenever the Owner role
+/// does, even if the Global Admin role itself doesn't (0086).
 fn needs_code(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
     let required = required_roles(conn, ctx.now_ns)?;
     if required.is_empty() {
         return Ok(false);
     }
+    let owner_needs = required.contains(&Role::Owner);
     Ok(access::active_grants(conn, &ctx.actor, ctx.now_ns)?
         .iter()
-        .any(|g| required.contains(&g.role)))
+        .any(|g| required.contains(&g.role) || (owner_needs && g.role == Role::Admin)))
 }
 
 /// What the caller's own codes look like.
@@ -381,11 +384,12 @@ pub fn check_step_up(conn: &Connection, ctx: &Ctx) -> CoreResult<()> {
     }
 }
 
-/// The owner clears someone's authenticator (a lost phone). They set it up again.
+/// The owner or a Global Admin clears someone's authenticator (a lost phone).
+/// They set it up again.
 pub fn reset(conn: &Connection, ctx: &Ctx, principal: &str) -> CoreResult<()> {
-    if !crate::ops::is_owner(conn, ctx)? {
+    if !crate::ops::has_owner_powers(conn, ctx)? {
         return Err(CoreError::Denied(
-            "only the owner resets authenticator codes".into(),
+            "only the owner or a Global Admin resets authenticator codes".into(),
         ));
     }
     if principal == ctx.actor {
@@ -480,6 +484,28 @@ mod tests {
     }
 
     #[test]
+    fn a_global_admin_needs_a_code_whenever_the_owner_does() {
+        // 0088: Global Admin holds the owner's money powers, so the Owner
+        // role's code requirement covers them too.
+        let s = sample();
+        let c = &s.conn;
+        check_step_up(c, &at(ADMIN, T0)).unwrap();
+        set_requirement(c, &at(OWNER, T0), Role::Owner, true).unwrap();
+        assert!(!required_roles(c, T0).unwrap().contains(&Role::Admin));
+        assert!(
+            matches!(check_step_up(c, &at(ADMIN, T0)), Err(CoreError::Denied(m)) if m.starts_with(SETUP_REQUIRED))
+        );
+        enroll(c, &at(ADMIN, T0), &SECRET, &code(T0)).unwrap();
+        check_step_up(c, &at(ADMIN, T0 + 1)).unwrap();
+        let later = T0 + STEP_UP_NS + 1;
+        assert!(
+            matches!(check_step_up(c, &at(ADMIN, later)), Err(CoreError::Denied(m)) if m.starts_with(CODE_REQUIRED))
+        );
+        // Others are unaffected.
+        check_step_up(c, &at(HR, later)).unwrap();
+    }
+
+    #[test]
     fn required_roles_need_a_fresh_code_and_codes_are_single_use() {
         let s = sample();
         let c = &s.conn;
@@ -552,10 +578,8 @@ mod tests {
     fn turning_codes_off_waits_a_day_and_only_the_owner_resets() {
         let s = sample();
         let c = &s.conn;
-        assert!(matches!(
-            set_requirement(c, &at(ADMIN, T0), Role::Owner, true),
-            Err(CoreError::Denied(_))
-        ));
+        // A Global Admin may change the Owner role's codes, like the owner (0088).
+        set_requirement(c, &at(ADMIN, T0), Role::Owner, true).unwrap();
         assert!(matches!(
             set_requirement(c, &at(HR, T0), Role::Staff, true),
             Err(CoreError::Denied(_))
@@ -569,7 +593,7 @@ mod tests {
 
         enroll(c, &at(HR, T0), &SECRET, &code(T0)).unwrap();
         assert!(matches!(
-            reset(c, &at(ADMIN, T0), HR),
+            reset(c, &at(MANAGER, T0), HR),
             Err(CoreError::Denied(_))
         ));
         assert!(matches!(

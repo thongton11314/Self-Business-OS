@@ -22,6 +22,8 @@ export type Api = Pick<
   | "list_catalogs"
   | "save_job_title"
   | "ask"
+  | "ask_steps"
+  | "rate_ask_answer"
   | "month_reviews"
   | "month_review_to_write"
   | "write_month_review"

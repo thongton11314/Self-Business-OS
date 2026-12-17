@@ -86,9 +86,9 @@ export function BusinessSetupPage() {
   if (nodes.error) return <p role="alert">{nodes.error.message}</p>;
   const canEdit = managesOrganization(me.data?.grants ?? [], nodes.data ?? []);
   const google = map.data?.provider === MapProviderKey.Google ? map.data.google_key : undefined;
-  // Loans and past years are the owner's alone; others never call for them.
+  // Loans and past years are for the owner and Global Admins (0088); others never call for them.
   const rootId = nodes.data?.find((n) => n.kind === NodeKindKey.Organization)?.id;
-  const isOwner = (me.data?.grants ?? []).some((g) => g.role === RoleKey.Owner && g.mode === AccessMode.Operate && g.node_id === rootId);
+  const isOwner = (me.data?.grants ?? []).some((g) => (g.role === RoleKey.Owner || g.role === RoleKey.Admin) && g.mode === AccessMode.Operate && g.node_id === rootId);
   return (
     <>
       <BusinessSetupScreen nodes={nodes.data ?? []} zones={zones.data ?? []} actions={actions} google={google ? () => loadGoogleMaps(google) : undefined} />

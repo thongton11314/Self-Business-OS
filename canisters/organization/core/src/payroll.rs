@@ -1031,7 +1031,7 @@ pub fn set_provider_id(
     };
     // Nobody but the owner sets their own ID: it decides whose hours and pay
     // stubs are theirs (#294).
-    let by_owner = crate::ops::is_owner(conn, ctx)?;
+    let by_owner = crate::ops::has_owner_powers(conn, ctx)?;
     let own: Option<i64> = conn
         .query_row(
             "SELECT 1 FROM person WHERE id = ?1 AND principal = ?2",
