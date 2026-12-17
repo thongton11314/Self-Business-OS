@@ -4,7 +4,7 @@
 - Asked for: 2026-12-17 by the owner, in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdMAbL1zJt7wsTqpqWCxS7n7): "not handover ownership, but add ownership, and business requires at least one owner, owner can be multiple owner"; "similar to Global Admin, it can be multiple global admin right? One Global Admin can also add another to be global admin"; "from the member/staff list I global admin can promote other right?". The owner agreed to these safeguards: the last owner can't be removed or leave; adding needs the adder's authenticator code and the new owner accepts by email; removing another owner has a short wait the person is told about and can object to; handing over becomes adding the new owner, then stepping down. Task [#700](https://github.com/thongton11314/Self-Business-OS/issues/700).
 - Would amend [0042](0042-owners-only-by-handover-with-confirmed-email.md), [0050](0050-several-owners-and-stepping-down.md) and [0088](0088-global-admin-is-the-top-role.md) point 3
 
-Points marked **(Q1)** to **(Q4)** show the recommended answer to that question in #701; the record is rewritten to the owner's answers before it is accepted.
+Answered so far: **Q1**, A (owners and Global Admins add and remove owners), decision card "Who can add and remove owners?", option "Owners and Global Admins", 2026-12-17. Points marked **(Q2)** to **(Q4)** show the recommended answer to that question in #701; the record is rewritten to the owner's answers before it is accepted.
 
 ## Decision
 
