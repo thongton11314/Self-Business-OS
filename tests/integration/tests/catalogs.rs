@@ -87,24 +87,57 @@ fn owner_keeps_catalogs_and_staff_cant_change_them() {
     assert_eq!(all.business_lines.len(), 1);
     assert_eq!(all.programs[0].kind, ProgramKindKey::Loyalty);
 
-    // A staff member at the organization can't change catalogs.
+    // Staff can't be given for the whole organization (#673), only at a
+    // location or office; a staff member there can't change catalogs.
     let staff = user("staff");
-    update::<ApiResult<u64>>(
+    let give_staff = |node_id: u64| {
+        update::<ApiResult<u64>>(
+            &pic,
+            id,
+            owner,
+            "grant_access",
+            (GrantRequest {
+                custom_role_id: None,
+                principal: staff,
+                role: RoleKey::Staff,
+                node_id,
+                mode: AccessMode::Operate,
+                valid_from_ns: None,
+                valid_to_ns: None,
+            },),
+        )
+    };
+    assert!(matches!(give_staff(root), Err(ApiError::Invalid(_))));
+    let company = update::<ApiResult<u64>>(
         &pic,
         id,
         owner,
-        "grant_access",
-        (GrantRequest {
-            custom_role_id: None,
-            principal: staff,
-            role: RoleKey::Staff,
-            node_id: root,
-            mode: AccessMode::Operate,
-            valid_from_ns: None,
-            valid_to_ns: None,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
         },),
     )
-    .unwrap_or_else(|e| panic!("{e:?}"));
+    .unwrap();
+    let location = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "Location 1".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+    give_staff(location).unwrap_or_else(|e| panic!("{e:?}"));
     assert!(matches!(
         update::<ApiResult<u64>>(&pic, id, staff, "save_job_title", (title,)),
         Err(ApiError::Denied(_))

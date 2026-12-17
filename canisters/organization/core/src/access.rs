@@ -1115,6 +1115,13 @@ pub fn validate_grant(conn: &Connection, input: &GrantInput, now_ns: u64) -> Cor
                 "a location manager is given at a location".into(),
             ))
         }
+        // Staff see only the places they are assigned to (#673): never a whole
+        // company, region or the business, which would show every location.
+        (Role::Staff, Some(k)) if !matches!(k, "location" | "head_office" | "holding_office") => {
+            return Err(CoreError::Invalid(
+                "staff is given at a location or office".into(),
+            ))
+        }
         // Regions and districts group places for oversight only (#315): nobody
         // operates there, so nothing can be posted or paid through one.
         (_, Some("region" | "district")) if input.mode != Mode::Oversee => {
@@ -1635,6 +1642,78 @@ mod tests {
                 valid_to_ns: (role == Role::Cpa).then_some(LATER),
             },
         )
+    }
+
+    #[test]
+    fn staff_only_at_an_office_or_location() {
+        // #673: Staff see only the places they are given, so a whole company,
+        // the business or a region is refused; locations and offices work.
+        let s = sample();
+        for at in [s.company_a, s.root] {
+            assert!(matches!(
+                try_give(&s, ADMIN, Role::Staff, at, Mode::Operate),
+                Err(CoreError::Invalid(m)) if m == "staff is given at a location or office"
+            ));
+        }
+        assert!(try_give(&s, ADMIN, Role::Staff, s.location_2, Mode::Operate).is_ok());
+        let office = grant(
+            &s.conn,
+            &ctx(ADMIN),
+            &GrantInput {
+                custom_role_id: None,
+                principal: "office-staff".into(),
+                role: Role::Staff,
+                node_id: s.head_office_a,
+                mode: Mode::Operate,
+                valid_from_ns: None,
+                valid_to_ns: None,
+            },
+        );
+        assert!(office.is_ok());
+    }
+
+    #[test]
+    fn people_see_only_the_places_they_are_given() {
+        // The owner's ask (#673): several places per person, and each person
+        // sees exactly those. Staff at Location 1 and Location 3 (another
+        // company); HR at both companies.
+        let s = sample();
+        give(
+            &s.conn,
+            ADMIN,
+            STAFF,
+            Role::Staff,
+            s.location_3,
+            Mode::Operate,
+        );
+        give(
+            &s.conn,
+            ADMIN,
+            HR,
+            Role::HrManager,
+            s.company_b,
+            Mode::Operate,
+        );
+        let names = |who: &str| -> Vec<String> {
+            crate::org::list_nodes(&s.conn, &ctx(who))
+                .unwrap()
+                .into_iter()
+                .map(|n| n.name)
+                .collect()
+        };
+        assert_eq!(names(STAFF), ["Location 1", "Location 3"]);
+        assert_eq!(names(MANAGER), ["Location 1"]);
+        assert_eq!(
+            names(HR),
+            [
+                "Company A",
+                "Company B",
+                "A head office",
+                "Location 1",
+                "Location 2",
+                "Location 3"
+            ]
+        );
     }
 
     #[test]

@@ -10,7 +10,7 @@ import { signInEnding } from "../auth/attributes";
 import { useAuth } from "../auth/auth";
 import { derivationOrigin } from "../config";
 import { InviteEmail, InviteStatus, LanguageKey, NodeKindKey, RoleKey, type InviteIssued, type InviteView, type NewInvite, type NodeView } from "../bindings/organization/organization";
-import { assignableRoles, modeFor, roleLabel } from "../nav/roles-label";
+import { assignableRoles, isStaffPlace, modeFor, roleLabel } from "../nav/roles-label";
 import { useMe, useNodes } from "../shell/data";
 import { getLang, translate, useT, type Lang, type MessageKey } from "../i18n";
 import { LinkShare } from "./LinkShare";
@@ -21,12 +21,13 @@ export function appOrigin(): string {
   return derivationOrigin() ?? window.location.origin;
 }
 
-/** Places a role can be given at: Owner for the whole organization, a location manager at a location. */
+/** Places a role can be given at: Owner for the whole organization, a location manager at a location, Staff at an office or location (#673). */
 export function placesFor(role: RoleKey, nodes: readonly NodeView[]): NodeView[] {
   return nodes.filter((n) => {
     if (n.archived) return false;
     if (role === RoleKey.Owner) return n.kind === NodeKindKey.Organization;
     if (role === RoleKey.LocationManager) return n.kind === NodeKindKey.Location;
+    if (role === RoleKey.Staff) return isStaffPlace(n.kind);
     return true;
   });
 }
