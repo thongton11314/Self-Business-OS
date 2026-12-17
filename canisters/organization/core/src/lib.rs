@@ -11,6 +11,7 @@
 pub mod access;
 pub mod access_review;
 pub mod age;
+pub mod announcements;
 pub mod assistant;
 pub mod audit;
 pub mod backup;

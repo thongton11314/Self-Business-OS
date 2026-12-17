@@ -14678,5 +14678,177 @@
   "menu.sub.needsYou": {
     "text": "Việc cần bạn",
     "source": "eb883ee1"
+  },
+  "menu.sub.training": {
+    "text": "Đào tạo",
+    "source": "885f2857"
+  },
+  "ann.crumb": {
+    "text": "Nhân sự",
+    "source": "8390060e"
+  },
+  "ann.sub": {
+    "text": "Gửi tin cho đội ngũ và xem ai đã đọc.",
+    "source": "d27b972e"
+  },
+  "ann.heading": {
+    "text": "Thông báo",
+    "source": "3f2266eb"
+  },
+  "ann.new": {
+    "text": "Thông báo mới",
+    "source": "6618cef0"
+  },
+  "ann.edit": {
+    "text": "Sửa thông báo",
+    "source": "0b0d6bf0"
+  },
+  "ann.editSentNote": {
+    "text": "Đã gửi. Lưu sẽ đổi nội dung mọi người thấy, nhưng không gửi lại và không xóa danh sách người đã đọc.",
+    "source": "a5eef1e5"
+  },
+  "ann.formTitle": {
+    "text": "Thông báo",
+    "source": "bb5ebc3a"
+  },
+  "ann.title": {
+    "text": "Tiêu đề",
+    "source": "24d471a9"
+  },
+  "ann.message": {
+    "text": "Nội dung",
+    "source": "ae0ed984"
+  },
+  "ann.companies": {
+    "text": "Công ty",
+    "source": "58434b48"
+  },
+  "ann.places": {
+    "text": "Địa điểm",
+    "source": "a808d03d"
+  },
+  "ann.titles": {
+    "text": "Chức danh",
+    "source": "e0959943"
+  },
+  "ann.reach": {
+    "text": "Hôm nay gửi tới {n} người",
+    "source": "4133ce0e"
+  },
+  "ann.reachNone": {
+    "text": "Đang tính số người nhận…",
+    "source": "6482920f"
+  },
+  "ann.noneMeansAll": {
+    "text": "Để trống một danh sách để gồm tất cả.",
+    "source": "29071c40"
+  },
+  "ann.askRead": {
+    "text": "Yêu cầu mọi người xác nhận đã đọc",
+    "source": "21ae08e1"
+  },
+  "ann.notify": {
+    "text": "Gửi thêm thông báo điện thoại và email",
+    "source": "227f4780"
+  },
+  "ann.showUntil": {
+    "text": "Hiển thị đến (không bắt buộc)",
+    "source": "af8c981b"
+  },
+  "ann.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "ann.saveDraft": {
+    "text": "Lưu nháp",
+    "source": "193e264b"
+  },
+  "ann.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "ann.sendTo": {
+    "text": "Gửi tới {n} người",
+    "source": "194cb407"
+  },
+  "ann.sentTo": {
+    "text": "Đã gửi tới {n} người",
+    "source": "d49dd277"
+  },
+  "ann.reminded": {
+    "text": "Đã nhắc {n} người",
+    "source": "1e05f964"
+  },
+  "ann.draft": {
+    "text": "Nháp",
+    "source": "89eb712c"
+  },
+  "ann.readOf": {
+    "text": "{read}/{total} đã đọc",
+    "source": "670eda92"
+  },
+  "ann.reachedN": {
+    "text": "{n} người",
+    "source": "33b81462"
+  },
+  "ann.editShort": {
+    "text": "Sửa",
+    "source": "c2c76cb1"
+  },
+  "ann.send": {
+    "text": "Gửi",
+    "source": "f28e14cf"
+  },
+  "ann.delete": {
+    "text": "Xóa",
+    "source": "5797ea6a"
+  },
+  "ann.remind": {
+    "text": "Nhắc {n} người",
+    "source": "db885168"
+  },
+  "ann.loading": {
+    "text": "Đang tải thông báo…",
+    "source": "b93bbb07"
+  },
+  "ann.empty": {
+    "text": "Chưa có thông báo. Viết một thông báo để báo nhân viên về quy định mới, sự kiện hoặc thay đổi.",
+    "source": "79f27dfc"
+  },
+  "ann.colTitle": {
+    "text": "Tiêu đề",
+    "source": "24d471a9"
+  },
+  "ann.colWho": {
+    "text": "Gửi tới",
+    "source": "8d80552f"
+  },
+  "ann.colSent": {
+    "text": "Ngày gửi",
+    "source": "e28dfb9f"
+  },
+  "ann.colRead": {
+    "text": "Đã đọc",
+    "source": "4f0befe5"
+  },
+  "ann.colUntil": {
+    "text": "Hiển thị đến",
+    "source": "a247fe71"
+  },
+  "ann.colActions": {
+    "text": "Thao tác",
+    "source": "e65fb504"
+  },
+  "ann.badge": {
+    "text": "Thông báo",
+    "source": "bb5ebc3a"
+  },
+  "ann.iveRead": {
+    "text": "Tôi đã đọc",
+    "source": "5d447fb9"
+  },
+  "ann.gotIt": {
+    "text": "Đã hiểu",
+    "source": "4c891c6a"
   }
 }

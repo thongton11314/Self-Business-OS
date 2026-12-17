@@ -1,6 +1,6 @@
 # 0048. One role per person: invites are for new people, roles change in Access
 
-- Status: Accepted
+- Status: Superseded by [0082](0082-a-role-for-each-place.md)
 - Approved: 2026-12-14 by the owner, in the project thread (decision card "Choose how invites treat people who already have a role", option "One role per person"), recorded in [#406](https://github.com/thongton11314/Self-Business-OS/issues/406)
 
 ## Decision
