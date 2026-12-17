@@ -8951,10 +8951,6 @@
     "text": "Từ giờ làm đã duyệt",
     "source": "852fe9e9"
   },
-  "bill.newInvoice": {
-    "text": "Hóa đơn bán hàng mới",
-    "source": "65c2790a"
-  },
   "bill.number": {
     "text": "Số",
     "source": "61e9eac0"
@@ -18526,5 +18522,89 @@
   "bill.payN.other": {
     "text": "Trả {count} hóa đơn",
     "source": "a9ca6cb8"
+  },
+  "inv.show.open": {
+    "text": "Chưa thu",
+    "source": "538b10e9"
+  },
+  "inv.show.drafts": {
+    "text": "Bản nháp",
+    "source": "7ca3788d"
+  },
+  "inv.show.paid": {
+    "text": "Đã thu",
+    "source": "f5240e27"
+  },
+  "inv.show.byClient": {
+    "text": "Theo khách hàng",
+    "source": "141d5c1b"
+  },
+  "inv.group.overdue": {
+    "text": "Quá hạn",
+    "source": "e240f62b"
+  },
+  "inv.group.week": {
+    "text": "Đến hạn trong 7 ngày tới",
+    "source": "2986e528"
+  },
+  "inv.group.later": {
+    "text": "Sau này",
+    "source": "f7f62b49"
+  },
+  "inv.chip.opened": {
+    "text": "Đã mở {date}",
+    "source": "fd96cc00"
+  },
+  "inv.chip.notOpened": {
+    "text": "Đã gửi, chưa mở",
+    "source": "5fecc5b5"
+  },
+  "inv.newInvoicePlus": {
+    "text": "+ Hóa đơn mới",
+    "source": "f00a4e2b"
+  },
+  "inv.addClientFirst": {
+    "text": "Hóa đơn gửi cho khách hàng. Hãy thêm khách hàng trước.",
+    "source": "48854319"
+  },
+  "inv.summary": {
+    "text": "Số tiền khách hàng nợ",
+    "source": "c59cbfe2"
+  },
+  "inv.tile.drafts": {
+    "text": "Bản nháp chưa gửi",
+    "source": "a014c696"
+  },
+  "inv.tile.paidThisMonth": {
+    "text": "Đã thu tháng này",
+    "source": "a3554357"
+  },
+  "inv.tile.count.other": {
+    "text": "{count} hóa đơn",
+    "source": "2a59e03c"
+  },
+  "inv.search": {
+    "text": "Tìm khách hàng hoặc số hóa đơn",
+    "source": "f5f839ef"
+  },
+  "inv.late1to30": {
+    "text": "Trễ 1–30 ngày",
+    "source": "5d07ae7f"
+  },
+  "inv.over60": {
+    "text": "Trên 60",
+    "source": "18844293"
+  },
+  "inv.nothingOpen": {
+    "text": "Không có hóa đơn chưa thu. Hóa đơn đã gửi chưa thanh toán sẽ hiện ở đây.",
+    "source": "a5b91949"
+  },
+  "menu.sub.clients": {
+    "text": "Khách hàng doanh nghiệp",
+    "source": "a1751b37"
+  },
+  "bill.backToInvoices": {
+    "text": "Quay lại hóa đơn bán",
+    "source": "8aa3ed65"
   }
 }

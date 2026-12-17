@@ -21,7 +21,7 @@ export function SidePanel({ label, onClose, children }: { label: string; onClose
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className="absolute inset-y-0 right-0 flex w-full flex-col overflow-y-auto border-l border-slate-300 bg-white p-5 shadow-2xl outline-none sm:max-w-xl dark:border-slate-700 dark:bg-slate-950"
+        className="absolute inset-y-0 right-0 flex w-full flex-col overflow-y-auto border-l border-slate-300 bg-white p-5 shadow-2xl outline-none sm:max-w-xl print:static print:max-w-none print:overflow-visible print:border-0 print:p-0 print:shadow-none dark:border-slate-700 dark:bg-slate-950"
       >
         <button
           type="button"
