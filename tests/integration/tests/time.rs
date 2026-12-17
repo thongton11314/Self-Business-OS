@@ -774,14 +774,9 @@ fn staff_give_a_shift_to_a_coworker_who_accepts_and_the_manager_approves_it() {
     update::<ApiResult<u32>>(&pic, id, manager, "publish_schedule", (north, day.clone())).unwrap();
 
     // Hannah sees Lily as someone to give it to, and asks.
-    let options = query::<ApiResult<Vec<SwapCoworkerView>>>(
-        &pic,
-        id,
-        hannah,
-        "shift_swap_options",
-        (shift,),
-    )
-    .unwrap();
+    let options =
+        query::<ApiResult<Vec<SwapCoworkerView>>>(&pic, id, hannah, "shift_swap_options", (shift,))
+            .unwrap();
     assert!(options.iter().any(|c| c.person_id == lily_id));
     let swap = update::<ApiResult<u64>>(
         &pic,
@@ -802,14 +797,9 @@ fn staff_give_a_shift_to_a_coworker_who_accepts_and_the_manager_approves_it() {
     assert!(queue.is_empty());
     let asks = query::<ApiResult<MyShiftSwapsView>>(&pic, id, lily, "my_shift_swaps", ()).unwrap();
     assert_eq!(asks.to_answer.len(), 1);
-    let out = update::<ApiResult<ShiftSwapOutcome>>(
-        &pic,
-        id,
-        lily,
-        "answer_shift_swap",
-        (swap, true),
-    )
-    .unwrap();
+    let out =
+        update::<ApiResult<ShiftSwapOutcome>>(&pic, id, lily, "answer_shift_swap", (swap, true))
+            .unwrap();
     assert_eq!(out, ShiftSwapOutcome::Done);
     let queue =
         query::<ApiResult<Vec<ShiftSwapView>>>(&pic, id, manager, "shift_swaps_to_approve", ())
