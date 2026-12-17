@@ -1033,6 +1033,7 @@
   "people.wholeCompany": "The whole company",
   "people.jobTitle": "Job title",
   "people.noTitle": "No title",
+  "people.noJob": "Has access, no job on file",
   "people.manager": "Manager",
   "people.noManager": "No manager",
   "people.startDate": "Start date",

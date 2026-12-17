@@ -120,6 +120,22 @@ test("searches the team by name, email, phone or sign-in ID as you type (#694)",
   expect(screen.getAllByRole("button", { name: /^(Ann|Bao|Cam)$/ })).toHaveLength(3);
 });
 
+test("people with access but no job, like the owner, are listed and searchable (#725)", () => {
+  const owner = person({ id: 9n, display_name: "Thanh", work_email: "thanh@shop.example", principal: "aaaaa-bbbbb-ccccc-ddddd-cai", jobs: [] });
+  expect(filterPeople([...people, owner], false, undefined, nodes).map((p) => p.display_name)).toEqual(["Ann", "Bao", "Thanh"]);
+  // Where they have access isn't known here, so a place filter leaves them out.
+  expect(filterPeople([owner], false, 3n, nodes)).toEqual([]);
+  const actions: PeopleActions = { savePerson: vi.fn(), saveJob: vi.fn(), open: vi.fn() };
+  render(<PeopleScreen people={[...people, owner]} nodes={nodes} titles={[]} actions={actions} />);
+  expect(screen.getByRole("button", { name: "Thanh" })).toBeInTheDocument();
+  expect(screen.getByText("Has access, no job on file")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "thanh@" } });
+  expect(screen.getByText("Email: thanh@shop.example")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "bbbbb-ccccc" } });
+  expect(screen.getByRole("button", { name: "Thanh" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Ann" })).toBeNull();
+});
+
 test("opens already searched from ?q= (#694)", () => {
   const actions: PeopleActions = { savePerson: vi.fn(), saveJob: vi.fn(), open: vi.fn() };
   render(<PeopleScreen people={people} nodes={nodes} titles={[]} actions={actions} initialQuery="bao" />);
