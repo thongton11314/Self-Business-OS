@@ -141,8 +141,8 @@ for n in $queue; do
 
   say "#$n: every required check passed on $head and it is up to date. Merging."
   title="$(jq -r .title <<<"$pr") (#$n)"
-  if ! act gh api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=squash -f sha="$head" -f commit_title="$title" >/dev/null; then
-    drop "$n" "GitHub refused the merge (an unresolved conversation, a required review, or main moved). See the train's run log."
+  if ! out="$(act gh api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=squash -f sha="$head" -f commit_title="$title" 2>&1)"; then
+    drop "$n" "GitHub refused the merge: \`$(tr '\n' ' ' <<<"$out" | cut -c1-300)\`"
     unset got; continue
   fi
   dispatch ci.yml main

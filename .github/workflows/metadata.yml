@@ -33,6 +33,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      statuses: write # a dispatched run posts its result as a status (#696)
     steps:
       # The rules live in scripts/check-pr-metadata.sh, taken from the base
       # commit so a PR can't loosen its own check. Run the same script locally
@@ -60,6 +61,21 @@ jobs:
               -H 'Accept: application/vnd.github.raw' > scripts/check-pr-metadata.sh
           fi
           bash scripts/check-pr-metadata.sh --pr "$PR" --wait 60
+      # A dispatched run's check doesn't count toward branch protection (only
+      # pull_request-type events do), so the result also goes on the head as a
+      # commit status named Metadata, which does (#696).
+      - name: Post Metadata as a commit status
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RESULT: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          state=failure; [[ "$RESULT" == success ]] && state=success
+          gh api "repos/$REPO/statuses/$SHA" -f state="$state" -f context=Metadata \
+            -f target_url="$RUN_URL" -f description="Metadata check: $RESULT" >/dev/null
 
   issue:
     name: Issue triage
