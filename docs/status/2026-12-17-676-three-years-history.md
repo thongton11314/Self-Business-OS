@@ -1,0 +1,1 @@
+| 2026-12-17 | Three years of shop sales and regulars (from January 2024) as an on-demand local test, about 40 minutes, not in CI (#676) | `tests/integration/tests/scenario_3_years.rs`, [scenario.md](../scenario.md) |
