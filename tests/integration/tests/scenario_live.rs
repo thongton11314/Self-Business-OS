@@ -125,11 +125,8 @@ fn the_staging_run_works_without_moving_the_clock() {
     assert_eq!(again.counts["people joined"], 29);
     assert_eq!(again.companies, setup.companies);
     assert_eq!(again.places, setup.places);
-    // The same day, nobody's access has started: the quarter loads nothing and
-    // says the companies wait for tomorrow (#571).
-    let early = load_live(&d, Stage::Quarter);
-    assert_eq!(early.only, Some(vec![]));
-    assert_eq!(early.counts.get("bills"), None);
+    // The runner is a Global Admin, so since 0088 the access it gives starts
+    // at once, like the owner's: no same-day wait to check here any more (#571).
     a_day_later(&pic);
 
     // Staging already holds an earlier version's quarter for the first three

@@ -72,8 +72,8 @@ pub fn bookkeepers(conn: &Connection, entity: i64, now_ns: u64) -> CoreResult<Ve
         .filter(|g| {
             g.role != Role::Admin
                 && BOOK_CAPS
-                .iter()
-                .any(|c| g.has(*c) && access::grant_covers(g, *c, &anc))
+                    .iter()
+                    .any(|c| g.has(*c) && access::grant_covers(g, *c, &anc))
         })
         .map(|g| g.principal)
         .collect();
