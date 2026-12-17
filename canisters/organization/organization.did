@@ -3584,17 +3584,30 @@ type PosConnectionsView = record {
   square_last_read_ns : opt nat64;
   square_error : opt text;
 };
-type PosFileResult = record { sales_new : nat32; sales_seen : nat32 };
+type PosFileResult = record {
+  // Customers named in the file matched to existing records, and added (#675).
+  customers_matched : nat32;
+  sales_new : nat32;
+  sales_seen : nat32;
+  customers_added : nat32;
+};
 // One file line after the mapping: lines of one sale share `sale_id`.
 type PosFileRow = record {
   // Local date at the location, YYYY-MM-DD.
   day : text;
+  // The customer on the sale, if the file has them (#675): the file's own
+  // customer id, the full name, email and phone. Any one of id, email or phone
+  // is enough to link the sale as a visit.
+  customer_ref : opt text;
+  customer_phone : opt text;
   refund_cents : int64;
   fee_cents : int64;
   item : text;
   net_cents : int64;
   tip_cents : int64;
+  customer_email : opt text;
   tender : PosTender;
+  customer_name : opt text;
   sale_id : text;
   tax_cents : int64;
 };
@@ -5837,7 +5850,8 @@ service : () -> {
   // checked against what was approved (#261). The owner.
   import_payroll_register : (ImportPayrollRegisterRequest) -> (Result_100);
   // Imports point-of-sale file lines for a place without Square. The same lines
-  // twice add nothing. Location managers and accountants.
+  // twice add nothing. Lines that name a customer link the sale to a customer
+  // record as a visit (#675). Location managers and accountants.
   import_pos_file : (nat64, vec PosFileRow) -> (Result_101);
   // Insights for a place: monthly trends over 3 years and the year before,
   // year-over-year totals, run-rate figures, growth and ROI by location and

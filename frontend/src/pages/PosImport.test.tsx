@@ -15,7 +15,7 @@ test("maps a file, saves the mapping and sends whole sales", async () => {
   const actions: PosImportActions = {
     mapping: vi.fn(async () => undefined),
     saveMapping: vi.fn(async () => {}),
-    importLines: vi.fn(async () => ({ sales_seen: 2, sales_new: 1 })),
+    importLines: vi.fn(async () => ({ sales_seen: 2, sales_new: 1, customers_added: 0, customers_matched: 0 })),
   };
   render(<PosImport places={[place]} actions={actions} />);
   fireEvent.change(screen.getByLabelText(/Sales file/), { target: { files: [file(csv)] } });

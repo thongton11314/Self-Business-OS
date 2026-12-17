@@ -95,6 +95,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0089](0089-no-pay-amount-in-offer-letters.md) | Offer letters never show the pay amount: pay rates are sealed (0003 #12), so the letter carries name, place, title, start date, pay type and manager only (#636) | 2026-12-17 | Accepted |
 | [0090](0090-ask-answers-like-claude-chat.md) | Ask's answers are laid out like Claude's chat replies (boards 129 to 132): our own small Markdown renderer that never inserts HTML, folded "How I worked this out", Copy, thumbs as daily counts only, follow-ups suggested by Claude, live tool steps while waiting (#671, #672) | 2026-12-17 | Accepted |
 | [0091](0091-staff-only-at-their-places.md) | Staff see only their assigned places: Staff is given at a location or office, never company-wide; company-wide Staff lines from before are kept and flagged on Access; company roles stay company-wide (#673) | 2026-12-17 | Accepted |
+| [0092](0092-customers-on-sales-files.md) | Sales files can carry the customer (id, name, email, phone) so file-import places get visits and loyalty; test data uses made-up customers at example.com and 555-01xx; loyalty stays visit based, no points (#675, #676) | 2026-12-17 | Accepted |
 
 ## Adding or changing a decision
 

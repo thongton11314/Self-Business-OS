@@ -38,3 +38,17 @@ test("tenders and calls", () => {
   const calls = posCalls(lines, 2);
   expect(calls.map((c) => c.map((r) => r.sale_id))).toEqual([["A1", "A1"], ["A2"]]);
 });
+
+test("customer columns ride along when the file has them (#675)", () => {
+  const rows = parseCsv(`Ticket,Date,Item,Net,Customer ID,Customer Name,Email,Phone
+B1,05/01/2026,Haircut,50.00,C-7,Ana Lopez,ana@example.com,(214) 555-0101
+B2,05/01/2026,Trim,20.00,,,,`);
+  const m = guessPosMapping(Object.keys(rows[0]));
+  expect(m).toMatchObject({ sale_id: "Ticket", customer_ref: "Customer ID", customer_name: "Customer Name", customer_email: "Email", customer_phone: "Phone" });
+  const out = applyPosMapping(rows, m).rows;
+  expect(out[0]).toMatchObject({ customer_ref: "C-7", customer_name: "Ana Lopez", customer_email: "ana@example.com", customer_phone: "(214) 555-0101" });
+  expect([out[1].customer_ref, out[1].customer_name, out[1].customer_email, out[1].customer_phone]).toEqual([undefined, undefined, undefined, undefined]);
+  // A file without customer columns sends none.
+  const plain = applyPosMapping(parseCsv(csv), guessPosMapping(Object.keys(parseCsv(csv)[0]))).rows;
+  expect(plain[0].customer_email).toBeUndefined();
+});
