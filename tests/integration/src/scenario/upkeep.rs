@@ -1,0 +1,428 @@
+//! Version 11 (#676): what keeps the shops running besides selling, so the
+//! screens for it have something to show.
+//!
+//! - **Joining and leaving**: three new hires approved and waiting to open
+//!   their invites, one hire waiting for HR, and a server at the bar who
+//!   resigned with two weeks' notice.
+//! - **Licenses**: each company's license types (a person's license, required
+//!   by job titles, and a place's permit), every current holder's license, one
+//!   due within a month, one place permit expired and one bartender's missing.
+//!   The types are plain data here ([`LICENSE_TYPES`]), so they follow the app
+//!   when license types change.
+//! - **Repeating bills**: each place's rent from the first of next month, the
+//!   bookkeeping office's software, a bakery's weekly dairy order for half a
+//!   year and a bar's weekly order paused for the holidays.
+//!
+//! Keys, uniforms and equipment are handed out with the drawers
+//! ([`super::shop::hand_out_items`]).
+//!
+//! Everything is dated from the day it runs and looks first, so it runs the
+//! same on the local replica (at 18:00 on [`super::END_DAY`]) and in the
+//! staging catch-up, and a second run adds nothing.
+
+use bos_core::localtime;
+use organization::api::*;
+use organization::bills_api::*;
+use organization::hiring_api::*;
+use organization::licenses_api::*;
+
+use super::data::*;
+use super::driver::{call, read, Driver};
+use super::{accounts, add_days, job_titles, ok, Outcome, Rng, SEED};
+
+/// The server who resigns, and how many days after the run her last day is.
+pub const LEAVER: &str = "kayla-moss";
+pub const LEAVER_NOTICE_DAYS: i64 = 14;
+const LEAVER_REASON: &str = "Resigned: moving to Austin for school";
+
+/// New hires: (place, name, job title, pay per hour in cents, HR approves,
+/// start in days from the run).
+pub const HIRES: &[(&str, &str, &str, u64, bool, i64)] = &[
+    ("frisco", "Vy Hoang", "Nail technician", 1_650, true, 14),
+    ("deep-ellum", "Marisol Vega", "Barista", 1_450, true, 10),
+    ("fort-worth", "Caleb Price", "Server", 1_000, true, 21),
+    ("houston", "Jordan Blake", "Bookkeeper", 2_600, false, 28),
+];
+
+/// License types: (company, name, issuer, number prefix, job titles that need
+/// it; none for a place permit, which every place of the company needs).
+pub const LICENSE_TYPES: &[(&str, &str, &str, &str, &[&str])] = &[
+    (
+        "lotus",
+        "Texas manicurist license",
+        "Texas Department of Licensing and Regulation",
+        "MN",
+        &["Nail technician"],
+    ),
+    (
+        "lotus",
+        "Texas esthetician license",
+        "Texas Department of Licensing and Regulation",
+        "ES",
+        &["Spa therapist"],
+    ),
+    (
+        "lotus",
+        "Salon establishment license",
+        "Texas Department of Licensing and Regulation",
+        "SE",
+        &[],
+    ),
+    (
+        "crumb",
+        "Food handler card",
+        "Texas Department of State Health Services",
+        "FH",
+        &["Baker", "Barista"],
+    ),
+    (
+        "crumb",
+        "Certified food manager",
+        "Texas Department of State Health Services",
+        "FM",
+        &["Bakery manager"],
+    ),
+    (
+        "crumb",
+        "Food establishment permit",
+        "City health department",
+        "FE",
+        &[],
+    ),
+    (
+        "taproom",
+        "TABC seller-server certificate",
+        "Texas Alcoholic Beverage Commission",
+        "SS",
+        &["Bartender", "Server", "Bar manager"],
+    ),
+    (
+        "taproom",
+        "TABC mixed beverage permit",
+        "Texas Alcoholic Beverage Commission",
+        "MB",
+        &[],
+    ),
+    (
+        "bluebonnet",
+        "QuickBooks ProAdvisor certification",
+        "Intuit",
+        "QB",
+        &["Bookkeeper"],
+    ),
+];
+
+/// Whose license runs out within a month (a reminder is due).
+pub const LICENSE_DUE_SOON: &str = "mai-nguyen";
+/// Who has no license on file yet (the Licenses screen lists it as missing).
+pub const LICENSE_MISSING: &str = "luis-herrera";
+/// The place whose permit ran out (the owner's to renew).
+pub const PERMIT_EXPIRED: &str = "richardson";
+
+/// Runs every step for the companies this run covers.
+pub(super) fn fill(d: &dyn Driver, o: &mut Outcome) {
+    let today = localtime::local_date(d.now_ns(), TZ);
+    let mut rng = Rng::new(SEED ^ 0x0676);
+    joining(d, o, &today);
+    leaving(d, o, &today);
+    licenses(d, o, &mut rng, &today);
+    repeating_bills(d, o, &today);
+}
+
+fn joining(d: &dyn Driver, o: &mut Outcome, today: &str) {
+    let titles = job_titles(d);
+    let origin = d.app_origin();
+    for &(place, name, title, pay_cents, approve, start_in) in HIRES {
+        let company = company_of_place(place);
+        if !o.loading().any(|c| c.key == company.key) {
+            continue;
+        }
+        let have: Vec<HireRequestView> = ok(
+            "hire requests",
+            read(d, "linh-tran", "hire_requests", (o.companies[company.key],)),
+        );
+        if have.iter().any(|h| h.display_name == name) {
+            continue;
+        }
+        let manager = manager_of(place);
+        let hire: u64 = ok(
+            &format!("{manager} asks to hire {name}"),
+            call(
+                d,
+                manager,
+                "request_hire",
+                (HireRequestInput {
+                    company_id: o.companies[company.key],
+                    location_id: Some(o.places[place]),
+                    person_id: None,
+                    display_name: name.into(),
+                    email: None,
+                    job_title_id: titles.get(&title.to_lowercase()).copied(),
+                    role: RoleKey::Staff,
+                    pay_type: PayTypeKey::Hourly,
+                    pay_cents,
+                    start_date: add_days(today, start_in),
+                },),
+            ),
+        );
+        o.count("hires asked", 1);
+        if approve {
+            ok::<HireApproved>(
+                &format!("HR approves hiring {name}"),
+                call(d, "linh-tran", "approve_hire", (hire, origin.clone())),
+            );
+            o.count("hires approved", 1);
+        }
+    }
+}
+
+fn leaving(d: &dyn Driver, o: &mut Outcome, today: &str) {
+    let place = person(LEAVER).place.expect("place");
+    if !o.loading().any(|c| c.key == company_of_place(place).key) {
+        return;
+    }
+    let r: ApiResult<u64> = call(
+        d,
+        manager_of(place),
+        "record_last_day",
+        (LastDayRequest {
+            person_id: o.people[LEAVER],
+            last_day: add_days(today, LEAVER_NOTICE_DAYS),
+            reason: LEAVER_REASON.into(),
+            leave_type: Some(LeaveType::Resigned),
+        },),
+    );
+    match r {
+        Ok(_) => o.count("last days recorded", 1),
+        // A later run: her job has ended or its last day is in already.
+        Err(ApiError::Invalid(_)) => {}
+        Err(e) => panic!("scenario step failed: the manager records a last day: {e:?}"),
+    }
+}
+
+fn licenses(d: &dyn Driver, o: &mut Outcome, rng: &mut Rng, today: &str) {
+    let titles = job_titles(d);
+    for c in o.loading().collect::<Vec<_>>() {
+        let company = o.companies[c.key];
+        let have: Vec<LicenseTypeView> = ok(
+            "license types",
+            read(d, "linh-tran", "license_types", (company,)),
+        );
+        if !have.is_empty() {
+            continue;
+        }
+        for &(_, name, issuer, prefix, needed_by) in LICENSE_TYPES.iter().filter(|t| t.0 == c.key) {
+            let for_place = needed_by.is_empty();
+            let type_id: u64 = ok(
+                "HR adds a license type",
+                call(
+                    d,
+                    "linh-tran",
+                    "save_license_type",
+                    (LicenseTypeInput {
+                        id: None,
+                        company_id: company,
+                        name: name.into(),
+                        for_place,
+                        title_ids: needed_by
+                            .iter()
+                            .map(|t| titles[&t.to_lowercase()])
+                            .collect(),
+                        place_ids: if for_place {
+                            c.places.iter().map(|p| o.places[p.key]).collect()
+                        } else {
+                            vec![]
+                        },
+                        archived: false,
+                    },),
+                ),
+            );
+            o.count("license types", 1);
+            // (person, place, expiry) for every holder.
+            let mut holders: Vec<(Option<u64>, Option<u64>, String)> = Vec::new();
+            if for_place {
+                for p in c.places {
+                    let expires = if p.key == PERMIT_EXPIRED {
+                        add_days(today, -12)
+                    } else {
+                        add_days(today, rng.range(120, 360) as i64)
+                    };
+                    holders.push((None, Some(o.places[p.key]), expires));
+                }
+            } else {
+                for p in PEOPLE.iter().filter(|p| {
+                    needed_by.contains(&p.title)
+                        && p.place
+                            .is_some_and(|pl| c.places.iter().any(|x| x.key == pl))
+                        && p.slug != LICENSE_MISSING
+                        && p.slug != LEAVER
+                }) {
+                    let expires = if p.slug == LICENSE_DUE_SOON {
+                        add_days(today, 21)
+                    } else {
+                        add_days(today, rng.range(150, 720) as i64)
+                    };
+                    holders.push((Some(o.people[p.slug]), None, expires));
+                }
+            }
+            for (person_id, place_id, expires) in holders {
+                ok::<u64>(
+                    "HR adds a license from the card",
+                    call(
+                        d,
+                        "linh-tran",
+                        "save_license",
+                        (LicenseInput {
+                            type_id,
+                            person_id,
+                            place_id,
+                            issuer: issuer.into(),
+                            number: format!("{prefix}-{}", rng.range(100_000, 999_999)),
+                            expires_on: Some(expires),
+                            file_id: None,
+                        },),
+                    ),
+                );
+                o.count("licenses", 1);
+            }
+        }
+    }
+}
+
+/// The first of the month after `today`.
+fn next_month(today: &str) -> String {
+    let (y, m): (i32, u32) = (today[0..4].parse().unwrap(), today[5..7].parse().unwrap());
+    if m == 12 {
+        format!("{}-01-01", y + 1)
+    } else {
+        format!("{y}-{:02}-01", m + 1)
+    }
+}
+
+fn repeating_bills(d: &dyn Driver, o: &mut Outcome, today: &str) {
+    let first = next_month(today);
+    for c in o.loading().collect::<Vec<_>>() {
+        let company = o.companies[c.key];
+        let have: Vec<BillRepeatView> = ok(
+            "repeating bills",
+            read(d, "priya-nair", "list_bill_repeats", (company,)),
+        );
+        if !have.is_empty() {
+            continue;
+        }
+        let accounts = accounts(d, company);
+        let vendors: Vec<VendorView> =
+            ok("vendors", read(d, "priya-nair", "list_vendors", (company,)));
+        let vendor = |name: &str| {
+            vendors
+                .iter()
+                .find(|v| v.name == name)
+                .and_then(|v| v.id)
+                .expect("vendor")
+        };
+        let repeat = |o: &mut Outcome,
+                      vendor_id: u64,
+                      place: &str,
+                      code: &str,
+                      cents: u64,
+                      every: RepeatEvery,
+                      start_on: &str,
+                      ends: RepeatEnds,
+                      memo: &str| {
+            let id: u64 = ok(
+                "accountant sets up a repeating bill",
+                call(
+                    d,
+                    "priya-nair",
+                    "save_bill_repeat",
+                    (NewBillRepeat {
+                        legal_entity_id: company,
+                        vendor_id,
+                        unit_id: o.places[place],
+                        memo: Some(memo.into()),
+                        lines: vec![BillLineView {
+                            account_id: accounts[code],
+                            amount_cents: cents,
+                            memo: None,
+                        }],
+                        every,
+                        start_on: start_on.into(),
+                        ends,
+                    },),
+                ),
+            );
+            o.count("repeating bills", 1);
+            id
+        };
+        let landlord = if c.sells == Sells::Services {
+            "Gulf Coast Office Suites"
+        } else {
+            "Prairie Commercial Properties"
+        };
+        for p in c.places {
+            repeat(
+                o,
+                vendor(landlord),
+                p.key,
+                "6100",
+                p.rent_cents,
+                RepeatEvery::Month,
+                &first,
+                RepeatEnds::Never,
+                &format!("Rent, {}", p.name),
+            );
+        }
+        let place = c.places[0].key;
+        match c.sells {
+            Sells::Services => {
+                repeat(
+                    o,
+                    vendor("LedgerCloud Software"),
+                    place,
+                    "6510",
+                    34_900,
+                    RepeatEvery::Month,
+                    &add_days(&first, 14),
+                    RepeatEnds::Never,
+                    "LedgerCloud, 12 seats",
+                );
+            }
+            Sells::Bakery => {
+                repeat(
+                    o,
+                    vendor("Hill Country Dairy"),
+                    place,
+                    "5100",
+                    28_500,
+                    RepeatEvery::Week,
+                    &add_days(today, 3),
+                    RepeatEnds::After(26),
+                    "Standing order: milk and cream",
+                );
+            }
+            Sells::Bar => {
+                let id = repeat(
+                    o,
+                    vendor("Trinity Beverage Distributors"),
+                    place,
+                    "5100",
+                    82_000,
+                    RepeatEvery::Week,
+                    &add_days(today, 4),
+                    RepeatEnds::Never,
+                    "Standing order: kegs (holiday menu ordered by hand)",
+                );
+                ok::<()>(
+                    "accountant pauses the weekly order",
+                    call(
+                        d,
+                        "priya-nair",
+                        "set_bill_repeat_state",
+                        (id, RepeatAction::Pause),
+                    ),
+                );
+            }
+            Sells::Salon => {}
+        }
+    }
+}

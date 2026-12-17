@@ -20,6 +20,7 @@ pub mod extras;
 pub mod net;
 pub mod regulars;
 pub mod shop;
+pub mod upkeep;
 
 use std::collections::BTreeMap;
 
@@ -37,7 +38,7 @@ use data::*;
 use driver::{call, read, Driver};
 
 /// Version of the generated data. Bump it when the scenario changes.
-pub const SCENARIO_VERSION: u32 = 10;
+pub const SCENARIO_VERSION: u32 = 11;
 /// Seed of the day-by-day activity.
 pub const SEED: u64 = 0x0431_2026_0901;
 /// The organization's owner (the bootstrap identity, not a scenario key).
@@ -1408,6 +1409,7 @@ fn run_day(
         shop::save_what_if(d, o);
         shop::start_reviews(d, o);
         extras::fill(d, o, b);
+        upkeep::fill(d, o);
     }
     // 18:00: someone at a shop claims a small purchase now and then.
     if active {
