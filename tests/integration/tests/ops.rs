@@ -47,16 +47,18 @@ fn freeze_blocks_changes_keeps_reads_and_is_the_owners_alone() {
     pic.advance_time(std::time::Duration::from_secs(25 * 3600));
     pic.tick();
 
-    // An admin can't freeze.
-    let denied = update::<ApiResult<FreezeView>>(
+    // A Global Admin holds the owner's powers and can freeze too (0088).
+    let f = update::<ApiResult<FreezeView>>(
         &pic,
         id,
         admin,
         "set_freeze",
         (true, Some("test".to_string())),
     )
-    .unwrap_err();
-    assert!(matches!(denied, ApiError::Denied(_)), "{denied:?}");
+    .unwrap();
+    assert!(f.frozen);
+    update::<ApiResult<FreezeView>>(&pic, id, admin, "set_freeze", (false, None::<String>))
+        .unwrap();
 
     let f = update::<ApiResult<FreezeView>>(
         &pic,

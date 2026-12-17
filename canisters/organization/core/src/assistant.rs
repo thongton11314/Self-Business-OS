@@ -126,10 +126,11 @@ fn root(conn: &Connection) -> CoreResult<i64> {
     org::root(conn)?.ok_or_else(|| CoreError::NotFound("organization".into()))
 }
 
+/// Owner or Global Admin (0086).
 fn is_owner(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
     Ok(access::active_grants(conn, &ctx.actor, ctx.now_ns)?
         .iter()
-        .any(|g| g.role == Role::Owner))
+        .any(|g| g.role.is_top()))
 }
 
 /// What Admin shows: the settings and this month's use. Owner and admins.
@@ -172,7 +173,7 @@ pub fn set_settings(conn: &Connection, ctx: &Ctx, s: &Settings) -> CoreResult<()
     let spending = before.monthly_cap_cents != s.monthly_cap_cents || before.model != s.model;
     if spending && !is_owner(conn, ctx)? {
         return Err(CoreError::Denied(
-            "only the owner changes the spend limit or the model".into(),
+            "only the owner or a Global Admin changes the spend limit or the model".into(),
         ));
     }
     if !MODELS.iter().any(|m| m.0 == s.model) {

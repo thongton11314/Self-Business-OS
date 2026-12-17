@@ -120,7 +120,8 @@ fn owner_keeps_loans_and_past_years_and_an_admin_is_denied() {
     .unwrap();
     assert!(journals.is_empty());
 
-    // An admin, once their grant applies, is still denied: loans are owner only.
+    // A Global Admin holds the owner's powers (0088): loans and past years open
+    // for them too.
     let admin = user("admin");
     update::<ApiResult<u64>>(
         &pic,
@@ -140,16 +141,8 @@ fn owner_keeps_loans_and_past_years_and_an_admin_is_denied() {
     .unwrap();
     pic.advance_time(Duration::from_secs(24 * 3600 + 1));
     pic.tick();
-    assert!(matches!(
-        query::<ApiResult<Vec<LoanView>>>(&pic, id, admin, "list_loans", ()),
-        Err(ApiError::Denied(_))
-    ));
-    assert!(matches!(
-        update::<ApiResult<u64>>(&pic, id, admin, "save_loan", (loan,)),
-        Err(ApiError::Denied(_))
-    ));
-    assert!(matches!(
-        query::<ApiResult<PastYearsSummary>>(&pic, id, admin, "past_years_summary", ()),
-        Err(ApiError::Denied(_))
-    ));
+    assert!(query::<ApiResult<Vec<LoanView>>>(&pic, id, admin, "list_loans", ()).is_ok());
+    assert!(
+        query::<ApiResult<PastYearsSummary>>(&pic, id, admin, "past_years_summary", ()).is_ok()
+    );
 }

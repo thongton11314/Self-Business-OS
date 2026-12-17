@@ -2408,8 +2408,8 @@
     "source": "e2043eff"
   },
   "admin.accessHelp": {
-    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền Quản trị viên toàn cầu do chủ sở hữu cấp bắt đầu ngay. Do người khác cấp thì bắt đầu sau 24 giờ và có thể hủy trước thời điểm đó.",
-    "source": "88d9f003"
+    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền do chủ sở hữu hoặc Quản trị viên toàn cầu cấp bắt đầu ngay. Do người khác cấp thì quyền Quản trị viên toàn cầu bắt đầu sau 24 giờ và có thể hủy trước thời điểm đó.",
+    "source": "e2709864"
   },
   "admin.pendingError": {
     "text": "Không tải được các quyền đang chờ bắt đầu: {error}",
@@ -3360,8 +3360,8 @@
     "source": "3d35dd5a"
   },
   "roles.about.admin": {
-    "text": "Thiết lập ứng dụng và cấp quyền truy cập. Không có quyền về tiền.",
-    "source": "5d35ab31"
+    "text": "Vai trò cao nhất: làm được mọi việc của chủ sở hữu, kể cả tiền và phê duyệt, và quyết định ai được truy cập.",
+    "source": "98cab52e"
   },
   "roles.about.finance": {
     "text": "Giám sát sổ sách và phê duyệt.",

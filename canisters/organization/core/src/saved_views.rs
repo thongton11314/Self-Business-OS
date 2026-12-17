@@ -8,7 +8,7 @@
 //! person who saved a view, or the owner, deletes it; old links then say it's
 //! gone.
 
-use crate::access::{self, cap, Role};
+use crate::access::{self, cap};
 use crate::dashboards::{self, Filter, Which};
 use crate::{audit, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
@@ -61,10 +61,11 @@ fn name_of(conn: &Connection, principal: &str) -> CoreResult<String> {
     Ok(n.unwrap_or_else(|| "Someone".into()))
 }
 
+/// Owner or Global Admin (0086).
 fn is_owner(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
     Ok(access::active_grants(conn, &ctx.actor, ctx.now_ns)?
         .iter()
-        .any(|g| g.role == Role::Owner))
+        .any(|g| g.role.is_top()))
 }
 
 const COLUMNS: &str =
@@ -311,7 +312,7 @@ mod tests {
             &s.conn,
             OWNER,
             "manager-2",
-            Role::LocationManager,
+            crate::access::Role::LocationManager,
             s.location_2,
             Mode::Operate,
         );

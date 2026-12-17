@@ -814,7 +814,7 @@ pub(crate) fn end_grants(
             grants.push(g?);
         }
     }
-    let owner = is_owner(conn, ctx)?;
+    let owner = crate::ops::has_owner_powers(conn, ctx)?;
     for (_, role, _) in &grants {
         let high = matches!(Role::from_key(role), Some(Role::Owner | Role::Admin));
         if high && !owner {

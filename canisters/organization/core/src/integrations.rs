@@ -761,7 +761,7 @@ mod tests {
     fn only_the_owner_sets_the_alert_address() {
         let s = sample();
         assert!(matches!(
-            set_owner_alert_address(&s.conn, &ctx(ADMIN), "admin@example.com"),
+            set_owner_alert_address(&s.conn, &ctx(MANAGER), "manager@example.com"),
             Err(CoreError::Denied(_))
         ));
         // Only a confirmed address of the owner's own.
