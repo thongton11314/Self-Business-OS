@@ -20,8 +20,9 @@ export BOS_ENV=staging
 DIR="${1:?folder with the staging artifact and staging-tools.wasm}"
 CYCLES="${2:-1000000000000}"
 ID=ci-deployer
-[[ "$CYCLES" =~ ^[0-9]+$ ]] && (( CYCLES > 0 && CYCLES <= 1000000000000 )) ||
-  { echo "cycles is a number from 1 to 1000000000000 (1T)" >&2; exit 1; }
+if ! [[ "$CYCLES" =~ ^[0-9]+$ ]] || (( CYCLES < 1 || CYCLES > 1000000000000 )); then
+  echo "cycles is a number from 1 to 1000000000000 (1T)" >&2; exit 1
+fi
 [[ -x target/debug/staging_create_assistant ]] || { echo "build staging_create_assistant first" >&2; exit 1; }
 : "${ICP_STAGING_DEPLOYER_PEM:?missing secret ICP_STAGING_DEPLOYER_PEM}"
 
@@ -52,7 +53,7 @@ for c in "${CANISTERS[@]}"; do
     die "$c's controllers differ from the organization canister's; make them match (Add staging controller) and run this again"
 done
 (( ${#controllers[@]} >= 2 )) || die "couldn't read at least two controllers of the organization canister"
-printf '%s\n' "${controllers[@]}" | grep -qx "$me" || die "the deploy key isn't among the organization canister's controllers"
+grep -qx "$me" < <(printf '%s\n' "${controllers[@]}") || die "the deploy key isn't among the organization canister's controllers"
 note "Controllers for the gateway: ${controllers[*]}"
 
 normal="$DIR/organization.wasm"
@@ -88,7 +89,7 @@ if [[ "$result" == ok ]]; then
     echo "### Staging: create assistant gateway"
     echo
     echo "The gateway canister is \`$new\`, on staging's subnet, with $CYCLES cycles and these controllers:"
-    printf -- '- `%s`\n' "${controllers[@]}"
+    for c in "${controllers[@]}"; do echo "- \`$c\`"; done
     echo
     echo "Next: add \`\"assistant\": \"$new\"\` to \`.icp/data/mappings/staging.ids.json\` (PR for #677), merge it, then Deploy staging installs it."
   } >>"$summary"
