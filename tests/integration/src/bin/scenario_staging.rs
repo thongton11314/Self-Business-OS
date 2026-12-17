@@ -27,7 +27,9 @@ use integration_tests::scenario::check::{check, Check};
 use integration_tests::scenario::data::RUNNER;
 use integration_tests::scenario::driver::{read, Driver};
 use integration_tests::scenario::net::{NetConfig, NetDriver};
-use integration_tests::scenario::{find_places, live_people, load_live, Outcome, Stage};
+use integration_tests::scenario::{
+    find_places, history_live, live_people, load_live, Outcome, Stage,
+};
 use organization::api::{ApiError, ApiResult, NodeView};
 
 fn env(name: &str) -> Option<String> {
@@ -110,6 +112,9 @@ fn report(o: &Outcome, checks: &[Check], calls: u32) {
     summary(&t);
 }
 
+/// The first day of history on staging: the owner approved 2026 only (#676).
+const HISTORY_FROM: &str = "2026-01-01";
+
 fn main() {
     let stage = std::env::args().nth(1).unwrap_or_default();
     let d = NetDriver::new(config());
@@ -122,9 +127,9 @@ fn main() {
             ));
             return;
         }
-        "setup" | "quarter" => {}
+        "setup" | "quarter" | "history" => {}
         _ => {
-            eprintln!("usage: scenario_staging <principal|setup|quarter>");
+            eprintln!("usage: scenario_staging <principal|setup|quarter|history>");
             std::process::exit(2);
         }
     }
@@ -141,6 +146,12 @@ fn main() {
         // Setup picks up where a stopped run left off: what is already there
         // by name is reused, and people who already have access are skipped.
         "setup" => (load_live(&d, Stage::Setup), Vec::new()),
+        // 2026's sales files and regulars before the quarter (#676), for the
+        // shop companies already in; days with sales are skipped.
+        "history" => {
+            assert!(already, "run the setup and quarter stages first");
+            (history_live(&d, HISTORY_FROM), Vec::new())
+        }
         _ => {
             assert!(already, "run the setup stage first, and wait 24 hours");
             let o = load_live(&d, Stage::Quarter);
