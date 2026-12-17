@@ -39,6 +39,24 @@ impl Then {
     }
 }
 
+/// The person the one open handover from `from` names, if there is one: lets
+/// the workflow finish that handover without the new owner's full ID.
+pub fn open_handover_target(conn: &Connection, from: &str) -> CoreResult<String> {
+    let mut q = conn.prepare(
+        "SELECT to_principal FROM ownership_handover
+         WHERE status IN ('offered', 'accepted') AND from_principal = ?1",
+    )?;
+    let to: Vec<String> = q
+        .query_map([from], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    match to.as_slice() {
+        [one] => Ok(one.clone()),
+        _ => Err(CoreError::Invalid(
+            "no single open handover from that person; give the new owner's ID".into(),
+        )),
+    }
+}
+
 /// Makes `to`, who already holds access, an owner at once (what the co-owner
 /// offer or handover does after its codes, emails and wait). With
 /// `Then::GlobalAdmin`, `from` (an owner) leaves Owner and becomes a Global
@@ -255,6 +273,22 @@ mod tests {
             .query_row("SELECT status FROM ownership_handover", [], |r| r.get(0))
             .unwrap();
         assert_eq!(status, "done");
+    }
+
+    #[test]
+    fn finds_the_open_handovers_person() {
+        let s = sample();
+        assert!(open_handover_target(&s.conn, OWNER).is_err());
+        s.conn
+            .execute(
+                "INSERT INTO ownership_handover
+                     (from_principal, to_principal, keep_as, status, started_at_ns, offer_ends_ns)
+                 VALUES (?1, ?2, 'admin', 'offered', ?3, ?4)",
+                (OWNER, STAFF, T0 as i64, (T0 + 1) as i64),
+            )
+            .unwrap();
+        assert_eq!(open_handover_target(&s.conn, OWNER).unwrap(), STAFF);
+        assert!(open_handover_target(&s.conn, STAFF).is_err());
     }
 
     #[test]

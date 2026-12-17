@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       to:
-        description: "The new owner's sign-in ID (they must already have access)"
+        description: "The new owner's sign-in ID (they must already have access), or handover for the person in the current owner's open handover"
         required: true
         type: string
       then:

@@ -5,7 +5,7 @@
 # back exactly the module staging ran before. Staging only: it uses the CI
 # staging deploy key, which controls staging and nothing else.
 #
-#   scripts/staging-make-owner.sh <dir> <from> <to> <owner|admin>
+#   scripts/staging-make-owner.sh <dir> <from> <to|handover> <owner|admin>
 #
 # <dir> holds the newest Deploy staging artifact (SHA256SUMS, organization.wasm)
 # and staging-tools.wasm, the staging-tools variant built from the same commit.
@@ -17,7 +17,7 @@ source scripts/config.sh
 export BOS_ENV=staging
 DIR="${1:?folder with the staging artifact and staging-tools.wasm}"
 FROM="${2:?the current owner sign-in ID}"
-TO="${3:?the new owner sign-in ID}"
+TO="${3:?the new owner sign-in ID, or handover}"
 THEN="${4:?owner or admin}"
 ID=ci-deployer
 [[ "$THEN" == owner || "$THEN" == admin ]] || { echo "the last argument is owner or admin" >&2; exit 1; }
@@ -67,7 +67,7 @@ if [[ "$result" == "ok" ]]; then
   {
     echo "### Staging: make owner now"
     echo
-    echo "\`$TO\` is now an owner of the staging organization."
+    if [[ "$TO" == handover ]]; then echo "The person in the open handover is now an owner of the staging organization (the handover is done)."; else echo "\`$TO\` is now an owner of the staging organization."; fi
     if [[ "$THEN" == admin ]]; then echo "\`$FROM\` is now a Global Admin."; else echo "\`$FROM\` stays an owner."; fi
   } >>"$summary"
 else
