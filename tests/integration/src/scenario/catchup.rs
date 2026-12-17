@@ -27,7 +27,8 @@ use organization::time_api::*;
 use super::data::*;
 use super::driver::{call, read, Driver};
 use super::extras::{CUSTOMERS, PETTY_CASH};
-use super::shop::{job_at, open_on, REVIEW_CYCLE};
+use super::shop::{job_at, open_on, plan_shift, REVIEW_CYCLE};
+use super::upkeep::LEAVER;
 use super::{accounts, add_days, at, day_of_week, line, ok, Books, Outcome, Rng, SEED};
 
 /// The reason on every time fix entered from the paper sheet; also how a
@@ -65,6 +66,7 @@ pub(super) fn catch_up(d: &dyn Driver, o: &mut Outcome, b: &mut Books, origin: &
     reviews(d, o, &today);
     budgets(d, o);
     reconcile_last_month(d, o, &today);
+    super::upkeep::fill(d, o);
     o.only = saved;
 }
 
@@ -91,7 +93,11 @@ fn shifts_and_hours(d: &dyn Driver, o: &mut Outcome, b: &mut Books, today: &str)
     {
         for p in c.places {
             let manager = manager_of(p.key);
-            let staff = staff_at(p.key);
+            // The server who resigned (version 11) is off the schedule.
+            let staff: Vec<_> = staff_at(p.key)
+                .into_iter()
+                .filter(|s| s.slug != LEAVER)
+                .collect();
             // A person whose sheet is in already: the whole place is done.
             let done = staff.iter().any(|s| {
                 let fixes: Vec<TimeFixView> =
@@ -110,22 +116,18 @@ fn shifts_and_hours(d: &dyn Driver, o: &mut Outcome, b: &mut Books, today: &str)
                         let Some((start, end)) = shift_for(s, c.sells, day_of_week(&day)) else {
                             continue;
                         };
-                        ok::<u64>(
-                            "manager plans a shift",
-                            call(
-                                d,
-                                manager,
-                                "save_shift",
-                                (ShiftInputView {
-                                    id: None,
-                                    place_id: o.places[p.key],
-                                    person_id: o.people[s.slug],
-                                    day: day.clone(),
-                                    start_min: start,
-                                    end_min: end,
-                                    confirm_license: None,
-                                },),
-                            ),
+                        plan_shift(
+                            d,
+                            manager,
+                            ShiftInputView {
+                                id: None,
+                                place_id: o.places[p.key],
+                                person_id: o.people[s.slug],
+                                day: day.clone(),
+                                start_min: start,
+                                end_min: end,
+                                confirm_license: None,
+                            },
                         );
                         o.count("shifts published", 1);
                         if !weeks.contains(&monday) {
@@ -243,7 +245,7 @@ fn wages_this_month(d: &dyn Driver, o: &mut Outcome, today: &str) {
             let mut day = first.clone();
             while day.as_str() < today {
                 let dow = day_of_week(&day);
-                for s in staff_at(p.key) {
+                for s in staff_at(p.key).into_iter().filter(|s| s.slug != LEAVER) {
                     let minutes = if c.sells.is_shop() {
                         if !open_on(c.sells, &day) {
                             continue;

@@ -113,6 +113,14 @@ Key facts to look for are in **bold**; dates are in 2026.
 - [ ] (v10) Loyalty for Plano: repeat rate, visits per customer, lifetime value, new versus returning by month, and an at-risk list of regulars who stopped coming in October.
 - [ ] (v10) Sales › Import a file at a file place with Customer ID, Customer Name, Email and Phone columns: the result says how many customers were linked; importing it again links nobody new.
 
+## Joining and leaving, licenses, keys and repeating bills (v11, #676)
+
+- [ ] People › Joining and leaving as Linh Tran: Vy Hoang (Frisco), Marisol Vega (Deep Ellum) and Caleb Price (Fort Worth) approved, waiting to open their invites; Jordan Blake (Houston) waiting for HR's approval; Kayla Moss (Greenville) leaving in two weeks with her offboarding checklist.
+- [ ] People › Licenses: manicurist, esthetician, food handler, food manager, TABC seller-server and ProAdvisor licenses for current staff; Mai Nguyen's due within a month; Richardson's salon establishment license expired; Luis Herrera's TABC certificate listed as missing.
+- [ ] Scheduling Luis Herrera at Fort Worth warns about the missing license and asks to confirm.
+- [ ] Keys and equipment at Deep Ellum: supplies card, walk-in cooler key and stand mixer with Marcus Reed, back door key and chef coats with the staff. Houston: a laptop and key fob per bookkeeper. Greenville: liquor cage key and card reader with Jake Whitfield.
+- [ ] Bills › Repeating: each place's rent from the first of next month; LedgerCloud monthly at Houston; Hill Country Dairy weekly for 26 weeks at Deep Ellum; Trinity Beverage weekly at Greenville, paused.
+
 ## Payroll (#259, #261, #262)
 
 - [ ] People › Payroll as the owner, Bluebonnet: twice-a-month schedule; 16 to 30 November approved, sent to the provider, register imported and posted on 4 December.
