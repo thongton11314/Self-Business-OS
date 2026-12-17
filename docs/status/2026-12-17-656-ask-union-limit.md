@@ -1,0 +1,1 @@
+| 2026-12-17 | Ask works again: every question got Anthropic's 400 since the Ask tools passed the API's limit of 16 union-type parameters across strict tool schemas (18 after #548 and #594). `draft_scenario` is no longer strict (its input is checked in code), a test holds the strict limits, and a 400 now shows Anthropic's own reason ("no credit left" for a low balance) | #656 |

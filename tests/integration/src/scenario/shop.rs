@@ -250,6 +250,7 @@ pub fn plan_week(d: &dyn Driver, o: &mut Outcome, monday: &str, until: &str) {
                                 day: date.clone(),
                                 start_min: start,
                                 end_min: end,
+                                confirm_license: None,
                             },),
                         ),
                     );
@@ -306,6 +307,146 @@ pub fn add_drawers(d: &dyn Driver, o: &mut Outcome) {
                     },),
                 ),
             );
+        }
+    }
+}
+
+/// Keys and aprons at the Lotus Petal salons (#586, version 5): each salon
+/// manager adds a front door key and an apron per technician and hands them
+/// out; the manager keeps the supplies card. Skipped where a salon already has
+/// items, so a later run adds nothing.
+pub fn hand_out_items(d: &dyn Driver, o: &mut Outcome) {
+    use organization::holdings_api::{HeldItemInput, HeldItemKind, HeldItemView};
+    for c in o
+        .loading()
+        .filter(|c| c.sells == Sells::Salon)
+        .collect::<Vec<_>>()
+    {
+        for p in c.places {
+            let manager = manager_of(p.key);
+            let place = o.places[p.key];
+            let have: Vec<HeldItemView> =
+                ok("held items", read(d, manager, "held_items", (place, false)));
+            if !have.is_empty() {
+                continue;
+            }
+            let give = |kind: HeldItemKind, label: String, last4: Option<&str>, to: &str| {
+                let item: u64 = ok(
+                    "manager adds an item",
+                    call(
+                        d,
+                        manager,
+                        "save_held_item",
+                        (HeldItemInput {
+                            id: None,
+                            place_id: place,
+                            kind,
+                            label,
+                            value_cents: Some(2_500),
+                            serial: None,
+                            card_last4: last4.map(str::to_string),
+                        },),
+                    ),
+                );
+                ok::<u64>(
+                    "manager hands it out",
+                    call(d, manager, "give_held_item", (item, o.people[to])),
+                );
+            };
+            give(
+                HeldItemKind::Card,
+                "Supplies card".into(),
+                Some("4821"),
+                manager,
+            );
+            let staff = staff_at(p.key);
+            for (n, s) in staff.iter().enumerate() {
+                if n == 0 {
+                    give(HeldItemKind::Key, "Front door key".into(), None, s.slug);
+                }
+                give(
+                    HeldItemKind::Uniform,
+                    format!("Apron ({})", s.name),
+                    None,
+                    s.slug,
+                );
+            }
+            o.count(
+                "items handed out",
+                1 + staff.len() as u64 + u64::from(!staff.is_empty()),
+            );
+        }
+    }
+}
+
+/// Version 6 (#588): each salon company keeps a tips policy for every job
+/// title, and its staff sign it on their phones with their typed name.
+pub fn sign_documents(d: &dyn Driver, o: &mut Outcome) {
+    use organization::hr_docs_api::{
+        HrDocInput, HrDocKind, HrDocState, HrDocView, PersonHrDocView,
+    };
+    for c in o
+        .loading()
+        .filter(|c| c.sells == Sells::Salon)
+        .collect::<Vec<_>>()
+    {
+        let company = o.companies[c.key];
+        let have: Vec<HrDocView> = ok("documents", read(d, OWNER, "hr_docs", (company,)));
+        if !have.is_empty() {
+            continue;
+        }
+        let doc: u64 = ok(
+            "owner adds the tips policy",
+            call(
+                d,
+                OWNER,
+                "save_hr_doc",
+                (HrDocInput {
+                    id: None,
+                    company_id: company,
+                    name: "Tips policy".into(),
+                    kind: HrDocKind::Sign,
+                    archived: false,
+                    title_ids: vec![],
+                },),
+            ),
+        );
+        ok::<u64>(
+            "owner publishes the tips policy",
+            call(
+                d,
+                OWNER,
+                "publish_hr_doc",
+                (
+                    doc,
+                    format!(
+                        "{} tips policy\n\nCard tips are paid with the next payroll. \
+                         Cash tips are yours; report them when you clock out.",
+                        c.name
+                    ),
+                ),
+            ),
+        );
+        for p in c.places {
+            for s in staff_at(p.key) {
+                let mine: Vec<PersonHrDocView> =
+                    ok("my documents", read(d, s.slug, "my_hr_docs", ()));
+                for m in mine
+                    .iter()
+                    .filter(|m| m.doc_id == doc && m.state == HrDocState::ToDo)
+                {
+                    ok::<u64>(
+                        &format!("{} signs the tips policy", s.name),
+                        call(
+                            d,
+                            s.slug,
+                            "sign_hr_doc",
+                            (m.version_id.expect("published"), s.name.to_string()),
+                        ),
+                    );
+                    o.count("documents signed", 1);
+                }
+            }
         }
     }
 }

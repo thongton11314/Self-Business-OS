@@ -36,7 +36,7 @@ use data::*;
 use driver::{call, read, Driver};
 
 /// Version of the generated data. Bump it when the scenario changes.
-pub const SCENARIO_VERSION: u32 = 6;
+pub const SCENARIO_VERSION: u32 = 8;
 /// Seed of the day-by-day activity.
 pub const SEED: u64 = 0x0431_2026_0901;
 /// The organization's owner (the bootstrap identity, not a scenario key).
@@ -1152,6 +1152,7 @@ fn setup_money(d: &dyn Driver, o: &mut Outcome) {
                     lines_matched: 0,
                     contains: BANK_FEE_TEXT.into(),
                     approved: None,
+                    for_difference: None,
                     unit_id: None,
                     archived: false,
                 },),
@@ -1186,6 +1187,8 @@ fn setup_money(d: &dyn Driver, o: &mut Outcome) {
         }
     }
     shop::add_drawers(d, o);
+    shop::hand_out_items(d, o);
+    shop::sign_documents(d, o);
 }
 
 // ---- the daily round ----------------------------------------------------------
@@ -2244,5 +2247,31 @@ fn close_month(d: &dyn Driver, o: &mut Outcome, period: u32) {
             call(d, "priya-nair", "soft_close_period", (company, period)),
         );
         o.count("months closed", 1);
+    }
+}
+
+/// The accountant ticks the book entries the statement shows that no bank line
+/// matched (#641): here, invoice payments recorded on the invoice that the sample
+/// bank file leaves out. Lines from the file tick themselves.
+pub fn tick_what_the_statement_shows(d: &dyn Driver, bank: u64, month: &str) {
+    let w: organization::money_in::BankReconcileWorkView = ok(
+        "the reconcile tick list",
+        driver::read(
+            d,
+            "priya-nair",
+            "bank_reconcile_work",
+            (bank, month.to_string()),
+        ),
+    );
+    for i in w.items.iter().filter(|i| !i.by_line && !i.ticked) {
+        ok::<organization::money_in::BankReconcileWorkView>(
+            "the accountant ticks an entry on the statement",
+            driver::call(
+                d,
+                "priya-nair",
+                "tick_bank_reconcile",
+                (bank, month.to_string(), i.journal_id, true),
+            ),
+        );
     }
 }

@@ -343,6 +343,11 @@ pub fn may_read(conn: &Connection, ctx: &Ctx, f: &FileRecord) -> CoreResult<bool
     if let Some(ok) = crate::people::picture_readable(conn, ctx, f.id)? {
         return Ok(ok);
     }
+    // An onboarding upload (photo ID, work permit) is HR's and the person's
+    // alone, whatever the place's books readers may see (#588).
+    if let Some(ok) = crate::hr_docs::may_read_upload(conn, ctx, f.id)? {
+        return Ok(ok);
+    }
     let grants = access::active_grants(conn, &ctx.actor, ctx.now_ns)?;
     let anc = access::ancestors(conn, f.node_id)?;
     if (0..anc.len()).any(|i| access::grants_allow(&grants, cap::LEDGER_READ, &anc[i..])) {

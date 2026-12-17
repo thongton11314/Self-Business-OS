@@ -299,7 +299,7 @@ fn the_request_carries_no_key_and_no_personal_details() {
     let v: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(v["model"], DEFAULT_MODEL);
     assert_eq!(v["tool_choice"]["type"], "auto");
-    assert_eq!(v["tools"].as_array().unwrap().len(), 18);
+    assert_eq!(v["tools"].as_array().unwrap().len(), 19);
     assert!(v["messages"][0]["content"]
         .as_str()
         .unwrap()
@@ -350,6 +350,106 @@ fn errors_read_plainly() {
             .contains("busy")
     );
     assert!(parse_reply(200, b"not json").is_err());
+    // A 400 shows Anthropic's reason, so a broken request can be found (#656).
+    let e = parse_reply(
+        400,
+        br#"{"type":"error","error":{"type":"invalid_request_error","message":"Too many parameters with union types"}}"#,
+    )
+    .unwrap_err();
+    assert!(
+        e.contains("Anthropic said: Too many parameters with union types"),
+        "{e}"
+    );
+    let e = parse_reply(
+        400,
+        br#"{"error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}"#,
+    )
+    .unwrap_err();
+    assert!(e.contains("no credit left"), "{e}");
+    assert!(parse_reply(400, br#"{"error":{}}"#)
+        .unwrap_err()
+        .contains("another way"));
+}
+
+/// The API refuses, with a 400 on every question, a request whose strict tool
+/// schemas pass its structured-output limits (#656): at most 20 strict tools,
+/// 24 optional parameters and 16 union-type parameters in all, and none of
+/// the keywords it doesn't support.
+#[test]
+fn strict_tools_fit_the_api_limits() {
+    fn walk(s: &Value, path: &str, optional: &mut usize, unions: &mut Vec<String>) {
+        let Some(o) = s.as_object() else { return };
+        for k in [
+            "minimum",
+            "maximum",
+            "multipleOf",
+            "minLength",
+            "maxLength",
+            "oneOf",
+            "not",
+            "maxItems",
+        ] {
+            assert!(!o.contains_key(k), "{path}: strict schemas can't use {k}");
+        }
+        if let Some(n) = o.get("minItems") {
+            assert!(
+                n.as_u64().is_some_and(|n| n <= 1),
+                "{path}: minItems only 0 or 1"
+            );
+        }
+        if s["type"].is_array() || o.contains_key("anyOf") {
+            unions.push(path.to_string());
+        }
+        if let Some(props) = o.get("properties").and_then(Value::as_object) {
+            assert_eq!(
+                s["additionalProperties"], false,
+                "{path}: additionalProperties must be false"
+            );
+            let required: Vec<&str> = s["required"]
+                .as_array()
+                .map(|r| r.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
+            for (k, v) in props {
+                if !required.contains(&k.as_str()) {
+                    *optional += 1;
+                }
+                walk(v, &format!("{path}.{k}"), optional, unions);
+            }
+        }
+        if let Some(items) = o.get("items") {
+            walk(items, &format!("{path}[]"), optional, unions);
+        }
+    }
+    let tools = tools();
+    let strict: Vec<&Value> = tools
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| t["strict"] == true)
+        .collect();
+    let (mut optional, mut unions) = (0, Vec::new());
+    for t in &strict {
+        walk(
+            &t["input_schema"],
+            t["name"].as_str().unwrap(),
+            &mut optional,
+            &mut unions,
+        );
+    }
+    assert!(
+        strict.len() <= 20,
+        "{} strict tools; the API takes 20",
+        strict.len()
+    );
+    assert!(
+        optional <= 24,
+        "{optional} optional parameters; the API takes 24"
+    );
+    assert!(
+        unions.len() <= 16,
+        "{} union-type parameters; the API takes 16: {unions:?}",
+        unions.len()
+    );
 }
 
 // ---------------------------------------------------------------- drafts (#106)
@@ -609,6 +709,7 @@ fn no_tool_approves_posts_pays_or_sends() {
             "team_hours",
             "shift_requests",
             "joining_and_leaving",
+            "training_progress",
             "bills_and_invoices_due",
             "bank_inbox",
             "budget_vs_actual",
@@ -957,4 +1058,70 @@ fn the_screen_goes_in_front_of_the_question() {
             "{bad}"
         );
     }
+}
+
+#[test]
+fn ask_reads_training_progress_with_the_askers_permissions() {
+    use crate::training::{publish, save, Plan, Step, StepKind};
+    let s = sample();
+    s.conn
+        .execute(
+            "INSERT INTO person (principal, display_name, updated_by, updated_at_ns) VALUES (?1, 'Anh Le', 'test', 0)",
+            [STAFF],
+        )
+        .unwrap();
+    let anh = s.conn.last_insert_rowid();
+    s.conn
+        .execute(
+            "INSERT INTO job (person_id, company_id, location_id, start_date, pay_type, updated_by, updated_at_ns)
+             VALUES (?1, ?2, ?3, '1970-01-01', 'hourly', 'test', 0)",
+            rusqlite::params![anh, s.company_a, s.location_1],
+        )
+        .unwrap();
+    let plan = Plan {
+        title: "Tool cleaning".into(),
+        audience: crate::announcements::Audience {
+            places: vec![s.location_1],
+            ..Default::default()
+        },
+        due_new_days: Some(7),
+        due_fixed: None,
+        repeat_months: None,
+        steps: vec![Step {
+            kind: StepKind::Read,
+            title: "Why".into(),
+            body: "Clean tools.".into(),
+            file_id: None,
+            url: None,
+            minutes: 5,
+            pass_mark: 0,
+            max_tries: 0,
+            questions: vec![],
+        }],
+    };
+    let id = save(&s.conn, &at(OWNER), None, &plan).unwrap();
+    publish(&s.conn, &at(OWNER), id, false, false).unwrap();
+    let mut r = Redactor::with_names(vec![]);
+    let o = run_tool(
+        &s.conn,
+        &at(MANAGER),
+        &mut r,
+        "training_progress",
+        &json!({"place_id": null}),
+    );
+    assert!(!o.is_error, "{}", o.content);
+    assert!(
+        o.content.contains("not_started") && !o.content.contains("Anh Le"),
+        "{}",
+        o.content
+    );
+    assert_eq!(o.link.unwrap().path, "/people/training?tab=progress");
+    let o = run_tool(
+        &s.conn,
+        &at(MANAGER),
+        &mut r,
+        "training_progress",
+        &json!({"place_id": s.location_2}),
+    );
+    assert!(o.is_error);
 }

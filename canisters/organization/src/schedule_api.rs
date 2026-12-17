@@ -36,6 +36,9 @@ pub struct ShiftInputView {
     pub day: String,
     pub start_min: u16,
     pub end_min: u16,
+    /// Schedule them even though a required license is missing or expired
+    /// (#587). Without it, such a shift is refused with the reason.
+    pub confirm_license: Option<bool>,
 }
 
 impl ShiftInputView {
@@ -64,6 +67,8 @@ pub struct ShiftView {
     pub end_ns: u64,
     /// False while it is a draft the person can't see yet.
     pub published: bool,
+    /// On the manager's week: "License expired on ..." (#587). Warn only.
+    pub license_warning: Option<String>,
 }
 
 impl From<s::Shift> for ShiftView {
@@ -79,6 +84,7 @@ impl From<s::Shift> for ShiftView {
             start_ns: v.start_ns,
             end_ns: v.end_ns,
             published: v.published,
+            license_warning: v.license_warning,
         }
     }
 }
@@ -87,6 +93,10 @@ impl From<s::Shift> for ShiftView {
 pub struct SchedulePersonView {
     pub id: u64,
     pub name: String,
+    /// Required training that is late or expired (#627): scheduling them asks
+    /// to confirm. Empty when all is done.
+    pub training_late: Vec<String>,
+    pub training_expired: bool,
 }
 
 /// A place's week, Monday first, drafts included.
@@ -101,6 +111,7 @@ pub struct ScheduleWeekView {
 
 impl From<s::Week> for ScheduleWeekView {
     fn from(v: s::Week) -> Self {
+        let training = v.training;
         Self {
             place_id: v.place_id as u64,
             week_start: v.week_start,
@@ -108,9 +119,14 @@ impl From<s::Week> for ScheduleWeekView {
             people: v
                 .people
                 .into_iter()
-                .map(|(id, name)| SchedulePersonView {
-                    id: id as u64,
-                    name,
+                .map(|(id, name)| {
+                    let t = training.iter().find(|x| x.0 == id);
+                    SchedulePersonView {
+                        id: id as u64,
+                        name,
+                        training_late: t.map(|x| x.1.clone()).unwrap_or_default(),
+                        training_expired: t.is_some_and(|x| x.2),
+                    }
                 })
                 .collect(),
             shifts: v.shifts.into_iter().map(Into::into).collect(),

@@ -6,6 +6,8 @@ export const AdminPage = lazy(() => import("./AdminPage").then((m) => ({ default
 export const BankPage = lazy(() => import("./BankPage").then((m) => ({ default: m.BankPage })));
 export const BillsPage = lazy(() => import("./BillsPage").then((m) => ({ default: m.BillsPage })));
 export const BooksPage = lazy(() => import("./BooksPage").then((m) => ({ default: m.BooksPage })));
+export const AccountingStartPage = lazy(() => import("../books/AccountingStart").then((m) => ({ default: m.AccountingStartPage })));
+export const AccountantToolsPage = lazy(() => import("../books/AccountingStart").then((m) => ({ default: m.AccountantToolsPage })));
 export const SharedFilesPage = lazy(() => import("./SharedFilesPage").then((m) => ({ default: m.SharedFilesPage })));
 export const SharedInvoicePage = lazy(() => import("./SharedInvoicePage").then((m) => ({ default: m.SharedInvoicePage })));
 export const SalesPage = lazy(() => import("./SalesPage").then((m) => ({ default: m.SalesPage })));
@@ -47,3 +49,7 @@ export const OnboardingGate = lazy(() => import("../people/NewHireHome").then((m
 export const AskPanel = lazy(() => import("../assistant/AskPanel").then((m) => ({ default: m.AskPanel })));
 export const MyTrainingPage = lazy(() => import("../people/MyTraining").then((m) => ({ default: m.MyTrainingPage })));
 export const TrainingPage = lazy(() => import("../people/Training").then((m) => ({ default: m.TrainingPage })));
+export const HeldItemsPage = lazy(() => import("../people/HeldItems").then((m) => ({ default: m.HeldItemsPage })));
+export const LicensesPage = lazy(() => import("../people/Licenses").then((m) => ({ default: m.LicensesPage })));
+export const HrDocsPage = lazy(() => import("../people/HrDocs").then((m) => ({ default: m.HrDocsPage })));
+export const ChangesPage = lazy(() => import("../people/JobChanges").then((m) => ({ default: m.ChangesPage })));

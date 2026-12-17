@@ -759,6 +759,7 @@ fn rules_file_imported_lines_and_lines_are_matched_or_undone() {
         archived: false,
         lines_matched: 0,
         approved: None,
+        for_difference: None,
     };
     // Location managers can't set rules; accountants can.
     assert!(call_update::<ApiResult<u64>>(

@@ -163,6 +163,10 @@ pub fn record_path(record: &str) -> Option<String> {
         "schedule" => "/today".into(),
         "job_move" => "/admin/people".into(),
         "hr_task" => format!("/people/joining?item={id}"),
+        "holding" => "/people/items".into(),
+        "license" => "/people/licenses".into(),
+        "hr_doc" => "/me".into(),
+        "job_change" => format!("/people/changes?change={id}"),
         "perf_review" | "perf_self" | "perf_ack" => format!("/people/reviews?review={id}"),
         "training_signoff" | "training_reset" | "training_late" => {
             format!("/people/training?tab=progress&copy={id}")

@@ -79,13 +79,14 @@ const hannah: JoinLeaveView = {
 const rows = [mai, kevin, anh, hannah];
 
 type Fn = ReturnType<typeof vi.fn>;
-function fakeApi(list: JoinLeaveView[] = rows): JoinApi & { set_hr_task: Fn; review_hr_task: Fn; skip_hr_task: Fn; end_access_now: Fn } {
+function fakeApi(list: JoinLeaveView[] = rows): JoinApi & { set_hr_task: Fn; review_hr_task: Fn; skip_hr_task: Fn; end_access_now: Fn; close_holding: Fn } {
   return {
     joining_leaving: vi.fn(async () => ({ __kind__: "Ok" as const, Ok: list })),
     set_hr_task: vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null })),
     review_hr_task: vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null })),
     skip_hr_task: vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null })),
     end_access_now: vi.fn(async () => ({ __kind__: "Ok" as const, Ok: 1 })),
+    close_holding: vi.fn(async () => ({ __kind__: "Ok" as const, Ok: null })),
   } as never;
 }
 
@@ -205,5 +206,31 @@ test("a leaver shows removed shifts, the final pay rule, and End access now need
   fireEvent.click(within(end).getByRole("button", { name: "End access now" }));
   await waitFor(() => expect(api.end_access_now).toHaveBeenCalledWith(130n, "Asked to leave today"));
   expect(await screen.findByText(/1 roles you can't end went to the owner/)).toBeInTheDocument();
+  window.history.replaceState(null, "", "/");
+});
+
+test("each held item is its own hand-back row, closed from its menu (#586)", async () => {
+  const leaver: JoinLeaveView = {
+    ...bo,
+    steps: [
+      step("last_day", StepState.Done, WaitsOn.Manager),
+      step("hand_back", StepState.Waiting, WaitsOn.Manager, { who: "Tina Vo", holding_id: 61n, item: "Front door key", item_kind: "key", due_date: "2026-12-18" }),
+      step("hand_back", StepState.Done, WaitsOn.Manager, { who: "Tina Vo", holding_id: 62n, item: "Supplies card", item_kind: "card", outcome: "written_off", skip_reason: "Lost" }),
+    ],
+  };
+  const api = fakeApi([leaver]);
+  window.history.replaceState(null, "", "/people/joining?open=leave-130");
+  wrap(<JoiningLeavingScreen api={api} nowMs={NOW} />);
+  const steps = await screen.findByRole("region", { name: "Steps" });
+  expect(within(steps).getByText("Hand back Front door key")).toBeInTheDocument();
+  expect(within(steps).getByText(/Written off/)).toBeInTheDocument();
+  fireEvent.click(within(steps).getByRole("button", { name: "Returned" }));
+  await waitFor(() => expect(api.close_holding).toHaveBeenCalledWith(61n, "Returned", null));
+  // Write off asks what happened.
+  fireEvent.click(within(steps).getByRole("button", { name: "Write off" }));
+  const form = screen.getByRole("form", { name: "Write off Front door key" });
+  fireEvent.change(within(form).getByLabelText("What happened"), { target: { value: "Lost on the bus" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Write off" }));
+  await waitFor(() => expect(api.close_holding).toHaveBeenCalledWith(61n, "WriteOff", "Lost on the bus"));
   window.history.replaceState(null, "", "/");
 });
