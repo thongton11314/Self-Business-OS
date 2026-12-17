@@ -103,6 +103,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0097](0097-insights-without-compare-locations.md) | Insights drops Compare locations (its regions and districts editor moves to Settings › Business setup); `/oversight` becomes Directives and reviews, opening on Directives, with its tab bar under the title from the left like every other screen (#703) | 2026-12-17 | Accepted |
 | [0098](0098-bills-and-invoices-easier-to-follow.md) | Bills and invoices easier to follow: Bills to pay and Invoices as two pages with tiles, grouping by due date and a side panel; pay several bills; vendors and clients on their own pages (boards 145 to 149) | 2026-12-17 | Accepted (#705) |
 | [0100](0100-everyone-with-access-is-on-team.md) | Everyone with access is on Team: anyone without a directory record adds their name at sign-in (#727) | 2026-12-17 | Accepted |
+| [0101](0101-my-work-for-owners-without-a-job.md) | My work shows for every Owner and Global Admin, job or not; with no job it offers Add my job on Team (#731) | 2026-12-17 | Accepted |
 
 ## Adding or changing a decision
 
