@@ -57,7 +57,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
     expect(shape(menuGroups([RoleKey.Owner]))).toEqual([
       "home(homeOverview,needsYou)",
       "sales(salesToday,customers,invoices)",
-      "expenses(bills,claims)",
+      "expenses(bills,vendors,claims)",
       "bank(inbox,recordMoney,reconcile,bankAccounts)",
       "people(team,joining,items,licenses,documents,changes,training,time,reviews,payroll)",
       "insights(overview,dashboards,oversight,map,plans)",
@@ -109,7 +109,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
     expect(shape(menuGroups([RoleKey.Accountant]))).toEqual([
       "home(homeOverview,needsYou)",
       "sales(invoices)",
-      "expenses(bills)",
+      "expenses(bills,vendors)",
       "bank(inbox,recordMoney,reconcile,bankAccounts)",
       "reports",
       "accounting(accountingStart,accountantTools)",
