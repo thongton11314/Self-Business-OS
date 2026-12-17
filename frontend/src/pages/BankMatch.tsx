@@ -8,6 +8,8 @@ import {
   type AccountView,
   type BankAccountView,
   type BankCandidateView,
+  type BankCloseView,
+  type BankDifference,
   type BankLineDetailView,
   type BankMatchPart,
   type BankRuleView,
@@ -36,6 +38,8 @@ export type MatchActions = {
   transferCandidates?: (lineId: bigint) => Promise<TransferCandidateView[]>;
   matchTransfer?: (lineId: bigint, otherLineId: bigint) => Promise<unknown>;
   fileInTransit?: (lineId: bigint) => Promise<unknown>;
+  /** A close match with its difference booked in the same step (#639). */
+  matchWith?: (lineId: bigint, parts: BankMatchPart[], difference: BankDifference) => Promise<unknown>;
   /** Suggested rules (#303, mockup board 30). */
   acceptSuggestion?: (s: BankRuleSuggestionView) => Promise<unknown>;
   dismissSuggestion?: (s: BankRuleSuggestionView) => Promise<unknown>;
@@ -140,6 +144,16 @@ export function LinePanel(p: { detail: BankLineDetailView; canOperate: boolean; 
               ))}
             </ul>
           </div>
+          {p.detail.close.length > 0 && (
+            <div>
+              <h3 className="text-sm font-medium">{t("bank.close.title")}</h3>
+              <ul className="mt-1 space-y-2">
+                {p.detail.close.map((c, i) => (
+                  <CloseOffer key={i} offer={c} line={line} categories={p.categories} actions={p.actions} run={run} />
+                ))}
+              </ul>
+            </div>
+          )}
           {(p.actions.matchTransfer || p.actions.fileInTransit) && (
             <div>
               <h3 className="text-sm font-medium">{t("bank.transfer.title")}</h3>
@@ -299,14 +313,23 @@ export function Rules(p: {
           return (
             <li key={r.id!.toString()} className={`flex flex-wrap items-center justify-between gap-2 py-2 text-sm ${r.archived ? "text-slate-500" : ""}`}>
               <span>
-                {t("bank.ruleLine", {
-                  contains: r.contains,
-                  direction: t(DIRECTION_LABEL[r.direction]),
-                  account: a ? `${a.code} ${a.name}` : t("bank.anAccount"),
-                  place: unitName(r.unit_id),
-                  n: r.lines_matched.toString(),
-                })}
-                {r.approved === false && !r.archived && <span className="ml-2 text-amber-700 dark:text-amber-400">{t("bank.filesImportedLinesOnce")}</span>}
+                {r.for_difference ? (
+                  <>
+                    {t("bank.close.ruleLine", { contains: r.contains, account: a ? `${a.code} ${a.name}` : t("bank.anAccount") })}
+                    {r.approved === false && !r.archived && <span className="ml-2 text-amber-700 dark:text-amber-400">{t("bank.close.ruleWaits")}</span>}
+                  </>
+                ) : (
+                  <>
+                    {t("bank.ruleLine", {
+                      contains: r.contains,
+                      direction: t(DIRECTION_LABEL[r.direction]),
+                      account: a ? `${a.code} ${a.name}` : t("bank.anAccount"),
+                      place: unitName(r.unit_id),
+                      n: r.lines_matched.toString(),
+                    })}
+                    {r.approved === false && !r.archived && <span className="ml-2 text-amber-700 dark:text-amber-400">{t("bank.filesImportedLinesOnce")}</span>}
+                  </>
+                )}
               </span>
               {p.canOperate && r.approved === false && !r.archived && p.actions.approveRule && (
                 <button
@@ -444,5 +467,87 @@ export function SuggestedRules(p: {
       </ul>
       <p className="mt-1 text-xs text-slate-500">{t("bank.suggest.note")}</p>
     </section>
+  );
+}
+
+/** The text a "do this next time" rule looks for: the line's first words, lowercased. */
+export function payeeText(description: string): string {
+  return description
+    .split(/[^\p{L}]+/u)
+    .filter((w) => w.length >= 2)
+    .slice(0, 2)
+    .join(" ")
+    .toLowerCase();
+}
+
+/** The sentence for a close match's difference. */
+export function useDifferenceText() {
+  const { t } = useT();
+  return (c: Pick<BankCloseView, "difference_cents" | "processor" | "parts">) => {
+    const d = c.difference_cents;
+    const amount = dollars(d < 0n ? -d : d);
+    if (d === 0n) return t("bank.close.days", { n: c.parts.length });
+    if (d < 0n) return t("bank.close.over", { amount });
+    return c.processor ? t("bank.close.fee", { amount, processor: c.processor }) : t("bank.close.short", { amount });
+  };
+}
+
+/** One close match in the line panel: the difference, where it goes, and "do this next time". */
+function CloseOffer(p: { offer: BankCloseView; line: BankLineDetailView["line"]; categories: AccountView[]; actions: MatchActions; run: (f: () => Promise<unknown>) => Promise<void> }) {
+  const { t } = useT();
+  const said = useDifferenceText();
+  const c = p.offer;
+  const [account, setAccount] = useState(c.account_id?.toString() ?? "");
+  const [again, setAgain] = useState(false);
+  const diff = c.difference_cents !== 0n;
+  const company = p.categories[0]?.legal_entity_id;
+  async function go() {
+    if (!diff) return p.actions.match(p.line.id, c.parts);
+    if (!account || !p.actions.matchWith) return;
+    await p.actions.matchWith(p.line.id, c.parts, { account_id: BigInt(account), unit_id: c.unit_id, cents: c.difference_cents });
+    if (again && company !== undefined) {
+      await p.actions.saveRule({
+        id: undefined,
+        legal_entity_id: company,
+        bank_account_id: undefined,
+        contains: payeeText(p.line.description),
+        direction: BankRuleDirection.Any,
+        account_id: BigInt(account),
+        unit_id: c.unit_id,
+        archived: false,
+        lines_matched: 0n,
+        approved: undefined,
+        for_difference: true,
+      });
+    }
+  }
+  return (
+    <li className="rounded-md border border-slate-200 p-2 text-sm dark:border-slate-800">
+      <p>
+        {c.label} <span className="text-slate-500">· {shortDate(c.date)}</span>
+      </p>
+      <p className="text-slate-500">{said(c)}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        {diff && (
+          <select aria-label={t("bank.close.account")} className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
+            <option value="">{t("bank.fileTo2")}</option>
+            {p.categories.map((a) => (
+              <option key={a.id.toString()} value={a.id.toString()}>
+                {a.code} {a.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {diff && payeeText(p.line.description).length >= 3 && (
+          <label className="flex items-center gap-1">
+            <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} />
+            {t("bank.close.again")}
+          </label>
+        )}
+        <button type="button" className={primary} disabled={diff && (!account || !p.actions.matchWith)} onClick={() => p.run(go)}>
+          {diff ? t("bank.close.matchWithFee") : t("bank.match")}
+        </button>
+      </div>
+    </li>
   );
 }

@@ -4058,6 +4058,44 @@ fn bank_line_detail(line_id: u64) -> ApiResult<BankLineDetailView> {
     })
 }
 
+/// The inbox's best guess for each new line asked about: what it probably is
+/// and why (#638). Up to one page of lines.
+#[ic_cdk::query]
+fn bank_inbox_guesses(line_ids: Vec<u64>) -> ApiResult<Vec<BankGuessView>> {
+    let ids = line_ids
+        .iter()
+        .map(|i| id(*i))
+        .collect::<Result<Vec<_>, _>>()?;
+    guard::query("bank_inbox_guesses", |c, ctx| {
+        Ok(bos_core::inbox::guesses(c, ctx, &ids)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Matches each line that has exactly one exact candidate, one by one, through
+/// the normal match (#638). The rest stay in the inbox.
+#[ic_cdk::update]
+fn confirm_sure_bank_lines(line_ids: Vec<u64>) -> ApiResult<BankSureView> {
+    let ids = line_ids
+        .iter()
+        .map(|i| id(*i))
+        .collect::<Result<Vec<_>, _>>()?;
+    guard::update("confirm_sure_bank_lines", None, |c, ctx| {
+        bos_core::inbox::confirm_sure(c, ctx, &ids).map(Into::into)
+    })
+}
+
+/// Lines the system filed by itself (rules), newest first (#638).
+#[ic_cdk::query]
+fn bank_done_by_itself(legal_entity_id: u64, limit: u32) -> ApiResult<BankDoneView> {
+    let entity = id(legal_entity_id)?;
+    guard::query("bank_done_by_itself", |c, ctx| {
+        bos_core::inbox::done_by_itself(c, ctx, entity, limit).map(Into::into)
+    })
+}
+
 /// Matches a new line to bills, invoices, a card deposit or a journal; the
 /// parts add up to the line (accountants).
 #[ic_cdk::update]
@@ -4074,6 +4112,89 @@ fn match_bank_line(line_id: u64, parts: Vec<BankMatchPart>) -> ApiResult<()> {
         .collect::<Result<Vec<_>, ApiError>>()?;
     guard::update("match_bank_line", None, |c, ctx| {
         bos_core::matching::match_line(c, ctx, line, &parts)
+    })
+}
+
+/// Matches a line within the close range of what it pays and books the
+/// difference (a card fee, a wire charge) in the same step (#639).
+#[ic_cdk::update]
+fn match_bank_line_with(
+    line_id: u64,
+    parts: Vec<BankMatchPart>,
+    difference: BankDifference,
+) -> ApiResult<()> {
+    let line = id(line_id)?;
+    let parts = parts
+        .iter()
+        .map(|p| {
+            Ok(bos_core::matching::Part {
+                target: p.target.to_core()?,
+                amount_cents: p.amount_cents,
+            })
+        })
+        .collect::<Result<Vec<_>, ApiError>>()?;
+    let d = bos_core::matching::Difference {
+        account_id: id(difference.account_id)?,
+        unit_id: difference.unit_id.map(id).transpose()?,
+        cents: difference.cents,
+    };
+    guard::update("match_bank_line_with", None, |c, ctx| {
+        bos_core::matching::match_line_with(c, ctx, line, &parts, Some(&d))
+    })
+}
+
+/// What a Record money entry would write, without saving (#640).
+#[ic_cdk::query]
+fn preview_record_money(input: RecordMoneyInput) -> ApiResult<Vec<RecordMoneyLine>> {
+    let i = input.to_core()?;
+    guard::query("preview_record_money", |c, ctx| {
+        Ok(bos_core::record_money::preview(c, ctx, &i)?
+            .into_iter()
+            .map(|l| RecordMoneyLine {
+                account_id: l.account_id as u64,
+                label: l.label,
+                cents: l.cents,
+            })
+            .collect())
+    })
+}
+
+/// Records money out, money in or a move in plain words: one journal that
+/// posts or waits for a second person (#640).
+#[ic_cdk::update]
+fn record_money(input: RecordMoneyInput) -> ApiResult<RecordedMoney> {
+    let i = input.to_core()?;
+    guard::update("record_money", None, |c, ctx| {
+        let r = bos_core::record_money::record(c, ctx, &i)?;
+        Ok(RecordedMoney {
+            journal_id: r.journal_id.map(|j| j as u64),
+            petty_cash_entry_id: r.petty_cash_entry_id.map(|e| e as u64),
+            posted: r.posted,
+        })
+    })
+}
+
+/// The reconcile screen for a month: tick list, reasons and changes (#641).
+#[ic_cdk::query]
+fn bank_reconcile_work(bank_account_id: u64, month: String) -> ApiResult<BankReconcileWorkView> {
+    let acct = id(bank_account_id)?;
+    guard::query("bank_reconcile_work", |c, ctx| {
+        bos_core::reconcile::workbench(c, ctx, acct, &month).map(Into::into)
+    })
+}
+
+/// Ticks a book entry as on the month's statement, or unticks it (#641).
+#[ic_cdk::update]
+fn tick_bank_reconcile(
+    bank_account_id: u64,
+    month: String,
+    journal_id: u64,
+    on: bool,
+) -> ApiResult<BankReconcileWorkView> {
+    let acct = id(bank_account_id)?;
+    let j = id(journal_id)?;
+    guard::update("tick_bank_reconcile", None, |c, ctx| {
+        bos_core::reconcile::tick(c, ctx, acct, &month, j, on).map(Into::into)
     })
 }
 

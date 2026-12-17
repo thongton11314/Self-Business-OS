@@ -1152,6 +1152,7 @@ fn setup_money(d: &dyn Driver, o: &mut Outcome) {
                     lines_matched: 0,
                     contains: BANK_FEE_TEXT.into(),
                     approved: None,
+                    for_difference: None,
                     unit_id: None,
                     archived: false,
                 },),

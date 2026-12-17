@@ -6,6 +6,8 @@ export const AdminPage = lazy(() => import("./AdminPage").then((m) => ({ default
 export const BankPage = lazy(() => import("./BankPage").then((m) => ({ default: m.BankPage })));
 export const BillsPage = lazy(() => import("./BillsPage").then((m) => ({ default: m.BillsPage })));
 export const BooksPage = lazy(() => import("./BooksPage").then((m) => ({ default: m.BooksPage })));
+export const AccountingStartPage = lazy(() => import("../books/AccountingStart").then((m) => ({ default: m.AccountingStartPage })));
+export const AccountantToolsPage = lazy(() => import("../books/AccountingStart").then((m) => ({ default: m.AccountantToolsPage })));
 export const SharedFilesPage = lazy(() => import("./SharedFilesPage").then((m) => ({ default: m.SharedFilesPage })));
 export const SharedInvoicePage = lazy(() => import("./SharedInvoicePage").then((m) => ({ default: m.SharedInvoicePage })));
 export const SalesPage = lazy(() => import("./SalesPage").then((m) => ({ default: m.SalesPage })));
