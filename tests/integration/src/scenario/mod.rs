@@ -18,6 +18,7 @@ pub mod data;
 pub mod driver;
 pub mod extras;
 pub mod net;
+pub mod regulars;
 pub mod shop;
 
 use std::collections::BTreeMap;
@@ -36,7 +37,7 @@ use data::*;
 use driver::{call, read, Driver};
 
 /// Version of the generated data. Bump it when the scenario changes.
-pub const SCENARIO_VERSION: u32 = 9;
+pub const SCENARIO_VERSION: u32 = 10;
 /// Seed of the day-by-day activity.
 pub const SEED: u64 = 0x0431_2026_0901;
 /// The organization's owner (the bootstrap identity, not a scenario key).
@@ -1992,6 +1993,17 @@ fn sales_for_day(
                 } else {
                     cash_cents += gross;
                 }
+            }
+            // Version 10 (#676): the regulars who came in today are on the file.
+            if matches!(c.sells, Sells::Salon | Sells::Bakery) {
+                let pool = regulars::pool(p.key);
+                let came = regulars::visitors(&pool, date);
+                let named = came.len().min(count as usize);
+                for (n, who) in came.into_iter().take(named).enumerate() {
+                    let sale = format!("{}-{}-{:04}", p.key, date, n + 1);
+                    regulars::name_on(&mut rows, &sale, who);
+                }
+                o.count("customer visits", named as u64);
             }
             let into = o.expected.entry(c.key).or_default();
             for (code, v) in e.by_code {
