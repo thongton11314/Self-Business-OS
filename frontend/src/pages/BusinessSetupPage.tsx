@@ -1,5 +1,5 @@
 // Admin > Business setup (#74; mockup board 17): companies and their offices and
-// locations, then the catalogs, then the owner's loans and past years.
+// locations, regions and districts (#703), then the catalogs, then the owner's loans and past years.
 // Nothing is deleted: companies and locations are archived and can be restored.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
@@ -13,6 +13,7 @@ import { managesOrganization } from "../setup/steps";
 import { useMe, useNodes } from "../shell/data";
 import { AccessMode, RoleKey } from "../bindings/organization/organization";
 import { CatalogsSection } from "./CatalogsSection";
+import { RegionsSection } from "../setup/RegionsSection";
 import { LoansSection, PastYearsSection } from "./OwnerMoneySections";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { useSetWorkStyle, useTeamByState, useWorkStyle, WorkStyleKey } from "../setup/workStyle";
@@ -92,6 +93,7 @@ export function BusinessSetupPage() {
   return (
     <>
       <BusinessSetupScreen nodes={nodes.data ?? []} zones={zones.data ?? []} actions={actions} google={google ? () => loadGoogleMaps(google) : undefined} />
+      <RegionsSection nodes={nodes.data ?? []} manages={canEdit} />
       {canEdit && <WorkStyleSection />}
       <div className="mt-10 max-w-5xl">
         <CatalogsSection canEdit={canEdit} />

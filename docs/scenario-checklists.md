@@ -95,7 +95,7 @@ Key facts to look for are in **bold**; dates are in 2026.
 
 ## Directives (#104)
 
-- [ ] Insights › Compare locations as the owner: two directives, Plano's holiday hours answered by Tina Vo, Lower Greenville's ice machine open until 18 December.
+- [ ] Insights › Directives and reviews as the owner: two directives, Plano's holiday hours answered by Tina Vo, Lower Greenville's ice machine open until 18 December.
 
 ## Bank reconciliation (#89)
 
