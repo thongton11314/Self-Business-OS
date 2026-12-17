@@ -1,8 +1,10 @@
 //! Performance reviews (#536; decision 0069; mockup board 62).
 //!
 //! - **Cycle:** someone with `people.manage` (HR, the owner) starts a cycle for
-//!   a period, yearly by default. Everyone with a job at a company the starter
-//!   manages during the period gets one review, with a reviewer: their job's
+//!   a period, yearly by default, for one company (#618, decision 0080; an
+//!   older client's input without one covers every company the starter
+//!   manages). Everyone with a job at that company during the period gets one
+//!   review, with a reviewer: their job's
 //!   manager, else a location manager at their place, else an owner. Nobody
 //!   reviews themselves. Each person gets a self-review task and each reviewer a
 //!   review task.
@@ -70,6 +72,9 @@ pub struct CycleInput {
     pub last_day: String,
     pub self_due: String,
     pub manager_due: String,
+    /// Only this company (#618); none covers every company the starter
+    /// manages people at.
+    pub company_id: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -299,10 +304,20 @@ fn pick_reviewer(
     by_role("owner", root)
 }
 
-/// Starts a cycle for the companies the caller manages people at. Returns the
-/// cycle id and how many reviews it opened. Audited.
+/// Starts a cycle for the companies the caller manages people at, or for one
+/// of them (#618). Returns the cycle id and how many reviews it opened. Audited.
 pub fn start_cycle(conn: &Connection, ctx: &Ctx, input: &CycleInput) -> CoreResult<(i64, u32)> {
-    let companies = companies_with(conn, ctx, cap::PEOPLE_MANAGE)?;
+    let mut companies = companies_with(conn, ctx, cap::PEOPLE_MANAGE)?;
+    if let Some(c) = input.company_id {
+        let kind: Option<String> = conn
+            .query_row("SELECT kind FROM node WHERE id = ?1", [c], |r| r.get(0))
+            .optional()?;
+        if kind.as_deref() != Some("legal_entity") {
+            return Err(CoreError::Invalid(format!("{c} is not a company")));
+        }
+        access::authorize(conn, ctx, cap::PEOPLE_MANAGE, c)?;
+        companies.retain(|&x| x == c);
+    }
     if companies.is_empty() {
         access::authorize(conn, ctx, cap::PEOPLE_MANAGE, root(conn)?)?;
     }
@@ -425,20 +440,69 @@ pub fn start_cycle(conn: &Connection, ctx: &Ctx, input: &CycleInput) -> CoreResu
         &audit::Event::ok("people.review_cycle")
             .node(root)
             .record(&format!("review_cycle:{cycle}"))
-            .after(format!("{name}|{first}|{last}|{opened}").as_bytes()),
+            .after(
+                format!(
+                    "{name}|{first}|{last}|{opened}|{}",
+                    input
+                        .company_id
+                        .map_or_else(|| "all".to_string(), |c| c.to_string())
+                )
+                .as_bytes(),
+            ),
     )?;
     Ok((cycle, opened))
 }
 
-/// Every cycle, newest first, for anyone with a role.
+/// The cycles for companies where the caller holds a role (#618, 0080), newest
+/// first: a cycle shows when one of its reviews is at such a company, or the
+/// caller started it. Other companies' cycles stay out of sight.
 pub fn cycles(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Cycle>> {
-    if access::active_grants(conn, &ctx.actor, ctx.now_ns)?.is_empty() {
+    let grants = access::active_grants(conn, &ctx.actor, ctx.now_ns)?;
+    if grants.is_empty() {
         return Err(CoreError::Denied("needs a role in this business".into()));
     }
+    // Companies a grant sits at, above or below.
+    let mut reach = std::collections::HashSet::new();
+    let all: Vec<i64> = conn
+        .prepare_cached("SELECT id FROM node WHERE kind = 'legal_entity'")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut below = std::collections::HashSet::new();
+    for g in &grants {
+        below.extend(access::ancestors(conn, g.node_id)?);
+    }
+    for c in all {
+        if below.contains(&c)
+            || access::ancestors(conn, c)?
+                .iter()
+                .any(|a| grants.iter().any(|g| g.node_id == *a))
+        {
+            reach.insert(c);
+        }
+    }
+    let mut at: std::collections::HashMap<i64, Vec<i64>> = std::collections::HashMap::new();
+    let mut stmt = conn.prepare_cached("SELECT DISTINCT cycle_id, company_id FROM perf_review")?;
+    for row in stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+        let (cycle, company) = row?;
+        at.entry(cycle).or_default().push(company);
+    }
     let mut stmt = conn.prepare_cached(
-        "SELECT id, name, first_day, last_day, self_due, manager_due FROM review_cycle ORDER BY id DESC LIMIT 50",
+        "SELECT id, name, first_day, last_day, self_due, manager_due, created_by FROM review_cycle ORDER BY id DESC",
     )?;
-    let out = stmt.query_map([], cycle_row)?.collect::<Result<_, _>>()?;
+    let mut out = Vec::new();
+    for row in stmt.query_map([], |r| Ok((cycle_row(r)?, r.get::<_, String>(6)?)))? {
+        let (c, by) = row?;
+        let seen = by == ctx.actor
+            || at
+                .get(&c.id)
+                .is_some_and(|cs| cs.iter().any(|x| reach.contains(x)));
+        if seen {
+            out.push(c);
+            if out.len() == 50 {
+                break;
+            }
+        }
+    }
     Ok(out)
 }
 

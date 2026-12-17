@@ -75,6 +75,9 @@ pub struct PerfCycleInput {
     pub last_day: String,
     pub self_due: String,
     pub manager_due: String,
+    /// Only this company (#618); none covers every company the caller manages
+    /// people at.
+    pub company_id: Option<u64>,
 }
 
 impl From<PerfCycleInput> for p::CycleInput {
@@ -85,6 +88,7 @@ impl From<PerfCycleInput> for p::CycleInput {
             last_day: c.last_day,
             self_due: c.self_due,
             manager_due: c.manager_due,
+            company_id: c.company_id.map(|v| v as i64),
         }
     }
 }
