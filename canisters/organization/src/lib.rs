@@ -4067,9 +4067,8 @@ fn handover_candidates() -> ApiResult<Vec<HandoverCandidate>> {
     })
 }
 
-/// The owner offers the organization to someone with access, choosing whether
-/// they stay on as Admin or leave. Needs a freshly confirmed authenticator code.
-/// Both are emailed; the new owner has 7 days to accept.
+/// A full handover. Refused since decision 0094 (hand over by adding the new
+/// owner, then stepping down); kept so the interface doesn't break.
 #[ic_cdk::update]
 fn start_ownership_handover(to: Principal, keep_as: HandoverKeepAs) -> ApiResult<HandoverView> {
     let out = guard::update("start_ownership_handover", None, |c, ctx| {
@@ -4080,7 +4079,8 @@ fn start_ownership_handover(to: Principal, keep_as: HandoverKeepAs) -> ApiResult
 }
 
 /// The named new owner accepts, with a freshly confirmed authenticator code.
-/// The Owner role moves 72 hours later; either side can cancel until then.
+/// A new owner is an owner at once (0094); a full handover opened before 0094
+/// still moves the Owner role 72 hours later.
 #[ic_cdk::update]
 fn accept_ownership_handover(handover_id: u64) -> ApiResult<HandoverView> {
     let handover = id(handover_id)?;
@@ -4103,9 +4103,9 @@ fn cancel_ownership_handover(handover_id: u64) -> ApiResult<HandoverView> {
     out
 }
 
-/// An owner offers to share ownership: `to` becomes a co-owner 24 hours after
-/// accepting, and the owner stays on (decision 0050). Same authenticator codes
-/// and confirmed emails as a handover.
+/// Add owner (decision 0094): any owner or Global Admin offers ownership to
+/// someone with access; they are an owner as soon as they accept with their
+/// authenticator code. Both need confirmed emails; everyone is emailed.
 #[ic_cdk::update]
 fn offer_co_ownership(to: Principal) -> ApiResult<HandoverView> {
     let out = guard::update("offer_co_ownership", None, |c, ctx| {
@@ -4124,7 +4124,8 @@ fn owners_overview() -> ApiResult<OwnersView> {
     })
 }
 
-/// An Admin removes an owner, or an owner steps down, after 24 hours (0051).
+/// An owner or Global Admin removes an owner, or an owner steps down, after 24
+/// hours (0094).
 /// Needs a freshly confirmed authenticator code; another owner must remain.
 #[ic_cdk::update]
 fn start_owner_removal(
@@ -4149,12 +4150,25 @@ fn start_admin_removal(target: Principal) -> ApiResult<OwnerRemovalView> {
     out
 }
 
-/// Cancels a waiting removal: any other Admin, or whoever started it.
+/// Cancels a waiting removal: anyone else who may remove that role, or whoever
+/// started it.
 #[ic_cdk::update]
 fn cancel_owner_removal(removal_id: u64) -> ApiResult<OwnerRemovalView> {
     let removal = id(removal_id)?;
     let out = guard::update("cancel_owner_removal", None, |c, ctx| {
         bos_core::owners::cancel_removal(c, ctx, removal).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
+/// The owner being removed objects (decision 0094): every owner and Global
+/// Admin is emailed; the removal still goes ahead unless someone cancels it.
+#[ic_cdk::update]
+fn object_to_owner_removal(removal_id: u64) -> ApiResult<OwnerRemovalView> {
+    let removal = id(removal_id)?;
+    let out = guard::update("object_to_owner_removal", None, |c, ctx| {
+        bos_core::owners::object(c, ctx, removal).map(Into::into)
     });
     mailer::kick();
     out

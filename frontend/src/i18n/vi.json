@@ -11532,12 +11532,12 @@
     "source": "a28aac63"
   },
   "owner.title": {
-    "text": "Chuyển giao quyền sở hữu",
-    "source": "013172bb"
+    "text": "Chủ sở hữu",
+    "source": "3eb12505"
   },
   "owner.help": {
-    "text": "Trao tổ chức cho người đã có quyền truy cập, hoặc chia sẻ với họ làm đồng sở hữu. Họ chấp nhận bằng mã xác thực, và thay đổi diễn ra sau 72 giờ (24 giờ với đồng sở hữu).",
-    "source": "1f2e2512"
+    "text": "Doanh nghiệp luôn có ít nhất một chủ sở hữu. Chủ sở hữu và Quản trị viên toàn cầu thêm chủ sở hữu; người mới chấp nhận bằng mã xác thực của họ và trở thành chủ sở hữu ngay. Để chuyển giao doanh nghiệp, hãy thêm chủ sở hữu mới, rồi rút lui.",
+    "source": "adda93cf"
   },
   "owner.loading": {
     "text": "Đang tải…",
@@ -11639,10 +11639,6 @@
     "text": "{name} không chấp nhận trong 7 ngày. Không có gì thay đổi.",
     "source": "3b9d9008"
   },
-  "owner.start": {
-    "text": "Bắt đầu chuyển giao",
-    "source": "92b10927"
-  },
   "owner.newOwner": {
     "text": "Chủ sở hữu mới",
     "source": "87b72e76"
@@ -11650,10 +11646,6 @@
   "owner.pick": {
     "text": "Chọn một người có quyền truy cập",
     "source": "c4b36766"
-  },
-  "owner.youAfter": {
-    "text": "Bạn sau khi chuyển giao",
-    "source": "e7173200"
   },
   "owner.keep.admin": {
     "text": "Ở lại với vai trò Quản trị viên toàn cầu",
@@ -11664,28 +11656,24 @@
     "source": "4d2f8356"
   },
   "owner.separate": {
-    "text": "Chỉ chọn được người đã có quyền truy cập. Việc chuyển giao chuyển vai trò Chủ sở hữu trong ứng dụng; quyền điều khiển hosting và danh tính sao lưu là riêng và chỉ chuyển theo sổ tay vận hành hosting.",
-    "source": "24d097f8"
-  },
-  "owner.startButton": {
-    "text": "Bắt đầu chuyển giao",
-    "source": "4f442d87"
+    "text": "Chỉ chọn được người đã có quyền truy cập. Quyền điều khiển hosting và danh tính sao lưu là riêng, chỉ chuyển theo sổ tay hosting.",
+    "source": "472b2c2e"
   },
   "owner.notOwner": {
-    "text": "Chỉ chủ sở hữu mới có thể trao tổ chức, và chỉ Quản trị viên toàn cầu mới thêm đồng sở hữu.",
-    "source": "265047d7"
+    "text": "Chỉ chủ sở hữu hoặc Quản trị viên toàn cầu mới thêm được chủ sở hữu.",
+    "source": "6a451927"
   },
   "owner.whyTitle": {
-    "text": "Vì sao 72 giờ",
-    "source": "e5bb19b5"
+    "text": "Cách giữ an toàn",
+    "source": "d00dfde6"
   },
   "owner.why": {
-    "text": "Một phiên đăng nhập bị đánh cắp không thể chiếm ứng dụng: cả hai người đều nhận email ở mỗi bước, một trong hai có thể hủy cho đến khi hết thời gian chờ, và cả hai bước đều cần mã xác thực.",
-    "source": "dba6c7be"
+    "text": "Cả hai nhập mã xác thực, cả hai email đều đã xác nhận, và mọi chủ sở hữu và Quản trị viên toàn cầu nhận email ở mỗi bước. Gỡ một chủ sở hữu phải chờ 24 giờ, người đó được báo ngay, và người khác có thể hủy. Doanh nghiệp luôn giữ ít nhất một chủ sở hữu.",
+    "source": "e4810631"
   },
   "admin.link.owner": {
     "text": "Chủ sở hữu",
-    "source": "9b22be74"
+    "source": "3eb12505"
   },
   "views.title": {
     "text": "Chế độ xem đã lưu",
@@ -11832,8 +11820,8 @@
     "source": "45c5bb73"
   },
   "owner.confirmEmailFirst": {
-    "text": "Hãy xác nhận email trước khi chuyển giao: cả hai người đều cần có.",
-    "source": "c5f06889"
+    "text": "Hãy xác nhận email trước khi thêm chủ sở hữu: cả hai người đều cần.",
+    "source": "a9745a3c"
   },
   "owner.confirmEmailLink": {
     "text": "Xác nhận ở trang Tôi",
@@ -11847,57 +11835,37 @@
     "text": "Chủ sở hữu mới phải xác nhận email ở trang Tôi. Không ai được mời hoặc cấp quyền Chủ sở hữu trực tiếp.",
     "source": "c09c6134"
   },
-  "owner.keep.owner": {
-    "text": "Tiếp tục là Chủ sở hữu (thêm đồng sở hữu)",
-    "source": "ec5600fb"
-  },
   "owner.keep.owner.detail": {
-    "text": "{name} tiếp tục là Chủ sở hữu; sau đó cả hai cùng sở hữu tổ chức.",
-    "source": "e06681f9"
-  },
-  "owner.startButtonCo": {
-    "text": "Đề nghị đồng sở hữu",
-    "source": "fda41101"
-  },
-  "owner.startCo": {
-    "text": "Thêm đồng sở hữu",
-    "source": "e69b0081"
+    "text": "{name} vẫn là chủ sở hữu; cả hai cùng sở hữu tổ chức.",
+    "source": "e719cc1a"
   },
   "owner.offerTitleCo": {
-    "text": "{name} muốn bạn cùng sở hữu tổ chức",
-    "source": "0bf9999e"
+    "text": "{name} muốn thêm bạn làm chủ sở hữu",
+    "source": "d1206d9c"
   },
   "owner.openTitleCo": {
-    "text": "Đang thêm {name} làm đồng sở hữu",
-    "source": "6736c478"
+    "text": "Đang thêm {name} làm chủ sở hữu",
+    "source": "021857f5"
   },
   "owner.offerLeadCo": {
-    "text": "Bạn sẽ trở thành chủ sở hữu cùng họ: mọi công ty, nhân sự và tiền. Chỉ chấp nhận nếu bạn đã biết trước.",
-    "source": "07704ba8"
-  },
-  "owner.step.waitCo": {
-    "text": "Chờ 24 giờ · còn {days} ngày {hours} giờ",
-    "source": "a28df71d"
-  },
-  "owner.step.waitLaterCo": {
-    "text": "Chờ 24 giờ",
-    "source": "227fe9c9"
+    "text": "Bạn sẽ trở thành chủ sở hữu cùng những người khác: mọi công ty, nhân sự và tiền bạc. Chỉ chấp nhận nếu bạn đã biết trước việc này.",
+    "source": "733bcb94"
   },
   "owner.step.becomesCo": {
-    "text": "{name} trở thành đồng sở hữu",
-    "source": "6748cb97"
+    "text": "{name} trở thành chủ sở hữu",
+    "source": "fea43212"
   },
   "owner.ended.doneCo": {
-    "text": "Xong: {name} giờ là đồng sở hữu.",
-    "source": "1d5e849b"
+    "text": "Xong: {name} giờ là chủ sở hữu.",
+    "source": "78a7c854"
   },
   "owners.title": {
-    "text": "Chủ sở hữu và quản trị viên",
-    "source": "24a8e4a4"
+    "text": "Chủ sở hữu và Quản trị viên toàn cầu",
+    "source": "067f938d"
   },
   "owners.help": {
-    "text": "Quản trị viên toàn cầu thêm và gỡ chủ sở hữu và các Quản trị viên toàn cầu khác; mỗi lần gỡ chờ 24 giờ và bất kỳ Quản trị viên toàn cầu nào khác cũng có thể hủy. Chủ sở hữu có thể tự rút lui. Tổ chức luôn giữ ít nhất một chủ sở hữu và một Quản trị viên toàn cầu. Khi chưa có Quản trị viên toàn cầu, chủ sở hữu tự làm việc này.",
-    "source": "4df0a7ee"
+    "text": "Chủ sở hữu và Quản trị viên toàn cầu gỡ chủ sở hữu; Quản trị viên toàn cầu gỡ Quản trị viên toàn cầu. Mỗi lần gỡ chờ 24 giờ, người đó được báo, và người khác có quyền gỡ có thể hủy. Chủ sở hữu rút lui sau 24 giờ. Doanh nghiệp luôn giữ ít nhất một chủ sở hữu và một Quản trị viên toàn cầu.",
+    "source": "db3b1997"
   },
   "owners.owners": {
     "text": "Chủ sở hữu",
@@ -11936,8 +11904,8 @@
     "source": "2f75fea4"
   },
   "owners.lastOwner": {
-    "text": "Bạn là chủ sở hữu duy nhất. Hãy thêm đồng sở hữu ở trên trước khi rút lui.",
-    "source": "77328931"
+    "text": "Bạn là chủ sở hữu duy nhất. Hãy thêm chủ sở hữu khác ở trên trước khi rút lui.",
+    "source": "c1a10a10"
   },
   "owners.noAdmins": {
     "text": "Chưa có Quản trị viên toàn cầu. Chủ sở hữu thêm họ ở mục Quyền truy cập.",
@@ -11948,8 +11916,8 @@
     "source": "104a3575"
   },
   "owners.lastAdmin": {
-    "text": "Bạn là Quản trị viên toàn cầu duy nhất, nên chưa thể rút lui cho đến khi chủ sở hữu thêm người khác.",
-    "source": "c1f25896"
+    "text": "Bạn là Quản trị viên toàn cầu duy nhất, nên chưa thể rút lui cho đến khi có người thêm một người khác.",
+    "source": "db5072a8"
   },
   "scope.kind.Organization": {
     "text": "Tổ chức",
@@ -12284,8 +12252,8 @@
     "source": "e43d6b0f"
   },
   "menu.sub.ownership": {
-    "text": "Quyền sở hữu",
-    "source": "5bfe229e"
+    "text": "Chủ sở hữu",
+    "source": "3eb12505"
   },
   "tasks.approve": {
     "text": "Duyệt",
@@ -18128,7 +18096,7 @@
     "source": "dfcbfaa8"
   },
   "plan.rulesReadOnly": {
-    "text": "Chỉ chủ hoặc Quản trị toàn cục mới đổi được.",
+    "text": "Chỉ chủ hoặc Quản trị toàn cầu mới đổi được.",
     "source": "16a782c8"
   },
   "plan.ruleOpen": {
@@ -18586,5 +18554,37 @@
   "bill.backToInvoices": {
     "text": "Quay lại hóa đơn bán",
     "source": "8aa3ed65"
+  },
+  "owner.openLeadCo": {
+    "text": "Chưa có gì thay đổi cho đến khi họ chấp nhận. Người đã thêm họ, bất kỳ chủ sở hữu hay Quản trị viên toàn cầu nào cũng có thể hủy trước đó.",
+    "source": "2feeae62"
+  },
+  "owner.add": {
+    "text": "Thêm chủ sở hữu",
+    "source": "3e48e378"
+  },
+  "owner.addLead": {
+    "text": "Họ có toàn quyền trong doanh nghiệp: mọi công ty, nhân sự và tiền bạc.",
+    "source": "f4841dcc"
+  },
+  "owner.addNote": {
+    "text": "Bạn nhập mã xác thực của mình. Họ có 7 ngày để chấp nhận bằng mã của họ và trở thành chủ sở hữu ngay khi chấp nhận. Trước đó bạn, chủ sở hữu khác hoặc Quản trị viên toàn cầu nào cũng có thể hủy. Mọi chủ sở hữu và Quản trị viên toàn cầu đều nhận email.",
+    "source": "548d59f6"
+  },
+  "owner.addButton": {
+    "text": "Gửi lời mời làm chủ sở hữu",
+    "source": "1ba4ebb2"
+  },
+  "owners.objected": {
+    "text": "{name} đã phản đối · {when}",
+    "source": "3f9ba809"
+  },
+  "owners.object": {
+    "text": "Tôi phản đối",
+    "source": "8edd689b"
+  },
+  "owners.objectHelp": {
+    "text": "Phản đối sẽ báo cho mọi chủ sở hữu và Quản trị viên toàn cầu. Ai trong số họ cũng có thể hủy; nếu không ai hủy, việc gỡ vẫn diễn ra.",
+    "source": "cfc81b44"
   }
 }

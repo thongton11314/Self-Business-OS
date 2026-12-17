@@ -106,7 +106,7 @@ test("on Settings only Settings is open, under Pinned at the bottom of the menu 
   // Pinned screens sit above Settings.
   expect(await within(menu).findByRole("link", { name: "Bank · Inbox" })).toHaveAttribute("href", "/bank?tab=inbox");
   const links = items(menu);
-  expect(links.slice(-10)).toEqual(["Settings", "Business setup", "Integrations", "Invitations", "Roles and access", "Access review", "Dashboards builder", "Operations", "Audit trail", "Ownership"]);
+  expect(links.slice(-10)).toEqual(["Settings", "Business setup", "Integrations", "Invitations", "Roles and access", "Access review", "Dashboards builder", "Operations", "Audit trail", "Owners"]);
   expect(links).not.toContain("Invoices");
   expect(within(menu).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/admin");
   expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
