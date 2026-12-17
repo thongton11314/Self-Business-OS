@@ -1,11 +1,14 @@
 // Moving a lost sign-in to a new device (#376, decision 0043). The owner makes a
 // one-time link for a person; they sign in on the new device and open it, and
-// their access and directory record move there.
+// their access and directory record move there. A new sign-in that doesn't
+// prove the person's email waits for the owner or a Global Admin to let it in
+// (decision 0099).
 import { Principal } from "@icp-sdk/core/principal";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
 import type { SignInMoveStarted } from "../bindings/organization/organization";
+import { signInEnding } from "../auth/attributes";
 import { useT } from "../i18n";
 import { appOrigin, qrDataUrl } from "../pages/InvitationsPage";
 import { LinkShare } from "../pages/LinkShare";
@@ -59,5 +62,44 @@ export function MoveLink({ started, name, onDone }: { started: SignInMoveStarted
         {t("move.close")}
       </button>
     </div>
+  );
+}
+
+/**
+ * Moves waiting to be let in (0099): the new sign-in opened the link but didn't
+ * prove the person's email. Check its ending with the person, then let it in
+ * with your authenticator code.
+ */
+export function HeldMoves({ api }: { api: Pick<Api, "held_sign_in_moves" | "let_in_sign_in_move"> }) {
+  const { t } = useT();
+  const qc = useQueryClient();
+  const held = useQuery({ queryKey: ["held-moves"], queryFn: async () => ok(await api.held_sign_in_moves()), retry: false });
+  const letIn = useMutation({
+    mutationFn: async (id: bigint) => ok(await api.let_in_sign_in_move(id)),
+    onSuccess: () => qc.invalidateQueries({ predicate: (q) => ["held-moves", "grants", "pending", "people"].includes(q.queryKey[0] as string) }),
+  });
+  if (!held.data?.length) return null;
+  return (
+    <section aria-labelledby="held-moves" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950">
+      <h3 id="held-moves" className="font-semibold">
+        {t("move.heldTitle")}
+      </h3>
+      <p className="mt-1">{t("move.heldHelp")}</p>
+      <ul className="mt-2 space-y-2">
+        {held.data.map((h) => (
+          <li key={h.id.toString()} className="flex flex-wrap items-center justify-between gap-2">
+            <span>{t("move.heldRow", { name: h.name, ending: signInEnding(h.to.toText()), by: h.started_by })}</span>
+            <button type="button" className={button} disabled={letIn.isPending} onClick={() => letIn.mutate(h.id)}>
+              {t("move.letIn")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {letIn.error && (
+        <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-400">
+          {letIn.error.message.replace(/^code-(setup-)?required:\s*/, "")}
+        </p>
+      )}
+    </section>
   );
 }

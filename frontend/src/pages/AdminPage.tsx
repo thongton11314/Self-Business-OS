@@ -2,7 +2,7 @@
 // (#75). The canister decides every rule; this screen only reflects them.
 import { PersonLabel, SignInId, usePeopleNames } from "../people/names";
 import { DigestSection } from "./DigestSection";
-import { MoveSignIn } from "../security/SignInMove";
+import { HeldMoves, MoveSignIn } from "../security/SignInMove";
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -230,6 +230,7 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
     <div>
       <h2 className="text-lg font-semibold">{t("admin.access")}</h2>
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t("admin.accessHelp", { place: name(scope) })}</p>
+      {isOwner && api && <HeldMoves api={api} />}
       {revoke.isError && (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           {revoke.error.message}

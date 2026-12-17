@@ -1,6 +1,7 @@
 //! Moving a lost sign-in to a new device through the canister (#376): the owner
 //! makes a link with a fresh code, a brand-new sign-in opens it, and the access
-//! moves there while the old sign-in loses it.
+//! moves there while the old sign-in loses it. A sign-in that doesn't prove the
+//! person's email waits for the owner to let it in (decision 0099).
 #![cfg(not(target_arch = "wasm32"))]
 
 use integration_tests::{call_query as query, call_update as update, *};
@@ -91,8 +92,9 @@ fn a_new_sign_in_takes_over_a_lost_ones_access() {
     let link_code = started.link.rsplit('#').next().unwrap().to_string();
     assert_eq!(link_code.len(), 64);
 
-    // The new sign-in has no access, yet its call gets through while a move is open.
-    let moved = update::<ApiResult<SignInMoved>>(
+    // The new sign-in has no access, yet its call gets through while a move is
+    // open. It signed in with no provider email here, so it waits (0099).
+    let held = update::<ApiResult<SignInMoved>>(
         &pic,
         id,
         sam_new,
@@ -100,6 +102,19 @@ fn a_new_sign_in_takes_over_a_lost_ones_access() {
         (link_code.clone(),),
     )
     .unwrap();
+    assert!(held.held);
+    assert!(query::<ApiResult<Me>>(&pic, id, sam_new, "whoami", ())
+        .map(|m| m.grants.is_empty())
+        .unwrap_or(true));
+    let waiting =
+        query::<ApiResult<Vec<HeldSignInMove>>>(&pic, id, owner, "held_sign_in_moves", ()).unwrap();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting[0].to, sam_new);
+    // The owner, whose code is still fresh, lets it in.
+    let moved =
+        update::<ApiResult<SignInMoved>>(&pic, id, owner, "let_in_sign_in_move", (waiting[0].id,))
+            .unwrap();
+    assert!(!moved.held);
     assert_eq!((moved.grants, moved.waiting), (1, 0));
     let me = query::<ApiResult<Me>>(&pic, id, sam_new, "whoami", ()).unwrap();
     assert!(me.grants.iter().any(|g| g.role == RoleKey::Staff));

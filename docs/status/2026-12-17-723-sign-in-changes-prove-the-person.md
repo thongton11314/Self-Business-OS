@@ -1,0 +1,1 @@
+| 2026-12-17 | Move sign-in checks the new sign-in's verified email, else waits for the owner or a Global Admin to let it in with a code (list on Settings › Access); the sign-in ID on a person's page is read-only until Edit and needs a code to change ([0099](../decisions/0099-sign-in-changes-prove-the-person.md)) | #723 |
