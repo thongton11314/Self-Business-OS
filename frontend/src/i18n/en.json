@@ -3695,7 +3695,6 @@
   "newHire.firstDay": "First day",
   "newHire.opens": "The app opens fully {when}. Until then you see only this page.",
   "newHire.payNote": "Pay details go to payroll directly; they are never typed into this page.",
-  "hire.youStart": "You start at {place} on {date}. The rest of the app opens {when}. Until then, here's what to get ready.",
   "menu.sub.training": "Training",
   "ann.crumb": "People",
   "ann.sub": "Send news to your team and see who has read it.",

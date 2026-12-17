@@ -14783,10 +14783,6 @@
     "text": "Thông tin lương được gửi thẳng cho bộ phận tính lương; không bao giờ nhập vào trang này.",
     "source": "e445dfe5"
   },
-  "hire.youStart": {
-    "text": "Bạn bắt đầu làm tại {place} vào ngày {date}. Các phần khác của ứng dụng mở lúc {when}. Trước đó, đây là những việc cần chuẩn bị.",
-    "source": "d663aa69"
-  },
   "menu.sub.training": {
     "text": "Đào tạo",
     "source": "885f2857"
