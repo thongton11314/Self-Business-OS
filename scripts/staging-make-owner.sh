@@ -16,8 +16,8 @@ cd "$(dirname "$0")/.."
 source scripts/config.sh
 export BOS_ENV=staging
 DIR="${1:?folder with the staging artifact and staging-tools.wasm}"
-FROM="${2:?the current owner's sign-in ID}"
-TO="${3:?the new owner's sign-in ID}"
+FROM="${2:?the current owner sign-in ID}"
+TO="${3:?the new owner sign-in ID}"
 THEN="${4:?owner or admin}"
 ID=ci-deployer
 [[ "$THEN" == owner || "$THEN" == admin ]] || { echo "the last argument is owner or admin" >&2; exit 1; }
@@ -58,12 +58,12 @@ note "Upgrading staging to the staging-tools build."
 icpe canister install organization --wasm "$tools" --mode upgrade --yes >/dev/null
 note "Making the new owner."
 if ICP_BIN=icp ICP_IDENTITY="$ID" target/debug/staging_make_owner "$FROM" "$TO" "$THEN"; then
-  result="done"
+  result=ok
 else
-  result="failed"
+  result=failed
 fi
 restore
-if [[ "$result" == done ]]; then
+if [[ "$result" == "ok" ]]; then
   {
     echo "### Staging: make owner now"
     echo
