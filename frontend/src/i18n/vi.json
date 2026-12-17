@@ -4047,6 +4047,34 @@
     "text": "Hiện cả nhân viên cũ",
     "source": "8187111b"
   },
+  "people.search": {
+    "text": "Tìm",
+    "source": "c646a2c9"
+  },
+  "people.searchHint": {
+    "text": "Tên, mã đăng nhập, số điện thoại hoặc email",
+    "source": "c0a20f13"
+  },
+  "people.noMatch": {
+    "text": "Không có ai khớp với “{query}”.",
+    "source": "c9f18270"
+  },
+  "people.clearSearch": {
+    "text": "Xóa tìm kiếm",
+    "source": "5a13e946"
+  },
+  "people.matched.email": {
+    "text": "Email: {value}",
+    "source": "4dde1dba"
+  },
+  "people.matched.phone": {
+    "text": "Điện thoại: {value}",
+    "source": "659fb772"
+  },
+  "people.matched.id": {
+    "text": "Mã đăng nhập: {value}",
+    "source": "b1e7c870"
+  },
   "people.nobody": {
     "text": "Chưa có ai ở đây.",
     "source": "a5b91988"
