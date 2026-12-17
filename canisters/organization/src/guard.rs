@@ -595,6 +595,13 @@ pub const BENCH_METHODS: &[(&str, Access)] = &[
 #[cfg(not(feature = "bench"))]
 pub const BENCH_METHODS: &[(&str, Access)] = &[];
 
+/// Staging-only methods (the `staging-tools` feature, decision 0087; never in a
+/// release, and not in the Candid file).
+#[cfg(feature = "staging-tools")]
+pub const STAGING_METHODS: &[(&str, Access)] = &[("staging_make_owner", Access::Controller)];
+#[cfg(not(feature = "staging-tools"))]
+pub const STAGING_METHODS: &[(&str, Access)] = &[];
+
 /// Query methods (#454). Called as an update by anyone but a controller,
 /// one is dropped in `inspect_message`: the reply is the same, the canister
 /// would pay for it. Must match the Candid file (test in lib.rs).
@@ -788,6 +795,7 @@ pub fn access_of(method: &str) -> Option<Access> {
     METHODS
         .iter()
         .chain(BENCH_METHODS)
+        .chain(STAGING_METHODS)
         .find(|(m, _)| *m == method)
         .map(|(_, a)| *a)
 }
