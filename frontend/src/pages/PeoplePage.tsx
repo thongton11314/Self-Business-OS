@@ -47,7 +47,12 @@ export function titleText(j: JobView): string {
   return j.title_archived ? translate(getLang(), "people.archivedTitle", { title: j.job_title }) : j.job_title;
 }
 
-/** People to show: current staff, or everyone when `former` is on, at `place` if set. */
+/**
+ * People to show: current staff, or everyone when `former` is on, at `place` if set.
+ * People with access but no job, like the owner or a Global Admin who added
+ * themselves on Me (#389), show too while no place is picked (#725): the
+ * canister only lists them to people who can see where they have access.
+ */
 export function filterPeople(people: readonly PersonView[], former: boolean, place: bigint | undefined, nodes: readonly NodeView[]): PersonView[] {
   const under = (id: bigint): boolean => {
     if (place === undefined) return true;
@@ -56,7 +61,12 @@ export function filterPeople(people: readonly PersonView[], former: boolean, pla
     }
     return false;
   };
-  return people.map((p) => ({ ...p, jobs: p.jobs.filter((j) => (former || j.current) && under(j.location_id ?? j.company_id)) })).filter((p) => p.jobs.length > 0);
+  const out: PersonView[] = [];
+  for (const p of people) {
+    const jobs = p.jobs.filter((j) => (former || j.current) && under(j.location_id ?? j.company_id));
+    if (jobs.length > 0 || (p.jobs.length === 0 && place === undefined)) out.push({ ...p, jobs });
+  }
+  return out;
 }
 
 export type PeopleActions = {
@@ -251,8 +261,27 @@ export function PeopleScreen({
               </tr>
             </thead>
             <tbody>
-              {shown.flatMap((p) =>
-                p.jobs.map((j, i) => (
+              {shown.flatMap((p) => [
+                ...(p.jobs.length === 0
+                  ? [
+                      <tr key={`${p.id}-none`} className="border-t border-slate-200 dark:border-slate-800">
+                        <td className="py-2">
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-2 text-left font-medium text-teal-700 hover:underline dark:text-teal-400"
+                            onClick={async () => setOpen(await actions.open(p.id))}
+                          >
+                            {p.picture_file_id !== undefined && <Avatar name={p.display_name} fileId={p.picture_file_id} size="sm" />}
+                            {p.display_name}
+                          </button>
+                          <MatchedOn person={p} matched={matchedOn.get(p.id)} />
+                        </td>
+                        <td className="text-slate-500 dark:text-slate-400">{t("people.noJob")}</td>
+                        <td colSpan={4} />
+                      </tr>,
+                    ]
+                  : []),
+                ...p.jobs.map((j, i) => (
                   <tr key={`${p.id}-${j.id}`} className="border-t border-slate-200 dark:border-slate-800">
                     <td className="py-2">
                       {i === 0 && (
@@ -281,7 +310,7 @@ export function PeopleScreen({
                     <td>{j.current ? PAY_LABEL[j.pay_type] : t("people.left", { date: j.end_date ?? "" })}</td>
                   </tr>
                 )),
-              )}
+              ])}
             </tbody>
           </table>
         </div>
