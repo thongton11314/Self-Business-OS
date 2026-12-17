@@ -8,6 +8,7 @@ import { ShiftRequestStatus } from "../bindings/organization/enums";
 import { ok, type Api } from "../api/organization";
 import { formatDateTime, longDate, useLang, useT, type MessageKey } from "../i18n";
 import { minOf, minText } from "./Schedule";
+import { AvailabilityChanges, MyAvailability } from "./Availability";
 
 const input = "min-h-11 rounded-md border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900";
 const button = "min-h-11 rounded-md border border-slate-300 px-4 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -217,6 +218,7 @@ export function MyShiftsTab({ api, places, nodes, nowMs }: { api: Api; places: r
       </section>
 
       <AskForm api={api} places={places} nodes={nodes} onSent={refresh} />
+      <MyAvailability api={api} nowMs={nowMs} />
       {notes}
     </div>
   );
@@ -342,6 +344,7 @@ export function ShiftRequestsPanel({ api, place }: { api: Api; place: string }) 
                   {t("shiftReq.clash")}
                 </p>
               )}
+              {r.outside_availability && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{t("avail.outside", { name: r.person_name })}</p>}
               {r.reminded_at_ns !== undefined && <p className="text-sm text-amber-900 dark:text-amber-200">{t("shiftReq.theyReminded", { name: r.person_name })}</p>}
               {backing === r.id ? (
                 <div className="flex flex-wrap items-end gap-2">
@@ -367,6 +370,7 @@ export function ShiftRequestsPanel({ api, place }: { api: Api; place: string }) 
           ))}
         </ul>
       </section>
+      <AvailabilityChanges api={api} />
       {place !== "" && <OpenShifts api={api} place={place} list={open.data ?? []} onChange={refresh} />}
       {notes}
     </div>

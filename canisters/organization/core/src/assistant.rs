@@ -893,7 +893,7 @@ fn read_tools_second() -> Value {
     json!([
         {
             "name": "shift_requests",
-            "description": "Shift requests from Time, My shifts and the Schedule's Requests panel: the person's own requests (waiting, approved, sent back, cancelled, expired or filled by someone else) with who each waits on, the open shifts they could ask for, and, for someone who plans a place, the requests waiting on them with the person's scheduled hours that week and any clash. Reading only; asking, approving and reminding happen on the screen.",
+            "description": "Shift requests and availability from Time, My shifts and the Schedule's Requests panel: when the person said they can work (and a change waiting), their own requests (waiting, approved, sent back, cancelled, expired or filled by someone else) with who each waits on, the open shifts they could ask for, and, for someone who plans a place, the requests waiting on them with the person's scheduled hours that week and any clash. Reading only; asking, approving and reminding happen on the screen.",
             "strict": true,
             "input_schema": {
                 "type": "object",
@@ -1257,13 +1257,32 @@ fn shift_requests(conn: &Connection, ctx: &Ctx, red: &mut Redactor) -> CoreResul
             })
         })
         .collect();
+    // When the caller can work (#597): in force, and a change waiting.
+    let my = crate::availability::mine(conn, ctx)?;
+    let when = json!({
+        "in_force": my.in_force.as_ref().map(|v| json!({
+            "from": v.effective_from,
+            "days": crate::availability::days_text(&v.days),
+            "most_hours_a_week": v.max_week_min.map(|m| m / 60),
+        })),
+        "change_waiting": my.pending.as_ref().map(|v| json!({
+            "from": v.effective_from,
+            "days": crate::availability::days_text(&v.days),
+            "waiting_on": v.waiting_on.iter().map(|n| red.text(n)).collect::<Vec<_>>(),
+        })),
+    });
     let path = if to_approve.is_empty() {
         "/time?tab=shifts"
     } else {
         "/time?tab=schedule"
     };
     Ok(output(
-        json!({"my_requests": mine, "open_shifts": open, "waiting_on_me": to_approve}),
+        json!({
+            "my_requests": mine,
+            "open_shifts": open,
+            "waiting_on_me": to_approve,
+            "when_i_can_work": when,
+        }),
         "Open shifts",
         path,
     ))

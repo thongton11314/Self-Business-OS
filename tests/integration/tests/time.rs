@@ -547,3 +547,137 @@ fn staff_ask_for_a_shift_and_the_manager_approves_it() {
     assert!(matches!(mine[0].status, ShiftRequestStatus::Approved));
     assert_eq!(mine[0].day, day);
 }
+
+#[test]
+fn staff_change_when_they_can_work_and_the_manager_approves_it() {
+    use organization::availability_api::*;
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let company = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let north = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "North".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+    let (hr, manager, staff) = (user("hr"), user("manager"), user("staff"));
+    grant(&pic, id, owner, hr, RoleKey::HrManager, company);
+    grant(&pic, id, owner, manager, RoleKey::LocationManager, north);
+    grant(&pic, id, owner, staff, RoleKey::Staff, north);
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        hr,
+        "save_person",
+        (person("Ann", job(company, Some(north)), Some(staff)),),
+    )
+    .unwrap();
+
+    let now = pic.get_time().as_nanos_since_unix_epoch();
+    let from = civil((now / 86_400_000_000_000) as i64 + 7);
+    let hours = AvailabilityDay::Hours {
+        start_min: 9 * 60,
+        end_min: 17 * 60,
+    };
+    let input = AvailabilityInput {
+        effective_from: from.clone(),
+        days: vec![
+            hours,
+            hours,
+            hours,
+            AvailabilityDay::Off,
+            hours,
+            AvailabilityDay::Any,
+            AvailabilityDay::Any,
+        ],
+        max_week_min: Some(30 * 60),
+        open_alerts: true,
+        note: Some("Class on Thursdays".into()),
+    };
+    // Six days are refused.
+    let mut short = input.clone();
+    short.days.pop();
+    assert!(
+        update::<ApiResult<u64>>(&pic, id, staff, "ask_availability_change", (short,)).is_err()
+    );
+    let aid =
+        update::<ApiResult<u64>>(&pic, id, staff, "ask_availability_change", (input,)).unwrap();
+    let mine =
+        query::<ApiResult<MyAvailabilityView>>(&pic, id, staff, "my_availability", ()).unwrap();
+    assert_eq!(mine.pending.as_ref().map(|v| v.id), Some(aid));
+    // Staff can't approve or read the place's availability.
+    assert!(update::<ApiResult<()>>(
+        &pic,
+        id,
+        staff,
+        "decide_availability",
+        (aid, true, None::<String>)
+    )
+    .is_err());
+    assert!(query::<ApiResult<Vec<PersonAvailabilityView>>>(
+        &pic,
+        id,
+        staff,
+        "availability_at",
+        (north, from.clone())
+    )
+    .is_err());
+    let waiting =
+        query::<ApiResult<Vec<AvailabilityView>>>(&pic, id, manager, "availability_to_approve", ())
+            .unwrap();
+    assert_eq!(waiting.iter().map(|v| v.id).collect::<Vec<_>>(), vec![aid]);
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        manager,
+        "decide_availability",
+        (aid, true, None::<String>),
+    )
+    .unwrap();
+    let week = query::<ApiResult<Vec<PersonAvailabilityView>>>(
+        &pic,
+        id,
+        manager,
+        "availability_at",
+        (north, from),
+    )
+    .unwrap();
+    assert_eq!(week.len(), 1);
+    assert_eq!(week[0].days[3], Some(AvailabilityDay::Off));
+}

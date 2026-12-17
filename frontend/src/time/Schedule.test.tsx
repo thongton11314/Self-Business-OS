@@ -142,3 +142,25 @@ test("near work asks to clock in only when turned on and close by", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Clock in" }));
   expect(clockIn).toHaveBeenCalled();
 });
+
+test("the planner marks days a person can't work and flags shifts outside availability (#597)", async () => {
+  // Mon Dec 21 shift 9 to 5; Alex can't work Mondays.
+  const week: ScheduleWeekView = {
+    place_id: 3n,
+    week_start: "2026-12-21",
+    time_zone: "America/Chicago",
+    people: [{ id: 7n, name: "Alex", training_late: [], training_expired: false }],
+    shifts: [shift({ published: true })],
+  };
+  const off = { __kind__: "Off" as const, Off: null };
+  const api = {
+    schedule_week: vi.fn(async () => ({ __kind__: "Ok", Ok: week })),
+    availability_at: vi.fn(async () => ({ __kind__: "Ok", Ok: [{ person_id: 7n, person_name: "Alex", days: [off, null, null, null, null, null, null] }] })),
+    shift_requests_to_approve: vi.fn(async () => ({ __kind__: "Ok", Ok: [] })),
+    availability_to_approve: vi.fn(async () => ({ __kind__: "Ok", Ok: [] })),
+    open_shifts_at: vi.fn(async () => ({ __kind__: "Ok", Ok: [] })),
+  };
+  render(<SchedulePlanner api={api as never} nodes={nodes} />, { wrapper });
+  expect(await screen.findByText("Can't work")).toBeInTheDocument();
+  expect(screen.getByText("Outside availability")).toBeInTheDocument();
+});

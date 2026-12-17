@@ -32,6 +32,7 @@ const request = (over: Partial<ShiftRequestView> = {}): ShiftRequestView => ({
   waiting_on: ["Tina Vo", "the owner"],
   week_min: 900,
   clash: false,
+  outside_availability: false,
   ...over,
 });
 const open: OpenShiftView = { id: 4n, place_id: 3n, place_name: "Plano", day: "2026-12-23", start_min: 720, end_min: 1200, start_ns: 1n, end_ns: 2n, note: "Nail tech", asked: 0, asked_by_me: false };
