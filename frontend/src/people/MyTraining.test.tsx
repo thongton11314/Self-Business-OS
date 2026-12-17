@@ -167,7 +167,16 @@ describe("step player", () => {
   });
 
   it("signs a Sign step with I agree and a typed name, then shows it signed", async () => {
-    const doc = { doc_id: 4n, name: "Cleaning rules", version: 2, body: "I follow the cleaning rules.", sha256: "a".repeat(64), signed_latest: false, signature_id: undefined, signed_at_ns: undefined };
+    const doc = {
+      doc_id: 4n,
+      name: "Cleaning rules",
+      version: 2,
+      body: "I follow the cleaning rules.",
+      sha256: "a".repeat(64),
+      signed_latest: false,
+      signature_id: undefined,
+      signed_at_ns: undefined,
+    };
     const signing = { ...copy, steps: [step({}), step({ kind: TrainingStepKind.Sign, title: "Sign the cleaning rules", body: "", state: TrainingStepState.Now, doc })] };
     const signed = {
       ...signing,

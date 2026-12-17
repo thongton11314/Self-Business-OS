@@ -312,7 +312,9 @@ function Player({ api, id, principal, onBack }: { api: MyTrainingApi; id: bigint
               <p className="text-sm text-slate-600 dark:text-slate-400">
                 {t(KIND[s.kind])} · {t(STATE[s.state])}
                 {s.kind === TrainingStepKind.Show && s.state !== TrainingStepState.Done && c.sign_off_by.length > 0 ? ` · ${t("myTrain.signsOff", { names: c.sign_off_by.join(", ") })}` : ""}
-                {s.kind === TrainingStepKind.Sign && s.state === TrainingStepState.Done && s.doc?.signed_at_ns !== undefined ? ` · ${t("myTrain.signedOn", { date: shortDate(s.doc.signed_at_ns) })}` : ""}
+                {s.kind === TrainingStepKind.Sign && s.state === TrainingStepState.Done && s.doc?.signed_at_ns !== undefined
+                  ? ` · ${t("myTrain.signedOn", { date: shortDate(s.doc.signed_at_ns) })}`
+                  : ""}
               </p>
               {s.kind === TrainingStepKind.Sign && s.state === TrainingStepState.Done && s.doc?.signature_id !== undefined && (
                 <button type="button" className="text-sm text-emerald-800 underline dark:text-emerald-400" disabled={pdf.isPending} onClick={() => pdf.mutate(s)}>
@@ -411,7 +413,13 @@ function SignForm({ step, busy, onSign }: { step: TrainingStaffStep; busy: boole
       </label>
       <label className="flex flex-col gap-1 text-sm">
         <span className="font-medium">{t("hrDoc.typeName")}</span>
-        <input className="min-h-11 rounded-md border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-900" maxLength={120} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input
+          className="min-h-11 rounded-md border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-900"
+          maxLength={120}
+          autoComplete="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
       </label>
       <button type="submit" className={`${primary} min-h-11 w-full`} disabled={busy || !agree || !name.trim()}>
         {t("hrDoc.sign")}

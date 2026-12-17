@@ -86,7 +86,17 @@ function fakeApi(over: Record<string, unknown> = {}) {
     archive_training_program: vi.fn(async () => okv(null)),
     hr_docs: vi.fn(async () =>
       okv([
-        { id: 11n, company_id: 2n, name: "Cleaning rules", kind: HrDocKind.Sign, archived: false, title_ids: new BigUint64Array(), latest: { id: 21n, version: 1n, body: "I follow the cleaning rules.", sha256: "a".repeat(64), published_at_ns: 1n }, people: 3, done: 1 },
+        {
+          id: 11n,
+          company_id: 2n,
+          name: "Cleaning rules",
+          kind: HrDocKind.Sign,
+          archived: false,
+          title_ids: new BigUint64Array(),
+          latest: { id: 21n, version: 1n, body: "I follow the cleaning rules.", sha256: "a".repeat(64), published_at_ns: 1n },
+          people: 3,
+          done: 1,
+        },
         { id: 12n, company_id: 2n, name: "Photo ID", kind: HrDocKind.Upload, archived: false, title_ids: new BigUint64Array(), latest: undefined, people: 3, done: 0 },
         { id: 13n, company_id: 2n, name: "Draft policy", kind: HrDocKind.Sign, archived: false, title_ids: new BigUint64Array(), latest: undefined, people: 0, done: 0 },
       ]),
@@ -161,7 +171,13 @@ test("a Sign step picks a published onboarding document and shows its text (#645
   fireEvent.click(screen.getByRole("button", { name: "Sign" }));
   await waitFor(() => expect(api.hr_docs).toHaveBeenCalledWith(2n));
   const pick = screen.getByLabelText("Document to sign") as HTMLSelectElement;
-  await waitFor(() => expect(within(pick).getAllByRole("option").map((o) => o.textContent)).toEqual(["Pick a document", "Cleaning rules"]));
+  await waitFor(() =>
+    expect(
+      within(pick)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Pick a document", "Cleaning rules"]),
+  );
   fireEvent.change(pick, { target: { value: "11" } });
   expect(screen.getByText("I follow the cleaning rules.")).toBeTruthy();
   expect((screen.getByLabelText("Step title") as HTMLInputElement).value).toBe("Sign Cleaning rules");
