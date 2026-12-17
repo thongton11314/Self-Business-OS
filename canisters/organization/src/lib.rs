@@ -63,6 +63,7 @@ pub mod shift_requests_api;
 pub mod tasks_api;
 pub mod time_api;
 pub mod topup_api;
+pub mod training_api;
 pub mod work_style_api;
 
 use announcements_api::*;
@@ -104,6 +105,7 @@ use shares_api::*;
 use shift_requests_api::*;
 use tasks_api::*;
 use time_api::*;
+use training_api::*;
 use work_style_api::*;
 
 /// Name reported by `health`, used by smoke tests after each deploy.
@@ -5917,6 +5919,141 @@ fn read_announcement(announcement_id: u64) -> ApiResult<()> {
     let aid = id(announcement_id)?;
     guard::update("read_announcement", None, |c, ctx| {
         bos_core::announcements::mark_read(c, ctx, aid)
+    })
+}
+
+// ---- training programs (#625, decision 0081, boards 107 to 109) ----
+
+/// The Programs list: what the caller may see, with done and late counts.
+#[ic_cdk::query]
+fn training_programs() -> ApiResult<Vec<TrainingSummaryView>> {
+    guard::query("training_programs", |c, ctx| {
+        Ok(bos_core::training::list(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// One program for the builder: the draft when there is one.
+#[ic_cdk::query]
+fn training_program(program_id: u64) -> ApiResult<TrainingProgramView> {
+    let pid = id(program_id)?;
+    guard::query("training_program", |c, ctx| {
+        bos_core::training::get(c, ctx, pid).map(Into::into)
+    })
+}
+
+/// How many people an audience reaches today, current and upcoming jobs.
+#[ic_cdk::query]
+fn training_reach(audience: AudienceView) -> ApiResult<u32> {
+    let a = audience.into();
+    guard::query("training_reach", |c, ctx| {
+        bos_core::training::reach(c, ctx, &a)
+    })
+}
+
+/// What publishing the draft would do: who it goes to and who keeps it.
+#[ic_cdk::query]
+fn training_publish_preview(program_id: u64) -> ApiResult<TrainingPublishPreview> {
+    let pid = id(program_id)?;
+    guard::query("training_publish_preview", |c, ctx| {
+        bos_core::training::preview_publish(c, ctx, pid).map(Into::into)
+    })
+}
+
+/// The starter templates.
+#[ic_cdk::query]
+fn training_templates() -> ApiResult<Vec<TrainingTemplateView>> {
+    guard::query("training_templates", |_, _| {
+        Ok(bos_core::training::TEMPLATES
+            .iter()
+            .map(|(k, t)| TrainingTemplateView {
+                key: (*k).into(),
+                title: (*t).into(),
+            })
+            .collect())
+    })
+}
+
+/// Saves a new program (no id) or the draft of an existing one.
+#[ic_cdk::update]
+fn save_training_program(program_id: Option<u64>, plan: TrainingPlanView) -> ApiResult<u64> {
+    let pid = program_id.map(id).transpose()?;
+    let p = plan.into();
+    guard::update("save_training_program", None, |c, ctx| {
+        bos_core::training::save(c, ctx, pid, &p).map(|i| i as u64)
+    })
+}
+
+/// Publishes the draft; `again` means everyone does it again. Returns how
+/// many people have it to do.
+#[ic_cdk::update]
+fn publish_training_program(program_id: u64, again: bool, notify: bool) -> ApiResult<u32> {
+    let pid = id(program_id)?;
+    guard::update("publish_training_program", None, |c, ctx| {
+        bos_core::training::publish(c, ctx, pid, again, notify)
+    })
+}
+
+/// Archives a program: no new copies, records kept.
+#[ic_cdk::update]
+fn archive_training_program(program_id: u64) -> ApiResult<()> {
+    let pid = id(program_id)?;
+    guard::update("archive_training_program", None, |c, ctx| {
+        bos_core::training::archive(c, ctx, pid)
+    })
+}
+
+/// Starts a draft from a starter template.
+#[ic_cdk::update]
+fn training_from_template(key: String) -> ApiResult<u64> {
+    guard::update("training_from_template", None, |c, ctx| {
+        bos_core::training::from_template(c, ctx, &key).map(|i| i as u64)
+    })
+}
+
+// ---- staff training (#626, boards 110 and 111) ----
+
+/// The caller's training: open copies first, then finished ones.
+#[ic_cdk::query]
+fn my_training() -> ApiResult<Vec<MyTrainingView>> {
+    guard::query("my_training", |c, ctx| {
+        Ok(bos_core::training::doing::mine(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// One of the caller's copies, step by step, without the right answers.
+#[ic_cdk::query]
+fn training_copy(copy_id: u64) -> ApiResult<TrainingCopyView> {
+    let cid = id(copy_id)?;
+    guard::query("training_copy", |c, ctx| {
+        bos_core::training::doing::open(c, ctx, cid).map(Into::into)
+    })
+}
+
+/// Marks a Read, Watch or Show a manager step done.
+#[ic_cdk::update]
+fn training_step_done(copy_id: u64, step: u32) -> ApiResult<TrainingCopyView> {
+    let cid = id(copy_id)?;
+    guard::update("training_step_done", None, |c, ctx| {
+        bos_core::training::doing::step_done(c, ctx, cid, step).map(Into::into)
+    })
+}
+
+/// Checks one quiz try.
+#[ic_cdk::update]
+fn answer_training_quiz(
+    copy_id: u64,
+    step: u32,
+    answers: Vec<u32>,
+) -> ApiResult<TrainingQuizResult> {
+    let cid = id(copy_id)?;
+    guard::update("answer_training_quiz", None, |c, ctx| {
+        bos_core::training::doing::answer_quiz(c, ctx, cid, step, &answers).map(Into::into)
     })
 }
 

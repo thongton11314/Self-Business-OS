@@ -15,7 +15,11 @@ serde = { version = "1", features = ["derive"] }
 
 [profile.release]
 # Settings chosen for small, reproducible canister Wasm.
-opt-level = "s"
+# "z" (smallest) over "s": the organization canister's code section is 18%
+# smaller (10.0 to 8.2 MB, of the IC's 12 MiB limit) for about 1% more
+# instructions per call (median of the benchmarks; 2.5% at most). See
+# docs/icp-playbook.md, "Wasm limits" (#615).
+opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"

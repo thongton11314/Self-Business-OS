@@ -123,6 +123,8 @@ pub fn record_path(record: &str) -> Option<String> {
         "job_move" => "/admin/people".into(),
         "hr_task" => format!("/people/joining?item={id}"),
         "perf_review" | "perf_self" | "perf_ack" => format!("/people/reviews?review={id}"),
+        "training_signoff" | "training_reset" => format!("/people/training?tab=progress&copy={id}"),
+        "training" => format!("/me/training?copy={id}"),
         _ => return None,
     })
 }

@@ -106,3 +106,31 @@ For scale beyond one business, or for heavy AI and reporting, let each side do w
 - After each merge, `main` is validated the same way, on a local replica, without deploying ([0052](decisions/0052-staging-deploys-for-big-updates.md)).
 - Production is deployed only by the owner, with snapshots and a rollback ([hosting-runbook.md](hosting-runbook.md)).
 - SQLite in a canister: build for `wasm32-wasip1` with the WASI SDK, then `wasi2ic` swaps WASI imports for `ic-wasi-polyfill`; the database file lives in its own stable-memory region and survives upgrades without copying. Set `journal_mode=PERSIST`, `synchronous=OFF`, `locking_mode=EXCLUSIVE`, `temp_store=MEMORY` and a bounded page cache: each ICP message is atomic, so SQLite needs no fsync or locks.
+
+## 9. Wasm limits
+
+The IC refuses to install or upgrade a module that breaks any of these (`CanisterInvalidWasm`), so a canister that keeps growing hits a wall, not a bill. `tests/integration/tests/wasm_limits.rs` checks every backend canister on each PR and fails at about 90% (#615).
+
+| Limit (IC) | Organization canister, 2026-12-16 (PR 604, `opt-level = "z"`) | Our test fails over |
+|---|---|---|
+| Code section 12 MiB | 8.2 MB (65%); 10.0 MB (79%) with `"s"` | 11 MiB |
+| One function: complexity 1,000,000 | largest 34 KB (~90K complexity) | 200,000 bytes |
+| 50,000 functions | 32,290 | 45,000 |
+| 1,000 exported methods | 475 | 900 |
+| Method names, 20,000 characters in all | 7,496 | 18,000 |
+| Public metadata 1 MiB (`candid:service` is the `.did`) | 189 KB | 900 KiB |
+
+What the code section is made of (name section build, before `"z"`): endpoint glue in `organization` ~4.1 MB, of which ~3.2 MB is Candid encoding and decoding of the API types; business logic in `bos-core` ~3.5 MB; SQLite ~0.6 MB; constant data ~0.9 MB. Each endpoint adds about 20 KB, so a typical feature of 5 to 10 endpoints adds 100 to 200 KB.
+
+Levers, measured on the organization canister (PR 604):
+
+| Lever | Code section | Cost |
+|---|---|---|
+| `opt-level = "s"` (before #615) | 10.0 MB | |
+| `opt-level = "z"` (now) | 8.2 MB (-18%); whole module 11.0 to 9.2 MB, gzipped 2.85 to 2.40 MB | Benchmarks: median +0.7% instructions, +3% at most; load test: +2.4% per update call, +1.4% cycles a day (~$0.0007) |
+| `wasm-opt -Oz` after `"z"` | 7.2 MB (-12% more) | Changes `scripts/` and the reproducible build; inlining grows the largest function to ~118 KB; gzipped module grows (2.4 to 2.9 MB), so uploads cost more. Held in reserve |
+| `ic-wasm shrink` | no change (already stripped) | |
+| No `export_candid!()` in the Wasm (PR 604) | -0.48 MB, and removes the one 388 KB function | Nothing: `candid:service` comes from the committed `.did` |
+| Split the canister | Each part starts small | An owner decision; see below |
+
+What a split costs. Running cost is small: creating a canister ~500B cycles (~$0.70), idle storage of a 10 MB module a few cents a month, its own freezing reserve (parked, not spent), and ~260K cycles plus 1,000 a byte per call between canisters, which is small next to the 5M base fee of the user's call. The real cost is the work and the risk: the organization canister is one SQLite database, so splitting by area means approvals that touch the ledger, tasks and audit trail stop being one atomic message, Home and Reports join across canisters by inter-canister update calls (slower, and no longer free queries), and the access guard, audit trail, migrations and backups have to run in both. Weeks of work, and every deploy then upgrades two canisters in step.

@@ -15,6 +15,7 @@ use organization::directives_api::*;
 use organization::home_api::HomeTargetView;
 use organization::payroll_api::*;
 use organization::time_api::*;
+use organization::training_api::*;
 
 use super::data::*;
 use super::driver::{call, read, Driver};
@@ -241,6 +242,7 @@ pub(super) fn fill(d: &dyn Driver, o: &mut Outcome, b: &mut Books) {
     time_fixes(d, o, b);
     directives(d, o);
     announcements(d, o);
+    training(d, o);
     reconcile(d, o, b);
     petty_cash(d, o);
     customers(d, o);
@@ -399,6 +401,60 @@ fn announcements(d: &dyn Driver, o: &mut Outcome) {
             );
             o.count("announcements read", 1);
         }
+    }
+}
+
+/// Training programs on board 107 (#625): (publisher, places, title, step).
+pub const PROGRAMS: &[(&str, &[&str], &str, &str)] = &[
+    (
+        OWNER,
+        &["plano", "frisco"],
+        "Tool cleaning and disinfection",
+        "Clean and disinfect every reusable tool after each client.",
+    ),
+    (
+        "tina-vo",
+        &["plano"],
+        "Front desk: booking and checkout",
+        "Check the client in, confirm the service and take payment.",
+    ),
+];
+
+fn training(d: &dyn Driver, o: &mut Outcome) {
+    for &(from, places, title, text) in PROGRAMS {
+        let plan = TrainingPlanView {
+            title: title.into(),
+            audience: AudienceView {
+                companies: vec![],
+                places: places.iter().map(|p| o.places[p]).collect(),
+                job_titles: vec![],
+            },
+            due_new_days: Some(7),
+            due_fixed: None,
+            repeat_months: (from == OWNER).then_some(12),
+            steps: vec![TrainingStepView {
+                kind: TrainingStepKind::Read,
+                title: title.into(),
+                body: text.into(),
+                file_id: None,
+                url: None,
+                minutes: 5,
+                pass_mark: 0,
+                max_tries: 0,
+                questions: vec![],
+            }],
+        };
+        let id: u64 = ok(
+            "a training program is saved",
+            call(d, from, "save_training_program", (None::<u64>, plan)),
+        );
+        // No email or phone here: the run has no mail service.
+        let n: u32 = ok(
+            "the training program is published",
+            call(d, from, "publish_training_program", (id, false, false)),
+        );
+        o.count("training programs published", 1);
+        o.count("training copies", n as u64);
     }
 }
 

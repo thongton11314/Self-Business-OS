@@ -114,6 +114,7 @@ pub mod time_fix;
 pub mod time_off;
 pub mod timeline;
 pub mod timesheet;
+pub mod training;
 pub mod work_style;
 
 #[cfg(any(test, feature = "test-util"))]
