@@ -96,6 +96,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0090](0090-ask-answers-like-claude-chat.md) | Ask's answers are laid out like Claude's chat replies (boards 129 to 132): our own small Markdown renderer that never inserts HTML, folded "How I worked this out", Copy, thumbs as daily counts only, follow-ups suggested by Claude, live tool steps while waiting (#671, #672) | 2026-12-17 | Accepted |
 | [0091](0091-staff-only-at-their-places.md) | Staff see only their assigned places: Staff is given at a location or office, never company-wide; company-wide Staff lines from before are kept and flagged on Access; company roles stay company-wide (#673) | 2026-12-17 | Accepted |
 | [0092](0092-customers-on-sales-files.md) | Sales files can carry the customer (id, name, email, phone) so file-import places get visits and loyalty; test data uses made-up customers at example.com and 555-01xx; loyalty stays visit based, no points (#675, #676) | 2026-12-17 | Accepted |
+| [0093](0093-staging-main-canister-creates-the-gateway.md) | Staging only: the organization canister creates the assistant gateway on its own subnet from its own balance (at most 1T, keeps 2T, once), with its own controllers including the owner's NNS principal, through a manual workflow on the 0087 staging-tools pattern; production needs its own approval (#697, #677) | 2026-12-17 | Accepted |
 
 ## Adding or changing a decision
 
