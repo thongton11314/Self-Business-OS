@@ -1,6 +1,6 @@
 # Flexible license types, 2026-12-17
 
-The owner asked: "License type should be flexible to add or update; think about case that there are multiple license that we can't keep track off." Proposal: [decision 0096](../decisions/0096-flexible-license-types.md) (Proposed), questions in the owner decision issue. Checked on `main` at `0744da6`.
+The owner asked: "License type should be flexible to add or update; think about case that there are multiple license that we can't keep track off." Approved the same day with every recommended answer: [decision 0096](../decisions/0096-flexible-license-types.md), questions in [#707](https://github.com/thongton11314/Self-Business-OS/issues/707), task [#706](https://github.com/thongton11314/Self-Business-OS/issues/706). Checked on `main` at `0744da6`.
 
 ## Today on main (#587, board 94)
 

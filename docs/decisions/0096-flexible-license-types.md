@@ -1,11 +1,11 @@
 # 0096. Flexible license types
 
-- Status: Proposed
-- Approved: not yet; questions in the owner decision issue
+- Status: Accepted
+- Approved: 2026-12-17 by the owner, in the project chat: "Go ahead", answering the summary that said "All recommended" works for the 7 questions in [#707](https://github.com/thongton11314/Self-Business-OS/issues/707). Every recommended option is taken: boards approved as drawn (Q1), "Something else" for HR, the owner and staff with HR review (Q2), "any one of" (Q3), reminder days per type (Q4), the business as a holder (Q5), no custom fields (Q6), start from a list (Q7). Task [#706](https://github.com/thongton11314/Self-Business-OS/issues/706)
 - Asked for: 2026-12-17 by the owner, in the project chat: "License type should be flexible to add or update; think about case that there are multiple license that we can't keep track off."
 - Amends [0075](0075-joining-and-leaving-progress.md) (board 94, licenses #587)
 
-## Decision (proposed, boards 138 to 140)
+## Decision (boards 138 to 140)
 
 1. **License types are managed on their own tab** of People › Licenses: grouped, searchable, filtered by group, holder and archived. HR and the owner (`people.manage`) add, edit, rename, merge, archive and restore them at any time. Delete only when nothing uses a type.
 2. **Each type carries its own settings:** group (free text with suggestions), usual issuer, short name for the schedule, holder (a person, each place, or the business), whether it runs out and how long it's usually good for (suggests the next expiry), reminder days (up to 4, default 60, 30 and 7), a renewal note shown in each reminder, and whether to ask for a card photo (optional or required) and an issue date. The holder can't change once licenses are on file; make a new type and merge.
@@ -23,7 +23,7 @@ A salon keeps more licenses than the first version assumed: each worker's state 
 
 ## Rejected alternatives
 
-- Custom fields per type: more to build and more places for personal data; a renewal note covers the need for now (question in the issue).
+- Custom fields per type (Q6 option B): more to build and more places for personal data; a renewal note and an issue date cover the need.
 - Only HR can add a license of a new kind: the person holding it often knows first.
 - Fixed reminders for every type: a yearly health permit and a 2-year state license need different lead times.
 
