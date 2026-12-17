@@ -33,7 +33,7 @@ New tables (migration `0041_hiring`): `hire_request`, `offboarding`, `hr_task`; 
 
 ## Before the start date
 
-The ingress filter normally drops update calls from callers with no grant in force. A new access kind, `NewHire`, also lets through a caller whose grant hasn't started yet, for `my_onboarding`, `set_hr_task`, `my_profile` and `update_my_profile` only. The core still checks every call: a new hire can tick only their own items and change only their own profile.
+The ingress filter normally drops update calls from callers with no grant in force. A new access kind, `NewHire`, also lets through a caller whose grant hasn't started yet, for `my_onboarding`, `set_hr_task`, `my_profile`, `update_my_profile` and the email confirmation (`my_email_status`, `send_email_confirmation`, `confirm_email`, #592) only. The core still checks every call: a new hire can tick only their own items and change only their own profile.
 
 ## Not in this change
 
@@ -69,6 +69,20 @@ Boards 90 and 91, decision [0075](../decisions/0075-joining-and-leaving-progress
 | Final pay rule | From the person's work state and how they left (`leave_type` on the last day: resigned or let go). Texas: resigned, by the next regular payday; let go, within 6 days; not said, both shown. Other states: "check your state's rule" until a rule is added |
 | End access now | HR or the owner (`people.manage` at the leaver's place), after a last day is recorded, with a reason. Ends now every grant the caller could have given (the owner: all), the rest go to the owner with a task and email as for a last day. The access end moves to now. The owner is emailed when someone else does it. Audit `people.end_access_now` |
 | Not yet | Held items (#586), licenses (#587), documents (#588), pay changes (#589); the real-business scenario doesn't run a leaver yet |
+
+## The new hire's phone page (#592)
+
+Board 92. Before the start date a new hire signs in and sees only this page (`OnboardingGate` in `frontend/src/people/NewHireHome.tsx`, shown when the caller has no grant in force yet):
+
+- The company and place, "Welcome, Mai", the start date, job title and manager. The manager is the job's manager, else the person who asked for the hire.
+- A progress bar over every item, counting "Signed in" and "Confirm your email" too, with how many are left for the hire.
+- **For you**, first: Signed in (when the invite was redeemed or let in), Confirm your email (the #369 link: Resend when one is out, an address field when there is none, same 5-a-day limit), then the hire's own items with Mark done (or With HR and Undo for items that need review, Not needed when skipped).
+- **The manager is getting ready**: the other items, read-only, as Ready, Not started or Not needed.
+- **First day**: when the full app opens (the start date's local midnight), and a footer that pay details never go through this page.
+
+`my_onboarding` now returns the page until the start date's local midnight even when the hire's own items are done (before, it stopped once every item was done and the hire saw "no access" until day one). `my_email_status`, `send_email_confirmation` and `confirm_email` joined the `NewHire` access kind so the hire can confirm their email before day one; every other method still waits for the start.
+
+Choices: the own items use Mark done rather than the board's Start, because the details form and document signing are their own issues (#588 for documents); the manager's items have no In progress state yet, only Ready and Not started. The browser test at 390 px needs a second test sign-in (a new hire) on the local replica, filed as #620.
 
 ## Moving someone to another place (#524)
 

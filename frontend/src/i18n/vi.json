@@ -4395,10 +4395,6 @@
     "text": "Chào mừng, {name}",
     "source": "c7f550c6"
   },
-  "hire.youStart": {
-    "text": "Bạn bắt đầu làm tại {place} vào ngày {date}. Các phần khác của ứng dụng mở lúc {when}. Trước đó, đây là những việc cần chuẩn bị.",
-    "source": "d663aa69"
-  },
   "hire.forYou": {
     "text": "Việc của bạn",
     "source": "7d50e03b"
@@ -14714,6 +14710,114 @@
   "menu.sub.needsYou": {
     "text": "Việc cần bạn",
     "source": "eb883ee1"
+  },
+  "newHire.email": {
+    "text": "Xác nhận email của bạn",
+    "source": "62aee4d2"
+  },
+  "newHire.emailSent": {
+    "text": "Chúng tôi đã gửi liên kết đến {address}. Mở liên kết trên điện thoại này trong vòng 24 giờ.",
+    "source": "cb5e9967"
+  },
+  "newHire.resend": {
+    "text": "Gửi lại",
+    "source": "121c8c1e"
+  },
+  "newHire.linkSent": {
+    "text": "Liên kết mới đang được gửi.",
+    "source": "344c9e70"
+  },
+  "newHire.done": {
+    "text": "Xong",
+    "source": "8dd31791"
+  },
+  "newHire.startsAs": {
+    "text": "Bạn bắt đầu vào {date} với vị trí {title}.",
+    "source": "52d1e543"
+  },
+  "newHire.starts": {
+    "text": "Bạn bắt đầu vào {date}.",
+    "source": "95a9d752"
+  },
+  "newHire.manager": {
+    "text": "{name} là quản lý của bạn.",
+    "source": "25939d76"
+  },
+  "newHire.progress": {
+    "text": "Tiến độ chuẩn bị",
+    "source": "0e7126f7"
+  },
+  "newHire.gettingReady": {
+    "text": "Đang chuẩn bị",
+    "source": "fbae3374"
+  },
+  "newHire.forYouCount": {
+    "text": "{n} việc của bạn",
+    "source": "68b62b77"
+  },
+  "newHire.allYours": {
+    "text": "Phần của bạn đã xong",
+    "source": "e27f76cb"
+  },
+  "newHire.signedIn": {
+    "text": "Đã đăng nhập",
+    "source": "96a90eb4"
+  },
+  "newHire.signedInAt": {
+    "text": "Trên điện thoại này, {when}",
+    "source": "94539354"
+  },
+  "newHire.due": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "newHire.notNeeded": {
+    "text": "Không cần",
+    "source": "0bf35ccf"
+  },
+  "newHire.withHr": {
+    "text": "HR đang xem",
+    "source": "c0c667b1"
+  },
+  "newHire.undo": {
+    "text": "Hoàn tác",
+    "source": "71fd4acf"
+  },
+  "newHire.undoItem": {
+    "text": "Hoàn tác {item}",
+    "source": "1d8e2f3c"
+  },
+  "newHire.markDone": {
+    "text": "Đánh dấu xong",
+    "source": "6bb395d0"
+  },
+  "newHire.markItem": {
+    "text": "Đánh dấu {item} xong",
+    "source": "4eeb4aeb"
+  },
+  "newHire.managerReady": {
+    "text": "{name} đang chuẩn bị",
+    "source": "ee97555b"
+  },
+  "newHire.ready": {
+    "text": "Sẵn sàng",
+    "source": "0bca3294"
+  },
+  "newHire.notStarted": {
+    "text": "Chưa bắt đầu",
+    "source": "d27b474f"
+  },
+  "newHire.firstDay": {
+    "text": "Ngày đầu tiên",
+    "source": "6714a87f"
+  },
+  "newHire.opens": {
+    "text": "Ứng dụng mở đầy đủ lúc {when}. Trước đó bạn chỉ thấy trang này.",
+    "source": "6981ff12"
+  },
+  "newHire.payNote": {
+    "text": "Thông tin lương được gửi thẳng cho bộ phận tính lương; không bao giờ nhập vào trang này.",
+    "source": "e445dfe5"
   },
   "menu.sub.training": {
     "text": "Đào tạo",
