@@ -111,7 +111,7 @@ The replica's clock jumps to the real date when it goes live. To have this week'
 cargo test -p integration-tests --locked --test scenario_3_years -- --ignored --nocapture
 ```
 
-It is not in CI: on a local replica it takes about 40 minutes, about 428,000 sales and 54,000 customer visits in about 11,300 update calls. Loading it on staging would spend cycles for every one of those calls, so it needs the owner's go first.
+It is not in CI: on a local replica it takes about 40 minutes, about 428,000 sales and 54,000 customer visits in about 11,300 update calls. Loading it on staging would spend cycles for every one of those calls: measured on 2026-12-17 by loading 2 months of history next to none (0.58T cycles and 45 MB for 61 days), all 31 months come to about 6.6 to 9T cycles ($9 to $13) once, plus about 0.7 GB of storage ($0.75 a month). It needs the owner's go first.
 
 ## On staging (#431)
 
