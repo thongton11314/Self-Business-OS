@@ -4127,6 +4127,10 @@
     "text": "Không có chức danh",
     "source": "5f86c1c8"
   },
+  "people.noJob": {
+    "text": "Có quyền truy cập, chưa có công việc",
+    "source": "c8be32f2"
+  },
   "people.manager": {
     "text": "Quản lý",
     "source": "edf9006c"
