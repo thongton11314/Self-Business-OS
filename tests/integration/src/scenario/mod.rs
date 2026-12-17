@@ -36,7 +36,7 @@ use data::*;
 use driver::{call, read, Driver};
 
 /// Version of the generated data. Bump it when the scenario changes.
-pub const SCENARIO_VERSION: u32 = 4;
+pub const SCENARIO_VERSION: u32 = 6;
 /// Seed of the day-by-day activity.
 pub const SEED: u64 = 0x0431_2026_0901;
 /// The organization's owner (the bootstrap identity, not a scenario key).

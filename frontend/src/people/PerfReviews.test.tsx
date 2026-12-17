@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi, type Mocked } from "vitest";
 import type { PerfReviewSummaryView, PerfReviewView } from "../bindings/organization/organization";
-import { PerfReviewOpener, PerfReviewStep, RoleKey } from "../bindings/organization/enums";
+import { NodeKindKey, PerfReviewOpener, PerfReviewStep, RoleKey } from "../bindings/organization/enums";
 import { defaultCycle, PerfReviewsScreen, ratingText, stepKey, teamSummary, type ReviewsApi, type ReviewVault } from "./PerfReviews";
 
 const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
@@ -68,6 +68,8 @@ function fakeApi(r: PerfReviewView, team: PerfReviewSummaryView[] = [r.summary])
     list_nodes: vi.fn(async () => ({
       __kind__: "Ok",
       Ok: [
+        { id: 4n, name: "Rainier Co", kind: NodeKindKey.LegalEntity, archived: false },
+        { id: 9n, name: "Golden Crumb", kind: NodeKindKey.LegalEntity, archived: false },
         { id: 5n, name: "Seattle" },
         { id: 6n, name: "Tacoma" },
       ],
@@ -119,9 +121,13 @@ test("HR starts a cycle", async () => {
   const api = fakeApi(review());
   show(api, [RoleKey.HrManager]);
   fireEvent.click(await screen.findByRole("button", { name: "Start a review cycle" }));
+  // Each company runs its own cycle (#618): the first is picked, another can be.
+  const company = await screen.findByRole("combobox", { name: "Company" });
+  expect((company as HTMLSelectElement).value).toBe("4");
+  fireEvent.change(company, { target: { value: "9" } });
   fireEvent.click(screen.getByRole("button", { name: "Start cycle" }));
   await waitFor(() => expect(api.start_perf_review_cycle).toHaveBeenCalled());
-  expect(api.start_perf_review_cycle.mock.calls[0][0]).toMatchObject({ first_day: "2026-01-01", last_day: "2026-12-31" });
+  expect(api.start_perf_review_cycle.mock.calls[0][0]).toMatchObject({ first_day: "2026-01-01", last_day: "2026-12-31", company_id: 9n });
   expect(await screen.findByText("Started: 5 reviews opened.")).toBeTruthy();
 });
 

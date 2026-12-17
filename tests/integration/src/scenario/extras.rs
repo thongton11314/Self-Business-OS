@@ -9,11 +9,13 @@
 //! balance checks read, and none of it draws from the random streams, so the
 //! earlier versions' figures don't move.
 
+use organization::announcements_api::*;
 use organization::api::*;
 use organization::directives_api::*;
 use organization::home_api::HomeTargetView;
 use organization::payroll_api::*;
 use organization::time_api::*;
+use organization::training_api::*;
 
 use super::data::*;
 use super::driver::{call, read, Driver};
@@ -81,6 +83,37 @@ pub const TIME_FIXES: &[Fix] = &[
         (9, 30),
         "Took the supply delivery before opening; forgot to clock in",
         None,
+    ),
+];
+
+/// (sender, places, title, message, show until, readers).
+pub type Announcement = (
+    &'static str,
+    &'static [&'static str],
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+);
+
+/// Announcements on board 114 (#628): (sender, places, title, message, show
+/// until, readers). An empty place list is everyone.
+pub const ANNOUNCEMENTS: &[Announcement] = &[
+    (
+        OWNER,
+        &[],
+        "Holiday hours",
+        "Every shop closes Dec 25 and opens at noon Jan 1.",
+        "2027-01-02",
+        &["tina-vo", "jake-whitfield"],
+    ),
+    (
+        "tina-vo",
+        &["plano"],
+        "New glove rule",
+        "Fresh gloves for every pedicure, starting Monday.",
+        "2027-01-15",
+        &["mai-nguyen"],
     ),
 ];
 
@@ -208,6 +241,8 @@ pub(super) fn fill(d: &dyn Driver, o: &mut Outcome, b: &mut Books) {
     time_off(d, o);
     time_fixes(d, o, b);
     directives(d, o);
+    announcements(d, o);
+    training(d, o);
     reconcile(d, o, b);
     petty_cash(d, o);
     customers(d, o);
@@ -331,6 +366,95 @@ fn directives(d: &dyn Driver, o: &mut Outcome) {
             );
             o.count("directives answered", 1);
         }
+    }
+}
+
+fn announcements(d: &dyn Driver, o: &mut Outcome) {
+    for &(from, places, title, body, until, readers) in ANNOUNCEMENTS {
+        let draft = AnnouncementDraft {
+            id: None,
+            title: title.into(),
+            body: body.into(),
+            ask_read: true,
+            // No email or phone here: the run has no mail service.
+            notify: false,
+            show_until: until.into(),
+            audience: AudienceView {
+                companies: vec![],
+                places: places.iter().map(|p| o.places[p]).collect(),
+                job_titles: vec![],
+            },
+        };
+        let id: u64 = ok(
+            "an announcement is saved",
+            call(d, from, "save_announcement", (draft,)),
+        );
+        ok::<u32>(
+            "the announcement is sent",
+            call(d, from, "send_announcement", (id,)),
+        );
+        o.count("announcements sent", 1);
+        for &who in readers {
+            ok::<()>(
+                "someone confirms they read it",
+                call(d, who, "read_announcement", (id,)),
+            );
+            o.count("announcements read", 1);
+        }
+    }
+}
+
+/// Training programs on board 107 (#625): (publisher, places, title, step).
+pub const PROGRAMS: &[(&str, &[&str], &str, &str)] = &[
+    (
+        OWNER,
+        &["plano", "frisco"],
+        "Tool cleaning and disinfection",
+        "Clean and disinfect every reusable tool after each client.",
+    ),
+    (
+        "tina-vo",
+        &["plano"],
+        "Front desk: booking and checkout",
+        "Check the client in, confirm the service and take payment.",
+    ),
+];
+
+fn training(d: &dyn Driver, o: &mut Outcome) {
+    for &(from, places, title, text) in PROGRAMS {
+        let plan = TrainingPlanView {
+            title: title.into(),
+            audience: AudienceView {
+                companies: vec![],
+                places: places.iter().map(|p| o.places[p]).collect(),
+                job_titles: vec![],
+            },
+            due_new_days: Some(7),
+            due_fixed: None,
+            repeat_months: (from == OWNER).then_some(12),
+            steps: vec![TrainingStepView {
+                kind: TrainingStepKind::Read,
+                title: title.into(),
+                body: text.into(),
+                file_id: None,
+                url: None,
+                minutes: 5,
+                pass_mark: 0,
+                max_tries: 0,
+                questions: vec![],
+            }],
+        };
+        let id: u64 = ok(
+            "a training program is saved",
+            call(d, from, "save_training_program", (None::<u64>, plan)),
+        );
+        // No email or phone here: the run has no mail service.
+        let n: u32 = ok(
+            "the training program is published",
+            call(d, from, "publish_training_program", (id, false, false)),
+        );
+        o.count("training programs published", 1);
+        o.count("training copies", n as u64);
     }
 }
 

@@ -417,6 +417,63 @@ fn version_4(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
             .is_ok_and(|v| v.iter().any(|x| x.status == DirectiveStatus::Open)),
         format!("{:?}", open.map(|v| v.len())),
     );
+    if o.counts.contains_key("announcements sent") {
+        use organization::announcements_api::{AnnouncementView, MyAnnouncementView};
+        let mine: ApiResult<Vec<MyAnnouncementView>> =
+            read(d, "jessica-lam", "my_announcements", ());
+        push(
+            out,
+            "after her move to Frisco, Jessica sees the holiday hours but not Plano's glove rule"
+                .into(),
+            mine.as_ref()
+                .is_ok_and(|v| v.len() == 1 && v[0].title == "Holiday hours" && !v[0].read),
+            format!(
+                "{:?}",
+                mine.map(|v| v.into_iter().map(|a| a.title).collect::<Vec<_>>())
+            ),
+        );
+        let sent: ApiResult<Vec<AnnouncementView>> = read(d, "tina-vo", "announcements", ());
+        push(
+            out,
+            "the Plano manager sees who has read the glove rule".into(),
+            sent.as_ref().is_ok_and(|v| {
+                v.iter()
+                    .any(|a| a.title == "New glove rule" && a.read_count == 1 && a.can_remind)
+            }),
+            format!(
+                "{:?}",
+                sent.map(|v| v
+                    .iter()
+                    .map(|a| (a.title.clone(), a.read_count, a.audience_count))
+                    .collect::<Vec<_>>())
+            ),
+        );
+    }
+    if o.counts.contains_key("training programs published") {
+        use organization::training_api::TrainingSummaryView;
+        let mine: ApiResult<Vec<TrainingSummaryView>> = read(d, "tina-vo", "training_programs", ());
+        push(
+            out,
+            "the Plano manager sees both programs and edits only her own".into(),
+            mine.as_ref().is_ok_and(|v| {
+                v.len() == 2
+                    && v.iter().any(|s| {
+                        s.title.starts_with("Front desk")
+                            && s.can_edit
+                            && s.made_by_manager.is_some()
+                    })
+                    && v.iter()
+                        .any(|s| s.title.starts_with("Tool cleaning") && !s.can_edit)
+            }),
+            format!(
+                "{:?}",
+                mine.map(|v| v
+                    .into_iter()
+                    .map(|s| (s.title, s.can_edit, s.assigned))
+                    .collect::<Vec<_>>())
+            ),
+        );
+    }
     let mut wrong = Vec::new();
     for c in o.loading() {
         let banks: ApiResult<Vec<BankAccountView>> = read(

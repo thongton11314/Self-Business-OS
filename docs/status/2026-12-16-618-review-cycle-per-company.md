@@ -1,0 +1,1 @@
+| 2026-12-16 | Review cycles per company: People › Reviews › Start a cycle picks the company, so only people working there get reviews and tasks; someone at two companies gets a separate review from each company's cycle ([0080](decisions/0080-review-cycles-per-company.md)). Lets the owner test reviews at a test company on staging without touching their own | #618 |

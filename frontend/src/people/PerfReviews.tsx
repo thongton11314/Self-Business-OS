@@ -10,8 +10,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
-import type { PerfCycleView, PerfReviewSummaryView, PerfReviewView, PerfSealed } from "../bindings/organization/organization";
-import { PerfReviewOpener, PerfReviewStep, RoleKey } from "../bindings/organization/enums";
+import type { NodeView, PerfCycleView, PerfReviewSummaryView, PerfReviewView, PerfSealed } from "../bindings/organization/organization";
+import { NodeKindKey, PerfReviewOpener, PerfReviewStep, RoleKey } from "../bindings/organization/enums";
 import { useAuth } from "../auth/auth";
 import { useMe } from "../shell/data";
 import { Tabs } from "../nav/Tabs";
@@ -108,7 +108,7 @@ function ByPlace({ rows, places }: { rows: readonly PerfReviewSummaryView[]; pla
 }
 
 /** Default dates for a new cycle: last calendar year if we're early in the year, else this one. */
-export function defaultCycle(nowMs: number): { name: string; first_day: string; last_day: string; self_due: string; manager_due: string } {
+export function defaultCycle(nowMs: number): { name: string; first_day: string; last_day: string; self_due: string; manager_due: string; company_id?: bigint } {
   const d = new Date(nowMs);
   const year = d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear();
   const plus = (days: number) => {
@@ -206,7 +206,7 @@ function TeamTab({ api, cycles, starts, nowMs, onOpen }: { api: ReviewsApi; cycl
           </select>
         </label>
       )}
-      {starts && <StartCycle api={api} nowMs={nowMs} />}
+      {starts && <StartCycle api={api} nowMs={nowMs} nodes={nodes.data ?? []} />}
       {team.error && <p role="alert">{team.error.message}</p>}
       {cycle && team.data && (
         <>
@@ -255,13 +255,20 @@ function TeamTab({ api, cycles, starts, nowMs, onOpen }: { api: ReviewsApi; cycl
   );
 }
 
-function StartCycle({ api, nowMs }: { api: ReviewsApi; nowMs: number }) {
+/** Companies a cycle can be for: each company runs its own cycle (#618). */
+export function cycleCompanies(nodes: readonly NodeView[]): NodeView[] {
+  return nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
+}
+
+function StartCycle({ api, nowMs, nodes }: { api: ReviewsApi; nowMs: number; nodes: readonly NodeView[] }) {
   const { t } = useT();
   const qc = useQueryClient();
   const [show, setShow] = useState(false);
   const [f, setF] = useState(() => defaultCycle(nowMs));
+  const companies = cycleCompanies(nodes);
+  const company = f.company_id ?? companies[0]?.id;
   const start = useMutation({
-    mutationFn: async () => ok(await api.start_perf_review_cycle(f)),
+    mutationFn: async () => ok(await api.start_perf_review_cycle({ ...f, company_id: company })),
     onSuccess: () => {
       setShow(false);
       void qc.invalidateQueries({ queryKey: ["perf_review_cycles"] });
@@ -281,7 +288,7 @@ function StartCycle({ api, nowMs }: { api: ReviewsApi; nowMs: number }) {
         )}
       </div>
     );
-  const field = (k: keyof typeof f, label: MessageKey, type = "date") => (
+  const field = (k: Exclude<keyof typeof f, "company_id">, label: MessageKey, type = "date") => (
     <label className="block text-sm">
       {t(label)}
       <input className={input} type={type} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
@@ -297,6 +304,18 @@ function StartCycle({ api, nowMs }: { api: ReviewsApi; nowMs: number }) {
     >
       <h2 className="font-semibold">{t("perf.start")}</h2>
       <p className="text-sm text-slate-600 dark:text-slate-400">{t("perf.startHelp")}</p>
+      {companies.length > 0 && (
+        <label className="block text-sm">
+          {t("perf.f.company")}
+          <select className={input} value={String(company)} onChange={(e) => setF({ ...f, company_id: BigInt(e.target.value) })}>
+            {companies.map((c) => (
+              <option key={String(c.id)} value={String(c.id)}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {field("name", "perf.f.name", "text")}
       <div className="grid gap-2 sm:grid-cols-2">
         {field("first_day", "perf.f.first")}
