@@ -90,11 +90,7 @@ export function GroupTree({ groups, nodes, manages, actions }: { groups: GroupVi
       {lines.length === 0 ? <p className="text-sm text-slate-600 dark:text-slate-400">{t("ov.noGroups")}</p> : null}
       <ul className="space-y-0.5">
         {lines.map((l) => (
-          <li
-            key={`${l.kind}-${l.id}`}
-            className="flex items-center gap-2 rounded-md px-2 py-1 text-sm"
-            style={{ paddingLeft: `${8 + l.depth * 18}px` }}
-          >
+          <li key={`${l.kind}-${l.id}`} className="flex items-center gap-2 rounded-md px-2 py-1 text-sm" style={{ paddingLeft: `${8 + l.depth * 18}px` }}>
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{KIND[l.kind] ? t(KIND[l.kind]!) : ""}</span>
             <span>{l.name}</span>
             {manages && l.kind !== NodeKindKey.Location && !groups.some((g) => g.parent_group_id === l.id) && !groups.find((g) => g.id === l.id)?.unit_ids.length ? (

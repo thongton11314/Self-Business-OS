@@ -12,7 +12,11 @@ test("Directives and reviews opens on Directives, with only those two tabs under
   const { container } = render(<OversightPage />);
   expect(screen.getByRole("heading", { level: 1, name: "Directives and reviews" })).toBeInTheDocument();
   const bar = screen.getByRole("tablist", { name: "Directives and reviews" });
-  expect(within(bar).getAllByRole("tab").map((x) => x.textContent)).toEqual(["Directives", "Reviews"]);
+  expect(
+    within(bar)
+      .getAllByRole("tab")
+      .map((x) => x.textContent),
+  ).toEqual(["Directives", "Reviews"]);
   expect(screen.getByText("directives list")).toBeInTheDocument();
   expect(screen.queryByText(/Compare/)).toBeNull();
   // The tab bar is its own row under the title, not beside it on the right.
