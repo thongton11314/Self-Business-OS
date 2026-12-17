@@ -1,5 +1,5 @@
-// "My work" switch (#458, board 57): Owners, Admins and managers who also have a
-// job switch between the business view (Home) and the same Today screen staff
+// "My work" switch (#458, board 57): Owners and Global Admins (job or not, #731)
+// and managers who also have a job switch between the business view (Home) and the same Today screen staff
 // use for their own shift, clock, pay and requests. The side used last is kept
 // on this device, so the app opens there next time.
 import { useQuery } from "@tanstack/react-query";
@@ -9,6 +9,7 @@ import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { useT } from "../i18n";
 import { isStaffOnly } from "../nav/menus";
+import { RoleKey } from "../bindings/organization/enums";
 import { useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
 import { dateLocale } from "../i18n";
@@ -36,7 +37,12 @@ function remember(side: Side) {
   }
 }
 
-/** Whether the signed-in person has a current job, and their open clock-in. */
+/** Owners and Global Admins always get My work, job or not (#731). */
+export function isTop(roles: readonly RoleKey[]): boolean {
+  return roles.includes(RoleKey.Owner) || roles.includes(RoleKey.Admin);
+}
+
+/** Whether the signed-in person gets My work (a current job, or Owner or Global Admin), and their open clock-in. */
 export function useMyWork() {
   const { api, principal } = useAuth();
   const roles = useRoles();
@@ -49,11 +55,11 @@ export function useMyWork() {
     },
     retry: false,
   });
-  const shows = !isStaffOnly(roles) && (q.data?.places.length ?? 0) > 0;
+  const shows = !isStaffOnly(roles) && ((q.data?.places.length ?? 0) > 0 || (q.isFetched && isTop(roles)));
   return { shows, open: q.data?.open, loaded: q.isFetched };
 }
 
-/** Business / My work, at the top of Home and Today. Hidden for people without a job. */
+/** Business / My work, at the top of Home and Today. Hidden for people without a job, except owners and Global Admins. */
 export function WorkSwitch({ side }: { side: Side }) {
   const { t } = useT();
   const { shows, loaded } = useMyWork();
