@@ -90,6 +90,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0084](0084-easy-bookkeeping-for-owners.md) | Bookkeeping made easy for owners: inbox lines explained with Confirm or Change, close matches with the fee booked in one step, Record money in plain words, a live reconcile, Accounting opens on Start here; boards 121 to 128 (#638 to #643) | 2026-12-16 | Accepted |
 | [0087](0087-staging-only-make-owner-now.md) | Staging only: a manual workflow makes someone with access an owner at once (co-owner, or the owner becomes Global Admin), skipping codes, emails and waits; the call exists only in a short-lived staging-tools build, staging's normal module is put back, production never gets it (#667) | 2026-12-17 | Accepted |
 | [0089](0089-no-pay-amount-in-offer-letters.md) | Offer letters never show the pay amount: pay rates are sealed (0003 #12), so the letter carries name, place, title, start date, pay type and manager only (#636) | 2026-12-17 | Accepted |
+| [0090](0090-staff-only-at-their-places.md) | Staff see only their assigned places: Staff is given at a location or office, never company-wide; company-wide Staff lines from before are kept and flagged on Access; company roles stay company-wide (#673) | 2026-12-17 | Accepted |
 
 ## Adding or changing a decision
 

@@ -11,6 +11,7 @@ import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { AccessMode, LimitKindKey, NodeKindKey, RoleKey, type ApprovalLimitView, type GrantView, type NodeView } from "../bindings/organization/organization";
 import { ROLE_LABEL, assignableAt, assignableRoles, grantableAt, isDelayed, modesFor } from "../nav/roles";
+import { isStaffPlace } from "../nav/roles-label";
 import { settingsHiddenFor, useMe, useNodes, useOwners } from "../shell/data";
 import { rolesAt } from "../nav/scope";
 import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
@@ -221,6 +222,8 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
   };
   // People holding more than one role from before one role per person (0048).
   const stacked = moreThanOneRole(grants.data ?? []);
+  // Staff given for a whole company or more, from before #673: kept, flagged to move.
+  const tooWide = staffAboveAPlace(grants.data ?? [], nodes);
 
   return (
     <div>
@@ -273,9 +276,30 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
           </ul>
         </section>
       )}
+      {tooWide.length > 0 && (
+        <section aria-labelledby="staff-too-wide" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950">
+          <h3 id="staff-too-wide" className="font-semibold">
+            {t("admin.staffTooWide")}
+          </h3>
+          <p className="mt-1 text-slate-700 dark:text-slate-300">{t("admin.staffTooWideHelp")}</p>
+          <ul className="mt-2 list-disc pl-5">
+            {tooWide.map((g) => (
+              <li key={g.id.toString()}>
+                {names.get(g.principal.toText())?.name ?? g.principal.toText().slice(0, 11)}: {name(g.node_id)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {places.length > 0 && <GrantForm key={scope.toString()} mine={mine} nodes={nodes} places={places} scope={scope} onDone={refresh} />}
     </div>
   );
+}
+
+/// Staff grants above an office or location (#673): they show every location
+/// under them, so the owner moves each one to the person's own place.
+export function staffAboveAPlace(grants: readonly GrantView[], nodes: readonly NodeView[]): GrantView[] {
+  return grants.filter((g) => g.role === RoleKey.Staff && !isStaffPlace(nodes.find((n) => n.id === g.node_id)?.kind));
 }
 
 /// People who hold more than one different role, with those roles (0048).

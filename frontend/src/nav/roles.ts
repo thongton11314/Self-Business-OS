@@ -1,5 +1,6 @@
 import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/enums";
 import type { GrantView, NodeView } from "../bindings/organization/organization";
+import { isStaffPlace } from "./roles-label";
 import { pathToRoot } from "./scope";
 import { getLang, translate, type MessageKey } from "../i18n";
 
@@ -53,12 +54,14 @@ export function assignableAt(grants: readonly GrantView[], nodes: readonly NodeV
 
 /**
  * The owner role is given for the whole organization, a location manager at a
- * location, and a region or district takes oversee roles only (canister rules).
+ * location, Staff at an office or location (#673), and a region or district
+ * takes oversee roles only (canister rules).
  */
 export function fitsPlace(role: RoleKey, kind: NodeKindKey | undefined): boolean {
   if (kind === NodeKindKey.Region || kind === NodeKindKey.District) return role !== RoleKey.Owner && modesFor(role).every((m) => m === AccessMode.Oversee);
   if (role === RoleKey.Owner) return kind === NodeKindKey.Organization;
   if (role === RoleKey.LocationManager) return kind === NodeKindKey.Location;
+  if (role === RoleKey.Staff) return isStaffPlace(kind);
   return true;
 }
 
