@@ -176,7 +176,7 @@ export function InvoicesTab({
     setFocus(g);
   };
   const tile = (label: string, value: string, sub: string, tone: string, active: boolean, onClick: () => void) => (
-    <button type="button" onClick={onClick} aria-pressed={active} className={`min-w-40 flex-1 rounded-xl border p-3 text-left ${tone} ${active ? "ring-2 ring-teal-600" : ""}`}>
+    <button type="button" onClick={onClick} aria-pressed={active} className={`min-w-40 flex-1 rounded-xl sm:min-w-0 border p-3 text-left ${tone} ${active ? "ring-2 ring-teal-600" : ""}`}>
       <span className="block text-xs text-slate-600 dark:text-slate-300">{label}</span>
       <span className="block text-xl font-bold tabular-nums">{value}</span>
       <span className="block text-xs text-slate-600 dark:text-slate-300">{sub}</span>
@@ -216,7 +216,7 @@ export function InvoicesTab({
           )}
         </p>
       )}
-      <div className={`flex gap-3 print:hidden ${phone ? "-mx-1 overflow-x-auto px-1 pb-1" : ""}`} role="group" aria-label={t("inv.summary")}>
+      <div className={`print:hidden ${phone ? "-mx-1 flex gap-3 overflow-x-auto px-1 pb-1" : "grid grid-cols-2 gap-3 lg:grid-cols-4"}`} role="group" aria-label={t("inv.summary")}>
         {tile(
           t("inv.group.overdue"),
           money(top.overdue.cents),
