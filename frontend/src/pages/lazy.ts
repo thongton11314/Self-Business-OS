@@ -47,3 +47,7 @@ export const OnboardingGate = lazy(() => import("../people/NewHireHome").then((m
 export const AskPanel = lazy(() => import("../assistant/AskPanel").then((m) => ({ default: m.AskPanel })));
 export const MyTrainingPage = lazy(() => import("../people/MyTraining").then((m) => ({ default: m.MyTrainingPage })));
 export const TrainingPage = lazy(() => import("../people/Training").then((m) => ({ default: m.TrainingPage })));
+export const HeldItemsPage = lazy(() => import("../people/HeldItems").then((m) => ({ default: m.HeldItemsPage })));
+export const LicensesPage = lazy(() => import("../people/Licenses").then((m) => ({ default: m.LicensesPage })));
+export const HrDocsPage = lazy(() => import("../people/HrDocs").then((m) => ({ default: m.HrDocsPage })));
+export const ChangesPage = lazy(() => import("../people/JobChanges").then((m) => ({ default: m.ChangesPage })));

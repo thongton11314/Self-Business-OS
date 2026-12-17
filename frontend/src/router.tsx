@@ -10,10 +10,6 @@ import { Centered, SignInPage } from "./pages/SignInPage";
 import { Shell, useRoles, useScope } from "./shell/Shell";
 import { PerfReviewsPage } from "./people/PerfReviews";
 import { JoiningLeavingPage } from "./people/JoiningLeaving";
-import { HeldItemsPage } from "./people/HeldItems";
-import { LicensesPage } from "./people/Licenses";
-import { HrDocsPage } from "./people/HrDocs";
-import { ChangesPage } from "./people/JobChanges";
 // Every screen loads on first visit (#44), so the first page load stays small.
 import {
   AdminPage,
@@ -58,6 +54,10 @@ import {
   WelcomePage,
   MyTrainingPage,
   TrainingPage,
+  HeldItemsPage,
+  LicensesPage,
+  HrDocsPage,
+  ChangesPage,
 } from "./pages/lazy";
 
 export const queryClient = new QueryClient({

@@ -4,7 +4,8 @@
 // the owner or an HR manager opens it with the company's HR key. Loading is a
 // button, not automatic, because each person's pay that is opened is logged.
 import { useMutation } from "@tanstack/react-query";
-import { JobChangeKind, PayScheduleKind, type PayDetailsView, type PayrollDashboardView } from "../bindings/organization/organization";
+import { JobChangeKind, PayScheduleKind } from "../bindings/organization/enums";
+import { type PayDetailsView, type PayrollDashboardView } from "../bindings/organization/organization";
 import { useT } from "../i18n";
 import { payText, realVault, type Vault } from "../people/Sensitive";
 import type { SensitiveFields, VaultApi } from "../people/vault";
