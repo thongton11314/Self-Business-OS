@@ -600,6 +600,8 @@
   "admin.changeMayWait": "Starts now if you're the owner, otherwise in 24 hours. {from} ends when it starts.",
   "admin.moreThanOne": "More than one role",
   "admin.moreThanOneHelp": "Each person now holds one role. These people got a second role before that rule: change or remove one of them.",
+  "admin.staffTooWide": "Staff for more than one place",
+  "admin.staffTooWideHelp": "Staff now see only the location or office they are given. These people got Staff for a whole company or more before that rule, so they still see every location under it: remove the line and give Staff at their own place.",
   "admin.access": "People and access",
   "admin.accessHelp": "Access at {place} and everything under it. Access the owner or a Global Admin gives starts at once. Given by anyone else, Global Admin access starts 24 hours later and can be cancelled until then.",
   "admin.pendingError": "Couldn't load the grants waiting to start: {error}",

@@ -2403,6 +2403,14 @@
     "text": "Giờ mỗi người chỉ giữ một vai trò. Những người này có vai trò thứ hai từ trước quy định đó: hãy đổi hoặc gỡ một vai trò.",
     "source": "e8199b9c"
   },
+  "admin.staffTooWide": {
+    "text": "Nhân viên ở nhiều hơn một nơi",
+    "source": "52010d41"
+  },
+  "admin.staffTooWideHelp": {
+    "text": "Giờ nhân viên chỉ thấy cửa hàng hoặc văn phòng được giao. Những người này được giao vai trò Nhân viên cho cả công ty trở lên từ trước quy định đó, nên vẫn thấy mọi cửa hàng bên dưới: hãy gỡ dòng đó và giao vai trò Nhân viên tại đúng nơi của họ.",
+    "source": "10bb6bc9"
+  },
   "admin.access": {
     "text": "Người dùng và quyền truy cập",
     "source": "e2043eff"
