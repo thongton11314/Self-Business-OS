@@ -389,6 +389,8 @@ jobs:
         run: scripts/test-production-scripts.sh
       - name: Metadata script tests (migration numbers)
         run: scripts/test-check-pr-metadata.sh
+      - name: Merge train script tests (check names, #685)
+        run: scripts/test-merge-train.sh
       - name: Smoke test parsing tests (invariants)
         run: scripts/test-invariants.sh
       - name: Status row files (docs/status, #557)
