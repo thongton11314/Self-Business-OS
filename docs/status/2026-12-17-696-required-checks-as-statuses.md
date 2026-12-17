@@ -1,0 +1,1 @@
+| 2026-12-17 | Merge train can merge: dispatched CI and Metadata runs post their results as commit statuses, which branch protection counts (dispatched checks never do), and a refused merge quotes GitHub's error | #696; [testing.md](testing.md) |
