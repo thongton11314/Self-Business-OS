@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { AuthValueProvider } from "../auth/auth";
-import { JoinBanner } from "../shell/Shell";
+import { JoinBanner, JoinStep, mustJoin } from "../shell/Shell";
 import { JoinDirectory, PictureCard } from "./MyPicture";
 
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: ReactNode }) => <a href="/me">{children}</a> }));
@@ -44,6 +44,26 @@ test("a picture can be removed, and a failed upload says why", async () => {
   await waitFor(() => expect(onRemove).toHaveBeenCalled());
   fireEvent.change(screen.getByLabelText("Profile picture", { selector: "input" }), { target: { files: [new File(["x"], "a.png")] } });
   expect(await screen.findByRole("alert")).toHaveTextContent("couldn't be opened");
+});
+
+test("everyone with access and no directory record adds themselves before the app opens (0100)", async () => {
+  expect(mustJoin({ person: undefined }, false)).toBe(true);
+  expect(mustJoin({ person: { id: 1n } }, false)).toBe(false);
+  // Frozen: nothing can be saved, so they get the banner and carry on.
+  expect(mustJoin({ person: undefined }, true)).toBe(false);
+  // Profile not loaded yet: don't block.
+  expect(mustJoin(undefined, false)).toBe(false);
+  const join_directory = vi.fn(async () => ({ __kind__: "Ok", Ok: 7n }));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthValueProvider value={{ api: { join_directory }, principal: "p" } as never}>
+        <JoinStep />
+      </AuthValueProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.change(screen.getByLabelText("Name people see"), { target: { value: "Thanh" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add me to the directory" }));
+  await waitFor(() => expect(join_directory).toHaveBeenCalledWith("Thanh", null));
 });
 
 test("the banner asks people with no directory record who they are", () => {
