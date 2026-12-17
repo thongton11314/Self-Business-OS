@@ -11,6 +11,9 @@ crate-type = ["cdylib", "rlib"]
 [features]
 # Benchmark methods and dataset (CI Benchmarks job only; never in a release).
 bench = ["bos-core/bench"]
+# Staging-only shortcuts (decision 0087): the manual "Staging: make owner now"
+# workflow only; never in a release or a normal staging deploy.
+staging-tools = ["bos-core/staging-tools"]
 
 [dependencies]
 candid.workspace = true

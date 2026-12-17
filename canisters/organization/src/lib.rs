@@ -64,6 +64,8 @@ pub mod search_api;
 pub mod sensitive_api;
 pub mod shares_api;
 pub mod shift_requests_api;
+#[cfg(feature = "staging-tools")]
+mod staging_tools;
 pub mod tasks_api;
 pub mod time_api;
 pub mod topup_api;
