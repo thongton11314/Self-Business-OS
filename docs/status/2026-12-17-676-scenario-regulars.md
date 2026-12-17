@@ -1,0 +1,1 @@
+| 2026-12-17 | Scenario version 10: 150 to 300 made-up regulars per salon and bakery on the sales files (4,905 visits, example.com and 555-01xx contacts) so loyalty screens fill and are checked (#676) | `tests/integration/src/scenario/regulars.rs`, [scenario.md](../scenario.md) |

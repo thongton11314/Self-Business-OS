@@ -81,6 +81,7 @@ fn a_real_quarter_runs_end_to_end() {
         ("claims approved", 63),
         ("clock-ins", 130),
         ("companies", 4),
+        ("customer visits", 4_905),
         ("customers", 9),
         ("directives answered", 1),
         ("directives sent", 2),

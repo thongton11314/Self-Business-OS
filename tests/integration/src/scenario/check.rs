@@ -207,7 +207,42 @@ pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) 
     );
     version_3(d, o, &mut out);
     version_4(d, o, &mut out);
+    version_10(d, o, &mut out);
     out
+}
+
+/// Version 10 (#676): the regulars on the sales files fill each salon's and
+/// bakery's loyalty screen: customers, visits, and someone at risk.
+fn version_10(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
+    use super::data::Sells;
+    use organization::loyalty_api::LoyaltyView;
+    if !o.counts.contains_key("customer visits") {
+        return;
+    }
+    for c in o.loading().filter(|c| matches!(c.sells, Sells::Salon | Sells::Bakery)) {
+        for p in c.places {
+            let Some(unit) = o.places.get(p.key) else {
+                continue;
+            };
+            let l: ApiResult<LoyaltyView> = read(
+                d,
+                super::OWNER,
+                "customer_loyalty",
+                (ReportScopeKey::Unit(*unit),),
+            );
+            push(
+                out,
+                format!("{} has regulars, visits and someone at risk", p.name),
+                l.as_ref().is_ok_and(|v| {
+                    v.customers_all >= 100 && v.visits_12m > v.customers_12m && v.at_risk_total >= 1
+                }),
+                format!(
+                    "{:?}",
+                    l.map(|v| (v.customers_all, v.customers_12m, v.visits_12m, v.at_risk_total))
+                ),
+            );
+        }
+    }
 }
 
 /// Version 3 (#555): pins, Team hours, the move, drawers and budgets.
