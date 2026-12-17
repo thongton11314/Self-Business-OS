@@ -1,4 +1,4 @@
-# 0093. Add owners instead of handing ownership over
+# 0094. Add owners instead of handing ownership over
 
 - Status: Accepted
 - Approved: 2026-12-17 by the owner, in the project thread: decision card "Who can add and remove owners?", option "Owners and Global Admins" (Q1); then, in the project chat, "Handing over: no need 72 hours" (Q2), "Removing an owner: Good" (Q3) and "New owner: Start right away" (Q4). Questions in [#701](https://github.com/thongton11314/Self-Business-OS/issues/701)

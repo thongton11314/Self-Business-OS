@@ -402,5 +402,10 @@ check "the production deploy refuses a build feature" \
 check "the staging-tools variant isn't built without the workflow's switch" \
   bash -c "! ORGANIZATION_FEATURES=staging-tools $r/scripts/build-organization.sh >$work/out 2>&1 && grep -q 'decision 0087' $work/out"
 
+check "the gateway creator refuses more than the 1T the owner approved (decision 0093)" \
+  bash -c "! $r/scripts/staging-create-assistant.sh $work 1000000000001 >$work/out 2>&1 && grep -q '(1T)' $work/out"
+check "the gateway creator refuses a cycles amount that isn't a number" \
+  bash -c "! $r/scripts/staging-create-assistant.sh $work lots >$work/out 2>&1 && grep -q '(1T)' $work/out"
+
 if ((failures)); then echo "$failures failed"; exit 1; fi
 echo "All production script tests passed."

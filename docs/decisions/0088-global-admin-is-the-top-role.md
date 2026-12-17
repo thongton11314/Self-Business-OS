@@ -1,7 +1,7 @@
 # 0088. Global Admin is the top role and holds every Owner permission
 
 - Status: Accepted
-- Point 3 amended by [0093](0093-add-owner-instead-of-handover.md): owners as well as Global Admins add and remove owners, and ownership is added, not handed over
+- Point 3 amended by [0094](0094-add-owner-instead-of-handover.md): owners as well as Global Admins add and remove owners, and ownership is added, not handed over
 - Approved: 2026-12-17 by the owner, in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdJzoL9PiX79DVTur7MV4kK6): "I want Global Admin can inherit all permission from owner", and the decision card "Should Global Admin include every Owner permission (money, people, approvals) as the top role?", option "Yes, for the whole product" (money actions still ask for an authenticator code); then, asked about the side effects: "1. Right away. 2. Owner has mostly everything, except setting, setting requires understanding technology. Global admin have all permissions."; issue [#666](https://github.com/thongton11314/Self-Business-OS/issues/666)
 - Later the same night, decision card "Let one person be both Owner and Global Admin, so Thanh holds both?", option "Yes, allow Owner + Global Admin" (point 9)
 - Supersedes [0051](0051-admins-above-owners-for-access-and-setup.md) (its points 1 to 6 carry over below; point 7 is dropped); amends [0082](0082-a-role-for-each-place.md) point 4

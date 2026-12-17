@@ -1,0 +1,1 @@
+| 2026-12-17 | Staging's main canister can create the assistant gateway itself: staging-only call plus the manual "Staging: create assistant gateway" workflow, 1T cap, owner's NNS principal among its controllers (decision 0093) | #697 |

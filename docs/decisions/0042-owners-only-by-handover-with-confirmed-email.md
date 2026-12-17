@@ -1,7 +1,7 @@
 # 0042. Owners only by handover, with confirmed emails
 
 - Status: Accepted
-- The handover amended by [0093](0093-add-owner-instead-of-handover.md): owners are added (Add owner), not handed over
+- The handover amended by [0094](0094-add-owner-instead-of-handover.md): owners are added (Add owner), not handed over
 - Approved: 2026-12-14 by the owner, on the decision card "Require a confirmed email before anyone can become an Owner?" in the project thread ("Yes, and no direct Owner invites"), for issue #369
 - Amends [0038](0038-release-2-access-and-sharing.md) (ownership handover)
 
