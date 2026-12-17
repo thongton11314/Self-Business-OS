@@ -67,15 +67,15 @@ pub fn status(conn: &Connection, ctx: &Ctx) -> CoreResult<Status> {
     }
     Ok(Status {
         enabled: enabled(conn)?,
-        can_change: ops::is_owner(conn, ctx)?,
+        can_change: ops::has_owner_powers(conn, ctx)?,
     })
 }
 
-/// Turns outside assistants on or off. Owner only; audited.
+/// Turns outside assistants on or off. Owner or Global Admin (0088); audited.
 pub fn set_enabled(conn: &Connection, ctx: &Ctx, on: bool) -> CoreResult<()> {
-    if !ops::is_owner(conn, ctx)? {
+    if !ops::has_owner_powers(conn, ctx)? {
         return Err(CoreError::Denied(
-            "only the owner turns outside assistants on or off".into(),
+            "only the owner or a Global Admin turns outside assistants on or off".into(),
         ));
     }
     let before = enabled(conn)?;
@@ -176,9 +176,9 @@ pub fn call(
             "outside assistants are turned off; the owner turns them on in Admin, Ask".into(),
         ));
     }
-    if !ops::is_owner(conn, ctx)? {
+    if !ops::has_owner_powers(conn, ctx)? {
         return Err(CoreError::Denied(
-            "outside assistants are for the owner for now".into(),
+            "outside assistants are for the owner and Global Admins for now".into(),
         ));
     }
     if !offered(tool) {

@@ -141,9 +141,9 @@ fn spent(conn: &Connection, month: &str) -> CoreResult<u64> {
 }
 
 fn owner_only(conn: &Connection, ctx: &Ctx) -> CoreResult<()> {
-    if !ops::is_owner(conn, ctx)? {
+    if !ops::has_owner_powers(conn, ctx)? {
         return Err(CoreError::Denied(
-            "only the owner sees and changes automatic top-up".into(),
+            "only the owner or a Global Admin sees and changes automatic top-up".into(),
         ));
     }
     Ok(())
@@ -493,7 +493,7 @@ pub const TOPUP_MEMO: u64 = 0x5055_5054;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixture::{ctx, sample, Sample, ADMIN, OWNER};
+    use crate::fixture::{ctx, sample, Sample, ADMIN, MANAGER, OWNER};
 
     /// 2026-12-11, noon-ish UTC.
     const NOW: u64 = 1_797_000_000_000_000_000;
@@ -553,10 +553,13 @@ mod tests {
             ..Settings::default()
         };
         assert!(matches!(
-            save(&s.conn, &at(ADMIN), &settings),
+            save(&s.conn, &at(MANAGER), &settings),
             Err(CoreError::Denied(_))
         ));
-        assert!(overview(&s.conn, &at(ADMIN)).is_err());
+        assert!(overview(&s.conn, &at(MANAGER)).is_err());
+        // A Global Admin may, with a code like the owner (0088).
+        let e = save(&s.conn, &at(ADMIN), &settings).unwrap_err();
+        assert!(e.to_string().contains(mfa::SETUP_REQUIRED), "{e}");
         let e = save(&s.conn, &at(OWNER), &settings).unwrap_err();
         assert!(e.to_string().contains(mfa::SETUP_REQUIRED), "{e}");
         on(&s);
