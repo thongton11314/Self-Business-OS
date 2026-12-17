@@ -359,6 +359,10 @@ pub fn pdf(heading: &[String], tables: &[Table]) -> Vec<u8> {
     };
     for (i, h) in heading.iter().enumerate() {
         let (size, bold) = if i == 0 { (16.0, true) } else { (10.0, false) };
+        // A long heading (a signed document's text, #588) runs onto more pages.
+        if y < MARGIN {
+            new_page(&mut pages, &mut y);
+        }
         pages.last_mut().expect("page").push((
             y,
             Op::Text {

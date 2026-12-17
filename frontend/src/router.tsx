@@ -54,6 +54,10 @@ import {
   WelcomePage,
   MyTrainingPage,
   TrainingPage,
+  HeldItemsPage,
+  LicensesPage,
+  HrDocsPage,
+  ChangesPage,
 } from "./pages/lazy";
 
 export const queryClient = new QueryClient({
@@ -135,6 +139,10 @@ const perfReviewsRoute = createRoute({ getParentRoute: () => appRoute, path: "/p
 const joiningRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/joining", component: under("people", JoiningLeavingPage) });
 const myTrainingRoute = createRoute({ getParentRoute: () => appRoute, path: "/me/training", component: MyTrainingPage });
 const trainingRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/training", component: under("people", TrainingPage) });
+const licensesRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/licenses", component: under("people", LicensesPage) });
+const changesRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/changes", component: under("people", ChangesPage) });
+const hrDocsRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/documents", component: under("people", HrDocsPage) });
+const heldItemsRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/items", component: under("people", HeldItemsPage) });
 const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: under("people", PayrollPage) });
 const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: under("insights", DashboardsPage) });
 const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: underAdmin(DashboardBuilderPage) });
@@ -185,6 +193,10 @@ const routeTree = rootRoute.addChildren([
     joiningRoute,
     trainingRoute,
     myTrainingRoute,
+    heldItemsRoute,
+    licensesRoute,
+    hrDocsRoute,
+    changesRoute,
     dashboardsRoute,
     dashboardBuilderRoute,
     auditRoute,

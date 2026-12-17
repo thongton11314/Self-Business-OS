@@ -32,11 +32,15 @@ pub mod groups_api;
 pub mod guard;
 pub mod handover_api;
 pub mod hiring_api;
+pub mod holdings_api;
 pub mod home_api;
 #[cfg(test)]
 mod hostile_candid;
+pub mod hr_docs_api;
 pub mod insights_api;
 pub mod invoices_api;
+pub mod job_changes_api;
+pub mod licenses_api;
 pub mod loyalty_api;
 pub mod mailer;
 pub mod map_api;
@@ -968,8 +972,9 @@ fn schedule_week(place_id: u64, date: String) -> ApiResult<ScheduleWeekView> {
 #[ic_cdk::update]
 fn save_shift(input: ShiftInputView) -> ApiResult<u64> {
     let core = input.to_core()?;
+    let confirm = input.confirm_license.unwrap_or(false);
     guard::update("save_shift", None, |c, ctx| {
-        bos_core::schedule::save(c, ctx, &core).map(|v| v as u64)
+        bos_core::schedule::save_checked(c, ctx, &core, confirm).map(|v| v as u64)
     })
 }
 
@@ -5579,6 +5584,304 @@ fn review_hr_task(task_id: u64, approve: bool) -> ApiResult<()> {
     let task = id(task_id)?;
     guard::update("review_hr_task", None, |c, ctx| {
         bos_core::hr_checklist::review(c, ctx, task, approve)
+    })
+}
+
+/// A company's license types and what requires them (#587, board 94).
+#[ic_cdk::query]
+fn license_types(company_id: u64) -> ApiResult<Vec<licenses_api::LicenseTypeView>> {
+    let company = id(company_id)?;
+    guard::query("license_types", |c, ctx| {
+        bos_core::licenses::types(c, ctx, company).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Adds or changes a license type and which titles or places require it: HR
+/// or the owner.
+#[ic_cdk::update]
+fn save_license_type(input: licenses_api::LicenseTypeInput) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("save_license_type", None, |c, ctx| {
+        bos_core::licenses::save_type(c, ctx, &input).map(|v| v as u64)
+    })
+}
+
+/// Current licenses the caller may read, soonest expiry first, and who lacks
+/// a required one. `place_id` narrows to a place.
+#[ic_cdk::query]
+fn licenses(place_id: Option<u64>) -> ApiResult<licenses_api::LicensesView> {
+    let place = place_id.map(id).transpose()?;
+    guard::query("licenses", |c, ctx| {
+        bos_core::licenses::list(c, ctx, place).map(Into::into)
+    })
+}
+
+/// Adds a license: HR or the owner for anyone (checked at once), or a person
+/// for themselves (counts once HR checks it). Keeps the number's last 4 only.
+#[ic_cdk::update]
+fn save_license(input: licenses_api::LicenseInput) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("save_license", None, |c, ctx| {
+        bos_core::licenses::save(c, ctx, &input).map(|v| v as u64)
+    })
+}
+
+/// HR or the owner checked a license against the card.
+#[ic_cdk::update]
+fn check_license(license_id: u64) -> ApiResult<()> {
+    let license = id(license_id)?;
+    guard::update("check_license", None, |c, ctx| {
+        bos_core::licenses::check(c, ctx, license)
+    })
+}
+
+/// The caller's own licenses.
+#[ic_cdk::query]
+fn my_licenses() -> ApiResult<Vec<licenses_api::LicenseView>> {
+    guard::query("my_licenses", |c, ctx| {
+        bos_core::licenses::mine(c, ctx).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Inside or outside the job title's range for new pay (#589, board 96): the
+/// band only, never the range.
+#[ic_cdk::query]
+fn job_change_band(
+    job_id: u64,
+    new_title_id: Option<u64>,
+    new_pay_type: Option<PayTypeKey>,
+    cents: u64,
+) -> ApiResult<job_changes_api::ChangeBand> {
+    let job = id(job_id)?;
+    let title = new_title_id.map(id).transpose()?;
+    let cents = i64::try_from(cents).map_err(|_| ApiError::Invalid("enter the pay".into()))?;
+    let pay_type = new_pay_type.map(|p| match p {
+        PayTypeKey::Hourly => bos_core::catalogs::PayType::Hourly,
+        PayTypeKey::Salary => bos_core::catalogs::PayType::Salary,
+    });
+    guard::query("job_change_band", |c, ctx| {
+        bos_core::job_changes::band(c, ctx, job, title, pay_type, cents).map(Into::into)
+    })
+}
+
+/// Asks for a pay or job change with a date it takes effect. HR approves
+/// inside the range, the owner outside it or back-dated.
+#[ic_cdk::update]
+fn request_job_change(input: job_changes_api::JobChangeInput) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("request_job_change", None, |c, ctx| {
+        bos_core::job_changes::request(c, ctx, &input).map(|v| v as u64)
+    })
+}
+
+/// Approves (with the person's record sealed with the new pay, for a pay
+/// change) or sends back with a note.
+#[ic_cdk::update]
+fn decide_job_change(
+    change_id: u64,
+    approve: bool,
+    note: String,
+    sealed: Option<job_changes_api::ApplySealedInput>,
+) -> ApiResult<()> {
+    let change = id(change_id)?;
+    let sealed = sealed.map(bos_core::job_changes::ApplySealed::from);
+    guard::update("decide_job_change", None, |c, ctx| {
+        bos_core::job_changes::decide(c, ctx, change, approve, &note, sealed.as_ref())
+    })
+}
+
+/// Cancels a change that hasn't applied: whoever asked, or HR and the owner.
+#[ic_cdk::update]
+fn cancel_job_change(change_id: u64) -> ApiResult<()> {
+    let change = id(change_id)?;
+    guard::update("cancel_job_change", None, |c, ctx| {
+        bos_core::job_changes::cancel(c, ctx, change)
+    })
+}
+
+/// Changes waiting for approval or for their date that the caller may see.
+#[ic_cdk::query]
+fn waiting_job_changes() -> ApiResult<Vec<job_changes_api::JobChangeRequestView>> {
+    guard::query("waiting_job_changes", |c, ctx| {
+        bos_core::job_changes::waiting(c, ctx).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// A person's changes, newest first.
+#[ic_cdk::query]
+fn person_job_changes(person_id: u64) -> ApiResult<Vec<job_changes_api::JobChangeRequestView>> {
+    let person = id(person_id)?;
+    guard::query("person_job_changes", |c, ctx| {
+        bos_core::job_changes::of_person(c, ctx, person)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// A person's dated history: hire, moves, changes, reviews, last day.
+#[ic_cdk::query]
+fn person_history(person_id: u64) -> ApiResult<Vec<job_changes_api::HistoryEventView>> {
+    let person = id(person_id)?;
+    guard::query("person_history", |c, ctx| {
+        bos_core::job_changes::history(c, ctx, person)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// A company's onboarding documents with their latest version and how many
+/// signed (#588, board 95): HR or the owner.
+#[ic_cdk::query]
+fn hr_docs(company_id: u64) -> ApiResult<Vec<hr_docs_api::HrDocView>> {
+    let company = id(company_id)?;
+    guard::query("hr_docs", |c, ctx| {
+        bos_core::hr_docs::docs(c, ctx, company).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Adds or changes a document: name, kind, job titles, archived. HR or the
+/// owner.
+#[ic_cdk::update]
+fn save_hr_doc(input: hr_docs_api::HrDocInput) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("save_hr_doc", None, |c, ctx| {
+        bos_core::hr_docs::save_doc(c, ctx, &input).map(|v| v as u64)
+    })
+}
+
+/// Publishes a new version of a document's text; everyone who signed an
+/// older one gets a task to sign it. Returns the version's id.
+#[ic_cdk::update]
+fn publish_hr_doc(doc_id: u64, body: String) -> ApiResult<u64> {
+    let doc = id(doc_id)?;
+    guard::update("publish_hr_doc", None, |c, ctx| {
+        bos_core::hr_docs::publish(c, ctx, doc, &body).map(|v| v as u64)
+    })
+}
+
+/// A person's documents, signed or not. Managers see the state only.
+#[ic_cdk::query]
+fn person_hr_docs(person_id: u64) -> ApiResult<Vec<hr_docs_api::PersonHrDocView>> {
+    let person = id(person_id)?;
+    guard::query("person_hr_docs", |c, ctx| {
+        bos_core::hr_docs::of_person(c, ctx, person)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// The caller's own documents with the text to read; a new hire calls it
+/// before day one.
+#[ic_cdk::query]
+fn my_hr_docs() -> ApiResult<Vec<hr_docs_api::PersonHrDocView>> {
+    guard::query("my_hr_docs", |c, ctx| {
+        bos_core::hr_docs::mine(c, ctx).map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Signs a version of one of the caller's own documents with their typed
+/// name. Returns the signature's id.
+#[ic_cdk::update]
+fn sign_hr_doc(version_id: u64, typed_name: String) -> ApiResult<u64> {
+    let version = id(version_id)?;
+    guard::update("sign_hr_doc", None, |c, ctx| {
+        bos_core::hr_docs::sign(c, ctx, version, &typed_name).map(|v| v as u64)
+    })
+}
+
+/// Adds a stored file as a person's upload (photo ID, work permit) for HR to
+/// review: the person, or HR or the owner for them.
+#[ic_cdk::update]
+fn add_hr_doc_upload(doc_id: u64, person_id: u64, file_id: u64) -> ApiResult<u64> {
+    let (doc, person, file) = (id(doc_id)?, id(person_id)?, id(file_id)?);
+    guard::update("add_hr_doc_upload", None, |c, ctx| {
+        bos_core::hr_docs::add_upload(c, ctx, doc, person, file).map(|v| v as u64)
+    })
+}
+
+/// HR or the owner marks an upload reviewed; only then does it count.
+#[ic_cdk::update]
+fn review_hr_doc_upload(upload_id: u64) -> ApiResult<()> {
+    let upload = id(upload_id)?;
+    guard::update("review_hr_doc_upload", None, |c, ctx| {
+        bos_core::hr_docs::review(c, ctx, upload)
+    })
+}
+
+/// The signed copy as a PDF, checked against its SHA-256: the person, HR or
+/// the owner. Audited.
+#[ic_cdk::update]
+fn signed_hr_doc_pdf(signature_id: u64) -> ApiResult<Vec<u8>> {
+    let signature = id(signature_id)?;
+    guard::update("signed_hr_doc_pdf", None, |c, ctx| {
+        bos_core::hr_docs::signed_pdf(c, ctx, signature)
+    })
+}
+
+/// A place's keys, cards and equipment and who holds each (#586, board 93);
+/// places under it too. `archived` adds written-off items.
+#[ic_cdk::query]
+fn held_items(place_id: u64, archived: bool) -> ApiResult<Vec<holdings_api::HeldItemView>> {
+    let place = id(place_id)?;
+    guard::query("held_items", |c, ctx| {
+        bos_core::holdings::at_place(c, ctx, place, archived)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// Adds or changes an item at a place: its manager, HR or the owner.
+#[ic_cdk::update]
+fn save_held_item(input: holdings_api::HeldItemInput) -> ApiResult<u64> {
+    let input = input.to_core()?;
+    guard::update("save_held_item", None, |c, ctx| {
+        bos_core::holdings::save_item(c, ctx, &input).map(|v| v as u64)
+    })
+}
+
+/// Hands an item to someone working for the item's company.
+#[ic_cdk::update]
+fn give_held_item(item_id: u64, person_id: u64) -> ApiResult<u64> {
+    let (item, person) = (id(item_id)?, id(person_id)?);
+    guard::update("give_held_item", None, |c, ctx| {
+        bos_core::holdings::give(c, ctx, item, person).map(|v| v as u64)
+    })
+}
+
+/// Closes a holding: returned, not returned or written off, with a note for
+/// the last two.
+#[ic_cdk::update]
+fn close_holding(
+    holding_id: u64,
+    outcome: holdings_api::HandBack,
+    note: Option<String>,
+) -> ApiResult<()> {
+    let holding = id(holding_id)?;
+    guard::update("close_holding", None, |c, ctx| {
+        bos_core::holdings::close(c, ctx, holding, outcome.to_core(), note.as_deref())
+    })
+}
+
+/// The person says they have the item.
+#[ic_cdk::update]
+fn confirm_holding(holding_id: u64) -> ApiResult<()> {
+    let holding = id(holding_id)?;
+    guard::update("confirm_holding", None, |c, ctx| {
+        bos_core::holdings::confirm(c, ctx, holding)
+    })
+}
+
+/// Everything a person holds or held.
+#[ic_cdk::query]
+fn person_holdings(person_id: u64) -> ApiResult<Vec<holdings_api::HoldingView>> {
+    let person = id(person_id)?;
+    guard::query("person_holdings", |c, ctx| {
+        bos_core::holdings::of_person(c, ctx, person)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+}
+
+/// The caller's own items (Me).
+#[ic_cdk::query]
+fn my_holdings() -> ApiResult<Vec<holdings_api::HoldingView>> {
+    guard::query("my_holdings", |c, ctx| {
+        bos_core::holdings::mine(c, ctx).map(|v| v.into_iter().map(Into::into).collect())
     })
 }
 
