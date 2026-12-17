@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The merge train (decision 0085, #662): merges PRs labeled `queue` one at a
+# The merge train (decision 0086, #662): merges PRs labeled `queue` one at a
 # time, each tested exactly as it will land. GitHub's merge queue needs an
 # organization-owned repo; this does the same job for one PR at a time.
 #
@@ -35,7 +35,7 @@ drop() { # drop <pr> <reason>
 Fix it, then add the \`$label\` label again.
 
 ---
-_Merge train ([decision 0085](https://github.com/$REPO/blob/main/docs/decisions/0085-merge-train.md))_" >/dev/null
+_Merge train ([decision 0086](https://github.com/$REPO/blob/main/docs/decisions/0086-merge-train.md))_" >/dev/null
 }
 
 dispatch() { # dispatch <workflow file> <branch> [pr]

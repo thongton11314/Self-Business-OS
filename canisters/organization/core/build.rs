@@ -1,4 +1,4 @@
-//! Builds the migration list from the files in `src/migrations` (#662, decision 0085).
+//! Builds the migration list from the files in `src/migrations` (#662, decision 0086).
 //!
 //! A file is `NNNN_slug.sql` (the 106 numbered migrations from before the
 //! switch, never renamed) or `YYYYMMDDHHMM_slug.sql` (every new one, stamped in

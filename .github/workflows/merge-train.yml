@@ -1,4 +1,4 @@
-# Merge train (decision 0085, #662): merges PRs labeled `queue` one at a time,
+# Merge train (decision 0086, #662): merges PRs labeled `queue` one at a time,
 # each brought up to date with main and passing every required check on that
 # exact head before it merges. GitHub's own merge queue needs an organization-
 # owned repo, so this does the same job here. The steps are in

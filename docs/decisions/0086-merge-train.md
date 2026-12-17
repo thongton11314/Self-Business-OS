@@ -1,4 +1,4 @@
-# 0085. Merge train and time-stamped migrations
+# 0086. Merge train and time-stamped migrations
 
 - Status: Accepted
 - Approved: 2026-12-17 by the owner, in the project thread: "Go ahead if this improve performance and reliable" on the plan to queue merges and name migrations by date and time, then "Our own merge train" on the decision card, after GitHub's merge queue turned out to need an organization-owned repo; for issue #662

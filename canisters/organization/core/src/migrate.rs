@@ -137,13 +137,14 @@ mod tests {
 
     #[test]
     fn versions_are_numbered_then_stamped_and_increasing() {
-        for (i, (v, _)) in MIGRATIONS.iter().take(106).enumerate() {
-            assert_eq!(*v as usize, i + 1, "the numbered migrations are 1 to 106");
+        let numbered = MIGRATIONS.iter().filter(|(v, _)| *v < 10_000).count();
+        for (i, (v, _)) in MIGRATIONS.iter().take(numbered).enumerate() {
+            assert_eq!(*v as usize, i + 1, "the numbered migrations are 1, 2, 3...");
         }
         for pair in MIGRATIONS.windows(2) {
             assert!(pair[0].0 < pair[1].0, "versions only go up");
         }
-        for (v, _) in MIGRATIONS.iter().skip(106) {
+        for (v, _) in MIGRATIONS.iter().skip(numbered) {
             assert!(
                 (202612170000..=999912312359).contains(v),
                 "{v}: new migrations are YYYYMMDDHHMM stamps"

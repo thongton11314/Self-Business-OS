@@ -132,7 +132,7 @@ else
     "update docs/STATUS.md, a decision record or the runbook in the same PR; use the no-docs-needed label only if no doc is affected, and say why in the PR"
 fi
 
-# Rule 6 (decision 0085, #662): a new migration is named YYYYMMDDHHMM_slug.sql
+# Rule 6 (decision 0086, #662): a new migration is named YYYYMMDDHHMM_slug.sql
 # (UTC), stamped later than every migration on the base, so migrations apply
 # in one order everywhere. Numbered files stop at 0106. Renamed files show up
 # under their new name.

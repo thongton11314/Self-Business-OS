@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Names a new organization migration with the current UTC time (#662, 0085):
+# Names a new organization migration with the current UTC time (#662, 0086):
 #   scripts/migration-stamp.sh add_shift_swaps      # creates YYYYMMDDHHMM_add_shift_swaps.sql
 #   scripts/migration-stamp.sh <existing file.sql>  # renames it to now (after merging main)
 # The build picks the file up by itself; nothing else needs editing.

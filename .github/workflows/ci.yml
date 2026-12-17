@@ -19,7 +19,7 @@
 #   - Rust is the required check: it passes when "Rust build, unit and browser
 #     tests" and the three "PocketIC tests" shards, which run side by side, all
 #     passed (0076, #557).
-#   - The merge train (merge-train.yml, decision 0085) merges with GITHUB_TOKEN,
+#   - The merge train (merge-train.yml, decision 0086) merges with GITHUB_TOKEN,
 #     which starts no push run, so it dispatches this workflow on main: a
 #     dispatch on main runs exactly like a push to main.
 #   - Every Monday a scheduled run repeats Rust on main without the build cache,
