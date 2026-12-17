@@ -273,7 +273,7 @@ pub fn overview(conn: &Connection, ctx: &Ctx) -> CoreResult<Overview> {
 
 /// Emails every owner and Admin (confirmed email), the owner alert address and
 /// the people in `also`, once each.
-fn tell_owners(
+pub(crate) fn tell_owners(
     conn: &Connection,
     ctx: &Ctx,
     also: &[&str],

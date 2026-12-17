@@ -2695,6 +2695,14 @@
     "text": "Chủ sở hữu sẽ nhận email, và quyền này bắt đầu 24 giờ sau khi được chấp nhận.",
     "source": "baf3e467"
   },
+  "invite.roleNote": {
+    "text": "Bảo vệ: chỉ chủ doanh nghiệp hoặc Quản trị viên toàn cầu mới chọn được Chủ doanh nghiệp, và chỉ Quản trị viên toàn cầu (hoặc chủ doanh nghiệp khi chưa có ai) mới chọn được Quản trị viên toàn cầu. Người khác không thấy các vai trò này.",
+    "source": "ad2b0c69"
+  },
+  "invite.ownerNote": {
+    "text": "Việc này thêm một chủ doanh nghiệp. Bạn sẽ nhập mã xác thực trước. Riêng đường link không cho quyền truy cập: chỉ tài khoản của email này mới chấp nhận được, sau khi cài ứng dụng xác thực, và khi đó họ trở thành chủ doanh nghiệp ngay. Mọi chủ doanh nghiệp và Quản trị viên toàn cầu đều nhận email.",
+    "source": "17d2ca89"
+  },
   "invite.creating": {
     "text": "Đang tạo…",
     "source": "1aa1a030"
@@ -4170,6 +4178,26 @@
   "people.back": {
     "text": "Quay lại danh sách nhân viên",
     "source": "22a799d9"
+  },
+  "promote.title": {
+    "text": "Vai trò trong doanh nghiệp",
+    "source": "93410d97"
+  },
+  "promote.help": {
+    "text": "Đặt họ làm Quản trị viên toàn cầu (bắt đầu ngay; chủ sở hữu nhận email), hoặc đề nghị họ làm chủ sở hữu (họ chấp nhận bằng mã xác thực).",
+    "source": "bdadf9df"
+  },
+  "promote.admin": {
+    "text": "Đặt làm Quản trị viên toàn cầu",
+    "source": "d5c3b5e1"
+  },
+  "promote.owner": {
+    "text": "Đặt làm chủ sở hữu…",
+    "source": "c6a0506e"
+  },
+  "promote.adminDone": {
+    "text": "{name} giờ là Quản trị viên toàn cầu. Vai trò cũ của họ vẫn giữ cho đến khi bạn đổi ở Cài đặt, Quyền truy cập.",
+    "source": "657505c1"
   },
   "people.signsIn": {
     "text": "Đăng nhập",
@@ -11663,6 +11691,14 @@
     "text": "Chỉ chọn được người đã có quyền truy cập. Quyền điều khiển hosting và danh tính sao lưu là riêng, chỉ chuyển theo sổ tay hosting.",
     "source": "472b2c2e"
   },
+  "owner.inviteNew": {
+    "text": "Chưa có trong ứng dụng?",
+    "source": "399664f0"
+  },
+  "owner.inviteNewLink": {
+    "text": "Mời họ với vai trò Chủ doanh nghiệp ở Lời mời",
+    "source": "879bdb56"
+  },
   "owner.notOwner": {
     "text": "Chỉ chủ sở hữu hoặc Quản trị viên toàn cầu mới thêm được chủ sở hữu.",
     "source": "6a451927"
@@ -11836,8 +11872,8 @@
     "source": "2768784f"
   },
   "owner.needsConfirmed": {
-    "text": "Chủ sở hữu mới phải xác nhận email ở trang Tôi. Không ai được mời hoặc cấp quyền Chủ sở hữu trực tiếp.",
-    "source": "c09c6134"
+    "text": "Chủ sở hữu mới phải xác nhận email ở trang Tôi. Người chưa có trong ứng dụng được mời với vai trò Chủ doanh nghiệp ở Lời mời, và phải đăng nhập bằng đúng email được mời.",
+    "source": "df2036df"
   },
   "owner.keep.owner.detail": {
     "text": "{name} vẫn là chủ sở hữu; cả hai cùng sở hữu tổ chức.",
@@ -11866,6 +11902,18 @@
   "owners.title": {
     "text": "Chủ sở hữu và Quản trị viên toàn cầu",
     "source": "067f938d"
+  },
+  "owners.invited": {
+    "text": "Được mời làm chủ sở hữu. Đường link dùng được đến {when}.",
+    "source": "18dca55c"
+  },
+  "owners.beingAdded": {
+    "text": "Đang được thêm",
+    "source": "cd94c0ca"
+  },
+  "owners.cancelInvite": {
+    "text": "Hủy lời mời",
+    "source": "a4e38b8c"
   },
   "owners.help": {
     "text": "Chủ sở hữu và Quản trị viên toàn cầu gỡ chủ sở hữu; Quản trị viên toàn cầu gỡ Quản trị viên toàn cầu. Mỗi lần gỡ chờ 24 giờ, người đó được báo, và người khác có quyền gỡ có thể hủy. Chủ sở hữu rút lui sau 24 giờ. Doanh nghiệp luôn giữ ít nhất một chủ sở hữu và một Quản trị viên toàn cầu.",

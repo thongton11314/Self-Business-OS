@@ -3,7 +3,9 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import type { Api } from "../api/organization";
 import { AuthValueProvider, type Auth } from "../auth/auth";
-import { RoleKey } from "../bindings/organization/organization";
+import { HandoverKeepAs, HandoverStatus, RoleKey } from "../bindings/organization/organization";
+import { Principal } from "@icp-sdk/core/principal";
+import { fireEvent, waitFor } from "@testing-library/react";
 import { makeRouter } from "../router";
 import { joinWay, takeJoinCode } from "./JoinPage";
 
@@ -129,4 +131,57 @@ test("the owner opening an invite is told they already own the business", async 
     }),
   });
   expect(await screen.findByRole("heading", { name: "You already own this business" })).toBeInTheDocument();
+});
+
+const offer = (status: HandoverStatus) => ({
+  id: 7n,
+  from: Principal.fromText("aaaaa-aa"),
+  to: Principal.fromText("2vxsx-fae"),
+  from_name: "Thong",
+  to_name: "Lan",
+  keep_as: HandoverKeepAs.Admin,
+  co_owner: true,
+  status,
+  started_at_ns: 0n,
+  offer_ends_ns: 1_900_000_000_000_000_000n,
+});
+
+test("an owner invite becomes the owner offer: set up an authenticator first (0095)", async () => {
+  renderJoin({
+    redeem_invite: async () => ({ __kind__: "Ok" as const, Ok: { role: RoleKey.Owner, node_id: 1n, place: "Sample Org", organization: "Sample Org", starts_at_ns: 0n, grant_id: 0n, waiting: true } }),
+    my_code_status: async () => ({ __kind__: "Ok" as const, Ok: { enrolled: false, required: false } }),
+    ownership_handover: async () => ({ __kind__: "Ok" as const, Ok: offer(HandoverStatus.Offered) }),
+  } as never);
+  expect(await screen.findByRole("heading", { name: "Become an owner of Sample Org" })).toBeInTheDocument();
+  expect(screen.getByText(/Thong invited you to be an owner/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Accept and become an owner" })).toBeNull();
+});
+
+test("with an authenticator, the invited owner accepts with a code and is an owner at once", async () => {
+  const confirm = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: true }));
+  const accept = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: offer(HandoverStatus.Done) }));
+  renderJoin({
+    redeem_invite: async () => ({ __kind__: "Ok" as const, Ok: { role: RoleKey.Owner, node_id: 1n, place: "Sample Org", organization: "Sample Org", starts_at_ns: 0n, grant_id: 0n, waiting: true } }),
+    my_code_status: async () => ({ __kind__: "Ok" as const, Ok: { enrolled: true, required: false } }),
+    ownership_handover: async () => ({ __kind__: "Ok" as const, Ok: offer(HandoverStatus.Offered) }),
+    confirm_code: confirm,
+    accept_ownership_handover: accept,
+  } as never);
+  fireEvent.change(await screen.findByLabelText("Code from your authenticator app"), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Accept and become an owner" }));
+  expect(await screen.findByRole("heading", { name: "You're an owner of Sample Org" })).toBeInTheDocument();
+  await waitFor(() => expect(accept).toHaveBeenCalledWith(7n));
+  expect(confirm).toHaveBeenCalledWith("123456");
+});
+
+test("the invited owner can decline", async () => {
+  const cancel = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: offer(HandoverStatus.Declined) }));
+  renderJoin({
+    redeem_invite: async () => ({ __kind__: "Ok" as const, Ok: { role: RoleKey.Owner, node_id: 1n, place: "Sample Org", organization: "Sample Org", starts_at_ns: 0n, grant_id: 0n, waiting: true } }),
+    my_code_status: async () => ({ __kind__: "Ok" as const, Ok: { enrolled: true, required: false } }),
+    ownership_handover: async () => ({ __kind__: "Ok" as const, Ok: offer(HandoverStatus.Offered) }),
+    cancel_ownership_handover: cancel,
+  } as never);
+  fireEvent.click(await screen.findByRole("button", { name: "Decline" }));
+  await waitFor(() => expect(cancel).toHaveBeenCalledWith(7n));
 });

@@ -1471,14 +1471,59 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
                     access::active_grants(c, caller, now_ns)
                         .map(|g| !g.is_empty())
                         .unwrap_or(false)
+                        || (OWNER_OFFER_STEPS.contains(&method)
+                            && bos_core::handover::offered_to(c, caller, now_ns).unwrap_or(false))
                 })
         }
     }
 }
 
+/// What someone invited as an owner (decision 0095) does before they hold any
+/// access: set up an authenticator, then accept or decline the owner offer
+/// that names them. The core still checks each step.
+pub const OWNER_OFFER_STEPS: &[&str] = &[
+    "finish_code_setup",
+    "confirm_code",
+    "accept_ownership_handover",
+    "cancel_ownership_handover",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 0095: someone invited as an owner holds no access yet, but may set up
+    /// an authenticator and accept the offer that names them; nothing else.
+    #[test]
+    fn a_person_offered_ownership_reaches_only_the_offer_steps() {
+        let now = 5_000_000_000_000u64;
+        crate::db::migrate(now);
+        let invited = Principal::self_authenticating(b"invited owner key").to_text();
+        let other = Principal::self_authenticating(b"someone else key").to_text();
+        crate::db::with_conn(|c| {
+            c.execute(
+                "INSERT INTO ownership_handover
+                     (from_principal, to_principal, keep_as, status, started_at_ns, offer_ends_ns)
+                 VALUES ('owner-principal', ?1, 'owner', 'offered', ?2, ?3)",
+                (&invited, now as i64, (now + 1_000_000_000_000) as i64),
+            )
+            .unwrap();
+        });
+        for step in OWNER_OFFER_STEPS {
+            assert_eq!(access_of(step), Some(Access::Guarded), "{step}");
+            assert!(accept_message(step, &invited, false, now), "{step}");
+            assert!(!accept_message(step, &other, false, now), "{step}");
+        }
+        assert!(!accept_message("save_bill", &invited, false, now));
+        assert!(!accept_message("grant_access", &invited, false, now));
+        // Once the offer ends, the steps close again.
+        assert!(!accept_message(
+            "confirm_code",
+            &invited,
+            false,
+            now + 2_000_000_000_000
+        ));
+    }
 
     #[test]
     fn only_people_pass_the_user_checks() {
