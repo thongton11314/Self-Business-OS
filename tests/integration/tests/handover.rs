@@ -40,7 +40,7 @@ fn ownership_moves_after_the_wait_with_codes_on_both_sides() {
         (GrantRequest {
             principal: minh,
             role: RoleKey::Staff,
-            node_id: root,
+            node_id: first_location(&pic, id, owner),
             mode: AccessMode::Operate,
             valid_from_ns: None,
             valid_to_ns: None,
@@ -187,7 +187,7 @@ fn a_co_owner_joins_and_is_removed_after_24_hours() {
         (GrantRequest {
             principal: minh,
             role: RoleKey::Staff,
-            node_id: root,
+            node_id: first_location(&pic, id, owner),
             mode: AccessMode::Operate,
             valid_from_ns: None,
             valid_to_ns: None,

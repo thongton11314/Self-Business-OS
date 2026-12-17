@@ -40,7 +40,7 @@ fn a_new_sign_in_takes_over_a_lost_ones_access() {
         (GrantRequest {
             principal: sam_old,
             role: RoleKey::Staff,
-            node_id: root,
+            node_id: first_location(&pic, id, owner),
             mode: AccessMode::Operate,
             valid_from_ns: None,
             valid_to_ns: None,

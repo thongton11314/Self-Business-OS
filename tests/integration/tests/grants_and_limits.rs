@@ -199,12 +199,13 @@ fn canister_callers_are_refused_unlogged_and_repeats_are_logged_once_a_minute() 
     )
     .unwrap();
     let staff = user("staff");
+    let location = first_location(&pic, id, owner);
     update::<ApiResult<u64>>(
         &pic,
         id,
         owner,
         "grant_access",
-        (grant(RoleKey::Staff, staff, root, None),),
+        (grant(RoleKey::Staff, staff, location, None),),
     )
     .unwrap();
     let other_grant = update::<ApiResult<u64>>(
@@ -212,7 +213,7 @@ fn canister_callers_are_refused_unlogged_and_repeats_are_logged_once_a_minute() 
         id,
         owner,
         "grant_access",
-        (grant(RoleKey::Staff, user("other"), root, None),),
+        (grant(RoleKey::Staff, user("other"), location, None),),
     )
     .unwrap();
     // A canister id, even one given a grant, never reaches a user method.
@@ -222,7 +223,7 @@ fn canister_callers_are_refused_unlogged_and_repeats_are_logged_once_a_minute() 
         id,
         owner,
         "grant_access",
-        (grant(RoleKey::Staff, canister, root, None),),
+        (grant(RoleKey::Staff, canister, location, None),),
     );
     let before = audit_events(&pic, id);
     let call = |who: Principal| {

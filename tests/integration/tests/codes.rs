@@ -31,10 +31,11 @@ fn a_required_code_guards_high_risk_changes() {
         },),
     )
     .unwrap();
+    let location = first_location(&pic, id, owner);
     let grant = |who: &str| GrantRequest {
         principal: user(who),
         role: RoleKey::Staff,
-        node_id: root,
+        node_id: location,
         mode: AccessMode::Operate,
         valid_from_ns: None,
         valid_to_ns: None,
