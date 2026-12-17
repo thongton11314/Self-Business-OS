@@ -454,9 +454,9 @@ fn version_4(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
         let mine: ApiResult<Vec<TrainingSummaryView>> = read(d, "tina-vo", "training_programs", ());
         push(
             out,
-            "the Plano manager sees both programs and edits only her own".into(),
+            "the Plano manager sees the three programs and edits only her own".into(),
             mine.as_ref().is_ok_and(|v| {
-                v.len() == 2
+                v.len() == 3
                     && v.iter().any(|s| {
                         s.title.starts_with("Front desk")
                             && s.can_edit
@@ -480,18 +480,41 @@ fn version_4(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
                 .find(|c| c.title.starts_with("Tool cleaning"))
                 .map(|c| c.id)
         });
+        let rules = jessica.as_ref().ok().and_then(|v| {
+            v.iter()
+                .find(|c| c.title.starts_with("Company rules"))
+                .map(|c| c.id)
+        });
         push(
             out,
             "Jessica has tool cleaning to do on her phone".into(),
             jessica.as_ref().is_ok_and(|v| {
                 tool.is_some()
                     && v.iter()
+                        .filter(|c| !c.title.starts_with("Company rules"))
                         .all(|c| c.completed_at_ns.is_none() && c.steps_done == 0)
             }),
             format!(
                 "{:?}",
                 jessica.map(|v| v.into_iter().map(|c| c.title).collect::<Vec<_>>())
             ),
+        );
+        let signed: Option<ApiResult<TrainingCopyView>> =
+            rules.map(|id| read(d, "jessica-lam", "training_copy", (id,)));
+        push(
+            out,
+            "Jessica finished the company rules by signing the tips policy (#645)".into(),
+            signed.as_ref().is_some_and(|r| {
+                r.as_ref().is_ok_and(|c| {
+                    c.completed_at_ns.is_some()
+                        && c.steps[1].state == TrainingStepState::Done
+                        && c.steps[1]
+                            .doc
+                            .as_ref()
+                            .is_some_and(|x| x.signed_latest && x.signature_id.is_some())
+                })
+            }),
+            format!("{:?}", signed.map(|r| r.map(|c| c.completed_at_ns))),
         );
         let first: Option<ApiResult<TrainingCopyView>> =
             tool.map(|id| read(d, "jessica-lam", "training_copy", (id,)));

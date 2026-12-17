@@ -148,6 +148,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("my_training", Access::Guarded),
     ("training_copy", Access::Guarded),
     ("training_step_done", Access::Guarded),
+    ("sign_training_step", Access::Guarded),
     ("answer_training_quiz", Access::Guarded),
     ("training_places", Access::Guarded),
     ("training_progress", Access::Guarded),

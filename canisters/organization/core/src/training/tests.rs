@@ -98,6 +98,7 @@ fn read_step(t: &str) -> Step {
         pass_mark: 0,
         max_tries: 0,
         questions: vec![],
+        doc_id: None,
     }
 }
 

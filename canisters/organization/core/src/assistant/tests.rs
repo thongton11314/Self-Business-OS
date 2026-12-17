@@ -1236,6 +1236,7 @@ fn ask_reads_training_progress_with_the_askers_permissions() {
             pass_mark: 0,
             max_tries: 0,
             questions: vec![],
+            doc_id: None,
         }],
     };
     let id = save(&s.conn, &at(OWNER), None, &plan).unwrap();

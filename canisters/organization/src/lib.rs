@@ -6641,6 +6641,15 @@ fn training_step_done(copy_id: u64, step: u32) -> ApiResult<TrainingCopyView> {
     })
 }
 
+/// Signs a Sign step's onboarding document: "I agree" and the typed name.
+#[ic_cdk::update]
+fn sign_training_step(copy_id: u64, step: u32, typed_name: String) -> ApiResult<TrainingCopyView> {
+    let cid = id(copy_id)?;
+    guard::update("sign_training_step", None, |c, ctx| {
+        bos_core::training::doing::sign_step(c, ctx, cid, step, &typed_name).map(Into::into)
+    })
+}
+
 /// Checks one quiz try.
 #[ic_cdk::update]
 fn answer_training_quiz(

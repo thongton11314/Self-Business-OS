@@ -49,6 +49,8 @@ pub enum StepKind {
     Watch,
     Quiz,
     Show,
+    /// "I agree" and a typed name on an onboarding document (#645).
+    Sign,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -81,6 +83,9 @@ pub struct Step {
     pub max_tries: u32,
     #[serde(default)]
     pub questions: Vec<Question>,
+    /// Sign: the onboarding document to sign (#588).
+    #[serde(default)]
+    pub doc_id: Option<i64>,
 }
 
 /// Everything one version says.
@@ -350,7 +355,7 @@ pub fn video_link_ok(url: &str) -> bool {
             .any(|c| c.is_whitespace() || c == '"' || c == '<')
 }
 
-fn clean_step(s: &Step, n: usize) -> CoreResult<Step> {
+fn clean_step(conn: &Connection, ctx: &Ctx, s: &Step, n: usize) -> CoreResult<Step> {
     let what = |w: &str| format!("step {n} {w}");
     let title = ann::clean_text(&s.title, MAX_TITLE, &what("title"))?;
     let body = text(&s.body, MAX_STEP_TEXT, &what("text"))?;
@@ -369,8 +374,20 @@ fn clean_step(s: &Step, n: usize) -> CoreResult<Step> {
         pass_mark: 0,
         max_tries: 0,
         questions: vec![],
+        doc_id: None,
     };
     match s.kind {
+        StepKind::Sign => {
+            let doc = s
+                .doc_id
+                .filter(|d| *d > 0)
+                .ok_or_else(|| CoreError::Invalid(format!("step {n} needs a document to sign")))?;
+            crate::hr_docs::check_step_doc(conn, ctx, doc).map_err(|e| match e {
+                CoreError::Invalid(m) => CoreError::Invalid(format!("step {n}: {m}")),
+                e => e,
+            })?;
+            out.doc_id = Some(doc);
+        }
         StepKind::Read => {
             if out.body.is_empty() && s.file_id.is_none() {
                 return Err(CoreError::Invalid(format!("step {n} needs text or a PDF")));
@@ -480,7 +497,7 @@ fn clean_plan(conn: &Connection, ctx: &Ctx, p: &Plan) -> CoreResult<Plan> {
         .steps
         .iter()
         .enumerate()
-        .map(|(i, s)| clean_step(s, i + 1))
+        .map(|(i, s)| clean_step(conn, ctx, s, i + 1))
         .collect::<CoreResult<Vec<_>>>()?;
     Ok(Plan {
         title,
@@ -601,6 +618,7 @@ fn read(title: &str, body: &str, minutes: u32) -> Step {
         pass_mark: 0,
         max_tries: 0,
         questions: vec![],
+        doc_id: None,
     }
 }
 
