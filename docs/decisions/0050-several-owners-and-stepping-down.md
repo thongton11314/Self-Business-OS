@@ -1,6 +1,7 @@
 # 0050. Several owners and admins, with 24-hour co-owner changes and stepping down
 
 - Status: Accepted
+- Points 2 and 3 amended by [0093](0093-add-owner-instead-of-handover.md): owners are added (Add owner), not handed over
 - Approved: 2026-12-15 by the owner, in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdKFgtzgnE4q1FLMg1cuQU5s): "let upgrade to multiple admin, and owner for tenants", the decision card "Approve this co-owner design, and pick who can remove an owner?" (option "Approve, any owner can remove"), then "Let do 24h waits is fine" and "if tenants admin and owner can give up their ownership as well, but require to have at least one left". Recorded in [#432](https://github.com/thongton11314/Self-Business-OS/issues/432)
 - Amends [0038](0038-release-2-access-and-sharing.md) and [0042](0042-owners-only-by-handover-with-confirmed-email.md)
 
