@@ -1,6 +1,6 @@
 // Admin: people's access at the current scope, and approval limits per company
 // (#75). The canister decides every rule; this screen only reflects them.
-import { PersonLabel, usePeopleNames } from "../people/names";
+import { PersonLabel, SignInId, usePeopleNames } from "../people/names";
 import { DigestSection } from "./DigestSection";
 import { MoveSignIn } from "../security/SignInMove";
 import { Principal } from "@icp-sdk/core/principal";
@@ -179,6 +179,7 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
         <tr className="border-t border-slate-200 dark:border-slate-800">
           <td className="py-2">
             <PersonLabel principal={g.principal.toText()} names={names} me={principal} />
+            <SignInId principal={g.principal.toText()} />
           </td>
           <td>{ROLE_LABEL[g.role]}</td>
           <td>{name(g.node_id)}</td>

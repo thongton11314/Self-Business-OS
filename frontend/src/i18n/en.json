@@ -4600,5 +4600,8 @@
   "plan.whatsWrong": "What's wrong?",
   "plan.sendProblem": "Tell my manager",
   "plan.confirmed": "Confirmed. Thanks!",
-  "plan.toldPlanners": "Your manager was told"
+  "plan.toldPlanners": "Your manager was told",
+  "people.copyId": "Copy ID",
+  "people.copied": "Copied",
+  "people.copyIdFor": "Copy the sign-in ID {id}"
 }
