@@ -1,0 +1,1 @@
+| 2026-12-17 | Staging scenario stage **history**: loads 2026 shop sales and regulars (Jan to Jul), skipping days already in; owner approved 2026 only, about $3 (#676) | `scripts/staging-scenario.sh`, [scenario.md](../scenario.md) |
