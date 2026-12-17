@@ -320,12 +320,14 @@ mod tests {
     #[test]
     fn only_the_owner() {
         let s = sample();
+        // The owner and Global Admins (0088).
+        assert!(summary(&s.conn, &at(ADMIN)).is_ok());
         assert!(matches!(
-            summary(&s.conn, &at(ADMIN)),
+            summary(&s.conn, &at(MANAGER)),
             Err(CoreError::Denied(_))
         ));
         assert!(matches!(
-            replace(&s.conn, &at(ADMIN), &[row(&s, 202601)]),
+            replace(&s.conn, &at(MANAGER), &[row(&s, 202601)]),
             Err(CoreError::Denied(_))
         ));
     }

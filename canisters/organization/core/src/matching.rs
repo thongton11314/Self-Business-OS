@@ -616,7 +616,7 @@ pub fn detail(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<Detail> 
 /// owner is the second person.
 fn require_second_hand(conn: &Connection, ctx: &Ctx, h: &Head) -> CoreResult<()> {
     if h.imported_by.as_deref() == Some(ctx.actor.as_str())
-        && !crate::ops::is_owner(conn, ctx)?
+        && !crate::ops::has_owner_powers(conn, ctx)?
         && !crate::self_approval::allow_own(
             conn,
             ctx,
@@ -1680,7 +1680,7 @@ pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
     let text = check_rule(conn, r)?;
     // A rule the owner saves counts as approved; anyone else's waits for a
     // second person before it files lines from imported files (#211).
-    let approved_by = crate::ops::is_owner(conn, ctx)?.then(|| ctx.actor.clone());
+    let approved_by = crate::ops::has_owner_powers(conn, ctx)?.then(|| ctx.actor.clone());
     let id = match r.id {
         None => {
             conn.execute(

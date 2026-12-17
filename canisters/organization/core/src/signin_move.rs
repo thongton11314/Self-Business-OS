@@ -78,14 +78,11 @@ fn name_of(conn: &Connection, principal: &str) -> CoreResult<String> {
     Ok(name.unwrap_or_else(|| "The owner".into()))
 }
 
-/// The started, permanent, operate-mode owner at the root.
+/// A started, permanent, operate-mode Owner or Global Admin at the root (0086).
 fn is_owner(conn: &Connection, who: &str, now_ns: u64) -> CoreResult<bool> {
     let root = root(conn)?;
     Ok(access::active_grants(conn, who, now_ns)?.iter().any(|g| {
-        g.role == Role::Owner
-            && g.node_id == root
-            && g.mode == Mode::Operate
-            && g.valid_to_ns.is_none()
+        g.role.is_top() && g.node_id == root && g.mode == Mode::Operate && g.valid_to_ns.is_none()
     }))
 }
 
@@ -130,7 +127,7 @@ pub fn start(
 ) -> CoreResult<Started> {
     if !is_owner(conn, &ctx.actor, ctx.now_ns)? {
         return Err(CoreError::Denied(
-            "only the owner moves someone's sign-in".into(),
+            "only the owner or a Global Admin moves someone's sign-in".into(),
         ));
     }
     require_code(conn, ctx)?;
@@ -276,7 +273,7 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Moved> {
     }
     if !is_owner(conn, &by, ctx.now_ns)? {
         return Err(CoreError::Invalid(
-            "the person who made this link is no longer the owner; ask the owner for a new one"
+            "the person who made this link is no longer the owner or a Global Admin; ask the owner for a new one"
                 .into(),
         ));
     }

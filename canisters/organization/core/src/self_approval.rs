@@ -59,7 +59,9 @@ fn period_of(now_ns: u64) -> u32 {
     (y as u32) * 100 + m
 }
 
-/// People who can work the books of `entity` now, sorted, each once.
+/// People who can work the books of `entity` now, sorted, each once. A Global
+/// Admin can approve the books (0088) but doesn't count: they set the app up
+/// rather than keep the books, so they don't stop a solo owner self-approving.
 pub fn bookkeepers(conn: &Connection, entity: i64, now_ns: u64) -> CoreResult<Vec<String>> {
     let anc = access::ancestors(conn, entity)?;
     if anc.is_empty() {
@@ -68,9 +70,10 @@ pub fn bookkeepers(conn: &Connection, entity: i64, now_ns: u64) -> CoreResult<Ve
     let mut out: Vec<String> = access::all_active_grants(conn, now_ns)?
         .into_iter()
         .filter(|g| {
-            BOOK_CAPS
-                .iter()
-                .any(|c| g.has(*c) && access::grant_covers(g, *c, &anc))
+            g.role != Role::Admin
+                && BOOK_CAPS
+                    .iter()
+                    .any(|c| g.has(*c) && access::grant_covers(g, *c, &anc))
         })
         .map(|g| g.principal)
         .collect();
@@ -332,6 +335,22 @@ mod tests {
     use crate::fixture::*;
 
     #[test]
+    fn a_global_admin_does_not_count_as_a_second_person_on_the_books() {
+        // 0088: they may approve, but a solo owner still self-approves.
+        let s = sample();
+        assert!(authorize_ok(&s, ADMIN, s.company_b));
+        assert_eq!(
+            bookkeepers(&s.conn, s.company_b, NOW).unwrap(),
+            vec![OWNER.to_string()]
+        );
+        assert!(is_sole_bookkeeper(&s.conn, &ctx(OWNER), s.company_b).unwrap());
+    }
+
+    fn authorize_ok(s: &Sample, who: &str, entity: i64) -> bool {
+        crate::access::authorize(&s.conn, &ctx(who), cap::LEDGER_APPROVE, entity).is_ok()
+    }
+
+    #[test]
     fn a_company_with_staff_has_several_bookkeepers_and_a_solo_one_has_the_owner() {
         let s = sample();
         let a = bookkeepers(&s.conn, s.company_a, NOW).unwrap();
@@ -395,7 +414,7 @@ mod tests {
         assert_eq!(check(&s.conn, NOW + 1).unwrap(), 0);
         give(
             &s.conn,
-            ADMIN,
+            OWNER,
             ACCOUNTANT,
             Role::Accountant,
             s.company_b,
@@ -491,7 +510,7 @@ mod tests {
                 .unwrap();
         give(
             &s.conn,
-            ADMIN,
+            OWNER,
             ACCOUNTANT,
             Role::Accountant,
             s.company_b,
@@ -542,12 +561,12 @@ mod tests {
                     valid_to_ns: (role == Role::Cpa).then_some(LATER),
                 };
                 if role != Role::Admin
-                    && crate::access::grant(&s.conn, &ctx(ADMIN), &input).is_err()
+                    && crate::access::grant(&s.conn, &ctx(OWNER), &input).is_err()
                 {
                     continue; // a pair the access rules don't allow
                 }
                 if role == Role::Admin {
-                    give(&s.conn, ADMIN, STRANGER, role, s.company_b, mode);
+                    give(&s.conn, OWNER, STRANGER, role, s.company_b, mode);
                 }
                 s.conn
                     .execute(

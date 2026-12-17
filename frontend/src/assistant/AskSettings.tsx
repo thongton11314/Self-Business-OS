@@ -76,6 +76,11 @@ export function AskSettingsForm({ overview, saving, error, onSave }: { overview:
       <p className="mt-1 text-sm" data-testid="ask-usage">
         {overview.connected ? usageText(overview) : t("ask.connect")}
       </p>
+      {overview.connected && (overview.thumbs_up > 0 || overview.thumbs_down > 0) && (
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400" data-testid="ask-thumbs">
+          {t("ask.thumbsUsage", { up: overview.thumbs_up, down: overview.thumbs_down })}
+        </p>
+      )}
       <form onSubmit={submit} className="mt-3 space-y-3 text-sm">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />

@@ -16,7 +16,7 @@ test("the panel names the screen and its filters", () => {
 test("a question from the panel goes with the screen's address", async () => {
   const ask = vi.fn(async () => ({
     __kind__: "Ok" as const,
-    Ok: { outcome: AskOutcome.Answered, answer: "Two can wait.", placeholders: [], links: [], drafts: [], scenarios: [] },
+    Ok: { outcome: AskOutcome.Answered, answer: "Two can wait.", placeholders: [], links: [], drafts: [], scenarios: [], steps: [], follow_ups: [] },
   }));
   const root = createRootRoute({ component: Outlet });
   const page = createRoute({ getParentRoute: () => root, path: "/bills", component: () => <AskScreen api={{ ask, save_scenario: vi.fn() } as never} screen="/bills?tab=bills" compact /> });

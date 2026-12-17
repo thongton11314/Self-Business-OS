@@ -78,7 +78,7 @@ export function isStaffOnly(roles: readonly RoleKey[]): boolean {
 /** The phone bottom bar: five items, shaped by role. */
 export function phoneBar(roles: readonly RoleKey[]): MenuItem[] {
   if (roles.length === 0) return [];
-  const ids = isStaffOnly(roles) ? STAFF : roles.includes(RoleKey.Owner) ? OWNER_PHONE : MANAGER_PHONE;
+  const ids = isStaffOnly(roles) ? STAFF : roles.includes(RoleKey.Owner) || roles.includes(RoleKey.Admin) ? OWNER_PHONE : MANAGER_PHONE;
   return ids.map((id) => ITEMS.find((i) => i.id === id)!);
 }
 
@@ -250,7 +250,8 @@ const ADMIN_SETTINGS: SubId[] = ["setup", "integrations", "invitations", "roles"
 /** Groups and sub-items each role brings. A person with several roles gets the union. */
 const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
   [RoleKey.Owner]: [MANAGING, { people: ["documents", "changes", "payroll"] }, MONEY, { settings: [...ADMIN_SETTINGS, "accessReview"] }],
-  [RoleKey.Admin]: [MANAGING, { settings: ADMIN_SETTINGS }],
+  // Global Admin holds every Owner permission (0088): the same menu.
+  [RoleKey.Admin]: [MANAGING, { people: ["documents", "changes", "payroll"] }, MONEY, { settings: [...ADMIN_SETTINGS, "accessReview"] }],
   [RoleKey.LocationManager]: [MANAGING, { settings: ["invitations"] }],
   [RoleKey.HrManager]: [MANAGING, { people: ["documents", "changes", "payroll"] }],
   [RoleKey.FinanceController]: [MANAGING, MONEY, { settings: ["audit"] }],

@@ -16,10 +16,11 @@ describe("role-shaped menus (decision 0016)", () => {
   });
 
   test("managers get Home, Needs you, Ask, Reports, More on a phone; owners get Time in place of Needs you (0078)", () => {
-    for (const r of [RoleKey.Admin, RoleKey.LocationManager, RoleKey.Accountant]) {
+    for (const r of [RoleKey.LocationManager, RoleKey.Accountant]) {
       expect(labels(phoneBar([r]))).toEqual(["Home", "Needs you", "Ask", "Reports", "More"]);
     }
-    expect(labels(phoneBar([RoleKey.Owner]))).toEqual(["Home", "Time", "Ask", "Reports", "More"]);
+    // A Global Admin gets the owner's phone bar (0088).
+    for (const r of [RoleKey.Owner, RoleKey.Admin]) expect(labels(phoneBar([r]))).toEqual(["Home", "Time", "Ask", "Reports", "More"]);
   });
 
   test("the accountant adds Bank, Books, and Bills and invoices", () => {
@@ -96,10 +97,11 @@ describe("menus grouped by the work (0067, board 60)", () => {
     expect(fc).toEqual(expect.arrayContaining(["bank(inbox,recordMoney,reconcile,bankAccounts)", "accounting(accountingStart,accountantTools)", "settings(audit)"]));
   });
 
-  test("an admin gets every setting but the owner's access review", () => {
+  test("a Global Admin gets the owner's menu, money and access review included (0088)", () => {
+    expect(menuGroups([RoleKey.Admin])).toEqual(menuGroups([RoleKey.Owner]));
     const settings = menuGroups([RoleKey.Admin]).find((g) => g.id === "settings")!;
-    expect(settings.children.map((c) => c.id)).not.toContain("accessReview");
-    expect(settings.children).toHaveLength(8);
+    expect(settings.children.map((c) => c.id)).toContain("accessReview");
+    expect(settings.children).toHaveLength(9);
     expect(settings.path).toBe("/admin");
   });
 

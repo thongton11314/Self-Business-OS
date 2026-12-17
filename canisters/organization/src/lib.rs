@@ -5537,6 +5537,24 @@ async fn ask(req: AskRequest) -> ApiResult<AskReply> {
     assistant_api::answer(question, begin).await
 }
 
+/// The tools Ask has run so far for the caller's own question in progress
+/// (#672), shown while they wait. Empty when nothing is being answered.
+#[ic_cdk::query]
+fn ask_steps() -> ApiResult<Vec<assistant_api::AskStep>> {
+    guard::query("ask_steps", |_, ctx| {
+        Ok(assistant_api::steps_of(&ctx.actor))
+    })
+}
+
+/// Counts a thumbs up or down on one of the caller's answers today (#672;
+/// decision 0090: counts only, no words, at most one per question asked).
+#[ic_cdk::update]
+fn rate_ask_answer(up: bool) -> ApiResult<()> {
+    guard::update("rate_ask_answer", None, |c, ctx| {
+        bos_core::assistant::rate_answer(c, ctx, up)
+    })
+}
+
 /// Reads a receipt photo or PDF (at most 1 MB) into the fields of an expense
 /// claim at `location_id` (#106). Nothing is saved: the form shows the fields and
 /// the person saves the claim. Counts as one Ask question; audited as a draft.
