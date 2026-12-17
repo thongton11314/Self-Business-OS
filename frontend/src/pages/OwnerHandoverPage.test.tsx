@@ -2,8 +2,19 @@ import { Principal } from "@icp-sdk/core/principal";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { HandoverKeepAs, HandoverStatus, OwnerRemovalStatus, type HandoverView, type OwnerRemovalView, type OwnersView } from "../bindings/organization/organization";
-import { OwnerHandoverScreen, OwnersPanel, timeLeft, type HandoverActions, type OwnersActions } from "./OwnerHandoverPage";
+import {
+  AccessMode,
+  HandoverKeepAs,
+  HandoverStatus,
+  InviteStatus,
+  OwnerRemovalStatus,
+  RoleKey,
+  type HandoverView,
+  type InviteView,
+  type OwnerRemovalView,
+  type OwnersView,
+} from "../bindings/organization/organization";
+import { OwnerHandoverScreen, OwnerInvites, OwnersPanel, timeLeft, type HandoverActions, type OwnersActions } from "./OwnerHandoverPage";
 
 const owner = Principal.fromText("aaaaa-aa");
 const minh = Principal.fromText("2vxsx-fae");
@@ -220,4 +231,45 @@ test("an objection shows on the row and another owner can still cancel", () => {
 test("no objecting to your own step-down", () => {
   panel(minh, { owners: [member(owner, "Thong"), member(minh, "Minh Do")], admins: [], waiting: [removal({ by: minh, by_name: "Minh Do" })] });
   expect(screen.queryByRole("button", { name: "I object" })).toBeNull();
+});
+
+const ownerInvite = (v: Partial<InviteView>): InviteView => ({
+  id: 3n,
+  role: RoleKey.Owner,
+  node_id: 1n,
+  mode: AccessMode.Operate,
+  status: InviteStatus.Open,
+  email: "lan@example.com",
+  expires_at_ns: T0 + 100n * HOUR,
+  created_by: owner,
+  created_at_ns: T0,
+  ...v,
+});
+
+test("owner invites not used yet show under Being added and can be cancelled (0095)", async () => {
+  const onCancel = vi.fn(async () => undefined);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OwnerInvites
+        invites={[ownerInvite({}), ownerInvite({ id: 4n, role: RoleKey.Staff, email: "staff@example.com" }), ownerInvite({ id: 5n, status: InviteStatus.Redeemed, email: "used@example.com" })]}
+        now={T0}
+        onCancel={onCancel}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole("heading", { name: "Being added" })).toBeInTheDocument();
+  expect(screen.getByText("lan@example.com")).toBeInTheDocument();
+  expect(screen.queryByText("staff@example.com")).toBeNull();
+  expect(screen.queryByText("used@example.com")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel invite" }));
+  await waitFor(() => expect(onCancel).toHaveBeenCalledWith(3n));
+});
+
+test("with no owner invites waiting, nothing shows", () => {
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OwnerInvites invites={[ownerInvite({ expires_at_ns: T0 - 1n })]} now={T0} onCancel={async () => undefined} />
+    </QueryClientProvider>,
+  );
+  expect(container.textContent).toBe("");
 });

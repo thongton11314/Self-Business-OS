@@ -19,7 +19,9 @@
 //! the email sent.
 
 use crate::access::{self, cap, GrantInput, Mode, Role, ANONYMOUS};
-use crate::{audit, email, email_confirm, identity_link, tasks, CoreError, CoreResult, Ctx};
+use crate::{
+    audit, email, email_confirm, handover, identity_link, owners, tasks, CoreError, CoreResult, Ctx,
+};
 use rusqlite::{Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 
@@ -258,6 +260,46 @@ fn names(conn: &Connection, node_id: i64) -> CoreResult<(String, String)> {
     Ok((place, org))
 }
 
+/// An owner invite (decision 0095): only an owner or a Global Admin sends it,
+/// for the whole business, to an email address, with a fresh authenticator
+/// code and their own confirmed email, and never waiting for approval.
+fn check_owner_invite(conn: &Connection, ctx: &Ctx, input: &InviteInput) -> CoreResult<()> {
+    if !owners::can_manage_owners(conn, &ctx.actor, ctx.now_ns)? {
+        return Err(CoreError::Denied(
+            "only an owner or a Global Admin can invite an owner".into(),
+        ));
+    }
+    if input.node_id != handover::root(conn)? {
+        return Err(CoreError::Invalid(
+            "an owner is invited for the whole business".into(),
+        ));
+    }
+    if input.email.as_deref().is_none_or(|e| e.trim().is_empty()) {
+        return Err(CoreError::Invalid(
+            "an owner invite needs the person's email; only that email's account can accept it"
+                .into(),
+        ));
+    }
+    if input.mode != Mode::Operate || input.grant_valid_to_ns.is_some() {
+        return Err(CoreError::Invalid(
+            "an owner has full access with no end date".into(),
+        ));
+    }
+    if input.needs_approval {
+        return Err(CoreError::Invalid(
+            "owner invites don't wait for approval; every owner and Global Admin is emailed".into(),
+        ));
+    }
+    handover::require_code(conn, ctx)?;
+    if crate::email_confirm::confirmed_email(conn, &ctx.actor)?.is_none() {
+        return Err(CoreError::Invalid(format!(
+            "{}: confirm your own work email in Me first",
+            handover::EMAIL_REQUIRED
+        )));
+    }
+    Ok(())
+}
+
 /// Checks the caller may hand out this role at this place.
 fn check_rights(conn: &Connection, ctx: &Ctx, role: Role, node_id: i64) -> CoreResult<()> {
     access::authorize(conn, ctx, cap::ACCESS_GRANT, node_id)?;
@@ -351,20 +393,24 @@ pub fn create(
     input: &InviteInput,
     random: [u8; CODE_BYTES],
 ) -> CoreResult<Issued> {
-    check_rights(conn, ctx, input.role, input.node_id)?;
-    access::validate_grant(
-        conn,
-        &GrantInput {
-            custom_role_id: None,
-            principal: "invitee".into(),
-            role: input.role,
-            node_id: input.node_id,
-            mode: input.mode,
-            valid_from_ns: None,
-            valid_to_ns: input.grant_valid_to_ns,
-        },
-        ctx.now_ns,
-    )?;
+    if input.role == Role::Owner {
+        check_owner_invite(conn, ctx, input)?;
+    } else {
+        check_rights(conn, ctx, input.role, input.node_id)?;
+        access::validate_grant(
+            conn,
+            &GrantInput {
+                custom_role_id: None,
+                principal: "invitee".into(),
+                role: input.role,
+                node_id: input.node_id,
+                mode: input.mode,
+                valid_from_ns: None,
+                valid_to_ns: input.grant_valid_to_ns,
+            },
+            ctx.now_ns,
+        )?;
+    }
     let origin = valid_origin(&input.app_origin)?;
     let email_to = input
         .email
@@ -427,7 +473,23 @@ pub fn create(
             ),
     )?;
     let (place, _) = names(conn, input.node_id)?;
-    if high_risk(input.role) {
+    if input.role == Role::Owner {
+        let to = email_to.as_deref().unwrap_or_default();
+        owners::tell_owners(
+            conn,
+            ctx,
+            &[&ctx.actor],
+            "Owner invite sent",
+            &format!(
+                "{} invited {} to become an owner. The link alone gives no access: they must \
+                 sign in with that email, set up an authenticator and accept with a code within \
+                 7 days, and then they are an owner at once. If you didn't expect this, cancel \
+                 it in Settings, Owners.",
+                handover::name_of(conn, &ctx.actor)?,
+                masked(to)
+            ),
+        )?;
+    } else if high_risk(input.role) {
         email::notify_owner(
             conn,
             ctx,
@@ -535,7 +597,17 @@ pub fn approve(
 /// Cancels an invite before it is used. Needs the right to grant that role there.
 pub fn revoke(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     let row = load(conn, id, ctx.now_ns)?;
-    check_rights(conn, ctx, row.role, row.node_id)?;
+    if row.role == Role::Owner {
+        // The inviter, any owner or any Global Admin (0095).
+        if row.created_by != ctx.actor && !owners::can_manage_owners(conn, &ctx.actor, ctx.now_ns)?
+        {
+            return Err(CoreError::Denied(
+                "only the inviter, an owner or a Global Admin can cancel an owner invite".into(),
+            ));
+        }
+    } else {
+        check_rights(conn, ctx, row.role, row.node_id)?;
+    }
     if !matches!(
         row.status,
         Status::Open | Status::AwaitingApproval | Status::Expired
@@ -555,6 +627,18 @@ pub fn revoke(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
             .node(row.node_id)
             .record(&format!("staff_invite:{id}")),
     )?;
+    if row.role == Role::Owner && row.status != Status::Expired {
+        owners::tell_owners(
+            conn,
+            ctx,
+            &[&row.created_by],
+            "Owner invite cancelled",
+            &format!(
+                "{} cancelled an owner invite. Nobody was added.",
+                handover::name_of(conn, &ctx.actor)?
+            ),
+        )?;
+    }
     Ok(())
 }
 
@@ -849,7 +933,53 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Joined> {
         }
     }
     let giver = approved_by.unwrap_or(created_by);
+    if role == Role::Owner {
+        return offer_ownership(conn, ctx, &giver, invite);
+    }
     give(conn, ctx, &ctx.actor, &giver, invite)
+}
+
+/// An owner invite, once the invited email has signed in, becomes the owner
+/// offer that Add owner makes (0095): the person sets up an authenticator and
+/// accepts with a code, and is then an owner at once.
+fn offer_ownership(
+    conn: &Connection,
+    ctx: &Ctx,
+    inviter: &str,
+    inv: Grantable,
+) -> CoreResult<Joined> {
+    if inviter == ctx.actor {
+        return Err(CoreError::Invalid(
+            "you can't accept an invite you sent yourself".into(),
+        ));
+    }
+    let inviter_ctx = Ctx {
+        actor: inviter.to_string(),
+        now_ns: ctx.now_ns,
+    };
+    let h = handover::offer_from_invite(conn, &inviter_ctx, &ctx.actor)?;
+    conn.execute(
+        "UPDATE staff_invite SET status = 'redeemed', redeemed_by = ?2, redeemed_at_ns = ?3
+         WHERE id = ?1",
+        (inv.id, &ctx.actor, ctx.now_ns as i64),
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("invite.redeem")
+            .node(inv.node_id)
+            .record(&format!("staff_invite:{}", inv.id))
+            .after(format!("ownership_handover:{}", h.id).as_bytes()),
+    )?;
+    Ok(Joined {
+        role: Role::Owner,
+        node_id: inv.node_id,
+        place: inv.place,
+        organization: inv.organization,
+        grant_id: 0,
+        starts_at_ns: ctx.now_ns,
+        waiting: true,
+    })
 }
 
 /// What an open invite turns into once someone may use it.
@@ -1401,19 +1531,149 @@ mod tests {
     /// Decision 0042: nobody is invited straight in as Owner, and an Owner
     /// invite made before the rule can't be redeemed.
     #[test]
-    fn nobody_is_invited_as_owner() {
+    fn owner_invites_need_an_owner_or_admin_a_code_and_the_invited_email() {
+        // 0095: Owner under Role on Invitations is Add owner for someone new.
         let s = sample();
-        let e = create(
+        let secret = [7u8; crate::mfa::SECRET_LEN];
+        let code_at = |t: u64| format!("{:06}", crate::mfa::hotp(&secret, t / 1_000_000_000 / 30));
+        let confirmed = |who: &str, now: u64| {
+            if !crate::mfa::status(&s.conn, &at(who, now)).unwrap().enrolled {
+                crate::mfa::enroll(&s.conn, &at(who, now), &secret, &code_at(now)).unwrap();
+            }
+            let later = now + 31 * 1_000_000_000;
+            assert!(crate::mfa::confirm(&s.conn, &at(who, later), &code_at(later)).unwrap());
+        };
+        let t = NOW + 40 * 1_000_000_000;
+        // A manager never sees Owner.
+        let r = create(
             &s.conn,
-            &ctx(OWNER),
+            &at(MANAGER, t),
+            &input(&s, Role::Owner, s.root),
+            [5; CODE_BYTES],
+        );
+        assert!(
+            matches!(&r, Err(CoreError::Denied(m)) if m.contains("owner or a Global Admin")),
+            "{r:?}"
+        );
+        // An owner needs their authenticator code first.
+        let r = create(
+            &s.conn,
+            &at(OWNER, t),
+            &input(&s, Role::Owner, s.root),
+            [5; CODE_BYTES],
+        );
+        assert!(
+            matches!(&r, Err(CoreError::Denied(m)) if m.starts_with(crate::mfa::SETUP_REQUIRED)),
+            "{r:?}"
+        );
+        confirmed(OWNER, NOW);
+        email_confirm::confirm_for_test(&s.conn, OWNER, "owner@example.com");
+        // The whole business, an email, no approval step.
+        let r = create(
+            &s.conn,
+            &at(OWNER, t),
+            &input(&s, Role::Owner, s.company_a),
+            [5; CODE_BYTES],
+        );
+        assert!(
+            matches!(&r, Err(CoreError::Invalid(m)) if m.contains("whole business")),
+            "{r:?}"
+        );
+        let mut no_email = input(&s, Role::Owner, s.root);
+        no_email.email = None;
+        let r = create(&s.conn, &at(OWNER, t), &no_email, [5; CODE_BYTES]);
+        assert!(
+            matches!(&r, Err(CoreError::Invalid(m)) if m.contains("needs the person's email")),
+            "{r:?}"
+        );
+        let mut approval = input(&s, Role::Owner, s.root);
+        approval.needs_approval = true;
+        assert!(create(&s.conn, &at(OWNER, t), &approval, [5; CODE_BYTES]).is_err());
+
+        let issued = create(
+            &s.conn,
+            &at(OWNER, t),
             &input(&s, Role::Owner, s.root),
             [5; CODE_BYTES],
         )
-        .unwrap_err();
+        .unwrap();
+        let code = issued.code.unwrap();
+        assert!(issued.emailed);
+        let alerts: i64 = s
+            .conn
+            .query_row(
+                "SELECT count(*) FROM email_outbox WHERE subject = 'Owner invite sent'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(alerts >= 1, "owners and Global Admins are emailed");
+
+        // Another account can't use it; the invited email's account gets the offer.
+        identity_link::record(
+            &s.conn,
+            &at(STRANGER, t + 1),
+            identity_link::Provider::Google,
+            "someone.else@example.com",
+        )
+        .unwrap();
+        assert!(redeem(&s.conn, &at(STRANGER, t + 2), &code).is_err());
+        verified(&s, NEWBIE, t + 3);
+        let joined = redeem(&s.conn, &at(NEWBIE, t + 4), &code).unwrap();
+        assert!(joined.waiting);
+        assert_eq!(joined.role, Role::Owner);
         assert!(
-            matches!(&e, CoreError::Invalid(m) if m.contains("handing over")),
-            "{e:?}"
+            !has_role(&s, NEWBIE, Role::Owner, s.root, t + 4),
+            "the link alone gives no access"
         );
+        assert!(handover::offered_to(&s.conn, NEWBIE, t + 4).unwrap());
+        let offer = handover::current(&s.conn, &at(NEWBIE, t + 4))
+            .unwrap()
+            .unwrap();
+        // Accepting needs an authenticator; then they are an owner at once.
+        assert!(handover::accept(&s.conn, &at(NEWBIE, t + 5), offer.id).is_err());
+        confirmed(NEWBIE, t + 5);
+        let t2 = t + 40 * 1_000_000_000;
+        let done = handover::accept(&s.conn, &at(NEWBIE, t2), offer.id).unwrap();
+        assert_eq!(done.status, handover::Status::Done);
+        assert!(has_role(&s, NEWBIE, Role::Owner, s.root, t2));
+        assert!(
+            has_role(&s, OWNER, Role::Owner, s.root, t2),
+            "the inviting owner stays"
+        );
+    }
+
+    #[test]
+    fn an_owner_invite_is_cancelled_by_an_owner_or_admin_only() {
+        let s = sample();
+        let secret = [9u8; crate::mfa::SECRET_LEN];
+        let code_at = |t: u64| format!("{:06}", crate::mfa::hotp(&secret, t / 1_000_000_000 / 30));
+        crate::mfa::enroll(&s.conn, &at(ADMIN, NOW), &secret, &code_at(NOW)).unwrap();
+        let t = NOW + 31 * 1_000_000_000;
+        assert!(crate::mfa::confirm(&s.conn, &at(ADMIN, t), &code_at(t)).unwrap());
+        email_confirm::confirm_for_test(&s.conn, ADMIN, "admin@example.com");
+        // A Global Admin may invite an owner too.
+        let issued = create(
+            &s.conn,
+            &at(ADMIN, t),
+            &input(&s, Role::Owner, s.root),
+            [6; CODE_BYTES],
+        )
+        .unwrap();
+        assert!(matches!(
+            revoke(&s.conn, &at(MANAGER, t), issued.id),
+            Err(CoreError::Denied(_))
+        ));
+        revoke(&s.conn, &at(OWNER, t), issued.id).unwrap();
+        let code = issued.code.unwrap();
+        verified(&s, NEWBIE, t + 1);
+        assert!(redeem(&s.conn, &at(NEWBIE, t + 2), &code).is_err());
+        assert!(!handover::offered_to(&s.conn, NEWBIE, t + 2).unwrap());
+    }
+
+    #[test]
+    fn a_tampered_owner_invite_without_an_email_grants_nothing() {
+        let s = sample();
         let issued = create(
             &s.conn,
             &ctx(ADMIN),
@@ -1422,11 +1682,13 @@ mod tests {
         )
         .unwrap();
         s.conn
-            .execute("UPDATE staff_invite SET role = 'owner'", [])
+            .execute("UPDATE staff_invite SET role = 'owner', email = NULL", [])
             .unwrap();
         let code = issued.code.unwrap();
-        assert!(redeem(&s.conn, &at(NEWBIE, NOW + 5), &code).is_err());
+        let _ = redeem(&s.conn, &at(NEWBIE, NOW + 5), &code);
+        assert!(let_in(&s.conn, &ctx(ADMIN), issued.id).is_err());
         assert!(!has_role(&s, NEWBIE, Role::Owner, s.root, NOW + 5));
+        assert!(!handover::offered_to(&s.conn, NEWBIE, NOW + 5).unwrap());
     }
 
     /// Acceptance criterion: a manager at Location A can't invite an Admin.

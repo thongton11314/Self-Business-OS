@@ -10,8 +10,8 @@ import { signInEnding } from "../auth/attributes";
 import { useAuth } from "../auth/auth";
 import { derivationOrigin } from "../config";
 import { InviteEmail, InviteStatus, LanguageKey, NodeKindKey, RoleKey, type InviteIssued, type InviteView, type NewInvite, type NodeView } from "../bindings/organization/organization";
-import { assignableRoles, isStaffPlace, modeFor, roleLabel } from "../nav/roles-label";
-import { useMe, useNodes } from "../shell/data";
+import { inviteRoles, isStaffPlace, modeFor, roleLabel } from "../nav/roles-label";
+import { useMe, useNodes, useOwners } from "../shell/data";
 import { getLang, translate, useT, type Lang, type MessageKey } from "../i18n";
 import { LinkShare } from "./LinkShare";
 import { BulkInvites, type BulkActions } from "./BulkInvites";
@@ -79,6 +79,7 @@ export function InvitationsPage() {
   const grants = me.data?.grants ?? [];
   const nodes = useNodes(grants.length > 0);
   const held = useMemo(() => [...new Set(grants.map((g) => g.role))], [grants]);
+  const owners = useOwners(held.includes(RoleKey.Owner) || held.includes(RoleKey.Admin));
   const qc = useQueryClient();
   const { t } = useT();
   const [listAt, setListAt] = useState<bigint>();
@@ -122,6 +123,7 @@ export function InvitationsPage() {
     <InvitationsScreen
       me={principal ?? ""}
       held={held}
+      adminsExist={(owners.data?.admins.length ?? 0) > 0}
       nodes={nodes.data ?? []}
       invites={invites.data}
       listError={invites.isError ? invites.error.message : undefined}
@@ -135,6 +137,7 @@ export function InvitationsPage() {
 export function InvitationsScreen({
   me,
   held,
+  adminsExist = false,
   nodes,
   invites,
   listError,
@@ -144,6 +147,8 @@ export function InvitationsScreen({
 }: {
   me: string;
   held: readonly RoleKey[];
+  /** Whether the business has a Global Admin (an owner then can't invite one). */
+  adminsExist?: boolean;
   nodes: readonly NodeView[];
   invites?: InviteView[];
   listError?: string;
@@ -151,7 +156,7 @@ export function InvitationsScreen({
   onListAt: (id: bigint) => void;
   actions: Actions;
 }) {
-  const roles = assignableRoles(held);
+  const roles = inviteRoles(held, adminsExist);
   const places = useMemo(() => new Map(nodes.map((n) => [n.id, n.name])), [nodes]);
   const [issued, setIssued] = useState<InviteIssued>();
   // The language chosen for the invite, for the text message (#375).
@@ -193,7 +198,7 @@ export function InvitationsScreen({
       ) : issued ? (
         <Issued issued={issued} lang={issuedLang} onDone={() => setIssued(undefined)} />
       ) : (
-        <InviteForm roles={roles} nodes={nodes} onCreate={actions.create} onIssued={showIssued} />
+        <InviteForm roles={roles} safeguard={held.includes(RoleKey.Owner) || held.includes(RoleKey.Admin)} nodes={nodes} onCreate={actions.create} onIssued={showIssued} />
       )}
       <h2 className="mt-8 font-medium">{t("invite.list")}</h2>
       <label className="mt-2 block text-sm">
@@ -231,7 +236,20 @@ function useAction() {
   return { run, busy: m.isPending, error };
 }
 
-function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; nodes: readonly NodeView[]; onCreate: Actions["create"]; onIssued: (i: InviteIssued, lang?: Lang) => void }) {
+function InviteForm({
+  roles,
+  safeguard,
+  nodes,
+  onCreate,
+  onIssued,
+}: {
+  roles: RoleKey[];
+  /** Shows the note on who can choose Owner and Global Admin (0095). */
+  safeguard: boolean;
+  nodes: readonly NodeView[];
+  onCreate: Actions["create"];
+  onIssued: (i: InviteIssued, lang?: Lang) => void;
+}) {
   const [role, setRole] = useState<RoleKey>(roles[0]);
   const options = placesFor(role, nodes);
   const [node, setNode] = useState<string>("");
@@ -242,6 +260,9 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
   const [language, setLanguage] = useState<LanguageKey>(LanguageKey.English);
   const { run, busy, error } = useAction();
   const needsEnd = role === RoleKey.Cpa;
+  // An owner invite is Add owner for someone new (0095): the whole business,
+  // an email, no end date and no approval step.
+  const owner = role === RoleKey.Owner;
   const { t } = useT();
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -252,8 +273,8 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
         role,
         node_id: BigInt(nodeId),
         mode: modeFor(role),
-        grant_valid_to_ns: endDate ? BigInt(new Date(`${endDate}T23:59:59`).getTime()) * 1_000_000n : undefined,
-        needs_approval: approval,
+        grant_valid_to_ns: !owner && endDate ? BigInt(new Date(`${endDate}T23:59:59`).getTime()) * 1_000_000n : undefined,
+        needs_approval: !owner && approval,
         app_origin: appOrigin(),
         language,
       });
@@ -272,6 +293,8 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
           ))}
         </select>
       </label>
+      {safeguard && <p className="-mt-2 text-xs text-slate-500">{t("invite.roleNote")}</p>}
+      {owner && <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t("invite.ownerNote")}</p>}
       <label className="block text-sm">
         {t("invite.place")}
         <select value={nodeId ?? ""} onChange={(e) => setNode(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900">
@@ -286,6 +309,7 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
         {t("invite.email")}
         <input
           type="email"
+          required={owner}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="name@example.com"
@@ -305,21 +329,25 @@ function InviteForm({ roles, nodes, onCreate, onIssued }: { roles: RoleKey[]; no
           </select>
         </label>
       )}
-      <label className="block text-sm">
-        {t("invite.ends")}
-        {needsEnd ? t("invite.cpaRequired") : t("invite.optional")}
-        <input
-          type="date"
-          required={needsEnd}
-          value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
-          className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900"
-        />
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} />
-        {t("invite.askApproval")}
-      </label>
+      {!owner && (
+        <>
+          <label className="block text-sm">
+            {t("invite.ends")}
+            {needsEnd ? t("invite.cpaRequired") : t("invite.optional")}
+            <input
+              type="date"
+              required={needsEnd}
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} />
+            {t("invite.askApproval")}
+          </label>
+        </>
+      )}
       {role === RoleKey.Admin && <p className="text-sm text-amber-800 dark:text-amber-300">{t("invite.delayed")}</p>}
       <button type="submit" disabled={busy || !nodeId} className="rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60">
         {busy ? t("invite.creating") : t("invite.create")}

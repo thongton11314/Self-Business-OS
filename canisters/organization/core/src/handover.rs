@@ -380,6 +380,41 @@ pub(crate) fn start_legacy(
 
 fn offer(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreResult<Handover> {
     require_code(conn, ctx)?;
+    if access::active_grants(conn, to, ctx.now_ns)?.is_empty() {
+        return Err(CoreError::Invalid(
+            "the new owner must already have access; invite them first".into(),
+        ));
+    }
+    open_offer(conn, ctx, to, keep_as)
+}
+
+/// An owner invite (decision 0095) turns into the same owner offer once the
+/// invited person has signed in with the invited email. `ctx.actor` is the
+/// inviter, who entered their authenticator code when sending the invite and
+/// must still be able to add owners; the new owner has no access yet.
+pub(crate) fn offer_from_invite(conn: &Connection, ctx: &Ctx, to: &str) -> CoreResult<Handover> {
+    if !owners::can_manage_owners(conn, &ctx.actor, ctx.now_ns)? {
+        return Err(CoreError::Invalid(
+            "this invite can no longer be used: the person who sent it can no longer add owners; \
+             ask an owner for a new one"
+                .into(),
+        ));
+    }
+    open_offer(conn, ctx, to, KeepAs::Owner)
+}
+
+/// Whether `who` is named in an open owner offer they can still accept: they
+/// may then set up an authenticator and accept before holding any access.
+pub fn offered_to(conn: &Connection, who: &str, now_ns: u64) -> CoreResult<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM ownership_handover
+         WHERE to_principal = ?1 AND status = 'offered' AND offer_ends_ns > ?2)",
+        (who, now_ns as i64),
+        |r| r.get(0),
+    )?)
+}
+
+fn open_offer(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreResult<Handover> {
     if to == ctx.actor {
         return Err(CoreError::Invalid(
             "you already own the organization".into(),
@@ -390,11 +425,6 @@ fn offer(conn: &Connection, ctx: &Ctx, to: &str, keep_as: KeepAs) -> CoreResult<
             "{} is already an owner",
             name_of(conn, to)?
         )));
-    }
-    if access::active_grants(conn, to, ctx.now_ns)?.is_empty() {
-        return Err(CoreError::Invalid(
-            "the new owner must already have access; invite them first".into(),
-        ));
     }
     // Both sides need an email they have confirmed, so the owner can always be
     // reached and alerts never go to an unproven address (decision 0042).

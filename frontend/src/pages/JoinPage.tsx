@@ -2,15 +2,18 @@
 // sign in, and the invite is redeemed. The code travels in the fragment, so it
 // never reaches a server log or a Referer header. A suffix such as `.google`
 // names the sign-in button the invite's address most likely uses (#393).
-import { useQueryClient } from "@tanstack/react-query";
+// An owner invite (decision 0095) ends in an owner offer: the person sets up an
+// authenticator here and accepts with a code, and is then an owner at once.
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ApiFailure, ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import type { JoinedTeam } from "../bindings/organization/organization";
+import { HandoverStatus, RoleKey, type JoinedTeam } from "../bindings/organization/organization";
 import { isProvider, signInEnding, type Provider } from "../auth/attributes";
 import { isWay, type SignInWay } from "../auth/ways";
 import { roleLabel } from "../nav/roles-label";
+import { CodeSetup } from "../security/CodeSetup";
 import { Centered, SignInPage } from "./SignInPage";
 
 const CODE_KEY = "bos.join";
@@ -166,6 +169,7 @@ function Redeem({ code }: { code: string }) {
     );
   }
   if (!joined) return <Centered>Accepting your invite…</Centered>;
+  if (joined.role === RoleKey.Owner) return <OwnerOffer organization={joined.organization} />;
   if (joined.waiting) {
     return (
       <Centered>
@@ -194,6 +198,112 @@ function Redeem({ code }: { code: string }) {
       <button type="button" className="mt-6 w-full rounded-md bg-teal-600 px-4 py-2 font-medium text-white hover:bg-teal-700" onClick={() => navigate({ to: "/" })}>
         Continue
       </button>
+    </Centered>
+  );
+}
+
+/**
+ * The owner offer an owner invite became (0095): set up an authenticator if
+ * needed, then accept with a code, or decline. Nothing changes until then.
+ */
+export function OwnerOffer({ organization }: { organization: string }) {
+  const { api } = useAuth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const status = useQuery({ queryKey: ["my_code_status"], enabled: !!api, queryFn: async () => ok(await api!.my_code_status()), retry: false });
+  const offer = useQuery({ queryKey: ["ownership_handover"], enabled: !!api, queryFn: async () => ok(await api!.ownership_handover()), retry: false });
+  const [code, setCode] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const h = offer.data ?? undefined;
+  const fresh = (status.data?.confirmed_until_ns ?? 0n) > BigInt(Date.now()) * 1_000_000n;
+  const accept = useMutation({
+    mutationFn: async () => {
+      setWrong(false);
+      if (!fresh && !ok(await api!.confirm_code(code.trim()))) {
+        setWrong(true);
+        return undefined;
+      }
+      return ok(await api!.accept_ownership_handover(h!.id));
+    },
+    onSuccess: () => void qc.invalidateQueries(),
+  });
+  const decline = useMutation({
+    mutationFn: async () => ok(await api!.cancel_ownership_handover(h!.id)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["ownership_handover"] }),
+  });
+  const error = accept.error ?? decline.error;
+  if (status.isPending || offer.isPending) return <Centered>Loading your owner offer…</Centered>;
+  if (accept.data?.status === HandoverStatus.Done || h?.status === HandoverStatus.Done) {
+    return (
+      <Centered>
+        <h1 className="text-2xl font-semibold">You're an owner of {organization}</h1>
+        <p className="mt-3">Every owner and Global Admin has been told.</p>
+        <button type="button" className="mt-6 w-full rounded-md bg-teal-600 px-4 py-2 font-medium text-white hover:bg-teal-700" onClick={() => navigate({ to: "/" })}>
+          Continue
+        </button>
+      </Centered>
+    );
+  }
+  if (!h || h.status !== HandoverStatus.Offered) {
+    return (
+      <Centered>
+        <h1 className="text-2xl font-semibold">{h?.status === HandoverStatus.Declined ? "You declined" : "This owner offer has ended"}</h1>
+        <p className="mt-3 text-slate-700 dark:text-slate-300">Nothing was changed. Ask an owner if you need a new invite.</p>
+      </Centered>
+    );
+  }
+  return (
+    <Centered>
+      <h1 className="text-2xl font-semibold">Become an owner of {organization}</h1>
+      <p className="mt-3">{h.from_name} invited you to be an owner. Owners see and change everything, and can add and remove other owners. To accept, use an authenticator app.</p>
+      {!status.data?.enrolled ? (
+        <div className="mt-2 w-full text-left">
+          <CodeSetup />
+        </div>
+      ) : (
+        <form
+          className="mt-6 flex w-full flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            accept.mutate();
+          }}
+        >
+          {!fresh && (
+            <label className="block text-left text-sm">
+              Code from your authenticator app
+              <input
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 tracking-widest dark:border-slate-700 dark:bg-slate-900"
+              />
+            </label>
+          )}
+          {wrong && (
+            <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+              That code didn't match. Enter the next code your app shows.
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={accept.isPending || (!fresh && code.length !== 6)}
+            className="min-h-12 w-full rounded-xl bg-teal-600 px-4 font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+          >
+            Accept and become an owner
+          </button>
+          <button type="button" disabled={decline.isPending} className="min-h-11 px-2 font-semibold text-teal-700 hover:underline dark:text-teal-300" onClick={() => decline.mutate()}>
+            Decline
+          </button>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-400">
+          {error.message.replace(/^code-(setup-)?required:\s*/, "")}
+        </p>
+      )}
+      <p className="mt-4 text-sm text-slate-500">You have until {new Date(Number(h.offer_ends_ns / 1_000_000n)).toLocaleDateString()} to accept.</p>
     </Centered>
   );
 }
