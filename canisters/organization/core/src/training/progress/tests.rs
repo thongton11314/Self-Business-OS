@@ -375,16 +375,30 @@ fn csv_cells_never_start_a_formula() {
 #[test]
 fn the_schedule_warns_about_late_or_expired_training_only() {
     let w = world();
-    publish_plan(&w, "Tool cleaning", vec![step(StepKind::Read, "Why")], vec![w.s.location_1], Some(12));
+    publish_plan(
+        &w,
+        "Tool cleaning",
+        vec![step(StepKind::Read, "Why")],
+        vec![w.s.location_1],
+        Some(12),
+    );
     let m = at(MANAGER, WED);
-    assert!(overdue_at(&w.s.conn, &m, w.s.location_1).unwrap().is_empty(), "not due yet");
+    assert!(
+        overdue_at(&w.s.conn, &m, w.s.location_1)
+            .unwrap()
+            .is_empty(),
+        "not due yet"
+    );
     doing::step_done(&w.s.conn, &at(STAFF, WED), copy_of(&w, STAFF), 0).unwrap();
     let later = at(MANAGER, WED + 6 * DAY);
     // Tina is late; Mai finished.
     let o = overdue_at(&w.s.conn, &later, w.s.location_1).unwrap();
     assert_eq!(o.len(), 1);
     assert_ne!(o[0].0, w.mai);
-    assert_eq!((o[0].1.clone(), o[0].2), (vec!["Tool cleaning".to_string()], false));
+    assert_eq!(
+        (o[0].1.clone(), o[0].2),
+        (vec!["Tool cleaning".to_string()], false)
+    );
     // A year on, Mai's refresher lapsed: expired.
     let o = overdue_at(&w.s.conn, &at(MANAGER, WED + 370 * DAY), w.s.location_1).unwrap();
     let mai = o.iter().find(|x| x.0 == w.mai).unwrap();
