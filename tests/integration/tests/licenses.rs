@@ -1,6 +1,7 @@
 //! Licenses and certifications (#587, board 94), through the guarded
 //! endpoints: who may add and check them, what Riley sees on Me, and the
-//! schedule warning that asks but never blocks.
+//! schedule warning that asks but never blocks; then flexible types (#706):
+//! "Something else" on Me, HR keeping it, and merging it into another type.
 
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -133,6 +134,17 @@ fn a_missing_license_warns_on_the_schedule_and_hr_checks_renewals() {
         archived: false,
         title_ids: vec![title],
         place_ids: vec![],
+        for_business: None,
+        any_of: None,
+        group: None,
+        issuer: None,
+        short_name: None,
+        expires: None,
+        valid_months: None,
+        remind_days: None,
+        renew_note: None,
+        photo: None,
+        ask_issued_on: None,
     };
     assert!(update::<ApiResult<u64>>(&pic, id, riley, "save_license_type", (ty.clone(),)).is_err());
     let ty = update::<ApiResult<u64>>(&pic, id, owner, "save_license_type", (ty,)).unwrap();
@@ -178,6 +190,8 @@ fn a_missing_license_warns_on_the_schedule_and_hr_checks_renewals() {
         number: "MAN-0012345678".into(),
         expires_on: Some("2099-06-30".into()),
         file_id: None,
+        issued_on: None,
+        new_type: None,
     };
     let lic = update::<ApiResult<u64>>(&pic, id, riley, "save_license", (mine,)).unwrap();
     let seen = query::<ApiResult<Vec<LicenseView>>>(&pic, id, riley, "my_licenses", ()).unwrap();
@@ -240,4 +254,42 @@ fn a_missing_license_warns_on_the_schedule_and_hr_checks_renewals() {
         },),
     )
     .unwrap();
+
+    // Flexible types (#706): Riley records a license nobody set up yet. It
+    // makes a type for review; Riley can't keep or merge it; the owner folds
+    // it into the TDLR type and the license moves with it.
+    let other = LicenseInput {
+        type_id: 0,
+        person_id: Some(person),
+        place_id: None,
+        issuer: "Lash Academy".into(),
+        number: "LA-4410".into(),
+        expires_on: Some("2099-03-01".into()),
+        file_id: None,
+        issued_on: None,
+        new_type: Some(NewLicenseType {
+            company_id: company,
+            name: "Lash extension certificate".into(),
+            for_business: false,
+        }),
+    };
+    let lash_license = update::<ApiResult<u64>>(&pic, id, riley, "save_license", (other,)).unwrap();
+    let types =
+        query::<ApiResult<Vec<LicenseTypeView>>>(&pic, id, owner, "license_types", (company,))
+            .unwrap();
+    let lash = types
+        .iter()
+        .find(|t| t.name == "Lash extension certificate")
+        .unwrap();
+    assert!(lash.review);
+    assert_eq!(lash.remind_days, vec![60, 30, 7]);
+    assert!(
+        update::<ApiResult<u32>>(&pic, id, riley, "merge_license_types", (lash.id, ty)).is_err()
+    );
+    assert_eq!(
+        update::<ApiResult<u32>>(&pic, id, owner, "merge_license_types", (lash.id, ty)).unwrap(),
+        1
+    );
+    let mine = query::<ApiResult<Vec<LicenseView>>>(&pic, id, riley, "my_licenses", ()).unwrap();
+    assert!(mine.iter().any(|l| l.id == lash_license && l.type_id == ty));
 }

@@ -94,6 +94,19 @@ Board 94. A license type belongs to a company and is either a person's (required
 
 Choices: only checked licenses clear the schedule warning; an unchecked renewal still warns until HR checks it. The license number is stored as its last 4 only, so a full number can't leak through exports or the audit trail.
 
+## Flexible license types (#706)
+
+Boards 138 to 140, [decision 0096](../decisions/0096-flexible-license-types.md). Builds on #587 above; existing types keep their behaviour (reminders at 60, 30 and 7 days, held by a person or a place, every requirement needed).
+
+- **Type settings** (`license_type`, migration `202612171805_flexible_license_types.sql`): group, usual issuer (fills a blank issuer), short name, holder (`for_place`, plus `for_business` for the business itself, whose only holder is the company node), runs out or not (a type that never runs out drops the expiry and never reminds), usually good for (months; the add form offers "Renews every 2 years: use <date>"), up to 4 reminder days (1 to 365), a renewal note added to each reminder email, photo (no, optional, required) and whether to ask for an issue date (`license.issued_on`). The holder can't change once licenses are on file.
+- **Any one of:** `license_requirement.any_of` groups a title's requirements; holding one license of the group is enough for Missing, the schedule warning and the joining step ("Manicurist or Operator").
+- **Something else:** `save_license` takes `new_type` (name, company, business or not) instead of a type id. The type is found by name in any case, or made with `review = 1` and default settings; it counts and reminds at once. Staff may do this for their own license on Me (it still waits for HR's check); only `people.manage` keeps (saving the type clears `review`), edits or merges it. Audit `license_type.new`.
+- **Merge** (`merge_license_types`): same company and holder kind; licenses and requirements move, the old type is archived with `merged_into`. Audit `license_type.merge`.
+- **Reminders:** only the nearest milestone not yet passed counts, so changing a type's days never sends one for a milestone already behind.
+- **Screens:** `/people/licenses` with tabs Licenses (filters by group, type, place and status; Group by type with on file, running out, expired and missing; CSV follows the filters), License types (groups, search, holder filter, archived, Edit, Merge, Archive, Restore, Start from a list) and New to review (Keep, Edit, Fold into). Me's Add a renewed license has Something else.
+
+Choices: the card photo setting is kept but not shown in the editor yet, because the screens have no photo upload for licenses (a type requiring one would refuse every license added in the app); the short name is stored and editable but the schedule warning still names the full type; "Start from a list" offers one list (nail salon in Texas); there is no Ask tool for licenses yet, so the Ask filters in 0096 wait for one.
+
 ## The new hire's phone page (#592)
 
 Board 92. Before the start date a new hire signs in and sees only this page (`OnboardingGate` in `frontend/src/people/NewHireHome.tsx`, shown when the caller has no grant in force yet):
