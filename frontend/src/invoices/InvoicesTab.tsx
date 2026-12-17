@@ -3,7 +3,7 @@
 // print view that saves as a PDF.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { peekDraft, PREPARED, takeDraft } from "../assistant/drafts";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { FilesApi } from "../api/files";
 import { ApiFailure, ok, type Api } from "../api/organization";
 import { Attachments } from "../shares/Attachments";
@@ -27,6 +27,9 @@ import { RetainerPanel, type RetainerActions } from "./Retainer";
 import { JobSitesPanel, type JobSiteActions } from "./JobSites";
 import { dateLocale, formatDate, getLang, translate, useT, type MessageKey, shortDate } from "../i18n";
 import { withRequestKey } from "../api/requestKey";
+import { StatusChip } from "../ui/StatusChip";
+import { SidePanel } from "../ui/SidePanel";
+import { PHONE, useMedia } from "../ui/useMedia";
 
 export type Rights = { work: boolean; approveCredits: boolean };
 
@@ -60,17 +63,327 @@ export function isOverdue(inv: InvoiceView, on: string): boolean {
 const MAX_VIEWS = 20;
 const dateOf = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleDateString(dateLocale());
 
-export function InvoicesTab({ api, files, principal, company, units, rights }: Props) {
-  const { t } = useT();
+type Show = "open" | "drafts" | "paid" | "all" | "byClient";
+type Due = "overdue" | "week" | "later";
+const SHOWS: [Show, MessageKey][] = [
+  ["open", "inv.show.open"],
+  ["drafts", "inv.show.drafts"],
+  ["paid", "inv.show.paid"],
+  ["all", "bill.all"],
+  ["byClient", "inv.show.byClient"],
+];
+const DUE: Record<Due, MessageKey> = { overdue: "inv.group.overdue", week: "inv.group.week", later: "inv.group.later" };
+
+/** Open: sent and something still owed. */
+const isOpen = (i: InvoiceView) => i.status === InvoiceStatus.Sent && i.balance_cents > 0n;
+
+/** Overdue, due in the next 7 days, or later (board 148). An open invoice without a due date is Later. */
+export function dueGroup(inv: Pick<InvoiceView, "due_date">, on: string): Due {
+  if (!inv.due_date) return "later";
+  const days = daysBetween(on, inv.due_date);
+  return days < 0 ? "overdue" : days <= 7 ? "week" : "later";
+}
+
+/** The tiles above the list: overdue, due soon, drafts not sent, and payments received this month. */
+export function invoiceTiles(invoices: readonly InvoiceView[], on: string) {
+  const sum = (l: InvoiceView[]) => l.reduce((n, i) => n + i.balance_cents, 0n);
+  const open = invoices.filter(isOpen);
+  const overdue = open.filter((i) => dueGroup(i, on) === "overdue");
+  const week = open.filter((i) => dueGroup(i, on) === "week");
+  const drafts = invoices.filter((i) => i.status === InvoiceStatus.Draft);
+  const month = on.slice(0, 7);
+  const paidNow = invoices.flatMap((i) => i.payments.filter((p) => p.paid_on.slice(0, 7) === month).map(() => i.id));
+  return {
+    overdue: { cents: sum(overdue), count: overdue.length },
+    week: { cents: sum(week), count: week.length },
+    drafts: { cents: drafts.reduce((n, i) => n + i.total_cents, 0n), count: drafts.length },
+    paid: {
+      cents: invoices.reduce((n, i) => n + i.payments.filter((p) => p.paid_on.slice(0, 7) === month).reduce((m, p) => m + p.amount_cents, 0n), 0n),
+      count: new Set(paidNow).size,
+    },
+  };
+}
+
+/** An invoice's status as a chip: how late, opened or not, paid. */
+export function invoiceChip(inv: InvoiceView, on: string, t: ReturnType<typeof useT>["t"]) {
+  if (isOpen(inv) && inv.due_date) {
+    const days = daysBetween(on, inv.due_date);
+    if (days < 0) return <StatusChip tone="bad">{t("bill.chip.late", { days: -days })}</StatusChip>;
+  }
+  if (inv.status === InvoiceStatus.Sent) {
+    if (inv.link_views_ns.length > 0)
+      return <StatusChip tone="wait">{t("inv.chip.opened", { date: shortDate(new Date(Number(inv.link_views_ns[0] / 1_000_000n)).toISOString().slice(0, 10)) })}</StatusChip>;
+    if (inv.has_link) return <StatusChip>{t("inv.chip.notOpened")}</StatusChip>;
+  }
+  const tone = inv.status === InvoiceStatus.Paid ? "good" : "neutral";
+  return <StatusChip tone={tone}>{t(STATUS_LABEL[inv.status])}</StatusChip>;
+}
+
+export function InvoicesTab({
+  api,
+  files,
+  principal,
+  company,
+  rights,
+  header,
+  onClients,
+}: Props & {
+  /** The page's title row; the invoice buttons are added to its end. */
+  header?: (actions: ReactNode) => ReactNode;
+  /** Opens Sales › Clients. */
+  onClients?: () => void;
+}) {
+  const { t, tn } = useT();
+  const phone = useMedia(PHONE);
   const qc = useQueryClient();
   const entity = company.id;
   const key = (k: string, ...rest: unknown[]) => [k, principal, String(entity), ...rest.map(String)];
-  const [status, setStatus] = useState<InvoiceStatus | "">("");
+  const [show, setShow] = useState<Show>("open");
+  const [focus, setFocus] = useState<Due>();
+  const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<bigint | undefined>();
   // A draft from Ask (#106) for this company opens the draft form once.
   const [aiDraft] = useState(() => (peekDraft("Invoice")?.Invoice.company_id === entity ? takeDraft("Invoice")?.Invoice.draft : undefined));
   const [drafting, setDrafting] = useState(!!aiDraft);
   const [fromTime, setFromTime] = useState(false);
+  const on = today();
+
+  const clients = useQuery({ queryKey: key("clients"), queryFn: async () => ok(await api.list_clients(entity)) });
+  const invoices = useQuery({
+    queryKey: key("invoices", ""),
+    queryFn: async () => ok(await api.list_invoices({ legal_entity_id: entity, status: undefined, before_id: undefined, limit: 100 })),
+  });
+  const aging = useQuery({ queryKey: key("aging", on), queryFn: async () => ok(await api.invoice_aging(entity, on)) });
+  const refresh = () => {
+    for (const k of ["clients", "invoices", "aging", "invoice"]) qc.invalidateQueries({ queryKey: [k] });
+  };
+  const all = invoices.data ?? [];
+  const current = all.find((i) => i.id === selected);
+  const waiting = all.flatMap((i) => i.credits.filter((c) => c.status === CreditStatus.WaitingOwner).map((c) => ({ inv: i, credit: c })));
+  const top = invoiceTiles(all, on);
+  const q = search.trim().toLowerCase();
+  const shown = all
+    .filter((i) => (show === "open" ? isOpen(i) : show === "drafts" ? i.status === InvoiceStatus.Draft : show === "paid" ? i.status === InvoiceStatus.Paid : true))
+    .filter((i) => !q || i.client_name.toLowerCase().includes(q) || (i.number !== undefined && `#${i.number}`.includes(q.replace(/^#?/, "#"))))
+    .filter((i) => show !== "open" || !focus || dueGroup(i, on) === focus)
+    .sort((a, b) => (show === "open" ? ((a.due_date ?? "9999") < (b.due_date ?? "9999") ? -1 : 1) : 0));
+  const groups: [Due | undefined, InvoiceView[]][] =
+    show === "open"
+      ? (["overdue", "week", "later"] as Due[]).map((g) => [g, shown.filter((i) => dueGroup(i, on) === g)] as [Due, InvoiceView[]]).filter(([, l]) => l.length > 0)
+      : [[undefined, shown]];
+  const pick = (s: Show, g?: Due) => {
+    setShow(s);
+    setFocus(g);
+  };
+  const tile = (label: string, value: string, sub: string, tone: string, active: boolean, onClick: () => void) => (
+    <button type="button" onClick={onClick} aria-pressed={active} className={`min-w-40 flex-1 rounded-xl border p-3 text-left ${tone} ${active ? "ring-2 ring-teal-600" : ""}`}>
+      <span className="block text-xs text-slate-600 dark:text-slate-300">{label}</span>
+      <span className="block text-xl font-bold tabular-nums">{value}</span>
+      <span className="block text-xs text-slate-600 dark:text-slate-300">{sub}</span>
+    </button>
+  );
+  const actions = (
+    <>
+      {onClients && (
+        <button className={button} onClick={onClients}>
+          {t("bill.clients")}
+        </button>
+      )}
+      {rights.work && (
+        <>
+          <button className={button} disabled={!hourlyClients(clients.data ?? []).length} onClick={() => setFromTime(true)}>
+            {t("bill.fromApprovedTime")}
+          </button>
+          <button className={primary} disabled={!clients.data?.some((c) => !c.archived)} onClick={() => setDrafting(true)}>
+            {t("inv.newInvoicePlus")}
+          </button>
+        </>
+      )}
+    </>
+  );
+
+  return (
+    <div className="space-y-4">
+      {header ? header(actions) : <div className="flex flex-wrap justify-end gap-2 print:hidden">{actions}</div>}
+      {rights.approveCredits && waiting.length > 0 && <CreditApprovals api={api} items={waiting} onDone={refresh} />}
+      {rights.work && clients.data?.length === 0 && (
+        <p className="text-sm text-slate-500 print:hidden">
+          {t("inv.addClientFirst")}{" "}
+          {onClients && (
+            <button className="text-teal-700 underline" onClick={onClients}>
+              {t("bill.addClient")}
+            </button>
+          )}
+        </p>
+      )}
+      <div className={`flex gap-3 print:hidden ${phone ? "-mx-1 overflow-x-auto px-1 pb-1" : ""}`} role="group" aria-label={t("inv.summary")}>
+        {tile(
+          t("inv.group.overdue"),
+          money(top.overdue.cents),
+          top.overdue.count ? tn("inv.tile.count", top.overdue.count) : t("bill.tile.none"),
+          "border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950",
+          show === "open" && focus === "overdue",
+          () => pick("open", focus === "overdue" ? undefined : "overdue"),
+        )}
+        {tile(
+          t("inv.group.week"),
+          money(top.week.cents),
+          top.week.count ? tn("inv.tile.count", top.week.count) : t("bill.tile.none"),
+          "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950",
+          show === "open" && focus === "week",
+          () => pick("open", focus === "week" ? undefined : "week"),
+        )}
+        {tile(t("inv.tile.drafts"), String(top.drafts.count), money(top.drafts.cents), "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900", show === "drafts", () => pick("drafts"))}
+        {tile(t("inv.tile.paidThisMonth"), money(top.paid.cents), tn("inv.tile.count", top.paid.count), "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900", show === "paid", () =>
+          pick("paid"),
+        )}
+      </div>
+      {fromTime && (
+        <FromTimeForm
+          api={api}
+          clients={hourlyClients(clients.data ?? [])}
+          onClose={() => setFromTime(false)}
+          onSaved={(id) => {
+            setFromTime(false);
+            setSelected(id);
+            refresh();
+          }}
+        />
+      )}
+      {drafting && (
+        <DraftForm
+          api={api}
+          clients={(clients.data ?? []).filter((c) => !c.archived)}
+          initial={aiDraft}
+          onClose={() => setDrafting(false)}
+          onSaved={(id) => {
+            setDrafting(false);
+            setSelected(id);
+            refresh();
+          }}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-2 print:hidden" role="group" aria-label={t("bill.show")}>
+        {SHOWS.map(([s, k]) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={show === s}
+            onClick={() => pick(s)}
+            className={`min-h-9 rounded-full border px-3 text-sm ${show === s ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900"}`}
+          >
+            {t(k)}
+            {s === "open" ? ` · ${all.filter(isOpen).length}` : s === "drafts" ? ` · ${top.drafts.count}` : ""}
+          </button>
+        ))}
+        {show !== "byClient" && (
+          <input
+            className={`${input} min-w-48 flex-1 sm:max-w-72`}
+            type="search"
+            aria-label={t("inv.search")}
+            placeholder={t("inv.search")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        )}
+      </div>
+
+      {show === "byClient" ? (
+        <section aria-label={t("bill.aging")} className="print:hidden">
+          <h2 className="text-lg font-semibold">{t("bill.whoOwesWhat")}</h2>
+          <table className={`${table} mt-2`}>
+            <thead>
+              <tr>
+                <th className={th}>{t("bill.client")}</th>
+                <th className={`${th} text-right`}>{t("bill.notDue")}</th>
+                <th className={`${th} text-right`}>{t("inv.late1to30")}</th>
+                <th className={`${th} text-right`}>31–60</th>
+                <th className={`${th} text-right`}>{t("inv.over60")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(aging.data ?? []).map((r) => (
+                <tr key={String(r.client_id)} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="py-1">{r.client_name}</td>
+                  <td className="text-right tabular-nums">{money(r.current_cents)}</td>
+                  <td className="text-right tabular-nums">{money(r.days_1_30_cents)}</td>
+                  <td className="text-right tabular-nums">{money(r.days_31_60_cents)}</td>
+                  <td className="text-right tabular-nums">{money(r.over_60_cents)}</td>
+                </tr>
+              ))}
+              {aging.data?.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-2 text-slate-500">
+                    {t("bill.nothingOwed")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </section>
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-slate-500 print:hidden">{show === "open" ? t("inv.nothingOpen") : t("bill.noInvoicesYet")}</p>
+      ) : (
+        <table aria-label={t("bill.invoices")} className={`${table} overflow-hidden rounded-xl border border-slate-200 print:hidden dark:border-slate-800`}>
+          <thead className="bg-slate-50 dark:bg-slate-900">
+            <tr>
+              <th className={`${th} px-3`}>{t("bill.number")}</th>
+              <th className={th}>{t("bill.client")}</th>
+              {!phone && <th className={th}>{t("bill.due")}</th>}
+              <th className={`${th} text-right`}>{t("bill.owed")}</th>
+              <th className={`${th} pl-4`}>{t("bill.status")}</th>
+            </tr>
+          </thead>
+          {groups.map(([g, list]) => (
+            <tbody key={g ?? "all"}>
+              {g && (
+                <tr>
+                  <td colSpan={phone ? 4 : 5} className="bg-slate-50 px-3 py-1 text-xs font-semibold uppercase text-slate-500 dark:bg-slate-900">
+                    {`${t(DUE[g])} · ${list.length} · ${money(list.reduce((n, i) => n + i.balance_cents, 0n))}`}
+                  </td>
+                </tr>
+              )}
+              {list.map((i) => (
+                <tr
+                  key={String(i.id)}
+                  className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900 ${i.id === selected ? "bg-teal-50 dark:bg-teal-950" : ""}`}
+                  onClick={() => setSelected(i.id)}
+                >
+                  <td className="px-3 py-2">
+                    <button className="min-h-11 font-medium underline sm:min-h-0" onClick={(e) => (e.stopPropagation(), setSelected(i.id))}>
+                      {i.number !== undefined ? `#${i.number}` : t("bill.status.draft")}
+                    </button>
+                  </td>
+                  <td>
+                    <span className="block font-medium">{i.client_name}</span>
+                    {i.memo && <span className="block text-xs text-slate-500">{i.memo}</span>}
+                    {phone && i.due_date && <span className="block text-xs text-slate-500">{t("bill.dueOn", { date: shortDate(i.due_date) })}</span>}
+                  </td>
+                  {!phone && <td className="whitespace-nowrap">{i.due_date ? shortDate(i.due_date) : ""}</td>}
+                  <td className="text-right tabular-nums">{money(i.status === InvoiceStatus.Draft ? i.total_cents : i.balance_cents)}</td>
+                  <td className="pl-4">{invoiceChip(i, on, t)}</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      )}
+
+      {current && (
+        <SidePanel label={t("bill.invoice")} onClose={() => setSelected(undefined)}>
+          <InvoiceDetail api={api} files={files} inv={current} company={company} rights={rights} onChanged={refresh} />
+        </SidePanel>
+      )}
+    </div>
+  );
+}
+
+/** Sales › Clients (board 148): the client list moved off the invoices page, with retainers and job sites. */
+export function ClientsList({ api, principal, company, units, canEdit }: { api: Api; principal: string | undefined; company: NodeView; units: NodeView[]; canEdit: boolean }) {
+  const { t } = useT();
+  const qc = useQueryClient();
+  const entity = company.id;
+  const clients = useQuery({ queryKey: ["clients", principal, String(entity)], queryFn: async () => ok(await api.list_clients(entity)) });
   const [editingClient, setEditingClient] = useState<ClientView | undefined>();
   const [retainerFor, setRetainerFor] = useState<ClientView | undefined>();
   const [sitesFor, setSitesFor] = useState<ClientView | undefined>();
@@ -84,209 +397,62 @@ export function InvoicesTab({ api, files, principal, company, units, rights }: P
     save: async (id, r) => ok(await api.set_client_retainer(id, r)),
     setState: async (id, a) => ok(await api.set_client_retainer_state(id, a)),
   }));
-  const on = today();
-
-  const clients = useQuery({ queryKey: key("clients"), queryFn: async () => ok(await api.list_clients(entity)) });
-  const invoices = useQuery({
-    queryKey: key("invoices", status),
-    queryFn: async () => ok(await api.list_invoices({ legal_entity_id: entity, status: status === "" ? undefined : status, before_id: undefined, limit: 100 })),
-  });
-  const aging = useQuery({ queryKey: key("aging", on), queryFn: async () => ok(await api.invoice_aging(entity, on)) });
-  const refresh = () => {
-    for (const k of ["clients", "invoices", "aging", "invoice"]) qc.invalidateQueries({ queryKey: [k] });
-  };
-  const current = invoices.data?.find((i) => i.id === selected);
-  const waiting = (invoices.data ?? []).flatMap((i) => i.credits.filter((c) => c.status === CreditStatus.WaitingOwner).map((c) => ({ inv: i, credit: c })));
-
+  const refresh = () => qc.invalidateQueries({ queryKey: ["clients"] });
   return (
-    <div className="space-y-6">
-      {rights.approveCredits && waiting.length > 0 && <CreditApprovals api={api} items={waiting} onDone={refresh} />}
-
-      <section aria-label={t("bill.clients")} className="print:hidden">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{t("bill.clients")}</h2>
-          {rights.work && (
-            <button className={button} onClick={() => setEditingClient(blankClient(entity, units[0]?.id))}>
-              {t("bill.addClient")}
-            </button>
-          )}
+    <section aria-label={t("bill.clients")} className="space-y-3">
+      {canEdit && (
+        <div className="flex justify-end">
+          <button className={primary} onClick={() => setEditingClient(blankClient(entity, units[0]?.id))}>
+            {t("bill.addClient")}
+          </button>
         </div>
-        {editingClient && (
-          <ClientForm
-            api={api}
-            client={editingClient}
-            units={units}
-            onClose={() => setEditingClient(undefined)}
-            onSaved={() => {
-              setEditingClient(undefined);
-              refresh();
-            }}
-          />
-        )}
-        <ul className="mt-2 divide-y divide-slate-200 text-sm dark:divide-slate-800">
-          {(clients.data ?? []).map((c) => (
-            <li key={String(c.id)} className="flex items-center justify-between py-1">
-              <span>
-                {c.name}
-                {c.archived && <span className="ml-2 text-slate-500">(archived)</span>}
-                <span className="ml-2 text-slate-500">
-                  {c.email || t("bill.linkOnly")} · {t("bill.net", { n: c.terms_days })}
-                </span>
+      )}
+      {editingClient && (
+        <ClientForm
+          api={api}
+          client={editingClient}
+          units={units}
+          onClose={() => setEditingClient(undefined)}
+          onSaved={() => {
+            setEditingClient(undefined);
+            refresh();
+          }}
+        />
+      )}
+      <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white text-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+        {(clients.data ?? []).map((c) => (
+          <li key={String(c.id)} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <span>
+              <span className="font-medium">{c.name}</span>
+              {c.archived && <span className="ml-2 text-slate-500">({t("bill.archived")})</span>}
+              <span className="block text-xs text-slate-500">
+                {c.email || t("bill.linkOnly")} · {t("bill.net", { n: c.terms_days })}
               </span>
-              <span className="space-x-1">
-                {!c.archived && (c.billing_method === BillingMethod.Retainer || c.billing_method === BillingMethod.Mix) && (
-                  <button className={button} onClick={() => setRetainerFor(c)} aria-label={t("inv.retainerFor", { name: c.name })}>
-                    {t("inv.retainer")}
-                  </button>
-                )}
-                {!c.archived && (
-                  <button className={button} onClick={() => setSitesFor(c)} aria-label={t("inv.sitesFor", { name: c.name })}>
-                    {t("inv.jobSites")}
-                  </button>
-                )}
-                {rights.work && (
-                  <button className={button} onClick={() => setEditingClient(c)} aria-label={`Edit ${c.name}`}>
-                    {t("bill.edit")}
-                  </button>
-                )}
-              </span>
-            </li>
-          ))}
-          {clients.data?.length === 0 && <li className="py-1 text-slate-500">{t("bill.noClientsYet")}</li>}
-        </ul>
-        {retainerFor && <RetainerPanel key={String(retainerFor.id)} client={retainerFor} canEdit={rights.work} actions={retainerActions} onClose={() => setRetainerFor(undefined)} />}
-        {sitesFor && <JobSitesPanel key={String(sitesFor.id)} client={sitesFor} canEdit={rights.work} actions={siteActions} onClose={() => setSitesFor(undefined)} />}
-      </section>
-
-      <section aria-label={t("bill.invoices")} className="print:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-lg font-semibold">{t("bill.invoices")}</h2>
-          <label className="text-sm">
-            Show{" "}
-            <select className={input} value={status} onChange={(e) => setStatus(e.target.value as InvoiceStatus | "")}>
-              <option value="">{t("bill.all")}</option>
-              {Object.values(InvoiceStatus).map((s) => (
-                <option key={s} value={s}>
-                  {t(STATUS_LABEL[s])}
-                </option>
-              ))}
-            </select>
-          </label>
-          {rights.work && (
-            <>
-              <button className={button} disabled={!hourlyClients(clients.data ?? []).length} onClick={() => setFromTime(true)}>
-                {t("bill.fromApprovedTime")}
-              </button>
-              <button className={primary} disabled={!clients.data?.some((c) => !c.archived)} onClick={() => setDrafting(true)}>
-                {t("bill.newInvoice")}
-              </button>
-            </>
-          )}
-        </div>
-        {fromTime && (
-          <FromTimeForm
-            api={api}
-            clients={hourlyClients(clients.data ?? [])}
-            onClose={() => setFromTime(false)}
-            onSaved={(id) => {
-              setFromTime(false);
-              setSelected(id);
-              refresh();
-            }}
-          />
-        )}
-        {drafting && (
-          <DraftForm
-            api={api}
-            clients={(clients.data ?? []).filter((c) => !c.archived)}
-            initial={aiDraft}
-            onClose={() => setDrafting(false)}
-            onSaved={(id) => {
-              setDrafting(false);
-              setSelected(id);
-              refresh();
-            }}
-          />
-        )}
-        <table className={`${table} mt-2`}>
-          <thead>
-            <tr>
-              <th className={th}>{t("bill.number")}</th>
-              <th className={th}>{t("bill.client")}</th>
-              <th className={th}>{t("bill.due")}</th>
-              <th className={th}>{t("bill.status")}</th>
-              <th className={`${th} text-right`}>{t("bill.total")}</th>
-              <th className={`${th} text-right`}>{t("bill.owed")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(invoices.data ?? []).map((i) => (
-              <tr
-                key={String(i.id)}
-                className={`cursor-pointer border-t border-slate-100 dark:border-slate-800 ${i.id === selected ? "bg-teal-50 dark:bg-teal-950" : ""}`}
-                onClick={() => setSelected(i.id)}
-              >
-                <td className="py-1">
-                  <button className="underline" onClick={() => setSelected(i.id)}>
-                    {i.number !== undefined ? `#${i.number}` : t("bill.status.draft")}
-                  </button>
-                </td>
-                <td>{i.client_name}</td>
-                <td className="whitespace-nowrap">{i.due_date ? shortDate(i.due_date) : ""}</td>
-                <td>
-                  {t(STATUS_LABEL[i.status])}
-                  {isOverdue(i, on) && <span className="ml-1 text-red-600">overdue</span>}
-                </td>
-                <td className="text-right tabular-nums">{money(i.total_cents)}</td>
-                <td className="text-right tabular-nums">{money(i.balance_cents)}</td>
-              </tr>
-            ))}
-            {invoices.data?.length === 0 && (
-              <tr>
-                <td colSpan={6} className="py-2 text-slate-500">
-                  {t("bill.noInvoicesYet")}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </section>
-
-      {current && <InvoiceDetail api={api} files={files} inv={current} company={company} rights={rights} onChanged={refresh} />}
-
-      <section aria-label={t("bill.aging")} className="print:hidden">
-        <h2 className="text-lg font-semibold">{t("bill.whoOwesWhat")}</h2>
-        <table className={`${table} mt-2`}>
-          <thead>
-            <tr>
-              <th className={th}>{t("bill.client")}</th>
-              <th className={`${th} text-right`}>{t("bill.notDue")}</th>
-              <th className={`${th} text-right`}>1–30 days late</th>
-              <th className={`${th} text-right`}>31–60</th>
-              <th className={`${th} text-right`}>Over 60</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(aging.data ?? []).map((r) => (
-              <tr key={String(r.client_id)} className="border-t border-slate-100 dark:border-slate-800">
-                <td className="py-1">{r.client_name}</td>
-                <td className="text-right tabular-nums">{money(r.current_cents)}</td>
-                <td className="text-right tabular-nums">{money(r.days_1_30_cents)}</td>
-                <td className="text-right tabular-nums">{money(r.days_31_60_cents)}</td>
-                <td className="text-right tabular-nums">{money(r.over_60_cents)}</td>
-              </tr>
-            ))}
-            {aging.data?.length === 0 && (
-              <tr>
-                <td colSpan={5} className="py-2 text-slate-500">
-                  {t("bill.nothingOwed")}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </section>
-    </div>
+            </span>
+            <span className="flex flex-wrap gap-1">
+              {!c.archived && (c.billing_method === BillingMethod.Retainer || c.billing_method === BillingMethod.Mix) && (
+                <button className={button} onClick={() => setRetainerFor(c)} aria-label={t("inv.retainerFor", { name: c.name })}>
+                  {t("inv.retainer")}
+                </button>
+              )}
+              {!c.archived && (
+                <button className={button} onClick={() => setSitesFor(c)} aria-label={t("inv.sitesFor", { name: c.name })}>
+                  {t("inv.jobSites")}
+                </button>
+              )}
+              {canEdit && (
+                <button className={button} onClick={() => setEditingClient(c)} aria-label={`Edit ${c.name}`}>
+                  {t("bill.edit")}
+                </button>
+              )}
+            </span>
+          </li>
+        ))}
+        {clients.data?.length === 0 && <li className="px-3 py-2 text-slate-500">{t("bill.noClientsYet")}</li>}
+      </ul>
+      {retainerFor && <RetainerPanel key={String(retainerFor.id)} client={retainerFor} canEdit={canEdit} actions={retainerActions} onClose={() => setRetainerFor(undefined)} />}
+      {sitesFor && <JobSitesPanel key={String(sitesFor.id)} client={sitesFor} canEdit={canEdit} actions={siteActions} onClose={() => setSitesFor(undefined)} />}
+    </section>
   );
 }
 

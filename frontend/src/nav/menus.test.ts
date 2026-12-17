@@ -56,7 +56,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
   test("the owner sees every group, with Settings last", () => {
     expect(shape(menuGroups([RoleKey.Owner]))).toEqual([
       "home(homeOverview,needsYou)",
-      "sales(salesToday,customers,invoices)",
+      "sales(salesToday,customers,invoices,clients)",
       "expenses(bills,vendors,claims)",
       "bank(inbox,recordMoney,reconcile,bankAccounts)",
       "people(team,joining,items,licenses,documents,changes,training,time,reviews,payroll)",
@@ -72,7 +72,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
       menuGroups([RoleKey.Owner], 2)
         .find((g) => g.id === "sales")
         ?.children.map((c) => c.id),
-    ).toEqual(["salesToday", "customers", "booking", "invoices"]);
+    ).toEqual(["salesToday", "customers", "booking", "invoices", "clients"]);
   });
 
   test("a location manager gets claims, no Bank, Accounting or Payroll, and can invite staff", () => {
@@ -108,7 +108,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
   test("the accountant gets Sales (invoices), Expenses (bills), Bank, Reports and Accounting", () => {
     expect(shape(menuGroups([RoleKey.Accountant]))).toEqual([
       "home(homeOverview,needsYou)",
-      "sales(invoices)",
+      "sales(invoices,clients)",
       "expenses(bills,vendors)",
       "bank(inbox,recordMoney,reconcile,bankAccounts)",
       "reports",
@@ -183,6 +183,9 @@ describe("menus grouped by the work (0067, board 60)", () => {
     test.each([
       ["/bills", "?tab=invoices", "sales", "invoices"],
       ["/bills", "?tab=bills", "expenses", "bills"],
+      ["/bills", "?tab=vendors", "expenses", "vendors"],
+      ["/bills", "?tab=repeating", "expenses", "bills"],
+      ["/bills", "?tab=clients", "sales", "clients"],
       ["/bills", "", "expenses", "bills"],
       ["/bank", "?tab=reconcile", "bank", "reconcile"],
       ["/bank", "?tab=feeds", "bank", undefined],
