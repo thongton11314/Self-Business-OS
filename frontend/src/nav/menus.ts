@@ -113,6 +113,7 @@ export type SubId =
   | "salesToday"
   | "customers"
   | "invoices"
+  | "clients"
   | "booking"
   | "bills"
   | "vendors"
@@ -169,6 +170,7 @@ const SUB_PATH: Record<SubId, string> = {
   salesToday: "/sales?tab=day",
   customers: "/sales?tab=customers",
   invoices: "/bills?tab=invoices",
+  clients: "/bills?tab=clients",
   booking: "/booking",
   bills: "/bills?tab=bills",
   vendors: "/bills?tab=vendors",
@@ -222,7 +224,7 @@ const GROUP_ORDER: GroupId[] = ["home", "today", "tasks", "sales", "expenses", "
 const SUB_ORDER: Partial<Record<GroupId, SubId[]>> = {
   home: ["homeOverview", "needsYou"],
   // Consumer businesses first (0071): invoicing a business client comes last.
-  sales: ["salesToday", "customers", "booking", "invoices"],
+  sales: ["salesToday", "customers", "booking", "invoices", "clients"],
   expenses: ["bills", "vendors", "claims"],
   // Bank's four places (#642): rules, imports and checks moved to Accountant tools.
   bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"],
@@ -246,7 +248,12 @@ const MANAGING: Shape = {
   reports: [],
   settings: [],
 };
-const MONEY: Shape = { sales: ["invoices"], expenses: ["bills", "vendors"], bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"], accounting: ["accountingStart", "accountantTools"] };
+const MONEY: Shape = {
+  sales: ["invoices", "clients"],
+  expenses: ["bills", "vendors"],
+  bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"],
+  accounting: ["accountingStart", "accountantTools"],
+};
 // Settings follow the Admin page's links (adminLinks): who may open each page.
 const ADMIN_SETTINGS: SubId[] = ["setup", "integrations", "invitations", "roles", "dashboardBuilder", "operations", "audit", "ownership"];
 
