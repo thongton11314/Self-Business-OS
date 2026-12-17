@@ -75,6 +75,12 @@ fn email_index(key: &[u8; 32], email: &str) -> Vec<u8> {
     hmac(key, format!("email:{email}").as_bytes())
 }
 
+/// The email index, for tests that add a customer directly.
+#[cfg(test)]
+pub(crate) fn test_email_index(key: &[u8; 32], email: &str) -> Vec<u8> {
+    email_index(key, email)
+}
+
 /// Digits only with the country code: US numbers of 10 digits get a leading 1.
 /// `None` when it doesn't look like a phone number.
 pub fn normalize_phone(raw: &str) -> Option<String> {
@@ -629,6 +635,36 @@ pub struct PosCustomer {
     pub email: Option<String>,
 }
 
+/// The point-of-sale reference for a customer named in a sales file (#675): a
+/// keyed hash of the file's own customer id, else the email, else the phone with
+/// the first name (a shared family phone is two people), so the same person gets
+/// the same reference in every file and no contact detail is stored on the sale.
+/// `None` when the line names nobody usable.
+pub fn file_customer_ref(
+    key: &[u8; 32],
+    reference: Option<&str>,
+    first_name: &str,
+    email: Option<&str>,
+    phone: Option<&str>,
+) -> Option<String> {
+    let value = if let Some(r) = reference.map(str::trim).filter(|r| !r.is_empty()) {
+        format!("ref:{r}")
+    } else if let Some(e) = email.and_then(normalize_email) {
+        format!("email:{e}")
+    } else {
+        let p = phone.and_then(normalize_phone)?;
+        format!("phone:{p}:{}", clean_name(first_name).to_lowercase())
+    };
+    let h = hmac(key, format!("file-customer:{value}").as_bytes());
+    Some(format!(
+        "file:{}",
+        h.iter()
+            .take(16)
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    ))
+}
+
 /// Point-of-sale customer ids seen on sales with no customer yet (for the timer
 /// to fetch), oldest first.
 pub fn unlinked_refs(conn: &Connection, limit: u32) -> CoreResult<Vec<String>> {
@@ -691,6 +727,19 @@ pub fn link_pos_customers(
     if ctx.actor != audit::SYSTEM_ACTOR {
         return Err(CoreError::Denied("only the system links customers".into()));
     }
+    link_customers(conn, ctx, found)
+}
+
+/// Matches point-of-sale customers to customer records, or adds them: by an
+/// existing link, then email, then a phone only one customer with the same first
+/// name has. A reference already linked (also to a deleted customer) is left
+/// alone, so a deleted person isn't read back in. Callers check access: the
+/// Square timer (system) and the sales file import (`sales.import`, #675).
+pub(crate) fn link_customers(
+    conn: &Connection,
+    ctx: &Ctx,
+    found: &[PosCustomer],
+) -> CoreResult<(u32, u32)> {
     let key = key_or_err(conn)?;
     let (mut matched, mut added) = (0, 0);
     for p in found {

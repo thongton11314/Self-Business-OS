@@ -65,6 +65,7 @@ pub mod search_api;
 pub mod sensitive_api;
 pub mod shares_api;
 pub mod shift_requests_api;
+pub mod shift_swaps_api;
 #[cfg(feature = "staging-tools")]
 mod staging_tools;
 pub mod tasks_api;
@@ -111,6 +112,7 @@ use search_api::*;
 use sensitive_api::*;
 use shares_api::*;
 use shift_requests_api::*;
+use shift_swaps_api::*;
 use tasks_api::*;
 use time_api::*;
 use training_api::*;
@@ -1007,6 +1009,78 @@ fn publish_schedule(place_id: u64, date: String) -> ApiResult<u32> {
     })
 }
 
+/// What adding shifts would do: the days, and warnings or refusals (#598).
+#[ic_cdk::query]
+fn check_shifts(input: AddShiftsInput) -> ApiResult<ShiftChecksView> {
+    let core = input.to_core()?;
+    guard::query("check_shifts", |c, ctx| {
+        Ok(bos_core::schedule_plan::check(c, ctx, &core)?.into())
+    })
+}
+
+/// Adds shifts on several days, repeating weekly, as drafts or open shifts;
+/// `publish` publishes the weeks they fall in. All or nothing (#598).
+#[ic_cdk::update]
+fn add_shifts(input: AddShiftsInput, publish: bool) -> ApiResult<Vec<u64>> {
+    let core = input.to_core()?;
+    let ids = guard::update("add_shifts", None, |c, ctx| {
+        bos_core::schedule_plan::add(c, ctx, &core, publish)
+            .map(|v| v.into_iter().map(|i| i as u64).collect())
+    })?;
+    push_api::kick();
+    Ok(ids)
+}
+
+/// The caller confirms their published week, or says what's wrong (#598).
+#[ic_cdk::update]
+fn confirm_my_week(date: String, ok: bool, note: Option<String>) -> ApiResult<u32> {
+    let n = guard::update("confirm_my_week", None, |c, ctx| {
+        bos_core::schedule_plan::confirm_week(c, ctx, &date, ok, note.as_deref())
+    })?;
+    push_api::kick();
+    Ok(n)
+}
+
+/// Who confirmed their published shifts at a place that week (#598).
+#[ic_cdk::query]
+fn schedule_confirmations(place_id: u64, date: String) -> ApiResult<ScheduleConfirmationsView> {
+    let place = id(place_id)?;
+    guard::query("schedule_confirmations", |c, ctx| {
+        Ok(bos_core::schedule_plan::confirmations(c, ctx, place, &date)?.into())
+    })
+}
+
+/// Reminds one person to confirm their week, at most every 12 hours (#598).
+#[ic_cdk::update]
+fn remind_to_confirm(place_id: u64, date: String, person_id: u64) -> ApiResult<()> {
+    let place = id(place_id)?;
+    let person = id(person_id)?;
+    guard::update("remind_to_confirm", None, |c, ctx| {
+        bos_core::schedule_plan::remind_to_confirm(c, ctx, place, &date, person)
+    })?;
+    push_api::kick();
+    Ok(())
+}
+
+/// A place's scheduling rules and closed days (#598).
+#[ic_cdk::query]
+fn schedule_rules(place_id: u64) -> ApiResult<ScheduleRulesView> {
+    let place = id(place_id)?;
+    guard::query("schedule_rules", |c, ctx| {
+        Ok(bos_core::schedule_plan::rules(c, ctx, place)?.into())
+    })
+}
+
+/// Sets a place's scheduling rules and closed days (Owners and Global Admins).
+#[ic_cdk::update]
+fn set_schedule_rules(place_id: u64, input: ScheduleRulesInput) -> ApiResult<()> {
+    let place = id(place_id)?;
+    let (rules, closed) = input.to_core()?;
+    guard::update("set_schedule_rules", None, |c, ctx| {
+        bos_core::schedule_plan::set_rules(c, ctx, place, &rules, &closed)
+    })
+}
+
 /// The caller's published shifts ahead.
 #[ic_cdk::query]
 fn my_schedule() -> ApiResult<MyScheduleView> {
@@ -1225,6 +1299,93 @@ fn open_shifts_at(place_id: u64) -> ApiResult<Vec<OpenShiftView>> {
 fn my_open_shifts() -> ApiResult<Vec<OpenShiftView>> {
     guard::query("my_open_shifts", |c, ctx| {
         Ok(bos_core::shift_requests::open_for_me(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Offers one of the caller's published shifts: a swap, a give-away to a
+/// coworker (who accepts first) or to anyone at the place (#596).
+#[ic_cdk::update]
+fn ask_shift_swap(input: ShiftSwapInput) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    let id = guard::update("ask_shift_swap", None, |c, ctx| {
+        bos_core::shift_swaps::ask(c, ctx, &core).map(|v| v as u64)
+    })?;
+    push_api::kick();
+    Ok(id)
+}
+
+/// The named coworker accepts or declines a swap.
+#[ic_cdk::update]
+fn answer_shift_swap(swap_id: u64, accept: bool) -> ApiResult<ShiftSwapOutcome> {
+    let swap = id(swap_id)?;
+    let out = guard::update("answer_shift_swap", None, |c, ctx| {
+        bos_core::shift_swaps::answer(c, ctx, swap, accept)
+    })?;
+    push_api::kick();
+    Ok(out.into())
+}
+
+/// An approver approves a swap (the shifts move), sends it back or offers the
+/// shift to everyone at the place.
+#[ic_cdk::update]
+fn decide_shift_swap(swap_id: u64, decision: ShiftSwapDecision) -> ApiResult<ShiftSwapOutcome> {
+    let swap = id(swap_id)?;
+    let core = decision.to_core()?;
+    let out = guard::update("decide_shift_swap", None, |c, ctx| {
+        bos_core::shift_swaps::decide(c, ctx, swap, &core)
+    })?;
+    push_api::kick();
+    Ok(out.into())
+}
+
+/// The person takes back a swap that is still waiting.
+#[ic_cdk::update]
+fn cancel_shift_swap(swap_id: u64) -> ApiResult<()> {
+    let swap = id(swap_id)?;
+    guard::update("cancel_shift_swap", None, |c, ctx| {
+        bos_core::shift_swaps::cancel(c, ctx, swap)
+    })
+}
+
+/// The person reminds the approvers (once every 12 hours).
+#[ic_cdk::update]
+fn remind_shift_swap(swap_id: u64) -> ApiResult<u32> {
+    let swap = id(swap_id)?;
+    let n = guard::update("remind_shift_swap", None, |c, ctx| {
+        bos_core::shift_swaps::remind(c, ctx, swap)
+    })?;
+    push_api::kick();
+    Ok(n)
+}
+
+/// The caller's swaps: asked by them and waiting on their answer.
+#[ic_cdk::query]
+fn my_shift_swaps() -> ApiResult<MyShiftSwapsView> {
+    guard::query("my_shift_swaps", |c, ctx| {
+        Ok(bos_core::shift_swaps::mine(c, ctx)?.into())
+    })
+}
+
+/// Swaps waiting on the caller, with each side's week after it.
+#[ic_cdk::query]
+fn shift_swaps_to_approve() -> ApiResult<Vec<ShiftSwapView>> {
+    guard::query("shift_swaps_to_approve", |c, ctx| {
+        Ok(bos_core::shift_swaps::to_approve(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Coworkers the caller can offer a shift to, with their shifts that week.
+#[ic_cdk::query]
+fn shift_swap_options(shift_id: u64) -> ApiResult<Vec<SwapCoworkerView>> {
+    let shift = id(shift_id)?;
+    guard::query("shift_swap_options", |c, ctx| {
+        Ok(bos_core::shift_swaps::options(c, ctx, shift)?
             .into_iter()
             .map(Into::into)
             .collect())
@@ -5334,15 +5495,27 @@ fn erase_customer(customer_id: u64) -> ApiResult<()> {
 }
 
 /// Imports point-of-sale file lines for a place without Square. The same lines
-/// twice add nothing. Location managers and accountants.
+/// twice add nothing. Lines that name a customer link the sale to a customer
+/// record as a visit (#675). Location managers and accountants.
 #[ic_cdk::update]
-fn import_pos_file(unit_id: u64, rows: Vec<PosFileRow>) -> ApiResult<PosFileResult> {
+async fn import_pos_file(unit_id: u64, rows: Vec<PosFileRow>) -> ApiResult<PosFileResult> {
     let unit = id(unit_id)?;
     let rows: Vec<bos_core::sales::FileRow> = rows.iter().map(Into::into).collect();
+    // Customer matching needs its key; the first file with customers makes it.
+    if rows.iter().any(|r| r.customer.is_some())
+        && db::with_conn(|c| bos_core::customers::index_key(c))
+            .map_err(ApiError::from)?
+            .is_none()
+    {
+        let key = random_code("import_pos_file").await?;
+        db::with_conn(|c| bos_core::customers::set_index_key(c, &key)).map_err(ApiError::from)?;
+    }
     guard::update("import_pos_file", None, |c, ctx| {
         bos_core::sales::import_file_rows(c, ctx, unit, &rows).map(|r| PosFileResult {
             sales_new: r.sales_new,
             sales_seen: r.sales_seen,
+            customers_matched: r.customers_matched,
+            customers_added: r.customers_added,
         })
     })
 }

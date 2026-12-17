@@ -1,0 +1,1 @@
+| 2026-12-17 | Sales files can carry the customer (id, name, email, phone): each named sale links to a customer as a visit, matched like Square customers, so loyalty works for file-import places (#675) | `bos_core::sales::import_file_rows`, `bos_core::customers::file_customer_ref`, `frontend/src/imports/posfile.ts`, [0092](../decisions/0092-customers-on-sales-files.md) |

@@ -392,14 +392,11 @@ Only when the owner asks, and on staging only. The new owner signs in once and g
 
 `canisters/assistant` lets the owner's own Claude or ChatGPT read the app through DFINITY's ICP connector ([assistant-notes.md](design/assistant-notes.md#outside-assistants-522)). It is in the **staging** environment only (`icp.yaml`); production and customer installs keep their four canisters until the owner approves it there. `canisters_for <env>` in `scripts/config.sh` reads each environment's list from `icp.yaml`, so the smoke test, cycles monitor, "Add staging controller" and `create-canisters.sh` include it on staging and nowhere else.
 
-**Creating it on staging (Owner, spends cycles; approved 2026-12-17 with a 1T load).** The CI key can't create canisters, so this runs on your computer, from the branch of the PR that adds it (before that PR merges, or the next staging deploy would try to create it and fail):
+**On staging it exists:** `5foel-aqaaa-aaaay-aaf4a-cai`, created 2026-12-17 by staging's main canister with the **Staging: create assistant gateway** workflow (below, [0093](decisions/0093-staging-main-canister-creates-the-gateway.md)), 1T cycles, the same controllers as the other staging canisters. Its id is in `.icp/data/mappings/staging.ids.json`, so every staging deploy installs it with the others and the frontend publishes `/.well-known/ic-architecture` listing only it. Then turn on Admin › Integrations › Outside assistants.
 
-```bash
-git fetch origin && git checkout <the PR's branch>
-scripts/create-canisters.sh staging owner <backup-principal> <staging-deployer-principal>
-```
+### Staging: create the assistant gateway (0093)
 
-It sees the four existing canisters, creates only `assistant` on the confidential subnet with 1T cycles (about $0.70 of it is the creation fee; the rest stays as its balance), and asks you to type `staging` first. Paste the new id into chat (canister ids are public) or commit `.icp/data/mappings/staging.ids.json`. Once that is merged, the next staging deploy installs the gateway with the others and the frontend publishes `/.well-known/ic-architecture` listing only it. Then turn on Admin › Integrations › Outside assistants.
+Once, and on staging only. Staging must run a build from after #697 (if not, run Deploy staging first). Actions → **Staging: create assistant gateway** → Run workflow, type `CREATE`. Staging's organization canister creates the gateway on its own subnet with 1T cycles from its own balance (plus the fee, about 0.5T) and the same controllers it has: you, your NNS principal, the backup and the CI key. It first checks that all four staging canisters have exactly that set and stops if not. Like 0087, it upgrades to the staging-tools build for the one call and puts back the module staging ran before. It refuses if the gateway already exists or the organization canister would keep under 2T. The run summary shows the new id: add it as `assistant` in `.icp/data/mappings/staging.ids.json` (the #677 PR), merge, and the next Deploy staging installs it. In the NNS app, link the new id under Canisters to see its cycles ([0093](decisions/0093-staging-main-canister-creates-the-gateway.md)).
 
 ### Add a staging controller from GitHub (#124)
 

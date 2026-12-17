@@ -75,6 +75,59 @@ test("lists the team and opens a person with their personal fields", async () =>
   expect(screen.getByText("Ann Legal")).toBeInTheDocument();
 });
 
+test("searches the team by name, email, phone or sign-in ID as you type (#694)", () => {
+  const team = [
+    person({ display_name: "Ann", work_email: "ann@shop.example", work_phone: "(512) 555-0101", principal: "rrkah-fqaaa-aaaaa-aaaaq-cai" }),
+    person({ id: 2n, display_name: "Bao", work_email: "bao@shop.example", jobs: [job({ id: 11n, person_id: 2n, location_id: 4n })] }),
+    person({ id: 3n, display_name: "Cam", work_phone: "512 555 0199", jobs: [job({ id: 12n, person_id: 3n, current: false, end_date: "2026-03-31" })] }),
+  ];
+  const actions: PeopleActions = { savePerson: vi.fn(), saveJob: vi.fn(), open: vi.fn() };
+  render(<PeopleScreen people={team} nodes={nodes} titles={[]} actions={actions} />);
+  const box = screen.getByLabelText("Search");
+  expect(box).toHaveAttribute("placeholder", "Name, sign-in ID, phone or email");
+
+  fireEvent.change(box, { target: { value: "ba" } });
+  expect(screen.getByRole("button", { name: "Bao" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Ann" })).toBeNull();
+
+  // Matched on email: the row says so.
+  fireEvent.change(box, { target: { value: "ann@" } });
+  expect(screen.getByRole("button", { name: "Ann" })).toBeInTheDocument();
+  fireEvent.change(box, { target: { value: "SHOP.EXAMPLE" } });
+  expect(screen.getAllByText(/^Email: /).map((e) => e.textContent)).toEqual(["Email: ann@shop.example", "Email: bao@shop.example"]);
+
+  fireEvent.change(box, { target: { value: "555-0101" } });
+  expect(screen.getByText("Phone: (512) 555-0101")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Bao" })).toBeNull();
+
+  fireEvent.change(box, { target: { value: "fqaaa" } });
+  expect(screen.getByText("Sign-in ID: rrkah…cai")).toBeInTheDocument();
+
+  // Former staff stay hidden until shown; then they match too.
+  fireEvent.change(box, { target: { value: "0199" } });
+  expect(screen.getByText("Nobody matches “0199”.")).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("Show former staff"));
+  expect(screen.getByRole("button", { name: "Cam" })).toBeInTheDocument();
+
+  // Works with the place filter, and Clear brings everyone back.
+  fireEvent.change(box, { target: { value: "shop" } });
+  fireEvent.change(screen.getByLabelText("Place"), { target: { value: "3" } });
+  expect(screen.queryByRole("button", { name: "Bao" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Place"), { target: { value: "" } });
+  fireEvent.change(box, { target: { value: "nobody-like-this" } });
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(box).toHaveValue("");
+  expect(screen.getAllByRole("button", { name: /^(Ann|Bao|Cam)$/ })).toHaveLength(3);
+});
+
+test("opens already searched from ?q= (#694)", () => {
+  const actions: PeopleActions = { savePerson: vi.fn(), saveJob: vi.fn(), open: vi.fn() };
+  render(<PeopleScreen people={people} nodes={nodes} titles={[]} actions={actions} initialQuery="bao" />);
+  expect(screen.getByLabelText("Search")).toHaveValue("bao");
+  expect(screen.getByRole("button", { name: "Bao" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Ann" })).toBeNull();
+});
+
 test("adds a person with their first job", async () => {
   const actions = show();
   fireEvent.click(screen.getByRole("button", { name: "Add person" }));
@@ -95,6 +148,7 @@ test("in Vietnamese, the team reads in Vietnamese", async () => {
     show();
     expect(screen.getByRole("heading", { name: "Nhân viên" })).toBeInTheDocument();
     expect(screen.getByText("Hiện cả nhân viên cũ")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tìm")).toHaveAttribute("placeholder", "Tên, mã đăng nhập, số điện thoại hoặc email");
   } finally {
     setLanguage("en");
   }

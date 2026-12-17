@@ -109,6 +109,9 @@ Key facts to look for are in **bold**; dates are in 2026.
 ## Customers (#520)
 
 - [ ] Sales › Customers as Tina Vo: Ashley Turner (marketing yes) and Monica Lee (phone only, no marketing). Bakeries have their own regulars.
+- [ ] (v10) Sales › Customers at Plano: about 150 to 300 made-up regulars with visits, emails at example.com, a few phone-only; two first names on one 555-01xx phone are two people.
+- [ ] (v10) Loyalty for Plano: repeat rate, visits per customer, lifetime value, new versus returning by month, and an at-risk list of regulars who stopped coming in October.
+- [ ] (v10) Sales › Import a file at a file place with Customer ID, Customer Name, Email and Phone columns: the result says how many customers were linked; importing it again links nobody new.
 
 ## Payroll (#259, #261, #262)
 

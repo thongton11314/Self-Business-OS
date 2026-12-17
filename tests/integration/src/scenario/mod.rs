@@ -18,6 +18,7 @@ pub mod data;
 pub mod driver;
 pub mod extras;
 pub mod net;
+pub mod regulars;
 pub mod shop;
 
 use std::collections::BTreeMap;
@@ -36,7 +37,7 @@ use data::*;
 use driver::{call, read, Driver};
 
 /// Version of the generated data. Bump it when the scenario changes.
-pub const SCENARIO_VERSION: u32 = 9;
+pub const SCENARIO_VERSION: u32 = 10;
 /// Seed of the day-by-day activity.
 pub const SEED: u64 = 0x0431_2026_0901;
 /// The organization's owner (the bootstrap identity, not a scenario key).
@@ -172,6 +173,19 @@ pub fn load(d: &dyn Driver) -> Outcome {
 /// [`LAST_DAY`] is the same as [`load`]; only [`load`] is checked against
 /// pinned counts and balances.
 pub fn load_until(d: &dyn Driver, until: &str) -> Outcome {
+    load_with_history(d, None, until)
+}
+
+/// The last day of history: July, so August to November (the months the
+/// balance checks read) hold only the quarter.
+pub const HISTORY_UNTIL: &str = "2026-07-31";
+
+/// [`load_until`], with the shops' sales files (and their regulars) from `from`
+/// to [`HISTORY_UNTIL`] loaded first (#676), so Insights and loyalty have years
+/// behind them. History posts sales journals only, all before August 2026, so
+/// the quarter's balance checks (August to November activity) and the bank
+/// don't move; it adds no drawers, bank lines or bills.
+pub fn load_with_history(d: &dyn Driver, from: Option<&str>, until: &str) -> Outcome {
     assert!(until >= LAST_DAY, "the quarter runs at least to {LAST_DAY}");
     let mut o = Outcome::default();
     let mut rng = Rng::new(SEED);
@@ -208,9 +222,33 @@ pub fn load_until(d: &dyn Driver, until: &str) -> Outcome {
     setup_business(d, &mut o);
     hire_everyone(d, &mut o, &origin, &day);
     setup_money(d, &mut o);
+    if let Some(from) = from {
+        history(d, &mut o, from);
+    }
 
     run_quarter(d, &mut o, &mut rng, &origin, until);
     o
+}
+
+/// The shops' past sales files, `from` to [`HISTORY_UNTIL`] (see
+/// [`load_with_history`]). Its own generator, so the quarter after it is the
+/// same as without history.
+fn history(d: &dyn Driver, o: &mut Outcome, from: &str) {
+    let mut rng = Rng::new(SEED ^ 0x4849_5354);
+    let expected = o.expected.clone();
+    let mut b = Books::default();
+    let mut date = from.to_string();
+    while date.as_str() <= HISTORY_UNTIL {
+        sales_for_day_from(d, o, &mut rng, &mut b, &date, false, from, false);
+        sales_for_day_from(d, o, &mut rng, &mut b, &date, true, from, false);
+        date = add_days(&date, 1);
+    }
+    o.expected = expected;
+    let sales = o.counts.remove("sales").unwrap_or(0);
+    o.count("history sales", sales);
+    if let Some(v) = o.counts.remove("customer visits") {
+        o.count("history customer visits", v);
+    }
 }
 
 /// The staging run (#431) in the two stages the app's 24-hour waits divide it
@@ -1879,6 +1917,22 @@ fn sales_for_day(
     date: &str,
     bars: bool,
 ) {
+    sales_for_day_from(d, o, rng, b, date, bars, regulars::FROM, true);
+}
+
+/// [`sales_for_day`] with regulars from `regulars_from`; `drawers` false skips
+/// the drawer counts (history).
+#[allow(clippy::too_many_arguments)]
+fn sales_for_day_from(
+    d: &dyn Driver,
+    o: &mut Outcome,
+    rng: &mut Rng,
+    b: &mut Books,
+    date: &str,
+    bars: bool,
+    regulars_from: &str,
+    drawers: bool,
+) {
     let dow = day_of_week(date);
     for c in o
         .loading()
@@ -1960,6 +2014,10 @@ fn sales_for_day(
                         tender,
                         fee_cents: if i == 0 { fee } else { 0 },
                         refund_cents: 0,
+                        customer_ref: None,
+                        customer_name: None,
+                        customer_email: None,
+                        customer_phone: None,
                     });
                 }
                 e.post(
@@ -1988,6 +2046,17 @@ fn sales_for_day(
                 } else {
                     cash_cents += gross;
                 }
+            }
+            // Version 10 (#676): the regulars who came in today are on the file.
+            if matches!(c.sells, Sells::Salon | Sells::Bakery) {
+                let pool = regulars::pool(p.key);
+                let came = regulars::visitors(&pool, date, regulars_from);
+                let named = came.len().min(count as usize);
+                for (n, who) in came.into_iter().take(named).enumerate() {
+                    let sale = format!("{}-{}-{:04}", p.key, date, n + 1);
+                    regulars::name_on(&mut rows, &sale, who);
+                }
+                o.count("customer visits", named as u64);
             }
             let into = o.expected.entry(c.key).or_default();
             for (code, v) in e.by_code {
@@ -2019,7 +2088,7 @@ fn sales_for_day(
             }
             // A drawer can only be closed on its day or the next morning, so
             // not on the network for past days (see `Driver::moves_clock`).
-            if d.moves_clock() && cash_cents > 0 {
+            if drawers && d.moves_clock() && cash_cents > 0 {
                 d.clock_to(d.now_ns() + 5 * 60_000_000_000);
                 shop::close_drawer(d, o, b, c.key, p.key, date, cash_cents);
             }

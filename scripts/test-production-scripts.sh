@@ -408,6 +408,10 @@ check "staging has the assistant gateway as a backend canister" \
   bash -c "[[ '$(cans staging)' == 'directory organization files frontend assistant / directory organization files assistant' ]]"
 check "production keeps its four canisters until the owner approves the gateway there" \
   bash -c "[[ '$(cans production)' == 'directory organization files frontend / directory organization files' ]]"
+check "the gateway creator refuses more than the 1T the owner approved (decision 0093)" \
+  bash -c "! $r/scripts/staging-create-assistant.sh $work 1000000000001 >$work/out 2>&1 && grep -q '(1T)' $work/out"
+check "the gateway creator refuses a cycles amount that isn't a number" \
+  bash -c "! $r/scripts/staging-create-assistant.sh $work lots >$work/out 2>&1 && grep -q '(1T)' $work/out"
 
 if ((failures)); then echo "$failures failed"; exit 1; fi
 echo "All production script tests passed."

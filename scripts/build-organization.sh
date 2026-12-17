@@ -18,7 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [[ ",${ORGANIZATION_FEATURES:-}," == *",staging-tools,"* && "${BOS_STAGING_TOOLS:-}" != "1" ]]; then
-  echo "The staging-tools variant is for scripts/staging-make-owner.sh only (decision 0087)." >&2
+  echo "The staging-tools variant is for scripts/staging-make-owner.sh and scripts/staging-create-assistant.sh only (decision 0087 and decision 0093)." >&2
   exit 1
 fi
 
