@@ -93,6 +93,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0087](0087-staging-only-make-owner-now.md) | Staging only: a manual workflow makes someone with access an owner at once (co-owner, or the owner becomes Global Admin), skipping codes, emails and waits; the call exists only in a short-lived staging-tools build, staging's normal module is put back, production never gets it (#667) | 2026-12-17 | Accepted |
 | [0088](0088-global-admin-is-the-top-role.md) | Global Admin is the top role and holds every Owner permission (money, people, approvals); money actions still need an authenticator code whenever the Owner role does; ownership, handover and co-owner flows stay with owners; one person may be Owner and Global Admin (amends 0082); 0051's access rules carry over (#666). Supersedes 0051 | 2026-12-17 | Accepted |
 | [0089](0089-no-pay-amount-in-offer-letters.md) | Offer letters never show the pay amount: pay rates are sealed (0003 #12), so the letter carries name, place, title, start date, pay type and manager only (#636) | 2026-12-17 | Accepted |
+| [0090](0090-ask-answers-like-claude-chat.md) | Ask's answers are laid out like Claude's chat replies (boards 129 to 132): our own small Markdown renderer that never inserts HTML, folded "How I worked this out", Copy, thumbs as daily counts only, follow-ups suggested by Claude, live tool steps while waiting (#671, #672) | 2026-12-17 | Accepted |
 
 ## Adding or changing a decision
 

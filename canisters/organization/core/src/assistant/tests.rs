@@ -1059,6 +1059,147 @@ fn the_screen_goes_in_front_of_the_question() {
 }
 
 #[test]
+fn follow_ups_come_off_the_end_of_the_answer() {
+    let (a, f) = split_follow_ups(
+        "Profit was **$9,840**.\n\n<follow_ups>\n- Which place did best?\nWhy is payroll up?\n\nCompare with [P1]'s place\nA fourth one\n</follow_ups>\n",
+    );
+    assert_eq!(a, "Profit was **$9,840**.");
+    assert_eq!(
+        f,
+        vec![
+            "Which place did best?",
+            "Why is payroll up?",
+            "Compare with [P1]'s place"
+        ]
+    );
+    // No block: the answer as it is.
+    assert_eq!(
+        split_follow_ups("Just this.\n"),
+        ("Just this.".into(), vec![])
+    );
+    // Cut short inside the block: no half questions, no tag left showing.
+    assert_eq!(
+        split_follow_ups("Done.\n<follow_ups>\nWhich pl"),
+        ("Done.".into(), vec![])
+    );
+    // Too long or tag-like lines are dropped.
+    let long = "x".repeat(MAX_FOLLOW_UP_CHARS + 1);
+    let (_, f) = split_follow_ups(&format!(
+        "A\n<follow_ups>\n{long}\n<b>bold</b>\nOK?\n</follow_ups>"
+    ));
+    assert_eq!(f, vec!["OK?"]);
+}
+
+#[test]
+fn steps_carry_the_tool_and_months_only() {
+    let ok = ToolOutput {
+        content: "{\"profit\": 984000}".into(),
+        is_error: false,
+        link: None,
+        draft: None,
+    };
+    let s = step(
+        "financial_statement",
+        &json!({"kind": "pnl", "scope": "organization", "scope_id": null, "from_period": 202610, "to_period": 202611, "cash_basis": false}),
+        &ok,
+    );
+    assert_eq!(
+        s,
+        Step {
+            tool: "financial_statement".into(),
+            kind: Some("pnl".into()),
+            from_period: Some(202610),
+            to_period: Some(202611),
+            failed: false
+        }
+    );
+    // Unknown tools, odd kinds and impossible months don't pass through.
+    let bad = step(
+        "drop_tables",
+        &json!({"kind": "<script>", "from_period": 202613, "to_period": "202611"}),
+        &error("not allowed"),
+    );
+    assert_eq!(
+        bad,
+        Step {
+            tool: "other".into(),
+            kind: None,
+            from_period: None,
+            to_period: None,
+            failed: true
+        }
+    );
+    assert_eq!(step("bank_inbox", &json!({"kind": "pnl"}), &ok).kind, None);
+    for name in TOOL_NAMES {
+        assert!(
+            tools()
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|t| t["name"] == *name),
+            "{name} is a tool"
+        );
+    }
+}
+
+#[test]
+fn thumbs_count_at_most_one_per_question_and_keep_no_words() {
+    let s = connected();
+    with_cap(&s, 100);
+    assert!(
+        rate_answer(&s.conn, &at(MANAGER), true).is_err(),
+        "nothing asked yet"
+    );
+    for _ in 0..2 {
+        assert!(matches!(
+            begin(&s.conn, &at(MANAGER)).unwrap(),
+            Begin::Ready { .. }
+        ));
+    }
+    rate_answer(&s.conn, &at(MANAGER), true).unwrap();
+    rate_answer(&s.conn, &at(MANAGER), false).unwrap();
+    assert!(
+        rate_answer(&s.conn, &at(MANAGER), true).is_err(),
+        "two questions, two ratings"
+    );
+    assert!(
+        rate_answer(&s.conn, &at(STAFF), true).is_err(),
+        "someone else's questions don't count"
+    );
+    let o = overview(&s.conn, &at(OWNER)).unwrap();
+    assert_eq!((o.questions, o.thumbs_up, o.thumbs_down), (2, 1, 1));
+    let cols: Vec<String> = s
+        .conn
+        .prepare("SELECT name FROM pragma_table_info('assistant_usage')")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert!(cols
+        .iter()
+        .all(|c| !c.contains("question_text") && !c.contains("answer")));
+}
+
+#[test]
+fn the_instructions_set_the_answer_format() {
+    for want in [
+        "**bold**",
+        "###",
+        "Worth knowing:",
+        "<follow_ups>",
+        "Nov 2026",
+        "<example>",
+    ] {
+        assert!(SYSTEM.contains(want), "{want}");
+    }
+    assert!(
+        !SYSTEM.contains("Periods are YYYYMM."),
+        "months are written as words"
+    );
+}
+
+#[test]
 fn ask_reads_training_progress_with_the_askers_permissions() {
     use crate::training::{publish, save, Plan, Step, StepKind};
     let s = sample();

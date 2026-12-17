@@ -57,6 +57,8 @@ test("asking shows the answer with names put back, and Open this goes to the scr
     links: [{ label: "Open the profit and loss", path: "/reports?kind=pnl&scope=org&from=202611&to=202611" }],
     drafts: [],
     scenarios: [],
+    steps: [],
+    follow_ups: [],
   };
   const ask = vi.fn().mockResolvedValue({ __kind__: "Ok", Ok: reply });
   const router = withRouter(<AskScreen api={{ ask, save_scenario: vi.fn() }} />);
@@ -69,12 +71,108 @@ test("asking shows the answer with names put back, and Open this goes to the scr
 });
 
 test("a paused reply is shown as a plain sentence", async () => {
-  const reply: AskReply = { outcome: AskOutcome.Paused, answer: "Ask is paused until the owner sets a monthly spend limit in Admin.", placeholders: [], links: [], drafts: [], scenarios: [] };
+  const reply: AskReply = {
+    outcome: AskOutcome.Paused,
+    answer: "Ask is paused until the owner sets a monthly spend limit in Admin.",
+    placeholders: [],
+    links: [],
+    drafts: [],
+    scenarios: [],
+    steps: [],
+    follow_ups: [],
+  };
   const ask = vi.fn().mockResolvedValue({ __kind__: "Ok", Ok: reply });
   withRouter(<AskScreen api={{ ask, save_scenario: vi.fn() }} />);
   fireEvent.change(await screen.findByLabelText("Your question"), { target: { value: "Any news?" } });
   fireEvent.click(screen.getByRole("button", { name: "Ask" }));
   expect(await screen.findByText(/paused until the owner/)).toBeTruthy();
+});
+
+test("an answer reads like a chat reply: steps folded, follow-ups, thumbs, copy and Ask again", async () => {
+  const reply: AskReply = {
+    outcome: AskOutcome.Answered,
+    answer: "### November was better\nYou made **$9,840 profit**, said [P1].\n\nWorth knowing: 3 bank lines wait.",
+    placeholders: [{ token: "[P1]", value: "Alex Example" }],
+    links: [],
+    drafts: [],
+    scenarios: [],
+    steps: [
+      { tool: "list_places", failed: false },
+      { tool: "financial_statement", kind: "pnl", from_period: 202610, to_period: 202611, failed: false },
+      { tool: "bank_inbox", failed: true },
+      { tool: "drop_tables", failed: false },
+    ],
+    follow_ups: ["Which place did best?", "What did [P1] sell?"],
+  };
+  let release: (v: unknown) => void = () => {};
+  const ask = vi
+    .fn()
+    .mockImplementationOnce(() => new Promise((r) => (release = r)))
+    .mockResolvedValue({ __kind__: "Ok", Ok: reply });
+  const ask_steps = vi.fn().mockResolvedValue({ __kind__: "Ok", Ok: [{ tool: "list_places", failed: false }] });
+  const rate_ask_answer = vi.fn().mockResolvedValue({ __kind__: "Ok", Ok: null });
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  withRouter(<AskScreen api={{ ask, save_scenario: vi.fn(), ask_steps, rate_ask_answer }} />);
+
+  // Enter sends; while waiting the steps so far show.
+  const box = await screen.findByLabelText("Your question");
+  fireEvent.change(box, { target: { value: "How did we do?" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(await screen.findByText("Looked up your companies and places")).toBeTruthy();
+  expect(screen.getByText("Working it out…")).toBeTruthy();
+  release({ __kind__: "Ok", Ok: reply });
+
+  expect(await screen.findByRole("heading", { name: "November was better" })).toBeTruthy();
+  expect(screen.getByText("$9,840 profit").tagName).toBe("STRONG");
+  expect(screen.getByText(/said Alex Example/)).toBeTruthy();
+  expect(screen.getByRole("note").textContent).toContain("3 bank lines wait");
+
+  const how = screen.getByText(/How I worked this out · 4 steps/).closest("details")!;
+  expect(how.open).toBe(false);
+  expect(
+    within(how)
+      .getAllByRole("listitem")
+      .map((l) => l.textContent),
+  ).toEqual(["Looked up your companies and places", "Read the profit and loss, Oct 2026 to Nov 2026", "Read the bank inbox (couldn't read this)", "Used another tool"]);
+
+  fireEvent.click(screen.getByRole("button", { name: /Copy/ }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("said Alex Example")));
+
+  fireEvent.click(screen.getByRole("button", { name: "Good answer" }));
+  await waitFor(() => expect(rate_ask_answer).toHaveBeenCalledWith(true));
+  expect(await screen.findByText("Thanks for telling us.")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Not helpful" }) as HTMLButtonElement).disabled).toBe(true);
+
+  fireEvent.click(screen.getByRole("button", { name: "What did Alex Example sell?" }));
+  await waitFor(() => expect(ask).toHaveBeenLastCalledWith({ question: "What did Alex Example sell?" }));
+  await waitFor(() => expect(screen.getAllByRole("heading", { name: "November was better" })).toHaveLength(2));
+  // Follow-ups show under the newest answer only.
+  expect(screen.getAllByRole("button", { name: "Which place did best?" })).toHaveLength(1);
+
+  fireEvent.click(screen.getAllByRole("button", { name: /Ask again/ })[0]);
+  await waitFor(() => expect(ask).toHaveBeenLastCalledWith({ question: "How did we do?" }));
+});
+
+test("Shift+Enter adds a line, and a failed question offers Try again", async () => {
+  const ask = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("network down"))
+    .mockResolvedValue({
+      __kind__: "Ok",
+      Ok: { outcome: AskOutcome.Answered, answer: "Fine now.", placeholders: [], links: [], drafts: [], scenarios: [], steps: [], follow_ups: [] },
+    });
+  withRouter(<AskScreen api={{ ask, save_scenario: vi.fn() }} />);
+  const box = await screen.findByLabelText("Your question");
+  fireEvent.change(box, { target: { value: "Line one" } });
+  fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+  expect(ask).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(await screen.findByText("Ask couldn't answer this time.")).toBeTruthy();
+  expect(screen.getByText("network down")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Fine now.")).toBeTruthy();
+  expect(ask).toHaveBeenCalledTimes(2);
 });
 
 const outcome = (interest: bigint): ScenarioOutcomeView => ({
@@ -118,7 +216,16 @@ const spa = (term: number, interest: bigint): AskScenarioDraft => ({
 });
 
 test("a what-if draft shows as not saved, a follow-up carries it, and Save is the person's own", async () => {
-  const answer = (d: AskScenarioDraft): AskReply => ({ outcome: AskOutcome.Answered, answer: "Here is the draft.", placeholders: [], links: [], drafts: [], scenarios: [d] });
+  const answer = (d: AskScenarioDraft): AskReply => ({
+    outcome: AskOutcome.Answered,
+    answer: "Here is the draft.",
+    placeholders: [],
+    links: [],
+    drafts: [],
+    scenarios: [d],
+    steps: [],
+    follow_ups: [],
+  });
   const ask = vi
     .fn()
     .mockResolvedValueOnce({ __kind__: "Ok", Ok: answer(spa(60, 2_000_000n)) })
@@ -147,6 +254,8 @@ const overview = (over: Partial<AssistantOverview> = {}): AssistantOverview => (
   month: "2026-12",
   spent_micros: 420_000n,
   questions: 14,
+  thumbs_up: 0,
+  thumbs_down: 0,
   connected: true,
   can_set_cap: true,
   models: [
@@ -180,4 +289,9 @@ test("an admin can't change the limit or the model", () => {
   fireEvent.change(screen.getByLabelText("Questions per person per day"), { target: { value: "10" } });
   fireEvent.click(screen.getByRole("button", { name: "Save Ask settings" }));
   expect(onSave).toHaveBeenCalledWith({ enabled: true, daily_limit: 10, monthly_cap_cents: 2000n, model: "claude-opus-5-5", roles_off: [] });
+});
+
+test("owners see this month's thumbs in Ask settings", () => {
+  render(<AskSettingsForm overview={overview({ thumbs_up: 5, thumbs_down: 2 })} saving={false} onSave={vi.fn()} />);
+  expect(screen.getByTestId("ask-thumbs").textContent).toBe("Answers rated helpful this month: 5. Not helpful: 2.");
 });

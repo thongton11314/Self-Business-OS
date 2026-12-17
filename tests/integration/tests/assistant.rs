@@ -154,6 +154,17 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
 
     // The tool ran as the owner; its result goes back after the thinking block.
     let second = pending(&pic);
+    // While Ask waits, the asker sees the tools run so far, and nobody else does (#672).
+    let steps: Vec<AskStep> =
+        query::<ApiResult<Vec<AskStep>>>(&pic, id, owner, "ask_steps", ()).unwrap();
+    assert_eq!(
+        steps.iter().map(|s| s.tool.as_str()).collect::<Vec<_>>(),
+        vec!["home_summary"]
+    );
+    assert!(
+        query::<ApiResult<Vec<AskStep>>>(&pic, id, user("stranger"), "ask_steps", ())
+            .map_or(true, |s| s.is_empty())
+    );
     assert_eq!(second.len(), 1);
     let body = String::from_utf8(second[0].body.clone()).unwrap();
     assert!(body.contains("sig-1") && body.contains("\"tool_use_id\":\"toolu_1\""));
@@ -163,13 +174,35 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
         &second[0],
         200,
         r#"{"stop_reason":"end_turn","content":[
-            {"type":"text","text":"Cash is $0.00 across your companies. I can't send email; [P1] can be added on the Integrations page."}],
+            {"type":"text","text":"Cash is $0.00 across your companies. I can't send email; [P1] can be added on the Integrations page.\n<follow_ups>\nWhat is due this week?\nWhich place spends most?\n</follow_ups>"}],
             "usage":{"input_tokens":3000,"output_tokens":60}}"#,
     );
     let answer: ApiResult<AskReply> = decode_one(&pic.await_call(msg).unwrap()).unwrap();
     let answer = answer.unwrap();
     assert_eq!(answer.outcome, AskOutcome::Answered);
     assert!(answer.answer.starts_with("Cash is $0.00"));
+    assert!(
+        answer.answer.ends_with("Integrations page."),
+        "{}",
+        answer.answer
+    );
+    assert_eq!(
+        answer.follow_ups,
+        vec!["What is due this week?", "Which place spends most?"]
+    );
+    assert_eq!(answer.steps.len(), 1);
+    assert_eq!(
+        (answer.steps[0].tool.as_str(), answer.steps[0].failed),
+        ("home_summary", false)
+    );
+    assert!(
+        query::<ApiResult<Vec<AskStep>>>(&pic, id, owner, "ask_steps", ())
+            .unwrap()
+            .is_empty()
+    );
+    // One thumbs per question asked; counts only.
+    update::<ApiResult<()>>(&pic, id, owner, "rate_ask_answer", (true,)).unwrap();
+    assert!(update::<ApiResult<()>>(&pic, id, owner, "rate_ask_answer", (false,)).is_err());
     assert_eq!(
         answer.placeholders,
         vec![Placeholder {
@@ -190,6 +223,7 @@ fn ask_waits_for_a_limit_redacts_and_answers_with_tools() {
         query::<ApiResult<AssistantOverview>>(&pic, id, owner, "assistant_overview", ()).unwrap();
     assert_eq!(o.questions, 1);
     assert_eq!(o.spent_micros, 5_000 * 4 + 160 * 20);
+    assert_eq!((o.thumbs_up, o.thumbs_down), (1, 0));
 
     // Anthropic refusing the key reads plainly.
     let msg = pic
