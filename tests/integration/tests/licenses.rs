@@ -290,6 +290,19 @@ fn a_missing_license_warns_on_the_schedule_and_hr_checks_renewals() {
         update::<ApiResult<u32>>(&pic, id, owner, "merge_license_types", (lash.id, ty)).unwrap(),
         1
     );
-    let mine = query::<ApiResult<Vec<LicenseView>>>(&pic, id, riley, "my_licenses", ()).unwrap();
-    assert!(mine.iter().any(|l| l.id == lash_license && l.type_id == ty));
+    // Both of Riley's licenses are TDLR ones now (Me shows the later one);
+    // the lash type is archived and says where they went.
+    let lash_id = lash.id;
+    let types =
+        query::<ApiResult<Vec<LicenseTypeView>>>(&pic, id, owner, "license_types", (company,))
+            .unwrap();
+    assert_eq!(types.iter().find(|t| t.id == ty).unwrap().on_file, 2);
+    let gone = types.iter().find(|t| t.id == lash_id).unwrap();
+    assert!(gone.archived && gone.merged_into == Some(ty));
+    let list =
+        query::<ApiResult<LicensesView>>(&pic, id, owner, "licenses", (None::<u64>,)).unwrap();
+    assert!(list
+        .licenses
+        .iter()
+        .all(|l| l.id != lash_license || l.type_id == ty));
 }
