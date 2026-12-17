@@ -1179,6 +1179,18 @@
     "text": "Bạn chưa vào ca.",
     "source": "0012deb5"
   },
+  "today.noJobTitle": {
+    "text": "Chưa có công việc",
+    "source": "a6501616"
+  },
+  "today.noJobWhy": {
+    "text": "Mục Công việc của tôi hiện ca làm, chấm công, giờ làm và lương khi bạn có công việc tại một địa điểm. Hãy thêm trên trang Nhân viên.",
+    "source": "b5881b26"
+  },
+  "today.addMyJob": {
+    "text": "Thêm công việc của tôi",
+    "source": "d732f82d"
+  },
   "today.onClock": {
     "text": "Đang trong ca",
     "source": "f08380e1"

@@ -1,0 +1,1 @@
+| 2026-12-17 | Business / My work switch for every Owner and Global Admin even without a job; My work with no job offers "Add my job", which opens them on Team where owners and HR can add it ([0101](../decisions/0101-my-work-for-owners-without-a-job.md)) | #731 |
