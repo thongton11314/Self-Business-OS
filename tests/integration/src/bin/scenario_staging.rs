@@ -164,8 +164,8 @@ fn main() {
             return;
         }
         "grant-admin" => {
-            let result = parse_principal(&env("GRANT_PRINCIPAL").unwrap_or_default())
-                .and_then(|who| {
+            let result =
+                parse_principal(&env("GRANT_PRINCIPAL").unwrap_or_default()).and_then(|who| {
                     runner_ready(&d)?;
                     grant_admin(&d, who).map(|id| (who, id))
                 });
