@@ -234,6 +234,55 @@ pub fn load_with_history(d: &dyn Driver, from: Option<&str>, until: &str) -> Out
 /// The shops' past sales files, `from` to [`HISTORY_UNTIL`] (see
 /// [`load_with_history`]). Its own generator, so the quarter after it is the
 /// same as without history.
+/// Staging (#676): the shops' sales files and their regulars from `from` to
+/// [`HISTORY_UNTIL`], for every shop company whose quarter is in, skipping any
+/// day a company has sales for already, so a stopped or second run adds
+/// nothing twice. The owner approved 2026 only on staging (about $3).
+pub fn history_live(d: &dyn Driver, from: &str) -> Outcome {
+    let mut o = Outcome::default();
+    find_places(d, &mut o);
+    let not_yet = not_loaded_yet(d, &o);
+    let shops: Vec<&'static str> = COMPANIES
+        .iter()
+        .filter(|c| c.sells.is_shop() && !not_yet.contains(&c.key))
+        .map(|c| c.key)
+        .collect();
+    let mut rng = Rng::new(SEED ^ 0x4849_5354);
+    let mut b = Books::default();
+    let mut date = from.to_string();
+    while date.as_str() <= HISTORY_UNTIL {
+        let missing: Vec<&'static str> = shops
+            .iter()
+            .copied()
+            .filter(|k| {
+                let c = COMPANIES.iter().find(|c| c.key == *k).expect("company");
+                let v: Vec<organization::money_in::SalesDayView> = ok(
+                    "sales days",
+                    read(
+                        d,
+                        "morgan-ellis",
+                        "list_sales_days",
+                        (date.clone(), Some(o.places[c.places[0].key])),
+                    ),
+                );
+                v.iter().all(|s| s.sales_cents == 0)
+            })
+            .collect();
+        if !missing.is_empty() {
+            o.only = Some(missing);
+            sales_for_day_from(d, &mut o, &mut rng, &mut b, &date, false, from, false);
+            sales_for_day_from(d, &mut o, &mut rng, &mut b, &date, true, from, false);
+        }
+        date = add_days(&date, 1);
+    }
+    let sales = o.counts.remove("sales").unwrap_or(0);
+    o.count("history sales", sales);
+    if let Some(v) = o.counts.remove("customer visits") {
+        o.count("history customer visits", v);
+    }
+    o
+}
+
 fn history(d: &dyn Driver, o: &mut Outcome, from: &str) {
     let mut rng = Rng::new(SEED ^ 0x4849_5354);
     let expected = o.expected.clone();
