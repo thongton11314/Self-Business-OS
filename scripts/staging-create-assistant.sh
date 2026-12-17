@@ -38,10 +38,19 @@ summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 
 # The organization canister's own controllers become the gateway's (0093): the
 # owner identity, the owner's NNS principal (0021), the backup and this key.
+# Every staging canister must have that same set (the owner asked), or nothing runs.
 me="$(icp identity principal --identity "$ID")"
-mapfile -t controllers < <(icpe canister status organization --json | jq -r '
-  [.. | objects | select(has("controllers")) | .controllers[]? | strings] | unique | .[]' |
-  grep -E '^[a-z0-9]{5}(-[a-z0-9]{1,5})+$' || true)
+controllers_of() {
+  icpe canister status "$1" --json | jq -r '
+    [.. | objects | select(has("controllers")) | .controllers[]? | strings] | unique | .[]' |
+    grep -E '^[a-z0-9]{5}(-[a-z0-9]{1,5})+$' || true
+}
+mapfile -t controllers < <(controllers_of organization)
+for c in "${CANISTERS[@]}"; do
+  [[ "$c" == assistant ]] && continue
+  [[ "$(controllers_of "$c")" == "$(printf '%s\n' "${controllers[@]}")" ]] ||
+    die "$c's controllers differ from the organization canister's; make them match (Add staging controller) and run this again"
+done
 (( ${#controllers[@]} >= 2 )) || die "couldn't read at least two controllers of the organization canister"
 printf '%s\n' "${controllers[@]}" | grep -qx "$me" || die "the deploy key isn't among the organization canister's controllers"
 note "Controllers for the gateway: ${controllers[*]}"
