@@ -63,6 +63,8 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
   const [busy, setBusy] = useState(false);
   // A required license is missing or expired (#587): ask before scheduling.
   const [licenseAsk, setLicenseAsk] = useState("");
+  // Board 113: scheduling someone whose training is late or expired asks once to confirm.
+  const [confirmFor, setConfirmFor] = useState("");
   const w = week.data;
   const days = w ? Array.from({ length: 7 }, (_, i) => addDays(w.week_start, i)) : [];
   const drafts = w?.shifts.filter((s) => !s.published).length ?? 0;
@@ -82,8 +84,17 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
       setBusy(false);
     }
   };
+  const chosenId = person || (w?.people[0]?.id ?? 0n).toString();
+  const chosen = w?.people.find((p) => p.id.toString() === chosenId);
+  const needsConfirm = (chosen?.training_late.length ?? 0) > 0 && confirmFor !== chosenId;
+  const warning = (p: { training_late: string[]; training_expired: boolean }) =>
+    p.training_late.length === 0 ? "" : t(p.training_expired ? "schedule.trainingExpired" : "schedule.trainingLate", { programs: p.training_late.join(", ") });
   const add = (confirm = false) =>
     act(async () => {
+      if (needsConfirm && !confirm) {
+        setConfirmFor(chosenId);
+        return "";
+      }
       const s = minOf(start);
       const e = minOf(end);
       if (s === undefined || e === undefined) throw new Error(t("schedule.badTime"));
@@ -91,13 +102,14 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
         await api.save_shift({
           id: undefined,
           place_id: BigInt(place),
-          person_id: BigInt(person || (w?.people[0]?.id ?? 0n).toString()),
+          person_id: BigInt(chosenId),
           day: day || days[0],
           start_min: s,
           end_min: e,
           confirm_license: confirm ? true : undefined,
         }),
       );
+      setConfirmFor("");
       return t("schedule.added");
     });
   if (places.length === 0) return null;
@@ -154,6 +166,7 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
                     <tr key={p.id.toString()} className="border-t border-slate-200 dark:border-slate-800">
                       <th scope="row" className="p-1 text-left font-medium">
                         {p.name}
+                        {p.training_late.length > 0 && <span className="block text-xs font-normal text-red-700 dark:text-red-400">{warning(p)}</span>}
                       </th>
                       {days.map((d) => (
                         <td key={d} className="p-1 align-top">
@@ -227,9 +240,14 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
                   <input type="time" className={input} value={end} onChange={(e) => setEnd(e.target.value)} />
                 </label>
                 <button type="button" className={button} disabled={busy} onClick={() => add()}>
-                  {t("schedule.add")}
+                  {chosen && chosen.training_late.length > 0 && confirmFor === chosenId ? t("schedule.addAnyway") : t("schedule.add")}
                 </button>
               </div>
+            )}
+            {chosen && chosen.training_late.length > 0 && confirmFor === chosenId && (
+              <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+                {warning(chosen)} {t("schedule.trainingConfirm")}
+              </p>
             )}
             <div className="flex flex-wrap gap-2">
               <button

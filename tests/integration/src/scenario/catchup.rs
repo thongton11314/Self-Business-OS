@@ -615,6 +615,7 @@ fn reconcile_last_month(d: &dyn Driver, o: &mut Outcome, today: &str) {
         if now.signed_off_by.is_some() || now.lines_to_review > 0 {
             continue;
         }
+        super::tick_what_the_statement_shows(d, bank, &month);
         ok::<BankReconciliationView>(
             "the accountant agrees the month to the statement",
             call(

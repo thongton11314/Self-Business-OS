@@ -371,6 +371,48 @@ pub fn grid(conn: &Connection, ctx: &Ctx, place: i64) -> CoreResult<Grid> {
     })
 }
 
+/// People at a place whose training is late or expired today, for the
+/// schedule's warning (board 113). The caller already passed the schedule's
+/// own permission check; this only names programs, never scores.
+pub fn overdue_at(
+    conn: &Connection,
+    ctx: &Ctx,
+    place: i64,
+) -> CoreResult<Vec<(i64, Vec<String>, bool)>> {
+    let today = local_today(conn, ctx, Some(place))?;
+    let mut out = Vec::new();
+    for p in people_at(conn, place, &today)? {
+        let mut titles = Vec::new();
+        let mut expired = false;
+        for c in copies_of(conn, p.id)? {
+            if c.row.completed_at_ns.is_some() || doing::late_days(&today, &c.row.due_date) == 0 {
+                continue;
+            }
+            // Only the newest copy of a program counts.
+            let newer: bool = conn.query_row(
+                "SELECT EXISTS (SELECT 1 FROM training_assignment
+                                WHERE person_id = ?1 AND program_id = ?2 AND id > ?3 AND closed_at_ns IS NULL)",
+                params![p.id, c.row.program_id, c.row.id],
+                |r| r.get(0),
+            )?;
+            if newer {
+                continue;
+            }
+            let title: String = conn.query_row(
+                "SELECT title FROM training_program WHERE id = ?1",
+                [c.row.program_id],
+                |r| r.get(0),
+            )?;
+            expired |= c.reason == "repeat";
+            titles.push(title);
+        }
+        if !titles.is_empty() {
+            out.push((p.id, titles, expired));
+        }
+    }
+    Ok(out)
+}
+
 /// A copy a manager acts on: it must belong to someone at a place they manage.
 fn managed_copy(conn: &Connection, ctx: &Ctx, id: i64, action: &str) -> CoreResult<CopyInfo> {
     let person: Option<i64> = conn

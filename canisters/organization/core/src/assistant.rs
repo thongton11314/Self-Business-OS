@@ -878,6 +878,19 @@ fn read_tools_second() -> Value {
             }
         },
         {
+            "name": "training_progress",
+            "description": "Training at a place (or every place the person manages), from People, Training, Progress: per person and program, the status (done, in_progress, sign_off, quiz_locked, late, expired, not_started, not_needed), the date finished or due, steps done out of all and days late; plus sign-offs waiting and who is late or expired. Use it for questions like who hasn't finished tool cleaning.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "place_id": {"type": ["integer", "null"], "description": "A place id from list_places; null for every place the person manages."}
+                },
+                "required": ["place_id"],
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "bills_and_invoices_due",
             "description": "For one company: what it owes vendors (unpaid bills by vendor, by how late) and what clients owe it (unpaid invoices by client, by how late), in US dollars. Use list_places for the company id.",
             "strict": true,
@@ -989,6 +1002,7 @@ pub fn run_tool(
         "team_hours" => team_hours(conn, ctx, red, input),
         "shift_requests" => shift_requests(conn, ctx, red),
         "joining_and_leaving" => joining_and_leaving(conn, ctx, red, input),
+        "training_progress" => training_progress(conn, ctx, red, input),
         "bills_and_invoices_due" => bills_and_invoices_due(conn, ctx, red, input),
         "bank_inbox" => bank_inbox(conn, ctx, input),
         "budget_vs_actual" => budget_vs_actual(conn, ctx, input),
@@ -1489,6 +1503,72 @@ fn joining_and_leaving(
         json!({"count": all.len(), "stuck": stuck, "rows": rows}),
         "Open Joining and leaving",
         "/people/joining",
+    ))
+}
+
+/// Training progress from the same core function as the Progress tab (#627).
+fn training_progress(
+    conn: &Connection,
+    ctx: &Ctx,
+    red: &mut Redactor,
+    input: &Value,
+) -> CoreResult<ToolOutput> {
+    use crate::training::progress::{self as tp, CellStatus};
+    let places = match input["place_id"].as_i64() {
+        Some(p) => vec![p],
+        None => tp::places(conn, ctx)?,
+    };
+    if places.is_empty() {
+        return Err(CoreError::Denied("no places".into()));
+    }
+    let mut out = Vec::new();
+    for place in places {
+        let g = tp::grid(conn, ctx, place)?;
+        let rows: Vec<Value> = g
+            .rows
+            .iter()
+            .take(LIST_CAP)
+            .map(|r| {
+                json!({
+                    "person": red.name(&r.name),
+                    "programs": g.columns.iter().zip(&r.cells).map(|(c, x)| json!({
+                        "program": red.text(&c.title),
+                        "status": match x.status {
+                            CellStatus::Done => "done",
+                            CellStatus::InProgress => "in_progress",
+                            CellStatus::SignOff => "sign_off",
+                            CellStatus::Locked => "quiz_locked",
+                            CellStatus::Late => "late",
+                            CellStatus::Expired => "expired",
+                            CellStatus::NotStarted => "not_started",
+                            CellStatus::NotNeeded => "not_needed",
+                        },
+                        "date": x.date,
+                        "steps_done": x.steps_done,
+                        "steps": x.steps,
+                        "days_late": x.late_days,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        out.push(json!({
+            "place_id": place,
+            "people": g.rows.len(),
+            "rows": rows,
+            "sign_offs_waiting": g.sign_offs.len(),
+            "late_or_expired": g.late.iter().take(LIST_CAP).map(|l| json!({
+                "person": red.name(&l.person),
+                "program": red.text(&l.program),
+                "due": l.due_date,
+                "expired": l.expired,
+                "days_late": l.late_days,
+            })).collect::<Vec<_>>(),
+        }));
+    }
+    Ok(output(
+        json!({"places": out}),
+        "Open Training progress",
+        "/people/training?tab=progress",
     ))
 }
 

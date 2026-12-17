@@ -20,3 +20,16 @@ test("open the app, sign in and see Home", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: /Home|Good (morning|afternoon|evening)/ })).toBeVisible();
   await expectAccessible(page);
 });
+
+test("Accounting opens on Start here and Accountant tools lists every accountant screen (#642)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "I joined with a passkey" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Home|Good (morning|afternoon|evening)/ })).toBeVisible();
+  await page.goto("/accounting");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectAccessible(page);
+  await page.goto("/accounting/tools");
+  await expect(page.getByRole("heading", { level: 1, name: "Accountant tools" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Journals" })).toHaveAttribute("href", "/books?tab=journals");
+  await expectAccessible(page);
+});

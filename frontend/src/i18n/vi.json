@@ -8451,10 +8451,6 @@
     "text": "Quy tắc",
     "source": "428b2d80"
   },
-  "bank.tab.accounts": {
-    "text": "Tài khoản",
-    "source": "3167e71d"
-  },
   "bank.col.date": {
     "text": "Ngày",
     "source": "3b527379"
@@ -13067,6 +13063,546 @@
     "text": "Tất cả",
     "source": "75afe364"
   },
+  "bank.filter.auto": {
+    "text": "Tự xử lý",
+    "source": "5b9f5ce9"
+  },
+  "bank.guess.bill": {
+    "text": "Hóa đơn chưa trả duy nhất với số tiền này, ngày {date}.",
+    "source": "4f8b9cae"
+  },
+  "bank.guess.invoice": {
+    "text": "Hóa đơn bán hàng chưa thu duy nhất với số tiền này, ngày {date}.",
+    "source": "5ca64860"
+  },
+  "bank.guess.cardDeposit": {
+    "text": "Doanh thu thẻ ngày {date} khớp đúng từng xu với khoản tiền gửi này.",
+    "source": "8f29413c"
+  },
+  "bank.guess.cashBag": {
+    "text": "Một túi tiền mặt nộp ngân hàng đúng số tiền này.",
+    "source": "ade43a8e"
+  },
+  "bank.guess.check": {
+    "text": "Có trong sổ séc, viết ngày {date}.",
+    "source": "25b90f7b"
+  },
+  "bank.guess.journal": {
+    "text": "Đã ghi vào sổ sách ngày {date}.",
+    "source": "67637d65"
+  },
+  "bank.guess.history": {
+    "text": "Bạn đã ghi {n} dòng tương tự gần nhất vào đây.",
+    "source": "7f44ce2d"
+  },
+  "bank.guess.several": {
+    "text": "Có {n} mục chưa xử lý khớp số tiền này. Hãy chọn một.",
+    "source": "695b27c4"
+  },
+  "bank.guess.nothing": {
+    "text": "Chưa chắc chắn",
+    "source": "1ef3fc59"
+  },
+  "bank.guess.nothingWhy": {
+    "text": "Không có mục nào khớp. Hãy chọn đây là gì.",
+    "source": "8af9c3d8"
+  },
+  "bank.guess.confirm": {
+    "text": "Xác nhận",
+    "source": "a183c9ef"
+  },
+  "bank.guess.choose": {
+    "text": "Chọn…",
+    "source": "8718c132"
+  },
+  "bank.guess.change": {
+    "text": "Đổi",
+    "source": "a1de2fdd"
+  },
+  "bank.guess.confirmSure": {
+    "text": "Xác nhận {n} khớp chắc chắn",
+    "source": "07679661"
+  },
+  "bank.guess.sureDone": {
+    "text": "Đã xác nhận {n}. Còn {left} dòng cần xem.",
+    "source": "fc9e4f7f"
+  },
+  "bank.guess.help": {
+    "text": "Mỗi dòng cho biết chúng tôi nghĩ đó là gì và vì sao.",
+    "source": "618fd702"
+  },
+  "bank.done.week": {
+    "text": "{n} dòng tự xử lý tuần này",
+    "source": "acfec85d"
+  },
+  "bank.done.help": {
+    "text": "Các quy tắc đã tự ghi những dòng này. Hoàn tác dòng nào ghi sai chỗ.",
+    "source": "2b03b817"
+  },
+  "bank.done.rule": {
+    "text": "Quy tắc: {rule}",
+    "source": "eca2074f"
+  },
+  "bank.done.went": {
+    "text": "Ghi vào",
+    "source": "5d10215a"
+  },
+  "bank.done.none": {
+    "text": "Chưa có dòng nào tự xử lý. Quy tắc sẽ ghi các dòng khi chúng đến.",
+    "source": "38ed4285"
+  },
+  "bank.done.undo": {
+    "text": "Hoàn tác",
+    "source": "71fd4acf"
+  },
+  "bank.close.title": {
+    "text": "Khớp gần đúng",
+    "source": "de0ccf62"
+  },
+  "bank.close.fee": {
+    "text": "Thiếu {amount}: phí thông thường của {processor}. Khoản này được ghi cùng lúc khớp.",
+    "source": "8159358a"
+  },
+  "bank.close.short": {
+    "text": "Thiếu {amount}. Khoản này được ghi là phí cùng lúc khớp.",
+    "source": "7af9d39b"
+  },
+  "bank.close.over": {
+    "text": "Nhiều hơn dự kiến {amount}. Khoản này được ghi cùng lúc khớp.",
+    "source": "3f3fc910"
+  },
+  "bank.close.days": {
+    "text": "{n} ngày đã đóng cộng lại khớp đúng từng xu với khoản tiền gửi này.",
+    "source": "0fb6bbf1"
+  },
+  "bank.close.account": {
+    "text": "Ghi phần chênh lệch vào",
+    "source": "045c899f"
+  },
+  "bank.close.again": {
+    "text": "Lần sau làm như vậy",
+    "source": "b2dce612"
+  },
+  "bank.close.matchWithFee": {
+    "text": "Khớp kèm phí",
+    "source": "77c14e82"
+  },
+  "bank.close.confirmWithFee": {
+    "text": "Xác nhận kèm phí",
+    "source": "f1af7e61"
+  },
+  "bank.close.ruleLine": {
+    "text": "Phí trên các dòng có \"{contains}\" ghi vào {account}",
+    "source": "e9874b3f"
+  },
+  "bank.close.ruleWaits": {
+    "text": "Được dùng sau khi người khác duyệt",
+    "source": "e739c865"
+  },
+  "record.title": {
+    "text": "Ghi tiền",
+    "source": "b4e08ae0"
+  },
+  "record.kind": {
+    "text": "Chuyện gì đã xảy ra",
+    "source": "b218d5b0"
+  },
+  "record.out": {
+    "text": "Tiền ra",
+    "source": "189b6977"
+  },
+  "record.in": {
+    "text": "Tiền vào",
+    "source": "2aa515b6"
+  },
+  "record.move": {
+    "text": "Chuyển giữa các tài khoản",
+    "source": "1046f3d0"
+  },
+  "record.paidTo": {
+    "text": "Trả cho",
+    "source": "05b41c64"
+  },
+  "record.from": {
+    "text": "Nhận từ",
+    "source": "312d8832"
+  },
+  "record.amount": {
+    "text": "Số tiền",
+    "source": "244c9369"
+  },
+  "record.date": {
+    "text": "Ngày",
+    "source": "3b527379"
+  },
+  "record.paidFrom": {
+    "text": "Trả từ",
+    "source": "392579b5"
+  },
+  "record.into": {
+    "text": "Vào tài khoản",
+    "source": "bb1198df"
+  },
+  "record.to": {
+    "text": "Chuyển đến",
+    "source": "87363119"
+  },
+  "record.pocket": {
+    "text": "Tiền túi của tôi (hoàn lại cho tôi)",
+    "source": "31086a15"
+  },
+  "record.for": {
+    "text": "Khoản này để làm gì?",
+    "source": "c5c1f379"
+  },
+  "record.else": {
+    "text": "Khoản khác…",
+    "source": "38bc3a76"
+  },
+  "record.inTheBooks": {
+    "text": "Tên dễ hiểu cho hệ thống tài khoản. {name} là {code} trong sổ sách.",
+    "source": "679d452c"
+  },
+  "record.place": {
+    "text": "Địa điểm nào",
+    "source": "8483b7a9"
+  },
+  "record.note": {
+    "text": "Ghi chú (không bắt buộc)",
+    "source": "5b254838"
+  },
+  "record.receipt": {
+    "text": "Thêm biên lai",
+    "source": "b02e757b"
+  },
+  "record.receiptAdded": {
+    "text": "Đã thêm biên lai",
+    "source": "a1f7f961"
+  },
+  "record.receiptHelp": {
+    "text": "Chọn tệp hoặc chụp bằng điện thoại. Ask đọc số tiền, ngày và cửa hàng rồi điền vào.",
+    "source": "d21be953"
+  },
+  "record.read": {
+    "text": "Đã đọc từ biên lai. Kiểm tra rồi lưu.",
+    "source": "62d06b6a"
+  },
+  "record.unread": {
+    "text": "Không đọc được biên lai. Hãy tự điền các ô.",
+    "source": "4d7eb3fa"
+  },
+  "record.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "record.saveAnother": {
+    "text": "Lưu và thêm khoản khác",
+    "source": "f81fbe95"
+  },
+  "record.posted": {
+    "text": "Đã lưu và ghi vào sổ sách.",
+    "source": "bbc8228e"
+  },
+  "record.waits": {
+    "text": "Đã lưu. Khoản này chờ người thứ hai kiểm tra.",
+    "source": "8d389130"
+  },
+  "record.arrives": {
+    "text": "Khi dòng ngân hàng đến",
+    "source": "e3428f42"
+  },
+  "record.arrivesHelp": {
+    "text": "Khi dòng ngân hàng cùng số tiền đến trong vòng một tuần, hộp thư tự khớp với khoản này, nên không bị tính hai lần.",
+    "source": "7a877fcf"
+  },
+  "record.records": {
+    "text": "Khoản này ghi gì",
+    "source": "49fedd8a"
+  },
+  "record.recordsEmpty": {
+    "text": "Điền số tiền, nguồn tiền và mục đích để xem.",
+    "source": "1846f699"
+  },
+  "record.account": {
+    "text": "Tài khoản",
+    "source": "59f8a2fc"
+  },
+  "record.debit": {
+    "text": "Nợ",
+    "source": "3d430c0d"
+  },
+  "record.credit": {
+    "text": "Có",
+    "source": "5e27c4a4"
+  },
+  "record.showDc": {
+    "text": "Hiện nợ và có",
+    "source": "052914f0"
+  },
+  "record.dated": {
+    "text": "Ngày {date}",
+    "source": "534561d9"
+  },
+  "rec.statementSays": {
+    "text": "Sao kê ghi",
+    "source": "a8fcd17a"
+  },
+  "rec.booksCleared": {
+    "text": "Sổ sách ghi, chỉ các khoản đã qua ngân hàng",
+    "source": "67465538"
+  },
+  "rec.notYet": {
+    "text": "Chưa có trên sao kê",
+    "source": "a9e40f2f"
+  },
+  "rec.difference": {
+    "text": "Chênh lệch",
+    "source": "81a75162"
+  },
+  "rec.agrees": {
+    "text": "Đã khớp. Bạn có thể ký duyệt.",
+    "source": "fefd2eea"
+  },
+  "rec.mustReach": {
+    "text": "Phải về $0.00 mới ký duyệt được",
+    "source": "ee898632"
+  },
+  "rec.tickTitle": {
+    "text": "Đánh dấu các khoản có trên sao kê",
+    "source": "2a8c7c7b"
+  },
+  "rec.ticked": {
+    "text": "Đã đánh dấu {n} trên {total}",
+    "source": "7803bc1c"
+  },
+  "rec.onStatement": {
+    "text": "Có trên sao kê",
+    "source": "21e77252"
+  },
+  "rec.what": {
+    "text": "Nội dung",
+    "source": "0815494f"
+  },
+  "rec.check": {
+    "text": "Séc {n} · {label}",
+    "source": "8b6a299e"
+  },
+  "rec.noItems": {
+    "text": "Tháng này không có khoản nào qua tài khoản này.",
+    "source": "b0ef8390"
+  },
+  "rec.tickHelp": {
+    "text": "Các dòng từ nguồn ngân hàng hoặc tệp nhập tự được đánh dấu. Chỉ séc, túi tiền mặt và bút toán tay chờ bạn.",
+    "source": "0c6b1e94"
+  },
+  "rec.why": {
+    "text": "Vì sao lệch {amount}",
+    "source": "48fe4eb5"
+  },
+  "rec.notInBooks": {
+    "text": "Một dòng trên sao kê chưa có trong sổ:",
+    "source": "1b83b8b0"
+  },
+  "rec.fixInInbox": {
+    "text": "Ghi nó trong hộp thư",
+    "source": "f7e15560"
+  },
+  "rec.differs": {
+    "text": "Một số tiền khác nhau:",
+    "source": "3e66f042"
+  },
+  "rec.differsText": {
+    "text": "Ngày {date} là {bank} ở ngân hàng và {books} trong sổ.",
+    "source": "bb5505a8"
+  },
+  "rec.openIt": {
+    "text": "Mở",
+    "source": "0e0c8616"
+  },
+  "rec.noReasons": {
+    "text": "Chưa có dòng sao kê nào giải thích. Kiểm tra số dư sao kê và đánh dấu các khoản có trên đó.",
+    "source": "d5d69b86"
+  },
+  "rec.changedSince": {
+    "text": "Thay đổi từ khi ký duyệt tháng {month}",
+    "source": "1e4f2b7c"
+  },
+  "rec.changeLine": {
+    "text": "{label}, ngày {date}, {amount}",
+    "source": "5c6e0eb7"
+  },
+  "rec.nothingChanged": {
+    "text": "Không có gì thay đổi. Vẫn khớp với bản đã ký.",
+    "source": "a615177f"
+  },
+  "rec.fromAudit": {
+    "text": "Từ sổ sách và nhật ký kiểm tra; không cần chạy báo cáo riêng.",
+    "source": "5b8d1bca"
+  },
+  "rec.signOffMonth": {
+    "text": "Ký duyệt {month}",
+    "source": "1d9a97c1"
+  },
+  "menu.sub.accountingStart": {
+    "text": "Bắt đầu tại đây",
+    "source": "aeb7ca63"
+  },
+  "menu.sub.accountantTools": {
+    "text": "Công cụ kế toán",
+    "source": "9a77df16"
+  },
+  "menu.sub.recordMoney": {
+    "text": "Ghi tiền",
+    "source": "b4e08ae0"
+  },
+  "bank.backToInbox": {
+    "text": "‹ Quay lại hộp thư",
+    "source": "b3fb8e83"
+  },
+  "bank.moreTools": {
+    "text": "Thêm công cụ ngân hàng",
+    "source": "75b24fd5"
+  },
+  "start.title": {
+    "text": "Kế toán: bắt đầu tại đây",
+    "source": "337ab484"
+  },
+  "start.inbox": {
+    "text": "Hộp thư",
+    "source": "880e46db"
+  },
+  "start.inboxText": {
+    "text": "Các dòng ngân hàng cần ghi",
+    "source": "b2ace2c9"
+  },
+  "start.inboxCount": {
+    "text": "{n} dòng cần bạn · {done} tự xong tuần này",
+    "source": "425cd60e"
+  },
+  "start.openInbox": {
+    "text": "Mở hộp thư",
+    "source": "43a6fa02"
+  },
+  "start.recordText": {
+    "text": "Tiền ra, tiền vào, hoặc chuyển giữa các tài khoản",
+    "source": "db3b5ca9"
+  },
+  "start.recordGo": {
+    "text": "Ghi tiền",
+    "source": "b4e08ae0"
+  },
+  "start.reconcileText": {
+    "text": "Đối chiếu từng tài khoản ngân hàng với sao kê",
+    "source": "ccc1ddfc"
+  },
+  "start.reconciled": {
+    "text": "Tháng {month}: đã ký duyệt {done} trên {of} tài khoản",
+    "source": "171a75cc"
+  },
+  "start.reconcileGo": {
+    "text": "Đối chiếu",
+    "source": "6b54cfd7"
+  },
+  "start.monthEnd": {
+    "text": "Cuối tháng",
+    "source": "43af154c"
+  },
+  "start.monthEndText": {
+    "text": "Tháng {month} khóa sổ khi các tài khoản ngân hàng đã đối chiếu",
+    "source": "4f298db9"
+  },
+  "start.checklist": {
+    "text": "Xem danh sách kiểm tra",
+    "source": "8efd1cab"
+  },
+  "start.glance": {
+    "text": "Tổng quan sổ sách",
+    "source": "83d8e163"
+  },
+  "start.cash": {
+    "text": "Tiền trong ngân hàng",
+    "source": "7040915c"
+  },
+  "start.bills": {
+    "text": "Hóa đơn phải trả",
+    "source": "d662f2b0"
+  },
+  "start.owed": {
+    "text": "Khách nợ bạn",
+    "source": "26408938"
+  },
+  "start.balance": {
+    "text": "Sổ cân đối",
+    "source": "a9059041"
+  },
+  "start.yes": {
+    "text": "Có",
+    "source": "b3a43630"
+  },
+  "start.no": {
+    "text": "Không, xem bảng cân đối thử",
+    "source": "45a6699d"
+  },
+  "start.checkedHourly": {
+    "text": "Kiểm tra mỗi giờ",
+    "source": "d6d53f3d"
+  },
+  "start.toolsNote": {
+    "text": "Chủ doanh nghiệp thấy các mục này chỉ một lần bấm; không ai bị mất quyền. Liên kết cũ vẫn mở đúng màn hình.",
+    "source": "dbd7e250"
+  },
+  "tools.intro": {
+    "text": "Mọi màn hình sổ sách, ở cùng địa chỉ như trước.",
+    "source": "59633191"
+  },
+  "tools.chart": {
+    "text": "Hệ thống tài khoản",
+    "source": "87330d80"
+  },
+  "tools.newEntry": {
+    "text": "Bút toán mới",
+    "source": "4b3cf77e"
+  },
+  "tools.journals": {
+    "text": "Nhật ký",
+    "source": "2e899571"
+  },
+  "tools.trialBalance": {
+    "text": "Bảng cân đối thử",
+    "source": "1ad4bb8f"
+  },
+  "tools.ledger": {
+    "text": "Sổ cái",
+    "source": "cce45f90"
+  },
+  "tools.periods": {
+    "text": "Kỳ kế toán",
+    "source": "157c54f5"
+  },
+  "tools.opening": {
+    "text": "Số dư đầu kỳ",
+    "source": "0e3dfb18"
+  },
+  "tools.share": {
+    "text": "Chia sẻ tệp",
+    "source": "f9618637"
+  },
+  "tools.between": {
+    "text": "Giữa các công ty",
+    "source": "e6161f10"
+  },
+  "tools.rules": {
+    "text": "Quy tắc ngân hàng",
+    "source": "9619ed50"
+  },
+  "tools.import": {
+    "text": "Nhập tệp",
+    "source": "8f9d2ec3"
+  },
+  "tools.checks": {
+    "text": "Sổ séc",
+    "source": "281ed440"
+  },
   "bank.filter.label": {
     "text": "Hiện dòng",
     "source": "3ace47cf"
@@ -15938,6 +16474,22 @@
   "prog.reminded": {
     "text": "Đã nhắc hôm nay",
     "source": "a8c16404"
+  },
+  "schedule.trainingLate": {
+    "text": "Đào tạo trễ hạn: {programs}",
+    "source": "043aa5c8"
+  },
+  "schedule.trainingExpired": {
+    "text": "Đào tạo hết hạn: {programs}",
+    "source": "657583eb"
+  },
+  "schedule.trainingConfirm": {
+    "text": "Họ vẫn chấm công được. Vẫn thêm ca này?",
+    "source": "3cdc903c"
+  },
+  "schedule.addAnyway": {
+    "text": "Vẫn thêm",
+    "source": "a32ceddd"
   },
   "menu.sub.items": {
     "text": "Chìa khóa và thiết bị",

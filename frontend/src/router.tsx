@@ -16,6 +16,8 @@ import {
   BankPage,
   BillsPage,
   BooksPage,
+  AccountingStartPage,
+  AccountantToolsPage,
   SharedFilesPage,
   SharedInvoicePage,
   SalesPage,
@@ -107,6 +109,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "home") return <HomePage />;
       if (item.id === "admin") return <AdminPage roles={roles} scope={scope} />;
       if (item.id === "books") return <BooksPage />;
+      if (item.id === "accounting") return <AccountingStartPage />;
       if (item.id === "reports") return <ReportsPage />;
       if (item.id === "insights") return <InsightsPage />;
       if (item.id === "more") return <MorePage roles={roles} />;
@@ -151,6 +154,8 @@ const operationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/ad
 const searchRoute = createRoute({ getParentRoute: () => appRoute, path: "/search", component: SearchPage });
 // Tasks became Home › Needs you (0078): old links, emails and pins still land, with their filter.
 const tasksRoute = createRoute({ getParentRoute: () => appRoute, path: "/tasks", component: () => <Navigate to="/home/needs-you" search={(s: Record<string, unknown>) => s} replace /> });
+// Accounting › Accountant tools (#642): every accountant screen, one click away.
+const accountantToolsRoute = createRoute({ getParentRoute: () => appRoute, path: "/accounting/tools", component: AccountantToolsPage });
 const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup", component: SetupPage });
 
 /** A sub-page with the breadcrumb of its place in the menu above it (#371, #386). */
@@ -204,6 +209,7 @@ const routeTree = rootRoute.addChildren([
     searchRoute,
     setupRoute,
     tasksRoute,
+    accountantToolsRoute,
   ]),
 ]);
 
