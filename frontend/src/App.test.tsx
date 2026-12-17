@@ -243,8 +243,11 @@ test("an owner who works shifts switches between Business and My work", async ()
   expect(localStorage.getItem("bos.side")).toBe("mine");
 });
 
-test("an owner without a job sees no switch", async () => {
+test("an owner without a job still gets the switch (0101), a manager without one doesn't", async () => {
   renderApp({ api: fakeApi([RoleKey.Owner]) });
+  expect(await screen.findByRole("navigation", { name: "Business or my work" })).toBeInTheDocument();
+  cleanup();
+  renderApp({ api: fakeApi([RoleKey.LocationManager]) });
   await screen.findByRole("navigation", { name: "Main menu" });
   await screen.findByRole("heading", { level: 1 });
   expect(screen.queryByRole("navigation", { name: "Business or my work" })).not.toBeInTheDocument();
