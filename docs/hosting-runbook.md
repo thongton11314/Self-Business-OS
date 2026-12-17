@@ -384,6 +384,10 @@ Only when the owner asks: it writes a quarter of made-up business into the stagi
 
 It runs as the CI staging deploy key only to derive the scenario people's keys and to read the invariants ([0062](decisions/0062-staging-scenario-keys-from-the-deploy-key.md)); the people are app sign-ins, never controllers. To stop it for good, take the runner's Admin role away in the app. Rotating the deploy key changes every scenario person.
 
+### Give Global Admin on staging from GitHub (#658)
+
+While staging's only Global Admin is the scenario runner, an owner can't add a Global Admin in the app (0051). To give one to a sign-in of the owner's choosing (for example a second sign-in of theirs, so it can add a co-owner): Actions → **Scenario on staging** → Run workflow, stage **grant-admin**, paste the sign-in ID (from the person's No access or Me screen) into **principal**. The runner calls the app's normal `grant_access`: the grant is audited, starts 24 hours later, the owner is emailed, and it can be cancelled in Settings, Access until then. Only when the owner asks; staging only.
+
 ### Add a staging controller from GitHub (#124)
 
 To let another of your own principals control staging (for example your NNS app ID, so you can see balances and top up from a phone, [0021](decisions/0021-owner-nns-principal-controls-staging.md)): open **Actions**, pick **Add staging controller**, press **Run workflow**, paste the principal and run it. It runs as the CI deploy key and only adds; existing controllers stay. In the NNS app, open Canisters and link each staging canister by its ID (`.icp/data/mappings/staging.ids.json`) to see its cycles and add more.

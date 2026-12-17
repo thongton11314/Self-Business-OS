@@ -9,11 +9,12 @@
 # runner's Admin role away in the app at any time.
 #
 # Needs: ICP_STAGING_DEPLOYER_PEM (GitHub secret in the staging environment).
-# Usage: scripts/staging-scenario.sh <principal|setup|quarter>
+# Usage: scripts/staging-scenario.sh <principal|setup|quarter|grant-admin>
+# (grant-admin reads the sign-in ID from GRANT_PRINCIPAL, #658)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-stage="${1:?usage: $0 <principal|setup|quarter>}"
+stage="${1:?usage: $0 <principal|setup|quarter|grant-admin>}"
 : "${ICP_STAGING_DEPLOYER_PEM:?missing secret ICP_STAGING_DEPLOYER_PEM}"
 # shellcheck source=scripts/invariants.sh
 source scripts/invariants.sh

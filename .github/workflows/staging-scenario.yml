@@ -9,6 +9,8 @@
 # 2. setup: companies, places, titles, business lines, and everyone's invite.
 # 3. quarter (24 hours after setup, once HR and posting roles start): records,
 #    money, September to November, today's clock-ins, then the checks.
+# grant-admin (#658): the runner gives Global Admin to the sign-in ID in
+#    `principal` through the app's normal grant (24-hour wait, owner emailed).
 name: Scenario on staging
 
 on:
@@ -22,6 +24,11 @@ on:
           - principal
           - setup
           - quarter
+          - grant-admin
+      principal:
+        description: "grant-admin only: the sign-in ID to make a Global Admin"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -52,4 +59,5 @@ jobs:
           ICP_STAGING_DEPLOYER_PEM: ${{ secrets.ICP_STAGING_DEPLOYER_PEM }}
           DO_NOT_TRACK: "1"
           STAGE: ${{ inputs.stage }}
+          GRANT_PRINCIPAL: ${{ inputs.principal }}
         run: scripts/staging-scenario.sh "$STAGE"
