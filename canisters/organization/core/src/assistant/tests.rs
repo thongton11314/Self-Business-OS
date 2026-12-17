@@ -350,6 +350,106 @@ fn errors_read_plainly() {
             .contains("busy")
     );
     assert!(parse_reply(200, b"not json").is_err());
+    // A 400 shows Anthropic's reason, so a broken request can be found (#656).
+    let e = parse_reply(
+        400,
+        br#"{"type":"error","error":{"type":"invalid_request_error","message":"Too many parameters with union types"}}"#,
+    )
+    .unwrap_err();
+    assert!(
+        e.contains("Anthropic said: Too many parameters with union types"),
+        "{e}"
+    );
+    let e = parse_reply(
+        400,
+        br#"{"error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}"#,
+    )
+    .unwrap_err();
+    assert!(e.contains("no credit left"), "{e}");
+    assert!(parse_reply(400, br#"{"error":{}}"#)
+        .unwrap_err()
+        .contains("another way"));
+}
+
+/// The API refuses, with a 400 on every question, a request whose strict tool
+/// schemas pass its structured-output limits (#656): at most 20 strict tools,
+/// 24 optional parameters and 16 union-type parameters in all, and none of
+/// the keywords it doesn't support.
+#[test]
+fn strict_tools_fit_the_api_limits() {
+    fn walk(s: &Value, path: &str, optional: &mut usize, unions: &mut Vec<String>) {
+        let Some(o) = s.as_object() else { return };
+        for k in [
+            "minimum",
+            "maximum",
+            "multipleOf",
+            "minLength",
+            "maxLength",
+            "oneOf",
+            "not",
+            "maxItems",
+        ] {
+            assert!(!o.contains_key(k), "{path}: strict schemas can't use {k}");
+        }
+        if let Some(n) = o.get("minItems") {
+            assert!(
+                n.as_u64().is_some_and(|n| n <= 1),
+                "{path}: minItems only 0 or 1"
+            );
+        }
+        if s["type"].is_array() || o.contains_key("anyOf") {
+            unions.push(path.to_string());
+        }
+        if let Some(props) = o.get("properties").and_then(Value::as_object) {
+            assert_eq!(
+                s["additionalProperties"], false,
+                "{path}: additionalProperties must be false"
+            );
+            let required: Vec<&str> = s["required"]
+                .as_array()
+                .map(|r| r.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
+            for (k, v) in props {
+                if !required.contains(&k.as_str()) {
+                    *optional += 1;
+                }
+                walk(v, &format!("{path}.{k}"), optional, unions);
+            }
+        }
+        if let Some(items) = o.get("items") {
+            walk(items, &format!("{path}[]"), optional, unions);
+        }
+    }
+    let tools = tools();
+    let strict: Vec<&Value> = tools
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| t["strict"] == true)
+        .collect();
+    let (mut optional, mut unions) = (0, Vec::new());
+    for t in &strict {
+        walk(
+            &t["input_schema"],
+            t["name"].as_str().unwrap(),
+            &mut optional,
+            &mut unions,
+        );
+    }
+    assert!(
+        strict.len() <= 20,
+        "{} strict tools; the API takes 20",
+        strict.len()
+    );
+    assert!(
+        optional <= 24,
+        "{optional} optional parameters; the API takes 24"
+    );
+    assert!(
+        unions.len() <= 16,
+        "{} union-type parameters; the API takes 16: {unions:?}",
+        unions.len()
+    );
 }
 
 // ---------------------------------------------------------------- drafts (#106)
