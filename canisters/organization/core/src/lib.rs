@@ -106,6 +106,7 @@ pub mod sales;
 pub mod saved_views;
 pub mod scenarios;
 pub mod schedule;
+pub mod schedule_plan;
 pub mod search;
 pub mod self_approval;
 pub mod sensitive;

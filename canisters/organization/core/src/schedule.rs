@@ -55,6 +55,14 @@ pub struct Shift {
     pub start_ns: u64,
     pub end_ns: u64,
     pub published: bool,
+    /// Unpaid break in minutes (#598).
+    pub break_min: u32,
+    /// A note for the person (#598).
+    pub note: Option<String>,
+    /// When the person confirmed it, once published (#598).
+    pub confirmed_at_ns: Option<u64>,
+    /// What the person said is wrong with it (#598).
+    pub problem: Option<String>,
     /// Filled in on the manager's week (#587): a required license that is
     /// missing, unchecked or expired on the shift's day. Warn only.
     pub license_warning: Option<String>,
@@ -72,6 +80,10 @@ pub struct Week {
     /// any expired. Scheduling them asks the manager to confirm (#627); clock-in
     /// is never blocked.
     pub training: Vec<(i64, Vec<String>, bool)>,
+    /// Days the place is closed this week: (YYYY-MM-DD, name) (#598).
+    pub closed: Vec<(String, String)>,
+    /// People usually on the floor, Monday first; 0 when not set (#598).
+    pub usual_need: Vec<u32>,
 }
 
 /// The caller's own published shifts, and where their places are on the map
@@ -80,10 +92,14 @@ pub struct Week {
 pub struct Mine {
     pub shifts: Vec<Shift>,
     pub pins: Vec<(i64, i64, i64)>,
+    /// Per place the person works at: can they ask for open shifts, and for
+    /// any day and time (the place's rules, #598).
+    pub asks: Vec<(i64, bool, bool)>,
 }
 
 const SELECT: &str = "SELECT s.id, s.place_id, s.person_id, p.display_name, s.day, s.start_min,
-        s.end_min, s.start_ns, s.end_ns, s.published
+        s.end_min, s.start_ns, s.end_ns, s.published, s.break_min, s.note, s.confirmed_at_ns,
+        s.problem
      FROM shift s JOIN person p ON p.id = s.person_id";
 
 fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Shift> {
@@ -98,6 +114,10 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Shift> {
         start_ns: r.get::<_, i64>(7)? as u64,
         end_ns: r.get::<_, i64>(8)? as u64,
         published: r.get::<_, i64>(9)? != 0,
+        break_min: r.get(10)?,
+        note: r.get(11)?,
+        confirmed_at_ns: r.get::<_, Option<i64>>(12)?.map(|v| v as u64),
+        problem: r.get(13)?,
         license_warning: None,
     })
 }
@@ -228,6 +248,11 @@ pub fn save(conn: &Connection, ctx: &Ctx, input: &ShiftInput) -> CoreResult<i64>
         return Err(CoreError::Invalid(
             "this person doesn't work at this place that week".into(),
         ));
+    }
+    if let Some(name) = crate::schedule_plan::closed_on(conn, input.place_id, day)? {
+        return Err(CoreError::Invalid(format!(
+            "the place is closed on {day} ({name})"
+        )));
     }
     let overlap: bool = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM shift WHERE person_id = ?1 AND id != ?2
@@ -361,7 +386,7 @@ pub(crate) fn principal_of(conn: &Connection, person: i64) -> CoreResult<Option<
         .flatten())
 }
 
-fn shifts_in(conn: &Connection, place: i64, week: &str) -> CoreResult<Vec<Shift>> {
+pub(crate) fn shifts_in(conn: &Connection, place: i64, week: &str) -> CoreResult<Vec<Shift>> {
     let mut stmt = conn.prepare_cached(&format!(
         "{SELECT} WHERE s.place_id = ?1 AND s.day >= ?2 AND s.day <= ?3
          ORDER BY s.start_ns, p.display_name"
@@ -389,6 +414,15 @@ pub fn week(conn: &Connection, ctx: &Ctx, place: i64, date: &str) -> CoreResult<
             })
             .collect::<CoreResult<Vec<_>>>()?,
         training: crate::training::progress::overdue_at(conn, ctx, place)?,
+        closed: crate::schedule_plan::closed_between(
+            conn,
+            place,
+            &week,
+            &localtime::add_days(&week, 6).unwrap_or_default(),
+        )?,
+        usual_need: crate::schedule_plan::rules_of(conn, place)?
+            .usual_need
+            .to_vec(),
         week_start: week,
     })
 }
@@ -411,7 +445,13 @@ pub fn copy_last_week(conn: &Connection, ctx: &Ctx, place: i64, date: &str) -> C
             end_min: s.end_min,
         };
         match save(conn, ctx, &input) {
-            Ok(_) => n += 1,
+            Ok(id) => {
+                conn.execute(
+                    "UPDATE shift SET break_min = ?2, note = ?3 WHERE id = ?1",
+                    rusqlite::params![id, s.break_min, s.note],
+                )?;
+                n += 1;
+            }
             Err(CoreError::Invalid(_)) => {}
             Err(e) => return Err(e),
         }
@@ -431,7 +471,9 @@ pub fn publish(conn: &Connection, ctx: &Ctx, place: i64, date: &str) -> CoreResu
         return Ok(0);
     }
     conn.execute(
-        "UPDATE shift SET published = 1 WHERE place_id = ?1 AND day >= ?2 AND day <= ?3",
+        "UPDATE shift SET confirmed_at_ns = CASE WHEN published = 0 THEN NULL ELSE confirmed_at_ns END,
+             problem = CASE WHEN published = 0 THEN NULL ELSE problem END, published = 1
+         WHERE place_id = ?1 AND day >= ?2 AND day <= ?3",
         rusqlite::params![
             place,
             week,
@@ -474,6 +516,7 @@ pub fn mine(conn: &Connection, ctx: &Ctx) -> CoreResult<Mine> {
         return Ok(Mine {
             shifts: Vec::new(),
             pins: Vec::new(),
+            asks: Vec::new(),
         });
     };
     let mut stmt = conn.prepare_cached(&format!(
@@ -506,7 +549,14 @@ pub fn mine(conn: &Connection, ctx: &Ctx) -> CoreResult<Mine> {
             }
         }
     }
-    Ok(Mine { shifts, pins })
+    let mut asks: Vec<(i64, bool, bool)> = Vec::new();
+    for j in &jobs {
+        if !asks.iter().any(|(p, _, _)| *p == j.place()) {
+            let r = crate::schedule_plan::rules_of(conn, j.place())?;
+            asks.push((j.place(), r.open_requests, r.any_requests));
+        }
+    }
+    Ok(Mine { shifts, pins, asks })
 }
 
 /// The reminder run (every 5 minutes). Returns the emails queued.

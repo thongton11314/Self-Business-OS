@@ -165,6 +165,8 @@ pub fn record_path(record: &str) -> Option<String> {
         "availability_review" => "/time?tab=schedule".into(),
         "open_shift" => "/time?tab=shifts".into(),
         "schedule" => "/today".into(),
+        "schedule_review" => "/time?tab=schedule".into(),
+        "schedule_confirm" => "/time?tab=shifts".into(),
         "job_move" => "/admin/people".into(),
         "hr_task" => format!("/people/joining?item={id}"),
         "holding" => "/people/items".into(),

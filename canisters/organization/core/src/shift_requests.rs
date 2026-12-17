@@ -507,7 +507,11 @@ pub fn open_for_me(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<OpenShift>> {
            AND o.start_ns > ?2 ORDER BY o.start_ns LIMIT 50"
     ))?;
     for place in places {
-        let close = ctx.now_ns.saturating_add(CLOSE_BEFORE_NS) as i64;
+        let rules = crate::schedule_plan::rules_of(conn, place)?;
+        if !rules.open_requests {
+            continue;
+        }
+        let close = ctx.now_ns.saturating_add(rules.close_before_ns()) as i64;
         for o in stmt.query_map(rusqlite::params![place, close], open_row)? {
             let mut o = o?;
             o.asked_by_me = conn.query_row(
@@ -572,10 +576,22 @@ pub fn ask(conn: &Connection, ctx: &Ctx, input: &AskInput) -> CoreResult<i64> {
             "you can ask only at a place where you work".into(),
         ));
     }
-    if start < ctx.now_ns.saturating_add(CLOSE_BEFORE_NS) {
-        return Err(CoreError::Invalid(
-            "requests close 24 hours before the shift; ask your manager directly".into(),
+    let rules = crate::schedule_plan::rules_of(conn, place)?;
+    if open.is_some() && !rules.open_requests {
+        return Err(CoreError::Denied(
+            "this place doesn't take requests for open shifts; ask your manager".into(),
         ));
+    }
+    if open.is_none() && !rules.any_requests {
+        return Err(CoreError::Denied(
+            "at this place you can ask only for open shifts".into(),
+        ));
+    }
+    if start < ctx.now_ns.saturating_add(rules.close_before_ns()) {
+        return Err(CoreError::Invalid(format!(
+            "requests close {} hours before the shift; ask your manager directly",
+            rules.close_hours
+        )));
     }
     if start > ctx.now_ns + MAX_AHEAD_NS {
         return Err(CoreError::Invalid(
@@ -939,7 +955,8 @@ pub fn tick(conn: &Connection, now_ns: u64) -> CoreResult<Tick> {
     let today = localtime::day_number(&localtime::local_date(now_ns, &tz)).unwrap_or(0);
     for (r, auto_reminded, owner_told) in pending {
         let slot = slot_text(&r.day, r.start_min, r.end_min);
-        if r.start_ns < now_ns.saturating_add(CLOSE_BEFORE_NS) {
+        let rules = crate::schedule_plan::rules_of(conn, r.place_id)?;
+        if r.start_ns < now_ns.saturating_add(rules.close_before_ns()) {
             conn.execute(
                 "UPDATE shift_request SET status = 'expired', decided_at_ns = ?2 WHERE id = ?1",
                 rusqlite::params![r.id, now_ns as i64],
@@ -963,7 +980,7 @@ pub fn tick(conn: &Connection, now_ns: u64) -> CoreResult<Tick> {
             done.expired += 1;
             continue;
         }
-        if !auto_reminded && now_ns >= r.created_at_ns + AUTO_REMIND_NS {
+        if !auto_reminded && now_ns >= r.created_at_ns + rules.remind_after_ns() {
             conn.execute(
                 "UPDATE shift_request SET auto_reminded = 1 WHERE id = ?1",
                 [r.id],
