@@ -502,7 +502,7 @@ fn company_rules(d: &dyn Driver, o: &mut Outcome) {
                 None,
             ),
             step(
-                TrainingStepKind::Sign,
+                TrainingStepKind::Read,
                 "Sign the tips policy",
                 "",
                 Some(tips.id),

@@ -12,7 +12,7 @@ import type { HrDocView, JobTitleView, NodeView, TrainingPlanView, TrainingStepV
 import { HrDocKind, NodeKindKey, TrainingStepKind } from "../bindings/organization/enums";
 import { useAuth } from "../auth/auth";
 import { useNodes } from "../shell/data";
-import { shortDate, useT } from "../i18n";
+import { shortDate, useT, type MessageKey } from "../i18n";
 import { button, input, primary } from "../books/style";
 import { Tabs } from "../nav/Tabs";
 import { useTabParam } from "../nav/tabs";
@@ -45,11 +45,19 @@ export function blankPlan(): TrainingPlanView {
   return { title: "", audience: { companies: new BigUint64Array(), places: new BigUint64Array(), job_titles: new BigUint64Array() }, due_new_days: 14, steps: [] };
 }
 
-export function blankStep(kind: TrainingStepKind): TrainingStepView {
+/** A Sign step (#645) goes over the wire as Read with a document: a new kind
+ * would break existing clients. `0n` marks one whose document isn't picked yet. */
+export const SIGN = "Sign" as const;
+export type StepKindUi = TrainingStepKind | typeof SIGN;
+export function kindOf(s: TrainingStepView): StepKindUi {
+  return s.doc_id !== undefined ? SIGN : s.kind;
+}
+
+export function blankStep(kind: StepKindUi): TrainingStepView {
+  if (kind === SIGN) return { kind: TrainingStepKind.Read, title: "", body: "", minutes: 2, pass_mark: 0, max_tries: 0, questions: [], doc_id: 0n };
   const base: TrainingStepView = { kind, title: "", body: "", minutes: 5, pass_mark: 0, max_tries: 0, questions: [] };
   if (kind === TrainingStepKind.Quiz) return { ...base, minutes: 3, pass_mark: 1, max_tries: 3, questions: [{ prompt: "", answers: ["", ""], right: 0 }] };
   if (kind === TrainingStepKind.Watch) return { ...base, url: "" };
-  if (kind === TrainingStepKind.Sign) return { ...base, minutes: 2 };
   return base;
 }
 
@@ -278,21 +286,21 @@ export function ProgramsTab({ api, principal, onOpen }: { api: TrainingApi; prin
 
 // --- Builder (board 108) ---------------------------------------------------
 
-const KIND_KEY = {
+const KIND_KEY: Record<StepKindUi, MessageKey> = {
   [TrainingStepKind.Read]: "train.kindRead",
   [TrainingStepKind.Watch]: "train.kindWatch",
   [TrainingStepKind.Quiz]: "train.kindQuiz",
   [TrainingStepKind.Show]: "train.kindShow",
-  [TrainingStepKind.Sign]: "train.kindSign",
-} as const;
+  [SIGN]: "train.kindSign",
+};
 
-const KIND_STYLE = {
+const KIND_STYLE: Record<StepKindUi, string> = {
   [TrainingStepKind.Read]: "bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
   [TrainingStepKind.Watch]: "bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
   [TrainingStepKind.Quiz]: "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
   [TrainingStepKind.Show]: "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300",
-  [TrainingStepKind.Sign]: "bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
-} as const;
+  [SIGN]: "bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
+};
 
 /** Published onboarding documents to sign (#588) at the companies the caller
  * runs; a company they can't read gives none. */
@@ -314,6 +322,7 @@ function StepEditor({ step, n, docs, onChange }: { step: TrainingStepView; n: nu
   const { t } = useT();
   const field = "block space-y-1 text-sm";
   const set = (p: Partial<TrainingStepView>) => onChange({ ...step, ...p });
+  const kind = kindOf(step);
   return (
     <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800">
       <label className={field}>
@@ -327,16 +336,16 @@ function StepEditor({ step, n, docs, onChange }: { step: TrainingStepView; n: nu
           {step.url && !videoLinkOk(step.url) && <span className="text-xs text-red-700 dark:text-red-400">{t("train.videoOnly")}</span>}
         </label>
       )}
-      {step.kind === TrainingStepKind.Sign && (
+      {kind === SIGN && (
         <div className="space-y-2">
           <label className={field}>
             <span className="font-medium">{t("train.signDoc")}</span>
             <select
               className={`${input} w-full`}
-              value={step.doc_id === undefined ? "" : String(step.doc_id)}
+              value={step.doc_id ? String(step.doc_id) : ""}
               onChange={(e) => {
                 const d = docs.find((x) => String(x.id) === e.target.value);
-                set({ doc_id: d ? d.id : undefined, title: step.title || (d ? t("train.signTitle", { name: d.name }) : "") });
+                set({ doc_id: d ? d.id : 0n, title: step.title || (d ? t("train.signTitle", { name: d.name }) : "") });
               }}
             >
               <option value="">{t("train.pickDoc")}</option>
@@ -349,13 +358,13 @@ function StepEditor({ step, n, docs, onChange }: { step: TrainingStepView; n: nu
           </label>
           {docs.length === 0 && <p className="text-xs text-slate-600 dark:text-slate-400">{t("train.noSignDocs")}</p>}
           {(() => {
-            const d = docs.find((x) => step.doc_id !== undefined && x.id === step.doc_id);
+            const d = docs.find((x) => x.id === step.doc_id);
             return d?.latest ? <p className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md bg-slate-50 p-2 text-xs dark:bg-slate-900">{d.latest.body}</p> : null;
           })()}
           <p className="text-xs text-slate-600 dark:text-slate-400">{t("train.signHelp")}</p>
         </div>
       )}
-      {step.kind !== TrainingStepKind.Quiz && step.kind !== TrainingStepKind.Sign && (
+      {kind !== TrainingStepKind.Quiz && kind !== SIGN && (
         <label className={field}>
           <span className="font-medium">{step.kind === TrainingStepKind.Show ? t("train.whatToShow") : step.kind === TrainingStepKind.Read ? t("train.text") : t("train.note")}</span>
           <textarea className={`${input} h-28 w-full`} value={step.body} maxLength={20000} onChange={(e) => set({ body: e.target.value })} />
@@ -453,7 +462,7 @@ function StepEditor({ step, n, docs, onChange }: { step: TrainingStepView; n: nu
 function stepSub(s: TrainingStepView, t: ReturnType<typeof useT>["t"]): string {
   if (s.kind === TrainingStepKind.Quiz) return t("train.quizSub", { n: s.questions.length, pass: s.pass_mark, tries: s.max_tries });
   if (s.kind === TrainingStepKind.Watch) return t("train.watchSub", { minutes: s.minutes });
-  if (s.kind === TrainingStepKind.Sign) return s.doc_id === undefined ? t("train.pickDoc") : t("train.signSub");
+  if (kindOf(s) === SIGN) return s.doc_id ? t("train.signSub") : t("train.pickDoc");
   return t("train.minutesN", { n: s.minutes });
 }
 
@@ -585,7 +594,7 @@ export function ProgramBuilder({
               <li key={i} className={`${card} ${open === i ? "border-teal-600" : ""}`}>
                 <div className="flex items-center gap-3">
                   <span className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-sm dark:border-slate-700">{i + 1}</span>
-                  <span className={`rounded px-2 py-0.5 text-xs font-semibold ${KIND_STYLE[s.kind]}`}>{t(KIND_KEY[s.kind])}</span>
+                  <span className={`rounded px-2 py-0.5 text-xs font-semibold ${KIND_STYLE[kindOf(s)]}`}>{t(KIND_KEY[kindOf(s)])}</span>
                   <button type="button" className="flex-1 text-left" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
                     <span className="block font-semibold">{s.title || t("train.untitledStep")}</span>
                     <span className="block text-xs text-slate-500">{stepSub(s, t)}</span>
@@ -620,7 +629,7 @@ export function ProgramBuilder({
             <div className={card}>
               <p className="mb-2 text-sm">{t("train.addStep")}</p>
               <div className="flex flex-wrap gap-2">
-                {[TrainingStepKind.Read, TrainingStepKind.Watch, TrainingStepKind.Quiz, TrainingStepKind.Show, TrainingStepKind.Sign].map((k) => (
+                {[TrainingStepKind.Read, TrainingStepKind.Watch, TrainingStepKind.Quiz, TrainingStepKind.Show, SIGN].map((k) => (
                   <button
                     key={k}
                     type="button"

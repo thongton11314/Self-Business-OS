@@ -4982,7 +4982,8 @@ type TrainingSignOffView = record {
 // A quiz question as staff see it: no right answer.
 type TrainingStaffQuestion = record { answers : vec text; prompt : text };
 type TrainingStaffStep = record {
-  // Sign: the document's latest text and the person's signature.
+  // Sign (#645): the document's latest text and the person's signature.
+  // A step with one is a Sign step; `kind` then reads Read.
   doc : opt TrainingStepDoc;
   url : opt text;
   max_tries : nat32;
@@ -5010,14 +5011,7 @@ type TrainingStepDoc = record {
   // Their newest signature of any version, for the signed copy.
   signature_id : opt nat64;
 };
-type TrainingStepKind = variant {
-  Quiz;
-  Read;
-  Show;
-  // "I agree" and a typed name on an onboarding document (#645).
-  Sign;
-  Watch;
-};
+type TrainingStepKind = variant { Quiz; Read; Show; Watch };
 type TrainingStepState = variant { Now; Later; Done; Locked; Waiting };
 type TrainingStepView = record {
   // Watch: a YouTube or Vimeo link.
@@ -5025,7 +5019,8 @@ type TrainingStepView = record {
   // Quiz: tries before a manager resets it; 0 means no limit.
   max_tries : nat32;
   title : text;
-  // Sign: the onboarding document to sign.
+  // Sign (#645): the onboarding document to sign. A step with one is a
+  // Sign step whatever `kind` says; `kind` then reads Read.
   doc_id : opt nat64;
   body : text;
   kind : TrainingStepKind;

@@ -40,12 +40,17 @@ function dueDate(iso: string): string {
   return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric" });
 }
 
-const KIND: Record<TrainingStepKind, MessageKey> = {
+/** A Sign step (#645) arrives as Read with its document. */
+const SIGN = "Sign" as const;
+type StepKindUi = TrainingStepKind | typeof SIGN;
+const kindOf = (s: TrainingStaffStep): StepKindUi => (s.doc ? SIGN : s.kind);
+
+const KIND: Record<StepKindUi, MessageKey> = {
   [TrainingStepKind.Read]: "train.kindRead",
   [TrainingStepKind.Watch]: "train.kindWatch",
   [TrainingStepKind.Quiz]: "train.kindQuiz",
   [TrainingStepKind.Show]: "train.kindShow",
-  [TrainingStepKind.Sign]: "train.kindSign",
+  [SIGN]: "train.kindSign",
 };
 
 function savePdf(bytes: Uint8Array | number[], name: string) {
@@ -310,13 +315,11 @@ function Player({ api, id, principal, onBack }: { api: MyTrainingApi; id: bigint
             <li key={i} className="py-2">
               <p className="font-medium">{s.title}</p>
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                {t(KIND[s.kind])} · {t(STATE[s.state])}
+                {t(KIND[kindOf(s)])} · {t(STATE[s.state])}
                 {s.kind === TrainingStepKind.Show && s.state !== TrainingStepState.Done && c.sign_off_by.length > 0 ? ` · ${t("myTrain.signsOff", { names: c.sign_off_by.join(", ") })}` : ""}
-                {s.kind === TrainingStepKind.Sign && s.state === TrainingStepState.Done && s.doc?.signed_at_ns !== undefined
-                  ? ` · ${t("myTrain.signedOn", { date: shortDate(s.doc.signed_at_ns) })}`
-                  : ""}
+                {kindOf(s) === SIGN && s.state === TrainingStepState.Done && s.doc?.signed_at_ns !== undefined ? ` · ${t("myTrain.signedOn", { date: shortDate(s.doc.signed_at_ns) })}` : ""}
               </p>
-              {s.kind === TrainingStepKind.Sign && s.state === TrainingStepState.Done && s.doc?.signature_id !== undefined && (
+              {kindOf(s) === SIGN && s.state === TrainingStepState.Done && s.doc?.signature_id !== undefined && (
                 <button type="button" className="text-sm text-emerald-800 underline dark:text-emerald-400" disabled={pdf.isPending} onClick={() => pdf.mutate(s)}>
                   {t("myTrain.signedCopy")}
                 </button>
@@ -348,7 +351,7 @@ function StepCard({
   return (
     <article className={`${card} space-y-3`} aria-label={step.title}>
       <div className="flex items-center justify-between gap-2">
-        <span className="rounded-md bg-amber-100 px-2 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t(KIND[step.kind])}</span>
+        <span className="rounded-md bg-amber-100 px-2 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t(KIND[kindOf(step)])}</span>
         {step.minutes > 0 && <span className="text-xs text-slate-500">{t("myTrain.minutes", { n: String(step.minutes) })}</span>}
       </div>
       <h2 className="text-lg font-semibold">{step.title}</h2>
@@ -358,7 +361,7 @@ function StepCard({
           {t("myTrain.openVideo")}
         </a>
       )}
-      {step.kind === TrainingStepKind.Sign ? (
+      {kindOf(step) === SIGN ? (
         <SignForm step={step} busy={busy} onSign={onSign} />
       ) : step.kind === TrainingStepKind.Quiz ? (
         step.state === TrainingStepState.Locked ? (

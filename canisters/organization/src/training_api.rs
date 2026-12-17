@@ -11,8 +11,6 @@ pub enum TrainingStepKind {
     Watch,
     Quiz,
     Show,
-    /// "I agree" and a typed name on an onboarding document (#645).
-    Sign,
 }
 
 impl From<TrainingStepKind> for t::StepKind {
@@ -22,7 +20,6 @@ impl From<TrainingStepKind> for t::StepKind {
             TrainingStepKind::Watch => t::StepKind::Watch,
             TrainingStepKind::Quiz => t::StepKind::Quiz,
             TrainingStepKind::Show => t::StepKind::Show,
-            TrainingStepKind::Sign => t::StepKind::Sign,
         }
     }
 }
@@ -34,7 +31,9 @@ impl From<t::StepKind> for TrainingStepKind {
             t::StepKind::Watch => TrainingStepKind::Watch,
             t::StepKind::Quiz => TrainingStepKind::Quiz,
             t::StepKind::Show => TrainingStepKind::Show,
-            t::StepKind::Sign => TrainingStepKind::Sign,
+            // A new variant would break existing clients (docs/testing.md):
+            // a Sign step goes out as Read with its document set (#645).
+            t::StepKind::Sign => TrainingStepKind::Read,
         }
     }
 }
@@ -62,7 +61,8 @@ pub struct TrainingStepView {
     /// Quiz: tries before a manager resets it; 0 means no limit.
     pub max_tries: u32,
     pub questions: Vec<TrainingQuestionView>,
-    /// Sign: the onboarding document to sign.
+    /// Sign (#645): the onboarding document to sign. A step with one is a
+    /// Sign step whatever `kind` says; `kind` then reads Read.
     pub doc_id: Option<u64>,
 }
 
@@ -90,7 +90,11 @@ impl From<TrainingPlanView> for t::Plan {
                 .steps
                 .into_iter()
                 .map(|s| t::Step {
-                    kind: s.kind.into(),
+                    kind: if s.doc_id.is_some() {
+                        t::StepKind::Sign
+                    } else {
+                        s.kind.into()
+                    },
                     title: s.title,
                     body: s.body,
                     file_id: s.file_id.map(|i| i64::try_from(i).unwrap_or(-1)),
@@ -341,7 +345,8 @@ pub struct TrainingStaffStep {
     pub pass_mark: u32,
     pub max_tries: u32,
     pub questions: Vec<TrainingStaffQuestion>,
-    /// Sign: the document's latest text and the person's signature.
+    /// Sign (#645): the document's latest text and the person's signature.
+    /// A step with one is a Sign step; `kind` then reads Read.
     pub doc: Option<TrainingStepDoc>,
     pub state: TrainingStepState,
     pub tries: u32,

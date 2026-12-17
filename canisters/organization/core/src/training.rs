@@ -380,6 +380,7 @@ fn clean_step(conn: &Connection, ctx: &Ctx, s: &Step, n: usize) -> CoreResult<St
         StepKind::Sign => {
             let doc = s
                 .doc_id
+                .filter(|d| *d > 0)
                 .ok_or_else(|| CoreError::Invalid(format!("step {n} needs a document to sign")))?;
             crate::hr_docs::check_step_doc(conn, ctx, doc).map_err(|e| match e {
                 CoreError::Invalid(m) => CoreError::Invalid(format!("step {n}: {m}")),

@@ -177,7 +177,7 @@ describe("step player", () => {
       signature_id: undefined,
       signed_at_ns: undefined,
     };
-    const signing = { ...copy, steps: [step({}), step({ kind: TrainingStepKind.Sign, title: "Sign the cleaning rules", body: "", state: TrainingStepState.Now, doc })] };
+    const signing = { ...copy, steps: [step({}), step({ kind: TrainingStepKind.Read, title: "Sign the cleaning rules", body: "", state: TrainingStepState.Now, doc })] };
     const signed = {
       ...signing,
       completed_at_ns: 1_797_444_000_000_000_000n,
@@ -204,7 +204,7 @@ describe("step player", () => {
 
   it("doesn't ask again for a version already signed", async () => {
     const doc = { doc_id: 4n, name: "Cleaning rules", version: 1, body: "Rules.", sha256: "a".repeat(64), signed_latest: true, signature_id: 3n, signed_at_ns: 1_797_444_000_000_000_000n };
-    const api = fakeApi({ ...copy, steps: [step({ kind: TrainingStepKind.Sign, title: "Sign", body: "", state: TrainingStepState.Now, doc })] });
+    const api = fakeApi({ ...copy, steps: [step({ kind: TrainingStepKind.Read, title: "Sign", body: "", state: TrainingStepState.Now, doc })] });
     wrap(<MyTrainingScreen api={api} />);
     expect(await screen.findByText(/You already signed this version of Cleaning rules/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "I've done this step" }));

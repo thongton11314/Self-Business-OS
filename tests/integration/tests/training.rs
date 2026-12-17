@@ -490,7 +490,7 @@ fn a_sign_step_signs_the_onboarding_document_inside_the_program() {
     update::<ApiResult<u64>>(&pic, id, owner, "publish_hr_doc", (doc, text.to_string())).unwrap();
     let mut p = plan("Cleaning", vec![plano]);
     p.steps = vec![TrainingStepView {
-        kind: TrainingStepKind::Sign,
+        kind: TrainingStepKind::Read,
         title: "Sign the cleaning rules".into(),
         body: String::new(),
         file_id: None,

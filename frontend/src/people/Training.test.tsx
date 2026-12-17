@@ -184,7 +184,7 @@ test("a Sign step picks a published onboarding document and shows its text (#645
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   const [, plan] = api.save_training_program.mock.calls[0] as unknown as [null, { steps: { kind: TrainingStepKind; doc_id?: bigint }[] }];
-  expect(plan.steps[0]).toEqual(expect.objectContaining({ kind: TrainingStepKind.Sign, doc_id: 11n }));
+  expect(plan.steps[0]).toEqual(expect.objectContaining({ kind: TrainingStepKind.Read, doc_id: 11n }));
 });
 
 test("a Watch step warns about links that aren't YouTube or Vimeo", () => {
