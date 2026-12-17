@@ -245,6 +245,8 @@ pub struct OwnerRemovalView {
     pub closed_at_ns: Option<u64>,
     /// True when it takes away Admin rather than Owner (decision 0051).
     pub removes_admin: Option<bool>,
+    /// When the owner being removed objected (decision 0094).
+    pub objected_at_ns: Option<u64>,
 }
 
 impl From<bos_core::owners::Removal> for OwnerRemovalView {
@@ -266,6 +268,7 @@ impl From<bos_core::owners::Removal> for OwnerRemovalView {
             effective_at_ns: r.effective_at_ns,
             closed_at_ns: r.closed_at_ns,
             removes_admin: Some(r.role == bos_core::owners::RemovedRole::Admin),
+            objected_at_ns: r.objected_at_ns,
         }
     }
 }

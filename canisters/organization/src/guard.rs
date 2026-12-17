@@ -529,6 +529,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("owners_overview", Access::Guarded),
     ("start_owner_removal", Access::Guarded),
     ("cancel_owner_removal", Access::Guarded),
+    ("object_to_owner_removal", Access::Guarded),
     ("start_admin_removal", Access::Guarded),
     ("step_down_admin", Access::Guarded),
     // A new hire confirms their email before day one (#592, board 92).
