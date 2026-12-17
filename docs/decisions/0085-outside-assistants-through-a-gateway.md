@@ -10,7 +10,7 @@ The owner's own Claude or ChatGPT uses Business OS through **DFINITY's ICP conne
 | Topic | Decision |
 | --- | --- |
 | What we publish | `/.well-known/ic-architecture` on the frontend lists **one** canister: a new small `assistant` gateway canister. The organization, files and directory canisters are **not** listed, so the connector refuses any direct call to them. |
-| What the gateway offers | The same reads Ask already uses (queries where possible) and the draft-creating methods, plus `get_api_doc`. Nothing that approves, posts, pays, records a payment, changes access, settings or integrations, exports or erases. |
+| What the gateway offers | The same reads Ask already uses, plus `get_api_doc`. Nothing that approves, posts, pays, records a payment, changes access, settings or integrations, exports or erases. Ask's drafts open on a form in the person's browser, so outside assistants get them in a follow-up once a draft can reach the person another way. |
 | How it reaches data | Each gateway method forwards to the organization canister with the caller's principal. The organization canister trusts only the gateway to forward (same pattern as `Access::FilesCanister`) and still runs the central guard for that person, so the person's role, places and limits apply. |
 | Switch | Off by default in each install. Reuses Ask's admin settings: on or off for the business and per role. First release: owner only. |
 | Audit | Every call through the gateway is logged as "via outside assistant" for the person; drafts as "prepared by the outside assistant for <person>". |
@@ -30,6 +30,7 @@ The connector signs in as the person with the same principal as the browser (our
 
 - One new canister on the confidential subnet: creation fee, idle burn and one extra inter-canister hop per call. Measured per [icp-playbook.md](../icp-playbook.md) and put to the owner before it is created on staging; production as always only by the owner.
 - The manifest is generated in the deploy pipeline per network, served as `application/json`, and excluded from the app's catch-all page.
-- "Questions only" sign-in at the connector blocks update calls, so gateway reads should be queries (composite queries to the organization canister, same subnet) wherever the screen's read allows.
+- Tool calls are update calls so each is audited and counted; the connector's "Questions only" sign-in blocks updates, so the owner signs in with "Actions & questions" (safe: the gateway changes nothing). `get_api_doc` is a composite query.
+- How the two canisters stay in step (shared interface file checked in CI, an interface version on every call, one deploy for both): [assistant-notes.md](../design/assistant-notes.md#staying-in-step).
 - No OQL surface for now.
 - Build issue: #522 (scope and criteria updated to this record).

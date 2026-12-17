@@ -1,0 +1,26 @@
+// What this gateway calls on the organization canister (#522). The test
+// `organization_still_offers_what_the_gateway_calls` fails when
+// canisters/organization/organization.did stops matching it, so neither side
+// can change without the other.
+type ApiError = variant {
+  Internal;
+  Invalid : text;
+  NotFound : text;
+  Denied : text;
+};
+type AskLink = record { path : text; label : text };
+type GatewayCall = record {
+  person : principal;
+  version : nat32;
+  tool : text;
+  input : text;
+};
+type GatewayReply = record {
+  content : text;
+  is_error : bool;
+  link : opt AskLink;
+};
+service : {
+  gateway_call : (GatewayCall) -> (variant { Ok : GatewayReply; Err : ApiError });
+  gateway_doc : () -> (text) query;
+}

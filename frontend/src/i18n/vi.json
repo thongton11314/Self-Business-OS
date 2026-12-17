@@ -17398,5 +17398,29 @@
   "menu.sub.changes": {
     "text": "Thay đổi lương",
     "source": "590c79f4"
+  },
+  "outside.title": {
+    "text": "Trợ lý bên ngoài",
+    "source": "15567bbd"
+  },
+  "outside.what": {
+    "text": "Cho phép Claude hoặc ChatGPT của bạn đọc Business OS với tư cách của bạn, qua trình kết nối Internet Computer của DFINITY. Trợ lý chỉ được đọc: không bao giờ duyệt, thanh toán, ghi sổ, lưu hay thay đổi quyền truy cập, và tên cùng thông tin liên hệ được ẩn như với Hỏi.",
+    "source": "275a4bab"
+  },
+  "outside.on": {
+    "text": "Trợ lý bên ngoài đang bật",
+    "source": "08fc8d38"
+  },
+  "outside.ownerOnly": {
+    "text": "Chỉ chủ sở hữu mới bật hoặc tắt mục này.",
+    "source": "26b56584"
+  },
+  "outside.how": {
+    "text": "Trong Claude hoặc ChatGPT, thêm trình kết nối tùy chỉnh với địa chỉ {url}, đăng nhập bằng Internet Identity và chọn \"Actions & questions\", rồi yêu cầu trợ lý mở ứng dụng này theo địa chỉ của nó.",
+    "source": "3db67a25"
+  },
+  "outside.notYet": {
+    "text": "Cổng trợ lý chưa được cài trên bản ứng dụng này nên trợ lý chưa truy cập được. Cổng sẽ được thêm trong một lần triển khai.",
+    "source": "d1ac14ba"
   }
 }

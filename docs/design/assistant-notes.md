@@ -93,7 +93,7 @@ Board 42 of the [Release 2 job sites, cycle top-up and Ask what-if canvas](https
 
 ## Not in this change
 
-Voice input, photos in the Ask box (receipts are read on the claim form), and drafts of bills, claims or schedule changes from a question. The MCP connector (Release 2).
+Voice input, photos in the Ask box (receipts are read on the claim form), and drafts of bills, claims or schedule changes from a question. Outside assistants are below.
 
 ## Side panel and the screen (#388)
 
@@ -104,3 +104,29 @@ On a desktop, ⌘K or the Ask button opens Ask beside the screen (board 46). The
 When a company's month is signed off, Ask writes a one-page Month in review from that frozen version (`month_review` module). It is written once per version, the first time someone who reads that company's books opens Home after the sign-off (within 45 days), with one model call and no tools. It counts against the owner's Ask limits like a question (`assistant::begin`, holds and the monthly cap); when Ask can't go ahead (no key, turned off, the limit reached) nothing is written and Home says why. A write that fails may be tried again after 10 minutes.
 
 What goes to Anthropic: the month, the basis, the statement totals (sales, expenses, profit, year-to-date profit, cash at start and end, cash flow by kind, liabilities), the largest sales and expense lines by account name, sales tax collected, and the same totals for the month before when it was signed off. No company name, and no names of people, customers or vendors. The review is shown to whoever reads that company's books (Home and Reports), with a one-page PDF of the same text (each download audited) and a link to the month's numbers. Reopening and signing off again makes a new version, so a new review.
+
+## Outside assistants (#522)
+
+Decision [0085](../decisions/0085-outside-assistants-through-a-gateway.md). The owner's own Claude or ChatGPT reads Business OS through DFINITY's ICP connector (`https://mcp.internetcomputer.org/mcp`). We run no MCP server and hand out no tokens.
+
+- **What the connector may call.** Only the canisters an app lists at `/.well-known/ic-architecture`. We list one: the `assistant` gateway (`canisters/assistant`). The organization, files and directory canisters are never listed, so the connector refuses any direct call to them. `frontend/scripts/ii-origins.mjs` writes the file at build time from the environment's mapping, and only once the mapping has an `assistant` id; until then there is no file and the connector reaches nothing.
+- **How a call goes.** The connector signs in as the person (same principal as the browser, from the app's derivation origin) and calls the gateway's `call_tool({tool, input})`, an update. The gateway forwards `gateway_call({person, version, tool, input})` to the organization canister. That method accepts only the id in `PUBLIC_CANISTER_ID:assistant` (`Access::AssistantGateway`, like the files canister) and runs as `person`, so their grants decide. The cost filter drops anyone else.
+- **What runs.** `bos_core::outside_assistant::call`: interface version, access, the owner's switch, owner only for now, a tool from Ask's list, input a JSON object under 10 KB, 300 calls per person per day (`outside_assistant_usage`), then `assistant::run_tool` with the same redaction as Ask, and the audit row `assistant.outside_call` with the tool name (never the input). The turn on or off is `set_outside_assistant` (owner only, high-risk, audited `assistant.outside_settings`), shown on Admin › Integrations under Ask.
+- **Tools.** Ask's read tools and `plan_move` (a link to the filled Move form). Ask's `draft_*` tools are left out for now: their drafts open on a form in the person's browser, which an outside assistant can't reach (follow-up issue).
+- **The guide.** The gateway's `get_api_doc` (a composite query, same subnet) returns `gateway_doc` from the organization canister, built from Ask's tool definitions: calling conventions, then each tool with its description and input schema.
+- **Placeholders** are numbered per call, so `[P1]` in two replies may be two people; the guide says so. Names in a tool's input (plan_move) are looked up as in Ask.
+- **"Questions only" sign-in** at the connector blocks update calls, so `call_tool` (an update, for the audit row and daily count) needs "Actions & questions". That is safe here: the gateway has no other method that changes anything.
+
+### Staying in step
+
+The gateway keeps no copy of the app. New or changed Ask tools reach outside assistants with the next deploy. Three checks stop drift:
+
+1. `canisters/assistant/org_side.did` is what the gateway calls; the gateway's unit test `organization_still_offers_what_the_gateway_calls` fails when `organization.did` no longer offers it (Candid subtyping, so additive changes pass).
+2. `INTERFACE_VERSION` in `canisters/assistant/src/lib.rs` and `bos_core::outside_assistant` must match (integration test); a mismatched pair at runtime refuses with a plain "out of step" message.
+3. `tests/integration/tests/outside_assistant.rs` installs both canisters and calls one through the other.
+
+The gateway's `only_reads_are_offered` test pins its methods to `call_tool`, `get_api_doc` and `health`; a new one is a change to what outside assistants can do and needs the owner (0085).
+
+### Cost
+
+Measured prices from [icp-playbook.md](../icp-playbook.md): creating the canister ~500B cycles (~$0.70) one time; idle a few cents a month (no storage, no timers); each tool call ~20M to 50M cycles (gateway update, one inter-canister call, the tool); 1,000 calls ~50B (~$0.07). The owner approved creating it on staging with a 1T load (2026-12-17); production needs its own approval.
