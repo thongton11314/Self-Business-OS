@@ -98,6 +98,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0092](0092-customers-on-sales-files.md) | Sales files can carry the customer (id, name, email, phone) so file-import places get visits and loyalty; test data uses made-up customers at example.com and 555-01xx; loyalty stays visit based, no points (#675, #676) | 2026-12-17 | Accepted |
 | [0093](0093-staging-main-canister-creates-the-gateway.md) | Staging only: the organization canister creates the assistant gateway on its own subnet from its own balance (at most 1T, keeps 2T, once), with its own controllers including the owner's NNS principal, through a manual workflow on the 0087 staging-tools pattern; production needs its own approval (#697, #677) | 2026-12-17 | Accepted |
 | [0094](0094-add-owner-instead-of-handover.md) | Add owners instead of handing ownership over: owners and Global Admins add and remove owners, a new owner starts when they accept, no 72-hour handover, an owner being removed can object; always at least one owner; promote from the Team list | 2026-12-17 | Accepted (#701) |
+| [0095](0095-invite-someone-new-as-owner.md) | Invite someone new as an owner: Owner under Role on Invitations is Add owner with the invited email confirmed and codes on both sides (#700) | 2026-12-17 | Accepted |
 
 ## Adding or changing a decision
 
