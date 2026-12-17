@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { Api, PublicApi } from "../api/organization";
 import { BillingMethod, CreditStatus, InvoiceDelivery, InvoiceStatus, NodeKindKey, type ClientView, type InvoiceView, type PublicInvoiceView } from "../bindings/organization/organization";
 import { SharedInvoicePage, linkCode } from "../pages/SharedInvoicePage";
-import { InvoicesTab, hourlyClients, isOverdue, lastWeek, toInvoiceLines } from "./InvoicesTab";
+import { InvoicesTab, dueGroup, hourlyClients, invoiceTiles, isOverdue, lastWeek, toInvoiceLines } from "./InvoicesTab";
 import { lineAmount, parseQty, qtyText } from "./math";
 
 const company = { id: 9n, name: "Company A", kind: NodeKindKey.LegalEntity, time_zone: "America/Chicago", archived: false };
@@ -87,6 +87,8 @@ test("sending a draft shows the private link once", async () => {
     send_invoice: send,
   } as unknown as Api;
   render(wrap(<InvoicesTab api={api} principal="p" company={company} units={units} rights={{ work: true, approveCredits: false }} />));
+  // Drafts sit under their own chip (board 148).
+  fireEvent.click(await screen.findByRole("button", { name: "Drafts · 1" }));
   fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
   fireEvent.click(screen.getByRole("button", { name: "Send invoice" }));
   await screen.findByText(/Invoice 1 is ready/);
@@ -185,4 +187,24 @@ test("approved time makes a draft for an hourly client", async () => {
   fireEvent.click(open);
   fireEvent.click(screen.getByRole("button", { name: "Make draft" }));
   await waitFor(() => expect(fill).toHaveBeenCalledWith(4n, expect.any(String), expect.any(String)));
+});
+
+test("open invoices group by due date, and the tiles add up what's owed and paid this month (board 148)", () => {
+  const sent = (over: Partial<InvoiceView>) => invoice({ status: InvoiceStatus.Sent, number: 1n, balance_cents: 10_000n, total_cents: 10_000n, ...over });
+  expect(dueGroup({ due_date: "2026-12-16" }, "2026-12-17")).toBe("overdue");
+  expect(dueGroup({ due_date: "2026-12-24" }, "2026-12-17")).toBe("week");
+  expect(dueGroup({ due_date: "2026-12-25" }, "2026-12-17")).toBe("later");
+  expect(dueGroup({ due_date: undefined }, "2026-12-17")).toBe("later");
+  const all = [
+    sent({ id: 1n, due_date: "2026-12-09" }),
+    sent({ id: 2n, due_date: "2026-12-20", balance_cents: 5_000n }),
+    invoice({ id: 3n, total_cents: 9_750n }),
+    invoice({ id: 4n, status: InvoiceStatus.Paid, balance_cents: 0n, payments: [{ id: 1n, amount_cents: 6_320n, paid_on: "2026-12-02", journal_id: 1n }] }),
+    sent({ id: 5n, due_date: "2026-11-01", payments: [{ id: 2n, amount_cents: 100n, paid_on: "2026-11-30", journal_id: 2n }] }),
+  ];
+  const t = invoiceTiles(all, "2026-12-17");
+  expect(t.overdue).toEqual({ cents: 20_000n, count: 2 });
+  expect(t.week).toEqual({ cents: 5_000n, count: 1 });
+  expect(t.drafts).toEqual({ cents: 9_750n, count: 1 });
+  expect(t.paid).toEqual({ cents: 6_320n, count: 1 });
 });
