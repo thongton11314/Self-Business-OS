@@ -1,11 +1,8 @@
 //! Runs the real-world scenario on a real install (#431, `docs/scenario.md`).
 //!
-//! Usage: scenario_staging <principal|setup|quarter|grant-admin>
+//! Usage: scenario_staging <principal|setup|quarter>
 //!
 //! - `principal` prints the runner's sign-in ID, for the owner to grant Admin.
-//! - `grant-admin` (#658): the runner, as a Global Admin, gives Global Admin to
-//!   the sign-in ID in `GRANT_PRINCIPAL` through the normal `grant_access`. The
-//!   app's rules apply: it starts 24 hours later and the owner is emailed.
 //! - `setup` (once the grant is active): companies, places, titles, invites.
 //!   Safe to run again after a stop: what is already there is reused.
 //! - `quarter` (a day after setup): records, money, the quarter, today's
@@ -28,10 +25,10 @@ use std::time::Duration;
 use candid::Principal;
 use integration_tests::scenario::check::{check, Check};
 use integration_tests::scenario::data::RUNNER;
-use integration_tests::scenario::driver::{call, read, Driver};
+use integration_tests::scenario::driver::{read, Driver};
 use integration_tests::scenario::net::{NetConfig, NetDriver};
 use integration_tests::scenario::{find_places, live_people, load_live, Outcome, Stage};
-use organization::api::{AccessMode, ApiError, ApiResult, GrantRequest, NodeView, RoleKey};
+use organization::api::{ApiError, ApiResult, NodeView};
 
 fn env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
@@ -93,44 +90,6 @@ fn runner_ready(d: &NetDriver) -> Result<(), String> {
     }
 }
 
-/// A sign-in ID as pasted: spaces and line breaks around or inside it dropped.
-fn parse_principal(raw: &str) -> Result<Principal, String> {
-    let text: String = raw.chars().filter(|c| !c.is_whitespace()).collect();
-    if text.is_empty() {
-        return Err("Give the sign-in ID to make a Global Admin.".into());
-    }
-    match Principal::from_text(&text) {
-        Ok(p) if p != Principal::anonymous() && p != Principal::management_canister() => Ok(p),
-        _ => Err(format!("`{text}` isn't a valid sign-in ID.")),
-    }
-}
-
-/// The runner gives Global Admin at the organization to `who` (#658).
-fn grant_admin(d: &NetDriver, who: Principal) -> Result<u64, String> {
-    let nodes: ApiResult<Vec<NodeView>> = read(d, RUNNER, "list_nodes", ());
-    let nodes = nodes.map_err(|e| format!("{e:?}"))?;
-    let root = nodes
-        .iter()
-        .find(|n| n.parent_id.is_none())
-        .ok_or("no organization root")?
-        .id;
-    let r: ApiResult<u64> = call(
-        d,
-        RUNNER,
-        "grant_access",
-        (GrantRequest {
-            custom_role_id: None,
-            principal: who,
-            role: RoleKey::Admin,
-            node_id: root,
-            mode: AccessMode::Operate,
-            valid_from_ns: None,
-            valid_to_ns: None,
-        },),
-    );
-    r.map_err(|e| format!("The app refused: {e:?}"))
-}
-
 fn report(o: &Outcome, checks: &[Check], calls: u32) {
     let mut t = String::from("### Scenario on staging\n\n| What | Count |\n|---|---|\n");
     for (k, v) in &o.counts {
@@ -163,28 +122,9 @@ fn main() {
             ));
             return;
         }
-        "grant-admin" => {
-            let result =
-                parse_principal(&env("GRANT_PRINCIPAL").unwrap_or_default()).and_then(|who| {
-                    runner_ready(&d)?;
-                    grant_admin(&d, who).map(|id| (who, id))
-                });
-            match result {
-                Ok((who, id)) => summary(&format!(
-                    "### Global Admin given\n\nGrant {id}: `{who}` is a Global Admin at the \
-                     organization from 24 hours from now. The owner is emailed; cancel it \
-                     in Settings, Access before then if it wasn't wanted."
-                )),
-                Err(e) => {
-                    summary(&format!("### Global Admin not given\n\n{e}"));
-                    std::process::exit(1);
-                }
-            }
-            return;
-        }
         "setup" | "quarter" => {}
         _ => {
-            eprintln!("usage: scenario_staging <principal|setup|quarter|grant-admin>");
+            eprintln!("usage: scenario_staging <principal|setup|quarter>");
             std::process::exit(2);
         }
     }
@@ -227,26 +167,5 @@ fn main() {
             ));
             std::process::exit(1);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_a_pasted_sign_in_id() {
-        let id = "rnapg-wfkjj-sebg5-b4lvl-x3i3q-jv5pt-63kjw-hvo72-svlz5-sdbxx-iqe";
-        let pasted = "  rnapg-wfkjj-sebg5-b4lvl-x3i3q-jv5pt-63kjw-hvo72-svlz5-s\ndbxx-iqe ";
-        assert_eq!(parse_principal(pasted).unwrap().to_text(), id);
-    }
-
-    #[test]
-    fn refuses_empty_bad_and_anonymous_ids() {
-        assert!(parse_principal("").is_err());
-        assert!(parse_principal("   ").is_err());
-        assert!(parse_principal("not-an-id").is_err());
-        assert!(parse_principal("2vxsx-fae").is_err());
-        assert!(parse_principal("aaaaa-aa").is_err());
     }
 }

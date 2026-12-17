@@ -28,3 +28,5 @@ aes-gcm = { version = "0.10", default-features = false, features = ["aes", "allo
 test-util = []
 # Benchmark dataset and scenarios (canister `bench` feature; never in a release).
 bench = []
+# Staging-only shortcuts (decision 0085): never in a release; see staging_tools.rs.
+staging-tools = []

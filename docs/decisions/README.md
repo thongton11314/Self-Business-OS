@@ -88,6 +88,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0082](0082-a-role-for-each-place.md) | A role for each place: person + role + place, company roles cover their locations, roles add up, no switching; one role per place; Owner, Global Admin and CPA stay one role only; HR may give Staff when adding a job; boards 115 to 120 (#630). Supersedes 0048 | 2026-12-16 | Accepted |
 | [0083](0083-second-person-only-when-there-is-one.md) | A second person checks journals, bank rules, imported bank lines and reconciliations only while a company has two or more people who can work its books; a sole bookkeeper approves their own, marked Self-approved in the audit trail and the CPA package; limits and 24-hour waits stay; board 127 | 2026-12-16 | Accepted |
 | [0084](0084-easy-bookkeeping-for-owners.md) | Bookkeeping made easy for owners: inbox lines explained with Confirm or Change, close matches with the fee booked in one step, Record money in plain words, a live reconcile, Accounting opens on Start here; boards 121 to 128 (#638 to #643) | 2026-12-16 | Accepted |
+| [0085](0085-staging-only-make-owner-now.md) | Staging only: a manual workflow makes someone with access an owner at once (co-owner, or the owner becomes Global Admin), skipping codes, emails and waits; the call exists only in a short-lived staging-tools build, staging's normal module is put back, production never gets it (#667) | 2026-12-17 | Accepted |
 
 ## Adding or changing a decision
 

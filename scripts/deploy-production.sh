@@ -28,6 +28,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/config.sh
 source scripts/production-lib.sh
+# Staging-only builds (decision 0085) never reach production: the module hashes
+# must equal the release's anyway, and no build feature may be set here.
+[[ -z "${ORGANIZATION_FEATURES:-}${BOS_STAGING_TOOLS:-}" ]] || die "unset ORGANIZATION_FEATURES and BOS_STAGING_TOOLS: production builds use no features."
 
 TAG="${1:?release tag, e.g. v0.1.0}"
 ID="${2:-owner}"

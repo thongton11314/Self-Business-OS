@@ -1,1 +1,0 @@
-| 2026-12-17 | The "Scenario on staging" workflow can give Global Admin to a chosen sign-in ID through the runner (normal grant, 24-hour wait), for adding a co-owner while the runner is the only Global Admin | #658; [runbook](hosting-runbook.md#give-global-admin-on-staging-from-github-658) |
