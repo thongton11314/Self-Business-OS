@@ -37,6 +37,9 @@ pub enum Access {
     InvoiceLink,
     /// Only this organization's files canister (inter-canister calls; #79).
     FilesCanister,
+    /// Only this install's `assistant` gateway canister (#522, decision 0085),
+    /// forwarding a person's principal; the core then checks that person.
+    AssistantGateway,
     /// Like `Guarded`, but the cost filter also lets through someone whose access
     /// starts later: a new hire doing onboarding before day one (#77). The core
     /// still checks who may do what.
@@ -68,6 +71,8 @@ pub const HIGH_RISK: &[&str] = &[
     "post_payroll_register",
     "set_code_requirement",
     "reset_codes",
+    // Opens the app to the owner's own outside assistant (#522).
+    "set_outside_assistant",
 ];
 
 /// Every public method and its protection. Must match the Candid file.
@@ -206,6 +211,36 @@ pub const METHODS: &[(&str, Access)] = &[
     ("review_hr_task", Access::Guarded),
     ("skip_hr_task", Access::Guarded),
     ("end_access_now", Access::Guarded),
+    ("held_items", Access::Guarded),
+    ("save_held_item", Access::Guarded),
+    ("give_held_item", Access::Guarded),
+    ("close_holding", Access::Guarded),
+    ("confirm_holding", Access::Guarded),
+    ("person_holdings", Access::Guarded),
+    ("my_holdings", Access::Guarded),
+    ("license_types", Access::Guarded),
+    ("save_license_type", Access::Guarded),
+    ("licenses", Access::Guarded),
+    ("save_license", Access::Guarded),
+    ("check_license", Access::Guarded),
+    ("my_licenses", Access::Guarded),
+    ("job_change_band", Access::Guarded),
+    ("request_job_change", Access::Guarded),
+    ("decide_job_change", Access::Guarded),
+    ("cancel_job_change", Access::Guarded),
+    ("waiting_job_changes", Access::Guarded),
+    ("person_job_changes", Access::Guarded),
+    ("person_history", Access::Guarded),
+    ("hr_docs", Access::Guarded),
+    ("save_hr_doc", Access::Guarded),
+    ("publish_hr_doc", Access::Guarded),
+    ("person_hr_docs", Access::Guarded),
+    ("add_hr_doc_upload", Access::Guarded),
+    ("review_hr_doc_upload", Access::Guarded),
+    // A new hire reads and signs their own documents before day one (#588).
+    ("my_hr_docs", Access::NewHire),
+    ("sign_hr_doc", Access::NewHire),
+    ("signed_hr_doc_pdf", Access::NewHire),
     ("set_hr_task", Access::NewHire),
     ("my_onboarding", Access::NewHire),
     ("my_time", Access::Guarded),
@@ -370,6 +405,10 @@ pub const METHODS: &[(&str, Access)] = &[
     ("bill_aging", Access::Guarded),
     ("redeem_file_ticket", Access::FilesCanister),
     ("file_stored", Access::FilesCanister),
+    ("gateway_call", Access::AssistantGateway),
+    ("gateway_doc", Access::Public),
+    ("outside_assistant", Access::Guarded),
+    ("set_outside_assistant", Access::Guarded),
     ("my_timesheet_week", Access::Guarded),
     ("submit_timesheet", Access::Guarded),
     ("timesheets_to_approve", Access::Guarded),
@@ -513,6 +552,14 @@ pub const METHODS: &[(&str, Access)] = &[
     ("unlink_bank_feed", Access::Guarded),
     ("bank_line_detail", Access::Guarded),
     ("match_bank_line", Access::Guarded),
+    ("bank_reconcile_work", Access::Guarded),
+    ("tick_bank_reconcile", Access::Guarded),
+    ("preview_record_money", Access::Guarded),
+    ("record_money", Access::Guarded),
+    ("match_bank_line_with", Access::Guarded),
+    ("bank_inbox_guesses", Access::Guarded),
+    ("confirm_sure_bank_lines", Access::Guarded),
+    ("bank_done_by_itself", Access::Guarded),
     ("categorize_bank_line", Access::Guarded),
     ("exclude_bank_line", Access::Guarded),
     ("undo_bank_line", Access::Guarded),
@@ -603,6 +650,13 @@ pub const BENCH_METHODS: &[(&str, Access)] = &[
 #[cfg(not(feature = "bench"))]
 pub const BENCH_METHODS: &[(&str, Access)] = &[];
 
+/// Staging-only methods (the `staging-tools` feature, decision 0087; never in a
+/// release, and not in the Candid file).
+#[cfg(feature = "staging-tools")]
+pub const STAGING_METHODS: &[(&str, Access)] = &[("staging_make_owner", Access::Controller)];
+#[cfg(not(feature = "staging-tools"))]
+pub const STAGING_METHODS: &[(&str, Access)] = &[];
+
 /// Query methods (#454). Called as an update by anyone but a controller,
 /// one is dropped in `inspect_message`: the reply is the same, the canister
 /// would pay for it. Must match the Candid file (test in lib.rs).
@@ -610,6 +664,8 @@ pub const QUERIES: &[&str] = &[
     "my_availability",
     "availability_to_approve",
     "availability_at",
+    "gateway_doc",
+    "outside_assistant",
     "my_shift_requests",
     "shift_requests_to_approve",
     "open_shifts_at",
@@ -621,6 +677,10 @@ pub const QUERIES: &[&str] = &[
     "audit_search",
     "backups",
     "bank_line_detail",
+    "bank_reconcile_work",
+    "preview_record_money",
+    "bank_inbox_guesses",
+    "bank_done_by_itself",
     "bank_reconciliation",
     "bank_rule_suggestions",
     "bank_transfer_candidates",
@@ -667,17 +727,22 @@ pub const QUERIES: &[&str] = &[
     "groups",
     "handover_candidates",
     "health",
+    "held_items",
     "hire_requests",
     "home_targets",
     "home_view",
     "hosting_health",
     "hr_checklists",
+    "hr_docs",
     "hr_key_version",
     "hr_template",
     "insights",
     "invariants",
     "invoice_aging",
+    "job_change_band",
     "joining_leaving",
+    "license_types",
+    "licenses",
     "list_accounts",
     "list_approval_limits",
     "list_attachments",
@@ -722,6 +787,9 @@ pub const QUERIES: &[&str] = &[
     "my_code_status",
     "my_email_status",
     "my_files",
+    "my_holdings",
+    "my_hr_docs",
+    "my_licenses",
     "my_onboarding",
     "my_pay_stubs",
     "my_perf_reviews",
@@ -746,7 +814,11 @@ pub const QUERIES: &[&str] = &[
     "perf_review_areas",
     "perf_review_cycles",
     "perf_review_team",
+    "person_history",
+    "person_holdings",
+    "person_hr_docs",
     "person_identity_link",
+    "person_job_changes",
     "person_moves",
     "petty_cash_fund",
     "place_time",
@@ -791,6 +863,7 @@ pub const QUERIES: &[&str] = &[
     "view_shared_files",
     "view_shared_invoice",
     "waiting_budgets",
+    "waiting_job_changes",
     "whoami",
     "work_style",
 ];
@@ -799,6 +872,7 @@ pub fn access_of(method: &str) -> Option<Access> {
     METHODS
         .iter()
         .chain(BENCH_METHODS)
+        .chain(STAGING_METHODS)
         .find(|(m, _)| *m == method)
         .map(|(_, a)| *a)
 }
@@ -1246,6 +1320,62 @@ pub fn files<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
+/// This install's `assistant` gateway canister (#522), from the id icp-cli sets
+/// on every canister it deploys. None until the gateway exists on a network, so
+/// `gateway_call` refuses everyone there.
+pub fn assistant_gateway() -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = "PUBLIC_CANISTER_ID:assistant";
+        ic_cdk::api::env_var_name_exists(name).then(|| ic_cdk::api::env_var_value(name))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        None
+    }
+}
+
+/// A call the gateway forwards for `person` (#522). Only the gateway may make it;
+/// the core runs as `person`, so their grants decide. Denials are audited under
+/// the person.
+pub fn gateway<R>(
+    method: &str,
+    person: Principal,
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    debug_assert_eq!(
+        access_of(method),
+        Some(Access::AssistantGateway),
+        "{method}"
+    );
+    let caller = ctx();
+    if assistant_gateway().as_deref() != Some(caller.actor.as_str()) {
+        db::with_conn(|c| access::audit_denied(c, &caller, method, None));
+        return Err(ApiError::Denied(format!(
+            "{method} is for this install's assistant gateway"
+        )));
+    }
+    let ctx = Ctx {
+        actor: person.to_text(),
+        now_ns: caller.now_ns,
+    };
+    reject_anonymous(method, &ctx)?;
+    count_call(&ctx)?;
+    refuse_if_frozen(method)?;
+    let r = db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
+        Ok(r) => Ok(r),
+        Err(e @ bos_core::CoreError::Denied(_)) => {
+            access::audit_denied(c, &ctx, method, None);
+            Err(e.into())
+        }
+        Err(e) => Err(e.into()),
+    });
+    if is_update_call() {
+        crate::stats::record(method, r.is_ok(), crate::stats::instructions());
+    }
+    r
+}
+
 /// Cost filter for update calls (not a security check): drop calls from the
 /// anonymous principal and from principals with no grant before they cost cycles.
 pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, now_ns: u64) -> bool {
@@ -1296,6 +1426,8 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         }
         // Called by the files canister, never by a person.
         Some(Access::FilesCanister) => false,
+        // Called by the gateway canister, never by a person.
+        Some(Access::AssistantGateway) => false,
         Some(Access::NewHire) => {
             is_person(caller)
                 && db::with_conn(|c| {

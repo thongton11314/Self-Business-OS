@@ -415,6 +415,11 @@ pub struct JoinLeaveStep {
     pub skip_reason: Option<String>,
     /// Final pay rule: tx_resigned, tx_let_go, tx_unsure or check_state.
     pub rule: Option<String>,
+    /// A hand-back row (#586): the holding to close, the item's kind (`key`,
+    /// `card`...), and once closed `returned`, `not_returned` or `written_off`.
+    pub holding_id: Option<u64>,
+    pub item_kind: Option<String>,
+    pub outcome: Option<String>,
 }
 
 /// Someone joining or leaving, with every step in order.
@@ -479,6 +484,9 @@ impl From<bos_core::joining::Pipeline> for JoinLeaveView {
                     submitted: s.submitted,
                     skip_reason: s.skip_reason,
                     rule: s.rule,
+                    holding_id: s.holding_id.map(u),
+                    item_kind: s.item_kind,
+                    outcome: s.outcome,
                 })
                 .collect(),
             status: match p.status {

@@ -384,6 +384,14 @@ Only when the owner asks: it writes a quarter of made-up business into the stagi
 
 It runs as the CI staging deploy key only to derive the scenario people's keys and to read the invariants ([0062](decisions/0062-staging-scenario-keys-from-the-deploy-key.md)); the people are app sign-ins, never controllers. To stop it for good, take the runner's Admin role away in the app. Rotating the deploy key changes every scenario person.
 
+### Staging: make someone an owner at once (0087)
+
+Only when the owner asks, and on staging only. The new owner signs in once and gets access first (for example a Staff invite). An open ownership handover between the same two people that ends the same way is finished by the run; any other open handover is cancelled first (Admin, Owner). Then Actions → **Staging: make owner now** → Run workflow: **from** is the current owner's sign-in ID (on Me), **to** is the new owner's, **then** is `admin` (the current owner becomes a Global Admin) or `owner` (both stay owners). It builds the staging-tools variant from the commit staging runs, upgrades the organization canister to it, makes the call, then puts back the module staging ran before and checks its hash (two upgrades, about 60 to 120B cycles). It needs staging to run a build from after #667; if not, run Deploy staging first. Every owner is emailed and the change is audited. Production has no such call ([0087](decisions/0087-staging-only-make-owner-now.md)).
+
+### Assistant gateway (#522, decision 0085)
+
+`canisters/assistant` lets the owner's own Claude or ChatGPT read the app through DFINITY's ICP connector. It is built and tested with the other canisters but is **not yet in any environment**: no canister exists, so the frontend publishes no `/.well-known/ic-architecture` and the connector reaches nothing. Adding it is a separate change to `icp.yaml` and `scripts/config.sh` (deploy list, smoke test, cycles monitor), then the owner creates it with `scripts/create-canisters.sh staging ...` (it creates only what is missing; 1T cycles, approved 2026-12-17 for staging). Production needs the owner's own approval.
+
 ### Add a staging controller from GitHub (#124)
 
 To let another of your own principals control staging (for example your NNS app ID, so you can see balances and top up from a phone, [0021](decisions/0021-owner-nns-principal-controls-staging.md)): open **Actions**, pick **Add staging controller**, press **Run workflow**, paste the principal and run it. It runs as the CI deploy key and only adds; existing controllers stay. In the NNS app, open Canisters and link each staging canister by its ID (`.icp/data/mappings/staging.ids.json`) to see its cycles and add more.

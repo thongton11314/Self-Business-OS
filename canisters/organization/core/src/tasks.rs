@@ -78,6 +78,47 @@ pub struct Task {
     pub late: bool,
     /// The receipt or bill file shown on the Tasks card (#387), for claims and bills.
     pub file_id: Option<i64>,
+    /// Timesheets only: hours against the published schedule (#617).
+    pub sheet: Option<SheetCheck>,
+}
+
+/// A timesheet's hours against the person's published shifts at that place
+/// that week, for "matches the schedule" in Needs you (#617, board 104).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SheetCheck {
+    pub worked_min: i64,
+    pub scheduled_min: i64,
+    pub overtime_min: i64,
+}
+
+/// Worked within this of the schedule counts as matching (#617).
+pub const MATCH_TOLERANCE_MIN: i64 = 15;
+
+impl SheetCheck {
+    /// Safe to approve in bulk: a schedule exists, the hours match it and
+    /// there is no overtime.
+    pub fn matches(&self) -> bool {
+        self.scheduled_min > 0
+            && self.overtime_min == 0
+            && (self.worked_min - self.scheduled_min).abs() <= MATCH_TOLERANCE_MIN
+    }
+}
+
+/// Minutes of published shifts for a person at a place in the week from
+/// `week_start` (a Monday), counting a shift in the week it starts.
+pub(crate) fn scheduled_minutes(
+    conn: &Connection,
+    person_id: i64,
+    place_id: i64,
+    week_start: &str,
+) -> CoreResult<i64> {
+    Ok(conn.query_row(
+        "SELECT COALESCE(SUM(end_ns - start_ns), 0) / 60000000000 FROM shift
+         WHERE place_id = ?1 AND person_id = ?2 AND published = 1
+           AND day >= ?3 AND day < date(?3, '+7 days')",
+        rusqlite::params![place_id, person_id, week_start],
+        |r| r.get(0),
+    )?)
 }
 
 impl Task {
@@ -124,6 +165,10 @@ pub fn record_path(record: &str) -> Option<String> {
         "schedule" => "/today".into(),
         "job_move" => "/admin/people".into(),
         "hr_task" => format!("/people/joining?item={id}"),
+        "holding" => "/people/items".into(),
+        "license" => "/people/licenses".into(),
+        "hr_doc" => "/me".into(),
+        "job_change" => format!("/people/changes?change={id}"),
         "perf_review" | "perf_self" | "perf_ack" => format!("/people/reviews?review={id}"),
         "training_signoff" | "training_reset" | "training_late" => {
             format!("/people/training?tab=progress&copy={id}")
@@ -201,6 +246,7 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
                 due_date: Some(date_of(add_business_days(arrived, LATE_BUSINESS_DAYS))),
                 late: business_days_between(arrived, today) >= LATE_BUSINESS_DAYS,
                 file_id: file,
+                sheet: None,
             });
         };
     for c in soft(claims::to_review(conn, ctx))? {
@@ -223,7 +269,21 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
             c.file_id,
         );
     }
+    let mut checks = Vec::new();
     for s in soft(timesheet::to_approve(conn, ctx))? {
+        checks.push((
+            s.sheet.id,
+            SheetCheck {
+                worked_min: s.sheet.minutes,
+                scheduled_min: scheduled_minutes(
+                    conn,
+                    s.sheet.person_id,
+                    s.sheet.place_id,
+                    &s.sheet.week_start,
+                )?,
+                overtime_min: s.sheet.overtime_minutes,
+            },
+        ));
         let at: i64 = conn.query_row(
             "SELECT submitted_at_ns FROM timesheet WHERE id = ?1",
             [s.sheet.id],
@@ -306,6 +366,9 @@ pub fn approvals(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
             b.sent_at_ns,
             None,
         );
+    }
+    for t in out.iter_mut().filter(|t| t.kind == Kind::Timesheet) {
+        t.sheet = checks.iter().find(|(id, _)| *id == t.id).map(|(_, c)| *c);
     }
     Ok(out)
 }
@@ -406,6 +469,7 @@ pub fn inbox(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Task>> {
             since_ns: r.get::<_, i64>(5)? as u64,
             late: due.as_deref().is_some_and(|d| d < today.as_str()),
             file_id: None,
+            sheet: None,
             due_date: due,
         })
     })?;
@@ -1126,6 +1190,7 @@ mod path_tests {
             due_date: None,
             late: false,
             file_id: None,
+            sheet: None,
         }
     }
 

@@ -132,32 +132,31 @@ else
     "update docs/STATUS.md, a decision record or the runbook in the same PR; use the no-docs-needed label only if no doc is affected, and say why in the PR"
 fi
 
-# Rule 6: a new migration's number must be free on the base and follow on
-# from its last one. Renamed files show up under their new name.
-new_migrations="$(grep -E "^$migrations_dir/[0-9]{4}_[^/]+\.sql$" <<<"$files" | sed 's#.*/##' | sort -u || true)"
+# Rule 6 (decision 0086, #662): a new migration is named YYYYMMDDHHMM_slug.sql
+# (UTC), stamped later than every migration on the base, so migrations apply
+# in one order everywhere. Numbered files stop at 0114. Renamed files show up
+# under their new name.
+new_migrations="$(grep -E "^$migrations_dir/[^/]+\.sql$" <<<"$files" | sed 's#.*/##' | sort -u || true)"
 if [[ -z "$new_migrations" ]]; then
-  ok "migration numbers (no migration changed)"
+  ok "migration names (no migration changed)"
 else
-  on_base="$(base_migrations | grep -E '^[0-9]{4}_.+\.sql$' | sort -u || true)"
+  on_base="$(base_migrations | grep -E '\.sql$' | sort -u || true)"
   added="$(comm -23 <(echo "$new_migrations") <(echo "$on_base") | sed '/^$/d')"
-  last="$(sed -n 's/^\([0-9]\{4\}\)_.*/\1/p' <<<"$on_base" | sort -n | tail -1)"
-  last=$((10#${last:-0}))
-  next=$last bad=""
+  newest="$(sed -n 's/^\([0-9]\{12\}\)_.*/\1/p' <<<"$on_base" | sort -n | tail -1)"
+  newest="${newest:-0}"
+  bad=""
   for f in $added; do
-    n=$((10#${f:0:4}))
-    taken="$(grep -E "^${f:0:4}_" <<<"$on_base" | head -1 || true)"
-    next=$((next + 1))
-    if [[ -n "$taken" ]]; then
-      bad+="$f clashes with $taken on the base. "
-    elif (( n != next )); then
-      bad+="$f should be $(printf '%04d' "$next"). "
+    if [[ ! "$f" =~ ^[0-9]{12}_[a-z0-9_]+\.sql$ ]]; then
+      bad+="$f is not named YYYYMMDDHHMM_slug.sql. "
+    elif (( 10#${f:0:12} <= 10#$newest )); then
+      bad+="$f is not later than $newest on the base. "
     fi
   done
   if [[ -z "$bad" ]]; then
-    ok "migration numbers (next free after $(printf '%04d' "$last"))"
+    ok "migration names (stamped after ${newest/#0/the numbered ones})"
   else
-    fail "free, consecutive migration numbers: $bad" \
-      "merge the base branch, rename the file to the next free number ($(printf '%04d' $((last + 1))) onward), update MIGRATIONS in migrate.rs and regenerate the .did"
+    fail "time-stamped migration names: $bad" \
+      "merge the base branch, then run scripts/migration-stamp.sh <file> to rename it to the current UTC time (nothing else to edit)"
   fi
 fi
 

@@ -49,7 +49,10 @@ pub fn draft_tools() -> Value {
         {
             "name": "draft_scenario",
             "description": "Drafts a what-if scenario and returns its 36-month projection against the current pace: profit in year 1 and over 3 years, the lowest cash and its month, the cash floor, loan interest and what is still owed, and the month the change pays for itself. Nothing is saved; the person saves it from the draft card or opens it in What-if. Use it for questions like \"what if we open a location with a loan\" or \"what if we hire two technicians\". scope_id is the organization or a company id from list_places. Month 1 is next month; the result gives month 1 as YYYYMM, so turn \"next spring\" into a month number. Money is in cents; percentages and rates in basis points (5% = 500). For a follow-up (\"make it 7 years\"), call it again with every lever, the change applied. If an amount the lever needs isn't in the question, ask the person for it instead of guessing. Fields a lever kind doesn't use are null.",
-            "strict": true,
+            // Not strict: its twelve nullable lever fields alone would take most of
+            // the API's 16 union-type parameters per request, and over the limit
+            // every question fails with a 400 (#656). `lever_from` checks the input.
+            "strict": false,
             "input_schema": {
                 "type": "object",
                 "properties": {

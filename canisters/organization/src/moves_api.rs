@@ -62,6 +62,8 @@ pub struct MovePlanView {
     pub shifts_removed: u32,
     pub claims_waiting: u32,
     pub old_manager_id: Option<u64>,
+    /// Items held at the old place (#586), to hand back or pass on.
+    pub items_held: Vec<String>,
 }
 
 impl From<m::MovePlan> for MovePlanView {
@@ -80,6 +82,7 @@ impl From<m::MovePlan> for MovePlanView {
             shifts_removed: p.shifts_removed,
             claims_waiting: p.claims_waiting,
             old_manager_id: p.old_manager_id.map(u),
+            items_held: p.items_held,
         }
     }
 }

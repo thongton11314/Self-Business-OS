@@ -16,6 +16,8 @@ import {
   BankPage,
   BillsPage,
   BooksPage,
+  AccountingStartPage,
+  AccountantToolsPage,
   SharedFilesPage,
   SharedInvoicePage,
   SalesPage,
@@ -54,6 +56,10 @@ import {
   WelcomePage,
   MyTrainingPage,
   TrainingPage,
+  HeldItemsPage,
+  LicensesPage,
+  HrDocsPage,
+  ChangesPage,
 } from "./pages/lazy";
 
 export const queryClient = new QueryClient({
@@ -103,6 +109,7 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
       if (item.id === "home") return <HomePage />;
       if (item.id === "admin") return <AdminPage roles={roles} scope={scope} />;
       if (item.id === "books") return <BooksPage />;
+      if (item.id === "accounting") return <AccountingStartPage />;
       if (item.id === "reports") return <ReportsPage />;
       if (item.id === "insights") return <InsightsPage />;
       if (item.id === "more") return <MorePage roles={roles} />;
@@ -135,6 +142,10 @@ const perfReviewsRoute = createRoute({ getParentRoute: () => appRoute, path: "/p
 const joiningRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/joining", component: under("people", JoiningLeavingPage) });
 const myTrainingRoute = createRoute({ getParentRoute: () => appRoute, path: "/me/training", component: MyTrainingPage });
 const trainingRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/training", component: under("people", TrainingPage) });
+const licensesRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/licenses", component: under("people", LicensesPage) });
+const changesRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/changes", component: under("people", ChangesPage) });
+const hrDocsRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/documents", component: under("people", HrDocsPage) });
+const heldItemsRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/items", component: under("people", HeldItemsPage) });
 const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: under("people", PayrollPage) });
 const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: under("insights", DashboardsPage) });
 const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: underAdmin(DashboardBuilderPage) });
@@ -143,6 +154,8 @@ const operationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/ad
 const searchRoute = createRoute({ getParentRoute: () => appRoute, path: "/search", component: SearchPage });
 // Tasks became Home › Needs you (0078): old links, emails and pins still land, with their filter.
 const tasksRoute = createRoute({ getParentRoute: () => appRoute, path: "/tasks", component: () => <Navigate to="/home/needs-you" search={(s: Record<string, unknown>) => s} replace /> });
+// Accounting › Accountant tools (#642): every accountant screen, one click away.
+const accountantToolsRoute = createRoute({ getParentRoute: () => appRoute, path: "/accounting/tools", component: AccountantToolsPage });
 const setupRoute = createRoute({ getParentRoute: () => appRoute, path: "/setup", component: SetupPage });
 
 /** A sub-page with the breadcrumb of its place in the menu above it (#371, #386). */
@@ -185,6 +198,10 @@ const routeTree = rootRoute.addChildren([
     joiningRoute,
     trainingRoute,
     myTrainingRoute,
+    heldItemsRoute,
+    licensesRoute,
+    hrDocsRoute,
+    changesRoute,
     dashboardsRoute,
     dashboardBuilderRoute,
     auditRoute,
@@ -192,6 +209,7 @@ const routeTree = rootRoute.addChildren([
     searchRoute,
     setupRoute,
     tasksRoute,
+    accountantToolsRoute,
   ]),
 ]);
 

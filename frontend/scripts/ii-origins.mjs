@@ -71,10 +71,36 @@ export const APP_METADATA = {
   logo: "/icon-512.png",
 };
 
+/**
+ * The agent manifest (#522, decision 0085), served at
+ * /.well-known/ic-architecture: DFINITY's ICP connector reads and calls only
+ * the canisters an app lists here. We list one, the `assistant` gateway, which
+ * offers Ask's read tools as the signed-in person; the organization, files and
+ * directory canisters are never listed. Null (no file) until the gateway exists
+ * on this network, so the connector can reach nothing.
+ * Spec: https://docs.internetcomputer.org/guides/frontends/service-discoverability/
+ */
+export function architectureFor(assistantId) {
+  if (!assistantId) return null;
+  if (!CANISTER_ID.test(assistantId)) throw new Error(`"${assistantId}" is not a canister id`);
+  return {
+    version: "1.0.0",
+    canisters: [
+      {
+        id: assistantId,
+        name: "assistant",
+        role: "backend",
+        description: "Business OS assistant gateway: reads the business's books, bills, bank, sales and team as the signed-in person, with their access. Read-only. Call get_api_doc() first.",
+      },
+    ],
+  };
+}
+
 /** Reads the environment's mapping and domains and writes the files into dist. */
 export function writeFiles(root, env, dist) {
   const mapping = join(root, ".icp/data/mappings", `${env}.ids.json`);
-  const frontendId = existsSync(mapping) ? JSON.parse(readFileSync(mapping, "utf8")).frontend : undefined;
+  const ids = existsSync(mapping) ? JSON.parse(readFileSync(mapping, "utf8")) : {};
+  const frontendId = ids.frontend;
   const domainsFile = join(root, "frontend/domains", `${env}.txt`);
   const domains = existsSync(domainsFile) ? parseDomains(readFileSync(domainsFile, "utf8")) : [];
   if (domains.length > 0 && !frontendId) throw new Error(`${env} has custom domains but no frontend canister yet`);
@@ -85,6 +111,8 @@ export function writeFiles(root, env, dist) {
   writeFileSync(join(dir, "ii-auth-callbacks"), JSON.stringify({ callbacks: callbacksFor(frontendId) }) + "\n");
   writeFileSync(join(dir, "ii-app-metadata"), JSON.stringify(APP_METADATA) + "\n");
   if (domains.length > 0) writeFileSync(join(dir, "ic-domains"), domains.join("\n") + "\n");
+  const architecture = architectureFor(ids.assistant);
+  if (architecture) writeFileSync(join(dir, "ic-architecture"), JSON.stringify(architecture, null, 2) + "\n");
   return origins;
 }
 
