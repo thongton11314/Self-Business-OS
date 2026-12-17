@@ -1,0 +1,1 @@
+| 2026-12-17 | Invite someone new as an owner approved: Owner under Role on Invitations runs Add owner with the invited email confirmed (decision 0095, board 137) | #700, [design](design/add-owner-2026-12-17.md) |
