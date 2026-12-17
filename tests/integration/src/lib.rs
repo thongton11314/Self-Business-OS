@@ -303,3 +303,40 @@ pub fn confirm_email_by_link(pic: &PocketIc, id: Principal, who: Principal, addr
         call_update::<ApiResult<String>>(pic, id, who, "confirm_email", (code,)).expect("confirm");
     assert!(confirmed.eq_ignore_ascii_case(address));
 }
+
+/// Adds Company A with Location 1 and returns the location: Staff are given
+/// at a location or office, never for the whole business (#673).
+pub fn first_location(pic: &PocketIc, id: Principal, owner: Principal) -> u64 {
+    use organization::api::{
+        ApiResult, BasisKey, EntityTypeKey, NewLegalEntity, NewUnit, NodeKindKey,
+    };
+    let company = call_update::<ApiResult<u64>>(
+        pic,
+        id,
+        owner,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap_or_else(|e| panic!("{e:?}"));
+    call_update::<ApiResult<u64>>(
+        pic,
+        id,
+        owner,
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "Location 1".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap_or_else(|e| panic!("{e:?}"))
+}

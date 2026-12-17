@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       to:
-        description: "The new owner's sign-in ID (they must already have access)"
+        description: "The new owner's sign-in ID (they must already have access), or handover for the person in the current owner's open handover"
         required: true
         type: string
       then:
@@ -60,7 +60,7 @@ jobs:
           gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/wasm.zip"
           unzip -q "$RUNNER_TEMP/wasm.zip" -d "$RUNNER_TEMP/wasm"
           sha="${name#staging-wasm-}"
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Unexpected artifact name $name"; exit 1; }
+          [[ "$sha" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || { echo "::error::Unexpected artifact name $name"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

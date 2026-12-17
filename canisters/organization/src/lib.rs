@@ -5626,6 +5626,24 @@ async fn ask(req: AskRequest) -> ApiResult<AskReply> {
     assistant_api::answer(question, begin).await
 }
 
+/// The tools Ask has run so far for the caller's own question in progress
+/// (#672), shown while they wait. Empty when nothing is being answered.
+#[ic_cdk::query]
+fn ask_steps() -> ApiResult<Vec<assistant_api::AskStep>> {
+    guard::query("ask_steps", |_, ctx| {
+        Ok(assistant_api::steps_of(&ctx.actor))
+    })
+}
+
+/// Counts a thumbs up or down on one of the caller's answers today (#672;
+/// decision 0090: counts only, no words, at most one per question asked).
+#[ic_cdk::update]
+fn rate_ask_answer(up: bool) -> ApiResult<()> {
+    guard::update("rate_ask_answer", None, |c, ctx| {
+        bos_core::assistant::rate_answer(c, ctx, up)
+    })
+}
+
 /// Reads a receipt photo or PDF (at most 1 MB) into the fields of an expense
 /// claim at `location_id` (#106). Nothing is saved: the form shows the fields and
 /// the person saves the claim. Counts as one Ask question; audited as a draft.
@@ -6709,6 +6727,15 @@ fn training_step_done(copy_id: u64, step: u32) -> ApiResult<TrainingCopyView> {
     let cid = id(copy_id)?;
     guard::update("training_step_done", None, |c, ctx| {
         bos_core::training::doing::step_done(c, ctx, cid, step).map(Into::into)
+    })
+}
+
+/// Signs a Sign step's onboarding document: "I agree" and the typed name.
+#[ic_cdk::update]
+fn sign_training_step(copy_id: u64, step: u32, typed_name: String) -> ApiResult<TrainingCopyView> {
+    let cid = id(copy_id)?;
+    guard::update("sign_training_step", None, |c, ctx| {
+        bos_core::training::doing::sign_step(c, ctx, cid, step, &typed_name).map(Into::into)
     })
 }
 

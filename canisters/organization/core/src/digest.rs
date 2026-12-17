@@ -133,7 +133,7 @@ pub fn recipients(conn: &Connection, now_ns: u64) -> CoreResult<Vec<Recipient>> 
         // The owner's grant wins; otherwise their first location.
         let pick = grants
             .iter()
-            .find(|g| g.role == Role::Owner)
+            .find(|g| g.role.is_top())
             .or_else(|| grants.iter().find(|g| g.role == Role::LocationManager));
         if let Some(g) = pick {
             let tz: String = conn.query_row(

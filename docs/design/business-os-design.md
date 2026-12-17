@@ -372,7 +372,7 @@ Rules that apply to every role:
 
 - **Four eyes:** whoever creates a journal, variance or payment record cannot approve it.
 - **Amount limits:** each role can carry an approval limit per company. Above it, the item goes to the next level.
-- **Admins are not bankers:** managing users never includes seeing money, so a compromised admin account cannot read the books.
+- **Admins are not bankers** (superseded by [0088](../decisions/0088-global-admin-is-the-top-role.md)): Global Admin is now the top role and holds every Owner permission, money included; money actions still need an authenticator code whenever the Owner role does.
 - **Dated access:** every grant can have an end date. Temporary cover for a sick manager expires on its own.
 - **Delegation:** a person can only grant capabilities they hold at that place.
 - **Quarterly access review:** the owner gets a list of who can do what and confirms or removes each grant.
@@ -517,7 +517,7 @@ The owner asked how Business OS shows performance, ROI, history over 1 to 3 year
 ### Data model additions
 
 - **Two tags on every transaction line:** business line and program, beside the company and location already there. They fill in automatically: from the client's usual business line, and from any program whose dates and scope match. Staff see no extra field unless the admin turns it on. Running balances and daily metrics roll up by both tags.
-- **Catalogs in Admin, Business setup**, archived and never deleted. Admins manage job titles, business lines and programs. Loans and past-year totals are money data, so only the owner adds or edits them (admins are not bankers):
+- **Catalogs in Admin, Business setup**, archived and never deleted. Admins manage job titles, business lines and programs. Loans and past-year totals are money data, so only the owner and Global Admins add or edit them (0088):
 
 | Catalog | Fields |
 | --- | --- |

@@ -194,7 +194,7 @@ pub fn effective_caps(
 /// What the caller may change: everything changeable (owner), everyday only
 /// (`org.manage` at the organization), or nothing.
 fn editor(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
-    if crate::ops::is_owner(conn, ctx)? {
+    if crate::ops::has_owner_powers(conn, ctx)? {
         return Ok(true);
     }
     let root = crate::org::root(conn)?
@@ -279,7 +279,6 @@ fn record_change(
     custom: Option<i64>,
     c: Cap,
     allowed: bool,
-    by_owner: bool,
     label: &str,
 ) -> CoreResult<Change> {
     let key = role_key(base, custom);
@@ -324,7 +323,8 @@ fn record_change(
         .before(&bit(c, now))
         .after(&bit(c, allowed)),
     )?;
-    if delayed || !by_owner || group(c) == Group::OwnerOnly {
+    // The owner hears about a Global Admin's changes too (0086).
+    if delayed || !crate::ops::is_owner(conn, ctx)? || group(c) == Group::OwnerOnly {
         let word = if allowed { "can now" } else { "can no longer" };
         crate::email::notify_owner(
             conn,
@@ -388,7 +388,7 @@ pub fn set_permission(
             c.key
         )));
     }
-    record_change(conn, ctx, base, custom, c, allowed, by_owner, &label)
+    record_change(conn, ctx, base, custom, c, allowed, &label)
 }
 
 /// Cancels an owner-only change still waiting its 24 hours. Owner only.
@@ -455,16 +455,7 @@ pub fn reset(conn: &Connection, ctx: &Ctx, role: RoleRef) -> CoreResult<u32> {
     )?;
     let mut n = 0;
     for c in diffs {
-        record_change(
-            conn,
-            ctx,
-            base,
-            custom,
-            c,
-            has(base.caps(), c),
-            by_owner,
-            &label,
-        )?;
+        record_change(conn, ctx, base, custom, c, has(base.caps(), c), &label)?;
         n += 1;
     }
     audit::record(
@@ -782,7 +773,8 @@ mod tests {
         let mut checked = 0;
         for r in Role::ALL {
             for c in cap::ALL {
-                for (who, owner) in [(ADMIN, false), (OWNER, true)] {
+                // A Global Admin changes what the owner changes (0088).
+                for (who, owner) in [(ADMIN, true), (OWNER, true)] {
                     for allowed in [true, false] {
                         let got =
                             set_permission(&s.conn, &ctx(who), RoleRef::BuiltIn(r), c.key, allowed);
@@ -810,13 +802,14 @@ mod tests {
     }
 
     #[test]
-    fn an_admin_cannot_touch_money_private_locked_or_fixed_permissions() {
+    fn nobody_touches_locked_or_fixed_permissions() {
         let s = sample();
         let a = ctx(ADMIN);
         let mgr = RoleRef::BuiltIn(Role::LocationManager);
-        for k in OWNER_ONLY {
-            assert!(denied(set_permission(&s.conn, &a, mgr, k, true)), "{k}");
-        }
+        // A Global Admin changes money and private permissions like the owner
+        // (0088); they still wait 24 hours.
+        let ch = set_permission(&s.conn, &a, mgr, "ledger.read", true).unwrap();
+        assert_eq!(ch.effective_from_ns, NOW + HIGH_RISK_DELAY_NS);
         assert!(invalid(set_permission(
             &s.conn,
             &a,
@@ -902,7 +895,7 @@ mod tests {
             true,
         )
         .unwrap();
-        assert!(denied(cancel_change(&s.conn, &ctx(ADMIN), ch.id)));
+        assert!(denied(cancel_change(&s.conn, &ctx(HR), ch.id)));
         assert_eq!(pending(&s.conn, None, NOW).unwrap().len(), 1);
         cancel_change(&s.conn, &ctx(OWNER), ch.id).unwrap();
         assert!(pending(&s.conn, None, NOW).unwrap().is_empty());
@@ -950,12 +943,15 @@ mod tests {
         s.conn
             .execute(
                 "INSERT INTO role_change (role_key, cap_key, allowed, effective_from_ns,
-                     created_by, created_at_ns) VALUES ('admin', 'ledger.post', 1, 0, 'x', 0),
+                     created_by, created_at_ns) VALUES ('admin', 'ledger.post', 0, 0, 'x', 0),
                      ('hr_manager', 'limits.manage', 1, 0, 'x', 0)",
                 [],
             )
             .unwrap();
-        assert!(!keys(&s.conn, Role::Admin, None, NOW).contains(&"ledger.post"));
+        assert!(
+            keys(&s.conn, Role::Admin, None, NOW).contains(&"ledger.post"),
+            "fixed"
+        );
         assert!(!keys(&s.conn, Role::HrManager, None, NOW).contains(&"limits.manage"));
     }
 
@@ -966,8 +962,8 @@ mod tests {
         set_permission(&s.conn, &ctx(ADMIN), mgr, "time.approve", false).unwrap();
         set_permission(&s.conn, &ctx(ADMIN), mgr, "files.share", true).unwrap();
         set_permission(&s.conn, &ctx(OWNER), mgr, "ledger.read", true).unwrap();
-        // An admin can't reset while an owner-only change is waiting.
-        assert!(denied(reset(&s.conn, &ctx(ADMIN), mgr)));
+        // Only the owner or a Global Admin resets (0088).
+        assert!(denied(reset(&s.conn, &ctx(HR), mgr)));
         assert_eq!(reset(&s.conn, &ctx(OWNER), mgr).unwrap(), 2);
         let mut got = keys(&s.conn, Role::LocationManager, None, LATER);
         let mut want: Vec<&str> = Role::LocationManager.caps().iter().map(|c| c.key).collect();
@@ -1082,30 +1078,11 @@ mod tests {
             true,
         )
         .unwrap();
-        // The change is still waiting, but a grant made now outlives the wait.
-        let g = access::grant(
-            &s.conn,
-            &ctx(ADMIN),
-            &GrantInput {
-                principal: "new-manager".into(),
-                role: Role::LocationManager,
-                node_id: s.location_2,
-                mode: Mode::Operate,
-                valid_from_ns: None,
-                valid_to_ns: None,
-                custom_role_id: None,
-            },
-        )
-        .unwrap();
-        let from: i64 = s
-            .conn
-            .query_row(
-                "SELECT valid_from_ns FROM access_grant WHERE id = ?1",
-                [g],
-                |r| r.get(0),
-            )
-            .unwrap();
-        assert!(from as u64 >= NOW + HIGH_RISK_DELAY_NS);
+        // The change is still waiting, but the role already counts as one that
+        // posts to the books, so anyone but the owner and Global Admins giving
+        // it waits 24 hours (0028 #2, 0088).
+        assert!(access::is_sensitive(&s.conn, Role::LocationManager, None, NOW).unwrap());
+        assert!(!access::is_sensitive(&s.conn, Role::Staff, None, NOW).unwrap());
     }
 
     #[test]
