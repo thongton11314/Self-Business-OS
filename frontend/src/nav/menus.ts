@@ -142,15 +142,19 @@ export type SubId =
   | "chart"
   | "journals"
   | "periods"
+  | "ownerMoney"
   | "setup"
-  | "integrations"
-  | "invitations"
+  | "lists"
+  | "access"
+  | "ownership"
   | "roles"
-  | "accessReview"
-  | "dashboardBuilder"
+  | "approvals"
+  | "integrations"
+  | "askSettings"
+  | "alerts"
+  | "security"
   | "operations"
-  | "audit"
-  | "ownership";
+  | "audit";
 
 export interface MenuSub {
   id: SubId;
@@ -199,21 +203,59 @@ const SUB_PATH: Record<SubId, string> = {
   chart: "/books?tab=accounts",
   journals: "/books?tab=journals",
   periods: "/books?tab=periods",
+  ownerMoney: "/accounting/loans",
   setup: "/admin/business",
-  integrations: "/admin/integrations",
-  invitations: "/admin/invitations",
+  lists: "/admin/lists",
+  access: "/admin/access",
+  ownership: "/admin/owner",
   roles: "/admin/roles",
-  accessReview: "/admin/access-review",
-  dashboardBuilder: "/admin/dashboards",
+  approvals: "/admin/approvals",
+  integrations: "/admin/integrations",
+  askSettings: "/admin/ask",
+  alerts: "/admin/alerts",
+  security: "/admin/security",
   operations: "/admin/operations",
   audit: "/admin/audit",
-  ownership: "/admin/owner",
 };
+
+/** Settings tabs in their three groups (0102): the menu and the Settings home show these headings. */
+export type SettingsSection = "business" | "people" | "app";
+export const SETTINGS_SECTION: Partial<Record<SubId, SettingsSection>> = {
+  setup: "business",
+  lists: "business",
+  access: "people",
+  ownership: "people",
+  roles: "people",
+  approvals: "people",
+  integrations: "app",
+  askSettings: "app",
+  alerts: "app",
+  security: "app",
+  operations: "app",
+  audit: "app",
+};
+
+/** The section heading to show before each item: only on its section's first item, and only when the items span two sections or more. */
+export function sectionHeadings(children: readonly MenuSub[]): Map<SubId, SettingsSection> {
+  const out = new Map<SubId, SettingsSection>();
+  const sections = new Set(children.map((c) => SETTINGS_SECTION[c.id]).filter((x) => x !== undefined));
+  if (sections.size < 2) return out;
+  let last: SettingsSection | undefined;
+  for (const c of children) {
+    const s = SETTINGS_SECTION[c.id];
+    if (s && s !== last) out.set(c.id, s);
+    last = s;
+  }
+  return out;
+}
 
 /** Screens a sub-item also stands for, so the menu marks it there: the accountant screens sit under Accountant tools (#642). */
 export const SUB_ALSO: Partial<Record<SubId, string[]>> = {
   accountantTools: ["/books", "/bank?tab=rules", "/bank?tab=import", "/bank?tab=checks"],
   bills: ["/bills?tab=repeating"],
+  // Dashboards builder opens from Insights › Dashboards; inviting and the 90-day review belong to People and access (0102).
+  dashboards: ["/admin/dashboards"],
+  access: ["/admin/invitations", "/admin/access-review"],
 };
 
 /** The tab a screen opens on when the address names none, so the menu marks the right item. */
@@ -230,10 +272,11 @@ const SUB_ORDER: Partial<Record<GroupId, SubId[]>> = {
   bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"],
   people: ["team", "joining", "items", "licenses", "documents", "changes", "training", "time", "reviews", "payroll"],
   insights: ["overview", "dashboards", "oversight", "map", "plans"],
-  accounting: ["accountingStart", "accountantTools"],
-  settings: ["setup", "integrations", "invitations", "roles", "accessReview", "dashboardBuilder", "operations", "audit", "ownership"],
+  accounting: ["accountingStart", "accountantTools", "ownerMoney"],
+  // One job per tab (0102): your business, people, then the app.
+  settings: ["setup", "lists", "access", "ownership", "roles", "approvals", "integrations", "askSettings", "alerts", "security", "operations", "audit"],
 };
-/** Groups whose link isn't their first sub-item: Settings opens access and limits. */
+/** Groups whose link isn't their first sub-item: Settings opens its home, which lists every tab (0102). */
 const GROUP_PATH: Partial<Record<GroupId, string>> = { settings: "/admin" };
 const SUB_RELEASE: Partial<Record<SubId, number>> = { booking: 2 };
 
@@ -254,15 +297,15 @@ const MONEY: Shape = {
   bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"],
   accounting: ["accountingStart", "accountantTools"],
 };
-// Settings follow the Admin page's links (adminLinks): who may open each page.
-const ADMIN_SETTINGS: SubId[] = ["setup", "integrations", "invitations", "roles", "dashboardBuilder", "operations", "audit", "ownership"];
+// Every Settings tab: the owner and Global Admins (0088). The Settings home lists the same tabs.
+const ADMIN_SETTINGS: SubId[] = ["setup", "lists", "access", "ownership", "roles", "approvals", "integrations", "askSettings", "alerts", "security", "operations", "audit"];
 
 /** Groups and sub-items each role brings. A person with several roles gets the union. */
 const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
-  [RoleKey.Owner]: [MANAGING, { people: ["documents", "changes", "payroll"] }, MONEY, { settings: [...ADMIN_SETTINGS, "accessReview"] }],
+  [RoleKey.Owner]: [MANAGING, { people: ["documents", "changes", "payroll"] }, MONEY, { accounting: ["ownerMoney"], settings: ADMIN_SETTINGS }],
   // Global Admin holds every Owner permission (0088): the same menu.
-  [RoleKey.Admin]: [MANAGING, { people: ["documents", "changes", "payroll"] }, MONEY, { settings: [...ADMIN_SETTINGS, "accessReview"] }],
-  [RoleKey.LocationManager]: [MANAGING, { settings: ["invitations"] }],
+  [RoleKey.Admin]: [MANAGING, { people: ["documents", "changes", "payroll"] }, MONEY, { accounting: ["ownerMoney"], settings: ADMIN_SETTINGS }],
+  [RoleKey.LocationManager]: [MANAGING, { settings: ["access"] }],
   [RoleKey.HrManager]: [MANAGING, { people: ["documents", "changes", "payroll"] }],
   [RoleKey.FinanceController]: [MANAGING, MONEY, { settings: ["audit"] }],
   [RoleKey.Accountant]: [{ home: ["homeOverview", "needsYou"] }, MONEY, { reports: [] }],
@@ -271,10 +314,11 @@ const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
 };
 
 /**
- * Technical settings an owner doesn't see while the organization has an Admin (0051).
- * Integrations stays: the owner pastes every outside key there (0020, 0066).
+ * Technical settings an owner doesn't see while the organization has an Admin (0051, 0088):
+ * Roles, and what was Operations, now Security and App health (0102).
+ * Connections stays: the owner pastes every outside key there (0020, 0066).
  */
-export const SETTINGS_SUBS: SubId[] = ["roles", "operations"];
+export const SETTINGS_SUBS: SubId[] = ["roles", "security", "operations"];
 
 /** The grouped desktop menu for these roles (empty when there are none), less any `hide` items. */
 export function menuGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE, hide: readonly SubId[] = []): MenuGroup[] {

@@ -2,6 +2,7 @@
 
 - Status: Accepted. Mockup board 60 approved by the owner on 2026-12-16 in the project thread ("Approve, build it")
 - Approved: 2026-12-16 by the owner, in the project thread (decision card "How should we arrange the left menu?", option "Regroup like QuickBooks and Xero"), recorded on #529
+- Settings row amended by [0102](0102-settings-one-job-per-tab.md): a Settings home and 12 tabs, one job each
 - Updates [0044](0044-streamlined-menus-approvals-ask-profile-timeline.md) Q1 (grouped menus). Phone bars stay as in [0016](0016-design-review-answers.md)
 
 ## Decision

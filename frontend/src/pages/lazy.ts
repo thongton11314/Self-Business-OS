@@ -3,6 +3,14 @@
 import { lazy } from "react";
 
 export const AdminPage = lazy(() => import("./AdminPage").then((m) => ({ default: m.AdminPage })));
+// Settings tabs (0102).
+export const AccessPage = lazy(() => import("./AdminPage").then((m) => ({ default: m.AccessPage })));
+export const ApprovalsPage = lazy(() => import("./AdminPage").then((m) => ({ default: m.ApprovalsPage })));
+export const AlertsPage = lazy(() => import("./AdminPage").then((m) => ({ default: m.AlertsPage })));
+export const ListsPage = lazy(() => import("./BusinessSetupPage").then((m) => ({ default: m.ListsPage })));
+export const OwnerMoneyPage = lazy(() => import("./BusinessSetupPage").then((m) => ({ default: m.OwnerMoneyPage })));
+export const AskSettingsPage = lazy(() => import("./IntegrationsPage").then((m) => ({ default: m.AskSettingsPage })));
+export const SecurityPage = lazy(() => import("../ops/OperationsPage").then((m) => ({ default: m.SecurityPage })));
 export const BankPage = lazy(() => import("./BankPage").then((m) => ({ default: m.BankPage })));
 export const BillsPage = lazy(() => import("./BillsPage").then((m) => ({ default: m.BillsPage })));
 export const BooksPage = lazy(() => import("./BooksPage").then((m) => ({ default: m.BooksPage })));

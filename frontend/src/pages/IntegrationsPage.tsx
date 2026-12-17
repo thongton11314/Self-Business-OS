@@ -1,4 +1,4 @@
-// Admin > Integrations (#70): a card per outside service. Keys are pasted once and
+// Settings › Connections (#70, 0102): a card per outside service. Keys are pasted once and
 // never shown again: the canister returns only the last four characters.
 import { PointOfSaleSettings } from "./SalesPage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,7 +63,6 @@ type Actions = {
 
 export function IntegrationsPage() {
   const { api, principal } = useAuth();
-  const roles = useRoles();
   const qc = useQueryClient();
   const key = ["integrations", principal];
   const { t } = useT();
@@ -105,7 +104,7 @@ export function IntegrationsPage() {
   }
   return (
     <>
-      <IntegrationsScreen view={page.data} isOwner={roles.includes(RoleKey.Owner)} actions={actions} />
+      <IntegrationsScreen view={page.data} actions={actions} />
       {plaidReady(page.data) && (
         <div className="mt-4 max-w-2xl">
           <PlaidBanks />
@@ -116,22 +115,17 @@ export function IntegrationsPage() {
           <FeedAccounts />
         </div>
       )}
-      <div className="max-w-2xl">
-        <AskSettingsCard api={api!} principal={String(principal ?? "")} />
-        <OutsideAssistantCard api={api!} principal={String(principal ?? "")} />
-      </div>
       <PointOfSaleSettings />
     </>
   );
 }
 
-export function IntegrationsScreen({ view, isOwner, actions }: { view: IntegrationsView; isOwner: boolean; actions: Actions }) {
+export function IntegrationsScreen({ view, actions }: { view: IntegrationsView; isOwner?: boolean; actions: Actions }) {
   const { t } = useT();
   return (
     <section className="max-w-2xl">
       <h1 className="text-2xl font-semibold">{t("integ.title")}</h1>
       <p className="mt-1 text-slate-600 dark:text-slate-400">{t("integ.help")}</p>
-      <AlertAddress view={view} isOwner={isOwner} actions={actions} />
       <ul className="mt-6 space-y-4">
         {view.cards.map((c) => (
           <li key={c.service}>
@@ -153,7 +147,47 @@ function useAction() {
   return { run, busy: m.isPending, error };
 }
 
-function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOwner: boolean; actions: Actions }) {
+/** Settings › Alerts and emails (0102): the owner alert address, moved from Connections. */
+export function OwnerAlerts() {
+  const { api, principal } = useAuth();
+  const roles = useRoles();
+  const qc = useQueryClient();
+  const key = ["integrations", principal];
+  const page = useQuery({ queryKey: key, enabled: !!api, queryFn: async () => ok(await api!.list_integrations()) });
+  if (!page.data)
+    return page.isError ? (
+      <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        {page.error.message}
+      </p>
+    ) : null;
+  const actions = {
+    setAlertAddress: async (a: string) => {
+      ok(await api!.set_owner_alert_address(a));
+      await qc.invalidateQueries({ queryKey: key });
+    },
+  };
+  return <AlertAddress view={page.data} isOwner={roles.includes(RoleKey.Owner)} actions={actions} />;
+}
+
+/** Settings › Ask assistant (0102): the model, spend limit and outside assistants, moved from Connections. */
+export function AskSettingsPage() {
+  const { api, principal } = useAuth();
+  const { t } = useT();
+  return (
+    <section className="max-w-2xl">
+      <h1 className="text-2xl font-semibold">{t("menu.sub.askSettings")}</h1>
+      <p className="mt-1 text-slate-600 dark:text-slate-400">{t("settings.job.askSettings")}</p>
+      {api && (
+        <>
+          <AskSettingsCard api={api} principal={String(principal ?? "")} />
+          <OutsideAssistantCard api={api} principal={String(principal ?? "")} />
+        </>
+      )}
+    </section>
+  );
+}
+
+export function AlertAddress({ view, isOwner, actions }: { view: IntegrationsView; isOwner: boolean; actions: Pick<Actions, "setAlertAddress"> }) {
   const [address, setAddress] = useState(view.owner_alert_address ?? "");
   const { t } = useT();
   const { run, busy, error } = useAction();

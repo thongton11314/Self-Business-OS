@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { IntegrationStatus, type IntegrationCard, type IntegrationsView } from "../bindings/organization/organization";
-import { IntegrationsScreen, statusText } from "./IntegrationsPage";
+import { AlertAddress, IntegrationsScreen, statusText } from "./IntegrationsPage";
 import { loadVietnamese, setLanguage } from "../i18n";
 
 const card = (c: Partial<IntegrationCard> = {}): IntegrationCard => ({
@@ -31,11 +31,28 @@ function show(
   };
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <IntegrationsScreen view={v} isOwner={isOwner} actions={actions} />
+      <IntegrationsScreen view={v} actions={actions} />
+      <AlertAddress view={v} isOwner={isOwner} actions={actions} />
     </QueryClientProvider>,
   );
   return actions;
 }
+
+/** Connections only, as the page shows it since the alert address moved to Alerts and emails (0102). */
+function showConnections(v: IntegrationsView) {
+  const actions = { connect: vi.fn(async () => {}), test: vi.fn(), disconnect: vi.fn(async () => {}), setAlertAddress: vi.fn(async () => {}) };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <IntegrationsScreen view={v} actions={actions} />
+    </QueryClientProvider>,
+  );
+}
+
+test("Connections holds services only: the alert address lives on Alerts and emails (0102)", () => {
+  showConnections({ ...view(), owner_alert_address: "owner@example.com" });
+  expect(screen.getByRole("heading", { level: 1, name: "Connections" })).toBeInTheDocument();
+  expect(screen.queryByText("Owner alerts")).not.toBeInTheDocument();
+});
 
 test("status lines are plain and never show more than the last 4 characters", () => {
   expect(statusText(card())).toBe("Not connected");

@@ -17,7 +17,7 @@ test("change a role's everyday permission, then reset it", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: /Home|Good (morning|afternoon|evening)/ })).toBeVisible();
 
   await page.goto("/admin/roles");
-  await expect(page.getByRole("heading", { level: 1, name: "Roles and permissions" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Roles" })).toBeVisible();
   const roles = page.getByRole("navigation", { name: "Roles" });
   const manager = roles.getByRole("button", { name: /Location manager/ });
   await manager.click();

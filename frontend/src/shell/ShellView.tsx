@@ -3,11 +3,11 @@
 // is grouped by the work (#386, 0044; regrouped in 0067, board 60): only the
 // group in use is open, with Pinned and Settings at the bottom.
 import { Link, useRouterState } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { NodeKindKey } from "../bindings/organization/enums";
 import type { RoleKey } from "../bindings/organization/organization";
 import { AppLink } from "../nav/AppLink";
-import { currentPlace, menuGroups, phoneBar, type MenuGroup, type SubId } from "../nav/menus";
+import { currentPlace, menuGroups, sectionHeadings, phoneBar, type MenuGroup, type SubId } from "../nav/menus";
 import type { Place } from "../nav/pins";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
@@ -214,6 +214,9 @@ function MenuGroupItem({ group: g, here, label, needsYou = 0 }: { group: MenuGro
   const open = here?.group === g.id;
   // A group with items is marked by its current item; one without is the screen itself.
   const current = open && g.children.length === 0;
+  // Settings tabs sit under three headings (0102).
+  const headings = sectionHeadings(g.children);
+  const { t } = useT();
   return (
     <li>
       <AppLink path={g.path} className={`${linkClass} ${current ? activeClass : open ? "font-medium" : ""}`} current={current}>
@@ -222,12 +225,17 @@ function MenuGroupItem({ group: g, here, label, needsYou = 0 }: { group: MenuGro
       {open && g.children.length > 0 && (
         <ul className="mb-1 ml-3 border-l border-slate-200 pl-2 dark:border-slate-800">
           {g.children.map((c) => (
-            <li key={c.id}>
-              <AppLink path={c.path} className={`${subClass} ${here?.sub === c.id ? activeClass : ""}`} current={here?.sub === c.id}>
-                {label(`sub.${c.id}`)}
-                {c.id === "needsYou" && <Count n={needsYou} />}
-              </AppLink>
-            </li>
+            <Fragment key={c.id}>
+              {headings.has(c.id) && (
+                <li className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">{t(`settings.section.${headings.get(c.id)!}`)}</li>
+              )}
+              <li>
+                <AppLink path={c.path} className={`${subClass} ${here?.sub === c.id ? activeClass : ""}`} current={here?.sub === c.id}>
+                  {label(`sub.${c.id}`)}
+                  {c.id === "needsYou" && <Count n={needsYou} />}
+                </AppLink>
+              </li>
+            </Fragment>
           ))}
         </ul>
       )}

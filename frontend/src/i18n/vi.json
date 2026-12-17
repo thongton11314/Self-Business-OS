@@ -2291,53 +2291,9 @@
     "text": "Không giới hạn",
     "source": "6de7f47d"
   },
-  "admin.link.business": {
-    "text": "Thiết lập doanh nghiệp",
-    "source": "be038a82"
-  },
   "admin.link.setup": {
     "text": "Thiết lập có hướng dẫn",
     "source": "909ea9d8"
-  },
-  "admin.link.team": {
-    "text": "Nhân viên",
-    "source": "2329c92c"
-  },
-  "admin.link.time": {
-    "text": "Giờ làm của nhân viên",
-    "source": "fab9d665"
-  },
-  "admin.link.payroll": {
-    "text": "Bảng lương",
-    "source": "3b673e3a"
-  },
-  "admin.link.invitations": {
-    "text": "Lời mời",
-    "source": "6c0a8e37"
-  },
-  "admin.link.roles": {
-    "text": "Vai trò",
-    "source": "3e77ce7e"
-  },
-  "admin.link.integrations": {
-    "text": "Kết nối",
-    "source": "e7fbaffa"
-  },
-  "admin.link.dashboards": {
-    "text": "Bảng tổng quan",
-    "source": "4f961498"
-  },
-  "admin.link.operations": {
-    "text": "Vận hành",
-    "source": "a78e754f"
-  },
-  "admin.link.audit": {
-    "text": "Nhật ký kiểm tra",
-    "source": "34742914"
-  },
-  "admin.screens": {
-    "text": "Các màn hình quản trị",
-    "source": "21fc6a71"
   },
   "admin.oversee": {
     "text": "Giám sát",
@@ -2412,8 +2368,8 @@
     "source": "10bb6bc9"
   },
   "admin.access": {
-    "text": "Người dùng và quyền truy cập",
-    "source": "e2043eff"
+    "text": "Ai có quyền truy cập",
+    "source": "af21292f"
   },
   "admin.accessHelp": {
     "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền do chủ sở hữu hoặc Quản trị viên toàn cầu cấp bắt đầu ngay. Do người khác cấp thì quyền Quản trị viên toàn cầu bắt đầu sau 24 giờ và có thể hủy trước thời điểm đó.",
@@ -2913,7 +2869,7 @@
   },
   "integ.title": {
     "text": "Kết nối",
-    "source": "e7fbaffa"
+    "source": "25db363e"
   },
   "integ.help": {
     "text": "Khóa chỉ nhập một lần và không bao giờ hiện lại. Mọi thay đổi đều được email cho chủ sở hữu.",
@@ -3024,8 +2980,8 @@
     "source": "2e7e4ae3"
   },
   "biz.title": {
-    "text": "Thiết lập doanh nghiệp",
-    "source": "be038a82"
+    "text": "Hồ sơ doanh nghiệp",
+    "source": "85a9bb82"
   },
   "biz.organization": {
     "text": "Tổ chức",
@@ -3436,8 +3392,8 @@
     "source": "5340e5c3"
   },
   "roles.title": {
-    "text": "Vai trò và quyền hạn",
-    "source": "c2389e47"
+    "text": "Vai trò",
+    "source": "3e77ce7e"
   },
   "roles.help": {
     "text": "Thay đổi việc mỗi vai trò được làm. Các vai trò có sẵn giữ cài đặt mặc định, và bạn có thể đặt lại bất kỳ vai trò nào.",
@@ -3718,10 +3674,6 @@
   "ops.rec.documentsDetail": {
     "text": "Các tệp không phải biên lai hay sao kê",
     "source": "8b3a466a"
-  },
-  "ops.title": {
-    "text": "Vận hành",
-    "source": "a78e754f"
   },
   "ops.loading": {
     "text": "Đang tải…",
@@ -6254,10 +6206,6 @@
   "wi.compare": {
     "text": "So sánh các giả định đã lưu",
     "source": "e70de874"
-  },
-  "admin.link.accessReview": {
-    "text": "Rà soát quyền truy cập",
-    "source": "451257ad"
   },
   "review.title": {
     "text": "Rà soát quyền truy cập",
@@ -11564,8 +11512,8 @@
     "source": "a28aac63"
   },
   "owner.title": {
-    "text": "Chủ sở hữu",
-    "source": "3eb12505"
+    "text": "Chủ doanh nghiệp và Quản trị viên toàn cầu",
+    "source": "067f938d"
   },
   "owner.help": {
     "text": "Doanh nghiệp luôn có ít nhất một chủ sở hữu. Chủ sở hữu và Quản trị viên toàn cầu thêm chủ sở hữu; người mới chấp nhận bằng mã xác thực của họ và trở thành chủ sở hữu ngay. Để chuyển giao doanh nghiệp, hãy thêm chủ sở hữu mới, rồi rút lui.",
@@ -11710,10 +11658,6 @@
   "owner.why": {
     "text": "Cả hai nhập mã xác thực, cả hai email đều đã xác nhận, và mọi chủ sở hữu và Quản trị viên toàn cầu nhận email ở mỗi bước. Gỡ một chủ sở hữu phải chờ 24 giờ, người đó được báo ngay, và người khác có thể hủy. Doanh nghiệp luôn giữ ít nhất một chủ sở hữu.",
     "source": "e4810631"
-  },
-  "admin.link.owner": {
-    "text": "Chủ sở hữu",
-    "source": "3eb12505"
   },
   "views.title": {
     "text": "Chế độ xem đã lưu",
@@ -11900,8 +11844,8 @@
     "source": "78a7c854"
   },
   "owners.title": {
-    "text": "Chủ sở hữu và Quản trị viên toàn cầu",
-    "source": "067f938d"
+    "text": "Những người đang giữ vai trò",
+    "source": "f1504415"
   },
   "owners.invited": {
     "text": "Được mời làm chủ sở hữu. Đường link dùng được đến {when}.",
@@ -12212,16 +12156,16 @@
     "source": "3b673e3a"
   },
   "menu.sub.setup": {
-    "text": "Thiết lập doanh nghiệp",
-    "source": "be038a82"
+    "text": "Hồ sơ doanh nghiệp",
+    "source": "85a9bb82"
   },
   "menu.sub.integrations": {
     "text": "Kết nối",
-    "source": "e7fbaffa"
+    "source": "25db363e"
   },
   "menu.sub.operations": {
-    "text": "Vận hành",
-    "source": "a78e754f"
+    "text": "Tình trạng ứng dụng",
+    "source": "3791df92"
   },
   "menu.sub.audit": {
     "text": "Nhật ký kiểm tra",
@@ -12287,25 +12231,141 @@
     "text": "Kỳ kế toán",
     "source": "157c54f5"
   },
-  "menu.sub.invitations": {
-    "text": "Lời mời",
-    "source": "6c0a8e37"
-  },
   "menu.sub.roles": {
-    "text": "Vai trò và quyền truy cập",
-    "source": "a883d78f"
-  },
-  "menu.sub.accessReview": {
-    "text": "Rà soát quyền truy cập",
-    "source": "451257ad"
-  },
-  "menu.sub.dashboardBuilder": {
-    "text": "Tạo bảng tổng quan",
-    "source": "e43d6b0f"
+    "text": "Vai trò",
+    "source": "3e77ce7e"
   },
   "menu.sub.ownership": {
-    "text": "Chủ sở hữu",
-    "source": "3eb12505"
+    "text": "Chủ doanh nghiệp và Quản trị viên toàn cầu",
+    "source": "067f938d"
+  },
+  "settings.intro": {
+    "text": "Mỗi thẻ làm một việc. Chọn mục bạn muốn thay đổi.",
+    "source": "967a5245"
+  },
+  "settings.section.business": {
+    "text": "Doanh nghiệp của bạn",
+    "source": "a863321c"
+  },
+  "settings.section.people": {
+    "text": "Nhân sự",
+    "source": "8390060e"
+  },
+  "settings.section.app": {
+    "text": "Ứng dụng",
+    "source": "05fcdac7"
+  },
+  "settings.job.setup": {
+    "text": "Cấu trúc doanh nghiệp: tên, các công ty, địa điểm, khu vực và cách nhóm của bạn làm việc.",
+    "source": "c54daa21"
+  },
+  "settings.job.lists": {
+    "text": "Các tên và mức giá ứng dụng dùng để chọn: mảng kinh doanh, chức danh và bậc lương, chương trình.",
+    "source": "8c21f5bb"
+  },
+  "settings.job.access": {
+    "text": "Ai được đăng nhập, ở đâu và với vai trò nào. Thêm người, chấm dứt quyền truy cập và rà soát mỗi 90 ngày.",
+    "source": "a97ef049"
+  },
+  "settings.job.ownership": {
+    "text": "Thêm hoặc gỡ chủ doanh nghiệp hay Quản trị viên toàn cầu, hoặc tự rút lui.",
+    "source": "f50bf219"
+  },
+  "settings.job.roles": {
+    "text": "Mỗi vai trò được làm gì trong ứng dụng.",
+    "source": "29cb2d54"
+  },
+  "settings.job.approvals": {
+    "text": "Ai duyệt việc gì: hạn mức số tiền và ai kiểm tra bút toán sổ sách.",
+    "source": "5ff18388"
+  },
+  "settings.job.integrations": {
+    "text": "Các dịch vụ bên ngoài và khóa của chúng: Square, ngân hàng, email, bản đồ và tên miền email công ty.",
+    "source": "56825059"
+  },
+  "settings.job.askSettings": {
+    "text": "Mô hình mà Hỏi dùng, hạn mức chi tiêu hằng tháng và trợ lý bên ngoài.",
+    "source": "ac0862ed"
+  },
+  "settings.job.alerts": {
+    "text": "Ứng dụng gửi email gì và cho ai: cảnh báo cho chủ doanh nghiệp và bản tóm tắt hằng tuần.",
+    "source": "cf53792c"
+  },
+  "settings.job.security": {
+    "text": "An toàn đăng nhập: mã xác thực, thời gian phiên và thời gian lưu dữ liệu.",
+    "source": "43c72924"
+  },
+  "settings.job.operations": {
+    "text": "Giữ ứng dụng hoạt động: tình trạng lưu trữ, nạp thêm, sao lưu và chế độ chỉ đọc.",
+    "source": "977b8039"
+  },
+  "settings.job.audit": {
+    "text": "Ai đã làm gì và khi nào. Tìm kiếm và xuất.",
+    "source": "38708184"
+  },
+  "menu.sub.lists": {
+    "text": "Danh mục",
+    "source": "09e2df96"
+  },
+  "menu.sub.access": {
+    "text": "Người dùng và quyền truy cập",
+    "source": "e2043eff"
+  },
+  "menu.sub.approvals": {
+    "text": "Quy tắc phê duyệt",
+    "source": "06097bc5"
+  },
+  "menu.sub.askSettings": {
+    "text": "Trợ lý Hỏi",
+    "source": "6f223302"
+  },
+  "menu.sub.alerts": {
+    "text": "Cảnh báo và email",
+    "source": "25c0bcc0"
+  },
+  "menu.sub.security": {
+    "text": "Bảo mật",
+    "source": "c2fe21db"
+  },
+  "menu.sub.ownerMoney": {
+    "text": "Khoản vay và các năm trước",
+    "source": "bf09d535"
+  },
+  "access.reviewTitle": {
+    "text": "Rà soát quyền truy cập.",
+    "source": "3edfc339"
+  },
+  "access.reviewHelp": {
+    "text": "Mỗi 90 ngày, kiểm tra ai được làm gì. Giữ lại những gì còn cần và chấm dứt phần còn lại.",
+    "source": "854f2d34"
+  },
+  "access.reviewOpen": {
+    "text": "Mở bản rà soát",
+    "source": "b99d0d72"
+  },
+  "access.add": {
+    "text": "Thêm người",
+    "source": "d264c610"
+  },
+  "access.addHelp": {
+    "text": "Người đã dùng Business OS được cấp quyền ngay. Người mới nhận lời mời qua liên kết email hoặc mã QR.",
+    "source": "3f9c9ec1"
+  },
+  "access.addExisting": {
+    "text": "Họ đã dùng Business OS",
+    "source": "bf13742c"
+  },
+  "access.addNew": {
+    "text": "Họ là người mới: gửi lời mời",
+    "source": "e8e73a07"
+  },
+  "ownerMoney.help": {
+    "text": "Các khoản vay doanh nghiệp đang nợ và số liệu tổng của các năm trước khi dùng Business OS. Chúng chỉ hiện trên biểu đồ, không bao giờ vào sổ sách.",
+    "source": "d88f831c"
+  },
+  "ownerMoney.ownersOnly": {
+    "text": "Chỉ chủ doanh nghiệp và Quản trị viên toàn cầu xem được khoản vay và các năm trước.",
+    "source": "1fdd7b7a"
   },
   "tasks.approve": {
     "text": "Duyệt",

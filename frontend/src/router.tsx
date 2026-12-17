@@ -7,12 +7,19 @@ import { useAuth } from "./auth/auth";
 import { ITEMS, CURRENT_RELEASE, homePath, isStaffOnly } from "./nav/menus";
 import { lastSide } from "./home/WorkSwitch";
 import { Centered, SignInPage } from "./pages/SignInPage";
-import { Shell, useRoles, useScope } from "./shell/Shell";
+import { Shell, useRoles } from "./shell/Shell";
 import { PerfReviewsPage } from "./people/PerfReviews";
 import { JoiningLeavingPage } from "./people/JoiningLeaving";
 // Every screen loads on first visit (#44), so the first page load stays small.
 import {
   AdminPage,
+  AccessPage,
+  ApprovalsPage,
+  AlertsPage,
+  ListsPage,
+  OwnerMoneyPage,
+  AskSettingsPage,
+  SecurityPage,
   BankPage,
   BillsPage,
   BooksPage,
@@ -26,7 +33,6 @@ import {
   HomePage,
   SetupPage,
   IntegrationsPage,
-  InvitationsPage,
   RolesPage,
   AccessReviewPage,
   OwnerHandoverPage,
@@ -105,9 +111,8 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
     path: item.path,
     component: function Screen() {
       const roles = useRoles();
-      const scope = useScope();
       if (item.id === "home") return <HomePage />;
-      if (item.id === "admin") return <AdminPage roles={roles} scope={scope} />;
+      if (item.id === "admin") return <AdminPage />;
       if (item.id === "books") return <BooksPage />;
       if (item.id === "accounting") return <AccountingStartPage />;
       if (item.id === "reports") return <ReportsPage />;
@@ -130,7 +135,15 @@ const screenRoutes = ITEMS.filter((i) => i.release <= CURRENT_RELEASE).map((item
 
 // Admin sub-pages (reached from Admin; the canister decides who may use them).
 const integrationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/integrations", component: underAdmin(IntegrationsPage) });
-const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/invitations", component: underAdmin(InvitationsPage) });
+// Inviting moved into People and access (0102): old links open it on the invite form.
+const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/invitations", component: () => <Navigate to="/admin/access" search={{ add: "new" }} replace /> });
+const accessRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/access", component: underAdmin(AccessPage) });
+const approvalsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/approvals", component: underAdmin(ApprovalsPage) });
+const listsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/lists", component: underAdmin(ListsPage) });
+const askSettingsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/ask", component: underAdmin(AskSettingsPage) });
+const alertsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/alerts", component: underAdmin(AlertsPage) });
+const securityRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/security", component: underAdmin(SecurityPage) });
+const ownerMoneyRoute = createRoute({ getParentRoute: () => appRoute, path: "/accounting/loans", component: under("accounting", OwnerMoneyPage) });
 const rolesRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/roles", component: underAdmin(RolesPage) });
 const plansRoute = createRoute({ getParentRoute: () => appRoute, path: "/plans", component: PlansPage });
 const ownerRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/owner", component: underAdmin(OwnerHandoverPage) });
@@ -148,7 +161,8 @@ const hrDocsRoute = createRoute({ getParentRoute: () => appRoute, path: "/people
 const heldItemsRoute = createRoute({ getParentRoute: () => appRoute, path: "/people/items", component: under("people", HeldItemsPage) });
 const payrollRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/payroll", component: under("people", PayrollPage) });
 const dashboardsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dashboards", component: under("insights", DashboardsPage) });
-const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: underAdmin(DashboardBuilderPage) });
+// Built from Insights › Dashboards (0102); the address stays.
+const dashboardBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/dashboards", component: under("insights", DashboardBuilderPage) });
 const auditRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/audit", component: underAdmin(AuditPage) });
 const operationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/admin/operations", component: underAdmin(OperationsPage) });
 const searchRoute = createRoute({ getParentRoute: () => appRoute, path: "/search", component: SearchPage });
@@ -186,6 +200,13 @@ const routeTree = rootRoute.addChildren([
     ...screenRoutes,
     integrationsRoute,
     invitationsRoute,
+    accessRoute,
+    approvalsRoute,
+    listsRoute,
+    askSettingsRoute,
+    alertsRoute,
+    securityRoute,
+    ownerMoneyRoute,
     rolesRoute,
     accessReviewRoute,
     ownerRoute,

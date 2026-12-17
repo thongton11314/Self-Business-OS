@@ -3,7 +3,7 @@ import vi from "./vi.json";
 import { formatDate, formatMonth, localizeDates, shortDate, longDate, formatMoney, loadVietnamese, sourceHash, translate, translateCount, type MessageKey, type Translations } from ".";
 
 /** Keys built at run time from a prefix (menus by id, roles by key). */
-const DYNAMIC = ["menu.", "role."];
+const DYNAMIC = ["menu.", "role.", "settings."];
 
 /** Every source file outside tests, bindings and this folder. */
 const files = import.meta.glob<string>(["../**/*.ts", "../**/*.tsx", "!../**/*.test.ts", "!../**/*.test.tsx", "!../bindings/**", "!./**"], { query: "?raw", import: "default", eager: true });

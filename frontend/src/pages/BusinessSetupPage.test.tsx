@@ -103,7 +103,7 @@ test("in Vietnamese, business setup reads in Vietnamese", async () => {
   setLanguage("vi");
   try {
     show([]);
-    expect(screen.getByRole("heading", { name: "Thiết lập doanh nghiệp" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Hồ sơ doanh nghiệp" })).toBeInTheDocument();
     expect(screen.getByText("Chưa có công ty nào. Hãy thêm công ty đầu tiên bên dưới.")).toBeInTheDocument();
   } finally {
     setLanguage("en");
