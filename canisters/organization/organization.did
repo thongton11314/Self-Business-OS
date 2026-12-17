@@ -3912,19 +3912,19 @@ type Result_211 = variant { Ok : CallLimits; Err : ApiError };
 type Result_212 = variant { Ok : RoleChangeView; Err : ApiError };
 type Result_213 = variant { Ok : vec SetupStepView; Err : ApiError };
 type Result_214 = variant { Ok : vec ShareAccessView; Err : ApiError };
-type Result_215 = variant { Ok : ExportStarted; Err : ApiError };
-type Result_216 = variant { Ok : PerfCycleStarted; Err : ApiError };
-type Result_217 = variant { Ok : SignInMoveStarted; Err : ApiError };
-type Result_218 = variant { Ok : StatementView; Err : ApiError };
-type Result_219 = variant { Ok : vec TaskView; Err : ApiError };
+type Result_215 = variant { Ok : TrainingCopyView; Err : ApiError };
+type Result_216 = variant { Ok : ExportStarted; Err : ApiError };
+type Result_217 = variant { Ok : PerfCycleStarted; Err : ApiError };
+type Result_218 = variant { Ok : SignInMoveStarted; Err : ApiError };
+type Result_219 = variant { Ok : StatementView; Err : ApiError };
 type Result_22 = variant { Ok : BankReconcileWorkView; Err : ApiError };
-type Result_220 = variant { Ok : TeamView; Err : ApiError };
-type Result_221 = variant { Ok : LaborSharesView; Err : ApiError };
-type Result_222 = variant { Ok : vec TagRuleView; Err : ApiError };
-type Result_223 = variant { Ok : TeamHoursView; Err : ApiError };
-type Result_224 = variant { Ok : TimelineView; Err : ApiError };
-type Result_225 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
-type Result_226 = variant { Ok : TrainingCopyView; Err : ApiError };
+type Result_220 = variant { Ok : vec TaskView; Err : ApiError };
+type Result_221 = variant { Ok : TeamView; Err : ApiError };
+type Result_222 = variant { Ok : LaborSharesView; Err : ApiError };
+type Result_223 = variant { Ok : vec TagRuleView; Err : ApiError };
+type Result_224 = variant { Ok : TeamHoursView; Err : ApiError };
+type Result_225 = variant { Ok : TimelineView; Err : ApiError };
+type Result_226 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
 type Result_227 = variant { Ok : TrainingProgramView; Err : ApiError };
 type Result_228 = variant { Ok : vec TrainingSummaryView; Err : ApiError };
 type Result_229 = variant { Ok : TrainingGridView; Err : ApiError };
@@ -5040,6 +5040,9 @@ type TrainingSignOffView = record {
 // A quiz question as staff see it: no right answer.
 type TrainingStaffQuestion = record { answers : vec text; prompt : text };
 type TrainingStaffStep = record {
+  // Sign (#645): the document's latest text and the person's signature.
+  // A step with one is a Sign step; `kind` then reads Read.
+  doc : opt TrainingStepDoc;
   url : opt text;
   max_tries : nat32;
   title : text;
@@ -5053,6 +5056,19 @@ type TrainingStaffStep = record {
   questions : vec TrainingStaffQuestion;
   file_id : opt nat64;
 };
+// The document a Sign step asks the person to sign.
+type TrainingStepDoc = record {
+  // They signed the latest version already.
+  signed_latest : bool;
+  sha256 : text;
+  doc_id : nat64;
+  body : text;
+  name : text;
+  signed_at_ns : opt nat64;
+  version : nat32;
+  // Their newest signature of any version, for the signed copy.
+  signature_id : opt nat64;
+};
 type TrainingStepKind = variant { Quiz; Read; Show; Watch };
 type TrainingStepState = variant { Now; Later; Done; Locked; Waiting };
 type TrainingStepView = record {
@@ -5061,6 +5077,9 @@ type TrainingStepView = record {
   // Quiz: tries before a manager resets it; 0 means no limit.
   max_tries : nat32;
   title : text;
+  // Sign (#645): the onboarding document to sign. A step with one is a
+  // Sign step whatever `kind` says; `kind` then reads Read.
+  doc_id : opt nat64;
   body : text;
   kind : TrainingStepKind;
   minutes : nat32;
@@ -6341,6 +6360,8 @@ service : () -> {
   sign_off_review : (nat64) -> (Result_5);
   // Signs off a Show a manager step, with an optional note.
   sign_off_training : (nat64, nat32, opt text) -> (Result_5);
+  // Signs a Sign step's onboarding document: "I agree" and the typed name.
+  sign_training_step : (nat64, nat32, text) -> (Result_215);
   // The signed copy as a PDF, checked against its SHA-256: the person, HR or
   // the owner. Audited.
   signed_hr_doc_pdf : (nat64) -> (Result_1);
@@ -6360,10 +6381,10 @@ service : () -> {
   start_budget : (nat64, nat32) -> (Result_2);
   // Starts an encrypted export: copies the database to a snapshot and returns
   // the file's first bytes. Download the rest with `export_chunk`.
-  start_export : () -> (Result_215);
+  start_export : () -> (Result_216);
   // The same encrypted export for a canister controller: the owner's nightly
   // script (decision 0029 #3, #227). Same file, same key, same audit entries.
-  start_export_by_controller : () -> (Result_215);
+  start_export_by_controller : () -> (Result_216);
   // An Admin removes an owner, or an owner steps down, after 24 hours (0051).
   // Needs a freshly confirmed authenticator code; another owner must remain.
   start_owner_removal : (principal, HandoverKeepAs) -> (Result_31);
@@ -6372,15 +6393,15 @@ service : () -> {
   // Both are emailed; the new owner has 7 days to accept.
   start_ownership_handover : (principal, HandoverKeepAs) -> (Result_3);
   // Starts a review cycle for the companies the caller manages people at.
-  start_perf_review_cycle : (PerfCycleInput) -> (Result_216);
+  start_perf_review_cycle : (PerfCycleInput) -> (Result_217);
   // The owner starts moving someone's access to the new sign-in they made on a
   // new device (#376). Needs a fresh authenticator code. Emails the person a
   // one-time link and returns it to text or show as a QR code.
-  start_sign_in_move : (principal, text) -> (Result_217);
+  start_sign_in_move : (principal, text) -> (Result_218);
   // A P&L, balance sheet or cash flow for a location, a company or the whole
   // organization, from the running balances. Each line lists its accounts for
   // drill-down.
-  statement : (StatementRequest) -> (Result_218) query;
+  statement : (StatementRequest) -> (Result_219) query;
   // An Admin gives up Admin at once, as long as another Admin remains (0050).
   step_down_admin : () -> (Result_7);
   // Sends a draft bill for approval.
@@ -6398,13 +6419,13 @@ service : () -> {
   // The caller's tasks: approvals waiting for them under their current grants,
   // their reminders and mentions. A free query (decision 0079); approving one
   // sends back the card's text and `decide_task` checks it.
-  task_inbox : () -> (Result_219) query;
+  task_inbox : () -> (Result_220) query;
   // Tasks as a paid update call, kept so the Candid interface stays backward
   // compatible; the app reads `task_inbox` (decision 0079).
-  tasks : () -> (Result_219);
+  tasks : () -> (Result_220);
   // The team the caller can see, by the state remote people work from and by
   // place for everyone else, with how many are clocked in. Counts only.
-  team_by_state : () -> (Result_220) query;
+  team_by_state : () -> (Result_221) query;
   // Tests a connection with a real call (for email: a message to Resend's test
   // inbox) and shows the result on the card. Owner and admins.
   test_integration : (text) -> (Result_54);
@@ -6416,32 +6437,32 @@ service : () -> {
   time_fixes_to_approve : () -> (Result_162) query;
   // Labor cost as a share of posted sales, per place and in total (#547).
   // Owner and finance roles only (`ledger.read`).
-  time_labor_share : (opt nat64, nat64, nat64) -> (Result_221) query;
+  time_labor_share : (opt nat64, nat64, nat64) -> (Result_222) query;
   // Waiting time-off requests the caller may decide (#396). Never their own.
   time_off_requests_to_decide : () -> (Result_163) query;
   // Where a tag is required at clock-out.
-  time_tag_rules : () -> (Result_222) query;
+  time_tag_rules : () -> (Result_223) query;
   // Team hours (#535): each person's worked and scheduled hours, on-time rate,
   // no-shows, overtime and days off at a place and below (or everywhere the
   // caller reaches), up to a year. Without `time.read`, only the caller's own row.
-  time_team_hours : (opt nat64, nat64, nat64) -> (Result_223) query;
+  time_team_hours : (opt nat64, nat64, nat64) -> (Result_224) query;
   // Team hours as a CSV file, cells guarded against formulas. Audited.
   time_team_hours_csv : (opt nat64, nat64, nat64) -> (Result_52);
   // Who worked when (#390): each person's clock-in to clock-out bars at a place
   // and below (or everywhere the caller reaches), up to 31 days. Without
   // `time.read`, only the caller's own row.
-  time_timeline : (opt nat64, nat64, nat64) -> (Result_224) query;
+  time_timeline : (opt nat64, nat64, nat64) -> (Result_225) query;
   // The timeline as a CSV file, cells guarded against formulas. Audited.
   time_timeline_csv : (opt nat64, nat64, nat64) -> (Result_52);
   // Time zones a company or location can use.
   time_zones : () -> (vec text) query;
   // Sheets waiting for the caller's approval, with their entries. An update call
   // so the hours shown come back certified.
-  timesheets_to_approve : () -> (Result_225);
+  timesheets_to_approve : () -> (Result_226);
   // Records cash taken from a bank account into the fund.
   top_up_petty_cash : (PettyCashTopUpInput) -> (Result_2);
   // One of the caller's copies, step by step, without the right answers.
-  training_copy : (nat64) -> (Result_226) query;
+  training_copy : (nat64) -> (Result_215) query;
   // Starts a draft from a starter template.
   training_from_template : (text) -> (Result_2);
   // Sends a Show a manager step back to the person to show again.
@@ -6461,7 +6482,7 @@ service : () -> {
   // How many people an audience reaches today, current and upcoming jobs.
   training_reach : (AudienceView) -> (Result_7) query;
   // Marks a Read, Watch or Show a manager step done.
-  training_step_done : (nat64, nat32) -> (Result_226);
+  training_step_done : (nat64, nat32) -> (Result_215);
   // The starter templates.
   training_templates : () -> (Result_231) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.

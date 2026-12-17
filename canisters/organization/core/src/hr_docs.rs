@@ -720,6 +720,19 @@ pub fn mine(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<PersonDoc>> {
 /// while a new hire was reading is signed as they saw it; the newer version
 /// then waits as its own row. Returns the signature's id.
 pub fn sign(conn: &Connection, ctx: &Ctx, version: i64, typed_name: &str) -> CoreResult<i64> {
+    sign_version(conn, ctx, version, typed_name, true)
+}
+
+/// Signs a version. `asked` checks the document is one the person is asked to
+/// sign by job title; a training Sign step passes false, since the program's
+/// audience asks them instead (#645).
+fn sign_version(
+    conn: &Connection,
+    ctx: &Ctx,
+    version: i64,
+    typed_name: &str,
+    asked: bool,
+) -> CoreResult<i64> {
     signed_in(ctx)?;
     let typed = typed_name.trim();
     if typed.is_empty() || typed.chars().count() > MAX_TYPED_NAME || typed.contains(['\r', '\n']) {
@@ -740,7 +753,7 @@ pub fn sign(conn: &Connection, ctx: &Ctx, version: i64, typed_name: &str) -> Cor
     if kind == Kind::Upload {
         return Err(invalid("this document is uploaded, not signed"));
     }
-    if !required_for(conn, doc, person, &today)? {
+    if asked && !required_for(conn, doc, person, &today)? {
         return Err(CoreError::Denied(
             "this document isn't one you're asked to sign".into(),
         ));
@@ -789,6 +802,93 @@ pub fn sign(conn: &Connection, ctx: &Ctx, version: i64, typed_name: &str) -> Cor
             .after(format!("{name} {hash}").as_bytes()),
     )?;
     Ok(id)
+}
+
+// --- Training Sign steps (#645) ---------------------------------------------
+
+/// The document a training Sign step asks for, as the person sees it: the
+/// latest version's text and their newest signature of the document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StepDoc {
+    pub doc_id: i64,
+    pub name: String,
+    pub version: u32,
+    pub body: String,
+    pub sha256: String,
+    /// They signed the latest version already.
+    pub signed_latest: bool,
+    /// Their newest signature of any version: (signature id, signed at).
+    pub signature: Option<(i64, u64)>,
+}
+
+/// Checks a document can be a training Sign step: a published "sign"
+/// document, not archived, at a company where the caller is HR or the owner.
+/// Returns its name.
+pub(crate) fn check_step_doc(conn: &Connection, ctx: &Ctx, doc: i64) -> CoreResult<String> {
+    let (company, name, kind, archived) = get_doc(conn, doc)?;
+    if !can(conn, ctx, cap::PEOPLE_MANAGE, company) {
+        return Err(CoreError::Denied(
+            "only HR and the owner pick onboarding documents".into(),
+        ));
+    }
+    if kind != Kind::Sign {
+        return Err(invalid(format!("{name} isn't a document to sign")));
+    }
+    if archived {
+        return Err(invalid(format!("{name} is archived")));
+    }
+    if latest(conn, doc)?.is_none() {
+        return Err(invalid(format!("publish {name} first")));
+    }
+    Ok(name)
+}
+
+/// What a training Sign step shows `person`.
+pub(crate) fn step_doc(conn: &Connection, doc: i64, person: i64) -> CoreResult<Option<StepDoc>> {
+    let Some(v) = latest(conn, doc)? else {
+        return Ok(None);
+    };
+    let (_, name, _, _) = get_doc(conn, doc)?;
+    let signature: Option<(i64, i64, i64)> = conn
+        .query_row(
+            "SELECT s.id, s.signed_at_ns, s.version_id FROM hr_doc_signature s
+             JOIN hr_doc_version v ON v.id = s.version_id
+             WHERE v.doc_id = ?1 AND s.person_id = ?2
+             ORDER BY v.version DESC, s.signed_at_ns DESC LIMIT 1",
+            (doc, person),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    Ok(Some(StepDoc {
+        doc_id: doc,
+        name,
+        version: v.version as u32,
+        body: v.body,
+        sha256: v.sha256,
+        signed_latest: signature.is_some_and(|s| s.2 == v.id),
+        signature: signature.map(|s| (s.0, s.1 as u64)),
+    }))
+}
+
+/// Signs the latest version of a training step's document for the caller,
+/// unless they signed it already. Returns the signature's id.
+pub(crate) fn sign_for_step(
+    conn: &Connection,
+    ctx: &Ctx,
+    doc: i64,
+    typed_name: &str,
+) -> CoreResult<i64> {
+    let person = my_person(conn, ctx)?
+        .ok_or_else(|| CoreError::Denied("only the person can sign their documents".into()))?;
+    let d = step_doc(conn, doc, person)?
+        .ok_or_else(|| invalid("this document has no published version"))?;
+    if d.signed_latest {
+        if let Some((id, _)) = d.signature {
+            return Ok(id);
+        }
+    }
+    let v = latest(conn, doc)?.ok_or_else(|| invalid("this document has no published version"))?;
+    sign_version(conn, ctx, v.id, typed_name, false)
 }
 
 /// Adds an upload (a photo ID, a work permit) for HR to review: by the person

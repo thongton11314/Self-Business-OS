@@ -139,6 +139,7 @@ export type Api = Pick<
   | "my_training"
   | "training_copy"
   | "training_step_done"
+  | "sign_training_step"
   | "answer_training_quiz"
   | "training_places"
   | "training_progress"
