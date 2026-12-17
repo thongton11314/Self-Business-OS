@@ -124,6 +124,8 @@ pub mod fixture;
 mod hostile;
 #[cfg(test)]
 mod matrix;
+#[cfg(any(test, feature = "staging-tools"))]
+pub mod staging_tools;
 
 pub use error::{CoreError, CoreResult};
 pub use rusqlite;
