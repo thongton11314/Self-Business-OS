@@ -65,6 +65,7 @@ pub mod search_api;
 pub mod sensitive_api;
 pub mod shares_api;
 pub mod shift_requests_api;
+pub mod shift_swaps_api;
 #[cfg(feature = "staging-tools")]
 mod staging_tools;
 pub mod tasks_api;
@@ -111,6 +112,7 @@ use search_api::*;
 use sensitive_api::*;
 use shares_api::*;
 use shift_requests_api::*;
+use shift_swaps_api::*;
 use tasks_api::*;
 use time_api::*;
 use training_api::*;
@@ -1225,6 +1227,93 @@ fn open_shifts_at(place_id: u64) -> ApiResult<Vec<OpenShiftView>> {
 fn my_open_shifts() -> ApiResult<Vec<OpenShiftView>> {
     guard::query("my_open_shifts", |c, ctx| {
         Ok(bos_core::shift_requests::open_for_me(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Offers one of the caller's published shifts: a swap, a give-away to a
+/// coworker (who accepts first) or to anyone at the place (#596).
+#[ic_cdk::update]
+fn ask_shift_swap(input: ShiftSwapInput) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    let id = guard::update("ask_shift_swap", None, |c, ctx| {
+        bos_core::shift_swaps::ask(c, ctx, &core).map(|v| v as u64)
+    })?;
+    push_api::kick();
+    Ok(id)
+}
+
+/// The named coworker accepts or declines a swap.
+#[ic_cdk::update]
+fn answer_shift_swap(swap_id: u64, accept: bool) -> ApiResult<ShiftSwapOutcome> {
+    let swap = id(swap_id)?;
+    let out = guard::update("answer_shift_swap", None, |c, ctx| {
+        bos_core::shift_swaps::answer(c, ctx, swap, accept)
+    })?;
+    push_api::kick();
+    Ok(out.into())
+}
+
+/// An approver approves a swap (the shifts move), sends it back or offers the
+/// shift to everyone at the place.
+#[ic_cdk::update]
+fn decide_shift_swap(swap_id: u64, decision: ShiftSwapDecision) -> ApiResult<ShiftSwapOutcome> {
+    let swap = id(swap_id)?;
+    let core = decision.to_core()?;
+    let out = guard::update("decide_shift_swap", None, |c, ctx| {
+        bos_core::shift_swaps::decide(c, ctx, swap, &core)
+    })?;
+    push_api::kick();
+    Ok(out.into())
+}
+
+/// The person takes back a swap that is still waiting.
+#[ic_cdk::update]
+fn cancel_shift_swap(swap_id: u64) -> ApiResult<()> {
+    let swap = id(swap_id)?;
+    guard::update("cancel_shift_swap", None, |c, ctx| {
+        bos_core::shift_swaps::cancel(c, ctx, swap)
+    })
+}
+
+/// The person reminds the approvers (once every 12 hours).
+#[ic_cdk::update]
+fn remind_shift_swap(swap_id: u64) -> ApiResult<u32> {
+    let swap = id(swap_id)?;
+    let n = guard::update("remind_shift_swap", None, |c, ctx| {
+        bos_core::shift_swaps::remind(c, ctx, swap)
+    })?;
+    push_api::kick();
+    Ok(n)
+}
+
+/// The caller's swaps: asked by them and waiting on their answer.
+#[ic_cdk::query]
+fn my_shift_swaps() -> ApiResult<MyShiftSwapsView> {
+    guard::query("my_shift_swaps", |c, ctx| {
+        Ok(bos_core::shift_swaps::mine(c, ctx)?.into())
+    })
+}
+
+/// Swaps waiting on the caller, with each side's week after it.
+#[ic_cdk::query]
+fn shift_swaps_to_approve() -> ApiResult<Vec<ShiftSwapView>> {
+    guard::query("shift_swaps_to_approve", |c, ctx| {
+        Ok(bos_core::shift_swaps::to_approve(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Coworkers the caller can offer a shift to, with their shifts that week.
+#[ic_cdk::query]
+fn shift_swap_options(shift_id: u64) -> ApiResult<Vec<SwapCoworkerView>> {
+    let shift = id(shift_id)?;
+    guard::query("shift_swap_options", |c, ctx| {
+        Ok(bos_core::shift_swaps::options(c, ctx, shift)?
             .into_iter()
             .map(Into::into)
             .collect())

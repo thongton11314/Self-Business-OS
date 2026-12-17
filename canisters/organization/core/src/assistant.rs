@@ -893,7 +893,7 @@ fn read_tools_second() -> Value {
     json!([
         {
             "name": "shift_requests",
-            "description": "Shift requests and availability from Time, My shifts and the Schedule's Requests panel: when the person said they can work (and a change waiting), their own requests (waiting, approved, sent back, cancelled, expired or filled by someone else) with who each waits on, the open shifts they could ask for, and, for someone who plans a place, the requests waiting on them with the person's scheduled hours that week and any clash. Reading only; asking, approving and reminding happen on the screen.",
+            "description": "Shift requests and availability from Time, My shifts and the Schedule's Requests panel: when the person said they can work (and a change waiting), their own requests (waiting, approved, sent back, cancelled, expired or filled by someone else) with who each waits on, the open shifts they could ask for, and, for someone who plans a place, the requests waiting on them with the person's scheduled hours that week and any clash, and shift swaps and give-aways (theirs, those asking them, and those waiting on them with each person's week hours and overtime after it). Reading only; asking, swapping, approving and reminding happen on the screen.",
             "strict": true,
             "input_schema": {
                 "type": "object",
@@ -1271,7 +1271,45 @@ fn shift_requests(conn: &Connection, ctx: &Ctx, red: &mut Redactor) -> CoreResul
             "waiting_on": v.waiting_on.iter().map(|n| red.text(n)).collect::<Vec<_>>(),
         })),
     });
-    let path = if to_approve.is_empty() {
+    // Swaps and give-aways (#596): asked by the caller, asking them, and
+    // waiting on them as an approver, with each side's hours after it.
+    use crate::shift_swaps as sw;
+    let swap_status = |s: sw::Status| match s {
+        sw::Status::Asking => "waiting_on_coworker",
+        sw::Status::Declined => "declined",
+        sw::Status::Pending => "waiting_on_approvers",
+        sw::Status::Offered => "offered_to_everyone",
+        sw::Status::Approved => "approved",
+        sw::Status::SentBack => "sent_back",
+        sw::Status::Cancelled => "cancelled",
+        sw::Status::OutOfDate => "out_of_date",
+        sw::Status::Expired => "expired",
+    };
+    let swap_json = |w: &sw::Swap, red: &mut Redactor| {
+        json!({
+            "kind": if w.kind == sw::Kind::Swap { "swap" } else { "give_away" },
+            "from": red.text(&w.from_name),
+            "shift": slot(&w.from.day, w.from.start_min, w.from.end_min),
+            "to": w.to_name.as_deref().map(|n| red.text(n)),
+            "their_shift": w.to.as_ref().map(|t| slot(&t.day, t.start_min, t.end_min)),
+            "place": w.place_name,
+            "status": swap_status(w.status),
+            "waiting_on": w.waiting_on.iter().map(|n| red.text(n)).collect::<Vec<_>>(),
+            "hours_after": w.sides.iter().map(|x| json!({
+                "person": red.text(&x.name),
+                "week_hours": format!("{:.1}", f64::from(x.week_min) / 60.0),
+                "overtime_hours": format!("{:.1}", f64::from(x.overtime_min) / 60.0),
+            })).collect::<Vec<_>>(),
+        })
+    };
+    let my_swaps = sw::mine(conn, ctx)?;
+    let swaps_approve = sw::to_approve(conn, ctx)?;
+    let swaps = json!({
+        "mine": my_swaps.asked.iter().take(LIST_CAP).map(|w| swap_json(w, red)).collect::<Vec<_>>(),
+        "asking_me": my_swaps.to_answer.iter().take(LIST_CAP).map(|w| swap_json(w, red)).collect::<Vec<_>>(),
+        "waiting_on_me": swaps_approve.iter().take(LIST_CAP).map(|w| swap_json(w, red)).collect::<Vec<_>>(),
+    });
+    let path = if to_approve.is_empty() && swaps_approve.is_empty() {
         "/time?tab=shifts"
     } else {
         "/time?tab=schedule"
@@ -1282,6 +1320,7 @@ fn shift_requests(conn: &Connection, ctx: &Ctx, red: &mut Redactor) -> CoreResul
             "open_shifts": open,
             "waiting_on_me": to_approve,
             "when_i_can_work": when,
+            "swaps": swaps,
         }),
         "Open shifts",
         path,

@@ -460,8 +460,9 @@ pub fn remove_open(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
         .optional()?
         .ok_or_else(|| CoreError::NotFound(format!("open shift {id}")))?;
     access::authorize(conn, ctx, cap::TIME_MANAGE, o.place_id)?;
-    conn.execute("UPDATE open_shift SET removed = 1 WHERE id = ?1", [id])?;
-    close_others(conn, ctx, id, None, "The open shift was taken down")?;
+    withdraw_open(conn, ctx, id, "The open shift was taken down")?;
+    // A give-away it came from closes; the shift stays with its person (#596).
+    crate::shift_swaps::open_removed(conn, ctx, id)?;
     event(
         conn,
         ctx,
@@ -469,6 +470,13 @@ pub fn remove_open(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
         o.place_id,
         &format!("open_shift:{id}"),
     )
+}
+
+/// Takes an open shift down without a permission check (callers check) and
+/// closes the requests waiting for it.
+pub(crate) fn withdraw_open(conn: &Connection, ctx: &Ctx, id: i64, why: &str) -> CoreResult<()> {
+    conn.execute("UPDATE open_shift SET removed = 1 WHERE id = ?1", [id])?;
+    close_others(conn, ctx, id, None, why)
 }
 
 /// Open shifts ahead at a place, for its planners (`time.manage`).
@@ -784,6 +792,8 @@ pub fn decide(
                 rusqlite::params![open, sid],
             )?;
             close_others(conn, ctx, open, Some(id), "Someone else got the open shift")?;
+            // A give-away posted it: the giver no longer has the shift (#596).
+            crate::shift_swaps::open_filled(conn, ctx, open, r.person_id)?;
         }
     }
     let status = if approve {

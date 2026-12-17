@@ -68,6 +68,10 @@ pub fn arm() {
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::shift_requests::tick(tx, crate::now_ns()))
         });
+        // Shift swaps: expire, remind the approvers, tell the owner (#596).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::shift_swaps::tick(tx, crate::now_ns()))
+        });
         // Availability changes: remind the approvers, tell the owner (#597).
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::availability::tick(tx, crate::now_ns()))
