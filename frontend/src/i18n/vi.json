@@ -15459,10 +15459,6 @@
     "text": "Ký",
     "source": "8f6340c4"
   },
-  "train.signLater": {
-    "text": "Bước ký sẽ có cùng tính năng ký tài liệu khi vào làm.",
-    "source": "8ab0b680"
-  },
   "train.stepTitle": {
     "text": "Tên bước",
     "source": "8b25f6d1"
@@ -16862,5 +16858,49 @@
   "menu.sub.changes": {
     "text": "Thay đổi lương",
     "source": "590c79f4"
+  },
+  "train.signDoc": {
+    "text": "Tài liệu cần ký",
+    "source": "bce64e8a"
+  },
+  "train.pickDoc": {
+    "text": "Chọn tài liệu",
+    "source": "39db7828"
+  },
+  "train.signTitle": {
+    "text": "Ký {name}",
+    "source": "ed250f31"
+  },
+  "train.noSignDocs": {
+    "text": "Chưa có tài liệu nào đã công bố để ký. Hãy thêm trong Nhân sự › Tài liệu trước.",
+    "source": "e877913b"
+  },
+  "train.signHelp": {
+    "text": "Mọi người đánh dấu \"Tôi đồng ý\" và gõ tên. Bản đã ký giữ tên, thời gian, phiên bản và dấu vân tay của văn bản. Ai đã ký phiên bản này rồi sẽ không phải ký lại.",
+    "source": "4474e259"
+  },
+  "train.signSub": {
+    "text": "\"Tôi đồng ý\" và gõ tên",
+    "source": "729b0253"
+  },
+  "myTrain.signed": {
+    "text": "Đã ký. Bản đã ký của bạn được lưu lại.",
+    "source": "bf607249"
+  },
+  "myTrain.signedOn": {
+    "text": "đã ký {date}",
+    "source": "d0633aff"
+  },
+  "myTrain.signedCopy": {
+    "text": "Mở bản đã ký",
+    "source": "2232ced4"
+  },
+  "myTrain.noDoc": {
+    "text": "Tài liệu này không còn. Hãy hỏi HR.",
+    "source": "d9d5eeeb"
+  },
+  "myTrain.alreadySigned": {
+    "text": "Bạn đã ký phiên bản này của {name} vào {date}.",
+    "source": "e0ab7fb5"
   }
 }

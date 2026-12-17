@@ -69,6 +69,8 @@ function fakeApi(c: TrainingCopyView = copy, list: MyTrainingView[] = [mine({})]
     answer_training_quiz: vi.fn(async () =>
       okv({ score: 1, passed: false, tries_left: 2 as number | undefined, locked: false, copy: { ...c, steps: c.steps.map((s, i) => (i === 1 ? { ...s, tries: 1 } : s)) } }),
     ),
+    sign_training_step: vi.fn(async () => okv(c)),
+    signed_hr_doc_pdf: vi.fn(async () => okv(new Uint8Array([37, 80, 68, 70]))),
   };
 }
 
@@ -162,5 +164,41 @@ describe("step player", () => {
     fireEvent.click(await screen.findByRole("button", { name: /My training/ }));
     expect(await screen.findByRole("heading", { name: "My training" })).toBeTruthy();
     expect(window.location.search).toBe("");
+  });
+
+  it("signs a Sign step with I agree and a typed name, then shows it signed", async () => {
+    const doc = { doc_id: 4n, name: "Cleaning rules", version: 2, body: "I follow the cleaning rules.", sha256: "a".repeat(64), signed_latest: false, signature_id: undefined, signed_at_ns: undefined };
+    const signing = { ...copy, steps: [step({}), step({ kind: TrainingStepKind.Sign, title: "Sign the cleaning rules", body: "", state: TrainingStepState.Now, doc })] };
+    const signed = {
+      ...signing,
+      completed_at_ns: 1_797_444_000_000_000_000n,
+      steps: [step({}), { ...signing.steps[1], state: TrainingStepState.Done, doc: { ...doc, signed_latest: true, signature_id: 9n, signed_at_ns: 1_797_444_000_000_000_000n } }],
+    };
+    const api = fakeApi(signing);
+    api.sign_training_step.mockImplementation(async () => okv(signed));
+    wrap(<MyTrainingScreen api={api} />);
+    expect(await screen.findByText("I follow the cleaning rules.")).toBeTruthy();
+    expect(screen.getByText("version 2")).toBeTruthy();
+    const sign = screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText("Type your full name to sign"), { target: { value: "Mai Tran" } });
+    expect(sign.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("I have read this and I agree."));
+    expect(sign.disabled).toBe(false);
+    fireEvent.click(sign);
+    await waitFor(() => expect(api.sign_training_step).toHaveBeenCalledWith(1n, 1, "Mai Tran"));
+    expect(await screen.findByText("Signed. Your signed copy is kept.")).toBeTruthy();
+    expect(screen.getByText(/Sign · done · signed/)).toBeTruthy();
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    fireEvent.click(screen.getByRole("button", { name: "Open signed copy" }));
+    await waitFor(() => expect(api.signed_hr_doc_pdf).toHaveBeenCalledWith(9n));
+  });
+
+  it("doesn't ask again for a version already signed", async () => {
+    const doc = { doc_id: 4n, name: "Cleaning rules", version: 1, body: "Rules.", sha256: "a".repeat(64), signed_latest: true, signature_id: 3n, signed_at_ns: 1_797_444_000_000_000_000n };
+    const api = fakeApi({ ...copy, steps: [step({ kind: TrainingStepKind.Sign, title: "Sign", body: "", state: TrainingStepState.Now, doc })] });
+    wrap(<MyTrainingScreen api={api} />);
+    expect(await screen.findByText(/You already signed this version of Cleaning rules/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "I've done this step" }));
+    await waitFor(() => expect(api.sign_training_step).toHaveBeenCalledWith(1n, 0, ""));
   });
 });

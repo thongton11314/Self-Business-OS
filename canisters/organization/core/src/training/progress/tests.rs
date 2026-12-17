@@ -25,6 +25,7 @@ fn step(kind: StepKind, title: &str) -> Step {
         pass_mark: 0,
         max_tries: 0,
         questions: vec![],
+        doc_id: None,
     }
 }
 

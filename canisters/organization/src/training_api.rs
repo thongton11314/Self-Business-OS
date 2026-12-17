@@ -11,6 +11,8 @@ pub enum TrainingStepKind {
     Watch,
     Quiz,
     Show,
+    /// "I agree" and a typed name on an onboarding document (#645).
+    Sign,
 }
 
 impl From<TrainingStepKind> for t::StepKind {
@@ -20,6 +22,7 @@ impl From<TrainingStepKind> for t::StepKind {
             TrainingStepKind::Watch => t::StepKind::Watch,
             TrainingStepKind::Quiz => t::StepKind::Quiz,
             TrainingStepKind::Show => t::StepKind::Show,
+            TrainingStepKind::Sign => t::StepKind::Sign,
         }
     }
 }
@@ -31,6 +34,7 @@ impl From<t::StepKind> for TrainingStepKind {
             t::StepKind::Watch => TrainingStepKind::Watch,
             t::StepKind::Quiz => TrainingStepKind::Quiz,
             t::StepKind::Show => TrainingStepKind::Show,
+            t::StepKind::Sign => TrainingStepKind::Sign,
         }
     }
 }
@@ -58,6 +62,8 @@ pub struct TrainingStepView {
     /// Quiz: tries before a manager resets it; 0 means no limit.
     pub max_tries: u32,
     pub questions: Vec<TrainingQuestionView>,
+    /// Sign: the onboarding document to sign.
+    pub doc_id: Option<u64>,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -101,6 +107,7 @@ impl From<TrainingPlanView> for t::Plan {
                             right: q.right,
                         })
                         .collect(),
+                    doc_id: s.doc_id.map(|i| i64::try_from(i).unwrap_or(-1)),
                 })
                 .collect(),
         }
@@ -136,6 +143,7 @@ impl From<t::Plan> for TrainingPlanView {
                             right: q.right,
                         })
                         .collect(),
+                    doc_id: s.doc_id.map(|i| i as u64),
                 })
                 .collect(),
         }
@@ -333,9 +341,26 @@ pub struct TrainingStaffStep {
     pub pass_mark: u32,
     pub max_tries: u32,
     pub questions: Vec<TrainingStaffQuestion>,
+    /// Sign: the document's latest text and the person's signature.
+    pub doc: Option<TrainingStepDoc>,
     pub state: TrainingStepState,
     pub tries: u32,
     pub score: Option<u32>,
+}
+
+/// The document a Sign step asks the person to sign.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingStepDoc {
+    pub doc_id: u64,
+    pub name: String,
+    pub version: u32,
+    pub body: String,
+    pub sha256: String,
+    /// They signed the latest version already.
+    pub signed_latest: bool,
+    /// Their newest signature of any version, for the signed copy.
+    pub signature_id: Option<u64>,
+    pub signed_at_ns: Option<u64>,
 }
 
 /// One training copy opened on the phone.
@@ -382,6 +407,16 @@ impl From<d::Copy> for TrainingCopyView {
                             answers: q.answers,
                         })
                         .collect(),
+                    doc: s.doc.map(|d| TrainingStepDoc {
+                        doc_id: d.doc_id as u64,
+                        name: d.name,
+                        version: d.version,
+                        body: d.body,
+                        sha256: d.sha256,
+                        signed_latest: d.signed_latest,
+                        signature_id: d.signature.map(|x| x.0 as u64),
+                        signed_at_ns: d.signature.map(|x| x.1),
+                    }),
                     state: s.state.into(),
                     tries: s.tries,
                     score: s.score,

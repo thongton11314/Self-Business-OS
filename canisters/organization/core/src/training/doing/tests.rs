@@ -25,6 +25,7 @@ fn step(kind: StepKind, title: &str) -> Step {
         pass_mark: 0,
         max_tries: 0,
         questions: vec![],
+        doc_id: None,
     }
 }
 
@@ -271,4 +272,231 @@ fn nobody_opens_someone_elses_copy() {
     assert!(open(&w.s.conn, &at(MANAGER, WED), id).is_err());
     assert!(step_done(&w.s.conn, &at(MANAGER, WED), id, 0).is_err());
     assert!(super::mine(&w.s.conn, &at(STRANGER, WED)).is_err());
+}
+
+/// A published "sign" document at company A, only for a job title Mai
+/// doesn't have, so #588 alone wouldn't ask her to sign it.
+fn rules_doc(w: &World) -> i64 {
+    use crate::hr_docs::{publish as publish_doc, save_doc, DocInput, Kind};
+    let c = &w.s.conn;
+    c.execute(
+        "INSERT INTO job_title (name, pay_type, billable, default_role, updated_by, updated_at_ns)
+         VALUES ('Receptionist', 'hourly', 0, 'staff', 'test', 0)",
+        [],
+    )
+    .unwrap();
+    let title = c.last_insert_rowid();
+    let o = at(OWNER, WED);
+    let doc = save_doc(
+        c,
+        &o,
+        &DocInput {
+            id: None,
+            company_id: w.s.company_a,
+            name: "Cleaning and disinfection rules".into(),
+            kind: Kind::Sign,
+            archived: false,
+            title_ids: vec![title],
+        },
+    )
+    .unwrap();
+    publish_doc(c, &o, doc, "I follow the cleaning and disinfection rules.").unwrap();
+    doc
+}
+
+fn sign_step_of(doc: i64) -> Step {
+    Step {
+        doc_id: Some(doc),
+        body: String::new(),
+        ..step(StepKind::Sign, "Sign the rules")
+    }
+}
+
+#[test]
+fn a_sign_step_needs_a_published_document_to_sign() {
+    let w = world();
+    let o = at(OWNER, WED);
+    let save_with = |s: Step| {
+        let plan = Plan {
+            title: "Rules".into(),
+            audience: Audience {
+                places: vec![w.s.location_1],
+                ..Default::default()
+            },
+            steps: vec![s],
+            ..Default::default()
+        };
+        save(&w.s.conn, &o, None, &plan)
+    };
+    assert!(save_with(step(StepKind::Sign, "No document")).is_err());
+    assert!(save_with(sign_step_of(9_999)).is_err(), "no such document");
+    let doc = rules_doc(&w);
+    assert!(save_with(sign_step_of(doc)).is_ok());
+    let upload = crate::hr_docs::save_doc(
+        &w.s.conn,
+        &o,
+        &crate::hr_docs::DocInput {
+            id: None,
+            company_id: w.s.company_a,
+            name: "Photo ID".into(),
+            kind: crate::hr_docs::Kind::Upload,
+            archived: false,
+            title_ids: vec![],
+        },
+    )
+    .unwrap();
+    assert!(
+        save_with(sign_step_of(upload)).is_err(),
+        "uploads aren't signed"
+    );
+    // A manager can't make training, let alone pick HR's documents.
+    let plan = Plan {
+        title: "Rules".into(),
+        audience: Audience {
+            places: vec![w.s.location_1],
+            ..Default::default()
+        },
+        steps: vec![sign_step_of(doc)],
+        ..Default::default()
+    };
+    assert!(save(&w.s.conn, &at(MANAGER, WED), None, &plan).is_err());
+}
+
+#[test]
+fn signing_the_step_keeps_the_signed_copy_and_finishes_the_program() {
+    let w = world();
+    let doc = rules_doc(&w);
+    publish_plan(
+        &w,
+        vec![step(StepKind::Read, "Why"), sign_step_of(doc)],
+        None,
+    );
+    let me = at(STAFF, WED);
+    let id = super::mine(&w.s.conn, &me).unwrap()[0].id;
+    let c = open(&w.s.conn, &me, id).unwrap();
+    let d = c.steps[1].doc.clone().unwrap();
+    assert_eq!(d.name, "Cleaning and disinfection rules");
+    assert_eq!(d.body, "I follow the cleaning and disinfection rules.");
+    assert!(!d.signed_latest && d.signature.is_none());
+    assert!(
+        sign_step(&w.s.conn, &me, id, 1, "Mai Tran").is_err(),
+        "steps still open in order"
+    );
+    assert!(step_done(&w.s.conn, &me, id, 0).is_ok());
+    assert!(
+        step_done(&w.s.conn, &me, id, 1).is_err(),
+        "a Sign step is done by signing"
+    );
+    assert!(
+        sign_step(&w.s.conn, &me, id, 1, "  ").is_err(),
+        "needs her name"
+    );
+    let c = sign_step(&w.s.conn, &me, id, 1, "Mai Tran").unwrap();
+    assert_eq!(c.steps[1].state, StepState::Done);
+    assert!(c.completed_at_ns.is_some());
+    let d = c.steps[1].doc.clone().unwrap();
+    assert!(d.signed_latest);
+    let (sig, when) = d.signature.unwrap();
+    assert_eq!(when, WED);
+    // The signed copy: her typed name, the version and the fingerprint.
+    let pdf = crate::hr_docs::signed_pdf(&w.s.conn, &me, sig).unwrap();
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("Mai Tran"));
+    assert!(text.contains(&crate::hr_docs::sha256_hex(
+        "I follow the cleaning and disinfection rules."
+    )));
+    let audited: i64 =
+        w.s.conn
+            .query_row(
+                "SELECT count(*) FROM audit_event WHERE action IN ('doc.sign', 'training.sign')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+    assert_eq!(audited, 2);
+}
+
+#[test]
+fn doing_it_again_after_new_text_signs_the_new_version_and_keeps_the_old() {
+    let w = world();
+    let doc = rules_doc(&w);
+    let program = publish_plan(&w, vec![sign_step_of(doc)], None);
+    let me = at(STAFF, WED);
+    let id = super::mine(&w.s.conn, &me).unwrap()[0].id;
+    sign_step(&w.s.conn, &me, id, 0, "Mai Tran").unwrap();
+    let o = at(OWNER, WED + DAY);
+    crate::hr_docs::publish(
+        &w.s.conn,
+        &o,
+        doc,
+        "I follow the cleaning and disinfection rules, version 2.",
+    )
+    .unwrap();
+    // HR publishes the program again as "Everyone does it again".
+    let mut plan = super::super::plan_of(&w.s.conn, program, 1)
+        .unwrap()
+        .unwrap();
+    plan.title = "Tool cleaning 2".into();
+    plan.due_fixed = Some("2027-11-15".into());
+    save(&w.s.conn, &o, Some(program), &plan).unwrap();
+    publish(&w.s.conn, &o, program, true, false).unwrap();
+    let me = at(STAFF, WED + DAY);
+    let id2 = super::mine(&w.s.conn, &me)
+        .unwrap()
+        .into_iter()
+        .find(|m| m.completed_at_ns.is_none())
+        .unwrap()
+        .id;
+    let d = open(&w.s.conn, &me, id2).unwrap().steps[0]
+        .doc
+        .clone()
+        .unwrap();
+    assert_eq!(d.version, 2);
+    assert!(!d.signed_latest, "the new text waits for her");
+    sign_step(&w.s.conn, &me, id2, 0, "Mai Tran").unwrap();
+    let kept: i64 =
+        w.s.conn
+            .query_row(
+                "SELECT count(*) FROM hr_doc_signature WHERE typed_name = 'Mai Tran'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+    assert_eq!(kept, 2, "the first signature stays on record");
+}
+
+#[test]
+fn a_version_signed_already_isnt_signed_twice_and_others_cant_sign() {
+    let w = world();
+    let doc = rules_doc(&w);
+    publish_plan(&w, vec![sign_step_of(doc)], None);
+    let id = super::mine(&w.s.conn, &at(STAFF, WED)).unwrap()[0].id;
+    // Not in the audience: no copy to sign, and hers is refused.
+    assert!(sign_step(&w.s.conn, &at(MANAGER, WED), id, 0, "Tina Vo").is_err());
+    assert!(sign_step(&w.s.conn, &at(STRANGER, WED), id, 0, "Someone").is_err());
+    // She signed this version outside training, through #588 with HR adding her title.
+    let v: i64 =
+        w.s.conn
+            .query_row(
+                "SELECT id FROM hr_doc_version WHERE doc_id = ?1",
+                [doc],
+                |r| r.get(0),
+            )
+            .unwrap();
+    w.s.conn
+        .execute(
+            "INSERT INTO hr_doc_signature (person_id, version_id, typed_name, signed_text, sha256,
+                 signed_by, signed_at_ns) VALUES (?1, ?2, 'Mai', NULL, ?4, ?3, 1)",
+            params![w.mai, v, STAFF, "a".repeat(64)],
+        )
+        .unwrap();
+    let c = open(&w.s.conn, &at(STAFF, WED), id).unwrap();
+    assert!(c.steps[0].doc.as_ref().unwrap().signed_latest);
+    let c = sign_step(&w.s.conn, &at(STAFF, WED), id, 0, "").unwrap();
+    assert!(c.completed_at_ns.is_some());
+    let n: i64 =
+        w.s.conn
+            .query_row("SELECT count(*) FROM hr_doc_signature", [], |r| r.get(0))
+            .unwrap();
+    assert_eq!(n, 1);
 }

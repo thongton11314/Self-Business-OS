@@ -3864,7 +3864,6 @@
   "train.kindQuiz": "Quiz",
   "train.kindShow": "Show a manager",
   "train.kindSign": "Sign",
-  "train.signLater": "Sign steps come with onboarding document signing.",
   "train.stepTitle": "Step title",
   "train.videoLink": "YouTube or Vimeo link",
   "train.videoOnly": "Use a YouTube or Vimeo link that starts with https://",
@@ -4214,5 +4213,16 @@
   "chg.noHistory": "Nothing yet.",
   "chg.mine": "Changes to your job",
   "chg.mineHelp": "Open your private details to see your pay.",
-  "menu.sub.changes": "Pay changes"
+  "menu.sub.changes": "Pay changes",
+  "train.signDoc": "Document to sign",
+  "train.pickDoc": "Pick a document",
+  "train.signTitle": "Sign {name}",
+  "train.noSignDocs": "No published documents to sign yet. Add one in People › Documents first.",
+  "train.signHelp": "People tick \"I agree\" and type their name. The signed copy keeps the name, time, version and the text's fingerprint. Someone who already signed this version isn't asked again.",
+  "train.signSub": "\"I agree\" and a typed name",
+  "myTrain.signed": "Signed. Your signed copy is kept.",
+  "myTrain.signedOn": "signed {date}",
+  "myTrain.signedCopy": "Open signed copy",
+  "myTrain.noDoc": "This document isn't available. Ask HR.",
+  "myTrain.alreadySigned": "You already signed this version of {name} on {date}."
 }

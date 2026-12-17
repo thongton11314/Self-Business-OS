@@ -243,6 +243,7 @@ pub(super) fn fill(d: &dyn Driver, o: &mut Outcome, b: &mut Books) {
     directives(d, o);
     announcements(d, o);
     training(d, o);
+    company_rules(d, o);
     reconcile(d, o, b);
     petty_cash(d, o);
     customers(d, o);
@@ -442,6 +443,7 @@ fn training(d: &dyn Driver, o: &mut Outcome) {
                 pass_mark: 0,
                 max_tries: 0,
                 questions: vec![],
+                doc_id: None,
             }],
         };
         let id: u64 = ok(
@@ -456,6 +458,85 @@ fn training(d: &dyn Driver, o: &mut Outcome) {
         o.count("training programs published", 1);
         o.count("training copies", n as u64);
     }
+}
+
+/// Version 9 (#645): the owner's company rules for Plano and Frisco end with
+/// signing Lotus Petal's tips policy, and Jessica does it on her phone. She
+/// signed that version already (version 8), so it isn't signed twice.
+fn company_rules(d: &dyn Driver, o: &mut Outcome) {
+    use organization::hr_docs_api::HrDocView;
+    let docs: Vec<HrDocView> = ok(
+        "documents",
+        read(d, OWNER, "hr_docs", (o.companies["lotus"],)),
+    );
+    let Some(tips) = docs.iter().find(|x| x.name == "Tips policy") else {
+        return;
+    };
+    let step = |kind, title: &str, body: &str, doc_id| TrainingStepView {
+        kind,
+        title: title.into(),
+        body: body.into(),
+        file_id: None,
+        url: None,
+        minutes: 3,
+        pass_mark: 0,
+        max_tries: 0,
+        questions: vec![],
+        doc_id,
+    };
+    let plan = TrainingPlanView {
+        title: "Company rules and tips policy".into(),
+        audience: AudienceView {
+            companies: vec![],
+            places: ["plano", "frisco"].iter().map(|p| o.places[p]).collect(),
+            job_titles: vec![],
+        },
+        due_new_days: Some(7),
+        due_fixed: None,
+        repeat_months: None,
+        steps: vec![
+            step(
+                TrainingStepKind::Read,
+                "Company rules",
+                "Be on time, keep your station clean and treat every client with respect.",
+                None,
+            ),
+            step(
+                TrainingStepKind::Sign,
+                "Sign the tips policy",
+                "",
+                Some(tips.id),
+            ),
+        ],
+    };
+    let id: u64 = ok(
+        "the owner saves the company rules",
+        call(d, OWNER, "save_training_program", (None::<u64>, plan)),
+    );
+    let n: u32 = ok(
+        "the company rules are published",
+        call(d, OWNER, "publish_training_program", (id, false, false)),
+    );
+    o.count("training programs published", 1);
+    o.count("training copies", n as u64);
+    let mine: Vec<MyTrainingView> = ok("my training", read(d, "jessica-lam", "my_training", ()));
+    let Some(copy) = mine.iter().find(|c| c.program_id == id) else {
+        return;
+    };
+    ok::<TrainingCopyView>(
+        "Jessica reads the company rules",
+        call(d, "jessica-lam", "training_step_done", (copy.id, 0u32)),
+    );
+    ok::<TrainingCopyView>(
+        "Jessica signs the tips policy step",
+        call(
+            d,
+            "jessica-lam",
+            "sign_training_step",
+            (copy.id, 1u32, "Jessica Lam".to_string()),
+        ),
+    );
+    o.count("training steps signed", 1);
 }
 
 /// What November's statement ends at: the opening deposit plus every line the
