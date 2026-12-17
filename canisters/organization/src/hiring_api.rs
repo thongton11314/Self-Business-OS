@@ -337,6 +337,11 @@ pub struct MyOnboardingView {
     /// Access to the rest of the app starts here.
     pub starts_at_ns: u64,
     pub tasks: Vec<HrTaskView>,
+    /// Board 92 (#592): the company, job title, manager and first sign-in.
+    pub company: String,
+    pub job_title: Option<String>,
+    pub manager: Option<String>,
+    pub signed_in_at_ns: Option<u64>,
 }
 
 impl From<h::MyOnboarding> for MyOnboardingView {
@@ -348,6 +353,10 @@ impl From<h::MyOnboarding> for MyOnboardingView {
             start_date: m.start_date,
             starts_at_ns: m.starts_at_ns,
             tasks: m.tasks.into_iter().map(Into::into).collect(),
+            company: m.company,
+            job_title: m.job_title,
+            manager: m.manager,
+            signed_in_at_ns: m.signed_in_at_ns,
         }
     }
 }
@@ -406,6 +415,11 @@ pub struct JoinLeaveStep {
     pub skip_reason: Option<String>,
     /// Final pay rule: tx_resigned, tx_let_go, tx_unsure or check_state.
     pub rule: Option<String>,
+    /// A hand-back row (#586): the holding to close, the item's kind (`key`,
+    /// `card`...), and once closed `returned`, `not_returned` or `written_off`.
+    pub holding_id: Option<u64>,
+    pub item_kind: Option<String>,
+    pub outcome: Option<String>,
 }
 
 /// Someone joining or leaving, with every step in order.
@@ -470,6 +484,9 @@ impl From<bos_core::joining::Pipeline> for JoinLeaveView {
                     submitted: s.submitted,
                     skip_reason: s.skip_reason,
                     rule: s.rule,
+                    holding_id: s.holding_id.map(u),
+                    item_kind: s.item_kind,
+                    outcome: s.outcome,
                 })
                 .collect(),
             status: match p.status {

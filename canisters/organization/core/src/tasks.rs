@@ -116,9 +116,16 @@ pub fn record_path(record: &str) -> Option<String> {
         "still_working" => "/today".into(),
         "auto_out" => "/time".into(),
         "shift" => "/today".into(),
+        "shift_request" => "/time?tab=shifts".into(),
+        "shift_review" => "/time?tab=schedule".into(),
+        "open_shift" => "/time?tab=shifts".into(),
         "schedule" => "/today".into(),
         "job_move" => "/admin/people".into(),
         "hr_task" => format!("/people/joining?item={id}"),
+        "holding" => "/people/items".into(),
+        "license" => "/people/licenses".into(),
+        "hr_doc" => "/me".into(),
+        "job_change" => format!("/people/changes?change={id}"),
         "perf_review" | "perf_self" | "perf_ack" => format!("/people/reviews?review={id}"),
         "training_signoff" | "training_reset" | "training_late" => {
             format!("/people/training?tab=progress&copy={id}")

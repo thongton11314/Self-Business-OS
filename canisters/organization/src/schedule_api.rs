@@ -36,6 +36,9 @@ pub struct ShiftInputView {
     pub day: String,
     pub start_min: u16,
     pub end_min: u16,
+    /// Schedule them even though a required license is missing or expired
+    /// (#587). Without it, such a shift is refused with the reason.
+    pub confirm_license: Option<bool>,
 }
 
 impl ShiftInputView {
@@ -64,6 +67,8 @@ pub struct ShiftView {
     pub end_ns: u64,
     /// False while it is a draft the person can't see yet.
     pub published: bool,
+    /// On the manager's week: "License expired on ..." (#587). Warn only.
+    pub license_warning: Option<String>,
 }
 
 impl From<s::Shift> for ShiftView {
@@ -79,6 +84,7 @@ impl From<s::Shift> for ShiftView {
             start_ns: v.start_ns,
             end_ns: v.end_ns,
             published: v.published,
+            license_warning: v.license_warning,
         }
     }
 }

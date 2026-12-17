@@ -55,6 +55,9 @@ pub struct Shift {
     pub start_ns: u64,
     pub end_ns: u64,
     pub published: bool,
+    /// Filled in on the manager's week (#587): a required license that is
+    /// missing, unchecked or expired on the shift's day. Warn only.
+    pub license_warning: Option<String>,
 }
 
 /// A place's week: who works there and their shifts, drafts included.
@@ -95,16 +98,17 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Shift> {
         start_ns: r.get::<_, i64>(7)? as u64,
         end_ns: r.get::<_, i64>(8)? as u64,
         published: r.get::<_, i64>(9)? != 0,
+        license_warning: None,
     })
 }
 
-fn get(conn: &Connection, id: i64) -> CoreResult<Shift> {
+pub(crate) fn get(conn: &Connection, id: i64) -> CoreResult<Shift> {
     conn.query_row(&format!("{SELECT} WHERE s.id = ?1"), [id], row)
         .optional()?
         .ok_or_else(|| CoreError::NotFound("no such shift".into()))
 }
 
-fn zone(conn: &Connection, place: i64) -> CoreResult<String> {
+pub(crate) fn zone(conn: &Connection, place: i64) -> CoreResult<String> {
     conn.query_row("SELECT time_zone FROM node WHERE id = ?1", [place], |r| {
         r.get(0)
     })
@@ -113,7 +117,7 @@ fn zone(conn: &Connection, place: i64) -> CoreResult<String> {
 }
 
 /// The Monday of the week `date` falls in.
-fn monday(date: &str) -> CoreResult<String> {
+pub(crate) fn monday(date: &str) -> CoreResult<String> {
     let day = localtime::day_number(date)
         .filter(|&d| localtime::add_days(date, 0).as_deref() == Some(date) && d >= 0)
         .ok_or_else(|| CoreError::Invalid("a date is YYYY-MM-DD".into()))?;
@@ -121,7 +125,11 @@ fn monday(date: &str) -> CoreResult<String> {
 }
 
 /// People with a job at the place on `day` (YYYY-MM-DD).
-fn people_at(conn: &Connection, place: i64, day: &str) -> CoreResult<Vec<(i64, String)>> {
+pub(crate) fn people_at(
+    conn: &Connection,
+    place: i64,
+    day: &str,
+) -> CoreResult<Vec<(i64, String)>> {
     let mut stmt = conn.prepare_cached(
         "SELECT DISTINCT p.id, p.display_name FROM job j JOIN person p ON p.id = j.person_id
          WHERE coalesce(j.location_id, j.company_id) = ?1 AND j.start_date <= ?3
@@ -161,6 +169,27 @@ fn event(
         e = e.before(digest(b).as_bytes());
     }
     audit::record(conn, ctx, &e).map(|_| ())
+}
+
+/// Adds or changes a shift, as the manager's screen does: a required license
+/// that is missing or expired on the day asks the manager to confirm first
+/// (#587, warn only).
+pub fn save_checked(
+    conn: &Connection,
+    ctx: &Ctx,
+    input: &ShiftInput,
+    confirm_license: bool,
+) -> CoreResult<i64> {
+    if !confirm_license {
+        access::authorize(conn, ctx, cap::TIME_MANAGE, input.place_id)?;
+        if let Some(w) = crate::licenses::schedule_warning(conn, input.person_id, input.day.trim())?
+        {
+            return Err(CoreError::Invalid(format!(
+                "license: {w}. Confirm to schedule them anyway."
+            )));
+        }
+    }
+    save(conn, ctx, input)
 }
 
 /// Adds or changes a shift. It is a draft until the week is published.
@@ -321,7 +350,7 @@ pub fn remove(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     )
 }
 
-fn principal_of(conn: &Connection, person: i64) -> CoreResult<Option<String>> {
+pub(crate) fn principal_of(conn: &Connection, person: i64) -> CoreResult<Option<String>> {
     Ok(conn
         .query_row(
             "SELECT principal FROM person WHERE id = ?1",
@@ -352,7 +381,13 @@ pub fn week(conn: &Connection, ctx: &Ctx, place: i64, date: &str) -> CoreResult<
         place_id: place,
         time_zone: zone(conn, place)?,
         people: people_at(conn, place, &week)?,
-        shifts: shifts_in(conn, place, &week)?,
+        shifts: shifts_in(conn, place, &week)?
+            .into_iter()
+            .map(|mut s| {
+                s.license_warning = crate::licenses::schedule_warning(conn, s.person_id, &s.day)?;
+                Ok(s)
+            })
+            .collect::<CoreResult<Vec<_>>>()?,
         training: crate::training::progress::overdue_at(conn, ctx, place)?,
         week_start: week,
     })

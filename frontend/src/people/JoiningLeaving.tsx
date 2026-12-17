@@ -17,10 +17,11 @@ import { AppLink } from "../nav/AppLink";
 import { formatDateTime, shortDate, useT, type MessageKey } from "../i18n";
 import { StatusChip, type Tone } from "../ui/StatusChip";
 import { RowActions } from "../ui/RowActions";
+import { HandBackActions } from "./HeldItems";
 import { Button, FIELD } from "../ui/controls";
 import { ChecklistTemplates, type TemplateApi } from "./ChecklistTemplates";
 
-export type JoinApi = Pick<Api, "joining_leaving" | "set_hr_task" | "review_hr_task" | "skip_hr_task" | "end_access_now">;
+export type JoinApi = Pick<Api, "joining_leaving" | "set_hr_task" | "review_hr_task" | "skip_hr_task" | "end_access_now" | "close_holding">;
 
 const button = "min-h-11 rounded-md border border-slate-300 px-3 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 const card = "rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950";
@@ -108,6 +109,15 @@ const STEP_TITLE: Record<string, MessageKey> = {
   first_clock_in: "join.step.firstClockIn",
   shifts_removed: "join.step.shiftsRemoved",
   last_timesheet: "join.step.lastTimesheet",
+  items_handed: "join.step.itemsHanded",
+  license: "join.step.license",
+  documents: "join.step.documents",
+};
+
+const OUTCOME: Record<string, MessageKey> = {
+  returned: "hold.status.returned",
+  not_returned: "hold.status.notReturned",
+  written_off: "hold.status.writtenOff",
 };
 
 const RULE: Record<string, MessageKey> = {
@@ -158,6 +168,7 @@ function Mark({ state }: { state: StepState }) {
 
 function stepTitle(s: JoinLeaveStep, t: T): string {
   if (s.key === "checklist") return s.item ?? "";
+  if (s.key === "hand_back") return t("join.step.handBack", { item: s.item ?? "" });
   const k = STEP_TITLE[s.key];
   return k ? t(k) : s.key;
 }
@@ -261,6 +272,7 @@ export function phases(p: JoinLeaveView): { title: MessageKey; steps: { s: JoinL
         shifts_removed: "join.phase.lastDay",
         access_ends: "join.phase.access",
         roles_left: "join.phase.access",
+        hand_back: "join.phase.handBack",
         checklist: "join.phase.handBack",
         last_timesheet: "join.phase.handBack",
       }
@@ -273,6 +285,9 @@ export function phases(p: JoinLeaveView): { title: MessageKey; steps: { s: JoinL
         email_confirmed: "join.phase.app",
         checklist: "join.phase.checklist",
         payroll_id: "join.phase.checklist",
+        items_handed: "join.phase.checklist",
+        license: "join.phase.checklist",
+        documents: "join.phase.checklist",
         access_starts: "join.phase.firstDay",
         first_clock_in: "join.phase.firstDay",
       };
@@ -295,6 +310,10 @@ function StepDetail({ s, lang }: { s: JoinLeaveStep; lang: Parameters<typeof for
   if (s.key === "shifts_removed") bits.push(s.count > 0 ? t("join.detail.shiftsRemoved", { count: s.count }) : t("join.detail.noShifts"));
   if (s.key === "last_timesheet" && s.item) bits.push(t("join.detail.week", { date: shortDate(s.item) }));
   if (s.key === "first_clock_in") bits.push(t("join.detail.firstClockIn"));
+  if (s.key === "license" && s.count > 0 && s.state !== StepState.Done) bits.push(t("join.detail.licensesLeft", { count: s.count }));
+  if (s.key === "documents" && s.count > 0 && s.state !== StepState.Done) bits.push(t("join.detail.documentsLeft", { count: s.count }));
+  if (s.key === "items_handed" && s.count > 0) bits.push(t("join.detail.itemsHanded", { count: s.count }));
+  if (s.key === "hand_back" && s.outcome && OUTCOME[s.outcome]) bits.push(t(OUTCOME[s.outcome]));
   if (s.rule && RULE[s.rule]) bits.push(t(RULE[s.rule]));
   if (s.due_date && s.state !== StepState.Done && s.state !== StepState.Skipped) bits.push(t("join.detail.due", { date: shortDate(s.due_date) }));
   if (s.submitted) bits.push(t("join.detail.inReview"));
@@ -314,6 +333,9 @@ function stepLink(s: JoinLeaveStep): { path: string; label: MessageKey } | undef
   if (s.key === "roles_left" && s.count > 0) return { path: "/admin/access-review", label: "join.action.review" };
   if (s.key === "payroll_id") return { path: "/admin/payroll", label: "join.action.payroll" };
   if (s.key === "last_timesheet") return { path: "/time", label: "join.action.time" };
+  if (s.key === "items_handed") return { path: "/people/items", label: "join.action.items" };
+  if (s.key === "license") return { path: "/people/licenses", label: "join.action.licenses" };
+  if (s.key === "documents") return { path: "/people/documents", label: "join.action.documents" };
   return undefined;
 }
 
@@ -491,6 +513,9 @@ export function Detail({ p, api, onBack, nowMs }: { p: JoinLeaveView; api: JoinA
                             setSkipping(s.task_id);
                           }}
                         />
+                      )}
+                      {s.holding_id !== undefined && s.state !== StepState.Done && (
+                        <HandBackActions api={api} holdingId={s.holding_id} label={s.item ?? ""} onDone={() => void qc.invalidateQueries({ queryKey: ["joining_leaving"] })} />
                       )}
                       {link && (
                         <AppLink path={link.path} className={button + " inline-flex items-center"}>

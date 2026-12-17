@@ -1,0 +1,1 @@
+| 2026-12-17 | Staging only: a manual workflow makes someone with access an owner at once, with the owner staying owner or becoming Global Admin; the call exists only in a short-lived staging-tools build, never in production | #667; [0087](decisions/0087-staging-only-make-owner-now.md) |

@@ -755,7 +755,17 @@ fn move_tool() -> Value {
     })
 }
 
+/// Split in two so neither function passes the IC's per-function Wasm
+/// complexity limit (1,000,000), which one big `json!` reached.
 fn read_tools() -> Value {
+    let mut all = read_tools_first();
+    if let (Some(a), Value::Array(rest)) = (all.as_array_mut(), read_tools_second()) {
+        a.extend(rest);
+    }
+    all
+}
+
+fn read_tools_first() -> Value {
     json!([
         {
             "name": "list_places",
@@ -835,6 +845,22 @@ fn read_tools() -> Value {
                     "period": {"type": "string", "enum": ["today", "week", "year"], "description": "today, this week, or this year so far."}
                 },
                 "required": ["place_id", "period"],
+                "additionalProperties": false
+            }
+        }
+    ])
+}
+
+fn read_tools_second() -> Value {
+    json!([
+        {
+            "name": "shift_requests",
+            "description": "Shift requests from Time, My shifts and the Schedule's Requests panel: the person's own requests (waiting, approved, sent back, cancelled, expired or filled by someone else) with who each waits on, the open shifts they could ask for, and, for someone who plans a place, the requests waiting on them with the person's scheduled hours that week and any clash. Reading only; asking, approving and reminding happen on the screen.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
                 "additionalProperties": false
             }
         },
@@ -974,6 +1000,7 @@ pub fn run_tool(
         "my_tasks" => my_tasks(conn, ctx, red),
         "who_worked_when" => who_worked_when(conn, ctx, red, input),
         "team_hours" => team_hours(conn, ctx, red, input),
+        "shift_requests" => shift_requests(conn, ctx, red),
         "joining_and_leaving" => joining_and_leaving(conn, ctx, red, input),
         "training_progress" => training_progress(conn, ctx, red, input),
         "bills_and_invoices_due" => bills_and_invoices_due(conn, ctx, red, input),
@@ -1137,6 +1164,70 @@ fn team_hours(
         json!({"period": period, "from": first, "people": t.rows.len(), "only_their_own": t.own_only, "rows": rows}),
         "Open Team hours",
         &format!("/time?tab=hours&period={period}"),
+    ))
+}
+
+/// Shift requests through the screens' own reads (#595).
+fn shift_requests(conn: &Connection, ctx: &Ctx, red: &mut Redactor) -> CoreResult<ToolOutput> {
+    use crate::shift_requests as sr;
+    let status = |s: sr::Status| match s {
+        sr::Status::Pending => "waiting",
+        sr::Status::Approved => "approved",
+        sr::Status::SentBack => "sent_back",
+        sr::Status::Cancelled => "cancelled",
+        sr::Status::Expired => "expired",
+        sr::Status::Filled => "someone_else_got_it",
+    };
+    let slot = |day: &str, a: u32, b: u32| {
+        format!(
+            "{day} {:02}:{:02}-{:02}:{:02}",
+            a / 60,
+            a % 60,
+            b / 60,
+            b % 60
+        )
+    };
+    let mine: Vec<Value> = sr::mine(conn, ctx)?
+        .into_iter()
+        .take(LIST_CAP)
+        .map(|r| {
+            json!({
+                "shift": slot(&r.day, r.start_min, r.end_min),
+                "place": r.place_name,
+                "status": status(r.status),
+                "waiting_on": r.waiting_on.iter().map(|n| red.text(n)).collect::<Vec<_>>(),
+                "answer": r.answer,
+            })
+        })
+        .collect();
+    let open: Vec<Value> = sr::open_for_me(conn, ctx)?
+        .into_iter()
+        .take(LIST_CAP)
+        .map(|o| json!({"shift": slot(&o.day, o.start_min, o.end_min), "place": o.place_name, "asked_by_me": o.asked_by_me}))
+        .collect();
+    let to_approve: Vec<Value> = sr::to_approve(conn, ctx)?
+        .into_iter()
+        .take(LIST_CAP)
+        .map(|r| {
+            json!({
+                "person": red.text(&r.person_name),
+                "shift": slot(&r.day, r.start_min, r.end_min),
+                "place": r.place_name,
+                "open_shift": r.open_shift_id.is_some(),
+                "scheduled_hours_that_week": format!("{:.1}", f64::from(r.week_min) / 60.0),
+                "clash": r.clash,
+            })
+        })
+        .collect();
+    let path = if to_approve.is_empty() {
+        "/time?tab=shifts"
+    } else {
+        "/time?tab=schedule"
+    };
+    Ok(output(
+        json!({"my_requests": mine, "open_shifts": open, "waiting_on_me": to_approve}),
+        "Open shifts",
+        path,
     ))
 }
 

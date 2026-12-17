@@ -72,9 +72,7 @@ test("a paid-out needs a receipt photo", async () => {
   const file = new File(["x"], "r.jpg", { type: "image/jpeg" });
   fireEvent.change(screen.getByLabelText("Receipt photo"), { target: { files: [file] } });
   fireEvent.click(screen.getByRole("button", { name: "Save paid-out" }));
-  await waitFor(() =>
-    expect(a.addPaidOut).toHaveBeenCalledWith({ drawer_id: 1n, amount_cents: 2_400n, description: "Cleaning supplies", account_id: 7n, receipt_file_id: 3n }),
-  );
+  await waitFor(() => expect(a.addPaidOut).toHaveBeenCalledWith({ drawer_id: 1n, amount_cents: 2_400n, description: "Cleaning supplies", account_id: 7n, receipt_file_id: 3n }));
 });
 
 test("the owner accepts a close that was off", async () => {

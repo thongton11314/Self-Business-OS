@@ -103,6 +103,18 @@ fn a_hire_within_range_is_approved_by_hr_and_starts_on_its_day() {
         (ok.person_id, "2026-12-20")
     );
     assert_eq!(mine.tasks.len(), ONBOARDING.len());
+    // Board 92 (#592): what the phone page shows at the top.
+    assert_eq!(mine.job_title.as_deref(), Some("Barista"));
+    assert_eq!(mine.company, "Company A");
+    assert!(
+        mine.manager.is_some(),
+        "the requester when the job has no manager"
+    );
+    assert_eq!(mine.signed_in_at_ns, Some(now()));
+    // From the start date's local midnight the full app opens instead.
+    assert!(my_onboarding(&s.conn, &at(NEWBIE, mine.starts_at_ns))
+        .unwrap()
+        .is_none());
     assert!(access::authorize(&s.conn, &at(NEWBIE, now()), cap::ORG_READ, s.location_1).is_err());
 
     // The new hire ticks their own items, not the manager's.
