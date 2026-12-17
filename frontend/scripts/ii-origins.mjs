@@ -90,8 +90,7 @@ export function architectureFor(assistantId) {
         id: assistantId,
         name: "assistant",
         role: "backend",
-        description:
-          "Business OS assistant gateway: reads the business's books, bills, bank, sales and team as the signed-in person, with their access. Read-only. Call get_api_doc() first.",
+        description: "Business OS assistant gateway: reads the business's books, bills, bank, sales and team as the signed-in person, with their access. Read-only. Call get_api_doc() first.",
       },
     ],
   };

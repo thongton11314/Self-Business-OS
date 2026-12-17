@@ -22,17 +22,7 @@ export function OutsideAssistantCard({ api, principal }: { api: Pick<Api, "outsi
   return <OutsideAssistantForm status={page.data} saving={save.isPending} error={save.error?.message} onChange={(on) => save.mutate(on)} />;
 }
 
-export function OutsideAssistantForm({
-  status,
-  saving,
-  error,
-  onChange,
-}: {
-  status: OutsideAssistantStatus;
-  saving: boolean;
-  error?: string;
-  onChange: (on: boolean) => void;
-}) {
+export function OutsideAssistantForm({ status, saving, error, onChange }: { status: OutsideAssistantStatus; saving: boolean; error?: string; onChange: (on: boolean) => void }) {
   const { t } = useT();
   return (
     <article className="mt-6 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-800" aria-label={t("outside.title")}>
@@ -45,11 +35,7 @@ export function OutsideAssistantForm({
       {!status.can_change && <p className="mt-1 text-xs text-slate-500">{t("outside.ownerOnly")}</p>}
       {status.enabled && (
         <div className="mt-3 space-y-1" data-testid="outside-how">
-          {status.gateway ? (
-            <p>{t("outside.how", { url: CONNECTOR_URL })}</p>
-          ) : (
-            <p className="text-amber-700 dark:text-amber-400">{t("outside.notYet")}</p>
-          )}
+          {status.gateway ? <p>{t("outside.how", { url: CONNECTOR_URL })}</p> : <p className="text-amber-700 dark:text-amber-400">{t("outside.notYet")}</p>}
         </div>
       )}
       {error && (
