@@ -47,6 +47,10 @@ pub fn arm() {
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::reviews::check(tx, crate::now_ns()))
         });
+        // Companies whose bookkeeping checks turned on or off (decision 0083).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::self_approval::check(tx, crate::now_ns()))
+        });
         // The quarterly access review reminder (#289), once per due date.
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::access_review::remind(tx, crate::now_ns()))

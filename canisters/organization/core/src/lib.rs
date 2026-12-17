@@ -99,6 +99,7 @@ pub mod saved_views;
 pub mod scenarios;
 pub mod schedule;
 pub mod search;
+pub mod self_approval;
 pub mod sensitive;
 pub mod setup;
 pub mod shares;

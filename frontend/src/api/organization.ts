@@ -143,6 +143,7 @@ export type Api = Pick<
   | "revoke_access"
   | "list_approval_limits"
   | "set_approval_limit"
+  | "bookkeeping_checks"
   | "list_integrations"
   | "connect_integration"
   | "test_integration"
