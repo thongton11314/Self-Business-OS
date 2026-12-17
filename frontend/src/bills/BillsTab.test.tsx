@@ -81,17 +81,19 @@ function apiWith(over: Partial<Record<keyof Api, unknown>> = {}) {
     list_bills: async (_e: bigint, waiting: boolean) => okr(waiting ? [bill({ duplicate_of: 2n })] : [bill({ status: BillStatus.Posted })]),
     list_accounts: async () => okr(accounts),
     bill_aging: async () => okr([]),
+    list_people: async () => okr([]),
+    comments: async () => okr([]),
     ...over,
   } as unknown as Api;
 }
 
-test("an approver sees the bill waiting, the duplicate warning, and approves it", async () => {
+test("an approver sees the review line, opens the bill and approves it", async () => {
   const approve = vi.fn(async () => okr(11n));
   render(wrap(<BillsTab api={apiWith({ approve_bill: approve })} company={company} units={units} rights={{ enter: false, approve: true, pay: false }} />));
-  const card = await screen.findByRole("article", {
-    name: "Bill from Paper Co",
-  });
-  expect(card).toHaveTextContent("Same invoice number as bill 2");
+  expect(await screen.findByText("1 bill waits for your approval")).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: /Paper Co/ }));
+  const panel = await screen.findByRole("dialog", { name: "Bill from Paper Co" });
+  expect(panel).toHaveTextContent("Same invoice number as bill 2.");
   fireEvent.click(screen.getByRole("button", { name: "Approve and post" }));
   await waitFor(() => expect(approve).toHaveBeenCalledWith(7n));
 });
@@ -100,7 +102,7 @@ test("entering a bill sends its lines and location for approval", async () => {
   const create = vi.fn(async () => okr(bill({ status: BillStatus.Draft })));
   const submit = vi.fn(async () => okr(null));
   render(wrap(<BillsTab api={apiWith({ create_bill: create, submit_bill: submit })} company={company} units={units} rights={{ enter: true, approve: false, pay: true }} />));
-  fireEvent.click(await screen.findByRole("button", { name: "Enter a bill" }));
+  fireEvent.click(await screen.findByRole("button", { name: "+ Enter a bill" }));
   await screen.findByRole("option", { name: "6000 Supplies" });
   fireEvent.change(screen.getByLabelText("Account 1"), {
     target: { value: "60" },
@@ -119,6 +121,7 @@ test("entering a bill sends its lines and location for approval", async () => {
       unit_id: 5n,
       kind: BillKind.Bill,
       vendor_ref: "INV-9",
+      due_date: undefined,
       lines: [{ account_id: 60n, amount_cents: 12000n }],
     }),
     // The request key for a safe retry (#456).
@@ -126,25 +129,47 @@ test("entering a bill sends its lines and location for approval", async () => {
   );
 });
 
+test("a repeated vendor invoice number warns before saving, and the due date follows the terms", async () => {
+  render(wrap(<BillsTab api={apiWith()} company={company} units={units} rights={{ enter: true, approve: false, pay: true }} />));
+  await screen.findByRole("button", { name: /Paper Co/ });
+  fireEvent.click(screen.getByRole("button", { name: "+ Enter a bill" }));
+  fireEvent.change(await screen.findByLabelText("Bill date"), { target: { value: "2026-12-01" } });
+  expect(screen.getByLabelText("Due")).toHaveValue("2026-12-31");
+  fireEvent.change(screen.getByLabelText("Vendor invoice number"), { target: { value: "inv-1" } });
+  expect(await screen.findByText(/already sent this invoice number \(bill 7/)).toBeInTheDocument();
+});
+
 test("a line without an amount is refused before saving", async () => {
   const create = vi.fn();
   render(wrap(<BillsTab api={apiWith({ create_bill: create })} company={company} units={units} rights={{ enter: true, approve: false, pay: false }} />));
-  fireEvent.click(await screen.findByRole("button", { name: "Enter a bill" }));
+  fireEvent.click(await screen.findByRole("button", { name: "+ Enter a bill" }));
   fireEvent.click(screen.getByRole("button", { name: "Save and send for approval" }));
   expect(await screen.findByText("Each line needs an account and an amount.")).toBeInTheDocument();
   expect(create).not.toHaveBeenCalled();
 });
 
-test("a posted bill takes a partial payment from the bank", async () => {
+test("a posted bill opens in a panel and takes a partial payment on a chosen date", async () => {
   const pay = vi.fn(async () => okr(12n));
   render(wrap(<BillsTab api={apiWith({ record_bill_payment: pay })} company={company} units={units} rights={{ enter: false, approve: false, pay: true }} />));
-  fireEvent.click(await screen.findByRole("button", { name: "Record payment" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Paper Co" }));
   await waitFor(() => expect(screen.getByLabelText("Payment amount")).toHaveValue("120.00"));
-  fireEvent.change(screen.getByLabelText("Payment amount"), {
-    target: { value: "50" },
-  });
+  fireEvent.change(screen.getByLabelText("Payment amount"), { target: { value: "50" } });
+  fireEvent.change(screen.getByLabelText("Paid on"), { target: { value: "2026-12-10" } });
   fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
-  await waitFor(() => expect(pay).toHaveBeenCalledWith(7n, expect.any(String), 5000n, 10n, expect.any(String)));
+  await waitFor(() => expect(pay).toHaveBeenCalledWith(7n, "2026-12-10", 5000n, 10n, expect.any(String)));
+});
+
+test("ticked bills are paid together, one payment each for what's owed", async () => {
+  const pay = vi.fn(async () => okr(12n));
+  const two = [bill({ status: BillStatus.Posted }), bill({ id: 8n, status: BillStatus.Posted, total_cents: 3000n, paid_cents: 1000n, vendor_ref: "INV-2" })];
+  render(wrap(<BillsTab api={apiWith({ record_bill_payment: pay, list_bills: async () => okr(two) })} company={company} units={units} rights={{ enter: false, approve: false, pay: true }} />));
+  const boxes = await screen.findAllByRole("checkbox", { name: "Pick the bill from Paper Co" });
+  boxes.forEach((b) => fireEvent.click(b));
+  expect(await screen.findByText("2 selected · $140.00")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Pay 2 bills" }));
+  await waitFor(() => expect(pay).toHaveBeenCalledTimes(2));
+  expect(pay).toHaveBeenCalledWith(7n, expect.any(String), 12000n, 10n, expect.any(String));
+  expect(pay).toHaveBeenCalledWith(8n, expect.any(String), 2000n, 10n, expect.any(String));
 });
 
 test("a bill's status is a chip that says how late or how soon (#577)", () => {
