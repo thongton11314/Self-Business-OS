@@ -416,6 +416,9 @@ pub struct PayDetailsView {
     pub can_open: bool,
     pub people: Vec<PersonPayDetailsView>,
     pub job_changes: Vec<JobChangeView>,
+    /// Pay changes dated inside the period, with hours before and from the
+    /// date (#589).
+    pub rate_splits: Vec<crate::job_changes_api::RateSplitView>,
 }
 
 impl From<p::PayDetails> for PayDetailsView {
@@ -456,6 +459,7 @@ impl From<p::PayDetails> for PayDetailsView {
                     place_name: j.place_name,
                 })
                 .collect(),
+            rate_splits: d.rate_splits.into_iter().map(Into::into).collect(),
         }
     }
 }

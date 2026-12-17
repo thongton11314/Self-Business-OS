@@ -16478,5 +16478,925 @@
   "prog.reminded": {
     "text": "Đã nhắc hôm nay",
     "source": "a8c16404"
+  },
+  "menu.sub.items": {
+    "text": "Chìa khóa và thiết bị",
+    "source": "f11a1198"
+  },
+  "hold.kind.key": {
+    "text": "Chìa khóa",
+    "source": "cd1ac90c"
+  },
+  "hold.kind.card": {
+    "text": "Thẻ công ty",
+    "source": "c34ae3aa"
+  },
+  "hold.kind.equipment": {
+    "text": "Thiết bị",
+    "source": "fba7f597"
+  },
+  "hold.kind.cashDrawer": {
+    "text": "Ngăn kéo tiền",
+    "source": "8f140857"
+  },
+  "hold.kind.uniform": {
+    "text": "Đồng phục",
+    "source": "f59380f3"
+  },
+  "hold.kind.other": {
+    "text": "Khác",
+    "source": "6e38ff95"
+  },
+  "hold.status.held": {
+    "text": "Đang giữ",
+    "source": "a49dd09e"
+  },
+  "hold.status.returned": {
+    "text": "Đã trả",
+    "source": "56d8509e"
+  },
+  "hold.status.notReturned": {
+    "text": "Chưa trả",
+    "source": "52c96499"
+  },
+  "hold.status.writtenOff": {
+    "text": "Đã xóa sổ",
+    "source": "c50895a5"
+  },
+  "hold.actions": {
+    "text": "Trả lại {item}",
+    "source": "441f2df0"
+  },
+  "hold.returned": {
+    "text": "Đã trả",
+    "source": "56d8509e"
+  },
+  "hold.notReturned": {
+    "text": "Chưa trả",
+    "source": "52c96499"
+  },
+  "hold.writeOff": {
+    "text": "Xóa sổ",
+    "source": "1c8b4459"
+  },
+  "hold.writeOffTitle": {
+    "text": "Xóa sổ {item}",
+    "source": "678d8e56"
+  },
+  "hold.notReturnedTitle": {
+    "text": "{item} chưa được trả",
+    "source": "c3146ccc"
+  },
+  "hold.what": {
+    "text": "Chuyện gì đã xảy ra",
+    "source": "b218d5b0"
+  },
+  "hold.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "hold.givenOn": {
+    "text": "giao ngày {date}",
+    "source": "d5878776"
+  },
+  "hold.confirmed": {
+    "text": "Đã xác nhận có",
+    "source": "a09765dc"
+  },
+  "hold.notConfirmed": {
+    "text": "chưa xác nhận",
+    "source": "15103ade"
+  },
+  "hold.give": {
+    "text": "Giao một món",
+    "source": "e0d9f45a"
+  },
+  "hold.item": {
+    "text": "Món",
+    "source": "1f648006"
+  },
+  "hold.pick": {
+    "text": "Chọn một món",
+    "source": "2e91ad2e"
+  },
+  "hold.noneFree": {
+    "text": "Không còn món nào trống tại nơi làm việc",
+    "source": "2346b542"
+  },
+  "hold.personTitle": {
+    "text": "Chìa khóa và thiết bị",
+    "source": "f11a1198"
+  },
+  "hold.personNone": {
+    "text": "Không giữ món nào.",
+    "source": "59bde47e"
+  },
+  "hold.add": {
+    "text": "Thêm một món",
+    "source": "d16a13ea"
+  },
+  "hold.kind": {
+    "text": "Loại",
+    "source": "3ff50c63"
+  },
+  "hold.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "hold.last4": {
+    "text": "4 số cuối của thẻ",
+    "source": "0968f65f"
+  },
+  "hold.serial": {
+    "text": "Số sê-ri",
+    "source": "300f1e5a"
+  },
+  "hold.value": {
+    "text": "Giá trị ($)",
+    "source": "81873881"
+  },
+  "hold.addSave": {
+    "text": "Lưu món",
+    "source": "a689d0e7"
+  },
+  "hold.last4Help": {
+    "text": "Chỉ lưu 4 số cuối của thẻ, không bao giờ lưu cả số thẻ.",
+    "source": "85674b6b"
+  },
+  "hold.heldBy": {
+    "text": "{name}, từ {date}",
+    "source": "962ceb6a"
+  },
+  "hold.keptBy": {
+    "text": "{name} chưa trả",
+    "source": "19140bf7"
+  },
+  "hold.unassigned": {
+    "text": "Chưa giao",
+    "source": "36c5f782"
+  },
+  "hold.title": {
+    "text": "Chìa khóa và thiết bị",
+    "source": "f11a1198"
+  },
+  "hold.place": {
+    "text": "Nơi",
+    "source": "9ad2489c"
+  },
+  "hold.showWrittenOff": {
+    "text": "Hiện các món đã xóa sổ",
+    "source": "7add122f"
+  },
+  "hold.summary": {
+    "text": "{total} món · {held} đang giữ · {free} trống",
+    "source": "eaede903"
+  },
+  "hold.placeNone": {
+    "text": "Chưa có món nào ở đây.",
+    "source": "f950916c"
+  },
+  "hold.giveHelp": {
+    "text": "Giao một món cho ai đó từ trang của họ trong mục Nhân sự.",
+    "source": "a74bf3bb"
+  },
+  "hold.mine": {
+    "text": "Các món bạn đang giữ",
+    "source": "280a2571"
+  },
+  "hold.haveIt": {
+    "text": "Tôi đã nhận",
+    "source": "7b959bab"
+  },
+  "hold.haveItFor": {
+    "text": "Tôi đã nhận {item}",
+    "source": "70fb84a7"
+  },
+  "hold.mineHelp": {
+    "text": "Trả lại các món này cho quản lý vào ngày làm cuối cùng.",
+    "source": "40726819"
+  },
+  "join.step.itemsHanded": {
+    "text": "Đã giao chìa khóa và thiết bị",
+    "source": "35c1d67a"
+  },
+  "join.step.handBack": {
+    "text": "Trả lại {item}",
+    "source": "441f2df0"
+  },
+  "join.detail.itemsHanded": {
+    "text": "{count} món",
+    "source": "13ded4f0"
+  },
+  "join.action.items": {
+    "text": "Chìa khóa và thiết bị",
+    "source": "f11a1198"
+  },
+  "jobMove.items": {
+    "text": "Đang giữ tại {from}: {items}. Trả lại hoặc chuyển cho người khác từ trang của họ.",
+    "source": "d26c6e24"
+  },
+  "menu.sub.licenses": {
+    "text": "Giấy phép",
+    "source": "2abbf7b5"
+  },
+  "join.step.license": {
+    "text": "Đã thêm và kiểm tra giấy phép",
+    "source": "a2cdc6aa"
+  },
+  "join.action.licenses": {
+    "text": "Giấy phép",
+    "source": "2abbf7b5"
+  },
+  "join.detail.licensesLeft": {
+    "text": "còn {count} cần thêm hoặc kiểm tra",
+    "source": "c939e595"
+  },
+  "schedule.licenseFlag": {
+    "text": "Giấy phép",
+    "source": "38e70ee4"
+  },
+  "schedule.licenseAsk": {
+    "text": "{why}. Vẫn xếp lịch? Họ vẫn có thể chấm công.",
+    "source": "c884e34f"
+  },
+  "schedule.licenseConfirm": {
+    "text": "Vẫn xếp lịch",
+    "source": "66d7fa15"
+  },
+  "schedule.licenseCancel": {
+    "text": "Không xếp lịch",
+    "source": "78031236"
+  },
+  "lic.title": {
+    "text": "Giấy phép",
+    "source": "2abbf7b5"
+  },
+  "lic.noExpiry": {
+    "text": "Không hết hạn",
+    "source": "70f37c05"
+  },
+  "lic.expired": {
+    "text": "Đã hết hạn",
+    "source": "bca9f3d2"
+  },
+  "lic.inDays": {
+    "text": "Còn {n} ngày",
+    "source": "fd377a71"
+  },
+  "lic.valid": {
+    "text": "Còn hiệu lực",
+    "source": "d2661011"
+  },
+  "lic.add": {
+    "text": "Thêm giấy phép",
+    "source": "81689987"
+  },
+  "lic.type": {
+    "text": "Giấy phép",
+    "source": "38e70ee4"
+  },
+  "lic.pickType": {
+    "text": "Chọn giấy phép",
+    "source": "be85cd38"
+  },
+  "lic.place": {
+    "text": "Nơi",
+    "source": "9ad2489c"
+  },
+  "lic.person": {
+    "text": "Người",
+    "source": "c36eeba0"
+  },
+  "lic.pickHolder": {
+    "text": "Chọn một",
+    "source": "534a183c"
+  },
+  "lic.issuer": {
+    "text": "Cơ quan cấp",
+    "source": "32d73b71"
+  },
+  "lic.number": {
+    "text": "Số giấy phép",
+    "source": "6560009d"
+  },
+  "lic.expires": {
+    "text": "Ngày hết hạn",
+    "source": "c7aa0523"
+  },
+  "lic.save": {
+    "text": "Lưu giấy phép",
+    "source": "3e2eb03b"
+  },
+  "lic.last4Help": {
+    "text": "Chỉ lưu 4 ký tự cuối của số giấy phép.",
+    "source": "7731b9c3"
+  },
+  "lic.types": {
+    "text": "Loại giấy phép",
+    "source": "64e62915"
+  },
+  "lic.typesNone": {
+    "text": "Chưa có loại giấy phép. Thêm một loại và các chức danh hoặc nơi cần nó.",
+    "source": "17904692"
+  },
+  "lic.requiredAt": {
+    "text": "bắt buộc tại {list}",
+    "source": "131513eb"
+  },
+  "lic.requiredFor": {
+    "text": "bắt buộc cho {list}",
+    "source": "5db73509"
+  },
+  "lic.nowhere": {
+    "text": "chưa có nơi nào",
+    "source": "a4e908bf"
+  },
+  "lic.nobody": {
+    "text": "chưa có chức danh nào",
+    "source": "612ab611"
+  },
+  "lic.addType": {
+    "text": "Thêm loại giấy phép",
+    "source": "1c437ec4"
+  },
+  "lic.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "lic.typeName": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "lic.forPlace": {
+    "text": "Do một nơi giữ",
+    "source": "70fc7b0b"
+  },
+  "lic.requiredPlaces": {
+    "text": "Các nơi cần",
+    "source": "de3c41cb"
+  },
+  "lic.requiredTitles": {
+    "text": "Các chức danh cần",
+    "source": "d4c4c3c1"
+  },
+  "lic.saveType": {
+    "text": "Lưu loại giấy phép",
+    "source": "79700dc9"
+  },
+  "lic.allPlaces": {
+    "text": "Tất cả các nơi",
+    "source": "a52efdbc"
+  },
+  "lic.export": {
+    "text": "Xuất CSV",
+    "source": "1f58f993"
+  },
+  "lic.missing": {
+    "text": "Thiếu giấy phép bắt buộc ({n})",
+    "source": "cbe65841"
+  },
+  "lic.missingRow": {
+    "text": "{holder}: {type} · {place}",
+    "source": "e47100ff"
+  },
+  "lic.none": {
+    "text": "Chưa có giấy phép nào.",
+    "source": "25736881"
+  },
+  "lic.expiresOn": {
+    "text": "hết hạn {date}",
+    "source": "50398ebd"
+  },
+  "lic.checked": {
+    "text": "Đã kiểm tra",
+    "source": "51ba2a66"
+  },
+  "lic.check": {
+    "text": "Kiểm tra",
+    "source": "592c8de7"
+  },
+  "lic.checkFor": {
+    "text": "Kiểm tra giấy phép của {holder}",
+    "source": "6d7ec55a"
+  },
+  "lic.remindHelp": {
+    "text": "Người đó và quản lý nhận việc cần làm và email 60, 30 và 7 ngày trước khi giấy phép hết hạn; chủ sở hữu nhận cho giấy phép của nơi.",
+    "source": "f4f05879"
+  },
+  "lic.mine": {
+    "text": "Giấy phép của bạn",
+    "source": "acb96866"
+  },
+  "lic.waitingCheck": {
+    "text": "đang chờ HR kiểm tra",
+    "source": "0971367c"
+  },
+  "lic.addMine": {
+    "text": "Thêm giấy phép đã gia hạn",
+    "source": "a50d949c"
+  },
+  "lic.mineHelp": {
+    "text": "HR sẽ kiểm tra với thẻ của bạn trước khi tính.",
+    "source": "b480c577"
+  },
+  "menu.sub.documents": {
+    "text": "Tài liệu",
+    "source": "5a036285"
+  },
+  "join.step.documents": {
+    "text": "Đã ký tài liệu",
+    "source": "677f164b"
+  },
+  "join.detail.documentsLeft": {
+    "text": "Còn {count} tài liệu cần ký hoặc duyệt",
+    "source": "707aa284"
+  },
+  "join.action.documents": {
+    "text": "Tài liệu",
+    "source": "5a036285"
+  },
+  "hrDoc.title": {
+    "text": "Tài liệu",
+    "source": "5a036285"
+  },
+  "hrDoc.intro": {
+    "text": "Chính sách, sổ tay nhân viên và thư mời làm việc để mọi người đọc và ký trên điện thoại, cùng các tệp tải lên như giấy tờ tùy thân để HR duyệt. Bản đã ký giữ tên đã gõ, thời gian, phiên bản và dấu vân tay của văn bản.",
+    "source": "2876b158"
+  },
+  "hrDoc.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
+  },
+  "hrDoc.add": {
+    "text": "Thêm tài liệu",
+    "source": "8bcc8ded"
+  },
+  "hrDoc.none": {
+    "text": "Chưa có tài liệu nào.",
+    "source": "d80c6d6c"
+  },
+  "hrDoc.name": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "hrDoc.kind": {
+    "text": "Loại",
+    "source": "3ff50c63"
+  },
+  "hrDoc.kind.sign": {
+    "text": "Đọc và ký",
+    "source": "61ec82e9"
+  },
+  "hrDoc.kind.offer": {
+    "text": "Thư mời làm việc",
+    "source": "6b289bb3"
+  },
+  "hrDoc.kind.upload": {
+    "text": "Tải lên cho HR",
+    "source": "3bddf1cb"
+  },
+  "hrDoc.forTitles": {
+    "text": "Cho các chức danh",
+    "source": "2b3299d2"
+  },
+  "hrDoc.everyTitleHelp": {
+    "text": "Không chọn nghĩa là mọi chức danh.",
+    "source": "5c9750bf"
+  },
+  "hrDoc.everyTitle": {
+    "text": "Mọi chức danh",
+    "source": "457549e1"
+  },
+  "hrDoc.save": {
+    "text": "Lưu tài liệu",
+    "source": "f2da8cb1"
+  },
+  "hrDoc.text": {
+    "text": "Nội dung",
+    "source": "3e142d5e"
+  },
+  "hrDoc.instructions": {
+    "text": "Cần tải lên gì (không bắt buộc)",
+    "source": "64e634c0"
+  },
+  "hrDoc.offerFields": {
+    "text": "Được điền cho từng người: {fields}. Số tiền lương không đưa vào thư.",
+    "source": "8d55e51f"
+  },
+  "hrDoc.republishHelp": {
+    "text": "Ai đã ký phiên bản trước sẽ nhận việc cần ký phiên bản này. Chữ ký cũ vẫn được giữ.",
+    "source": "bda8e598"
+  },
+  "hrDoc.publish": {
+    "text": "Phát hành",
+    "source": "6c6229a8"
+  },
+  "hrDoc.publishNew": {
+    "text": "Phát hành phiên bản {n}",
+    "source": "f9b41cb4"
+  },
+  "hrDoc.publishTitle": {
+    "text": "Phiên bản mới của {name}",
+    "source": "05f83063"
+  },
+  "hrDoc.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "hrDoc.versionOn": {
+    "text": "phiên bản {n}, {date}",
+    "source": "6f30c097"
+  },
+  "hrDoc.notPublished": {
+    "text": "chưa phát hành",
+    "source": "f5f60f8e"
+  },
+  "hrDoc.signedCount": {
+    "text": "{done}/{n} đã ký",
+    "source": "11bc6c7a"
+  },
+  "hrDoc.reviewedCount": {
+    "text": "{done}/{n} đã duyệt",
+    "source": "fa4b4cc7"
+  },
+  "hrDoc.newVersionBtn": {
+    "text": "Phiên bản mới",
+    "source": "53af745d"
+  },
+  "hrDoc.write": {
+    "text": "Soạn",
+    "source": "665c79fc"
+  },
+  "hrDoc.editText": {
+    "text": "Soạn nội dung {name}",
+    "source": "7f349f40"
+  },
+  "hrDoc.archive": {
+    "text": "Lưu trữ",
+    "source": "73690b65"
+  },
+  "hrDoc.restore": {
+    "text": "Khôi phục",
+    "source": "d3a64fde"
+  },
+  "hrDoc.signedOn": {
+    "text": "Đã ký {date}",
+    "source": "e8a8849f"
+  },
+  "hrDoc.signed": {
+    "text": "Đã ký",
+    "source": "27c3ab35"
+  },
+  "hrDoc.newVersion": {
+    "text": "Có phiên bản mới cần ký",
+    "source": "7f2c50c3"
+  },
+  "hrDoc.withHr": {
+    "text": "HR đang duyệt",
+    "source": "c0c667b1"
+  },
+  "hrDoc.reviewed": {
+    "text": "Đã duyệt",
+    "source": "44037998"
+  },
+  "hrDoc.needed": {
+    "text": "Cần nộp",
+    "source": "dc508b54"
+  },
+  "hrDoc.toSign": {
+    "text": "Cần ký",
+    "source": "a60f1aed"
+  },
+  "hrDoc.signTitle": {
+    "text": "Ký {name}",
+    "source": "ed250f31"
+  },
+  "hrDoc.version": {
+    "text": "phiên bản {n}",
+    "source": "fe7505e3"
+  },
+  "hrDoc.agree": {
+    "text": "Tôi đã đọc và đồng ý.",
+    "source": "8fb2f4ae"
+  },
+  "hrDoc.typeName": {
+    "text": "Gõ họ tên đầy đủ để ký",
+    "source": "3f2ea54e"
+  },
+  "hrDoc.sign": {
+    "text": "Ký",
+    "source": "8f6340c4"
+  },
+  "hrDoc.signHelp": {
+    "text": "Tên bạn gõ, thời gian và dấu vân tay của chính văn bản này được lưu cùng bản đã ký mà bạn có thể mở lại sau.",
+    "source": "f0328477"
+  },
+  "hrDoc.uploadHelp": {
+    "text": "HR sẽ thêm giúp bạn. Hãy mang theo vào ngày đầu tiên.",
+    "source": "aa9c0b2e"
+  },
+  "hrDoc.read": {
+    "text": "Đọc và ký",
+    "source": "61ec82e9"
+  },
+  "hrDoc.readSign": {
+    "text": "Đọc và ký {name}",
+    "source": "b609624a"
+  },
+  "hrDoc.copy": {
+    "text": "Bản đã ký",
+    "source": "0c012b5e"
+  },
+  "hrDoc.copyOf": {
+    "text": "Bản đã ký của {name}",
+    "source": "87fb6300"
+  },
+  "hrDoc.mine": {
+    "text": "Tài liệu của bạn",
+    "source": "08f8f530"
+  },
+  "hrDoc.toSignTitle": {
+    "text": "Tài liệu cần ký",
+    "source": "58d4a55b"
+  },
+  "hrDoc.leftCount": {
+    "text": "Còn {n} việc cho bạn",
+    "source": "d87adbf8"
+  },
+  "hrDoc.allDone": {
+    "text": "Đã ký hết.",
+    "source": "6b9ada8e"
+  },
+  "hrDoc.personTitle": {
+    "text": "Tài liệu",
+    "source": "5a036285"
+  },
+  "hrDoc.markReviewed": {
+    "text": "Đánh dấu đã duyệt",
+    "source": "a8e7cf25"
+  },
+  "hrDoc.reviewOf": {
+    "text": "Đánh dấu {name} đã duyệt",
+    "source": "9b1a1106"
+  },
+  "hrDoc.uploadFor": {
+    "text": "Tải lên giúp họ",
+    "source": "5e3d4507"
+  },
+  "hrDoc.uploadOf": {
+    "text": "Tải {name} lên giúp họ",
+    "source": "6d21b61c"
+  },
+  "hrDoc.noFiles": {
+    "text": "Kho tệp chưa được thiết lập.",
+    "source": "95dc14b0"
+  },
+  "hrDoc.managerHelp": {
+    "text": "Bạn chỉ thấy đã xong hay chưa. Bản thân tài liệu chỉ HR và người đó xem được.",
+    "source": "e0e9723a"
+  },
+  "payc.split": {
+    "text": "{name}: {before} trước {date} theo mức cũ, {from} từ đó theo mức mới",
+    "source": "2e8966d4"
+  },
+  "chg.title": {
+    "text": "Thay đổi lương và công việc",
+    "source": "627c337a"
+  },
+  "chg.intro": {
+    "text": "Tăng lương, chức danh mới và thăng chức kèm ngày có hiệu lực. Nhân sự duyệt mức lương trong khung của chức danh và các thay đổi không có lương; chủ doanh nghiệp duyệt mức lương ngoài khung và mọi thay đổi tính lùi ngày.",
+    "source": "4fe82752"
+  },
+  "chg.waiting": {
+    "text": "Đang chờ duyệt ({n})",
+    "source": "8e9aeff9"
+  },
+  "chg.noneWaiting": {
+    "text": "Không có gì đang chờ.",
+    "source": "ea613769"
+  },
+  "chg.approvedTitle": {
+    "text": "Đã duyệt, chờ đến ngày hiệu lực",
+    "source": "2eddebda"
+  },
+  "chg.kind.pay": {
+    "text": "Mức lương",
+    "source": "3fc4ef71"
+  },
+  "chg.kind.title": {
+    "text": "Chức danh",
+    "source": "fb1d97e2"
+  },
+  "chg.kind.payType": {
+    "text": "Theo giờ hay lương cố định",
+    "source": "c49e162d"
+  },
+  "chg.kind.promotion": {
+    "text": "Thăng chức",
+    "source": "3b80190a"
+  },
+  "chg.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "chg.status.applied": {
+    "text": "Đã có hiệu lực",
+    "source": "c28478a7"
+  },
+  "chg.status.rejected": {
+    "text": "Đã gửi lại",
+    "source": "4acec77a"
+  },
+  "chg.status.cancelled": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "chg.status.dropped": {
+    "text": "Đã bỏ: công việc kết thúc trước",
+    "source": "81daed48"
+  },
+  "chg.status.owner": {
+    "text": "Chờ chủ doanh nghiệp",
+    "source": "4889d6f3"
+  },
+  "chg.status.hr": {
+    "text": "Chờ nhân sự",
+    "source": "d3ba379f"
+  },
+  "chg.band.inside": {
+    "text": "Trong khung của chức danh",
+    "source": "26e3d4b3"
+  },
+  "chg.band.outside": {
+    "text": "Ngoài khung của chức danh",
+    "source": "8c264156"
+  },
+  "chg.who.backdated": {
+    "text": "Tính lùi ngày nên chủ doanh nghiệp duyệt, và bộ phận lương được báo để trả phần chênh lệch.",
+    "source": "3cfd5292"
+  },
+  "chg.who.owner": {
+    "text": "Ngoài khung nên chủ doanh nghiệp duyệt.",
+    "source": "84a4da4b"
+  },
+  "chg.who.hr": {
+    "text": "Nhân sự duyệt.",
+    "source": "4e6c76e6"
+  },
+  "chg.noJob": {
+    "text": "Người này không có công việc hiện tại.",
+    "source": "e95b3732"
+  },
+  "chg.enterPay": {
+    "text": "Hãy nhập mức lương mới.",
+    "source": "3ebca900"
+  },
+  "chg.requestFor": {
+    "text": "Đề xuất thay đổi cho {name}",
+    "source": "69b91801"
+  },
+  "chg.job": {
+    "text": "Công việc",
+    "source": "42d9307c"
+  },
+  "chg.noTitle": {
+    "text": "Chưa có chức danh",
+    "source": "5f86c1c8"
+  },
+  "chg.what": {
+    "text": "Thay đổi gì",
+    "source": "dd3443f2"
+  },
+  "chg.newTitle": {
+    "text": "Chức danh mới",
+    "source": "e4e0dbf3"
+  },
+  "chg.pickTitle": {
+    "text": "Chọn chức danh",
+    "source": "83c5083d"
+  },
+  "chg.newPayType": {
+    "text": "Hình thức lương mới",
+    "source": "62dbc7a1"
+  },
+  "chg.pickPayType": {
+    "text": "Chọn một",
+    "source": "534a183c"
+  },
+  "chg.newPayYear": {
+    "text": "Lương mới mỗi năm",
+    "source": "c4155f21"
+  },
+  "chg.newPayHour": {
+    "text": "Lương mới mỗi giờ",
+    "source": "0a896ade"
+  },
+  "chg.effective": {
+    "text": "Có hiệu lực từ",
+    "source": "550f277c"
+  },
+  "chg.reason": {
+    "text": "Lý do",
+    "source": "41314139"
+  },
+  "chg.applies": {
+    "text": "Thay đổi có hiệu lực lúc nửa đêm ngày {date}, theo múi giờ của nơi làm. Giờ làm trước đó giữ mức cũ.",
+    "source": "2e527dd7"
+  },
+  "chg.theDate": {
+    "text": "ngày đã chọn",
+    "source": "c6581f10"
+  },
+  "chg.told": {
+    "text": "{name} được báo khi thay đổi có hiệu lực, không kèm con số.",
+    "source": "5b71e608"
+  },
+  "chg.privacy": {
+    "text": "Số tiền được mã hóa ngay trong trình duyệt này. Chỉ nhân sự và chủ doanh nghiệp mở được; quản lý chỉ thấy có nằm trong khung hay không.",
+    "source": "91abb145"
+  },
+  "chg.send": {
+    "text": "Gửi duyệt",
+    "source": "5f6d1deb"
+  },
+  "chg.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "chg.toTitle": {
+    "text": "thành {title}",
+    "source": "69d8440c"
+  },
+  "chg.toPay": {
+    "text": "thành {pay}",
+    "source": "74f9604c"
+  },
+  "chg.fromDate": {
+    "text": "từ {date}",
+    "source": "c617a15f"
+  },
+  "chg.askedBy": {
+    "text": "do {name} đề xuất",
+    "source": "296ea59d"
+  },
+  "chg.backdated": {
+    "text": "tính lùi ngày",
+    "source": "77c22a6f"
+  },
+  "chg.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "chg.approveFor": {
+    "text": "Duyệt thay đổi cho {name}",
+    "source": "ad571421"
+  },
+  "chg.sendBack": {
+    "text": "Gửi lại",
+    "source": "0563bb4a"
+  },
+  "chg.sendBackFor": {
+    "text": "Gửi lại thay đổi cho {name}",
+    "source": "b767bc91"
+  },
+  "chg.cancelChange": {
+    "text": "Hủy thay đổi",
+    "source": "227b5701"
+  },
+  "chg.cancelFor": {
+    "text": "Hủy thay đổi cho {name}",
+    "source": "53f95044"
+  },
+  "chg.why": {
+    "text": "Lý do",
+    "source": "7b8038d9"
+  },
+  "chg.history": {
+    "text": "Lịch sử",
+    "source": "7d96597f"
+  },
+  "chg.showFigures": {
+    "text": "Hiện số tiền",
+    "source": "10a06c4b"
+  },
+  "chg.request": {
+    "text": "Đề xuất thay đổi",
+    "source": "bc9b256b"
+  },
+  "chg.noHistory": {
+    "text": "Chưa có gì.",
+    "source": "d9b71d16"
+  },
+  "chg.mine": {
+    "text": "Thay đổi trong công việc của bạn",
+    "source": "6728d97d"
+  },
+  "chg.mineHelp": {
+    "text": "Mở thông tin riêng của bạn để xem mức lương.",
+    "source": "740403d4"
+  },
+  "menu.sub.changes": {
+    "text": "Thay đổi lương",
+    "source": "590c79f4"
   }
 }

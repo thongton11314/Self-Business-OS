@@ -122,6 +122,10 @@ export type SubId =
   | "reconcile"
   | "team"
   | "joining"
+  | "items"
+  | "licenses"
+  | "documents"
+  | "changes"
   | "training"
   | "time"
   | "reviews"
@@ -173,6 +177,10 @@ const SUB_PATH: Record<SubId, string> = {
   reconcile: "/bank?tab=reconcile",
   team: "/admin/people",
   joining: "/people/joining",
+  items: "/people/items",
+  licenses: "/people/licenses",
+  documents: "/people/documents",
+  changes: "/people/changes",
   training: "/people/training",
   time: "/time",
   reviews: "/people/reviews",
@@ -215,7 +223,7 @@ const SUB_ORDER: Partial<Record<GroupId, SubId[]>> = {
   expenses: ["bills", "claims"],
   // Bank's four places (#642): rules, imports and checks moved to Accountant tools.
   bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"],
-  people: ["team", "joining", "training", "time", "reviews", "payroll"],
+  people: ["team", "joining", "items", "licenses", "documents", "changes", "training", "time", "reviews", "payroll"],
   insights: ["overview", "dashboards", "oversight", "map", "plans"],
   accounting: ["accountingStart", "accountantTools"],
   settings: ["setup", "integrations", "invitations", "roles", "accessReview", "dashboardBuilder", "operations", "audit", "ownership"],
@@ -230,7 +238,7 @@ const MANAGING: Shape = {
   home: ["homeOverview", "needsYou"],
   sales: ["salesToday", "customers", "booking"],
   expenses: ["claims"],
-  people: ["team", "joining", "training", "time", "reviews"],
+  people: ["team", "joining", "items", "licenses", "training", "time", "reviews"],
   insights: ["overview", "dashboards", "oversight", "map", "plans"],
   reports: [],
   settings: [],
@@ -241,10 +249,10 @@ const ADMIN_SETTINGS: SubId[] = ["setup", "integrations", "invitations", "roles"
 
 /** Groups and sub-items each role brings. A person with several roles gets the union. */
 const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
-  [RoleKey.Owner]: [MANAGING, { people: ["payroll"] }, MONEY, { settings: [...ADMIN_SETTINGS, "accessReview"] }],
+  [RoleKey.Owner]: [MANAGING, { people: ["documents", "changes", "payroll"] }, MONEY, { settings: [...ADMIN_SETTINGS, "accessReview"] }],
   [RoleKey.Admin]: [MANAGING, { settings: ADMIN_SETTINGS }],
   [RoleKey.LocationManager]: [MANAGING, { settings: ["invitations"] }],
-  [RoleKey.HrManager]: [MANAGING, { people: ["payroll"] }],
+  [RoleKey.HrManager]: [MANAGING, { people: ["documents", "changes", "payroll"] }],
   [RoleKey.FinanceController]: [MANAGING, MONEY, { settings: ["audit"] }],
   [RoleKey.Accountant]: [{ home: ["homeOverview", "needsYou"] }, MONEY, { reports: [] }],
   [RoleKey.Cpa]: [{ home: [], accounting: ["accountantTools"], reports: [] }],

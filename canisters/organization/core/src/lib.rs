@@ -46,8 +46,10 @@ pub mod files;
 pub mod groups;
 pub mod handover;
 pub mod hiring;
+pub mod holdings;
 pub mod home;
 pub mod hr_checklist;
+pub mod hr_docs;
 pub mod identity_link;
 pub mod inbox;
 pub mod insights;
@@ -56,8 +58,10 @@ pub mod intercompany;
 pub mod invitations;
 pub mod invite;
 pub mod invoices;
+pub mod job_changes;
 pub mod joining;
 pub mod ledger;
+pub mod licenses;
 pub mod limits;
 pub mod loans;
 pub mod localtime;
@@ -126,6 +130,8 @@ pub mod fixture;
 mod hostile;
 #[cfg(test)]
 mod matrix;
+#[cfg(any(test, feature = "staging-tools"))]
+pub mod staging_tools;
 
 pub use error::{CoreError, CoreResult};
 pub use rusqlite;

@@ -1570,6 +1570,9 @@ pub struct PayDetails {
     pub can_open: bool,
     pub people: Vec<PersonPayDetails>,
     pub job_changes: Vec<JobChange>,
+    /// Pay changes dated inside the period, with hours before and from the
+    /// date (#589).
+    pub rate_splits: Vec<crate::job_changes::RateSplit>,
 }
 
 /// Pay changes and sealed pay for the people in a period (`payroll.read`).
@@ -1717,6 +1720,7 @@ pub fn pay_details(
         can_open,
         people,
         job_changes,
+        rate_splits: crate::job_changes::rate_splits(conn, company, &dash.start, &dash.end)?,
     })
 }
 

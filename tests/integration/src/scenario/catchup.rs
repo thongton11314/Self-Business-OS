@@ -53,6 +53,8 @@ pub(super) fn catch_up(d: &dyn Driver, o: &mut Outcome, b: &mut Books, origin: &
     }
     let mut rng = Rng::new(SEED ^ 0x0571);
     super::shop::add_drawers(d, o);
+    super::shop::hand_out_items(d, o);
+    super::shop::sign_documents(d, o);
     shifts_and_hours(d, o, b, &today);
     sales_this_month(d, o, &mut rng, b, &today);
     wages_this_month(d, o, &today);
@@ -121,6 +123,7 @@ fn shifts_and_hours(d: &dyn Driver, o: &mut Outcome, b: &mut Books, today: &str)
                                     day: day.clone(),
                                     start_min: start,
                                     end_min: end,
+                                    confirm_license: None,
                                 },),
                             ),
                         );

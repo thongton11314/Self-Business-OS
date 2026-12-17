@@ -68,7 +68,31 @@ Boards 90 and 91, decision [0075](../decisions/0075-joining-and-leaving-progress
 | Leaving steps added | Shifts after the last day removed (when the last day is recorded; each place's manager gets "Cover N shifts after X's last day", audit `shift.remove_after_last_day`), Last timesheet approved (the week of the last clock-in before access ends: waits on the person until sent, then the manager; late a week after access ends; not needed when they never clocked in), the final pay rule on the item tagged `final_pay` |
 | Final pay rule | From the person's work state and how they left (`leave_type` on the last day: resigned or let go). Texas: resigned, by the next regular payday; let go, within 6 days; not said, both shown. Other states: "check your state's rule" until a rule is added |
 | End access now | HR or the owner (`people.manage` at the leaver's place), after a last day is recorded, with a reason. Ends now every grant the caller could have given (the owner: all), the rest go to the owner with a task and email as for a last day. The access end moves to now. The owner is emailed when someone else does it. Audit `people.end_access_now` |
-| Not yet | Held items (#586), licenses (#587), documents (#588), pay changes (#589); the real-business scenario doesn't run a leaver yet |
+| Not yet | The real-business scenario doesn't run a leaver yet |
+
+## Keys, cards and equipment (#586)
+
+Board 93. An item (`held_item`) belongs to a place: a key, company card, equipment, cash drawer, uniform or other, with a value, serial and, for a card only, its last 4 digits (never more; the database refuses anything else). A holding is one person having it, from when it was handed over until it closes as Returned, Not returned (they kept it; a note says what happened) or Written off (the item leaves the place's list; a card or equipment gives the owner a task). One holder at a time.
+
+- **Who:** the place's manager, HR or the owner (`people.staffing` at the place) add items, hand them out and close holdings; `people.read` at the place lists them; the person sees their own on Me and taps "I have it". Audit: `held_item.save`, `holding.give`, `holding.return`, `holding.write_off`.
+- **Screens:** People › Keys and equipment (`/people/items`, a place's items and who holds each), the person's page under Team (what they hold and held, Hand out an item), Me (Items you hold).
+- **Joining:** a step "Keys and equipment handed over" counts what the hire was given; skipped at a place that keeps no items. Someone who hasn't started yet gets an item on their start date.
+- **Leaving:** each item still held when the last day is recorded is its own hand-back row on the leaving page, due on the last day and waiting on the manager, closed from the row's menu. The rows follow the offboarding record, so a changed last day moves them; they turn Late after access ends.
+- **Moves:** the move preview lists what the person holds at the old place.
+
+Choices: there's no drawer schedule to read custody from, so a cash drawer is an item like the others; the tab is a section on the person's page (that page has no tabs); write-offs of cards and equipment always go to the owner, as the issue's criterion says, rather than only over a limit.
+
+## Licenses and certifications (#587)
+
+Board 94. A license type belongs to a company and is either a person's (required for chosen job titles, such as a nail technician's TDLR license) or a place's (required at chosen places, such as a salon's establishment license). A license records the issuer, the last 4 digits of its number (never more), an expiry date and an optional file.
+
+- **Who:** HR or the owner (`people.manage` at the company) define types and add a person's license, which counts as checked at once. A person adds their own renewal on Me; it waits for HR to check it, and nobody checks their own. A place's license needs `people.manage` at that place. `people.read` at a place lists its licenses and who is missing one; staff see only their own. Audit: `license_type.save`, `license.save`, `license.check`, `license.remind`.
+- **Screens:** People › Licenses (`/people/licenses`: soonest expiry first, who lacks a required license, Add license, the types, a CSV export with last 4 only), Me (Your licenses, Add a renewed license).
+- **Reminders:** the hourly timer gives one task and one email at 60, 30 and 7 days before expiry, once each, to the person and their manager; a place's license goes to the owners.
+- **Schedule (warn only, the owner's answer):** a shift for someone whose required license is missing, unchecked or expired on that day carries a License flag, and saving it asks "Schedule them anyway?". Confirming sends `confirm_license`; nothing blocks the shift or clock-in.
+- **Joining:** a step "Licenses on file" waits on HR while the hire lacks a required license.
+
+Choices: only checked licenses clear the schedule warning; an unchecked renewal still warns until HR checks it. The license number is stored as its last 4 only, so a full number can't leak through exports or the audit trail.
 
 ## The new hire's phone page (#592)
 
@@ -83,6 +107,33 @@ Board 92. Before the start date a new hire signs in and sees only this page (`On
 `my_onboarding` now returns the page until the start date's local midnight even when the hire's own items are done (before, it stopped once every item was done and the hire saw "no access" until day one). `my_email_status`, `send_email_confirmation` and `confirm_email` joined the `NewHire` access kind so the hire can confirm their email before day one; every other method still waits for the start.
 
 Choices: the own items use Mark done rather than the board's Start, because the details form and document signing are their own issues (#588 for documents); the manager's items have no In progress state yet, only Ready and Not started. The browser test at 390 px needs a second test sign-in (a new hire) on the local replica, filed as #620.
+
+## Documents signed on the phone (#588)
+
+Board 95. A company keeps documents (`hr_doc`) of three kinds: read and sign (a policy, the handbook), the offer letter, and uploads for HR to review (photo ID, work permit). Each is for chosen job titles, or every title when it names none. Every published version (`hr_doc_version`) is kept as written, with its SHA-256.
+
+- **Who:** HR or the owner (`people.manage` at the company) add documents and publish versions. The person signs their own: a new hire from the invite before day one (`my_hr_docs`, `sign_hr_doc` and `signed_hr_doc_pdf` are in the `NewHire` access kind; nothing else of HR's is). Managers (`people.read` at the person's place) see signed or not, never the text, the copy or the files. Uploads: HR or the owner for the person, or the person once their access has started; only HR or the owner marks one reviewed, never their own. Audit: `doc.save`, `doc.publish`, `doc.sign`, `doc.upload`, `doc.review`, `doc.view`.
+- **Signing:** tick "I agree" and type your name. The signature (`hr_doc_signature`) keeps the typed name, the time, the version and the SHA-256 of the exact text signed. The signed copy is a PDF made from that text with the name, time, version and fingerprint at the end, checked against the fingerprint every time it opens.
+- **Offer letter:** HR writes it once with `{name}`, `{company}`, `{place}`, `{title}`, `{start_date}`, `{pay_type}` and `{manager}`; each hire sees it filled from their approved hire, and the filled text is what they sign and what is kept. It is only for someone hired through the app.
+- **New versions:** publishing gives everyone who signed an earlier version (and whose access has started) the task "Sign the new version of …"; signing finishes it. Older signatures stay. A document changed while a hire is reading is signed as they read it; the newer version then waits as its own row.
+- **Screens:** People › Documents (`/people/documents`, HR and owners: the documents, versions, how many signed, a new version), the person's page (signed or not; HR opens the copy, uploads for them and marks reviewed), Me (Your documents), and the new hire's phone page (Documents to sign).
+- **Joining:** a step "Documents signed" waits on the person and counts what is left; an upload counts once HR reviews it, and a later version doesn't reopen it.
+
+Choices: the signed copy is rebuilt from the stored text on request rather than stored as a second file, because the text, the version and its fingerprint already fix it exactly; HR uploads for a new hire before day one (the new hire's access before day one stays limited to signing, as the issue says); pay amounts stay out of the offer letter because pay rates are sealed (0034), pending the owner's answer (#636).
+
+## Pay and job changes with a date (#589)
+
+Board 96 and the approval matrix row "Hire or pay rate change". A change (`job_change`) is a new pay rate, a new title, hourly to salary (or back), or a promotion (title, with or without new pay), on one current job, with the date it takes effect and a reason up to 300 characters.
+
+- **Who asks:** anyone with `people.staffing` at the person's place (managers, HR, the owner). Staff can't, even for themselves. Audit `job_change.request`.
+- **Who approves:** HR (`people.manage`) approves pay inside the new title's range and any change without pay; the owner approves pay outside the range, a title with no range, and anything back-dated. Nobody approves their own request except the owner (as in hiring). Sending back needs a note. The asker or an approver can cancel while it waits. Approvers get a task linked to `/people/changes?change=…`. Audit `job_change.decide`, `job_change.cancel`, `job_change.apply`.
+- **Privacy:** the new pay is sealed in the asker's browser to the company's HR key (0034); the canister keeps only the cents for the range check and never shows them. A manager sees "inside the range" or "outside", never figures. On approval the approver's browser opens the person's private details, puts the new pay in, and seals the HR and personal copies plus `{from, to}` for the history.
+- **Applying:** at local midnight on the date (the hourly timer), or at once when approved for today or earlier. If the person's private details changed after approval, or the HR key rotated, nothing is overwritten: HR gets "Seal X's new pay again". If the job ended before the date, the change is dropped. The person gets a task and an email without figures.
+- **Back-dated:** payroll people get "Pay X the difference from {date}".
+- **Payroll:** Changes this period shows, for each change that took effect inside the period, the hours before and after the date at the old and new rate.
+- **Screens:** People › Pay changes (`/people/changes`, HR and owners: what waits and what is approved for a later date; approve opens and seals in the browser), the person's page (History: hired, started, moved, each change, reviews, last day, newest first; HR shows the figures; Request a change), and Me (Changes to your job, without figures).
+
+Choices: approvals are tasks rather than a new kind in Needs you, because adding a kind would break the Candid of a returned enum; a record changed after approval waits for HR to seal it again rather than merging in the canister, which can't open it; payroll's export isn't split by rate yet (the hours before and after are shown in Changes this period), filed as #644.
 
 ## Moving someone to another place (#524)
 
