@@ -657,16 +657,10 @@ fn cash_sales(conn: &Connection, unit: i64, day: &str) -> CoreResult<(i64, i64)>
     )?)
 }
 
-/// People who review a close over the allowance: the owners, never the closer.
+/// People who review a close over the allowance: the owners and Global
+/// Admins (0086), never the closer.
 pub(crate) fn owners(conn: &Connection, now_ns: u64, except: &str) -> CoreResult<Vec<String>> {
-    let mut stmt = conn.prepare_cached(
-        "SELECT DISTINCT principal FROM access_grant
-         WHERE role = 'owner' AND revoked_at_ns IS NULL AND valid_from_ns <= ?1
-           AND (valid_to_ns IS NULL OR valid_to_ns > ?1) AND principal != ?2
-         ORDER BY principal",
-    )?;
-    let rows = stmt.query_map(rusqlite::params![now_ns as i64, except], |r| r.get(0))?;
-    Ok(rows.collect::<Result<_, _>>()?)
+    crate::ops::top_principals(conn, now_ns, except)
 }
 
 fn post_over_short(

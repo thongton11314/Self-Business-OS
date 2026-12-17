@@ -16,7 +16,7 @@ import {
   type RolesPage as RolesData,
   type RoleView,
 } from "../bindings/organization/organization";
-import { ROLE_LABEL } from "../nav/roles";
+import { ROLE_LABEL, hasOwnerPowers } from "../nav/roles";
 import { useRoles } from "../shell/Shell";
 import { dateLocale, getLang, translate, translateCount, useT, type MessageKey } from "../i18n";
 
@@ -583,5 +583,5 @@ export function RolesPage() {
     create: async (name, base) => BigInt(ok(await api!.create_custom_role({ name, base }))),
     remove: async (id) => void ok(await api!.delete_custom_role(id)),
   };
-  return <RolesScreen data={data.data} isOwner={roles.includes(RoleKey.Owner)} actions={actions} onChanged={() => void qc.invalidateQueries({ queryKey: key })} />;
+  return <RolesScreen data={data.data} isOwner={hasOwnerPowers(roles)} actions={actions} onChanged={() => void qc.invalidateQueries({ queryKey: key })} />;
 }

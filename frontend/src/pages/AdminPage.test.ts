@@ -23,7 +23,9 @@ test("grants end at the close of the last day", () => {
 
 test("delegation and modes mirror the canister", () => {
   expect(assignableRoles([RoleKey.LocationManager])).toEqual([RoleKey.Staff]);
-  expect(assignableRoles([RoleKey.Admin])).not.toContain(RoleKey.Admin);
+  // A Global Admin gives Global Admin too, never Owner (0051, 0088).
+  expect(assignableRoles([RoleKey.Admin])).toContain(RoleKey.Admin);
+  expect(assignableRoles([RoleKey.Admin])).not.toContain(RoleKey.Owner);
   expect(assignableRoles([RoleKey.Owner])).toContain(RoleKey.Owner);
   expect(assignableRoles([RoleKey.Staff, RoleKey.Accountant])).toEqual([]);
   expect(modesFor(RoleKey.Cpa)).toEqual(["Oversee"]);

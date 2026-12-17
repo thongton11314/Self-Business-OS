@@ -331,6 +331,28 @@ mod tests {
     use crate::access::Mode;
     use crate::fixture::*;
 
+    /// The fixture without its Global Admin: since 0088 a Global Admin works
+    /// every company's books, so they would count as a second person.
+    fn sample() -> Sample {
+        let s = crate::fixture::sample();
+        s.conn
+            .execute("DELETE FROM access_grant WHERE principal = ?1", [ADMIN])
+            .unwrap();
+        s
+    }
+
+    #[test]
+    fn a_global_admin_counts_as_a_second_person_on_the_books() {
+        let s = crate::fixture::sample();
+        let b = bookkeepers(&s.conn, s.company_b, NOW).unwrap();
+        assert_eq!(b, {
+            let mut v = vec![ADMIN.to_string(), OWNER.to_string()];
+            v.sort();
+            v
+        });
+        assert!(!is_sole_bookkeeper(&s.conn, &ctx(OWNER), s.company_b).unwrap());
+    }
+
     #[test]
     fn a_company_with_staff_has_several_bookkeepers_and_a_solo_one_has_the_owner() {
         let s = sample();
@@ -395,7 +417,7 @@ mod tests {
         assert_eq!(check(&s.conn, NOW + 1).unwrap(), 0);
         give(
             &s.conn,
-            ADMIN,
+            OWNER,
             ACCOUNTANT,
             Role::Accountant,
             s.company_b,
@@ -491,7 +513,7 @@ mod tests {
                 .unwrap();
         give(
             &s.conn,
-            ADMIN,
+            OWNER,
             ACCOUNTANT,
             Role::Accountant,
             s.company_b,
@@ -542,12 +564,12 @@ mod tests {
                     valid_to_ns: (role == Role::Cpa).then_some(LATER),
                 };
                 if role != Role::Admin
-                    && crate::access::grant(&s.conn, &ctx(ADMIN), &input).is_err()
+                    && crate::access::grant(&s.conn, &ctx(OWNER), &input).is_err()
                 {
                     continue; // a pair the access rules don't allow
                 }
                 if role == Role::Admin {
-                    give(&s.conn, ADMIN, STRANGER, role, s.company_b, mode);
+                    give(&s.conn, OWNER, STRANGER, role, s.company_b, mode);
                 }
                 s.conn
                     .execute(

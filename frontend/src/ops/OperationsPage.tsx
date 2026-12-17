@@ -11,7 +11,7 @@ import { useRoles } from "../shell/Shell";
 import { Backups } from "./Backups";
 import { TopUpCard } from "./TopUp";
 import { CodeRequirementsCard } from "../security/CodeRequirements";
-import { ROLE_LABEL } from "../nav/roles";
+import { ROLE_LABEL, hasOwnerPowers } from "../nav/roles";
 import { useT, type MessageKey } from "../i18n";
 
 const card = "rounded-lg border border-slate-200 p-4 dark:border-slate-800";
@@ -54,7 +54,7 @@ export function OperationsPage() {
   return (
     <section className="max-w-3xl space-y-6">
       <h1 className="text-2xl font-semibold">{t("ops.title")}</h1>
-      {api ? <Operations api={api} isOwner={roles.includes(RoleKey.Owner)} /> : <p className="text-slate-500">{t("ops.loading")}</p>}
+      {api ? <Operations api={api} isOwner={hasOwnerPowers(roles)} /> : <p className="text-slate-500">{t("ops.loading")}</p>}
     </section>
   );
 }

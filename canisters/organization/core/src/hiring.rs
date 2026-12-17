@@ -375,7 +375,7 @@ fn decide_rights(conn: &Connection, ctx: &Ctx, h: &HireRequest) -> CoreResult<()
     }
     let place = h.location_id.unwrap_or(h.company_id);
     access::authorize(conn, ctx, cap::PEOPLE_MANAGE, place)?;
-    let owner = is_owner(conn, ctx)?;
+    let owner = crate::ops::has_owner_powers(conn, ctx)?;
     if h.needs_owner && !owner {
         return Err(CoreError::Denied(
             "the pay is outside the job title's range, so the owner approves this hire".into(),
@@ -623,15 +623,9 @@ pub(crate) fn access_principals(conn: &Connection, person: i64) -> CoreResult<Ve
     Ok(who)
 }
 
+/// Who gets the tasks that wait on the owner: owners and Global Admins (0086).
 pub(crate) fn owners(conn: &Connection, now_ns: u64) -> CoreResult<Vec<String>> {
-    Ok(conn
-        .prepare(
-            "SELECT DISTINCT principal FROM access_grant
-             WHERE role = 'owner' AND revoked_at_ns IS NULL AND valid_from_ns <= ?1
-               AND (valid_to_ns IS NULL OR valid_to_ns > ?1)",
-        )?
-        .query_map([now_ns as i64], |r| r.get(0))?
-        .collect::<Result<_, _>>()?)
+    crate::ops::top_principals(conn, now_ns, "")
 }
 
 /// Records a last day: every grant ends at local midnight after it, open

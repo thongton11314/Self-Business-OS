@@ -1125,7 +1125,8 @@ mod tests {
         assert_eq!(list[0].units[0].unit_id, s.location_1);
         assert!(list_accounts(&s.conn, &ctx(CPA), s.company_a).is_ok());
         assert!(list_accounts(&s.conn, &ctx(OWNER), s.company_a).is_ok());
-        for who in [ADMIN, MANAGER] {
+        assert!(list_accounts(&s.conn, &ctx(ADMIN), s.company_a).is_ok());
+        for who in [MANAGER] {
             assert!(matches!(
                 list_accounts(&s.conn, &ctx(who), s.company_a),
                 Err(CoreError::Denied(_))

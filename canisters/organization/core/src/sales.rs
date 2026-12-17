@@ -1466,7 +1466,7 @@ mod tests {
         let mut s = sample();
         connect(&s);
         sync_fixture(&mut s, "2026-05-02T20:00:00Z");
-        for who in [OWNER, ACCOUNTANT, CONTROLLER, MANAGER] {
+        for who in [OWNER, ADMIN, ACCOUNTANT, CONTROLLER, MANAGER] {
             assert_eq!(
                 day_summaries(&s.conn, &ctx(who), "2026-05-01", None)
                     .unwrap()
@@ -1475,7 +1475,7 @@ mod tests {
                 "{who}"
             );
         }
-        for who in [STAFF, ADMIN] {
+        for who in [STAFF] {
             assert!(
                 day_summaries(&s.conn, &ctx(who), "2026-05-01", None)
                     .unwrap()
