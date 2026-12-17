@@ -134,6 +134,7 @@ The network can't move the clock, so the staging run differs from the local one 
 - Bluebonnet invoices each hourly client for last month's bookkeeping.
 - The same customers, petty cash and Fall 2026 review cycle as version 4 (reviews due 7 and 14 days out). Time off asked ahead, waiting for the managers. 2027 budgets submitted at every shop.
 - Last month's bank reconciliation is prepared and signed off where no lines wait for review. Staging's statements were imported from the same lines the books hold, so the statement balance is taken as the books' balance.
+- Version 11's hires, leaver, licenses, keys and equipment, and repeating bills, dated from the run's day. After Kayla Moss's last day the catch-up leaves her off the schedule and the Home check, and a manager confirms the license warning for anyone whose license is missing or expired.
 - Left for the owner, because only the owner may do them: pay schedules and payroll registers, budget and directive decisions, and Home targets.
 
 A company whose people's access hasn't started yet (the runner's grants start 24 hours later) waits for the next run: the quarter stage says so, loads the rest and runs the catch-up for the companies that are in. So the catch-up can run the same day as a setup, for the companies already there. `scenario_live` runs the quarter the day of setup (nothing loads), then the first three companies with the catch-up, then the bar, then checks that a further run adds nothing.
