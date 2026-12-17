@@ -63,6 +63,7 @@ export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigin
       <AdminLinks roles={grants.filter((g) => g.mode === AccessMode.Operate).map((g) => g.role)} />
       {scope !== undefined && <AccessSection mine={mine} scope={scope} nodes={nodes} />}
       <LimitsSection roles={roles} nodes={nodes} scope={scope} />
+      {roles.includes(RoleKey.Owner) && <ChecksSection />}
       {grants.some((g) => g.mode === AccessMode.Operate && isDelayed(g.role)) && <DigestSection />}
     </section>
   );
@@ -503,6 +504,58 @@ function LimitsSection({ roles, nodes, scope }: { roles: readonly RoleKey[]; nod
         </select>
       </label>
       {company && <LimitsTable entity={BigInt(company)} canEdit={roles.includes(RoleKey.Owner)} />}
+    </div>
+  );
+}
+
+/** Who checks each company's bookkeeping entries (decision 0083, board 127). */
+export function ChecksSection() {
+  const { api, principal } = useAuth();
+  const { t } = useT();
+  const checks = useQuery({
+    queryKey: ["bookkeeping-checks", principal],
+    queryFn: async () => ok(await api!.bookkeeping_checks()),
+    enabled: !!api,
+  });
+  return (
+    <div>
+      <h2 className="text-lg font-semibold">{t("admin.checks")}</h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t("admin.checksHelp")}</p>
+      {checks.isError && (
+        <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
+          {checks.error.message}
+        </p>
+      )}
+      {checks.data && (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-slate-500">
+              <tr>
+                <th className="py-1 font-normal">{t("admin.company")}</th>
+                <th className="font-normal">{t("admin.checks.people")}</th>
+                <th className="font-normal">{t("admin.checks.who")}</th>
+                <th className="font-normal">{t("admin.checks.recent")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {checks.data.map((c) => (
+                <tr key={c.legal_entity_id.toString()} className="border-t border-slate-200 dark:border-slate-800">
+                  <td className="py-2 font-medium">{c.name}</td>
+                  <td>{c.bookkeepers.length === 0 ? "—" : c.bookkeepers.map((b) => (b.principal.toText() === principal ? t("admin.checks.you") : b.name)).join(", ")}</td>
+                  <td>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${c.second_person ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300" : "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"}`}
+                    >
+                      {c.second_person ? t("admin.checks.second") : t("admin.checks.own")}
+                    </span>
+                  </td>
+                  <td>{c.second_person && c.self_approved_recently === 0 ? "—" : c.self_approved_recently}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

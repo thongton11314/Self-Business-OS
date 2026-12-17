@@ -200,7 +200,15 @@ pub fn sign_off(
     if m.signed_off() {
         return Ok(m);
     }
-    if *prepared_by == ctx.actor {
+    if *prepared_by == ctx.actor
+        && !crate::self_approval::allow_own(
+            conn,
+            ctx,
+            a.legal_entity_id,
+            crate::self_approval::What::Reconciliation,
+            &format!("bank_account:{bank_account_id}:{p}"),
+        )?
+    {
         return Err(CoreError::Denied(
             "someone other than the preparer signs off a reconciliation".into(),
         ));

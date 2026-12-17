@@ -98,13 +98,13 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Shift> {
     })
 }
 
-fn get(conn: &Connection, id: i64) -> CoreResult<Shift> {
+pub(crate) fn get(conn: &Connection, id: i64) -> CoreResult<Shift> {
     conn.query_row(&format!("{SELECT} WHERE s.id = ?1"), [id], row)
         .optional()?
         .ok_or_else(|| CoreError::NotFound("no such shift".into()))
 }
 
-fn zone(conn: &Connection, place: i64) -> CoreResult<String> {
+pub(crate) fn zone(conn: &Connection, place: i64) -> CoreResult<String> {
     conn.query_row("SELECT time_zone FROM node WHERE id = ?1", [place], |r| {
         r.get(0)
     })
@@ -113,7 +113,7 @@ fn zone(conn: &Connection, place: i64) -> CoreResult<String> {
 }
 
 /// The Monday of the week `date` falls in.
-fn monday(date: &str) -> CoreResult<String> {
+pub(crate) fn monday(date: &str) -> CoreResult<String> {
     let day = localtime::day_number(date)
         .filter(|&d| localtime::add_days(date, 0).as_deref() == Some(date) && d >= 0)
         .ok_or_else(|| CoreError::Invalid("a date is YYYY-MM-DD".into()))?;
@@ -121,7 +121,11 @@ fn monday(date: &str) -> CoreResult<String> {
 }
 
 /// People with a job at the place on `day` (YYYY-MM-DD).
-fn people_at(conn: &Connection, place: i64, day: &str) -> CoreResult<Vec<(i64, String)>> {
+pub(crate) fn people_at(
+    conn: &Connection,
+    place: i64,
+    day: &str,
+) -> CoreResult<Vec<(i64, String)>> {
     let mut stmt = conn.prepare_cached(
         "SELECT DISTINCT p.id, p.display_name FROM job j JOIN person p ON p.id = j.person_id
          WHERE coalesce(j.location_id, j.company_id) = ?1 AND j.start_date <= ?3
@@ -342,7 +346,7 @@ pub fn remove(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     )
 }
 
-fn principal_of(conn: &Connection, person: i64) -> CoreResult<Option<String>> {
+pub(crate) fn principal_of(conn: &Connection, person: i64) -> CoreResult<Option<String>> {
     Ok(conn
         .query_row(
             "SELECT principal FROM person WHERE id = ?1",
