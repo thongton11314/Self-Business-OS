@@ -704,7 +704,9 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
                 |r| r.get(0),
             )?;
             // The quarterly access review (#289), for the owner.
-            if crate::access_review::is_due(conn, ctx.now_ns)? && crate::ops::is_owner(conn, ctx)? {
+            if crate::access_review::is_due(conn, ctx.now_ns)?
+                && crate::ops::has_owner_powers(conn, ctx)?
+            {
                 alerts.push(Alert {
                     kind: AlertKind::Security,
                     level: Health::Amber,
@@ -715,7 +717,7 @@ pub fn home(conn: &Connection, ctx: &Ctx) -> CoreResult<Home> {
             }
             // Authenticator codes are off until turned on (#288); remind the
             // owner while the Owner role doesn't require them.
-            if crate::ops::is_owner(conn, ctx)?
+            if crate::ops::has_owner_powers(conn, ctx)?
                 && !crate::mfa::required_roles(conn, ctx.now_ns)?.contains(&Role::Owner)
             {
                 alerts.push(Alert {

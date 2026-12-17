@@ -3,7 +3,8 @@
 //! `scripts/staging-make-owner.sh`, while staging runs the `staging-tools`
 //! build; the method doesn't exist in any other build.
 //!
-//! Usage: staging_make_owner <from> <to> <owner|admin>
+//! Usage: staging_make_owner <from> <to|handover> <owner|admin>
+//! (`handover`: the person named by `from`'s one open ownership handover)
 //! Environment: `ICP_BIN` (default `icp`), `ICP_IDENTITY` (default `ci-deployer`).
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -38,12 +39,17 @@ fn unhex(s: &str) -> Result<Vec<u8>, String> {
 
 fn run(args: &[String]) -> Result<(), String> {
     let [from, to, then] = args else {
-        return Err("usage: staging_make_owner <from> <to> <owner|admin>".into());
+        return Err("usage: staging_make_owner <from> <to|handover> <owner|admin>".into());
     };
     if then != "owner" && then != "admin" {
         return Err("the last argument is owner or admin".into());
     }
-    let (from, to) = (principal(from)?, principal(to)?);
+    let from = principal(from)?;
+    let to = if to.trim() == "handover" {
+        None
+    } else {
+        Some(principal(to)?)
+    };
     let arg = Encode!(&from, &to, then).map_err(|e| e.to_string())?;
     let icp = std::env::var("ICP_BIN").unwrap_or_else(|_| "icp".into());
     let id = std::env::var("ICP_IDENTITY").unwrap_or_else(|_| "ci-deployer".into());

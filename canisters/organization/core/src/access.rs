@@ -390,21 +390,12 @@ impl Role {
         Role::ALL.into_iter().find(|r| r.key() == k)
     }
 
-    /// Capabilities the role carries. Admins are not bankers: no ledger access.
+    /// Capabilities the role carries. Global Admin is the top role and holds
+    /// every Owner permission, money included (decision 0086).
     pub fn caps(self) -> &'static [Cap] {
         use cap::*;
         match self {
-            Role::Owner => cap::ALL,
-            Role::Admin => &[
-                ORG_READ,
-                ORG_TAX_ID_READ,
-                ORG_MANAGE,
-                ACCESS_READ,
-                ACCESS_GRANT,
-                INTEGRATIONS_MANAGE,
-                PEOPLE_READ,
-                SALES_CONNECT,
-            ],
+            Role::Owner | Role::Admin => cap::ALL,
             // No tax ids: admin, accountant, owner and CPA only (#67).
             Role::FinanceController => &[
                 ORG_READ,
@@ -482,6 +473,11 @@ impl Role {
         self.caps().iter().any(|x| x.key == c.key)
     }
 
+    /// Owner or Global Admin: the roles that hold the owner's powers (0086).
+    pub fn is_top(self) -> bool {
+        matches!(self, Role::Owner | Role::Admin)
+    }
+
     /// Roles this role may hand out (with `access.grant`). Admins sit above
     /// owners for access (decision 0051): they give Admin too, and an owner gives
     /// Admin only while the organization has no Admin (`check_admin_rule`). Owner
@@ -511,9 +507,14 @@ impl Role {
 /// operating grant works the bank inbox (`bank.operate`) of every company below
 /// it, so in a company with one accountant the owner can be the second person
 /// on an imported statement (#211). Every other Operate capability stays exact.
+///
+/// A Global Admin grant is given in operate mode only, but stands for both of
+/// the owner's grants (oversee and operate), so it covers what either mode
+/// would (decision 0086).
 pub fn grant_covers(g: &Grant, c: Cap, ancestors_of_target: &[i64]) -> bool {
     mode_covers(g.mode, c, g.node_id, ancestors_of_target)
-        || (g.role == Role::Owner
+        || (g.role == Role::Admin && mode_covers(Mode::Oversee, c, g.node_id, ancestors_of_target))
+        || (g.role.is_top()
             && g.mode == Mode::Operate
             && c.key == cap::BANK_OPERATE.key
             && ancestors_of_target.contains(&g.node_id))
@@ -557,9 +558,7 @@ pub fn bank_step(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<BankSt
             let anc = ancestors(conn, entity)?;
             let owner = active_grants(conn, &ctx.actor, ctx.now_ns)?
                 .iter()
-                .any(|g| {
-                    g.role == Role::Owner && g.mode == Mode::Operate && anc.contains(&g.node_id)
-                });
+                .any(|g| g.role.is_top() && g.mode == Mode::Operate && anc.contains(&g.node_id));
             if !owner {
                 return Err(e);
             }
@@ -572,7 +571,7 @@ pub fn bank_step(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<BankSt
 
 /// The owner's grant posts inside a running [`bank_step`] at the target's company.
 fn in_bank_step(actor: &str, g: &Grant, c: Cap, anc: &[i64]) -> bool {
-    g.role == Role::Owner
+    g.role.is_top()
         && g.mode == Mode::Operate
         && (c.key == cap::LEDGER_POST.key || c.key == cap::LEDGER_DRAFT.key)
         && anc.contains(&g.node_id)
@@ -776,7 +775,7 @@ pub fn authorize(conn: &Connection, ctx: &Ctx, c: Cap, node_id: i64) -> CoreResu
     if c.key == cap::LEDGER_DRAFT.key {
         if let Some(g) = grants
             .iter()
-            .find(|g| g.role == Role::Owner && g.mode == Mode::Operate && anc.contains(&g.node_id))
+            .find(|g| g.role.is_top() && g.mode == Mode::Operate && anc.contains(&g.node_id))
         {
             if crate::self_approval::is_sole_bookkeeper(conn, ctx, node_id)? {
                 return Ok(g.clone());
@@ -978,8 +977,9 @@ fn grant_with(
         ));
     }
     check_delegation(conn, ctx, input.role, input.node_id)?;
-    let by_owner = crate::ops::is_owner(conn, ctx).unwrap_or(false);
-    // The owner's own grants by sign-in ID start at once (0063). Invites and
+    let by_owner = crate::ops::has_owner_powers(conn, ctx).unwrap_or(false);
+    // The owner's and Global Admins' own grants by sign-in ID start at once
+    // (0063, 0086). Invites and
     // sign-in moves, where someone else holds the link, still wait.
     let owner_now = by_owner && owner_starts_at_once;
     let delayed = !owner_now
@@ -1026,7 +1026,10 @@ fn grant_with(
         .record(&format!("grant:{id}"))
         .after(&grant_digest(input)),
     )?;
-    if delayed || !by_owner || is_delayed(input.role) {
+    // A Global Admin's grants start like the owner's, but the owner still
+    // hears about them (0086).
+    let by_the_owner = crate::ops::is_owner(conn, ctx).unwrap_or(false);
+    if delayed || !by_the_owner || is_delayed(input.role) {
         // The owner hears about every grant someone else makes, every delayed
         // one while it can still be cancelled (0003 #9, #198), and every Admin
         // or Owner grant of their own, in case their session was stolen (0063).
@@ -1522,15 +1525,30 @@ mod tests {
     }
 
     #[test]
-    fn admins_are_not_bankers() {
+    fn a_global_admin_holds_every_owner_permission() {
+        // Decision 0088: the Admin grant (operate mode at the root) covers what
+        // the owner's oversee and operate grants cover, no more.
         let s = sample();
+        for c in cap::ALL {
+            for node in [s.root, s.company_a, s.location_2] {
+                assert_eq!(
+                    authorize(&s.conn, &ctx(ADMIN), *c, node).is_ok(),
+                    authorize(&s.conn, &ctx(OWNER), *c, node).is_ok(),
+                    "{} at {node}",
+                    c.key
+                );
+            }
+        }
+        assert!(authorize(&s.conn, &ctx(ADMIN), cap::LEDGER_READ, s.company_a).is_ok());
+        assert!(authorize(&s.conn, &ctx(ADMIN), cap::LEDGER_APPROVE, s.company_a).is_ok());
+        assert!(authorize(&s.conn, &ctx(ADMIN), cap::ORG_MANAGE, s.location_2).is_ok());
+        // Operating a company's books stays with its accountants, as for the owner.
         assert!(denied(authorize(
             &s.conn,
             &ctx(ADMIN),
-            cap::LEDGER_READ,
+            cap::LEDGER_POST,
             s.company_a
         )));
-        assert!(authorize(&s.conn, &ctx(ADMIN), cap::ORG_MANAGE, s.location_2).is_ok());
     }
 
     #[test]
@@ -1932,8 +1950,9 @@ mod tests {
             "{}",
             mail[0].text
         );
-        // The new Admin's own direct grant of an Admin still waits a day.
-        let later = grant_direct(
+        // A Global Admin's own direct grant starts at once too, like the
+        // owner's (0088), and the owner still hears about it.
+        grant_direct(
             &s.conn,
             &ctx(STRANGER),
             &GrantInput {
@@ -1942,12 +1961,10 @@ mod tests {
             },
         )
         .unwrap();
-        let pending = list_pending_grants(&s.conn, &ctx(OWNER), s.root).unwrap();
-        assert_eq!(
-            pending.iter().map(|g| g.id).collect::<Vec<_>>(),
-            vec![later]
-        );
-        assert_eq!(pending[0].valid_from_ns, NOW + HIGH_RISK_DELAY_NS);
+        assert!(list_pending_grants(&s.conn, &ctx(OWNER), s.root)
+            .unwrap()
+            .is_empty());
+        assert_eq!(crate::email::counts(&s.conn).unwrap(), (2, 0));
     }
 
     #[test]
@@ -1973,8 +1990,8 @@ mod tests {
         assert_eq!(mail[0].subject, "Global Admin access granted");
         assert!(mail[0].text.contains(STRANGER));
         assert!(mail[0].text.contains("cancel it in Admin"));
-        // An Admin giving HR waits 24 hours; giving Staff starts at once; the
-        // owner hears about both (#198).
+        // A Global Admin giving HR starts at once, like the owner (0088);
+        // giving Staff too; the owner hears about both (#198).
         let hr = grant(
             &s.conn,
             &ctx(ADMIN),
@@ -1989,7 +2006,7 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(from as u64, NOW + HIGH_RISK_DELAY_NS);
+        assert_eq!(from as u64, NOW);
         let staff = grant(
             &s.conn,
             &ctx(ADMIN),

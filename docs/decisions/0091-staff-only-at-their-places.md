@@ -1,4 +1,4 @@
-# 0090. Staff see only their assigned places: Staff is given at a location or office
+# 0091. Staff see only their assigned places: Staff is given at a location or office
 
 - Status: Accepted
 - Approved: 2026-12-17 by the owner, in the project thread ("For another role except Global, and Admin, … they only see the assigned locations"; "Owner can set multiple company, location for each staff, hr, etc. … they see what they are assigned for"; decision card "What should happen to Staff already given for a whole company?", option "Keep them, list them to fix"), recorded in [#673](https://github.com/thongton11314/Self-Business-OS/issues/673)

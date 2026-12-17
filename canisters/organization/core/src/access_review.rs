@@ -54,8 +54,10 @@ pub struct Page {
 }
 
 fn require_owner(conn: &Connection, ctx: &Ctx) -> CoreResult<i64> {
-    if !crate::ops::is_owner(conn, ctx)? {
-        return Err(CoreError::Denied("only the owner reviews access".into()));
+    if !crate::ops::has_owner_powers(conn, ctx)? {
+        return Err(CoreError::Denied(
+            "only the owner or a Global Admin reviews access".into(),
+        ));
     }
     crate::org::root(conn)?
         .ok_or_else(|| CoreError::NotFound("the organization isn't set up yet".into()))
@@ -262,7 +264,9 @@ mod tests {
     fn only_the_owner_reviews_and_removals_end_grants() {
         let s = sample();
         let now = 10_000_000_000_000;
-        for who in [ADMIN, HR, MANAGER] {
+        // A Global Admin reviews too (0088).
+        assert!(page(&s.conn, &at(ADMIN, now)).is_ok());
+        for who in [HR, MANAGER] {
             assert!(matches!(
                 page(&s.conn, &at(who, now)),
                 Err(CoreError::Denied(_))

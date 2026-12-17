@@ -40,9 +40,9 @@ pub fn settings(conn: &Connection) -> CoreResult<Settings> {
 
 /// The owner sets the thresholds once for every location.
 pub fn set_settings(conn: &Connection, ctx: &Ctx, s: Settings) -> CoreResult<()> {
-    if !crate::ops::is_owner(conn, ctx)? {
+    if !crate::ops::has_owner_powers(conn, ctx)? {
         return Err(CoreError::Denied(
-            "only the owner sets budget alerts".into(),
+            "only the owner or a Global Admin sets budget alerts".into(),
         ));
     }
     if !(1..=100).contains(&s.over_pct)

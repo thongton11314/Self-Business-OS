@@ -146,7 +146,7 @@ fn may_direct(
     if node == top {
         return Ok(false);
     }
-    if crate::ops::is_owner(conn, ctx).unwrap_or(false) {
+    if crate::ops::has_owner_powers(conn, ctx).unwrap_or(false) {
         return Ok(true);
     }
     let anc = access::ancestors(conn, node)?;
@@ -426,7 +426,7 @@ pub fn answer(conn: &Connection, ctx: &Ctx, id: i64, text: &str) -> CoreResult<(
 pub fn close(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<()> {
     signed_in(ctx)?;
     let (sender, _, node, status) = load(conn, id)?;
-    if sender != ctx.actor && !crate::ops::is_owner(conn, ctx).unwrap_or(false) {
+    if sender != ctx.actor && !crate::ops::has_owner_powers(conn, ctx).unwrap_or(false) {
         return Err(CoreError::Denied("only the sender closes it".into()));
     }
     if status == Status::Closed {
@@ -623,7 +623,7 @@ pub fn check(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
 /// sees all), newest first; closed ones for 90 days.
 pub fn list(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Directive>> {
     signed_in(ctx)?;
-    let owner = crate::ops::is_owner(conn, ctx).unwrap_or(false);
+    let owner = crate::ops::has_owner_powers(conn, ctx).unwrap_or(false);
     let today = localtime::local_date(ctx.now_ns, &crate::home::org_time_zone(conn)?);
     let since = ctx.now_ns.saturating_sub(90 * 86_400 * 1_000_000_000) as i64;
     type RowT = (

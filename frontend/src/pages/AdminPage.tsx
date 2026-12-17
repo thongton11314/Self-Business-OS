@@ -165,8 +165,8 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
   });
   const names = usePeopleNames();
   const [changing, setChanging] = useState<bigint>();
-  // Only the owner moves a lost sign-in to a new device (#376).
-  const isOwner = mine.some((g) => g.role === RoleKey.Owner && g.mode === AccessMode.Operate && g.valid_to_ns === undefined);
+  // Only the owner or a Global Admin moves a lost sign-in to a new device (#376, 0088).
+  const isOwner = mine.some((g) => (g.role === RoleKey.Owner || g.role === RoleKey.Admin) && g.mode === AccessMode.Operate && g.valid_to_ns === undefined);
   const mayChange = (g: GrantView) => assignableAt(mine, nodes, g.node_id).includes(g.role);
   // Places where this person can give at least one role.
   const places = nodes.filter((n) => !n.archived && grantableAt(mine, nodes, n.id).length > 0);

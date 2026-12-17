@@ -914,10 +914,10 @@ fn check_link(
     before: Option<&str>,
     new: Option<&str>,
 ) -> CoreResult<()> {
-    let owner = crate::ops::is_owner(conn, ctx)?;
+    let owner = crate::ops::has_owner_powers(conn, ctx)?;
     if before.is_some() && !owner {
         return Err(CoreError::Denied(
-            "only the owner changes who a person signs in as".into(),
+            "only the owner or a Global Admin changes who a person signs in as".into(),
         ));
     }
     if new == Some(ctx.actor.as_str()) && !owner {
@@ -925,7 +925,8 @@ fn check_link(
             "someone else links a person record to your sign-in".into(),
         ));
     }
-    if !owner {
+    // The owner still hears when a Global Admin does it (0086).
+    if !crate::ops::is_owner(conn, ctx)? {
         crate::email::notify_owner(
             conn,
             ctx,
@@ -1370,7 +1371,8 @@ mod tests {
 
         let admin = directory(&s.conn, &ctx(ADMIN), None).unwrap();
         assert_eq!(names(&admin), ["Ann", "Bao", "Cam", "Dee"]);
-        assert!(admin.iter().all(|p| !p.can_manage));
+        // A Global Admin manages everyone, like the owner (0088).
+        assert!(admin.iter().all(|p| p.can_manage));
 
         // Staff have no directory.
         assert!(directory(&s.conn, &ctx(STAFF), None).unwrap().is_empty());
@@ -1402,7 +1404,7 @@ mod tests {
         assert!(get_person(&s.conn, &ctx(ADMIN), id)
             .unwrap()
             .personal
-            .is_none());
+            .is_some());
         assert!(matches!(
             get_person(&s.conn, &ctx(STRANGER), id),
             Err(CoreError::Denied(_))

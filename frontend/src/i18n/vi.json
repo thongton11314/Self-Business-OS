@@ -2416,8 +2416,8 @@
     "source": "e2043eff"
   },
   "admin.accessHelp": {
-    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền Quản trị viên toàn cầu do chủ sở hữu cấp bắt đầu ngay. Do người khác cấp thì bắt đầu sau 24 giờ và có thể hủy trước thời điểm đó.",
-    "source": "88d9f003"
+    "text": "Quyền truy cập tại {place} và mọi nơi trực thuộc. Quyền do chủ sở hữu hoặc Quản trị viên toàn cầu cấp bắt đầu ngay. Do người khác cấp thì quyền Quản trị viên toàn cầu bắt đầu sau 24 giờ và có thể hủy trước thời điểm đó.",
+    "source": "e2709864"
   },
   "admin.pendingError": {
     "text": "Không tải được các quyền đang chờ bắt đầu: {error}",
@@ -3368,8 +3368,8 @@
     "source": "3d35dd5a"
   },
   "roles.about.admin": {
-    "text": "Thiết lập ứng dụng và cấp quyền truy cập. Không có quyền về tiền.",
-    "source": "5d35ab31"
+    "text": "Vai trò cao nhất: làm được mọi việc của chủ sở hữu, kể cả tiền và phê duyệt, và quyết định ai được truy cập.",
+    "source": "98cab52e"
   },
   "roles.about.finance": {
     "text": "Giám sát sổ sách và phê duyệt.",
@@ -17482,5 +17482,165 @@
   "outside.notYet": {
     "text": "Cổng trợ lý chưa được cài trên bản ứng dụng này nên trợ lý chưa truy cập được. Cổng sẽ được thêm trong một lần triển khai.",
     "source": "d1ac14ba"
+  },
+  "ask.copy": {
+    "text": "Sao chép",
+    "source": "658f3664"
+  },
+  "ask.copied": {
+    "text": "Đã sao chép",
+    "source": "8dc21305"
+  },
+  "ask.good": {
+    "text": "Câu trả lời tốt",
+    "source": "70607ae2"
+  },
+  "ask.bad": {
+    "text": "Không hữu ích",
+    "source": "8b910974"
+  },
+  "ask.thanks": {
+    "text": "Cảm ơn bạn đã cho biết.",
+    "source": "c3636214"
+  },
+  "ask.again": {
+    "text": "Hỏi lại",
+    "source": "13a6f1ce"
+  },
+  "ask.tryAgain": {
+    "text": "Thử lại",
+    "source": "213e90fa"
+  },
+  "ask.failedPlain": {
+    "text": "Lần này Ask chưa trả lời được.",
+    "source": "d48f6297"
+  },
+  "ask.followUps": {
+    "text": "Câu hỏi tiếp theo",
+    "source": "1162d82f"
+  },
+  "ask.followUpPlaceholder": {
+    "text": "Hỏi tiếp…",
+    "source": "641632ca"
+  },
+  "ask.enterHint": {
+    "text": "Enter để gửi · Shift+Enter để xuống dòng",
+    "source": "1d465a54"
+  },
+  "ask.howWorked": {
+    "text": "Cách tôi tính ra",
+    "source": "98f9784e"
+  },
+  "ask.steps.one": {
+    "text": "1 bước",
+    "source": "cfbea7a6"
+  },
+  "ask.steps.other": {
+    "text": "{count} bước",
+    "source": "2b943d57"
+  },
+  "ask.step.months": {
+    "text": "{from} đến {to}",
+    "source": "7385f2d1"
+  },
+  "ask.step.failed": {
+    "text": "{step} (không đọc được)",
+    "source": "e2d9997c"
+  },
+  "ask.step.list_places": {
+    "text": "Tra cứu công ty và địa điểm của bạn",
+    "source": "3906e917"
+  },
+  "ask.step.financial_statement": {
+    "text": "Đọc báo cáo tài chính, {months}",
+    "source": "1c51442d"
+  },
+  "ask.step.financial_statement.pnl": {
+    "text": "Đọc báo cáo lãi lỗ, {months}",
+    "source": "4ad3ab0d"
+  },
+  "ask.step.financial_statement.balance_sheet": {
+    "text": "Đọc bảng cân đối kế toán, {months}",
+    "source": "cfcd12c0"
+  },
+  "ask.step.financial_statement.cash_flow": {
+    "text": "Đọc báo cáo lưu chuyển tiền, {months}",
+    "source": "7412591e"
+  },
+  "ask.step.home_summary": {
+    "text": "Đọc tóm tắt Trang chủ của bạn",
+    "source": "b56dbf17"
+  },
+  "ask.step.job_sites": {
+    "text": "Đọc công trường của khách hàng",
+    "source": "fddd5b63"
+  },
+  "ask.step.team_by_state": {
+    "text": "Đếm nhân viên theo bang và địa điểm",
+    "source": "babb8387"
+  },
+  "ask.step.my_tasks": {
+    "text": "Đọc việc đang chờ bạn",
+    "source": "74f619c3"
+  },
+  "ask.step.who_worked_when": {
+    "text": "Đọc giờ chấm công vào và ra",
+    "source": "12302068"
+  },
+  "ask.step.team_hours": {
+    "text": "Đọc giờ làm của nhóm",
+    "source": "6ec53741"
+  },
+  "ask.step.shift_requests": {
+    "text": "Đọc yêu cầu ca làm",
+    "source": "e964e7d9"
+  },
+  "ask.step.joining_and_leaving": {
+    "text": "Đọc người vào làm và nghỉ việc",
+    "source": "c0c171e6"
+  },
+  "ask.step.bills_and_invoices_due": {
+    "text": "Đọc hóa đơn phải trả và phải thu",
+    "source": "1ebee384"
+  },
+  "ask.step.bank_inbox": {
+    "text": "Đọc hộp thư ngân hàng",
+    "source": "fcc02078"
+  },
+  "ask.step.budget_vs_actual": {
+    "text": "So sánh ngân sách với thực tế, {months}",
+    "source": "290b87ba"
+  },
+  "ask.step.cash_forecast": {
+    "text": "Đọc dự báo tiền mặt 13 tuần",
+    "source": "e27eeb39"
+  },
+  "ask.step.draft_journal": {
+    "text": "Soạn bút toán nháp",
+    "source": "dbc85fb7"
+  },
+  "ask.step.draft_invoice": {
+    "text": "Soạn hóa đơn nháp",
+    "source": "cd8b319b"
+  },
+  "ask.step.draft_scenario": {
+    "text": "Tính một kịch bản giả định",
+    "source": "7b1e7940"
+  },
+  "ask.step.plan_move": {
+    "text": "Lập kế hoạch chuyển",
+    "source": "501283db"
+  },
+  "ask.step.other": {
+    "text": "Dùng một công cụ khác",
+    "source": "2fab704b"
+  },
+  "ask.thumbsUsage": {
+    "text": "Câu trả lời được đánh giá hữu ích tháng này: {up}. Không hữu ích: {down}.",
+    "source": "2efd00e4"
+  },
+  "ask.step.training_progress": {
+    "text": "Đọc tiến độ đào tạo",
+    "source": "4cad5bdc"
   }
 }

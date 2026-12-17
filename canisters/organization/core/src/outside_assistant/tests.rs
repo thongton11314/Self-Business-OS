@@ -42,12 +42,14 @@ fn off_until_the_owner_turns_it_on() {
 #[test]
 fn only_the_owner_turns_it_on_and_it_is_audited() {
     let s = sample();
-    for who in [ADMIN, MANAGER, STAFF] {
+    for who in [MANAGER, STAFF] {
         assert!(matches!(
             set_enabled(&s.conn, &at(who), true),
             Err(CoreError::Denied(_))
         ));
     }
+    // The owner or a Global Admin (0088).
+    set_enabled(&s.conn, &at(ADMIN), true).unwrap();
     set_enabled(&s.conn, &at(OWNER), true).unwrap();
     assert!(enabled(&s.conn).unwrap());
     let n: i64 = s
@@ -58,7 +60,7 @@ fn only_the_owner_turns_it_on_and_it_is_audited() {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(n, 1);
+    assert_eq!(n, 2);
 }
 
 #[test]
@@ -91,7 +93,9 @@ fn the_owner_reads_and_each_call_is_audited_without_the_input() {
 fn others_and_strangers_are_refused() {
     let s = sample();
     set_enabled(&s.conn, &at(OWNER), true).unwrap();
-    for who in [ADMIN, MANAGER, STAFF] {
+    // A Global Admin uses it like the owner (0088).
+    assert!(call(&s.conn, &at(ADMIN), INTERFACE_VERSION, "list_places", "{}").is_ok());
+    for who in [MANAGER, STAFF] {
         let m = denied(call(
             &s.conn,
             &at(who),

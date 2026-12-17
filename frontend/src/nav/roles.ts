@@ -13,7 +13,7 @@ export const ROLE_LABEL = Object.defineProperties(
 
 /**
  * Roles a person may hand out (mirrors the canister's delegation rule, which is
- * what actually decides): the owner any role, an admin any but Owner and Admin,
+ * what actually decides): the owner any role, a Global Admin any but Owner,
  * a location manager Staff only.
  */
 export function assignableRoles(mine: readonly RoleKey[]): RoleKey[] {
@@ -22,11 +22,21 @@ export function assignableRoles(mine: readonly RoleKey[]): RoleKey[] {
     if (r === RoleKey.Owner) Object.values(RoleKey).forEach((x) => out.add(x));
     if (r === RoleKey.Admin)
       Object.values(RoleKey)
-        .filter((x) => x !== RoleKey.Owner && x !== RoleKey.Admin)
+        .filter((x) => x !== RoleKey.Owner)
         .forEach((x) => out.add(x));
     if (r === RoleKey.LocationManager) out.add(RoleKey.Staff);
   }
   return Object.values(RoleKey).filter((r) => out.has(r));
+}
+
+/**
+ * Owner or Global Admin: the roles that hold the owner's powers (decision
+ * 0088). Use it for what someone may do; ownership itself (handover, step
+ * down) still checks for the Owner role.
+ */
+export function hasOwnerPowers(roles: Iterable<RoleKey>): boolean {
+  for (const r of roles) if (r === RoleKey.Owner || r === RoleKey.Admin) return true;
+  return false;
 }
 
 /** Oversee-only roles; the owner may use either mode; the rest operate. */

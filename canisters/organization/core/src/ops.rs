@@ -77,6 +77,32 @@ pub fn is_owner(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
         .any(|g| g.role == Role::Owner && g.node_id == top))
 }
 
+/// True if the caller holds the owner's powers now: Owner or Global Admin at
+/// the organization (decision 0086). Use this for what someone may do; use
+/// [`is_owner`] only for ownership itself (handover, removal, who is emailed).
+pub fn has_owner_powers(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
+    let top = root(conn)?;
+    Ok(access::active_grants(conn, &ctx.actor, ctx.now_ns)?
+        .iter()
+        .any(|g| g.role.is_top() && g.node_id == top))
+}
+
+/// Everyone who holds the owner's powers now (Owner or Global Admin at the
+/// organization), sorted, each once, leaving out `except`. Approval tasks that
+/// wait on "the owner" go to all of them (0086).
+pub fn top_principals(conn: &Connection, now_ns: u64, except: &str) -> CoreResult<Vec<String>> {
+    let top = root(conn)?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT DISTINCT principal FROM access_grant
+         WHERE role IN ('owner', 'admin') AND node_id = ?1 AND revoked_at_ns IS NULL
+           AND valid_from_ns <= ?2 AND (valid_to_ns IS NULL OR valid_to_ns > ?2)
+           AND principal != ?3
+         ORDER BY principal",
+    )?;
+    let rows = stmt.query_map(rusqlite::params![top, now_ns as i64, except], |r| r.get(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 fn set_freeze_row(conn: &Connection, ctx: &Ctx, on: bool, reason: Option<&str>) -> CoreResult<()> {
     let reason = reason.map(str::trim).filter(|r| !r.is_empty());
     if reason.is_some_and(|r| r.chars().count() > MAX_REASON) {
@@ -101,9 +127,9 @@ pub fn set_freeze(
     on: bool,
     reason: Option<&str>,
 ) -> CoreResult<Freeze> {
-    if !is_owner(conn, ctx)? {
+    if !has_owner_powers(conn, ctx)? {
         return Err(CoreError::Denied(
-            "only the owner can freeze or unfreeze the app".into(),
+            "only the owner or a Global Admin can freeze or unfreeze the app".into(),
         ));
     }
     set_freeze_row(conn, ctx, on, reason)?;
@@ -473,10 +499,13 @@ mod tests {
         let s = org();
         assert!(!is_frozen(&s.conn));
         assert!(matches!(
-            set_freeze(&s.conn, &ctx(ADMIN), true, None),
+            set_freeze(&s.conn, &ctx(HR), true, None),
             Err(CoreError::Denied(_))
         ));
         assert!(!is_frozen(&s.conn));
+        // A Global Admin holds the owner's powers (0088).
+        set_freeze(&s.conn, &ctx(ADMIN), true, None).unwrap();
+        set_freeze(&s.conn, &ctx(ADMIN), false, None).unwrap();
         let f = set_freeze(&s.conn, &ctx(OWNER), true, Some("lost laptop")).unwrap();
         assert!(f.frozen && f.reason.as_deref() == Some("lost laptop"));
         assert!(is_frozen(&s.conn));
@@ -490,7 +519,7 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(n, 2);
+        assert_eq!(n, 4);
     }
 
     #[test]
