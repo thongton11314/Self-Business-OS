@@ -74,6 +74,49 @@ pub struct AskReply {
     pub drafts: Vec<AskDraft>,
     /// What-if drafts (#332), newest last. Nothing here is saved.
     pub scenarios: Vec<AskScenarioDraft>,
+    /// The tools Ask ran, in order, for "How I worked this out" (#672).
+    pub steps: Vec<AskStep>,
+    /// Two or three questions the person might ask next (#672), with
+    /// placeholders such as [P1] like `answer`.
+    pub follow_ups: Vec<String>,
+}
+
+/// One tool Ask ran (#672): its name and the months asked for, never what it
+/// returned. The browser words it.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct AskStep {
+    pub tool: String,
+    /// For financial_statement: pnl, balance_sheet or cash_flow.
+    pub kind: Option<String>,
+    /// YYYYMM.
+    pub from_period: Option<u32>,
+    pub to_period: Option<u32>,
+    pub failed: bool,
+}
+
+impl From<a::Step> for AskStep {
+    fn from(s: a::Step) -> Self {
+        Self {
+            tool: s.tool,
+            kind: s.kind,
+            from_period: s.from_period,
+            to_period: s.to_period,
+            failed: s.failed,
+        }
+    }
+}
+
+thread_local! {
+    /// The steps of each caller's question being answered, for `ask_steps`
+    /// while they wait (#672). In memory only: lost on upgrade, which only
+    /// blanks the waiting steps. Newest question wins if one person asks twice.
+    static STEPS: std::cell::RefCell<std::collections::BTreeMap<String, Vec<AskStep>>> =
+        Default::default();
+}
+
+/// The caller's own question in progress: the tools run so far.
+pub fn steps_of(actor: &str) -> Vec<AskStep> {
+    STEPS.with(|s| s.borrow().get(actor).cloned().unwrap_or_default())
 }
 
 /// A draft the assistant prepared; the person checks it on the form and saves.
@@ -258,13 +301,20 @@ fn hold(method: &str, slot: u64, model: &str, input_tokens: usize) -> ApiResult<
 struct Found {
     links: Vec<a::Link>,
     drafts: Vec<a::Draft>,
+    steps: Vec<AskStep>,
 }
 
 fn reply(outcome: AskOutcome, answer: String, red: &a::Redactor, found: Found) -> AskReply {
     let mut seen = std::collections::BTreeSet::new();
+    let (answer, follow_ups) = match outcome {
+        AskOutcome::Answered => a::split_follow_ups(&answer),
+        _ => (answer, vec![]),
+    };
     AskReply {
         outcome,
         answer,
+        follow_ups,
+        steps: found.steps,
         placeholders: red
             .map
             .iter()
@@ -373,6 +423,14 @@ pub fn with_follow_up(question: &str, f: ScenarioDraftView) -> ApiResult<String>
 /// the audit, run by the `ask` method's guard) lets it go ahead. See
 /// `bos_core::assistant` and docs/design/assistant-notes.md.
 pub async fn answer(question: String, begin: a::Begin) -> ApiResult<AskReply> {
+    let actor = guard::ctx().actor;
+    STEPS.with(|s| s.borrow_mut().insert(actor.clone(), vec![]));
+    let out = answer_steps(question, begin, &actor).await;
+    STEPS.with(|s| s.borrow_mut().remove(&actor));
+    out
+}
+
+async fn answer_steps(question: String, begin: a::Begin, actor: &str) -> ApiResult<AskReply> {
     let (model, key, today, roles, slot) = match begin {
         a::Begin::Ready {
             model,
@@ -431,10 +489,12 @@ pub async fn answer(question: String, begin: a::Begin) -> ApiResult<AskReply> {
                         })
                         .collect::<Vec<_>>())
                 })?;
-                for (_, o) in &results {
+                for ((_, o), (_, name, input)) in results.iter().zip(&calls) {
                     found.links.extend(o.link.clone());
                     found.drafts.extend(o.draft.clone());
+                    found.steps.push(a::step(name, input, o).into());
                 }
+                STEPS.with(|s| s.borrow_mut().insert(actor.to_string(), found.steps.clone()));
                 messages.push(r.assistant_turn());
                 messages.push(a::tool_results(&results));
             }
@@ -520,6 +580,9 @@ pub struct AssistantOverview {
     pub spent_micros: i64,
     /// The caller is an owner (only owners change the limit or the model).
     pub can_set_cap: bool,
+    /// This month's thumbs up and down on answers (#672). Counts only.
+    pub thumbs_up: u32,
+    pub thumbs_down: u32,
 }
 
 impl From<a::Overview> for AssistantOverview {
@@ -540,6 +603,8 @@ impl From<a::Overview> for AssistantOverview {
             questions: o.questions,
             spent_micros: o.spent_micros,
             can_set_cap: o.can_set_cap,
+            thumbs_up: o.thumbs_up,
+            thumbs_down: o.thumbs_down,
         }
     }
 }
@@ -582,6 +647,7 @@ mod tests {
             Found {
                 links: vec![link.clone(), link],
                 drafts: vec![],
+                steps: vec![],
             },
         );
         assert_eq!(r.links.len(), 1);
