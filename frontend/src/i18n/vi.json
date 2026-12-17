@@ -15602,5 +15602,21 @@
   "prog.reminded": {
     "text": "Đã nhắc hôm nay",
     "source": "a8c16404"
+  },
+  "schedule.trainingLate": {
+    "text": "Đào tạo trễ hạn: {programs}",
+    "source": "043aa5c8"
+  },
+  "schedule.trainingExpired": {
+    "text": "Đào tạo hết hạn: {programs}",
+    "source": "657583eb"
+  },
+  "schedule.trainingConfirm": {
+    "text": "Họ vẫn chấm công được. Vẫn thêm ca này?",
+    "source": "3cdc903c"
+  },
+  "schedule.addAnyway": {
+    "text": "Vẫn thêm",
+    "source": "a32ceddd"
   }
 }

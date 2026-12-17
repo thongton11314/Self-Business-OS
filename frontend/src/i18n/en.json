@@ -3899,5 +3899,9 @@
   "prog.lateLine": "{program} · due {date}",
   "prog.expiredLine": "{program} expired {date}",
   "prog.remind": "Remind",
-  "prog.reminded": "Reminded today"
+  "prog.reminded": "Reminded today",
+  "schedule.trainingLate": "Training late: {programs}",
+  "schedule.trainingExpired": "Training expired: {programs}",
+  "schedule.trainingConfirm": "They can still clock in. Add the shift anyway?",
+  "schedule.addAnyway": "Add anyway"
 }

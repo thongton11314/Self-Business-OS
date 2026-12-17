@@ -65,6 +65,10 @@ pub struct Week {
     pub time_zone: String,
     pub people: Vec<(i64, String)>,
     pub shifts: Vec<Shift>,
+    /// People whose required training is late or expired: titles, and whether
+    /// any expired. Scheduling them asks the manager to confirm (#627); clock-in
+    /// is never blocked.
+    pub training: Vec<(i64, Vec<String>, bool)>,
 }
 
 /// The caller's own published shifts, and where their places are on the map
@@ -349,6 +353,7 @@ pub fn week(conn: &Connection, ctx: &Ctx, place: i64, date: &str) -> CoreResult<
         time_zone: zone(conn, place)?,
         people: people_at(conn, place, &week)?,
         shifts: shifts_in(conn, place, &week)?,
+        training: crate::training::progress::overdue_at(conn, ctx, place)?,
         week_start: week,
     })
 }
