@@ -4361,5 +4361,11 @@
   "chg.noHistory": "Nothing yet.",
   "chg.mine": "Changes to your job",
   "chg.mineHelp": "Open your private details to see your pay.",
-  "menu.sub.changes": "Pay changes"
+  "menu.sub.changes": "Pay changes",
+  "outside.title": "Outside assistants",
+  "outside.what": "Let your own Claude or ChatGPT read Business OS as you, through DFINITY's Internet Computer connector. It can only read: it never approves, pays, posts, saves or changes access, and names and contact details are hidden from it as they are from Ask.",
+  "outside.on": "Outside assistants are on",
+  "outside.ownerOnly": "Only the owner turns this on or off.",
+  "outside.how": "In Claude or ChatGPT, add a custom connector with the address {url}, sign in with Internet Identity and choose \"Actions & questions\", then ask it to open this app by its address.",
+  "outside.notYet": "The gateway isn't set up on this copy of the app yet, so assistants can't reach it. It's added with a deploy."
 }

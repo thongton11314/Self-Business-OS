@@ -9,7 +9,7 @@ use crate::{audit, CoreResult, Ctx};
 use rusqlite::Connection;
 
 // The list comes from the files in src/migrations (build.rs, #662): adding a
-// migration is adding a file, nothing here changes. Versions 1 to 113 are the
+// migration is adding a file, nothing here changes. Versions 1 to 114 are the
 // numbered files; newer ones are their UTC stamp, YYYYMMDDHHMM.
 include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
 

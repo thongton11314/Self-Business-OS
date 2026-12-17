@@ -53,5 +53,13 @@
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache
 
+# The agent manifest (#522, decision 0085): which canister DFINITY's ICP
+# connector may call (only the assistant gateway). JSON, readable cross-origin,
+# never the app shell. Written only once the gateway exists on this network.
+/.well-known/ic-architecture
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
 /icon-512.png
   Access-Control-Allow-Origin: *
