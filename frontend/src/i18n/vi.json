@@ -15462,5 +15462,145 @@
   "myTrain.quizTriesLeft": {
     "text": "Đúng {score} câu. Chưa đủ để đạt. Còn {n} lần thử.",
     "source": "bcadf842"
+  },
+  "prog.tab": {
+    "text": "Tiến độ",
+    "source": "1a36a166"
+  },
+  "prog.sub": {
+    "text": "Ai đã làm gì ở {place}, và việc gì đang chờ bạn",
+    "source": "b97f9398"
+  },
+  "prog.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "prog.csv": {
+    "text": "Xuất CSV",
+    "source": "1f58f993"
+  },
+  "prog.csvNote": {
+    "text": "CSV có ngày, phiên bản, điểm bài kiểm tra và người ký xác nhận, dùng khi thanh tra.",
+    "source": "a14dbfef"
+  },
+  "prog.noPlaces": {
+    "text": "Bạn không quản lý địa điểm nào nên không có tiến độ để xem.",
+    "source": "56c4e538"
+  },
+  "prog.empty": {
+    "text": "Chưa ai ở đây có bài đào tạo. Hãy công bố chương trình cho địa điểm này trước.",
+    "source": "b3ba6ca2"
+  },
+  "prog.person": {
+    "text": "Nhân viên",
+    "source": "c36eeba0"
+  },
+  "prog.repeats": {
+    "text": "(mỗi {n} tháng)",
+    "source": "92bac3f8"
+  },
+  "prog.starts": {
+    "text": "bắt đầu {date}",
+    "source": "0e8d183c"
+  },
+  "prog.cell.done": {
+    "text": "Xong {date}",
+    "source": "ea57a1f3"
+  },
+  "prog.cell.progress": {
+    "text": "{done}/{total}",
+    "source": "e654802e"
+  },
+  "prog.cell.signOff": {
+    "text": "Chờ ký",
+    "source": "63c10dc8"
+  },
+  "prog.cell.locked": {
+    "text": "Khóa bài kiểm tra",
+    "source": "fb5da572"
+  },
+  "prog.cell.late": {
+    "text": "Trễ {days} ngày",
+    "source": "94ab96fd"
+  },
+  "prog.cell.expired": {
+    "text": "Hết hạn {date}",
+    "source": "49e1faca"
+  },
+  "prog.cell.due": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "prog.cell.notNeeded": {
+    "text": "Không cần",
+    "source": "0bf35ccf"
+  },
+  "prog.waiting": {
+    "text": "Chờ bạn ký xác nhận",
+    "source": "4cb3d58f"
+  },
+  "prog.nothingWaiting": {
+    "text": "Không có việc gì chờ bạn.",
+    "source": "9fbd182c"
+  },
+  "prog.showSummary": {
+    "text": "Làm cho quản lý xem: {step}. Đã xong {done}/{total} bước.",
+    "source": "91c5a59a"
+  },
+  "prog.quizScore": {
+    "text": "Bài kiểm tra {score}/{total}.",
+    "source": "43c05c51"
+  },
+  "prog.note": {
+    "text": "Ghi chú (không bắt buộc)",
+    "source": "5b254838"
+  },
+  "prog.signOff": {
+    "text": "Ký xác nhận",
+    "source": "8f7ea0f1"
+  },
+  "prog.notYet": {
+    "text": "Chưa đạt",
+    "source": "458dd27c"
+  },
+  "prog.ownSignOff": {
+    "text": "Đây là bài đào tạo của chính bạn: HR hoặc chủ sẽ ký xác nhận.",
+    "source": "bb6852a5"
+  },
+  "prog.lockedSummary": {
+    "text": "Hết lượt kiểm tra sau {n} lần",
+    "source": "d6a719fa"
+  },
+  "prog.tryAgain": {
+    "text": "Cho thử lại",
+    "source": "1a88cd29"
+  },
+  "prog.whoSigns": {
+    "text": "Chỉ quản lý của địa điểm, HR hoặc chủ mới ký được. Hệ thống ghi lại tên bạn và thời gian.",
+    "source": "9775d041"
+  },
+  "prog.lateTitle": {
+    "text": "Trễ hạn hoặc hết hạn",
+    "source": "f0422f57"
+  },
+  "prog.noneLate": {
+    "text": "Không ai trễ hạn.",
+    "source": "e3219938"
+  },
+  "prog.lateLine": {
+    "text": "{program} · hạn {date}",
+    "source": "873a627a"
+  },
+  "prog.expiredLine": {
+    "text": "{program} hết hạn {date}",
+    "source": "b450255c"
+  },
+  "prog.remind": {
+    "text": "Nhắc",
+    "source": "aa1868d8"
+  },
+  "prog.reminded": {
+    "text": "Đã nhắc hôm nay",
+    "source": "a8c16404"
   }
 }

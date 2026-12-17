@@ -163,6 +163,15 @@ const TEXT: &[(&str, &str, &str)] = &[
         "You have new training: {title}\n\nIt's due {due}. Open Business OS and look on Today to start it.\n",
         "Bạn có khóa đào tạo mới: {title}\n\nHạn hoàn thành: {due}. Mở Business OS và xem ở trang Hôm nay để bắt đầu.\n",
     ),
+    // Training reminders (#627): title and due date only.
+    ("training.reminder", "Reminder: {title} was due {due}", "Nhắc nhở: {title} đến hạn {due}"),
+    ("training.refresher", "{title} is due again {due}", "{title} cần làm lại trước {due}"),
+    ("training.expired", "{title} has expired", "{title} đã hết hạn"),
+    (
+        "training.reminder_email",
+        "Your training {title} is due {due}.\n\nOpen Business OS and look under Me, Training to do it.\n",
+        "Khóa đào tạo {title} của bạn đến hạn {due}.\n\nMở Business OS và vào Tôi, Đào tạo để làm.\n",
+    ),
 ];
 
 /// The text for `key` in `lang`, with `{name}` placeholders filled. An unknown
