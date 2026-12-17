@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { BankAccountKind, type BankAccountView, type BankReconciliationView } from "../bindings/organization/organization";
+import { BankAccountKind, type BankAccountView, type BankReconcileWorkView, type BankReconciliationView } from "../bindings/organization/organization";
 import { lastMonth, Reconcile, type ReconcileActions } from "./BankReconcile";
 
 const accounts = [{ id: 1n, name: "Operating", archived: false, kind: BankAccountKind.Checking } as BankAccountView];
@@ -47,4 +47,72 @@ test("Reconcile waits for an ending balance and says so", async () => {
   expect(screen.getByText("Enter the ending balance to reconcile")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Statement ending balance"), { target: { value: "1200.00" } });
   expect(go).toBeEnabled();
+});
+
+function workbench(over: Partial<BankReconcileWorkView> = {}): BankReconcileWorkView {
+  return {
+    month: { ...base, book_end_cents: 100_000n, outstanding_cents: -20_000n },
+    items: [
+      { journal_id: 7n, label: "Deposit Square", date: "2026-11-03", amount_cents: 80_000n, by_line: true, ticked: false },
+      { journal_id: 8n, label: "Rent", date: "2026-11-28", amount_cents: -20_000n, by_line: false, ticked: false, check_number: 1042n },
+    ],
+    reasons: [],
+    changes: [],
+    ...over,
+  };
+}
+
+function showWork(w: BankReconcileWorkView) {
+  const ticked = workbench({ month: { ...w.month, outstanding_cents: 0n }, items: w.items.map((i) => ({ ...i, ticked: true })) });
+  const actions: ReconcileActions = {
+    load: vi.fn(async () => w.month),
+    prepare: vi.fn(async () => ({ ...w.month, statement_end_cents: 100_000n, prepared_by: "accountant" })),
+    signOff: vi.fn(async () => w.month),
+    work: vi.fn(async () => w),
+    tick: vi.fn(async () => ticked),
+  };
+  render(<Reconcile accounts={accounts} canPrepare actions={actions} me="accountant" />);
+  return actions;
+}
+
+test("feed lines tick themselves and a check waits for the owner's tick", async () => {
+  const a = showWork(workbench());
+  const feed = await screen.findByRole("checkbox", { name: "On the statement: Deposit Square" });
+  expect(feed).toBeChecked();
+  expect(feed).toBeDisabled();
+  const check = screen.getByRole("checkbox", { name: "On the statement: Rent" });
+  expect(check).not.toBeChecked();
+  expect(screen.getByText("Check 1042 · Rent")).toBeInTheDocument();
+  expect(screen.getByText("1 of 2 ticked")).toBeInTheDocument();
+  fireEvent.click(check);
+  await waitFor(() => expect(a.tick).toHaveBeenCalledWith(1n, lastMonth(), 8n, true));
+  expect(await screen.findByText("2 of 2 ticked")).toBeInTheDocument();
+});
+
+test("the difference must reach zero before Reconcile", async () => {
+  showWork(workbench());
+  await screen.findByText("1 of 2 ticked");
+  // Books cleared = 1,000.00 - (-200.00) = 1,200.00
+  fireEvent.change(screen.getByLabelText("Statement ending balance"), { target: { value: "1000.00" } });
+  expect(screen.getByRole("button", { name: "Reconcile" })).toBeDisabled();
+  expect(screen.getAllByText("Must reach $0.00 to sign off").length).toBeGreaterThan(0);
+  fireEvent.change(screen.getByLabelText("Statement ending balance"), { target: { value: "1200.00" } });
+  expect(screen.getByRole("button", { name: "Reconcile" })).toBeEnabled();
+  expect(screen.getByText("It agrees. You can sign off.")).toBeInTheDocument();
+});
+
+test("it says why it's off and what changed since last month", async () => {
+  showWork(
+    workbench({
+      reasons: [{ __kind__: "NotInBooks", NotInBooks: { line_id: 3n, date: "2026-11-30", description: "MONTHLY FEE", amount_cents: -1_500n } }],
+      previous: "2026-10",
+      changes: [{ journal_id: 9n, label: "Late bill", date: "2026-10-20", amount_cents: -4_000n, who: "owner", at_ns: 1_700_000_000_000_000_000n }],
+    }),
+  );
+  await screen.findByText("1 of 2 ticked");
+  fireEvent.change(screen.getByLabelText("Statement ending balance"), { target: { value: "1185.00" } });
+  expect(screen.getByText(/A line on the statement isn't in the books/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "File it in the inbox" })).toHaveAttribute("href", "/bank?tab=inbox");
+  expect(screen.getByText(/Changed since/)).toBeInTheDocument();
+  expect(screen.getByText(/Late bill, dated/)).toBeInTheDocument();
 });

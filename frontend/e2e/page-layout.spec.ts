@@ -3,7 +3,7 @@
 // the menu reaches the bottom of the window (#576, board 84).
 import { expect, test } from "@playwright/test";
 
-const SCREENS = ["/home", "/tasks", "/today", "/insights", "/oversight", "/plans", "/sales", "/bank", "/bills", "/books", "/reports", "/admin", "/admin/access-review"];
+const SCREENS = ["/home", "/tasks", "/today", "/insights", "/oversight", "/plans", "/sales", "/bank", "/bills", "/books", "/accounting", "/reports", "/admin", "/admin/access-review"];
 
 test("every screen shares one heading style and content width", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "desktop only");

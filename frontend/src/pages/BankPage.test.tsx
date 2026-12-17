@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   AccountTypeKey,
   BankAccountKind,
@@ -93,7 +93,7 @@ test("adding a bank account offers only bank and card books accounts and keeps 4
 
 test("a CSV is mapped, previewed and imported, and the mapping is saved", async () => {
   const actions = show([account()]);
-  fireEvent.click(screen.getByRole("tab", { name: "Import a file" }));
+  fireEvent.click(screen.getByRole("button", { name: "Import a file" }));
   const csv = "Date,Description,Amount\n05/02/2026,Coffee,-4.50\n05/02/2026,Coffee,-4.50\nbad,Row,1\n";
   const file = new File([csv], "may.csv", { type: "text/csv" });
   fireEvent.change(screen.getByLabelText("Bank file"), { target: { files: [file] } });
@@ -108,7 +108,7 @@ test("a CSV is mapped, previewed and imported, and the mapping is saved", async 
 
 test("readers see accounts but no add or archive buttons", () => {
   show([account()], [], false);
-  fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Accounts and feeds" }));
   expect(screen.getByText("Operating checking")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "+ Add a bank account" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Archive/ })).not.toBeInTheDocument();
@@ -116,7 +116,7 @@ test("readers see accounts but no add or archive buttons", () => {
 
 test("a waiting change of books account shows and can be cancelled", async () => {
   const actions = show([account({ pending_ledger_account_id: 102n, pending_from_ns: 1_765_000_000_000_000_000n })]);
-  fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Accounts and feeds" }));
   expect(screen.getByText(/Posts to 1100 Accounts receivable from/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Cancel change" }));
   await waitFor(() => expect(actions.cancelLedgerChange).toHaveBeenCalledWith(1n));
@@ -144,4 +144,16 @@ test("the inbox opens on lines to review, filters by status and shows more (#509
   expect(onFilter).toHaveBeenCalledWith("matched");
   fireEvent.click(screen.getByRole("button", { name: "Show more" }));
   expect(onMore).toHaveBeenCalled();
+});
+
+test("Bank shows four tabs and keeps rules, imports and checks one click from the inbox (#642)", () => {
+  window.history.replaceState(null, "", "/bank");
+  show([account()]);
+  expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Inbox (2)", "Accounts and feeds"]);
+  expect(screen.queryByRole("tab", { name: "Import a file" })).toBeNull();
+  const tools = screen.getByRole("navigation", { name: "More bank tools" });
+  fireEvent.click(within(tools).getByRole("button", { name: "Import a file" }));
+  expect(window.location.search).toBe("?tab=import");
+  fireEvent.click(screen.getByRole("button", { name: "‹ Back to the inbox" }));
+  expect(window.location.search).toBe("?tab=inbox");
 });

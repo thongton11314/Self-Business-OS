@@ -4,7 +4,8 @@ import { RoleKey } from "../bindings/organization/enums";
 /** The release this build ships; items from later releases stay hidden. */
 export const CURRENT_RELEASE = 1;
 
-export type MenuId = "home" | "today" | "time" | "expenses" | "insights" | "locations" | "sales" | "booking" | "bank" | "books" | "bills" | "ask" | "tasks" | "reports" | "admin" | "me" | "more";
+export type MenuId =
+  "home" | "today" | "time" | "expenses" | "insights" | "locations" | "sales" | "booking" | "bank" | "books" | "bills" | "accounting" | "ask" | "tasks" | "reports" | "admin" | "me" | "more";
 
 export interface MenuItem {
   id: MenuId;
@@ -27,6 +28,8 @@ export const ITEMS: readonly MenuItem[] = [
   { id: "bank", label: "Bank", path: "/bank", release: 1 },
   { id: "books", label: "Books", path: "/books", release: 1 },
   { id: "bills", label: "Bills and invoices", path: "/bills", release: 1 },
+  // Accounting › Start here (#642, board 126); Accountant tools sits under it.
+  { id: "accounting", label: "Accounting", path: "/accounting", release: 1 },
   { id: "ask", label: "Ask", path: "/ask", release: 1 },
   // Tasks folded into Home's Needs you (0078, #607); /tasks still opens it.
   { id: "tasks", label: "Needs you", path: "/home/needs-you", release: 1 },
@@ -114,6 +117,7 @@ export type SubId =
   | "bills"
   | "claims"
   | "inbox"
+  | "recordMoney"
   | "bankAccounts"
   | "reconcile"
   | "team"
@@ -131,6 +135,8 @@ export type SubId =
   | "oversight"
   | "map"
   | "plans"
+  | "accountingStart"
+  | "accountantTools"
   | "chart"
   | "journals"
   | "periods"
@@ -166,6 +172,7 @@ const SUB_PATH: Record<SubId, string> = {
   bills: "/bills?tab=bills",
   claims: "/expenses",
   inbox: "/bank?tab=inbox",
+  recordMoney: "/bank?tab=record",
   bankAccounts: "/bank?tab=accounts",
   reconcile: "/bank?tab=reconcile",
   team: "/admin/people",
@@ -183,6 +190,8 @@ const SUB_PATH: Record<SubId, string> = {
   oversight: "/oversight",
   map: "/locations",
   plans: "/plans",
+  accountingStart: "/accounting",
+  accountantTools: "/accounting/tools",
   chart: "/books?tab=accounts",
   journals: "/books?tab=journals",
   periods: "/books?tab=periods",
@@ -197,6 +206,11 @@ const SUB_PATH: Record<SubId, string> = {
   ownership: "/admin/owner",
 };
 
+/** Screens a sub-item also stands for, so the menu marks it there: the accountant screens sit under Accountant tools (#642). */
+export const SUB_ALSO: Partial<Record<SubId, string[]>> = {
+  accountantTools: ["/books", "/bank?tab=rules", "/bank?tab=import", "/bank?tab=checks"],
+};
+
 /** The tab a screen opens on when the address names none, so the menu marks the right item. */
 const DEFAULT_TAB: Record<string, string> = { "/sales": "day", "/bills": "bills", "/bank": "inbox", "/books": "journals" };
 
@@ -207,10 +221,11 @@ const SUB_ORDER: Partial<Record<GroupId, SubId[]>> = {
   // Consumer businesses first (0071): invoicing a business client comes last.
   sales: ["salesToday", "customers", "booking", "invoices"],
   expenses: ["bills", "claims"],
-  bank: ["inbox", "bankAccounts", "reconcile"],
+  // Bank's four places (#642): rules, imports and checks moved to Accountant tools.
+  bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"],
   people: ["team", "joining", "items", "licenses", "documents", "changes", "training", "time", "reviews", "payroll"],
   insights: ["overview", "dashboards", "oversight", "map", "plans"],
-  accounting: ["chart", "journals", "periods"],
+  accounting: ["accountingStart", "accountantTools"],
   settings: ["setup", "integrations", "invitations", "roles", "accessReview", "dashboardBuilder", "operations", "audit", "ownership"],
 };
 /** Groups whose link isn't their first sub-item: Settings opens access and limits. */
@@ -228,7 +243,7 @@ const MANAGING: Shape = {
   reports: [],
   settings: [],
 };
-const MONEY: Shape = { sales: ["invoices"], expenses: ["bills"], bank: ["inbox", "bankAccounts", "reconcile"], accounting: ["chart", "journals", "periods"] };
+const MONEY: Shape = { sales: ["invoices"], expenses: ["bills"], bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"], accounting: ["accountingStart", "accountantTools"] };
 // Settings follow the Admin page's links (adminLinks): who may open each page.
 const ADMIN_SETTINGS: SubId[] = ["setup", "integrations", "invitations", "roles", "dashboardBuilder", "operations", "audit", "ownership"];
 
@@ -240,7 +255,7 @@ const GROUPS_BY_ROLE: Record<RoleKey, Shape[]> = {
   [RoleKey.HrManager]: [MANAGING, { people: ["documents", "changes", "payroll"] }],
   [RoleKey.FinanceController]: [MANAGING, MONEY, { settings: ["audit"] }],
   [RoleKey.Accountant]: [{ home: ["homeOverview", "needsYou"] }, MONEY, { reports: [] }],
-  [RoleKey.Cpa]: [{ home: [], accounting: ["chart", "journals", "periods"], reports: [] }],
+  [RoleKey.Cpa]: [{ home: [], accounting: ["accountantTools"], reports: [] }],
   [RoleKey.Staff]: [{ today: [], time: [], expenses: [], ask: [], me: [] }],
 };
 
@@ -268,9 +283,15 @@ export function menuGroups(roles: readonly RoleKey[], release = CURRENT_RELEASE,
     .filter((g) => subs.has(g))
     .map((g) => {
       const children = (SUB_ORDER[g] ?? []).filter((s) => subs.get(g)!.has(s)).map((s) => ({ id: s, path: SUB_PATH[s] }));
-      const path = GROUP_PATH[g] ?? children[0]?.path ?? ITEMS.find((i) => i.id === g)?.path ?? "/";
+      const tools = g === "accounting" && toolsFirst(roles) && children.some((c) => c.id === "accountantTools");
+      const path = tools ? SUB_PATH.accountantTools : (GROUP_PATH[g] ?? children[0]?.path ?? ITEMS.find((i) => i.id === g)?.path ?? "/");
       return { id: g, path, children };
     });
+}
+
+/** Accountants, the finance controller and a CPA open Accounting on Accountant tools; an owner opens Start here (#642). */
+function toolsFirst(roles: readonly RoleKey[]): boolean {
+  return !roles.includes(RoleKey.Owner) && roles.some((r) => r === RoleKey.Accountant || r === RoleKey.FinanceController || r === RoleKey.Cpa);
 }
 
 /** Phone "More": the groups that aren't on the bar (Me is listed by the page itself). */
@@ -302,7 +323,10 @@ export function currentPlace(groups: readonly MenuGroup[], pathname: string, sea
     if (!best || score > best.score || (score === best.score && p.length > best.len)) best = { group, sub, score, len: p.length };
   };
   for (const g of groups) {
-    for (const c of g.children) consider(g.id, c.path, c.id);
+    for (const c of g.children) {
+      consider(g.id, c.path, c.id);
+      for (const also of SUB_ALSO[c.id] ?? []) consider(g.id, also, c.id);
+    }
     if (!g.children.some((c) => c.path === g.path)) consider(g.id, g.path);
   }
   if (!best) return undefined;

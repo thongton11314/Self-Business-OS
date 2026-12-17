@@ -548,6 +548,7 @@ mod tests {
                 archived: false,
                 lines_matched: 0,
                 approved: false,
+                for_difference: false,
             },
         )
         .unwrap();
