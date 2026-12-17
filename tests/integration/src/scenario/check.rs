@@ -215,6 +215,7 @@ pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) 
 /// bakery's loyalty screen: customers, visits, and someone at risk.
 fn version_10(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
     use super::data::Sells;
+    use organization::customers_api::{CustomerFilter, CustomerSummaryView};
     use organization::loyalty_api::LoyaltyView;
     if !o.counts.contains_key("customer visits") {
         return;
@@ -227,6 +228,29 @@ fn version_10(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
             let Some(unit) = o.places.get(p.key) else {
                 continue;
             };
+            // On the network the loyalty figures refresh once a day (the timer),
+            // so there the check reads the customer list instead.
+            if !d.moves_clock() {
+                let list: ApiResult<Vec<CustomerSummaryView>> = read(
+                    d,
+                    super::OWNER,
+                    "list_customers",
+                    (CustomerFilter {
+                        name: None,
+                        offset: 0,
+                        limit: 500,
+                        home_unit_id: Some(*unit),
+                    },),
+                );
+                push(
+                    out,
+                    format!("{} has regulars with visits", p.name),
+                    list.as_ref()
+                        .is_ok_and(|v| v.len() >= 100 && v.iter().any(|c| c.visits > 1)),
+                    format!("{:?}", list.map(|v| v.len())),
+                );
+                continue;
+            }
             let l: ApiResult<LoyaltyView> = read(
                 d,
                 super::OWNER,
