@@ -16,7 +16,7 @@ Decision [0015](../decisions/0015-ai-assistant.md), mockup boards 22 and 23. Cod
 |---|---|
 | Endpoint | `POST https://api.anthropic.com/v1/messages`, headers `x-api-key`, `anthropic-version: 2026-10-21`, `content-type: application/json` |
 | Model | `claude-opus-5-5` (the current default; the owner can pick another in Admin). Thinking is always on for it; effort is set with `output_config.effort` (`low` for these short answers). |
-| Tool loop | Tools have `name`, `description`, `input_schema` with `strict: true`. `tool_choice` stays `auto` (forced choice is refused on this model). The whole assistant `content` (thinking blocks included) is sent back unchanged with the `tool_result` blocks in one user message. |
+| Tool loop | Tools have `name`, `description`, `input_schema` with `strict: true`, except `draft_scenario` (#656). All strict schemas in one request must fit the API's limits: 20 strict tools, 24 optional parameters, 16 union-type parameters (`["integer", "null"]` or `anyOf`), no `minimum`/`maxLength`-style keywords. Over a limit, every question gets a 400; `strict_tools_fit_the_api_limits` fails first. A new tool with nullable fields counts against the 16 (6 used now); leave a tool non-strict and check its input in code when it doesn't fit. `tool_choice` stays `auto` (forced choice is refused on this model). The whole assistant `content` (thinking blocks included) is sent back unchanged with the `tool_result` blocks in one user message. |
 | Stops | `end_turn` (answer), `tool_use` (run tools), `max_tokens` (answer what came back and say it was cut), `refusal` (a plain "can't help with that"). |
 | Usage | `usage.input_tokens`, `usage.output_tokens` (plus cache fields) per call. |
 | Price | Opus 5.5: $4 per million input tokens, $20 per million output. Kept in code per model; the spend counter is an estimate in millionths of a dollar. |
@@ -85,7 +85,7 @@ Lists are capped at 20 rows with the full count beside them, so a reply stays sm
 
 Board 42 of the [Release 2 job sites, cycle top-up and Ask what-if canvas](https://claude.ai/artifact/Fy5oXcefvAhA2FKr1V59cU); decision [0039](../decisions/0039-release-2-job-sites-top-up-ask-what-if.md).
 
-- Tool `draft_scenario` maps a question to What-if levers (#314) in a flat, strict schema (fields a kind doesn't use are null) and runs `scenarios::run` as the asker, so it needs `scenario.plan` on the scope (owner, finance controller); others get "not allowed" and Ask says so. It saves nothing and is audited as `assistant.draft` with record `scenario`.
+- Tool `draft_scenario` maps a question to What-if levers (#314) in a flat schema (fields a kind doesn't use are null), not strict since #656 because its 12 nullable fields don't fit the API's union-type limit; `lever_from` checks every field and runs `scenarios::run` as the asker, so it needs `scenario.plan` on the scope (owner, finance controller); others get "not allowed" and Ask says so. It saves nothing and is audited as `assistant.draft` with record `scenario`.
 - A lever missing an amount it needs ("open_location needs upfront_cents"), a loan without a rate or term, or a start outside the 36 months shown comes back as an error naming the field, so the model asks the person instead of guessing. The result gives `month_1` (YYYYMM, next month) so "next spring" becomes a month number.
 - Ask keeps no conversation. The reply carries the draft in `AskReply.scenarios` (a new record field, so Candid stays compatible; `AskDraft` is unchanged), and the next question sends it back in `AskRequest.follow_up`. The canister puts it in front of the question (`with_scenario`) and the model calls the tool again with the change ("make it 7 years").
 - The browser shows a draft card marked "Draft, not saved" with the levers and the What-if figures. Save calls `save_scenario` as the person (checked and audited as on the What-if tab); "Open in What-if" carries the levers to Plans, What-if, unsaved.
@@ -93,7 +93,7 @@ Board 42 of the [Release 2 job sites, cycle top-up and Ask what-if canvas](https
 
 ## Not in this change
 
-Voice input, photos in the Ask box (receipts are read on the claim form), and drafts of bills, claims or schedule changes from a question. The MCP connector (Release 2).
+Voice input, photos in the Ask box (receipts are read on the claim form), and drafts of bills, claims or schedule changes from a question. Outside assistants are below.
 
 ## Side panel and the screen (#388)
 
@@ -104,3 +104,29 @@ On a desktop, ⌘K or the Ask button opens Ask beside the screen (board 46). The
 When a company's month is signed off, Ask writes a one-page Month in review from that frozen version (`month_review` module). It is written once per version, the first time someone who reads that company's books opens Home after the sign-off (within 45 days), with one model call and no tools. It counts against the owner's Ask limits like a question (`assistant::begin`, holds and the monthly cap); when Ask can't go ahead (no key, turned off, the limit reached) nothing is written and Home says why. A write that fails may be tried again after 10 minutes.
 
 What goes to Anthropic: the month, the basis, the statement totals (sales, expenses, profit, year-to-date profit, cash at start and end, cash flow by kind, liabilities), the largest sales and expense lines by account name, sales tax collected, and the same totals for the month before when it was signed off. No company name, and no names of people, customers or vendors. The review is shown to whoever reads that company's books (Home and Reports), with a one-page PDF of the same text (each download audited) and a link to the month's numbers. Reopening and signing off again makes a new version, so a new review.
+
+## Outside assistants (#522)
+
+Decision [0085](../decisions/0085-outside-assistants-through-a-gateway.md). The owner's own Claude or ChatGPT reads Business OS through DFINITY's ICP connector (`https://mcp.internetcomputer.org/mcp`). We run no MCP server and hand out no tokens.
+
+- **What the connector may call.** Only the canisters an app lists at `/.well-known/ic-architecture`. We list one: the `assistant` gateway (`canisters/assistant`). The organization, files and directory canisters are never listed, so the connector refuses any direct call to them. `frontend/scripts/ii-origins.mjs` writes the file at build time from the environment's mapping, and only once the mapping has an `assistant` id; until then there is no file and the connector reaches nothing.
+- **How a call goes.** The connector signs in as the person (same principal as the browser, from the app's derivation origin) and calls the gateway's `call_tool({tool, input})`, an update. The gateway forwards `gateway_call({person, version, tool, input})` to the organization canister. That method accepts only the id in `PUBLIC_CANISTER_ID:assistant` (`Access::AssistantGateway`, like the files canister) and runs as `person`, so their grants decide. The cost filter drops anyone else.
+- **What runs.** `bos_core::outside_assistant::call`: interface version, access, the owner's switch, owner only for now, a tool from Ask's list, input a JSON object under 10 KB, 300 calls per person per day (`outside_assistant_usage`), then `assistant::run_tool` with the same redaction as Ask, and the audit row `assistant.outside_call` with the tool name (never the input). The turn on or off is `set_outside_assistant` (owner only, high-risk, audited `assistant.outside_settings`), shown on Admin › Integrations under Ask.
+- **Tools.** Ask's read tools and `plan_move` (a link to the filled Move form). Ask's `draft_*` tools are left out for now: their drafts open on a form in the person's browser, which an outside assistant can't reach (follow-up issue).
+- **The guide.** The gateway's `get_api_doc` (a composite query, same subnet) returns `gateway_doc` from the organization canister, built from Ask's tool definitions: calling conventions, then each tool with its description and input schema.
+- **Placeholders** are numbered per call, so `[P1]` in two replies may be two people; the guide says so. Names in a tool's input (plan_move) are looked up as in Ask.
+- **"Questions only" sign-in** at the connector blocks update calls, so `call_tool` (an update, for the audit row and daily count) needs "Actions & questions". That is safe here: the gateway has no other method that changes anything.
+
+### Staying in step
+
+The gateway keeps no copy of the app. New or changed Ask tools reach outside assistants with the next deploy. Three checks stop drift:
+
+1. `canisters/assistant/org_side.did` is what the gateway calls; the gateway's unit test `organization_still_offers_what_the_gateway_calls` fails when `organization.did` no longer offers it (Candid subtyping, so additive changes pass).
+2. `INTERFACE_VERSION` in `canisters/assistant/src/lib.rs` and `bos_core::outside_assistant` must match (integration test); a mismatched pair at runtime refuses with a plain "out of step" message.
+3. `tests/integration/tests/outside_assistant.rs` installs both canisters and calls one through the other.
+
+The gateway's `only_reads_are_offered` test pins its methods to `call_tool`, `get_api_doc` and `health`; a new one is a change to what outside assistants can do and needs the owner (0085).
+
+### Cost
+
+Measured prices from [icp-playbook.md](../icp-playbook.md): creating the canister ~500B cycles (~$0.70) one time; idle a few cents a month (no storage, no timers); each tool call ~20M to 50M cycles (gateway update, one inter-canister call, the tool); 1,000 calls ~50B (~$0.07). The owner approved creating it on staging with a 1T load (2026-12-17); production needs its own approval.

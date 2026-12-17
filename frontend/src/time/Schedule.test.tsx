@@ -43,7 +43,13 @@ test("times and dates read and write the way people type them", () => {
 });
 
 test("a manager adds a shift, sees the draft and publishes the week", async () => {
-  const week: ScheduleWeekView = { place_id: 3n, week_start: "2026-12-21", time_zone: "America/Chicago", people: [{ id: 7n, name: "Alex" }], shifts: [shift({ published: false })] };
+  const week: ScheduleWeekView = {
+    place_id: 3n,
+    week_start: "2026-12-21",
+    time_zone: "America/Chicago",
+    people: [{ id: 7n, name: "Alex", training_late: [], training_expired: false }],
+    shifts: [shift({ published: false })],
+  };
   const api = {
     schedule_week: vi.fn(async () => ({ __kind__: "Ok", Ok: week })),
     save_shift: vi.fn(async () => ({ __kind__: "Ok", Ok: 2n })),
@@ -68,7 +74,7 @@ test("an expired license warns on the shift and asks before scheduling, never bl
     place_id: 3n,
     week_start: "2026-12-21",
     time_zone: "America/Chicago",
-    people: [{ id: 7n, name: "Alex" }],
+    people: [{ id: 7n, name: "Alex", training_late: [], training_expired: false }],
     shifts: [shift({ license_warning: "Nail technician (TDLR) license expired on 2026-12-15" })],
   };
   let calls = 0;
@@ -89,6 +95,30 @@ test("an expired license warns on the shift and asks before scheduling, never bl
   expect(await screen.findByText(/license expired on 2026-12-15\. Schedule them anyway\? They can still clock in\./)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Schedule anyway" }));
   await waitFor(() => expect(api.save_shift).toHaveBeenLastCalledWith(expect.objectContaining({ confirm_license: true })));
+});
+
+test("scheduling someone whose training expired asks to confirm first (board 113)", async () => {
+  const week: ScheduleWeekView = {
+    place_id: 3n,
+    week_start: "2026-12-21",
+    time_zone: "America/Chicago",
+    people: [{ id: 8n, name: "Kim Ngo", training_late: ["Tool cleaning"], training_expired: true }],
+    shifts: [],
+  };
+  const api = {
+    schedule_week: vi.fn(async () => ({ __kind__: "Ok", Ok: week })),
+    save_shift: vi.fn(async () => ({ __kind__: "Ok", Ok: 2n })),
+    publish_schedule: vi.fn(),
+    copy_last_week: vi.fn(),
+    remove_shift: vi.fn(),
+  };
+  render(<SchedulePlanner api={api as never} nodes={nodes} />, { wrapper });
+  expect(await screen.findByRole("row", { name: /Kim Ngo/ })).toHaveTextContent("Training expired: Tool cleaning");
+  fireEvent.click(screen.getByRole("button", { name: "Add a shift" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("They can still clock in. Add the shift anyway?");
+  expect(api.save_shift).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Add anyway" }));
+  await waitFor(() => expect(api.save_shift).toHaveBeenCalled());
 });
 
 test("Today shows the shift now and the one after", () => {

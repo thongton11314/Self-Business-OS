@@ -37,6 +37,9 @@ pub enum Access {
     InvoiceLink,
     /// Only this organization's files canister (inter-canister calls; #79).
     FilesCanister,
+    /// Only this install's `assistant` gateway canister (#522, decision 0085),
+    /// forwarding a person's principal; the core then checks that person.
+    AssistantGateway,
     /// Like `Guarded`, but the cost filter also lets through someone whose access
     /// starts later: a new hire doing onboarding before day one (#77). The core
     /// still checks who may do what.
@@ -68,6 +71,8 @@ pub const HIGH_RISK: &[&str] = &[
     "post_payroll_register",
     "set_code_requirement",
     "reset_codes",
+    // Opens the app to the owner's own outside assistant (#522).
+    "set_outside_assistant",
 ];
 
 /// Every public method and its protection. Must match the Candid file.
@@ -392,6 +397,10 @@ pub const METHODS: &[(&str, Access)] = &[
     ("bill_aging", Access::Guarded),
     ("redeem_file_ticket", Access::FilesCanister),
     ("file_stored", Access::FilesCanister),
+    ("gateway_call", Access::AssistantGateway),
+    ("gateway_doc", Access::Public),
+    ("outside_assistant", Access::Guarded),
+    ("set_outside_assistant", Access::Guarded),
     ("my_timesheet_week", Access::Guarded),
     ("submit_timesheet", Access::Guarded),
     ("timesheets_to_approve", Access::Guarded),
@@ -644,6 +653,8 @@ pub const STAGING_METHODS: &[(&str, Access)] = &[];
 /// one is dropped in `inspect_message`: the reply is the same, the canister
 /// would pay for it. Must match the Candid file (test in lib.rs).
 pub const QUERIES: &[&str] = &[
+    "gateway_doc",
+    "outside_assistant",
     "my_shift_requests",
     "shift_requests_to_approve",
     "open_shifts_at",
@@ -1298,6 +1309,62 @@ pub fn files<R>(method: &str, f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>
     db::with_conn(|c| bos_core::with_tx(c, |tx| f(tx, &ctx)).map_err(Into::into))
 }
 
+/// This install's `assistant` gateway canister (#522), from the id icp-cli sets
+/// on every canister it deploys. None until the gateway exists on a network, so
+/// `gateway_call` refuses everyone there.
+pub fn assistant_gateway() -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = "PUBLIC_CANISTER_ID:assistant";
+        ic_cdk::api::env_var_name_exists(name).then(|| ic_cdk::api::env_var_value(name))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        None
+    }
+}
+
+/// A call the gateway forwards for `person` (#522). Only the gateway may make it;
+/// the core runs as `person`, so their grants decide. Denials are audited under
+/// the person.
+pub fn gateway<R>(
+    method: &str,
+    person: Principal,
+    f: impl FnOnce(&Connection, &Ctx) -> CoreResult<R>,
+) -> ApiResult<R> {
+    debug_assert_eq!(
+        access_of(method),
+        Some(Access::AssistantGateway),
+        "{method}"
+    );
+    let caller = ctx();
+    if assistant_gateway().as_deref() != Some(caller.actor.as_str()) {
+        db::with_conn(|c| access::audit_denied(c, &caller, method, None));
+        return Err(ApiError::Denied(format!(
+            "{method} is for this install's assistant gateway"
+        )));
+    }
+    let ctx = Ctx {
+        actor: person.to_text(),
+        now_ns: caller.now_ns,
+    };
+    reject_anonymous(method, &ctx)?;
+    count_call(&ctx)?;
+    refuse_if_frozen(method)?;
+    let r = db::with_conn(|c| match bos_core::with_tx(c, |tx| f(tx, &ctx)) {
+        Ok(r) => Ok(r),
+        Err(e @ bos_core::CoreError::Denied(_)) => {
+            access::audit_denied(c, &ctx, method, None);
+            Err(e.into())
+        }
+        Err(e) => Err(e.into()),
+    });
+    if is_update_call() {
+        crate::stats::record(method, r.is_ok(), crate::stats::instructions());
+    }
+    r
+}
+
 /// Cost filter for update calls (not a security check): drop calls from the
 /// anonymous principal and from principals with no grant before they cost cycles.
 pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, now_ns: u64) -> bool {
@@ -1348,6 +1415,8 @@ pub fn accept_message(method: &str, caller: &str, caller_is_controller: bool, no
         }
         // Called by the files canister, never by a person.
         Some(Access::FilesCanister) => false,
+        // Called by the gateway canister, never by a person.
+        Some(Access::AssistantGateway) => false,
         Some(Access::NewHire) => {
             is_person(caller)
                 && db::with_conn(|c| {

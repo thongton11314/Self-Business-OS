@@ -8,6 +8,7 @@ import { useAuth } from "../auth/auth";
 import { IntegrationStatus, RoleKey, type ConnectIntegration, type IntegrationCard, type IntegrationsView } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
 import { AskSettingsCard } from "../assistant/AskSettings";
+import { OutsideAssistantCard } from "../assistant/OutsideAssistant";
 import { FeedAccounts } from "./FeedAccounts";
 import { PlaidBanks } from "./PlaidBanks";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
@@ -117,6 +118,7 @@ export function IntegrationsPage() {
       )}
       <div className="max-w-2xl">
         <AskSettingsCard api={api!} principal={String(principal ?? "")} />
+        <OutsideAssistantCard api={api!} principal={String(principal ?? "")} />
       </div>
       <PointOfSaleSettings />
     </>

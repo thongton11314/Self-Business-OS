@@ -879,6 +879,19 @@ fn read_tools_second() -> Value {
             }
         },
         {
+            "name": "training_progress",
+            "description": "Training at a place (or every place the person manages), from People, Training, Progress: per person and program, the status (done, in_progress, sign_off, quiz_locked, late, expired, not_started, not_needed), the date finished or due, steps done out of all and days late; plus sign-offs waiting and who is late or expired. Use it for questions like who hasn't finished tool cleaning.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "place_id": {"type": ["integer", "null"], "description": "A place id from list_places; null for every place the person manages."}
+                },
+                "required": ["place_id"],
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "bills_and_invoices_due",
             "description": "For one company: what it owes vendors (unpaid bills by vendor, by how late) and what clients owe it (unpaid invoices by client, by how late), in US dollars. Use list_places for the company id.",
             "strict": true,
@@ -990,6 +1003,7 @@ pub fn run_tool(
         "team_hours" => team_hours(conn, ctx, red, input),
         "shift_requests" => shift_requests(conn, ctx, red),
         "joining_and_leaving" => joining_and_leaving(conn, ctx, red, input),
+        "training_progress" => training_progress(conn, ctx, red, input),
         "bills_and_invoices_due" => bills_and_invoices_due(conn, ctx, red, input),
         "bank_inbox" => bank_inbox(conn, ctx, input),
         "budget_vs_actual" => budget_vs_actual(conn, ctx, input),
@@ -1493,6 +1507,72 @@ fn joining_and_leaving(
     ))
 }
 
+/// Training progress from the same core function as the Progress tab (#627).
+fn training_progress(
+    conn: &Connection,
+    ctx: &Ctx,
+    red: &mut Redactor,
+    input: &Value,
+) -> CoreResult<ToolOutput> {
+    use crate::training::progress::{self as tp, CellStatus};
+    let places = match input["place_id"].as_i64() {
+        Some(p) => vec![p],
+        None => tp::places(conn, ctx)?,
+    };
+    if places.is_empty() {
+        return Err(CoreError::Denied("no places".into()));
+    }
+    let mut out = Vec::new();
+    for place in places {
+        let g = tp::grid(conn, ctx, place)?;
+        let rows: Vec<Value> = g
+            .rows
+            .iter()
+            .take(LIST_CAP)
+            .map(|r| {
+                json!({
+                    "person": red.name(&r.name),
+                    "programs": g.columns.iter().zip(&r.cells).map(|(c, x)| json!({
+                        "program": red.text(&c.title),
+                        "status": match x.status {
+                            CellStatus::Done => "done",
+                            CellStatus::InProgress => "in_progress",
+                            CellStatus::SignOff => "sign_off",
+                            CellStatus::Locked => "quiz_locked",
+                            CellStatus::Late => "late",
+                            CellStatus::Expired => "expired",
+                            CellStatus::NotStarted => "not_started",
+                            CellStatus::NotNeeded => "not_needed",
+                        },
+                        "date": x.date,
+                        "steps_done": x.steps_done,
+                        "steps": x.steps,
+                        "days_late": x.late_days,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        out.push(json!({
+            "place_id": place,
+            "people": g.rows.len(),
+            "rows": rows,
+            "sign_offs_waiting": g.sign_offs.len(),
+            "late_or_expired": g.late.iter().take(LIST_CAP).map(|l| json!({
+                "person": red.name(&l.person),
+                "program": red.text(&l.program),
+                "due": l.due_date,
+                "expired": l.expired,
+                "days_late": l.late_days,
+            })).collect::<Vec<_>>(),
+        }));
+    }
+    Ok(output(
+        json!({"places": out}),
+        "Open Training progress",
+        "/people/training?tab=progress",
+    ))
+}
+
 /// Plans a move for the Move form (#524); the person saves it there.
 fn plan_move(
     conn: &Connection,
@@ -1832,12 +1912,22 @@ impl Reply {
     }
 }
 
+/// The most of Anthropic's own error message shown to the person.
+const MAX_SAID: usize = 200;
+
 /// Reads a reply. Errors are plain text for the person (never the request).
 pub fn parse_reply(status: u16, body: &[u8]) -> Result<Reply, String> {
     let v: Value = serde_json::from_slice(body)
         .map_err(|_| "Anthropic sent an answer Business OS couldn't read.".to_string())?;
     if status != 200 {
         let kind = v["error"]["type"].as_str().unwrap_or("");
+        let said: String = v["error"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .chars()
+            .take(MAX_SAID)
+            .collect();
         return Err(match (status, kind) {
             (401, _) | (_, "authentication_error") => {
                 "Anthropic refused the key. The owner can paste a new one in Admin › Integrations."
@@ -1849,6 +1939,14 @@ pub fn parse_reply(status: u16, body: &[u8]) -> Result<Reply, String> {
             (529, _) | (_, "overloaded_error") => {
                 "Anthropic is overloaded. Try again in a minute.".into()
             }
+            (400, _) if said.contains("credit balance") => {
+                "Anthropic says the key's account has no credit left. The owner can add credit in the Anthropic Console (Billing).".into()
+            }
+            // Anthropic's own words name what it refused (a setting, a limit),
+            // never the key: show them so a broken request can be found (#656).
+            (400, _) if !said.is_empty() => format!(
+                "Anthropic couldn't take this question. Anthropic said: {said}"
+            ),
             (400, _) => "Anthropic couldn't take this question. Try asking it another way.".into(),
             _ => format!("Anthropic answered with an error ({status})."),
         });
