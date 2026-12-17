@@ -191,6 +191,24 @@ pub fn save(
             "that person has no job at this company".into(),
         ));
     }
+    check_sealed(conn, company_id, hr_version, hr_ct, self_ct)?;
+    store(conn, ctx, person_id, company_id, hr_version, hr_ct, self_ct)?;
+    let ev = audit::Event::ok("people.sensitive_save")
+        .node(company_id)
+        .record(&format!("person:{person_id}"))
+        .after(hr_ct);
+    audit::record(conn, ctx, &ev)?;
+    Ok(())
+}
+
+/// The checks every sealed save makes: the current HR key version and sizes.
+pub fn check_sealed(
+    conn: &Connection,
+    company_id: i64,
+    hr_version: u32,
+    hr_ct: &[u8],
+    self_ct: &[u8],
+) -> CoreResult<()> {
     if hr_version != version(conn, company_id)? {
         return Err(CoreError::Invalid(
             "the HR key changed; reload and try again".into(),
@@ -203,6 +221,19 @@ pub fn save(
             ));
         }
     }
+    Ok(())
+}
+
+/// Writes both copies, keeping the one replaced for the payroll dashboard.
+fn store(
+    conn: &Connection,
+    ctx: &Ctx,
+    person_id: i64,
+    company_id: i64,
+    hr_version: u32,
+    hr_ct: &[u8],
+    self_ct: &[u8],
+) -> CoreResult<()> {
     // Keep the copy being replaced (#276), and drop copies past the lookback.
     conn.execute(
         "INSERT INTO person_sensitive_history (person_id, company_id, hr_version, hr_ciphertext, saved_at_ns, replaced_at_ns, replaced_by)
@@ -220,12 +251,32 @@ pub fn save(
          ON CONFLICT (person_id, company_id) DO UPDATE SET hr_version = ?3, hr_ciphertext = ?4, self_ciphertext = ?5, updated_by = ?6, updated_at_ns = ?7",
         rusqlite::params![person_id, company_id, hr_version as i64, hr_ct, self_ct, &ctx.actor, ctx.now_ns as i64],
     )?;
-    let ev = audit::Event::ok("people.sensitive_save")
-        .node(company_id)
-        .record(&format!("person:{person_id}"))
-        .after(hr_ct);
-    audit::record(conn, ctx, &ev)?;
     Ok(())
+}
+
+/// Writes a record HR sealed earlier for a dated pay change (#589), when the
+/// date comes: the app's own write, audited as a sensitive save. The caller
+/// already checked the record is still the one it was built on.
+pub fn write_system(
+    conn: &Connection,
+    ctx: &Ctx,
+    person_id: i64,
+    company_id: i64,
+    hr_version: u32,
+    hr_ct: &[u8],
+    self_ct: &[u8],
+) -> CoreResult<()> {
+    check_sealed(conn, company_id, hr_version, hr_ct, self_ct)?;
+    store(conn, ctx, person_id, company_id, hr_version, hr_ct, self_ct)?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("people.sensitive_save")
+            .node(company_id)
+            .record(&format!("person:{person_id}"))
+            .after(hr_ct),
+    )
+    .map(|_| ())
 }
 
 /// Re-seals the HR copy after a rotation (HR with `people.manage`).

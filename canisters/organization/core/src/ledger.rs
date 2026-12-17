@@ -816,7 +816,15 @@ pub fn approve_journal_checked(
             "the amount changed; reload before approving".into(),
         ));
     }
-    if maker == ctx.actor {
+    if maker == ctx.actor
+        && !crate::self_approval::allow_own(
+            conn,
+            ctx,
+            entity,
+            crate::self_approval::What::Journal,
+            &format!("journal:{id}"),
+        )?
+    {
         return Err(CoreError::Denied(
             "you cannot approve your own entry".into(),
         ));
@@ -846,7 +854,15 @@ pub fn approve_journal_checked(
         let (p_entity, p_status, p_total, p_maker, _) = load_head(conn, p)?;
         access::authorize(conn, ctx, cap::LEDGER_APPROVE, p_entity)?;
         require_legal_entity(conn, p_entity)?;
-        if p_maker == ctx.actor {
+        if p_maker == ctx.actor
+            && !crate::self_approval::allow_own(
+                conn,
+                ctx,
+                p_entity,
+                crate::self_approval::What::Journal,
+                &format!("journal:{p}"),
+            )?
+        {
             return Err(CoreError::Denied(
                 "you cannot approve your own entry".into(),
             ));

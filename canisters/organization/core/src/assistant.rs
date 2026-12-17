@@ -755,7 +755,17 @@ fn move_tool() -> Value {
     })
 }
 
+/// Split in two so neither function passes the IC's per-function Wasm
+/// complexity limit (1,000,000), which one big `json!` reached.
 fn read_tools() -> Value {
+    let mut all = read_tools_first();
+    if let (Some(a), Value::Array(rest)) = (all.as_array_mut(), read_tools_second()) {
+        a.extend(rest);
+    }
+    all
+}
+
+fn read_tools_first() -> Value {
     json!([
         {
             "name": "list_places",
@@ -837,6 +847,22 @@ fn read_tools() -> Value {
                 "required": ["place_id", "period"],
                 "additionalProperties": false
             }
+        }
+    ])
+}
+
+fn read_tools_second() -> Value {
+    json!([
+        {
+            "name": "shift_requests",
+            "description": "Shift requests from Time, My shifts and the Schedule's Requests panel: the person's own requests (waiting, approved, sent back, cancelled, expired or filled by someone else) with who each waits on, the open shifts they could ask for, and, for someone who plans a place, the requests waiting on them with the person's scheduled hours that week and any clash. Reading only; asking, approving and reminding happen on the screen.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+            }
         },
         {
             "name": "joining_and_leaving",
@@ -846,6 +872,19 @@ fn read_tools() -> Value {
                 "type": "object",
                 "properties": {
                     "place_id": {"type": ["integer", "null"], "description": "A place id from list_places; null for every place."}
+                },
+                "required": ["place_id"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "training_progress",
+            "description": "Training at a place (or every place the person manages), from People, Training, Progress: per person and program, the status (done, in_progress, sign_off, quiz_locked, late, expired, not_started, not_needed), the date finished or due, steps done out of all and days late; plus sign-offs waiting and who is late or expired. Use it for questions like who hasn't finished tool cleaning.",
+            "strict": true,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "place_id": {"type": ["integer", "null"], "description": "A place id from list_places; null for every place the person manages."}
                 },
                 "required": ["place_id"],
                 "additionalProperties": false
@@ -961,7 +1000,9 @@ pub fn run_tool(
         "my_tasks" => my_tasks(conn, ctx, red),
         "who_worked_when" => who_worked_when(conn, ctx, red, input),
         "team_hours" => team_hours(conn, ctx, red, input),
+        "shift_requests" => shift_requests(conn, ctx, red),
         "joining_and_leaving" => joining_and_leaving(conn, ctx, red, input),
+        "training_progress" => training_progress(conn, ctx, red, input),
         "bills_and_invoices_due" => bills_and_invoices_due(conn, ctx, red, input),
         "bank_inbox" => bank_inbox(conn, ctx, input),
         "budget_vs_actual" => budget_vs_actual(conn, ctx, input),
@@ -1123,6 +1164,70 @@ fn team_hours(
         json!({"period": period, "from": first, "people": t.rows.len(), "only_their_own": t.own_only, "rows": rows}),
         "Open Team hours",
         &format!("/time?tab=hours&period={period}"),
+    ))
+}
+
+/// Shift requests through the screens' own reads (#595).
+fn shift_requests(conn: &Connection, ctx: &Ctx, red: &mut Redactor) -> CoreResult<ToolOutput> {
+    use crate::shift_requests as sr;
+    let status = |s: sr::Status| match s {
+        sr::Status::Pending => "waiting",
+        sr::Status::Approved => "approved",
+        sr::Status::SentBack => "sent_back",
+        sr::Status::Cancelled => "cancelled",
+        sr::Status::Expired => "expired",
+        sr::Status::Filled => "someone_else_got_it",
+    };
+    let slot = |day: &str, a: u32, b: u32| {
+        format!(
+            "{day} {:02}:{:02}-{:02}:{:02}",
+            a / 60,
+            a % 60,
+            b / 60,
+            b % 60
+        )
+    };
+    let mine: Vec<Value> = sr::mine(conn, ctx)?
+        .into_iter()
+        .take(LIST_CAP)
+        .map(|r| {
+            json!({
+                "shift": slot(&r.day, r.start_min, r.end_min),
+                "place": r.place_name,
+                "status": status(r.status),
+                "waiting_on": r.waiting_on.iter().map(|n| red.text(n)).collect::<Vec<_>>(),
+                "answer": r.answer,
+            })
+        })
+        .collect();
+    let open: Vec<Value> = sr::open_for_me(conn, ctx)?
+        .into_iter()
+        .take(LIST_CAP)
+        .map(|o| json!({"shift": slot(&o.day, o.start_min, o.end_min), "place": o.place_name, "asked_by_me": o.asked_by_me}))
+        .collect();
+    let to_approve: Vec<Value> = sr::to_approve(conn, ctx)?
+        .into_iter()
+        .take(LIST_CAP)
+        .map(|r| {
+            json!({
+                "person": red.text(&r.person_name),
+                "shift": slot(&r.day, r.start_min, r.end_min),
+                "place": r.place_name,
+                "open_shift": r.open_shift_id.is_some(),
+                "scheduled_hours_that_week": format!("{:.1}", f64::from(r.week_min) / 60.0),
+                "clash": r.clash,
+            })
+        })
+        .collect();
+    let path = if to_approve.is_empty() {
+        "/time?tab=shifts"
+    } else {
+        "/time?tab=schedule"
+    };
+    Ok(output(
+        json!({"my_requests": mine, "open_shifts": open, "waiting_on_me": to_approve}),
+        "Open shifts",
+        path,
     ))
 }
 
@@ -1398,6 +1503,72 @@ fn joining_and_leaving(
         json!({"count": all.len(), "stuck": stuck, "rows": rows}),
         "Open Joining and leaving",
         "/people/joining",
+    ))
+}
+
+/// Training progress from the same core function as the Progress tab (#627).
+fn training_progress(
+    conn: &Connection,
+    ctx: &Ctx,
+    red: &mut Redactor,
+    input: &Value,
+) -> CoreResult<ToolOutput> {
+    use crate::training::progress::{self as tp, CellStatus};
+    let places = match input["place_id"].as_i64() {
+        Some(p) => vec![p],
+        None => tp::places(conn, ctx)?,
+    };
+    if places.is_empty() {
+        return Err(CoreError::Denied("no places".into()));
+    }
+    let mut out = Vec::new();
+    for place in places {
+        let g = tp::grid(conn, ctx, place)?;
+        let rows: Vec<Value> = g
+            .rows
+            .iter()
+            .take(LIST_CAP)
+            .map(|r| {
+                json!({
+                    "person": red.name(&r.name),
+                    "programs": g.columns.iter().zip(&r.cells).map(|(c, x)| json!({
+                        "program": red.text(&c.title),
+                        "status": match x.status {
+                            CellStatus::Done => "done",
+                            CellStatus::InProgress => "in_progress",
+                            CellStatus::SignOff => "sign_off",
+                            CellStatus::Locked => "quiz_locked",
+                            CellStatus::Late => "late",
+                            CellStatus::Expired => "expired",
+                            CellStatus::NotStarted => "not_started",
+                            CellStatus::NotNeeded => "not_needed",
+                        },
+                        "date": x.date,
+                        "steps_done": x.steps_done,
+                        "steps": x.steps,
+                        "days_late": x.late_days,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        out.push(json!({
+            "place_id": place,
+            "people": g.rows.len(),
+            "rows": rows,
+            "sign_offs_waiting": g.sign_offs.len(),
+            "late_or_expired": g.late.iter().take(LIST_CAP).map(|l| json!({
+                "person": red.name(&l.person),
+                "program": red.text(&l.program),
+                "due": l.due_date,
+                "expired": l.expired,
+                "days_late": l.late_days,
+            })).collect::<Vec<_>>(),
+        }));
+    }
+    Ok(output(
+        json!({"places": out}),
+        "Open Training progress",
+        "/people/training?tab=progress",
     ))
 }
 

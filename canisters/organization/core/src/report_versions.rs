@@ -653,7 +653,40 @@ fn heading(v: &Version) -> Vec<String> {
 
 /// The package file for a version.
 pub fn package_bytes(v: &Version, format: Format) -> Vec<u8> {
-    let t = tables(v);
+    package_bytes_with(v, format, &[])
+}
+
+/// The package file, with the month's self-approved entries (decision 0083)
+/// as their own table when there are any.
+pub fn package_bytes_with(
+    v: &Version,
+    format: Format,
+    self_approved: &[crate::self_approval::SelfApproved],
+) -> Vec<u8> {
+    let mut t = tables(v);
+    if !self_approved.is_empty() {
+        t.push(Table {
+            title: "Self-approved entries".into(),
+            header: vec![
+                "Date (UTC)".into(),
+                "Who".into(),
+                "What".into(),
+                "Amount ($)".into(),
+            ],
+            rows: self_approved
+                .iter()
+                .map(|e| {
+                    vec![
+                        Cell::Text(crate::localtime::local_date(e.at_ns, "UTC")),
+                        Cell::Text(e.who.clone()),
+                        Cell::Text(e.what.clone()),
+                        e.amount_cents
+                            .map_or(Cell::Text(String::new()), Cell::Money),
+                    ]
+                })
+                .collect(),
+        });
+    }
     match format {
         Format::Xlsx => {
             let mut all = vec![Table {
@@ -681,7 +714,8 @@ pub fn package(
     chunk: u32,
 ) -> CoreResult<PackageChunk> {
     let v = get(conn, ctx, id)?;
-    let bytes = package_bytes(&v, format);
+    let own = crate::self_approval::in_period(conn, v.summary.legal_entity_id, v.summary.period)?;
+    let bytes = package_bytes_with(&v, format, &own);
     let chunks = bytes.len().div_ceil(CHUNK_BYTES).max(1) as u32;
     if chunk >= chunks {
         return Err(CoreError::Invalid(format!(

@@ -65,6 +65,9 @@ pub struct MovePlan {
     pub claims_waiting: u32,
     /// The old job's manager, who stops seeing the person in their team.
     pub old_manager_id: Option<i64>,
+    /// Items the person holds at the old place (#586): hand them back or give
+    /// them to someone else on the person's page.
+    pub items_held: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -240,6 +243,11 @@ fn plan(conn: &Connection, ctx: &Ctx, m: &MoveInput) -> CoreResult<Planned> {
         shifts_removed: shifts_removed as u32,
         claims_waiting: claims_waiting as u32,
         old_manager_id: job.manager_id,
+        items_held: if from_place == to_place {
+            Vec::new()
+        } else {
+            crate::holdings::held_at(conn, job.person_id, from_place)?
+        },
     };
     Ok(Planned {
         plan,

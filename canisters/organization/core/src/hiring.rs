@@ -220,7 +220,7 @@ pub(crate) fn is_owner(conn: &Connection, ctx: &Ctx) -> CoreResult<bool> {
 }
 
 /// True when the pay is within the job title's range for its pay type.
-fn within_range(
+pub(crate) fn within_range(
     conn: &Connection,
     title: Option<i64>,
     pay_type: PayType,

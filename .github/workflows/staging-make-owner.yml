@@ -1,0 +1,108 @@
+# Manual only (decision 0087): on staging, makes someone who already has access
+# an owner at once, skipping the app's codes, emails and waits. Owner asks only.
+# It builds the staging-tools variant of the organization canister from the
+# commit staging runs, upgrades staging to it, makes the one call, and puts back
+# the exact module staging ran before (two organization upgrades, about 60 to
+# 120B staging cycles). The variant never ships: releases build no features and
+# the production deploy checks every module hash. Production keys never touch CI.
+name: "Staging: make owner now"
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "The current owner's sign-in ID"
+        required: true
+        type: string
+      to:
+        description: "The new owner's sign-in ID (they must already have access)"
+        required: true
+        type: string
+      then:
+        description: "What the current owner becomes"
+        required: true
+        type: choice
+        options:
+          - admin
+          - owner
+
+permissions:
+  contents: read
+
+# Never alongside a staging deploy, drill or scenario.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  make-owner:
+    name: Make owner now on staging
+    runs-on: ubuntu-24.04
+    environment:
+      name: staging
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 60
+    steps:
+      - name: Find the build staging runs (newest Deploy staging artifact)
+        id: art
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          read -r id name < <(gh api "repos/$REPO/actions/artifacts?per_page=100" --jq '
+            [.artifacts[] | select(.name | startswith("staging-wasm-")) | select(.expired | not)]
+            | sort_by(.created_at) | last | "\(.id) \(.name)"')
+          [[ -n "${id:-}" && "$id" != "null" ]] || { echo "::error::No staging-wasm artifact; run Deploy staging first."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/wasm"
+          gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/wasm.zip"
+          unzip -q "$RUNNER_TEMP/wasm.zip" -d "$RUNNER_TEMP/wasm"
+          sha="${name#staging-wasm-}"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Unexpected artifact name $name"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.art.outputs.sha }}
+      - name: Check this build has the staging tools
+        run: |
+          [[ -f canisters/organization/src/staging_tools.rs ]] || {
+            echo "::error::Staging runs a build from before the staging tools (decision 0087). Deploy staging first."; exit 1; }
+      - name: Build the staging-tools variant in the pinned image
+        run: |
+          set -euo pipefail
+          IMAGE="$(scripts/build-image.sh)"
+          git archive --format=tar HEAD | docker run --rm -i -v "$RUNNER_TEMP/wasm:/out" "$IMAGE" bash -euo pipefail -c '
+            mkdir -p /build/src && cd /build/src && tar -x
+            ORGANIZATION_FEATURES=staging-tools BOS_STAGING_TOOLS=1 icp build organization
+            cp ".icp/cache/artifacts/.modules/$(cat .icp/cache/artifacts/.refs/organization).wasm" /out/staging-tools.wasm
+            chown '"$(id -u):$(id -g)"' /out/staging-tools.wasm
+          '
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: false
+      - name: Build the caller
+        run: cargo build -q -p integration-tests --bin staging_make_owner --locked
+      - name: Install icp-cli
+        run: npm i -g @icp-sdk/icp-cli@1.10.0
+      - name: Month for the budget baseline
+        id: month
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - name: Restore this month's staging budget baseline
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget
+          key: staging-budget-${{ steps.month.outputs.month }}-${{ github.run_id }}
+          restore-keys: staging-budget-${{ steps.month.outputs.month }}-
+      - name: Make the owner
+        env:
+          ICP_STAGING_DEPLOYER_PEM: ${{ secrets.ICP_STAGING_DEPLOYER_PEM }}
+          STAGING_MONTHLY_CYCLES_CAP: ${{ vars.STAGING_MONTHLY_CYCLES_CAP }}
+          DO_NOT_TRACK: "1"
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          THEN: ${{ inputs.then }}
+        run: scripts/staging-make-owner.sh "$RUNNER_TEMP/wasm" "$FROM" "$TO" "$THEN"

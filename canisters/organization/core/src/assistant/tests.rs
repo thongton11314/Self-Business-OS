@@ -299,7 +299,7 @@ fn the_request_carries_no_key_and_no_personal_details() {
     let v: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(v["model"], DEFAULT_MODEL);
     assert_eq!(v["tool_choice"]["type"], "auto");
-    assert_eq!(v["tools"].as_array().unwrap().len(), 17);
+    assert_eq!(v["tools"].as_array().unwrap().len(), 19);
     assert!(v["messages"][0]["content"]
         .as_str()
         .unwrap()
@@ -663,6 +663,13 @@ fn everyday_reads_answer_with_the_callers_access_and_a_link() {
             format!("/time?tab=hours&period={period}")
         );
     }
+    let o = run_tool(&s.conn, &at(STAFF), &mut r, "shift_requests", &json!({}));
+    assert!(
+        !o.is_error && o.content.contains("\"my_requests\""),
+        "{}",
+        o.content
+    );
+    assert_eq!(o.link.unwrap().path, "/time?tab=shifts");
     let o = run_tool(
         &s.conn,
         &at(OWNER),
@@ -700,7 +707,9 @@ fn no_tool_approves_posts_pays_or_sends() {
             "my_tasks",
             "who_worked_when",
             "team_hours",
+            "shift_requests",
             "joining_and_leaving",
+            "training_progress",
             "bills_and_invoices_due",
             "bank_inbox",
             "budget_vs_actual",
@@ -1049,4 +1058,70 @@ fn the_screen_goes_in_front_of_the_question() {
             "{bad}"
         );
     }
+}
+
+#[test]
+fn ask_reads_training_progress_with_the_askers_permissions() {
+    use crate::training::{publish, save, Plan, Step, StepKind};
+    let s = sample();
+    s.conn
+        .execute(
+            "INSERT INTO person (principal, display_name, updated_by, updated_at_ns) VALUES (?1, 'Anh Le', 'test', 0)",
+            [STAFF],
+        )
+        .unwrap();
+    let anh = s.conn.last_insert_rowid();
+    s.conn
+        .execute(
+            "INSERT INTO job (person_id, company_id, location_id, start_date, pay_type, updated_by, updated_at_ns)
+             VALUES (?1, ?2, ?3, '1970-01-01', 'hourly', 'test', 0)",
+            rusqlite::params![anh, s.company_a, s.location_1],
+        )
+        .unwrap();
+    let plan = Plan {
+        title: "Tool cleaning".into(),
+        audience: crate::announcements::Audience {
+            places: vec![s.location_1],
+            ..Default::default()
+        },
+        due_new_days: Some(7),
+        due_fixed: None,
+        repeat_months: None,
+        steps: vec![Step {
+            kind: StepKind::Read,
+            title: "Why".into(),
+            body: "Clean tools.".into(),
+            file_id: None,
+            url: None,
+            minutes: 5,
+            pass_mark: 0,
+            max_tries: 0,
+            questions: vec![],
+        }],
+    };
+    let id = save(&s.conn, &at(OWNER), None, &plan).unwrap();
+    publish(&s.conn, &at(OWNER), id, false, false).unwrap();
+    let mut r = Redactor::with_names(vec![]);
+    let o = run_tool(
+        &s.conn,
+        &at(MANAGER),
+        &mut r,
+        "training_progress",
+        &json!({"place_id": null}),
+    );
+    assert!(!o.is_error, "{}", o.content);
+    assert!(
+        o.content.contains("not_started") && !o.content.contains("Anh Le"),
+        "{}",
+        o.content
+    );
+    assert_eq!(o.link.unwrap().path, "/people/training?tab=progress");
+    let o = run_tool(
+        &s.conn,
+        &at(MANAGER),
+        &mut r,
+        "training_progress",
+        &json!({"place_id": s.location_2}),
+    );
+    assert!(o.is_error);
 }

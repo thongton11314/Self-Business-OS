@@ -16,6 +16,7 @@ const SCREENS = [
   "/bank",
   "/bills",
   "/books",
+  "/accounting",
   "/reports",
   "/ask",
   "/search",
