@@ -132,7 +132,7 @@ fn may_move(conn: &Connection, ctx: &Ctx, g: &OldGrant, to_place: i64) -> CoreRe
     if HR_MOVES.contains(&role) && g.custom_role_id.is_none() && g.mode == Mode::Operate.key() {
         return Ok(true); // `people.manage` at both places is already checked.
     }
-    let owner = hiring::is_owner(conn, ctx)?;
+    let owner = crate::ops::has_owner_powers(conn, ctx)?;
     Ok(owner
         && access::check_delegation(conn, ctx, role, to_place).is_ok()
         && access::check_admin_rule(conn, ctx, role).is_ok()
@@ -536,15 +536,9 @@ pub fn move_person(conn: &Connection, ctx: &Ctx, m: &MoveInput) -> CoreResult<i6
     Ok(move_id)
 }
 
+/// Owners and Global Admins, who review access left behind (0086).
 fn owners(conn: &Connection, now_ns: u64) -> CoreResult<Vec<String>> {
-    Ok(conn
-        .prepare(
-            "SELECT DISTINCT principal FROM access_grant
-             WHERE role = 'owner' AND revoked_at_ns IS NULL AND valid_from_ns <= ?1
-               AND (valid_to_ns IS NULL OR valid_to_ns > ?1)",
-        )?
-        .query_map([now_ns as i64], |r| r.get(0))?
-        .collect::<Result<_, _>>()?)
+    crate::ops::top_principals(conn, now_ns, "")
 }
 
 const MOVE_SELECT: &str =

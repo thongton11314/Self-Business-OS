@@ -174,19 +174,15 @@ fn nothing_is_sent_until_the_key_and_a_spend_limit_are_set() {
 
 #[test]
 fn only_the_owner_changes_spending_and_admins_the_switches() {
+    // A Global Admin holds the owner's powers, spending included (0088).
     let s = connected();
     let mut st = settings(&s.conn).unwrap();
     st.monthly_cap_cents = 9_000;
-    assert!(matches!(
-        set_settings(&s.conn, &at(ADMIN), &st),
-        Err(CoreError::Denied(_))
-    ));
+    set_settings(&s.conn, &at(ADMIN), &st).unwrap();
+    assert_eq!(settings(&s.conn).unwrap().monthly_cap_cents, 9_000);
     let mut st = settings(&s.conn).unwrap();
     st.model = "claude-haiku-5-5".into();
-    assert!(matches!(
-        set_settings(&s.conn, &at(ADMIN), &st),
-        Err(CoreError::Denied(_))
-    ));
+    set_settings(&s.conn, &at(ADMIN), &st).unwrap();
     let mut st = settings(&s.conn).unwrap();
     st.roles_off = vec!["staff".into()];
     st.daily_limit = 10;
@@ -209,7 +205,9 @@ fn only_the_owner_changes_spending_and_admins_the_switches() {
         Err(CoreError::Denied(_))
     ));
     let o = overview(&s.conn, &at(ADMIN)).unwrap();
-    assert!(o.connected && !o.can_set_cap);
+    assert!(o.connected && o.can_set_cap);
+    let o = overview(&s.conn, &at(MANAGER));
+    assert!(o.map(|o| !o.can_set_cap).unwrap_or(true));
     assert!(overview(&s.conn, &at(OWNER)).unwrap().can_set_cap);
 }
 

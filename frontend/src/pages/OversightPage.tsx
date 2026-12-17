@@ -11,7 +11,7 @@ import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { DOT_CLASS, SHOWN_WORD, shownHealth } from "../home/health";
-import { HealthKey, NodeKindKey, RoleKey, type ComparisonView, type GroupView, type NodeView } from "../bindings/organization/organization";
+import { HealthKey, NodeKindKey, type ComparisonView, type GroupView, type NodeView } from "../bindings/organization/organization";
 import { money } from "../books/money";
 import { input, primary } from "../books/style";
 import { dateLocale, useT, type MessageKey } from "../i18n";
@@ -20,6 +20,7 @@ import { useMe, useNodes } from "../shell/data";
 import { Directives } from "./Directives";
 import { Reviews } from "./Reviews";
 import { useRoles } from "../shell/Shell";
+import { hasOwnerPowers } from "../nav/roles";
 
 /** "December" for 202712, in the reader's language. */
 export const monthName = (period: number) => new Date(Math.floor(period / 100), (period % 100) - 1, 15).toLocaleDateString(dateLocale(), { month: "long" });
@@ -321,7 +322,7 @@ export function OversightPage() {
           label={t("ov.tabs")}
         />
       </div>
-      {tab === "compare" ? <Compare /> : tab === "directives" ? <Directives /> : <Reviews isOwner={roles.includes(RoleKey.Owner)} onCorrection={() => setTab("directives")} />}
+      {tab === "compare" ? <Compare /> : tab === "directives" ? <Directives /> : <Reviews isOwner={hasOwnerPowers(roles)} onCorrection={() => setTab("directives")} />}
     </div>
   );
 }

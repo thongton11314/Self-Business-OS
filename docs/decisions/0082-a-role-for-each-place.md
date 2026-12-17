@@ -3,6 +3,7 @@
 - Status: Accepted
 - Approved: 2026-12-16 by the owner, in the project thread (decision card "Approve the role-for-each-place mockups, boards 115 to 120?", option "Approve as drawn", which takes every pick shown on the boards), recorded in [#630](https://github.com/thongton11314/Self-Business-OS/issues/630)
 - Supersedes [0048](0048-one-role-per-person.md)
+- Point 4 amended by [0088](0088-global-admin-is-the-top-role.md): Owner and Global Admin may be held together
 
 ## Decision
 
