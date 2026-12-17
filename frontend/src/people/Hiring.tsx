@@ -20,7 +20,6 @@ import {
   type HrChecklists,
   type HrTaskView,
   type JobTitleView,
-  type MyOnboardingView,
   type NodeView,
   type PersonView,
 } from "../bindings/organization/organization";
@@ -508,44 +507,4 @@ export function PersonHrScreen({ api, principal, person }: { api: HrApi; princip
       )}
     </section>
   );
-}
-
-/** What a new hire sees before their start date (and until their items are done). */
-export function OnboardingScreen({ data, onTick, busy }: { data: MyOnboardingView; onTick: (t: HrTaskView, done: boolean) => void; busy?: boolean }) {
-  const starts = new Date(Number(data.starts_at_ns / 1_000_000n));
-  const mine = data.tasks.filter((t) => t.by_new_hire);
-  const others = data.tasks.filter((t) => !t.by_new_hire);
-  const { t } = useT();
-  return (
-    <main className="mx-auto max-w-xl space-y-4 p-6">
-      <h1 className="text-2xl font-semibold">{t("hire.welcome", { name: data.display_name })}</h1>
-      <p>{t("hire.youStart", { place: data.place, date: data.start_date, when: starts.toLocaleString(dateLocale()) })}</p>
-      <section>
-        <h2 className="font-medium">{t("hire.forYou")}</h2>
-        <TaskList tasks={mine} canTick={() => !busy} onTick={onTick} />
-        <p className="mt-1 text-xs text-slate-500">{t("hire.forYouHelp")}</p>
-      </section>
-      {others.length > 0 && (
-        <section>
-          <h2 className="font-medium">{t("hire.managerReady")}</h2>
-          <TaskList tasks={others} canTick={() => false} onTick={() => {}} />
-        </section>
-      )}
-    </main>
-  );
-}
-
-/** Shown instead of "no access" to someone whose access starts later. */
-export function OnboardingGate({ fallback }: { fallback: React.ReactNode }) {
-  const { api, principal } = useAuth();
-  const qc = useQueryClient();
-  const key = ["my_onboarding", String(principal ?? "")];
-  const q = useQuery({ queryKey: key, enabled: !!api, queryFn: async () => ok(await api!.my_onboarding()), retry: false });
-  const tick = useMutation({
-    mutationFn: async ({ t, done }: { t: HrTaskView; done: boolean }) => ok(await api!.set_hr_task(t.id, done)),
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
-  });
-  if (q.isPending) return null;
-  if (!q.data) return <>{fallback}</>;
-  return <OnboardingScreen data={q.data} busy={tick.isPending} onTick={(t, done) => tick.mutate({ t, done })} />;
 }

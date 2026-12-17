@@ -174,6 +174,19 @@ fn a_hire_starts_on_its_day_and_a_last_day_ends_access() {
     // Their own checklist items work through the ingress filter before day one.
     let own = mine.tasks.iter().find(|t| t.by_new_hire).unwrap().id;
     update::<ApiResult<()>>(&pic, id, newbie, "set_hr_task", (own, true)).unwrap();
+    // So does confirming their email (#592, board 92).
+    let email = query::<ApiResult<organization::handover_api::MyEmailView>>(
+        &pic,
+        id,
+        newbie,
+        "my_email_status",
+        (),
+    )
+    .unwrap();
+    assert!(email.confirmed.is_none());
+    assert_eq!(mine.job_title, None);
+    assert!(mine.manager.is_some(), "the person who asked for the hire");
+    assert!(mine.signed_in_at_ns.is_some(), "they joined by the link");
     // Other updates don't.
     assert!(pic
         .submit_call(id, newbie, "request_hire", encode_one(()).unwrap())

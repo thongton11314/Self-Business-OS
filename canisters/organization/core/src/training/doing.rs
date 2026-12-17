@@ -97,14 +97,14 @@ pub struct QuizResult {
     pub copy: Copy,
 }
 
-struct CopyRow {
-    id: i64,
-    program_id: i64,
-    person_id: i64,
-    version: u32,
-    due_date: String,
-    completed_at_ns: Option<u64>,
-    started_at_ns: Option<u64>,
+pub(crate) struct CopyRow {
+    pub(crate) id: i64,
+    pub(crate) program_id: i64,
+    pub(crate) person_id: i64,
+    pub(crate) version: u32,
+    pub(crate) due_date: String,
+    pub(crate) completed_at_ns: Option<u64>,
+    pub(crate) started_at_ns: Option<u64>,
 }
 
 fn me(conn: &Connection, ctx: &Ctx) -> CoreResult<i64> {
@@ -140,16 +140,16 @@ fn copy_row(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<CopyRow> {
     }
 }
 
-fn plan(conn: &Connection, c: &CopyRow) -> CoreResult<Plan> {
+pub(crate) fn plan(conn: &Connection, c: &CopyRow) -> CoreResult<Plan> {
     plan_of(conn, c.program_id, c.version)?
         .ok_or_else(|| CoreError::NotFound(format!("training {}", c.id)))
 }
 
 /// (state, tries, score) by step.
 /// Step number → (state, tries, best score).
-type Progress = BTreeMap<u32, (String, u32, Option<u32>)>;
+pub(crate) type Progress = BTreeMap<u32, (String, u32, Option<u32>)>;
 
-fn progress(conn: &Connection, id: i64) -> CoreResult<Progress> {
+pub(crate) fn progress(conn: &Connection, id: i64) -> CoreResult<Progress> {
     let rows: Vec<(i64, String, i64, Option<i64>)> = conn
         .prepare_cached(
             "SELECT step, state, tries, score FROM training_progress WHERE assignment_id = ?1",
@@ -164,7 +164,7 @@ fn progress(conn: &Connection, id: i64) -> CoreResult<Progress> {
 
 /// Each step's state: done, waiting and locked come from progress; the first
 /// step not reached is Now when everything before it is done or waiting.
-fn states(plan: &Plan, prog: &Progress) -> Vec<StepState> {
+pub(crate) fn states(plan: &Plan, prog: &Progress) -> Vec<StepState> {
     let mut out = Vec::with_capacity(plan.steps.len());
     let mut open = true;
     for i in 0..plan.steps.len() as u32 {
@@ -186,21 +186,43 @@ fn states(plan: &Plan, prog: &Progress) -> Vec<StepState> {
     out
 }
 
-fn late_days(today: &str, due: &str) -> u32 {
+pub(crate) fn late_days(today: &str, due: &str) -> u32 {
     match (localtime::day_number(today), localtime::day_number(due)) {
         (Some(t), Some(d)) if t > d => (t - d) as u32,
         _ => 0,
     }
 }
 
-/// The person's place: their first current job's location.
-fn my_place(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<(i64, i64)>> {
-    Ok(people::current_jobs_of(conn, &ctx.actor, ctx.now_ns)?
+pub(crate) fn principal_of(conn: &Connection, person: i64) -> CoreResult<Option<String>> {
+    Ok(conn
+        .query_row(
+            "SELECT principal FROM person WHERE id = ?1",
+            [person],
+            |r| r.get(0),
+        )
+        .optional()?
+        .flatten())
+}
+
+/// A person's (job, place): their first current job's location.
+pub(crate) fn place_of(
+    conn: &Connection,
+    person: i64,
+    now_ns: u64,
+) -> CoreResult<Option<(i64, i64)>> {
+    let Some(p) = principal_of(conn, person)? else {
+        return Ok(None);
+    };
+    Ok(people::current_jobs_of(conn, &p, now_ns)?
         .and_then(|(_, _, jobs)| jobs.first().map(|j| (j.id, j.place()))))
 }
 
 /// Managers who can sign off at a place: people.staffing there, not the caller.
-fn managers_at(conn: &Connection, ctx: &Ctx, place: i64) -> CoreResult<Vec<(String, String)>> {
+pub(crate) fn managers_at(
+    conn: &Connection,
+    ctx: &Ctx,
+    place: i64,
+) -> CoreResult<Vec<(String, String)>> {
     let anc = access::ancestors(conn, place)?;
     let all: Vec<String> = conn
         .prepare_cached(
@@ -237,7 +259,7 @@ fn build(conn: &Connection, ctx: &Ctx, c: &CopyRow) -> CoreResult<Copy> {
     let st = states(&plan, &prog);
     let today = ann::today(conn, ctx)?;
     let person = me(conn, ctx)?;
-    let place = my_place(conn, ctx)?;
+    let place = place_of(conn, person, ctx.now_ns)?;
     let sign_off_by = if plan.steps.iter().any(|s| s.kind == StepKind::Show) {
         match place {
             Some((_, p)) => managers_at(conn, ctx, p)?
@@ -369,7 +391,7 @@ fn mark_started(conn: &Connection, ctx: &Ctx, c: &CopyRow) -> CoreResult<()> {
     Ok(())
 }
 
-fn set_state(
+pub(crate) fn set_state(
     conn: &Connection,
     ctx: &Ctx,
     id: i64,
@@ -389,7 +411,13 @@ fn set_state(
     Ok(())
 }
 
-fn event(conn: &Connection, ctx: &Ctx, action: &str, id: i64, after: String) -> CoreResult<()> {
+pub(crate) fn event(
+    conn: &Connection,
+    ctx: &Ctx,
+    action: &str,
+    id: i64,
+    after: String,
+) -> CoreResult<()> {
     audit::record(
         conn,
         ctx,
@@ -400,7 +428,7 @@ fn event(conn: &Connection, ctx: &Ctx, action: &str, id: i64, after: String) -> 
     Ok(())
 }
 
-fn my_name(conn: &Connection, person: i64) -> CoreResult<String> {
+pub(crate) fn my_name(conn: &Connection, person: i64) -> CoreResult<String> {
     Ok(conn.query_row(
         "SELECT display_name FROM person WHERE id = ?1",
         [person],
@@ -416,7 +444,7 @@ fn ask_managers(
     title: &str,
     kind: &str,
 ) -> CoreResult<()> {
-    let Some((_, place)) = my_place(conn, ctx)? else {
+    let Some((_, place)) = place_of(conn, c.person_id, ctx.now_ns)? else {
         return Ok(());
     };
     for (m, _) in managers_at(conn, ctx, place)? {
@@ -433,7 +461,7 @@ fn ask_managers(
     Ok(())
 }
 
-fn add_months(date: &str, n: u32) -> String {
+pub(crate) fn add_months(date: &str, n: u32) -> String {
     let Some(day) = localtime::day_number(date) else {
         return date.to_string();
     };
@@ -445,7 +473,12 @@ fn add_months(date: &str, n: u32) -> String {
 }
 
 /// Finishes the copy when every step is done. Returns whether it finished.
-fn finish_if_done(conn: &Connection, ctx: &Ctx, c: &CopyRow, plan: &Plan) -> CoreResult<bool> {
+pub(crate) fn finish_if_done(
+    conn: &Connection,
+    ctx: &Ctx,
+    c: &CopyRow,
+    plan: &Plan,
+) -> CoreResult<bool> {
     let prog = progress(conn, c.id)?;
     let done = (0..plan.steps.len() as u32).all(|i| prog.get(&i).is_some_and(|p| p.0 == "done"));
     if !done {
@@ -481,10 +514,16 @@ fn finish_if_done(conn: &Connection, ctx: &Ctx, c: &CopyRow, plan: &Plan) -> Cor
     )?;
     let minutes: u32 = plan.steps.iter().map(|s| s.minutes).sum();
     if !on_clock && minutes > 0 && time::open_of(conn, c.person_id, ctx.now_ns)?.is_none() {
-        if let Some((job, _)) = my_place(conn, ctx)? {
+        // A manager's sign-off can finish it: the fix is still the person's own.
+        let as_person = principal_of(conn, c.person_id)?.map(|actor| Ctx {
+            actor,
+            now_ns: ctx.now_ns,
+        });
+        if let (Some((job, _)), Some(pctx)) = (place_of(conn, c.person_id, ctx.now_ns)?, as_person)
+        {
             let fix = time_fix::request(
                 conn,
-                ctx,
+                &pctx,
                 &time_fix::FixInput {
                     entry_id: None,
                     job_id: Some(job),

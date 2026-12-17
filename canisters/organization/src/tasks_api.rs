@@ -22,6 +22,12 @@ pub fn arm() {
                 bos_core::hr_checklist::raise_late(tx, crate::now_ns())
             })
         });
+        // Refresher training due in 60, 30 or 7 days, or lapsing today (#627).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| {
+                bos_core::training::progress::remind_due(tx, crate::now_ns())
+            })
+        });
         let sent =
             crate::db::with_conn(|c| bos_core::with_tx(c, |tx| t::nudge(tx, crate::now_ns())));
         // Bank accounts' books account changes whose 24 hours passed (#211).

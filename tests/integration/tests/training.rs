@@ -368,3 +368,84 @@ fn staff_do_their_training_and_the_canister_scores_the_quiz() {
         "{list:?}"
     );
 }
+
+#[test]
+fn managers_see_and_sign_off_only_their_own_place() {
+    let World {
+        pic,
+        id,
+        owner,
+        company,
+        plano,
+        frisco,
+    } = world();
+    let (ann, tina, fred) = (user("ann"), user("tina"), user("fred"));
+    let mut input = person("Ann", company, plano, "2026-01-05");
+    input.principal = Some(ann.to_string());
+    update::<ApiResult<u64>>(&pic, id, owner, "save_person", (input,)).unwrap();
+    grant(&pic, id, owner, ann, RoleKey::Staff, plano);
+    grant(&pic, id, owner, tina, RoleKey::LocationManager, plano);
+    grant(&pic, id, owner, fred, RoleKey::LocationManager, frisco);
+    let mut p = plan("Tool cleaning", vec![plano, frisco]);
+    p.steps = vec![TrainingStepView {
+        kind: TrainingStepKind::Show,
+        title: "Disinfect a full set".into(),
+        body: "Disinfect every tool while a manager watches.".into(),
+        file_id: None,
+        url: None,
+        minutes: 10,
+        pass_mark: 0,
+        max_tries: 0,
+        questions: vec![],
+    }];
+    let program =
+        update::<ApiResult<u64>>(&pic, id, owner, "save_training_program", (None::<u64>, p))
+            .unwrap();
+    update::<ApiResult<u32>>(
+        &pic,
+        id,
+        owner,
+        "publish_training_program",
+        (program, false, false),
+    )
+    .unwrap();
+    let copy =
+        query::<ApiResult<Vec<MyTrainingView>>>(&pic, id, ann, "my_training", ()).unwrap()[0].id;
+    update::<ApiResult<TrainingCopyView>>(&pic, id, ann, "training_step_done", (copy, 0u32))
+        .unwrap();
+
+    assert_eq!(
+        query::<ApiResult<Vec<u64>>>(&pic, id, fred, "training_places", ()).unwrap(),
+        vec![frisco]
+    );
+    assert!(
+        query::<ApiResult<TrainingGridView>>(&pic, id, fred, "training_progress", (plano,))
+            .is_err()
+    );
+    assert!(update::<ApiResult<()>>(
+        &pic,
+        id,
+        fred,
+        "sign_off_training",
+        (copy, 0u32, None::<String>)
+    )
+    .is_err());
+    let g = query::<ApiResult<TrainingGridView>>(&pic, id, tina, "training_progress", (plano,))
+        .unwrap();
+    assert_eq!(g.sign_offs.len(), 1);
+    assert_eq!(g.rows[0].cells[0].status, TrainingCellStatus::SignOff);
+    update::<ApiResult<()>>(
+        &pic,
+        id,
+        tina,
+        "sign_off_training",
+        (copy, 0u32, Some("All good".to_string())),
+    )
+    .unwrap();
+    let g = query::<ApiResult<TrainingGridView>>(&pic, id, tina, "training_progress", (plano,))
+        .unwrap();
+    assert_eq!(g.rows[0].cells[0].status, TrainingCellStatus::Done);
+    let csv =
+        update::<ApiResult<String>>(&pic, id, tina, "training_progress_csv", (plano,)).unwrap();
+    assert!(csv.contains("Ann,,Tool cleaning,1,Done"), "{csv}");
+}

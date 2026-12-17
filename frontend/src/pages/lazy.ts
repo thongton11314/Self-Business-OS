@@ -43,6 +43,7 @@ export const ExpensesPage = lazy(() => import("./ExpensesPage").then((m) => ({ d
 export const AskPage = lazy(() => import("../assistant/Ask").then((m) => ({ default: m.AskPage })));
 export const WelcomePage = lazy(() => import("./WelcomePage").then((m) => ({ default: m.WelcomePage })));
 // New hires without access yet see their onboarding (#44: kept off the first load).
-export const OnboardingGate = lazy(() => import("../people/Hiring").then((m) => ({ default: m.OnboardingGate })));
+export const OnboardingGate = lazy(() => import("../people/NewHireHome").then((m) => ({ default: m.OnboardingGate })));
 export const AskPanel = lazy(() => import("../assistant/AskPanel").then((m) => ({ default: m.AskPanel })));
 export const MyTrainingPage = lazy(() => import("../people/MyTraining").then((m) => ({ default: m.MyTrainingPage })));
+export const TrainingPage = lazy(() => import("../people/Training").then((m) => ({ default: m.TrainingPage })));

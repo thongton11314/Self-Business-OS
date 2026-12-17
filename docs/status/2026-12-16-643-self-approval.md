@@ -1,0 +1,1 @@
+| 2026-12-16 | A solo owner drafts and approves their own journals, bank rules, imported lines and reconciliations; each is marked, listed in the month's CPA package, and the second-person check comes back by itself when a company gets a second bookkeeper (Settings shows which) | #643; [0083](decisions/0083-second-person-only-when-there-is-one.md) |
