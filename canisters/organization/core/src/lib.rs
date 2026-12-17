@@ -14,6 +14,7 @@ pub mod age;
 pub mod announcements;
 pub mod assistant;
 pub mod audit;
+pub mod availability;
 pub mod backup;
 pub mod bank;
 #[cfg(any(test, feature = "bench"))]

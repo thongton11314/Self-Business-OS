@@ -15942,5 +15942,217 @@
   "prog.reminded": {
     "text": "Đã nhắc hôm nay",
     "source": "a8c16404"
+  },
+  "avail.mon": {
+    "text": "Thứ Hai",
+    "source": "3a56e759"
+  },
+  "avail.tue": {
+    "text": "Thứ Ba",
+    "source": "fe18fbb0"
+  },
+  "avail.wed": {
+    "text": "Thứ Tư",
+    "source": "e8239b77"
+  },
+  "avail.thu": {
+    "text": "Thứ Năm",
+    "source": "99eb4fd7"
+  },
+  "avail.fri": {
+    "text": "Thứ Sáu",
+    "source": "bc09cf52"
+  },
+  "avail.sat": {
+    "text": "Thứ Bảy",
+    "source": "0e68b936"
+  },
+  "avail.sun": {
+    "text": "Chủ Nhật",
+    "source": "d0f065f9"
+  },
+  "avail.any": {
+    "text": "Bất kỳ lúc nào",
+    "source": "fec295a6"
+  },
+  "avail.off": {
+    "text": "Không làm được",
+    "source": "87d13647"
+  },
+  "avail.hours": {
+    "text": "Giờ cụ thể",
+    "source": "94762e10"
+  },
+  "avail.most": {
+    "text": "Số giờ tối đa mỗi tuần",
+    "source": "d43134b2"
+  },
+  "avail.noLimit": {
+    "text": "Không giới hạn",
+    "source": "6de7f47d"
+  },
+  "avail.hoursWeek": {
+    "text": "{hours} giờ",
+    "source": "8b8e1b5c"
+  },
+  "avail.alerts": {
+    "text": "Báo ca trống",
+    "source": "7926121f"
+  },
+  "avail.alertsOn": {
+    "text": "Bật",
+    "source": "60e47df0"
+  },
+  "avail.alertsOff": {
+    "text": "Tắt",
+    "source": "0dc6b4aa"
+  },
+  "avail.title": {
+    "text": "Khi nào tôi làm được",
+    "source": "834a6c05"
+  },
+  "avail.help": {
+    "text": "Quản lý dùng thông tin này khi xếp lịch tuần. Thay đổi bắt đầu từ ngày bạn chọn, sau khi quản lý duyệt.",
+    "source": "dd1348fd"
+  },
+  "avail.notSet": {
+    "text": "Chưa đặt: bạn có thể được xếp bất kỳ lúc nào.",
+    "source": "406ec38d"
+  },
+  "avail.since": {
+    "text": "Áp dụng từ {date}",
+    "source": "5b8a989d"
+  },
+  "avail.startsOn": {
+    "text": "Đã duyệt, bắt đầu {date}",
+    "source": "115b98d1"
+  },
+  "avail.pendingFrom": {
+    "text": "Thay đổi từ {date}, đang chờ duyệt",
+    "source": "2cf58ffa"
+  },
+  "avail.waitingOn": {
+    "text": "Đang chờ {names}",
+    "source": "494731ff"
+  },
+  "avail.aManager": {
+    "text": "một quản lý",
+    "source": "10b1e51b"
+  },
+  "avail.remindAgain": {
+    "text": "Bạn có thể nhắc lại lúc {time}",
+    "source": "f6a9c5cf"
+  },
+  "avail.remind": {
+    "text": "Nhắc",
+    "source": "aa1868d8"
+  },
+  "avail.reminded": {
+    "text": "Đã nhắc {count} người",
+    "source": "1d33d976"
+  },
+  "avail.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "avail.cancelled": {
+    "text": "Đã hủy thay đổi",
+    "source": "a3f42256"
+  },
+  "avail.sentBack": {
+    "text": "Thay đổi từ {date} đã bị trả lại: {why}",
+    "source": "fff353f0"
+  },
+  "avail.change": {
+    "text": "Đổi thời gian làm được",
+    "source": "a8d1f613"
+  },
+  "avail.send": {
+    "text": "Gửi để duyệt",
+    "source": "5f6d1deb"
+  },
+  "avail.sent": {
+    "text": "Đã gửi cho quản lý",
+    "source": "547799f4"
+  },
+  "avail.badTime": {
+    "text": "Giờ bắt đầu và kết thúc của mỗi ngày phải khác nhau",
+    "source": "3b22b4cf"
+  },
+  "avail.badHours": {
+    "text": "Số giờ tối đa mỗi tuần từ 0 đến 168",
+    "source": "e4d9c2e6"
+  },
+  "avail.from": {
+    "text": "Bắt đầu từ",
+    "source": "0db38895"
+  },
+  "avail.eachDay": {
+    "text": "Từng ngày",
+    "source": "7be32ea2"
+  },
+  "avail.dayFrom": {
+    "text": "{day} từ",
+    "source": "34738acd"
+  },
+  "avail.dayTo": {
+    "text": "{day} đến",
+    "source": "9bd442ec"
+  },
+  "avail.mostLabel": {
+    "text": "Số giờ tối đa mỗi tuần (không bắt buộc)",
+    "source": "95ff2301"
+  },
+  "avail.alertsLabel": {
+    "text": "Báo cho tôi ca trống phù hợp",
+    "source": "254ee81e"
+  },
+  "avail.note": {
+    "text": "Ghi chú cho quản lý (không bắt buộc)",
+    "source": "62ddbf01"
+  },
+  "avail.approved": {
+    "text": "Đã duyệt thay đổi của {name}",
+    "source": "5fa0a4b3"
+  },
+  "avail.sentBackTo": {
+    "text": "Đã trả lại cho {name}",
+    "source": "c8f0cc78"
+  },
+  "avail.changesTitle": {
+    "text": "Thay đổi thời gian làm được",
+    "source": "ef8e1fef"
+  },
+  "avail.asksChange": {
+    "text": "{name} xin đổi thời gian làm được, từ {date}",
+    "source": "4a45e19a"
+  },
+  "avail.why": {
+    "text": "Lý do (họ sẽ thấy)",
+    "source": "d35af278"
+  },
+  "avail.sendBack": {
+    "text": "Trả lại",
+    "source": "0563bb4a"
+  },
+  "avail.approve": {
+    "text": "Duyệt",
+    "source": "e6edf55a"
+  },
+  "avail.outside": {
+    "text": "Ngoài thời gian {name} nói là làm được",
+    "source": "274b63d3"
+  },
+  "avail.outsideShort": {
+    "text": "Ngoài thời gian làm được",
+    "source": "8c90810f"
+  },
+  "avail.cantWork": {
+    "text": "Không làm được",
+    "source": "87d13647"
+  },
+  "avail.canWork": {
+    "text": "Làm được {hours}",
+    "source": "0c7ffc09"
   }
 }

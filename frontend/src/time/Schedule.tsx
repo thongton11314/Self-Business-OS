@@ -9,6 +9,7 @@ import { NodeKindKey } from "../bindings/organization/enums";
 import { ok, type Api } from "../api/organization";
 import { longDate, useT } from "../i18n";
 import { ShiftRequestsPanel } from "./ShiftRequests";
+import { fitsDay, useDayText } from "./Availability";
 
 const input = "min-h-11 rounded-md border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900";
 const button = "min-h-11 rounded-md border border-slate-300 px-4 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -54,6 +55,14 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
     enabled: place !== "",
     queryFn: async () => ok(await api.schedule_week(BigInt(place), date)),
   });
+  // When each person can work, for "Can't work" cells and warnings (#597).
+  const avail = useQuery({
+    queryKey: ["availability_at", place, date],
+    enabled: place !== "",
+    queryFn: async () => ok(await api.availability_at(BigInt(place), date)),
+  });
+  const dayText = useDayText();
+  const availOf = (person: bigint, i: number) => avail.data?.find((a) => a.person_id === person)?.days[i] ?? undefined;
   const [person, setPerson] = useState("");
   const [day, setDay] = useState("");
   const [start, setStart] = useState("09:00");
@@ -149,8 +158,13 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
                       <th scope="row" className="p-1 text-left font-medium">
                         {p.name}
                       </th>
-                      {days.map((d) => (
-                        <td key={d} className="p-1 align-top">
+                      {days.map((d, i) => (
+                        <td
+                          key={d}
+                          className={`p-1 align-top ${availOf(p.id, i)?.__kind__ === "Off" ? "bg-[repeating-linear-gradient(45deg,transparent,transparent_6px,rgba(148,163,184,0.25)_6px,rgba(148,163,184,0.25)_12px)]" : ""}`}
+                        >
+                          {availOf(p.id, i)?.__kind__ === "Off" && <span className="block text-xs text-slate-500">{t("avail.cantWork")}</span>}
+                          {availOf(p.id, i)?.__kind__ === "Hours" && <span className="block text-xs text-slate-500">{t("avail.canWork", { hours: dayText(availOf(p.id, i)) })}</span>}
                           {w.shifts
                             .filter((s) => s.person_id === p.id && s.day === d)
                             .map((s) => (
@@ -160,6 +174,9 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
                               >
                                 {span(s)}
                                 {!s.published && <span className="sr-only"> {t("schedule.draft")}</span>}
+                                {!fitsDay(availOf(p.id, i), s.start_min, s.end_min) && (
+                                  <span className="ml-1 rounded bg-amber-100 px-1 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t("avail.outsideShort")}</span>
+                                )}
                                 <button
                                   type="button"
                                   className="ml-1 min-h-6 px-1 text-red-700 underline dark:text-red-400"

@@ -13,6 +13,7 @@ mod stats;
 
 pub mod announcements_api;
 pub mod assistant_api;
+pub mod availability_api;
 #[cfg(feature = "bench")]
 mod bench;
 pub mod bills_api;
@@ -71,6 +72,7 @@ use api::*;
 use assistant_api::{
     AskReply, AskRequest, AssistantOverview, AssistantSettings, ReceiptDraft, ReceiptRequest,
 };
+use availability_api::*;
 use bills_api::*;
 use books_api::*;
 use bos_core::access::{self, GrantInput};
@@ -1182,9 +1184,12 @@ fn remind_shift_request(request_id: u64) -> ApiResult<u32> {
 #[ic_cdk::update]
 fn post_open_shift(input: ShiftSlotInput) -> ApiResult<u64> {
     let core = input.to_core()?;
-    guard::update("post_open_shift", None, |c, ctx| {
+    let id = guard::update("post_open_shift", None, |c, ctx| {
         bos_core::shift_requests::post_open(c, ctx, &core).map(|v| v as u64)
-    })
+    })?;
+    // Alerts to people it fits (#597).
+    push_api::kick();
+    Ok(id)
 }
 
 /// Takes an open shift down; waiting requests for it are closed.
@@ -1213,6 +1218,100 @@ fn open_shifts_at(place_id: u64) -> ApiResult<Vec<OpenShiftView>> {
 fn my_open_shifts() -> ApiResult<Vec<OpenShiftView>> {
     guard::query("my_open_shifts", |c, ctx| {
         Ok(bos_core::shift_requests::open_for_me(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// The caller's own availability: in force, approved changes to come, the
+/// change waiting and the last one sent back (#597).
+#[ic_cdk::query]
+fn my_availability() -> ApiResult<MyAvailabilityView> {
+    guard::query("my_availability", |c, ctx| {
+        Ok(bos_core::availability::mine(c, ctx)?.into())
+    })
+}
+
+/// Asks to change when the caller can work, from a date; their managers
+/// approve it (#597).
+#[ic_cdk::update]
+fn ask_availability_change(input: AvailabilityInput) -> ApiResult<u64> {
+    let core = input.to_core()?;
+    let id = guard::update("ask_availability_change", None, |c, ctx| {
+        bos_core::availability::ask(c, ctx, &core).map(|v| v as u64)
+    })?;
+    push_api::kick();
+    Ok(id)
+}
+
+/// Sets someone's availability directly, for a manager at their place (#597).
+#[ic_cdk::update]
+fn set_availability(person_id: u64, input: AvailabilityInput) -> ApiResult<u64> {
+    let person = id(person_id)?;
+    let core = input.to_core()?;
+    let id = guard::update("set_availability", None, |c, ctx| {
+        bos_core::availability::set_for(c, ctx, person, &core).map(|v| v as u64)
+    })?;
+    push_api::kick();
+    Ok(id)
+}
+
+/// Availability changes waiting on the caller (#597).
+#[ic_cdk::query]
+fn availability_to_approve() -> ApiResult<Vec<AvailabilityView>> {
+    guard::query("availability_to_approve", |c, ctx| {
+        Ok(bos_core::availability::to_approve(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Approves a waiting availability change, or sends it back with a note.
+#[ic_cdk::update]
+fn decide_availability(availability_id: u64, approve: bool, note: Option<String>) -> ApiResult<()> {
+    let aid = id(availability_id)?;
+    if note.as_ref().is_some_and(|n| n.len() > 2_000) {
+        return Err(ApiError::Invalid("too long".into()));
+    }
+    guard::update("decide_availability", None, |c, ctx| {
+        bos_core::availability::decide(c, ctx, aid, approve, note.as_deref())
+    })?;
+    push_api::kick();
+    Ok(())
+}
+
+/// Withdraws the caller's waiting availability change.
+#[ic_cdk::update]
+fn cancel_availability(availability_id: u64) -> ApiResult<()> {
+    let aid = id(availability_id)?;
+    guard::update("cancel_availability", None, |c, ctx| {
+        bos_core::availability::cancel(c, ctx, aid)
+    })
+}
+
+/// Reminds the approvers of the caller's waiting change, every 12 hours.
+#[ic_cdk::update]
+fn remind_availability(availability_id: u64) -> ApiResult<u32> {
+    let aid = id(availability_id)?;
+    let n = guard::update("remind_availability", None, |c, ctx| {
+        bos_core::availability::remind(c, ctx, aid)
+    })?;
+    push_api::kick();
+    Ok(n)
+}
+
+/// Availability of the people at a place for the week holding `date`, for the
+/// planner (#597).
+#[ic_cdk::query]
+fn availability_at(place_id: u64, date: String) -> ApiResult<Vec<PersonAvailabilityView>> {
+    let place = id(place_id)?;
+    if date.len() > 10 {
+        return Err(ApiError::Invalid("too long".into()));
+    }
+    guard::query("availability_at", |c, ctx| {
+        Ok(bos_core::availability::at_place(c, ctx, place, &date)?
             .into_iter()
             .map(Into::into)
             .collect())
