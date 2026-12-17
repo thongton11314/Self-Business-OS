@@ -681,3 +681,165 @@ fn staff_change_when_they_can_work_and_the_manager_approves_it() {
     assert_eq!(week.len(), 1);
     assert_eq!(week[0].days[3], Some(AvailabilityDay::Off));
 }
+
+#[test]
+fn staff_give_a_shift_to_a_coworker_who_accepts_and_the_manager_approves_it() {
+    use organization::schedule_api::*;
+    use organization::shift_swaps_api::*;
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let company = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let north = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "North".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+    let (hr, manager, hannah, lily) = (user("hr"), user("manager"), user("hannah"), user("lily"));
+    grant(&pic, id, owner, hr, RoleKey::HrManager, company);
+    grant(&pic, id, owner, manager, RoleKey::LocationManager, north);
+    grant(&pic, id, owner, hannah, RoleKey::Staff, north);
+    grant(&pic, id, owner, lily, RoleKey::Staff, north);
+    let hannah_id = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        hr,
+        "save_person",
+        (person("Hannah", job(company, Some(north)), Some(hannah)),),
+    )
+    .unwrap();
+    let lily_id = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        hr,
+        "save_person",
+        (person("Lily", job(company, Some(north)), Some(lily)),),
+    )
+    .unwrap();
+
+    let now = pic.get_time().as_nanos_since_unix_epoch();
+    let day = civil((now / 86_400_000_000_000) as i64 + 4);
+    let shift = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        manager,
+        "save_shift",
+        (ShiftInputView {
+            id: None,
+            place_id: north,
+            person_id: hannah_id,
+            day: day.clone(),
+            start_min: 9 * 60,
+            end_min: 17 * 60,
+            confirm_license: None,
+        },),
+    )
+    .unwrap();
+    update::<ApiResult<u32>>(&pic, id, manager, "publish_schedule", (north, day.clone())).unwrap();
+
+    // Hannah sees Lily as someone to give it to, and asks.
+    let options = query::<ApiResult<Vec<SwapCoworkerView>>>(
+        &pic,
+        id,
+        hannah,
+        "shift_swap_options",
+        (shift,),
+    )
+    .unwrap();
+    assert!(options.iter().any(|c| c.person_id == lily_id));
+    let swap = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        hannah,
+        "ask_shift_swap",
+        (ShiftSwapInput {
+            shift_id: shift,
+            offer: ShiftSwapOffer::GiveTo { person_id: lily_id },
+            note: Some("Family thing".into()),
+        },),
+    )
+    .unwrap();
+    // Nothing waits on the manager until Lily says yes.
+    let queue =
+        query::<ApiResult<Vec<ShiftSwapView>>>(&pic, id, manager, "shift_swaps_to_approve", ())
+            .unwrap();
+    assert!(queue.is_empty());
+    let asks = query::<ApiResult<MyShiftSwapsView>>(&pic, id, lily, "my_shift_swaps", ()).unwrap();
+    assert_eq!(asks.to_answer.len(), 1);
+    let out = update::<ApiResult<ShiftSwapOutcome>>(
+        &pic,
+        id,
+        lily,
+        "answer_shift_swap",
+        (swap, true),
+    )
+    .unwrap();
+    assert_eq!(out, ShiftSwapOutcome::Done);
+    let queue =
+        query::<ApiResult<Vec<ShiftSwapView>>>(&pic, id, manager, "shift_swaps_to_approve", ())
+            .unwrap();
+    assert_eq!(queue.len(), 1);
+    assert_eq!(queue[0].sides[0].week_min, 8 * 60);
+    // Staff can't approve.
+    assert!(update::<ApiResult<ShiftSwapOutcome>>(
+        &pic,
+        id,
+        lily,
+        "decide_shift_swap",
+        (swap, ShiftSwapDecision::Approve),
+    )
+    .is_err());
+    update::<ApiResult<ShiftSwapOutcome>>(
+        &pic,
+        id,
+        manager,
+        "decide_shift_swap",
+        (swap, ShiftSwapDecision::Approve),
+    )
+    .unwrap();
+    let lily_shifts = query::<ApiResult<MyScheduleView>>(&pic, id, lily, "my_schedule", ())
+        .unwrap()
+        .shifts;
+    assert_eq!(lily_shifts.len(), 1);
+    assert_eq!(lily_shifts[0].id, shift);
+    let hannah_shifts = query::<ApiResult<MyScheduleView>>(&pic, id, hannah, "my_schedule", ())
+        .unwrap()
+        .shifts;
+    assert!(hannah_shifts.is_empty());
+}

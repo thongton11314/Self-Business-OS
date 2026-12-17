@@ -272,6 +272,14 @@ pub const METHODS: &[(&str, Access)] = &[
     ("remove_open_shift", Access::Guarded),
     ("open_shifts_at", Access::Guarded),
     ("my_open_shifts", Access::Guarded),
+    ("ask_shift_swap", Access::Guarded),
+    ("answer_shift_swap", Access::Guarded),
+    ("decide_shift_swap", Access::Guarded),
+    ("cancel_shift_swap", Access::Guarded),
+    ("remind_shift_swap", Access::Guarded),
+    ("my_shift_swaps", Access::Guarded),
+    ("shift_swaps_to_approve", Access::Guarded),
+    ("shift_swap_options", Access::Guarded),
     ("my_availability", Access::Guarded),
     ("ask_availability_change", Access::Guarded),
     ("set_availability", Access::Guarded),
@@ -661,6 +669,9 @@ pub const STAGING_METHODS: &[(&str, Access)] = &[];
 /// one is dropped in `inspect_message`: the reply is the same, the canister
 /// would pay for it. Must match the Candid file (test in lib.rs).
 pub const QUERIES: &[&str] = &[
+    "my_shift_swaps",
+    "shift_swaps_to_approve",
+    "shift_swap_options",
     "my_availability",
     "availability_to_approve",
     "availability_at",
