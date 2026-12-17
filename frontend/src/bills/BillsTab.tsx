@@ -163,7 +163,7 @@ export function BillsTab({
       type="button"
       onClick={() => pick("toPay", focus === g ? undefined : g)}
       aria-pressed={filter === "toPay" && focus === g}
-      className={`min-w-40 flex-1 rounded-xl border p-3 text-left ${tone} ${filter === "toPay" && focus === g ? "ring-2 ring-teal-600" : ""}`}
+      className={`min-w-40 flex-1 rounded-xl sm:min-w-0 border p-3 text-left ${tone} ${filter === "toPay" && focus === g ? "ring-2 ring-teal-600" : ""}`}
     >
       <span className="block text-xs text-slate-600 dark:text-slate-300">{t(GROUP[g])}</span>
       <span className="block text-xl font-bold tabular-nums">{money(top[g].cents)}</span>
@@ -187,7 +187,7 @@ export function BillsTab({
         </p>
       )}
       {sees && (
-        <div className={`flex gap-3 ${phone ? "-mx-1 overflow-x-auto px-1 pb-1" : ""}`} role="group" aria-label={t("bill.summary")}>
+        <div className={phone ? "-mx-1 flex gap-3 overflow-x-auto px-1 pb-1" : "grid grid-cols-2 gap-3 lg:grid-cols-4"} role="group" aria-label={t("bill.summary")}>
           {tile(
             "late",
             "border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950",
@@ -203,7 +203,7 @@ export function BillsTab({
             type="button"
             onClick={() => pick("waiting")}
             aria-pressed={filter === "waiting"}
-            className={`min-w-40 flex-1 rounded-xl border border-slate-200 bg-white p-3 text-left dark:border-slate-800 dark:bg-slate-900 ${filter === "waiting" ? "ring-2 ring-teal-600" : ""}`}
+            className={`min-w-40 flex-1 rounded-xl sm:min-w-0 border border-slate-200 bg-white p-3 text-left dark:border-slate-800 dark:bg-slate-900 ${filter === "waiting" ? "ring-2 ring-teal-600" : ""}`}
           >
             <span className="block text-xs text-slate-600 dark:text-slate-300">{t("bill.filter.waiting")}</span>
             <span className="block text-xl font-bold tabular-nums">{top.waiting}</span>
