@@ -37,14 +37,14 @@ test("dollars become cents", () => {
 });
 
 test("a suggestion matches in one click", async () => {
-  const { a, close } = panel({ line: { ...line, amount_cents: -40_000n }, matches: [], suggestions: [bill(3n, "Bill from Vendor A-1", 40_000n)], open: [] });
+  const { a, close } = panel({ line: { ...line, amount_cents: -40_000n }, matches: [], close: [], suggestions: [bill(3n, "Bill from Vendor A-1", 40_000n)], open: [] });
   fireEvent.click(screen.getByRole("button", { name: "Match" }));
   await waitFor(() => expect(a.match).toHaveBeenCalledWith(7n, [{ target: { __kind__: "Bill", Bill: 3n }, amount_cents: 40_000n }]));
   await waitFor(() => expect(close).toHaveBeenCalled());
 });
 
 test("a split must add up to the line before it matches", async () => {
-  const { a } = panel({ line, matches: [], suggestions: [], open: [bill(1n, "Bill from A", 10_000n), bill(2n, "Bill from B", 25_000n)] });
+  const { a } = panel({ line, matches: [], close: [], suggestions: [], open: [bill(1n, "Bill from A", 10_000n), bill(2n, "Bill from B", 25_000n)] });
   fireEvent.click(screen.getByText(/Split across bills/));
   const go = screen.getByRole("button", { name: "Match the split" });
   fireEvent.change(screen.getByLabelText("Amount for Bill from A"), { target: { value: "100" } });
@@ -61,7 +61,7 @@ test("a split must add up to the line before it matches", async () => {
 });
 
 test("a line is filed to an account or excluded; a matched one shows its rule and can be undone", async () => {
-  const { a } = panel({ line, matches: [], suggestions: [], open: [] });
+  const { a } = panel({ line, matches: [], close: [], suggestions: [], open: [] });
   fireEvent.change(screen.getByLabelText("Account"), { target: { value: "50" } });
   fireEvent.change(screen.getByLabelText("Location"), { target: { value: "20" } });
   fireEvent.click(screen.getByRole("button", { name: "File it" }));
@@ -72,7 +72,13 @@ test("a line is filed to an account or excluded; a matched one shows its rule an
 
 test("a filed line shows its rule and readers get no controls", () => {
   panel(
-    { line: { ...line, status: BankLineStatus.Categorized }, matches: [{ kind: "category", ref_id: 50n, amount_cents: 30_000n, rule_id: 4n, label: "6100 Internet" }], suggestions: [], open: [] },
+    {
+      line: { ...line, status: BankLineStatus.Categorized },
+      matches: [{ kind: "category", ref_id: 50n, amount_cents: 30_000n, rule_id: 4n, label: "6100 Internet" }],
+      close: [],
+      suggestions: [],
+      open: [],
+    },
     false,
   );
   expect(screen.getByText("By rule")).toBeInTheDocument();
@@ -127,7 +133,7 @@ test("a transfer to another company's account matches in one click (#296)", asyn
   a.matchTransfer = vi.fn(async () => {});
   a.fileInTransit = vi.fn(async () => {});
   const close = vi.fn();
-  render(<LinePanel detail={{ line, matches: [], suggestions: [], open: [] }} canOperate categories={categories} units={units} actions={a} close={close} />);
+  render(<LinePanel detail={{ line, matches: [], close: [], suggestions: [], open: [] }} canOperate categories={categories} units={units} actions={a} close={close} />);
   expect(await screen.findByText(/Bloom Spa Bellevue LLC/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Match as transfer" }));
   await waitFor(() => expect(a.matchTransfer).toHaveBeenCalledWith(7n, 9n));
@@ -138,7 +144,7 @@ test("with no other side, the line can wait in transit", async () => {
   const a = actions();
   a.transferCandidates = vi.fn(async () => []);
   a.fileInTransit = vi.fn(async () => {});
-  render(<LinePanel detail={{ line, matches: [], suggestions: [], open: [] }} canOperate categories={categories} units={units} actions={a} close={vi.fn()} />);
+  render(<LinePanel detail={{ line, matches: [], close: [], suggestions: [], open: [] }} canOperate categories={categories} units={units} actions={a} close={vi.fn()} />);
   expect(await screen.findByText(/opposite amount within 5 days/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "File as transfer in transit" }));
   await waitFor(() => expect(a.fileInTransit).toHaveBeenCalledWith(7n));
@@ -159,4 +165,55 @@ test("suggested rules can be created or dismissed", async () => {
 test("no suggestions shows a quiet line", () => {
   render(<SuggestedRules suggestions={[]} accountName={() => ""} unitName={() => ""} accept={vi.fn()} dismiss={vi.fn()} />);
   expect(screen.getByText("No suggestions right now.")).toBeInTheDocument();
+});
+
+test("a close match books the fee in the same step and can remember it", async () => {
+  const a = { ...actions(), matchWith: vi.fn(async () => {}) };
+  const deposit = { ...line, amount_cents: 194_655n, description: "STRIPE TRANSFER ST-88213" };
+  const parts = [{ target: { __kind__: "Invoice" as const, Invoice: 42n }, amount_cents: 200_500n }];
+  const cats = [
+    { ...categories[0], legal_entity_id: 10n },
+    { id: 52n, code: "5200", name: "Card processing fees", account_type: AccountTypeKey.Expense, archived: false, legal_entity_id: 10n } as AccountView,
+  ];
+  render(
+    <LinePanel
+      detail={{
+        line: deposit,
+        matches: [],
+        suggestions: [],
+        open: [],
+        close: [{ label: "Invoice 1042 to Bluebonnet", date: "2026-12-01", parts, difference_cents: 5_845n, account_id: 52n, processor: "Stripe" }],
+      }}
+      canOperate
+      categories={cats}
+      units={units}
+      actions={a}
+      close={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("$58.45 short: Stripe's usual fee. It is booked with the match.")).toBeInTheDocument();
+  expect((screen.getByLabelText("Book the difference to") as HTMLSelectElement).value).toBe("52");
+  fireEvent.click(screen.getByLabelText("Do this next time"));
+  fireEvent.click(screen.getByRole("button", { name: "Match with fee" }));
+  await waitFor(() => expect(a.matchWith).toHaveBeenCalledWith(7n, parts, { account_id: 52n, unit_id: undefined, cents: 5_845n }));
+  await waitFor(() => expect(a.saveRule).toHaveBeenCalledWith(expect.objectContaining({ contains: "stripe transfer", account_id: 52n, for_difference: true, legal_entity_id: 10n })));
+});
+
+test("card days that add up match without a difference", async () => {
+  const { a } = panel({
+    line: { ...line, amount_cents: 341_207n },
+    matches: [],
+    suggestions: [],
+    open: [],
+    close: [
+      {
+        label: "Card deposit, Frisco sales of 2026-12-12 to 2026-12-14 (3 days)",
+        date: "2026-12-14",
+        parts: [{ target: { __kind__: "SalesDeposit", SalesDeposit: { unit_id: 20n, day: "2026-12-12" } }, amount_cents: 341_207n }],
+        difference_cents: 0n,
+      },
+    ],
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Match" }));
+  await waitFor(() => expect(a.match).toHaveBeenCalled());
 });

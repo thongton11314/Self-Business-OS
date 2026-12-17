@@ -478,6 +478,7 @@ fn reconcile(d: &dyn Driver, o: &mut Outcome, b: &Books) {
             read(d, "priya-nair", "list_bank_accounts", (o.companies[c.key],)),
         );
         let bank = banks[0].id;
+        super::tick_what_the_statement_shows(d, bank, "2026-11");
         ok::<BankReconciliationView>(
             "the accountant agrees November to the statement",
             call(

@@ -4,13 +4,13 @@
 import { Link } from "@tanstack/react-router";
 import { useT } from "../i18n";
 
-export type CrumbParent = "admin" | "home" | "people" | "insights";
+export type CrumbParent = "admin" | "home" | "people" | "insights" | "accounting";
 
-const TO: Record<CrumbParent, string> = { admin: "/admin", home: "/home", people: "/admin/people", insights: "/insights" };
+const TO: Record<CrumbParent, string> = { admin: "/admin", home: "/home", people: "/admin/people", insights: "/insights", accounting: "/accounting" };
 
 export function Crumbs({ parent }: { parent: CrumbParent }) {
   const { t } = useT();
-  const label = { admin: t("menu.settings"), home: t("home.title"), people: t("menu.people"), insights: t("menu.insights") }[parent];
+  const label = { admin: t("menu.settings"), home: t("home.title"), people: t("menu.people"), insights: t("menu.insights"), accounting: t("menu.accounting") }[parent];
   return (
     <nav aria-label={t("crumbs.label")} className="mb-2 text-sm text-slate-600 dark:text-slate-400">
       <Link to={TO[parent]} className="underline-offset-2 hover:underline">

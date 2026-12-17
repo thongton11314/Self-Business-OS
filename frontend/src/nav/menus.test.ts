@@ -58,11 +58,11 @@ describe("menus grouped by the work (0067, board 60)", () => {
       "home(homeOverview,needsYou)",
       "sales(salesToday,customers,invoices)",
       "expenses(bills,claims)",
-      "bank(inbox,bankAccounts,reconcile)",
-      "people(team,joining,training,time,reviews,payroll)",
+      "bank(inbox,recordMoney,reconcile,bankAccounts)",
+      "people(team,joining,items,licenses,documents,changes,training,time,reviews,payroll)",
       "insights(overview,dashboards,oversight,map,plans)",
       "reports",
-      "accounting(chart,journals,periods)",
+      "accounting(accountingStart,accountantTools)",
       "settings(setup,integrations,invitations,roles,accessReview,dashboardBuilder,operations,audit,ownership)",
     ]);
   });
@@ -80,7 +80,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
       "home(homeOverview,needsYou)",
       "sales(salesToday,customers)",
       "expenses(claims)",
-      "people(team,joining,training,time,reviews)",
+      "people(team,joining,items,licenses,training,time,reviews)",
       "insights(overview,dashboards,oversight,map,plans)",
       "reports",
       "settings(invitations)",
@@ -92,9 +92,9 @@ describe("menus grouped by the work (0067, board 60)", () => {
       menuGroups([RoleKey.HrManager])
         .find((g) => g.id === "people")
         ?.children.map((c) => c.id),
-    ).toEqual(["team", "joining", "training", "time", "reviews", "payroll"]);
+    ).toEqual(["team", "joining", "items", "licenses", "documents", "changes", "training", "time", "reviews", "payroll"]);
     const fc = shape(menuGroups([RoleKey.FinanceController]));
-    expect(fc).toEqual(expect.arrayContaining(["bank(inbox,bankAccounts,reconcile)", "accounting(chart,journals,periods)", "settings(audit)"]));
+    expect(fc).toEqual(expect.arrayContaining(["bank(inbox,recordMoney,reconcile,bankAccounts)", "accounting(accountingStart,accountantTools)", "settings(audit)"]));
   });
 
   test("a Global Admin gets the owner's menu, money and access review included (0088)", () => {
@@ -110,16 +110,16 @@ describe("menus grouped by the work (0067, board 60)", () => {
       "home(homeOverview,needsYou)",
       "sales(invoices)",
       "expenses(bills)",
-      "bank(inbox,bankAccounts,reconcile)",
+      "bank(inbox,recordMoney,reconcile,bankAccounts)",
       "reports",
-      "accounting(chart,journals,periods)",
+      "accounting(accountingStart,accountantTools)",
     ]);
     // The group link opens its first item.
     expect(menuGroups([RoleKey.Accountant]).find((g) => g.id === "sales")?.path).toBe("/bills?tab=invoices");
   });
 
   test("the CPA gets Home, Reports and Accounting", () => {
-    expect(shape(menuGroups([RoleKey.Cpa]))).toEqual(["home", "reports", "accounting(chart,journals,periods)"]);
+    expect(shape(menuGroups([RoleKey.Cpa]))).toEqual(["home", "reports", "accounting(accountantTools)"]);
   });
 
   test("staff keep their five screens", () => {
@@ -148,13 +148,18 @@ describe("menus grouped by the work (0067, board 60)", () => {
         "/people/reviews",
         "/people/training",
         "/people/joining",
+        "/people/items",
+        "/people/licenses",
+        "/people/documents",
+        "/people/changes",
         "/insights",
         "/dashboards",
         "/oversight",
         "/locations",
         "/plans",
         "/reports",
-        "/books",
+        "/accounting",
+        "/accounting/tools",
         "/admin",
         "/admin/business",
         "/admin/integrations",
@@ -181,7 +186,12 @@ describe("menus grouped by the work (0067, board 60)", () => {
       ["/bills", "", "expenses", "bills"],
       ["/bank", "?tab=reconcile", "bank", "reconcile"],
       ["/bank", "?tab=feeds", "bank", undefined],
-      ["/books", "", "accounting", "journals"],
+      ["/books", "", "accounting", "accountantTools"],
+      ["/books", "?tab=journals", "accounting", "accountantTools"],
+      ["/bank", "?tab=rules", "accounting", "accountantTools"],
+      ["/bank", "?tab=record", "bank", "recordMoney"],
+      ["/accounting", "", "accounting", "accountingStart"],
+      ["/accounting/tools", "", "accounting", "accountantTools"],
       ["/admin/people", "", "people", "team"],
       ["/admin/audit", "", "settings", "audit"],
       ["/admin", "", "settings", undefined],

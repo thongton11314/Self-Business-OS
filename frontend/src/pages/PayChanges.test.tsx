@@ -13,6 +13,7 @@ const details: PayDetailsView = {
     { person_id: 2n, person_name: "Bo", pay_type: "hourly", changed_in_period: true, copies: [copy("2026-12-08")] },
     { person_id: 3n, person_name: "Cy", pay_type: "salary", changed_in_period: true, copies: [copy("2026-11-01"), copy("2026-12-10")] },
   ],
+  rate_splits: [],
   job_changes: [{ person_id: 2n, person_name: "Bo", kind: JobChangeKind.Started, date: "2026-12-08", place_name: "Location 1" }],
 };
 

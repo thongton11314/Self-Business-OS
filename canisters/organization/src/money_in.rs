@@ -841,6 +841,52 @@ pub struct BankLineDetailView {
     pub suggestions: Vec<BankCandidateView>,
     /// Open bills or invoices in the line's direction, for a split.
     pub open: Vec<BankCandidateView>,
+    /// Close matches with a difference to book, and card days that add up (#639).
+    pub close: Vec<BankCloseView>,
+}
+
+/// A close match (#639): its parts, the difference (positive: a cost such as a
+/// card fee) and where the difference goes.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankCloseView {
+    pub label: String,
+    pub date: String,
+    pub parts: Vec<BankMatchPart>,
+    pub difference_cents: i64,
+    pub account_id: Option<u64>,
+    pub unit_id: Option<u64>,
+    pub processor: Option<String>,
+    pub rule_id: Option<u64>,
+}
+
+impl From<bos_core::matching::Close> for BankCloseView {
+    fn from(c: bos_core::matching::Close) -> Self {
+        Self {
+            label: c.label,
+            date: c.date,
+            parts: c
+                .parts
+                .into_iter()
+                .map(|p| BankMatchPart {
+                    target: p.target.into(),
+                    amount_cents: p.amount_cents,
+                })
+                .collect(),
+            difference_cents: c.difference_cents,
+            account_id: c.account_id.map(|a| a as u64),
+            unit_id: c.unit_id.map(|u| u as u64),
+            processor: c.processor,
+            rule_id: c.rule_id.map(|r| r as u64),
+        }
+    }
+}
+
+/// Where a close match's difference goes (#639).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankDifference {
+    pub account_id: u64,
+    pub unit_id: Option<u64>,
+    pub cents: i64,
 }
 
 impl From<bos_core::matching::Detail> for BankLineDetailView {
@@ -850,8 +896,213 @@ impl From<bos_core::matching::Detail> for BankLineDetailView {
             matches: d.matches.into_iter().map(Into::into).collect(),
             suggestions: d.suggestions.into_iter().map(Into::into).collect(),
             open: d.open.into_iter().map(Into::into).collect(),
+            close: d.close.into_iter().map(Into::into).collect(),
         }
     }
+}
+
+/// Why the inbox thinks a line is what it says (#638).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum BankGuessReason {
+    Bill,
+    Invoice,
+    CardDeposit,
+    CashBag,
+    Check,
+    Journal,
+    History { lines: u32 },
+    Close { difference_cents: i64 },
+    Several { candidates: u32 },
+    Nothing,
+}
+
+/// The inbox's best guess for one new line (#638, board 121).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankGuessView {
+    pub line_id: u64,
+    pub reason: BankGuessReason,
+    pub label: String,
+    pub date: Option<String>,
+    /// One exact candidate: what Confirm matches; Confirm sure matches takes it.
+    pub sure: bool,
+    pub target: Option<BankMatchTarget>,
+    /// A guess from lines filed the same way: where Confirm files it.
+    pub account_id: Option<u64>,
+    pub unit_id: Option<u64>,
+    /// A close match (#639): Confirm with fee matches these parts and books the difference.
+    pub close: Option<BankCloseView>,
+}
+
+impl From<bos_core::inbox::Guess> for BankGuessView {
+    fn from(g: bos_core::inbox::Guess) -> Self {
+        use bos_core::inbox::Reason as R;
+        Self {
+            line_id: g.line_id as u64,
+            sure: g.reason.is_sure(),
+            reason: match g.reason {
+                R::Bill => BankGuessReason::Bill,
+                R::Invoice => BankGuessReason::Invoice,
+                R::CardDeposit => BankGuessReason::CardDeposit,
+                R::CashBag => BankGuessReason::CashBag,
+                R::Check => BankGuessReason::Check,
+                R::Journal => BankGuessReason::Journal,
+                R::History { lines } => BankGuessReason::History { lines },
+                R::Close { difference_cents } => BankGuessReason::Close { difference_cents },
+                R::Several { candidates } => BankGuessReason::Several { candidates },
+                R::Nothing => BankGuessReason::Nothing,
+            },
+            label: g.label,
+            date: g.date,
+            target: g.target.map(Into::into),
+            account_id: g.account_id.map(|a| a as u64),
+            unit_id: g.unit_id.map(|u| u as u64),
+            close: g.close.map(Into::into),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankLeftView {
+    pub line_id: u64,
+    pub why: String,
+}
+
+/// What Confirm sure matches did.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankSureView {
+    pub matched: Vec<u64>,
+    pub left: Vec<BankLeftView>,
+}
+
+impl From<bos_core::inbox::SureOutcome> for BankSureView {
+    fn from(o: bos_core::inbox::SureOutcome) -> Self {
+        Self {
+            matched: o.matched.into_iter().map(|i| i as u64).collect(),
+            left: o
+                .left
+                .into_iter()
+                .map(|(i, why)| BankLeftView {
+                    line_id: i as u64,
+                    why,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankAutoFiledView {
+    pub line: BankLineView,
+    pub label: String,
+    pub rule_id: Option<u64>,
+    pub rule: Option<String>,
+    pub at_ns: u64,
+}
+
+/// Lines the system filed by itself (rules), newest first, and this week's count.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankDoneView {
+    pub lines: Vec<BankAutoFiledView>,
+    pub this_week: u32,
+}
+
+impl From<bos_core::inbox::DoneByItself> for BankDoneView {
+    fn from(d: bos_core::inbox::DoneByItself) -> Self {
+        Self {
+            lines: d
+                .lines
+                .into_iter()
+                .map(|a| BankAutoFiledView {
+                    line: a.line.into(),
+                    label: a.label,
+                    rule_id: a.rule.as_ref().map(|r| r.0 as u64),
+                    rule: a.rule.map(|r| r.1),
+                    at_ns: a.at_ns,
+                })
+                .collect(),
+            this_week: d.this_week,
+        }
+    }
+}
+
+/// Record money in plain words (#640, boards 123 and 124).
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecordMoneyKind {
+    MoneyOut,
+    MoneyIn,
+    Move,
+}
+
+/// Where the money came from (money out) or went (money in).
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecordMoneyVia {
+    Bank(u64),
+    /// A petty cash fund (money out, with a receipt).
+    PettyCash(u64),
+    /// The person's own pocket: the company owes it back.
+    Pocket,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecordMoneyInput {
+    pub legal_entity_id: u64,
+    pub kind: RecordMoneyKind,
+    /// YYYY-MM-DD.
+    pub date: String,
+    pub amount_cents: u64,
+    pub payee: String,
+    pub via: RecordMoneyVia,
+    /// What it was for: an account of the company's chart.
+    pub account_id: Option<u64>,
+    /// For a move: the bank account the money went to.
+    pub to_bank_account_id: Option<u64>,
+    pub unit_id: u64,
+    pub note: String,
+    pub receipt_file_id: Option<u64>,
+}
+
+impl RecordMoneyInput {
+    pub fn to_core(&self) -> Result<bos_core::record_money::Input, ApiError> {
+        use bos_core::record_money::{Kind, Via};
+        Ok(bos_core::record_money::Input {
+            legal_entity_id: id(self.legal_entity_id)?,
+            kind: match self.kind {
+                RecordMoneyKind::MoneyOut => Kind::MoneyOut,
+                RecordMoneyKind::MoneyIn => Kind::MoneyIn,
+                RecordMoneyKind::Move => Kind::Move,
+            },
+            date: self.date.clone(),
+            amount_cents: i64::try_from(self.amount_cents)
+                .map_err(|_| ApiError::Invalid("amount too large".into()))?,
+            payee: self.payee.clone(),
+            via: match self.via {
+                RecordMoneyVia::Bank(b) => Via::Bank(id(b)?),
+                RecordMoneyVia::PettyCash(f) => Via::PettyCash(id(f)?),
+                RecordMoneyVia::Pocket => Via::Pocket,
+            },
+            account_id: self.account_id.map(id).transpose()?,
+            to_bank_account_id: self.to_bank_account_id.map(id).transpose()?,
+            unit_id: id(self.unit_id)?,
+            note: self.note.clone(),
+            receipt_file_id: self.receipt_file_id.map(id).transpose()?,
+        })
+    }
+}
+
+/// One line of "What it records". Positive is a debit.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecordMoneyLine {
+    pub account_id: u64,
+    pub label: String,
+    pub cents: i64,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecordedMoney {
+    pub journal_id: Option<u64>,
+    pub petty_cash_entry_id: Option<u64>,
+    /// Posted now; false: waits for a second person (decision 0083).
+    pub posted: bool,
 }
 
 #[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -878,6 +1129,8 @@ pub struct BankRuleView {
     /// Someone other than its last editor approved it, so it also files lines
     /// from imported files (#211). Ignored when saving.
     pub approved: Option<bool>,
+    /// Only books the difference of a close match (#639); never files a line.
+    pub for_difference: Option<bool>,
 }
 
 impl From<bos_core::matching::Rule> for BankRuleView {
@@ -898,6 +1151,7 @@ impl From<bos_core::matching::Rule> for BankRuleView {
             archived: r.archived,
             lines_matched: r.lines_matched,
             approved: Some(r.approved),
+            for_difference: Some(r.for_difference),
         }
     }
 }
@@ -920,6 +1174,7 @@ impl BankRuleView {
             archived: self.archived,
             lines_matched: 0,
             approved: false,
+            for_difference: self.for_difference.unwrap_or(false),
         })
     }
 }
@@ -936,6 +1191,126 @@ pub struct BankReconciliationView {
     pub statement_file_id: Option<u64>,
     pub prepared_by: Option<String>,
     pub signed_off_by: Option<String>,
+    /// Book entries not on the statement yet (#641). The books for cleared
+    /// items are `book_end_cents` less this.
+    pub outstanding_cents: Option<i64>,
+}
+
+/// A book entry on the bank account, for the reconcile tick list (#641).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankReconcileItemView {
+    pub journal_id: u64,
+    pub date: String,
+    pub label: String,
+    pub amount_cents: i64,
+    /// Matched to a bank line: it ticks itself.
+    pub by_line: bool,
+    pub ticked: bool,
+    pub check_number: Option<u64>,
+}
+
+/// Why a month's difference isn't $0.00 (#641).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum BankReconcileReason {
+    NotInBooks {
+        line_id: u64,
+        date: String,
+        description: String,
+        amount_cents: i64,
+    },
+    AmountDiffers {
+        line_id: u64,
+        journal_id: u64,
+        date: String,
+        line_cents: i64,
+        book_cents: i64,
+    },
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankReconcileChangeView {
+    pub journal_id: u64,
+    pub date: String,
+    pub label: String,
+    pub amount_cents: i64,
+    pub who: String,
+    pub at_ns: u64,
+}
+
+/// The reconcile screen for a month (#641, board 125).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BankReconcileWorkView {
+    pub month: BankReconciliationView,
+    pub items: Vec<BankReconcileItemView>,
+    pub reasons: Vec<BankReconcileReason>,
+    /// The month before (YYYY-MM), when it was signed off.
+    pub previous: Option<String>,
+    pub changes: Vec<BankReconcileChangeView>,
+}
+
+impl From<bos_core::reconcile::Workbench> for BankReconcileWorkView {
+    fn from(w: bos_core::reconcile::Workbench) -> Self {
+        use bos_core::reconcile::Reason as R;
+        Self {
+            month: w.month.into(),
+            items: w
+                .items
+                .into_iter()
+                .map(|i| BankReconcileItemView {
+                    journal_id: i.journal_id as u64,
+                    date: i.date,
+                    label: i.label,
+                    amount_cents: i.amount_cents,
+                    by_line: i.by_line,
+                    ticked: i.ticked,
+                    check_number: i.check_number.map(|n| n as u64),
+                })
+                .collect(),
+            reasons: w
+                .reasons
+                .into_iter()
+                .map(|r| match r {
+                    R::NotInBooks {
+                        line_id,
+                        date,
+                        description,
+                        amount_cents,
+                    } => BankReconcileReason::NotInBooks {
+                        line_id: line_id as u64,
+                        date,
+                        description,
+                        amount_cents,
+                    },
+                    R::AmountDiffers {
+                        line_id,
+                        journal_id,
+                        date,
+                        line_cents,
+                        book_cents,
+                    } => BankReconcileReason::AmountDiffers {
+                        line_id: line_id as u64,
+                        journal_id: journal_id as u64,
+                        date,
+                        line_cents,
+                        book_cents,
+                    },
+                })
+                .collect(),
+            previous: w.previous.map(|p| format!("{:04}-{:02}", p / 100, p % 100)),
+            changes: w
+                .changes
+                .into_iter()
+                .map(|c| BankReconcileChangeView {
+                    journal_id: c.journal_id as u64,
+                    date: c.date,
+                    label: c.label,
+                    amount_cents: c.amount_cents,
+                    who: c.who,
+                    at_ns: c.at_ns,
+                })
+                .collect(),
+        }
+    }
 }
 
 impl From<bos_core::reconcile::Month> for BankReconciliationView {
@@ -949,6 +1324,7 @@ impl From<bos_core::reconcile::Month> for BankReconciliationView {
             statement_file_id: m.statement_file_id.map(|f| f as u64),
             prepared_by: m.prepared_by,
             signed_off_by: m.signed_off_by,
+            outstanding_cents: Some(m.outstanding_cents),
         }
     }
 }

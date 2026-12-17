@@ -193,6 +193,8 @@ fn the_staging_run_works_without_moving_the_clock() {
         "budgets submitted",
         "time off asked",
         "reviews opened",
+        "items handed out",
+        "documents signed",
         "bank months signed off",
         "sales",
         "sales days this month",
