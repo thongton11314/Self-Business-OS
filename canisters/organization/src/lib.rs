@@ -5919,6 +5919,50 @@ fn training_from_template(key: String) -> ApiResult<u64> {
     })
 }
 
+// ---- staff training (#626, boards 110 and 111) ----
+
+/// The caller's training: open copies first, then finished ones.
+#[ic_cdk::query]
+fn my_training() -> ApiResult<Vec<MyTrainingView>> {
+    guard::query("my_training", |c, ctx| {
+        Ok(bos_core::training::doing::mine(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// One of the caller's copies, step by step, without the right answers.
+#[ic_cdk::query]
+fn training_copy(copy_id: u64) -> ApiResult<TrainingCopyView> {
+    let cid = id(copy_id)?;
+    guard::query("training_copy", |c, ctx| {
+        bos_core::training::doing::open(c, ctx, cid).map(Into::into)
+    })
+}
+
+/// Marks a Read, Watch or Show a manager step done.
+#[ic_cdk::update]
+fn training_step_done(copy_id: u64, step: u32) -> ApiResult<TrainingCopyView> {
+    let cid = id(copy_id)?;
+    guard::update("training_step_done", None, |c, ctx| {
+        bos_core::training::doing::step_done(c, ctx, cid, step).map(Into::into)
+    })
+}
+
+/// Checks one quiz try.
+#[ic_cdk::update]
+fn answer_training_quiz(
+    copy_id: u64,
+    step: u32,
+    answers: Vec<u32>,
+) -> ApiResult<TrainingQuizResult> {
+    let cid = id(copy_id)?;
+    guard::update("answer_training_quiz", None, |c, ctx| {
+        bos_core::training::doing::answer_quiz(c, ctx, cid, step, &answers).map(Into::into)
+    })
+}
+
 // ---- directives and correction requests (#316) ----
 
 /// Directives the caller sent, received or had escalated to them.

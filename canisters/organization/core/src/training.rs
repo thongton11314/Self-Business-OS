@@ -186,7 +186,7 @@ fn companies(conn: &Connection) -> CoreResult<Vec<i64>> {
 }
 
 /// Places the caller runs or staffs, with their company.
-fn caller_places(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<(i64, i64)>> {
+pub(crate) fn caller_places(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<(i64, i64)>> {
     let all: Vec<(i64, i64)> = conn
         .prepare_cached(
             "SELECT id, legal_entity_id FROM node
@@ -242,7 +242,7 @@ fn row(conn: &Connection, id: i64) -> CoreResult<Row> {
     .ok_or_else(|| CoreError::NotFound(format!("program {id}")))
 }
 
-fn plan_of(conn: &Connection, id: i64, version: u32) -> CoreResult<Option<Plan>> {
+pub(crate) fn plan_of(conn: &Connection, id: i64, version: u32) -> CoreResult<Option<Plan>> {
     let text: Option<String> = conn
         .query_row(
             "SELECT plan FROM training_version WHERE program_id = ?1 AND version = ?2",
@@ -712,7 +712,7 @@ fn matching(conn: &Connection, a: &Audience, today: &str) -> CoreResult<Vec<JobR
 }
 
 /// The local date at a place (the organization's when there is none).
-fn local_today(conn: &Connection, ctx: &Ctx, place: Option<i64>) -> CoreResult<String> {
+pub(crate) fn local_today(conn: &Connection, ctx: &Ctx, place: Option<i64>) -> CoreResult<String> {
     let tz: Option<String> = match place {
         Some(p) => conn
             .query_row("SELECT time_zone FROM node WHERE id = ?1", [p], |r| {
@@ -727,7 +727,7 @@ fn local_today(conn: &Connection, ctx: &Ctx, place: Option<i64>) -> CoreResult<S
     }
 }
 
-fn plus_days(date: &str, n: u32) -> String {
+pub(crate) fn plus_days(date: &str, n: u32) -> String {
     localtime::add_days(date, n as i64).unwrap_or_else(|| date.to_string())
 }
 
@@ -781,7 +781,13 @@ fn has_copy(conn: &Connection, id: i64, person: i64, round: u32) -> CoreResult<b
     Ok(n > 0)
 }
 
-fn notify(conn: &Connection, ctx: &Ctx, person: i64, title: &str, due: &str) -> CoreResult<()> {
+pub(crate) fn notify(
+    conn: &Connection,
+    ctx: &Ctx,
+    person: i64,
+    title: &str,
+    due: &str,
+) -> CoreResult<()> {
     let (principal, mail): (Option<String>, Option<String>) = conn.query_row(
         "SELECT principal, work_email FROM person WHERE id = ?1",
         [person],
@@ -1176,6 +1182,8 @@ pub fn list(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Summary>> {
     }
     Ok(out)
 }
+
+pub mod doing;
 
 #[cfg(test)]
 mod tests;

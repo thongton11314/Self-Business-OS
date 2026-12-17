@@ -45,3 +45,4 @@ export const WelcomePage = lazy(() => import("./WelcomePage").then((m) => ({ def
 // New hires without access yet see their onboarding (#44: kept off the first load).
 export const OnboardingGate = lazy(() => import("../people/Hiring").then((m) => ({ default: m.OnboardingGate })));
 export const AskPanel = lazy(() => import("../assistant/AskPanel").then((m) => ({ default: m.AskPanel })));
+export const MyTrainingPage = lazy(() => import("../people/MyTraining").then((m) => ({ default: m.MyTrainingPage })));
