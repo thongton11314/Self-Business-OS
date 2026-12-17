@@ -2476,11 +2476,18 @@ type LeverView = variant {
     funding : FundingView;
   };
 };
+// For a job title, the other person license types that also satisfy it
+// ("any one of").
+type LicenseAnyOf = record { type_ids : vec nat64; title_id : nat64 };
 // A new license for a person or a place. Only the number's last 4
 // characters are kept.
 type LicenseInput = record {
+  // YYYY-MM-DD, when the type asks for it.
+  issued_on : opt text;
   issuer : text;
   person_id : opt nat64;
+  // "Something else": a type by name instead of `type_id` (then 0).
+  new_type : opt NewLicenseType;
   place_id : opt nat64;
   number : text;
   // YYYY-MM-DD; none for a license that doesn't expire.
@@ -2489,31 +2496,73 @@ type LicenseInput = record {
   // The card's photo in the files canister.
   file_id : opt nat64;
 };
+// Whether a license type asks for a photo of the card.
+type LicensePhoto = variant { No; Required; Optional };
 type LicenseTypeInput = record {
   id : opt nat64;
   // Held by a place (a salon license), not a person.
   for_place : bool;
-  // Places that require it (place licenses).
+  // False: it never runs out (no expiry, no reminders). Default true.
+  expires : opt bool;
+  // Places that require it (place licenses; the company for the business's).
   place_ids : vec nat64;
+  ask_issued_on : opt bool;
   name : text;
+  // Usually good for this many months (0 to 120), to suggest the next expiry.
+  valid_months : opt nat32;
+  // Reminder milestones in days before expiry, at most 4. Default 60, 30, 7.
+  remind_days : opt vec nat32;
+  // Shown in each reminder, such as classes needed before renewing.
+  renew_note : opt text;
+  // Titles in `title_ids` that any one of these other types also satisfies.
+  any_of : opt vec LicenseAnyOf;
   // Job titles that require it (person licenses).
   title_ids : vec nat64;
+  // Filled in as the issuer when someone adds this license.
+  issuer : opt text;
+  // A group to sort it under, such as "Professional".
+  group : opt text;
+  // Held by the business itself (the company is the only holder).
+  for_business : opt bool;
+  photo : opt LicensePhoto;
+  // Up to 12 characters for tight places.
+  short_name : opt text;
   company_id : nat64;
   archived : bool;
 };
 type LicenseTypeView = record {
   id : nat64;
+  // Made with "Something else" while adding a license; HR hasn't kept,
+  // renamed or folded it yet.
+  review : bool;
+  // Archived by merging into this type.
+  merged_into : opt nat64;
   for_place : bool;
+  expires : bool;
   place_ids : vec nat64;
+  ask_issued_on : bool;
   name : text;
+  valid_months : nat32;
+  // Latest first.
+  remind_days : vec nat32;
+  renew_note : text;
+  any_of : vec LicenseAnyOf;
   title_ids : vec nat64;
+  issuer : text;
+  group : text;
+  for_business : bool;
+  photo : LicensePhoto;
+  short_name : text;
   company_id : nat64;
   archived : bool;
+  // Licenses of this type on file.
+  on_file : nat32;
 };
 type LicenseView = record {
   id : nat64;
   // HR or the owner checked it against the card.
   checked : bool;
+  issued_on : opt text;
   type_name : text;
   // The last 4 characters of the number; the rest is never kept.
   number_last4 : text;
@@ -2920,6 +2969,14 @@ type NewLegalEntity = record {
   basis : BasisKey;
   fiscal_year_start_month : nat8;
   entity_type : EntityTypeKey;
+};
+// A license type nobody set up yet, named while adding a license
+// ("Something else"). It is made at once and marked for HR to review.
+type NewLicenseType = record {
+  name : text;
+  // Held by the business itself (the license's place is the company).
+  for_business : bool;
+  company_id : nat64;
 };
 // A company's opening balances: one balanced journal, dated the day before the
 // books start.
@@ -6102,6 +6159,9 @@ service : () -> {
   // a company it posts one journal; between companies, Due from and Due to in
   // each. Undoing either line undoes both. Returns the journals posted.
   match_bank_transfer : (nat64, nat64) -> (Result_7);
+  // Folds one license type into another (HR or the owner, #706): its licenses
+  // and requirements move, and it is archived. Returns how many licenses moved.
+  merge_license_types : (nat64, nat64) -> (Result_8);
   // The canister's health numbers: cycles, memory, update calls by method,
   // table sizes, balanced books, feeds and email. Owner, admins and controllers;
   // aggregates only (#42).

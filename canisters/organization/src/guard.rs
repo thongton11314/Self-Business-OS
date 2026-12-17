@@ -224,6 +224,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("licenses", Access::Guarded),
     ("save_license", Access::Guarded),
     ("check_license", Access::Guarded),
+    ("merge_license_types", Access::Guarded),
     ("my_licenses", Access::Guarded),
     ("job_change_band", Access::Guarded),
     ("request_job_change", Access::Guarded),

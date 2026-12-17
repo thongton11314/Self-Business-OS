@@ -1,29 +1,68 @@
-//! Licenses for people and places, with expiry reminders (#587, decision 0075,
-//! board 94).
+//! Licenses for people, places and the business, with expiry reminders (#587,
+//! decision 0075, board 94; flexible types #706, decision 0096, boards 138 to
+//! 140).
 //!
-//! A company names the license types it tracks, each for a person or a place,
-//! and which job titles or places require one. A license records its type,
-//! issuer, the number's last 4 characters (never more), its expiry and a card
-//! photo in Files. HR and the owner (`people.manage`) add and check licenses;
-//! a person can add their own, which counts once HR checks it. Managers read
+//! A company names the license types it tracks. Each type is held by a
+//! person, by each place or by the business itself, and carries its own
+//! group, usual issuer, short name, whether it runs out and for how long,
+//! reminder days, a renewal note and what to ask for. Job titles or places
+//! require a type, or any one of several ("any one of" groups). A license
+//! records its type, issuer, the number's last 4 characters (never more), its
+//! expiry and a card photo in Files. HR and the owner (`people.manage`) add,
+//! edit, merge and archive types and add and check licenses; a person can add
+//! their own, which counts once HR checks it. Anyone adding a license may name
+//! a type nobody set up yet ("Something else"): it is made at once, marked for
+//! review, and only HR or the owner keeps, renames or folds it. Managers read
 //! their places' licenses (`people.read`).
 //!
-//! The hourly run sends one task and one email for each of the 60, 30 and 7
-//! day milestones: to the person and their manager, or to the owner for a
-//! place license. An expired or missing license only warns when a manager
-//! schedules the person (the owner chose warn only); it never blocks clock-in.
+//! The hourly run sends one task and one email at each of a type's reminder
+//! milestones (60, 30 and 7 days unless the type says otherwise): to the
+//! person and their manager, or to the owners for a place's or the business's
+//! license. An expired or missing license only warns when a manager schedules
+//! the person (the owner chose warn only); it never blocks clock-in.
 
 use crate::access::{self, cap};
 use crate::hiring::{access_principals, owners};
 use crate::{audit, localtime, org, tasks, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 
-/// Reminder milestones, in days before expiry.
+/// Reminder milestones, in days before expiry, for a type that sets none.
 pub const MILESTONES: [i64; 3] = [60, 30, 7];
+/// At most this many reminder milestones per type.
+pub const MAX_REMINDERS: usize = 4;
 const MAX_NAME: usize = 80;
 const MAX_ISSUER: usize = 80;
+const MAX_GROUP: usize = 40;
+const MAX_SHORT: usize = 12;
+const MAX_NOTE: usize = 300;
 /// Licenses looked at per hourly run.
 const SCAN: i64 = 500;
+
+/// Whether a type asks for a photo of the card.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Photo {
+    No,
+    #[default]
+    Optional,
+    Required,
+}
+
+impl Photo {
+    fn code(self) -> i64 {
+        match self {
+            Photo::No => 0,
+            Photo::Optional => 1,
+            Photo::Required => 2,
+        }
+    }
+    fn from_code(c: i64) -> Self {
+        match c {
+            0 => Photo::No,
+            2 => Photo::Required,
+            _ => Photo::Optional,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TypeInput {
@@ -31,11 +70,53 @@ pub struct TypeInput {
     pub company_id: i64,
     pub name: String,
     pub for_place: bool,
+    /// Held by the business itself: a place license whose only holder is the company.
+    pub for_business: bool,
     pub archived: bool,
     /// Job titles that require it (person licenses).
     pub title_ids: Vec<i64>,
-    /// Places that require it (place licenses).
+    /// Places that require it (place licenses; the company for a business license).
     pub place_ids: Vec<i64>,
+    /// For a title in `title_ids`, the other person types that also satisfy
+    /// it ("any one of"). Titles not listed need this type itself.
+    pub any_of: Vec<(i64, Vec<i64>)>,
+    pub group: String,
+    pub issuer: String,
+    pub short_name: String,
+    /// False: it never runs out; no expiry and no reminders.
+    pub expires: bool,
+    /// Usually good for this many months; 0 when unknown.
+    pub valid_months: i64,
+    /// Reminder milestones in days before expiry, at most 4.
+    pub remind_days: Vec<i64>,
+    pub renew_note: String,
+    pub photo: Photo,
+    pub ask_issued_on: bool,
+}
+
+impl Default for TypeInput {
+    fn default() -> Self {
+        Self {
+            id: None,
+            company_id: 0,
+            name: String::new(),
+            for_place: false,
+            for_business: false,
+            archived: false,
+            title_ids: Vec::new(),
+            place_ids: Vec::new(),
+            any_of: Vec::new(),
+            group: String::new(),
+            issuer: String::new(),
+            short_name: String::new(),
+            expires: true,
+            valid_months: 0,
+            remind_days: MILESTONES.to_vec(),
+            renew_note: String::new(),
+            photo: Photo::Optional,
+            ask_issued_on: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,22 +125,52 @@ pub struct LicenseType {
     pub company_id: i64,
     pub name: String,
     pub for_place: bool,
+    pub for_business: bool,
     pub archived: bool,
     pub title_ids: Vec<i64>,
     pub place_ids: Vec<i64>,
+    pub any_of: Vec<(i64, Vec<i64>)>,
+    pub group: String,
+    pub issuer: String,
+    pub short_name: String,
+    pub expires: bool,
+    pub valid_months: i64,
+    pub remind_days: Vec<i64>,
+    pub renew_note: String,
+    pub photo: Photo,
+    pub ask_issued_on: bool,
+    /// Made with "Something else" and not yet reviewed by HR.
+    pub review: bool,
+    pub merged_into: Option<i64>,
+    /// Licenses of this type on file (every one, current or not).
+    pub on_file: u32,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A type nobody set up yet, named while adding a license ("Something else").
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NewType {
+    pub company_id: i64,
+    pub name: String,
+    /// Held by the business itself (the license's place is the company).
+    pub for_business: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LicenseInput {
+    /// Ignored when `new_type` is set.
     pub type_id: i64,
     pub person_id: Option<i64>,
     pub place_id: Option<i64>,
+    /// Empty: the type's usual issuer.
     pub issuer: String,
     /// The full number as typed; only its last 4 characters are kept.
     pub number: String,
     /// YYYY-MM-DD; none for a license that doesn't expire.
     pub expires_on: Option<String>,
     pub file_id: Option<i64>,
+    /// YYYY-MM-DD.
+    pub issued_on: Option<String>,
+    pub new_type: Option<NewType>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -82,9 +193,12 @@ pub struct License {
     pub checked: bool,
     pub added_by: String,
     pub added_at_ns: u64,
+    pub issued_on: Option<String>,
 }
 
 /// Someone or somewhere without a license their title or place requires.
+/// For an "any one of" group, `type_id` is the first type and `type_name`
+/// names them all ("Manicurist or Operator").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Missing {
     pub type_id: i64,
@@ -123,6 +237,24 @@ fn line(s: &str, max: usize, what: &str) -> CoreResult<String> {
     Ok(s.to_string())
 }
 
+/// Like `line`, but may be empty.
+fn optional_line(s: &str, max: usize, what: &str) -> CoreResult<String> {
+    if s.trim().is_empty() {
+        return Ok(String::new());
+    }
+    line(s, max, what)
+}
+
+fn date(d: Option<&str>, what: &str) -> CoreResult<Option<String>> {
+    match d.map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(d) => {
+            localtime::day_number(d).ok_or_else(|| invalid(format!("{what} is YYYY-MM-DD")))?;
+            Ok(Some(d.to_string()))
+        }
+    }
+}
+
 fn company_of(conn: &Connection, place: i64) -> CoreResult<i64> {
     let n = org::get(conn, place)?;
     Ok(n.legal_entity_id.unwrap_or(n.id))
@@ -155,20 +287,92 @@ fn is_me(conn: &Connection, ctx: &Ctx, person: i64) -> CoreResult<bool> {
     Ok(access_principals(conn, person)?.contains(&ctx.actor))
 }
 
-/// Adds or changes a license type and which titles or places require it
-/// (people.manage at the company).
+/// Reminder days as kept: "60,30,7".
+fn days_text(days: &[i64]) -> String {
+    days.iter()
+        .map(|d| d.to_string())
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn parse_days(s: &str) -> Vec<i64> {
+    s.split(',').filter_map(|d| d.trim().parse().ok()).collect()
+}
+
+/// Reminder days checked and sorted, latest first.
+fn check_days(days: &[i64], expires: bool) -> CoreResult<Vec<i64>> {
+    let mut out: Vec<i64> = days.to_vec();
+    out.sort_unstable_by(|a, b| b.cmp(a));
+    out.dedup();
+    if out.len() > MAX_REMINDERS || out.iter().any(|d| !(1..=365).contains(d)) {
+        return Err(invalid(format!(
+            "reminders: up to {MAX_REMINDERS}, each 1 to 365 days before it runs out"
+        )));
+    }
+    if expires && out.is_empty() {
+        return Err(invalid(
+            "pick at least one reminder for a license that runs out",
+        ));
+    }
+    Ok(out)
+}
+
+/// (company, for_place, for_business, archived) of a type.
+fn type_row(conn: &Connection, id: i64) -> CoreResult<(i64, bool, bool, bool)> {
+    conn.query_row(
+        "SELECT company_id, for_place, for_business, archived FROM license_type WHERE id = ?1",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+    )
+    .optional()?
+    .ok_or_else(|| CoreError::NotFound("no such license type".into()))
+}
+
+fn name_taken(e: rusqlite::Error) -> CoreError {
+    match e {
+        rusqlite::Error::SqliteFailure(f, _)
+            if f.code == rusqlite::ErrorCode::ConstraintViolation =>
+        {
+            invalid("the company already has a license type with this name; merge them instead")
+        }
+        e => e.into(),
+    }
+}
+
+/// Adds or changes a license type: its settings and which titles or places
+/// require it (people.manage at the company). Saving also marks a type made
+/// with "Something else" as reviewed.
 pub fn save_type(conn: &Connection, ctx: &Ctx, input: &TypeInput) -> CoreResult<i64> {
     signed_in(ctx)?;
     access::authorize(conn, ctx, cap::PEOPLE_MANAGE, input.company_id)?;
     let name = line(&input.name, MAX_NAME, "the license's name")?;
-    if input.for_place && !input.title_ids.is_empty() {
+    let group = optional_line(&input.group, MAX_GROUP, "the group")?;
+    let issuer = optional_line(&input.issuer, MAX_ISSUER, "who usually issues it")?;
+    let short = optional_line(&input.short_name, MAX_SHORT, "the short name")?;
+    let note = input.renew_note.trim().to_string();
+    if note.chars().count() > MAX_NOTE || note.chars().any(|c| c.is_control() && c != '\n') {
+        return Err(invalid(format!(
+            "the renewal note: up to {MAX_NOTE} characters"
+        )));
+    }
+    if !(0..=120).contains(&input.valid_months) {
+        return Err(invalid("usually good for: 0 to 120 months"));
+    }
+    let days = check_days(&input.remind_days, input.expires)?;
+    let for_place = input.for_place || input.for_business;
+    if for_place && !input.title_ids.is_empty() {
         return Err(invalid(
             "a place license is required by places, not job titles",
         ));
     }
-    if !input.for_place && !input.place_ids.is_empty() {
+    if !for_place && !input.place_ids.is_empty() {
         return Err(invalid(
             "a person's license is required by job titles, not places",
+        ));
+    }
+    if input.for_business && input.place_ids.iter().any(|p| *p != input.company_id) {
+        return Err(invalid(
+            "the business's license is held by the company only",
         ));
     }
     for p in &input.place_ids {
@@ -176,63 +380,120 @@ pub fn save_type(conn: &Connection, ctx: &Ctx, input: &TypeInput) -> CoreResult<
             return Err(invalid("a required place belongs to another company"));
         }
     }
+    for (title, others) in &input.any_of {
+        if !input.title_ids.contains(title) {
+            return Err(invalid("\"any one of\" is for a title that requires it"));
+        }
+        for o in others {
+            let (company, o_place, _, o_archived) = type_row(conn, *o)?;
+            if company != input.company_id || o_place || o_archived || Some(*o) == input.id {
+                return Err(invalid(
+                    "\"any one of\" lists other current person licenses of this company",
+                ));
+            }
+        }
+    }
     let id = match input.id {
         Some(id) => {
-            let company: i64 = conn
-                .query_row(
-                    "SELECT company_id FROM license_type WHERE id = ?1",
-                    [id],
-                    |r| r.get(0),
-                )
-                .optional()?
-                .ok_or_else(|| CoreError::NotFound("no such license type".into()))?;
+            let (company, was_place, was_business, _) = type_row(conn, id)?;
             if company != input.company_id {
                 return Err(invalid("a license type stays with its company"));
             }
+            if (was_place, was_business) != (for_place, input.for_business) {
+                let held: i64 = conn.query_row(
+                    "SELECT COUNT(*) FROM license WHERE type_id = ?1",
+                    [id],
+                    |r| r.get(0),
+                )?;
+                if held > 0 {
+                    return Err(invalid(
+                        "who holds it can't change once licenses are on file; make a new type and merge",
+                    ));
+                }
+            }
             conn.execute(
                 "UPDATE license_type SET name = ?2, for_place = ?3, archived = ?4,
-                     updated_by = ?5, updated_at_ns = ?6 WHERE id = ?1",
+                     updated_by = ?5, updated_at_ns = ?6, grp = ?7, issuer = ?8, short_name = ?9,
+                     for_business = ?10, expires = ?11, valid_months = ?12, remind_days = ?13,
+                     renew_note = ?14, photo = ?15, ask_issued_on = ?16, review = 0,
+                     merged_into = CASE WHEN ?4 THEN merged_into END
+                 WHERE id = ?1",
                 rusqlite::params![
                     id,
                     name,
-                    input.for_place,
+                    for_place,
                     input.archived,
                     ctx.actor,
-                    ctx.now_ns as i64
+                    ctx.now_ns as i64,
+                    group,
+                    issuer,
+                    short,
+                    input.for_business,
+                    input.expires,
+                    input.valid_months,
+                    days_text(&days),
+                    note,
+                    input.photo.code(),
+                    input.ask_issued_on,
                 ],
-            )?;
+            )
+            .map_err(name_taken)?;
             id
         }
         None => {
             conn.execute(
-                "INSERT INTO license_type (company_id, name, for_place, archived, updated_by, updated_at_ns)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT INTO license_type (company_id, name, for_place, archived, updated_by,
+                     updated_at_ns, grp, issuer, short_name, for_business, expires, valid_months,
+                     remind_days, renew_note, photo, ask_issued_on)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
                 rusqlite::params![
                     input.company_id,
                     name,
-                    input.for_place,
+                    for_place,
                     input.archived,
                     ctx.actor,
-                    ctx.now_ns as i64
+                    ctx.now_ns as i64,
+                    group,
+                    issuer,
+                    short,
+                    input.for_business,
+                    input.expires,
+                    input.valid_months,
+                    days_text(&days),
+                    note,
+                    input.photo.code(),
+                    input.ask_issued_on,
                 ],
             )
-            .map_err(|e| match e {
-                rusqlite::Error::SqliteFailure(f, _)
-                    if f.code == rusqlite::ErrorCode::ConstraintViolation =>
-                {
-                    invalid("the company already has a license with this name")
-                }
-                e => e.into(),
-            })?;
+            .map_err(name_taken)?;
             conn.last_insert_rowid()
         }
     };
     conn.execute("DELETE FROM license_requirement WHERE type_id = ?1", [id])?;
     for t in &input.title_ids {
+        let others: &[i64] = input
+            .any_of
+            .iter()
+            .find(|(title, _)| title == t)
+            .map(|(_, o)| o.as_slice())
+            .unwrap_or(&[]);
+        let group = if others.is_empty() {
+            0
+        } else {
+            any_of_group(conn, *t, others)?
+        };
         conn.execute(
-            "INSERT OR IGNORE INTO license_requirement (type_id, job_title_id) VALUES (?1, ?2)",
-            (id, t),
+            "INSERT OR IGNORE INTO license_requirement (type_id, job_title_id, any_of) VALUES (?1, ?2, ?3)",
+            (id, t, group),
         )?;
+        for o in others {
+            conn.execute(
+                "INSERT INTO license_requirement (type_id, job_title_id, place_id, any_of)
+                 VALUES (?1, ?2, 0, ?3)
+                 ON CONFLICT (type_id, job_title_id, place_id) DO UPDATE SET any_of = excluded.any_of",
+                (o, t, group),
+            )?;
+        }
     }
     for p in &input.place_ids {
         conn.execute(
@@ -250,56 +511,214 @@ pub fn save_type(conn: &Connection, ctx: &Ctx, input: &TypeInput) -> CoreResult<
     Ok(id)
 }
 
-fn requirements(conn: &Connection, type_id: i64) -> CoreResult<(Vec<i64>, Vec<i64>)> {
+/// The "any one of" group number for a title: the group one of `others`
+/// is already in, else a new one.
+fn any_of_group(conn: &Connection, title: i64, others: &[i64]) -> CoreResult<i64> {
+    for o in others {
+        let g: Option<i64> = conn
+            .query_row(
+                "SELECT any_of FROM license_requirement
+                 WHERE type_id = ?1 AND job_title_id = ?2 AND any_of != 0",
+                (o, title),
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(g) = g {
+            return Ok(g);
+        }
+    }
+    Ok(conn.query_row(
+        "SELECT COALESCE(MAX(any_of), 0) + 1 FROM license_requirement WHERE job_title_id = ?1",
+        [title],
+        |r| r.get(0),
+    )?)
+}
+
+type Requirements = (Vec<i64>, Vec<i64>, Vec<(i64, Vec<i64>)>);
+
+fn requirements(conn: &Connection, type_id: i64) -> CoreResult<Requirements> {
     let mut titles = Vec::new();
     let mut places = Vec::new();
-    for r in conn
+    let mut any_of = Vec::new();
+    let rows: Vec<(i64, i64, i64)> = conn
         .prepare_cached(
-            "SELECT job_title_id, place_id FROM license_requirement WHERE type_id = ?1
+            "SELECT job_title_id, place_id, any_of FROM license_requirement WHERE type_id = ?1
              ORDER BY job_title_id, place_id",
         )?
-        .query_map([type_id], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
-        })?
-    {
-        let (t, p) = r?;
+        .query_map([type_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    for (t, p, g) in rows {
         if t != 0 {
             titles.push(t);
+            if g != 0 {
+                let others: Vec<i64> = conn
+                    .prepare_cached(
+                        "SELECT r.type_id FROM license_requirement r
+                         JOIN license_type x ON x.id = r.type_id AND x.archived = 0
+                         WHERE r.job_title_id = ?1 AND r.any_of = ?2 AND r.type_id != ?3
+                         ORDER BY x.name",
+                    )?
+                    .query_map((t, g, type_id), |r| r.get(0))?
+                    .collect::<Result<_, _>>()?;
+                if !others.is_empty() {
+                    any_of.push((t, others));
+                }
+            }
         }
         if p != 0 {
             places.push(p);
         }
     }
-    Ok((titles, places))
+    Ok((titles, places, any_of))
 }
 
 /// A company's license types. Anyone signed in may read the names (a person
 /// adds their own license by type).
 pub fn types(conn: &Connection, ctx: &Ctx, company: i64) -> CoreResult<Vec<LicenseType>> {
     signed_in(ctx)?;
-    let rows: Vec<(i64, String, bool, bool)> = conn
-        .prepare_cached(
-            "SELECT id, name, for_place, archived FROM license_type WHERE company_id = ?1
-             ORDER BY archived, name",
-        )?
-        .query_map([company], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
-        })?
-        .collect::<Result<_, _>>()?;
-    rows.into_iter()
-        .map(|(id, name, for_place, archived)| {
-            let (title_ids, place_ids) = requirements(conn, id)?;
-            Ok(LicenseType {
-                id,
-                company_id: company,
-                name,
-                for_place,
-                archived,
-                title_ids,
-                place_ids,
-            })
+    let mut out = Vec::new();
+    let mut stmt = conn.prepare_cached(
+        "SELECT t.id, t.name, t.for_place, t.archived, t.for_business, t.grp, t.issuer,
+                t.short_name, t.expires, t.valid_months, t.remind_days, t.renew_note, t.photo,
+                t.ask_issued_on, t.review, t.merged_into,
+                (SELECT COUNT(*) FROM license l WHERE l.type_id = t.id)
+         FROM license_type t WHERE t.company_id = ?1
+         ORDER BY t.archived, t.grp = '', t.grp, t.name",
+    )?;
+    let rows = stmt.query_map([company], |r| {
+        Ok(LicenseType {
+            id: r.get(0)?,
+            company_id: company,
+            name: r.get(1)?,
+            for_place: r.get(2)?,
+            archived: r.get(3)?,
+            for_business: r.get(4)?,
+            group: r.get(5)?,
+            issuer: r.get(6)?,
+            short_name: r.get(7)?,
+            expires: r.get(8)?,
+            valid_months: r.get(9)?,
+            remind_days: parse_days(&r.get::<_, String>(10)?),
+            renew_note: r.get(11)?,
+            photo: Photo::from_code(r.get(12)?),
+            ask_issued_on: r.get(13)?,
+            review: r.get(14)?,
+            merged_into: r.get(15)?,
+            on_file: r.get::<_, i64>(16)? as u32,
+            title_ids: Vec::new(),
+            place_ids: Vec::new(),
+            any_of: Vec::new(),
         })
-        .collect()
+    })?;
+    for r in rows {
+        let mut t = r?;
+        (t.title_ids, t.place_ids, t.any_of) = requirements(conn, t.id)?;
+        out.push(t);
+    }
+    Ok(out)
+}
+
+/// Folds one type into another (people.manage at the company): its licenses
+/// (numbers, dates, photos, checks) and requirements move, and it is
+/// archived, noting where they went. Both must be held by the same kind of
+/// holder. Returns how many licenses moved.
+pub fn merge_types(conn: &Connection, ctx: &Ctx, from: i64, into: i64) -> CoreResult<u32> {
+    signed_in(ctx)?;
+    if from == into {
+        return Err(invalid("pick another type to merge into"));
+    }
+    let (company, place, business, _) = type_row(conn, from)?;
+    access::authorize(conn, ctx, cap::PEOPLE_MANAGE, company)?;
+    let (into_company, into_place, into_business, into_archived) = type_row(conn, into)?;
+    if into_company != company {
+        return Err(invalid("both types must belong to the same company"));
+    }
+    if into_archived {
+        return Err(invalid("restore the type you merge into first"));
+    }
+    if (place, business) != (into_place, into_business) {
+        return Err(invalid(
+            "both types must be held by the same kind of holder",
+        ));
+    }
+    let moved = conn.execute(
+        "UPDATE license SET type_id = ?2 WHERE type_id = ?1",
+        (from, into),
+    )?;
+    conn.execute(
+        "INSERT OR IGNORE INTO license_requirement (type_id, job_title_id, place_id, any_of)
+         SELECT ?2, job_title_id, place_id, any_of FROM license_requirement WHERE type_id = ?1",
+        (from, into),
+    )?;
+    conn.execute("DELETE FROM license_requirement WHERE type_id = ?1", [from])?;
+    conn.execute(
+        "UPDATE license_type SET archived = 1, review = 0, merged_into = ?2,
+             updated_by = ?3, updated_at_ns = ?4 WHERE id = ?1",
+        rusqlite::params![from, into, ctx.actor, ctx.now_ns as i64],
+    )?;
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("license_type.merge")
+            .node(company)
+            .record(&format!("license_type:{from}"))
+            .after(format!("into license_type:{into}, {moved} licenses").as_bytes()),
+    )?;
+    Ok(moved as u32)
+}
+
+/// The type a "Something else" license goes under: one of the company's
+/// types with that name (any case), else a new one marked for review.
+fn something_else(conn: &Connection, ctx: &Ctx, nt: &NewType, for_place: bool) -> CoreResult<i64> {
+    let name = line(&nt.name, MAX_NAME, "the license's name")?;
+    let for_place = for_place || nt.for_business;
+    let found: Option<(i64, bool, bool, bool)> = conn
+        .query_row(
+            "SELECT id, for_place, for_business, archived FROM license_type
+             WHERE company_id = ?1 AND name = ?2 COLLATE NOCASE",
+            rusqlite::params![nt.company_id, name],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()?;
+    if let Some((id, place, business, archived)) = found {
+        if archived {
+            return Err(invalid(format!(
+                "{name} is no longer used; ask HR to restore it"
+            )));
+        }
+        if (place, business) != (for_place, nt.for_business) {
+            return Err(invalid(format!(
+                "{name} is already a license type held by someone else; pick it from the list"
+            )));
+        }
+        return Ok(id);
+    }
+    org::get(conn, nt.company_id)?;
+    if company_of(conn, nt.company_id)? != nt.company_id {
+        return Err(invalid("pick the company"));
+    }
+    conn.execute(
+        "INSERT INTO license_type (company_id, name, for_place, for_business, review,
+             updated_by, updated_at_ns)
+         VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6)",
+        rusqlite::params![
+            nt.company_id,
+            name,
+            for_place,
+            nt.for_business,
+            ctx.actor,
+            ctx.now_ns as i64
+        ],
+    )?;
+    let id = conn.last_insert_rowid();
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("license_type.new")
+            .node(nt.company_id)
+            .record(&format!("license_type:{id}")),
+    )?;
+    Ok(id)
 }
 
 /// The last 4 letters or digits of a number, as kept.
@@ -315,14 +734,39 @@ pub fn last4(number: &str) -> CoreResult<String> {
 }
 
 /// Adds a license. HR and the owner add anyone's, checked at once; a person
-/// adds their own, which counts once HR checks it.
+/// adds their own, which counts once HR checks it. With `new_type` the type
+/// is found by name or made for review ("Something else"); nothing is kept
+/// if the license itself is refused (the call is one transaction).
 pub fn save(conn: &Connection, ctx: &Ctx, input: &LicenseInput) -> CoreResult<i64> {
     signed_in(ctx)?;
-    let (company, for_place, archived): (i64, bool, bool) = conn
+    let type_id = match &input.new_type {
+        Some(nt) => something_else(conn, ctx, nt, input.place_id.is_some())?,
+        None => input.type_id,
+    };
+    let (company, for_place, for_business, archived, expires, photo, issuer_default): (
+        i64,
+        bool,
+        bool,
+        bool,
+        bool,
+        i64,
+        String,
+    ) = conn
         .query_row(
-            "SELECT company_id, for_place, archived FROM license_type WHERE id = ?1",
-            [input.type_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            "SELECT company_id, for_place, for_business, archived, expires, photo, issuer
+             FROM license_type WHERE id = ?1",
+            [type_id],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
         )
         .optional()?
         .ok_or_else(|| CoreError::NotFound("no such license type".into()))?;
@@ -357,6 +801,9 @@ pub fn save(conn: &Connection, ctx: &Ctx, input: &LicenseInput) -> CoreResult<i6
             if company_of(conn, place)? != company {
                 return Err(invalid("this place belongs to another company"));
             }
+            if for_business && place != company {
+                return Err(invalid("the business's license is held by the company"));
+            }
             access::authorize(conn, ctx, cap::PEOPLE_MANAGE, place)?;
             true
         }
@@ -366,31 +813,38 @@ pub fn save(conn: &Connection, ctx: &Ctx, input: &LicenseInput) -> CoreResult<i6
             ))
         }
     };
-    let issuer = line(&input.issuer, MAX_ISSUER, "who issued it")?;
-    let number = last4(&input.number)?;
-    let expires = match input.expires_on.as_deref().map(str::trim) {
-        None | Some("") => None,
-        Some(d) => {
-            localtime::day_number(d).ok_or_else(|| invalid("an expiry is YYYY-MM-DD"))?;
-            Some(d.to_string())
-        }
+    let issuer = if input.issuer.trim().is_empty() && !issuer_default.is_empty() {
+        issuer_default
+    } else {
+        line(&input.issuer, MAX_ISSUER, "who issued it")?
     };
+    let number = last4(&input.number)?;
+    let expires_on = if expires {
+        date(input.expires_on.as_deref(), "an expiry")?
+    } else {
+        None
+    };
+    let issued_on = date(input.issued_on.as_deref(), "an issue date")?;
+    if Photo::from_code(photo) == Photo::Required && input.file_id.is_none() {
+        return Err(invalid("add a photo of the card"));
+    }
     conn.execute(
         "INSERT INTO license (type_id, person_id, place_id, issuer, number_last4, expires_on,
-             file_id, added_by, added_at_ns, checked_by, checked_at_ns)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+             file_id, added_by, added_at_ns, checked_by, checked_at_ns, issued_on)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         rusqlite::params![
-            input.type_id,
+            type_id,
             input.person_id,
             input.place_id,
             issuer,
             number,
-            expires,
+            expires_on,
             input.file_id,
             ctx.actor,
             ctx.now_ns as i64,
             checked.then_some(&ctx.actor),
             checked.then_some(ctx.now_ns as i64),
+            issued_on,
         ],
     )?;
     let id = conn.last_insert_rowid();
@@ -454,7 +908,7 @@ fn current(conn: &Connection) -> CoreResult<Vec<(License, i64)>> {
         "SELECT l.id, l.type_id, t.name, l.person_id, l.place_id, l.issuer, l.number_last4,
                 l.expires_on, l.file_id, l.checked_by IS NOT NULL, l.added_by, l.added_at_ns,
                 t.company_id,
-                COALESCE(p.display_name, n.name)
+                COALESCE(p.display_name, n.name), l.issued_on
          FROM license l JOIN license_type t ON t.id = l.type_id
          LEFT JOIN person p ON p.id = l.person_id
          LEFT JOIN node n ON n.id = l.place_id
@@ -484,6 +938,7 @@ fn current(conn: &Connection) -> CoreResult<Vec<(License, i64)>> {
                 checked: r.get(9)?,
                 added_by: r.get(10)?,
                 added_at_ns: r.get::<_, i64>(11)? as u64,
+                issued_on: r.get(14)?,
             },
             r.get::<_, i64>(12)?,
         ))
@@ -585,37 +1040,92 @@ pub fn mine(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<License>> {
     Ok(out)
 }
 
+/// What a job title needs at a company: each entry is one type, or an "any
+/// one of" group where holding one is enough.
+fn needs(conn: &Connection, title: i64, company: i64) -> CoreResult<Vec<Vec<(i64, String)>>> {
+    let rows: Vec<(i64, String, i64)> = conn
+        .prepare_cached(
+            "SELECT t.id, t.name, r.any_of FROM license_requirement r
+             JOIN license_type t ON t.id = r.type_id
+             WHERE r.job_title_id = ?1 AND t.company_id = ?2 AND t.archived = 0
+             ORDER BY r.any_of, t.name",
+        )?
+        .query_map((title, company), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut out: Vec<Vec<(i64, String)>> = Vec::new();
+    let mut last = 0;
+    for (id, name, g) in rows {
+        if g != 0 && g == last {
+            if let Some(group) = out.last_mut() {
+                group.push((id, name));
+                continue;
+            }
+        }
+        out.push(vec![(id, name)]);
+        last = g;
+    }
+    Ok(out)
+}
+
+/// "Manicurist or Operator".
+fn names(group: &[(i64, String)]) -> String {
+    group
+        .iter()
+        .map(|(_, n)| n.as_str())
+        .collect::<Vec<_>>()
+        .join(" or ")
+}
+
 /// Every required license nobody has on file: people by their current job's
-/// title, places by their requirement.
+/// title (one of an "any one of" group is enough), places by their
+/// requirement.
 fn missing_all(conn: &Connection, now_ns: u64) -> CoreResult<Vec<Missing>> {
     let today = localtime::local_date(now_ns, "America/Chicago");
     let mut out = Vec::new();
-    let people: Vec<(i64, String, i64, String, i64, String)> = conn
+    let jobs: Vec<(i64, i64, i64, String, i64, String)> = conn
         .prepare_cached(
-            "SELECT DISTINCT t.id, t.name, p.id, p.display_name,
+            "SELECT DISTINCT j.job_title_id, j.company_id, p.id, p.display_name,
                     COALESCE(j.location_id, j.company_id), n.name
-             FROM license_requirement r JOIN license_type t ON t.id = r.type_id
-             JOIN job j ON j.job_title_id = r.job_title_id AND j.company_id = t.company_id
-             JOIN person p ON p.id = j.person_id
+             FROM job j JOIN person p ON p.id = j.person_id
              JOIN node n ON n.id = COALESCE(j.location_id, j.company_id)
-             WHERE r.job_title_id != 0 AND t.archived = 0
+             WHERE j.job_title_id IN (SELECT job_title_id FROM license_requirement WHERE job_title_id != 0)
                AND (j.end_date IS NULL OR j.end_date >= ?1)
-               AND NOT EXISTS (SELECT 1 FROM license l WHERE l.type_id = t.id AND l.person_id = p.id)
-             ORDER BY p.display_name",
+             ORDER BY p.display_name, p.id",
         )?
         .query_map([&today], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
         })?
         .collect::<Result<_, _>>()?;
-    for (type_id, type_name, person, holder, place_id, place) in people {
-        out.push(Missing {
-            type_id,
-            type_name,
-            person_id: Some(person),
-            holder,
-            place_id,
-            place,
-        });
+    let mut seen: std::collections::HashSet<(i64, i64)> = std::collections::HashSet::new();
+    for (title, company, person, holder, place_id, place) in jobs {
+        for group in needs(conn, title, company)? {
+            let first = group[0].0;
+            if seen.contains(&(person, first)) {
+                continue;
+            }
+            let mut held = false;
+            for (t, _) in &group {
+                held |= conn
+                    .query_row(
+                        "SELECT 1 FROM license WHERE type_id = ?1 AND person_id = ?2 LIMIT 1",
+                        (t, person),
+                        |_| Ok(()),
+                    )
+                    .optional()?
+                    .is_some();
+            }
+            if !held {
+                seen.insert((person, first));
+                out.push(Missing {
+                    type_id: first,
+                    type_name: names(&group),
+                    person_id: Some(person),
+                    holder: holder.clone(),
+                    place_id,
+                    place: place.clone(),
+                });
+            }
+        }
     }
     let places: Vec<(i64, String, i64, String)> = conn
         .prepare_cached(
@@ -644,33 +1154,55 @@ fn missing_all(conn: &Connection, now_ns: u64) -> CoreResult<Vec<Missing>> {
 /// their title requires that is missing, unchecked or expired on that day.
 /// Warn only: it never blocks.
 pub fn schedule_warning(conn: &Connection, person: i64, day: &str) -> CoreResult<Option<String>> {
-    let needed: Vec<(i64, String)> = conn
+    let titles: Vec<(i64, i64)> = conn
         .prepare_cached(
-            "SELECT DISTINCT t.id, t.name FROM job j
-             JOIN license_requirement r ON r.job_title_id = j.job_title_id AND r.job_title_id != 0
-             JOIN license_type t ON t.id = r.type_id AND t.company_id = j.company_id AND t.archived = 0
-             WHERE j.person_id = ?1 AND j.start_date <= ?2 AND (j.end_date IS NULL OR j.end_date >= ?2)
-             ORDER BY t.name",
+            "SELECT DISTINCT j.job_title_id, j.company_id FROM job j
+             WHERE j.person_id = ?1 AND j.job_title_id IS NOT NULL
+               AND j.start_date <= ?2 AND (j.end_date IS NULL OR j.end_date >= ?2)",
         )?
-        .query_map(rusqlite::params![person, day], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .query_map(rusqlite::params![person, day], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?
         .collect::<Result<_, _>>()?;
-    for (type_id, name) in needed {
-        let best: Option<Option<String>> = conn
-            .query_row(
-                "SELECT expires_on FROM license WHERE type_id = ?1 AND person_id = ?2
-                   AND checked_by IS NOT NULL
-                 ORDER BY COALESCE(expires_on, '9999') DESC LIMIT 1",
-                (type_id, person),
-                |r| r.get(0),
-            )
-            .optional()?;
-        match best {
-            None => return Ok(Some(format!("No checked {name} license on file"))),
-            Some(Some(e)) if e.as_str() < day => {
-                return Ok(Some(format!("{name} license expired on {e}")))
+    let mut groups: Vec<Vec<(i64, String)>> = Vec::new();
+    for (title, company) in titles {
+        for g in needs(conn, title, company)? {
+            if !groups.contains(&g) {
+                groups.push(g);
             }
-            _ => {}
         }
+    }
+    groups.sort_by_key(|g| names(g));
+    for group in groups {
+        let mut valid = false;
+        let mut expired: Option<(String, String)> = None;
+        for (type_id, name) in &group {
+            let best: Option<Option<String>> = conn
+                .query_row(
+                    "SELECT expires_on FROM license WHERE type_id = ?1 AND person_id = ?2
+                       AND checked_by IS NOT NULL
+                     ORDER BY COALESCE(expires_on, '9999') DESC LIMIT 1",
+                    (type_id, person),
+                    |r| r.get(0),
+                )
+                .optional()?;
+            match best {
+                None => {}
+                Some(Some(e)) if e.as_str() < day => {
+                    if expired.as_ref().is_none_or(|(_, x)| e > *x) {
+                        expired = Some((name.clone(), e));
+                    }
+                }
+                Some(_) => valid = true,
+            }
+        }
+        if valid {
+            continue;
+        }
+        return Ok(Some(match expired {
+            Some((name, e)) => format!("{name} license expired on {e}"),
+            None => format!("No checked {} license on file", names(&group)),
+        }));
     }
     Ok(None)
 }
@@ -689,9 +1221,12 @@ fn address_of(conn: &Connection, principal: &str) -> CoreResult<Option<String>> 
         .flatten())
 }
 
-/// Hourly: for each license reaching 60, 30 or 7 days before expiry, one
-/// task and one email to the person and their manager (place licenses: the
-/// owner), once per milestone. Returns how many licenses were reminded.
+/// Hourly: for each license reaching one of its type's reminder milestones
+/// (60, 30 and 7 days unless the type says otherwise), one task and one email
+/// to the person and their manager (place and business licenses: the
+/// owners), once per milestone. Only the nearest milestone not yet passed
+/// counts, so changing a type's days never sends a reminder for a milestone
+/// already behind. Returns how many licenses were reminded.
 pub fn remind(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
     let ctx = Ctx::system(now_ns);
     let mut sent = 0;
@@ -704,15 +1239,26 @@ pub fn remind(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
         if left < 0 {
             continue;
         }
-        let due: Vec<i64> = MILESTONES.iter().copied().filter(|m| left <= *m).collect();
-        if due.is_empty() {
+        let (expires, days, note): (bool, String, String) = conn.query_row(
+            "SELECT expires, remind_days, renew_note FROM license_type WHERE id = ?1",
+            [l.type_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?;
+        if !expires {
             continue;
         }
+        let due: Vec<i64> = parse_days(&days)
+            .into_iter()
+            .filter(|m| left <= *m)
+            .collect();
+        let Some(nearest) = due.iter().copied().min() else {
+            continue;
+        };
         let done: Vec<i64> = conn
             .prepare_cached("SELECT days FROM license_reminder WHERE license_id = ?1")?
             .query_map([l.id], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
-        if due.iter().all(|m| done.contains(m)) {
+        if done.contains(&nearest) {
             continue;
         }
         for m in &due {
@@ -749,8 +1295,15 @@ pub fn remind(conn: &Connection, now_ns: u64) -> CoreResult<u32> {
             if let Some(addr) = address_of(conn, p)? {
                 let text = format!(
                     "{}'s {} license (ending {}) expires on {expires}, in {left} days. \
-                     Add the renewed license in Business OS under People › Licenses.",
-                    l.holder, l.type_name, l.number_last4
+                     Add the renewed license in Business OS under People › Licenses.{}",
+                    l.holder,
+                    l.type_name,
+                    l.number_last4,
+                    if note.is_empty() {
+                        String::new()
+                    } else {
+                        format!("\n\nBefore renewing: {note}")
+                    }
                 );
                 crate::email::enqueue(conn, &ctx, "license_reminder", &addr, &title, &text, None)?;
             }
@@ -776,36 +1329,36 @@ pub(crate) fn hire_status(
     title: Option<i64>,
 ) -> CoreResult<Option<(u32, u32, Option<u64>)>> {
     let Some(title) = title else { return Ok(None) };
-    let types: Vec<i64> = conn
-        .prepare_cached(
-            "SELECT t.id FROM license_requirement r JOIN license_type t ON t.id = r.type_id
-             WHERE r.job_title_id = ?1 AND t.company_id = ?2 AND t.archived = 0",
-        )?
-        .query_map((title, company), |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    if types.is_empty() {
+    let groups = needs(conn, title, company)?;
+    if groups.is_empty() {
         return Ok(None);
     }
     let mut checked = 0;
     let mut at: Option<u64> = None;
     if let Some(p) = person {
-        for t in &types {
-            let c: Option<i64> = conn
-                .query_row(
-                    "SELECT MAX(checked_at_ns) FROM license WHERE type_id = ?1 AND person_id = ?2
-                       AND checked_by IS NOT NULL",
-                    (t, p),
-                    |r| r.get(0),
-                )
-                .optional()?
-                .flatten();
-            if let Some(c) = c {
+        for group in &groups {
+            let mut best: Option<u64> = None;
+            for (t, _) in group {
+                let c: Option<i64> = conn
+                    .query_row(
+                        "SELECT MAX(checked_at_ns) FROM license WHERE type_id = ?1 AND person_id = ?2
+                           AND checked_by IS NOT NULL",
+                        (t, p),
+                        |r| r.get(0),
+                    )
+                    .optional()?
+                    .flatten();
+                if let Some(c) = c {
+                    best = best.max(Some(c as u64));
+                }
+            }
+            if best.is_some() {
                 checked += 1;
-                at = at.max(Some(c as u64));
+                at = at.max(best);
             }
         }
     }
-    Ok(Some((types.len() as u32, checked, at)))
+    Ok(Some((groups.len() as u32, checked, at)))
 }
 
 #[cfg(test)]
