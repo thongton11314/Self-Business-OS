@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 source scripts/config.sh
 source scripts/invariants.sh
 ENV="${1:?environment}"; shift || true
+canisters_for "$ENV"
 BEFORE=""
 if [[ "${1:-}" == --before ]]; then BEFORE="${2:?file}"; shift 2; fi
 for c in "${BACKEND_CANISTERS[@]}"; do

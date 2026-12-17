@@ -42,6 +42,18 @@ canisters:
         locked: true
         shrink: true
 
+  # Gateway for the owner's own Claude or ChatGPT (#522, decision 0085): the only
+  # canister the frontend's /.well-known/ic-architecture lists for DFINITY's ICP
+  # connector. Stores nothing; forwards Ask's read tools to the organization
+  # canister as the caller. In staging only until the owner approves production.
+  - name: assistant
+    recipe:
+      type: "@dfinity/rust@v3.4.0"
+      configuration:
+        candid: canisters/assistant/assistant.did
+        locked: true
+        shrink: true
+
   - name: frontend
     recipe:
       type: "@dfinity/static-site@v1.0.0"
@@ -58,7 +70,7 @@ environments:
   # Spend is capped at about $2/month by scripts/staging-budget-guard.sh.
   - name: staging
     network: ic
-    canisters: [directory, organization, files, frontend]
+    canisters: [directory, organization, files, frontend, assistant]
     settings:
       directory: &staging_backend
         freezing_threshold: 30d
@@ -69,6 +81,7 @@ environments:
         status_visibility: controllers
       organization: *staging_backend
       files: *staging_backend
+      assistant: *staging_backend
       frontend:
         freezing_threshold: 30d
         reserved_cycles_limit: 0
