@@ -119,7 +119,7 @@ Board 95. A company keeps documents (`hr_doc`) of three kinds: read and sign (a 
 - **Screens:** People › Documents (`/people/documents`, HR and owners: the documents, versions, how many signed, a new version), the person's page (signed or not; HR opens the copy, uploads for them and marks reviewed), Me (Your documents), and the new hire's phone page (Documents to sign).
 - **Joining:** a step "Documents signed" waits on the person and counts what is left; an upload counts once HR reviews it, and a later version doesn't reopen it.
 
-Choices: the signed copy is rebuilt from the stored text on request rather than stored as a second file, because the text, the version and its fingerprint already fix it exactly; HR uploads for a new hire before day one (the new hire's access before day one stays limited to signing, as the issue says); pay amounts stay out of the offer letter because pay rates are sealed (0034), pending the owner's answer (#636).
+Choices: the signed copy is rebuilt from the stored text on request rather than stored as a second file, because the text, the version and its fingerprint already fix it exactly; HR uploads for a new hire before day one (the new hire's access before day one stays limited to signing, as the issue says); pay amounts stay out of the offer letter because pay rates are sealed (0034); the owner confirmed this in [0089](../decisions/0089-no-pay-amount-in-offer-letters.md) (#636).
 
 ## Pay and job changes with a date (#589)
 
