@@ -4261,12 +4261,20 @@ type ScenarioOutcomeView = record {
   lowest_month : nat32;
   profit_3y_cents : int64;
 };
+type SchedulePersonView = record {
+  id : nat64;
+  name : text;
+  // Required training that is late or expired (#627): scheduling them asks
+  // to confirm. Empty when all is done.
+  training_late : vec text;
+  training_expired : bool;
+};
 // A place's week, Monday first, drafts included.
 type ScheduleWeekView = record {
   week_start : text;
   shifts : vec ShiftView;
   time_zone : text;
-  people : vec PerfAreaView;
+  people : vec SchedulePersonView;
   place_id : nat64;
 };
 type SealedCopyView = record {
