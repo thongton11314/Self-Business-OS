@@ -74,6 +74,7 @@ function WhatHappens({ plan, nodes, managers }: { plan: MovePlanView; nodes: rea
         <li>{t("jobMove.timesheets")}</li>
         {plan.shifts_removed > 0 && <li>{t("jobMove.shifts", { count: String(plan.shifts_removed), from })}</li>}
         {plan.claims_waiting > 0 && <li>{t("jobMove.claims", { count: String(plan.claims_waiting) })}</li>}
+        {plan.items_held.length > 0 && <li>{t("jobMove.items", { items: plan.items_held.join(", "), from })}</li>}
         <li>{plan.new_employer ? t("jobMove.newEmployer", { to }) : t("jobMove.sameEmployer")}</li>
         <li>{t("jobMove.told")}</li>
       </ul>

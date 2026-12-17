@@ -111,6 +111,20 @@ fn staff_ask_a_manager_approves_and_the_shift_is_published() {
     assert_eq!(shifts.len(), 1);
     assert!(shifts[0].published);
     assert_eq!(shifts[0].person_id, ann);
+    // Needs you compares timesheets with these published hours (#617).
+    let week = |w: &str| tasks::scheduled_minutes(&s.conn, ann, s.location_1, w).unwrap();
+    assert_eq!(week("2026-12-21"), 8 * 60);
+    assert_eq!(week("2026-12-28"), 0);
+    let check = |worked, scheduled, overtime| tasks::SheetCheck {
+        worked_min: worked,
+        scheduled_min: scheduled,
+        overtime_min: overtime,
+    };
+    assert!(check(480, 480, 0).matches());
+    assert!(check(495, 480, 0).matches());
+    assert!(!check(496, 480, 0).matches());
+    assert!(!check(480, 480, 30).matches());
+    assert!(!check(0, 0, 0).matches());
     assert!(titles(&s, ANN, now() + NS_PER_HOUR)
         .iter()
         .any(|t| t.starts_with("You got the shift on 2026-12-26")));

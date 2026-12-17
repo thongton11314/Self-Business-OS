@@ -1,14 +1,14 @@
 //! Builds the migration list from the files in `src/migrations` (#662, decision 0086).
 //!
-//! A file is `NNNN_slug.sql` (the 106 numbered migrations from before the
+//! A file is `NNNN_slug.sql` (the 113 numbered migrations from before the
 //! switch, never renamed) or `YYYYMMDDHHMM_slug.sql` (every new one, stamped in
 //! UTC). The number in front is the version stored in `schema_migration`.
 //! The list is sorted by version; a duplicate version, a stamp that isn't a real
-//! date, or a numbered file above 0106 stops the build.
+//! date, or a numbered file above 0113 stops the build.
 use std::{env, fmt::Write, fs, path::Path};
 
 /// The last numbered migration; everything after is time-stamped.
-const LAST_NUMBERED: u64 = 106;
+const LAST_NUMBERED: u64 = 113;
 
 fn main() {
     let dir = Path::new("src/migrations");

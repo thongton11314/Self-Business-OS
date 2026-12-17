@@ -176,6 +176,7 @@ pub fn accept(conn: &Connection, ctx: &Ctx, s: &Suggestion) -> CoreResult<i64> {
             archived: false,
             lines_matched: 0,
             approved: false,
+            for_difference: false,
         },
     )?;
     audit::record(

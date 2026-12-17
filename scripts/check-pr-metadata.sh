@@ -134,7 +134,7 @@ fi
 
 # Rule 6 (decision 0086, #662): a new migration is named YYYYMMDDHHMM_slug.sql
 # (UTC), stamped later than every migration on the base, so migrations apply
-# in one order everywhere. Numbered files stop at 0106. Renamed files show up
+# in one order everywhere. Numbered files stop at 0113. Renamed files show up
 # under their new name.
 new_migrations="$(grep -E "^$migrations_dir/[^/]+\.sql$" <<<"$files" | sed 's#.*/##' | sort -u || true)"
 if [[ -z "$new_migrations" ]]; then
