@@ -112,6 +112,7 @@ pub mod sensitive;
 pub mod setup;
 pub mod shares;
 pub mod shift_requests;
+pub mod shift_swaps;
 pub mod signin_move;
 pub mod simplefin;
 pub mod square;

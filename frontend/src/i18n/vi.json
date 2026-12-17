@@ -17894,5 +17894,221 @@
   "ask.step.training_progress": {
     "text": "Đọc tiến độ đào tạo",
     "source": "4cad5bdc"
+  },
+  "swap.status.asking": {
+    "text": "Chờ đồng nghiệp",
+    "source": "727f1a9f"
+  },
+  "swap.status.pending": {
+    "text": "Chờ duyệt",
+    "source": "92a54e06"
+  },
+  "swap.status.offered": {
+    "text": "Đã mời mọi người",
+    "source": "0ad3e96a"
+  },
+  "swap.status.approved": {
+    "text": "Đã duyệt",
+    "source": "c699109a"
+  },
+  "swap.status.declined": {
+    "text": "Bị từ chối",
+    "source": "56d6cf67"
+  },
+  "swap.status.sentBack": {
+    "text": "Bị trả lại",
+    "source": "4acec77a"
+  },
+  "swap.status.cancelled": {
+    "text": "Đã hủy",
+    "source": "a62b09bc"
+  },
+  "swap.status.outOfDate": {
+    "text": "Đã cũ",
+    "source": "1093b714"
+  },
+  "swap.status.expired": {
+    "text": "Hết hạn",
+    "source": "bca9f3d2"
+  },
+  "swap.summarySwap": {
+    "text": "{from} và {to} đổi ca {mine} lấy {theirs}",
+    "source": "953e7f83"
+  },
+  "swap.summaryGive": {
+    "text": "{from} nhường ca {shift} cho {to}",
+    "source": "d997d410"
+  },
+  "swap.summaryAnyone": {
+    "text": "{from} nhường ca {shift}",
+    "source": "0552875d"
+  },
+  "swap.menu": {
+    "text": "Thêm cho ca {shift}",
+    "source": "e309edb5"
+  },
+  "swap.swap": {
+    "text": "Đổi ca",
+    "source": "e519d36e"
+  },
+  "swap.giveAway": {
+    "text": "Nhường ca",
+    "source": "3b45db36"
+  },
+  "swap.cantMake": {
+    "text": "Không đi làm được",
+    "source": "d7de4905"
+  },
+  "swap.swapTitle": {
+    "text": "Đổi ca {shift}",
+    "source": "6e2a9654"
+  },
+  "swap.giveTitle": {
+    "text": "Nhường ca {shift}",
+    "source": "2b7f8d1c"
+  },
+  "swap.cantTitle": {
+    "text": "Không làm được ca {shift}",
+    "source": "d6e3ef3a"
+  },
+  "swap.cantHelp": {
+    "text": "Mọi người ở nơi làm việc có thể xin ca này. Ca vẫn là của bạn cho đến khi quản lý duyệt cho người khác; nếu 24 giờ trước ca không ai nhận, ca vẫn là của bạn.",
+    "source": "8faaa03f"
+  },
+  "swap.noShiftsToSwap": {
+    "text": "Tuần đó không ai ở đây có ca để đổi.",
+    "source": "9ec83c60"
+  },
+  "swap.noCoworkers": {
+    "text": "Ngày đó không có ai khác làm ở nơi này.",
+    "source": "cfa41a26"
+  },
+  "swap.coworker": {
+    "text": "Đồng nghiệp",
+    "source": "21e13e85"
+  },
+  "swap.pick": {
+    "text": "Chọn…",
+    "source": "8718c132"
+  },
+  "swap.theirShift": {
+    "text": "Ca của {name}",
+    "source": "b81dd172"
+  },
+  "swap.offerEveryone": {
+    "text": "Mời mọi người",
+    "source": "9beba40f"
+  },
+  "swap.ask": {
+    "text": "Gửi yêu cầu",
+    "source": "7cfd61b2"
+  },
+  "swap.close": {
+    "text": "Đóng",
+    "source": "cd86acc3"
+  },
+  "swap.sent": {
+    "text": "Đã gửi",
+    "source": "e28dfb9f"
+  },
+  "swap.title": {
+    "text": "Đổi ca và nhường ca",
+    "source": "64de0681"
+  },
+  "swap.askingYou": {
+    "text": "Đang hỏi bạn",
+    "source": "7afb77e5"
+  },
+  "swap.asksYouSwap": {
+    "text": "{name} muốn đổi ca {mine} của họ lấy ca {theirs} của bạn",
+    "source": "277dc0f6"
+  },
+  "swap.asksYouTake": {
+    "text": "{name} nhờ bạn nhận ca {shift}",
+    "source": "887d7ecb"
+  },
+  "swap.thenApproval": {
+    "text": "Nếu bạn đồng ý, quản lý sẽ duyệt trước khi lịch thay đổi.",
+    "source": "5316932d"
+  },
+  "swap.accept": {
+    "text": "Đồng ý",
+    "source": "50b26149"
+  },
+  "swap.decline": {
+    "text": "Từ chối",
+    "source": "58eaef39"
+  },
+  "swap.accepted": {
+    "text": "Bạn đã đồng ý với {name}; giờ chờ quản lý duyệt",
+    "source": "c49c68bd"
+  },
+  "swap.declined": {
+    "text": "Đã báo cho {name}",
+    "source": "14bca4de"
+  },
+  "swap.outOfDate": {
+    "text": "Một ca đã thay đổi nên yêu cầu đổi ca này đã cũ",
+    "source": "a10007b0"
+  },
+  "swap.waitingCoworker": {
+    "text": "Đang chờ {name} trả lời",
+    "source": "89eef0b9"
+  },
+  "swap.waitingTaker": {
+    "text": "Đã mời mọi người ở {place}; ca vẫn là của bạn cho đến khi có người được duyệt",
+    "source": "430f5173"
+  },
+  "swap.waitingApprovers": {
+    "text": "{name} đã đồng ý; đang chờ {names}",
+    "source": "87e61bf7"
+  },
+  "swap.cancel": {
+    "text": "Rút lại",
+    "source": "0650c681"
+  },
+  "swap.cancelled": {
+    "text": "Đã rút lại",
+    "source": "d28682e3"
+  },
+  "swap.past": {
+    "text": "Đổi ca trước đây ({count})",
+    "source": "afa94bf5"
+  },
+  "swap.teamTitle": {
+    "text": "Đổi ca cần duyệt",
+    "source": "5281d67d"
+  },
+  "swap.saidYes": {
+    "text": "{name} đã đồng ý",
+    "source": "05373cbe"
+  },
+  "swap.weekAfter": {
+    "text": "{name}: {hours} giờ trong tuần sau khi đổi",
+    "source": "2a7be4d0"
+  },
+  "swap.overtime": {
+    "text": "{name}: {hours} giờ trong tuần sau khi đổi, vượt 40 giờ {over} giờ",
+    "source": "4308526c"
+  },
+  "swap.approveAnyway": {
+    "text": "Vẫn duyệt",
+    "source": "16059c8f"
+  },
+  "swap.offerOthers": {
+    "text": "Mời người khác",
+    "source": "69b0ea8f"
+  },
+  "swap.approved": {
+    "text": "Đã duyệt; đã báo cho cả hai người",
+    "source": "52cc047b"
+  },
+  "swap.sentBack": {
+    "text": "Đã trả lại; đã báo cho cả hai người",
+    "source": "5dda67db"
+  },
+  "swap.offered": {
+    "text": "Đã mời mọi người ở nơi làm việc",
+    "source": "e28a2473"
   }
 }

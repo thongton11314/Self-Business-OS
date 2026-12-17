@@ -4,11 +4,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ClockPlaceView, NodeView, OpenShiftView, ShiftRequestView } from "../bindings/organization/organization";
-import { ShiftRequestStatus } from "../bindings/organization/enums";
+import { ShiftRequestStatus, ShiftSwapStatus } from "../bindings/organization/enums";
 import { ok, type Api } from "../api/organization";
 import { formatDateTime, longDate, useLang, useT, type MessageKey } from "../i18n";
 import { minOf, minText } from "./Schedule";
 import { AvailabilityChanges, MyAvailability } from "./Availability";
+import { MySwaps, ShiftMenu, SwapApprovals } from "./ShiftSwaps";
 
 const input = "min-h-11 rounded-md border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900";
 const button = "min-h-11 rounded-md border border-slate-300 px-4 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -41,7 +42,7 @@ function Chip({ status }: { status: ShiftRequestStatus }) {
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${cls}`}>{t(key)}</span>;
 }
 
-function useRun() {
+export function useRun() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,10 +82,19 @@ export function MyShiftsTab({ api, places, nodes, nowMs }: { api: Api; places: r
   const schedule = useQuery({ queryKey: ["my_schedule"], queryFn: async () => ok(await api.my_schedule()) });
   const requests = useQuery({ queryKey: ["my_shift_requests"], queryFn: async () => ok(await api.my_shift_requests()) });
   const open = useQuery({ queryKey: ["my_open_shifts"], queryFn: async () => ok(await api.my_open_shifts()) });
+  const swaps = useQuery({ queryKey: ["my_shift_swaps"], queryFn: async () => ok(await api.my_shift_swaps()) });
   const { run, busy, notes } = useRun();
   const refresh = async () => {
-    await Promise.all([requests.refetch(), open.refetch(), schedule.refetch()]);
+    await Promise.all([requests.refetch(), open.refetch(), schedule.refetch(), swaps.refetch()]);
   };
+  // Shifts with a swap waiting show its chip instead of the ⋯ menu (#596).
+  const swapping = new Set(
+    [...(swaps.data?.asked ?? []), ...(swaps.data?.to_answer ?? [])]
+      .filter((w) => w.status === ShiftSwapStatus.Asking || w.status === ShiftSwapStatus.Pending || w.status === ShiftSwapStatus.Offered)
+      .flatMap((w) => [w.from.shift_id, ...(w.to ? [w.to.shift_id] : [])])
+      .map(String),
+  );
+  const swapClose = BigInt(nowMs + 24 * 3_600_000) * 1_000_000n;
   const placeName = (id: bigint) => nodes.find((n) => n.id === id)?.name ?? "";
   const zone = (id: bigint) => nodes.find((n) => n.id === id)?.time_zone;
   const nowNs = BigInt(nowMs) * 1_000_000n;
@@ -104,12 +114,17 @@ export function MyShiftsTab({ api, places, nodes, nowMs }: { api: Api; places: r
             {schedule.data!.shifts.map((s) => (
               <li key={String(s.id)} className="flex min-h-11 items-center justify-between gap-3 py-2">
                 <span className="font-medium">{slotText(s.day, s.start_min, s.end_min)}</span>
-                <span className="text-sm text-slate-600 dark:text-slate-400">{placeName(s.place_id)}</span>
+                <span className="flex items-center gap-2">
+                  <span className="text-sm text-slate-600 dark:text-slate-400">{placeName(s.place_id)}</span>
+                  {s.start_ns > swapClose && <ShiftMenu api={api} shift={s} busyShift={swapping.has(String(s.id))} onDone={refresh} />}
+                </span>
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      <MySwaps api={api} nowMs={nowMs} zoneOf={zone} onChange={refresh} />
 
       <section aria-labelledby="my-requests" className={card}>
         <h2 id="my-requests" className="text-lg font-semibold">
@@ -370,6 +385,7 @@ export function ShiftRequestsPanel({ api, place }: { api: Api; place: string }) 
           ))}
         </ul>
       </section>
+      <SwapApprovals api={api} place={place} />
       <AvailabilityChanges api={api} />
       {place !== "" && <OpenShifts api={api} place={place} list={open.data ?? []} onChange={refresh} />}
       {notes}
