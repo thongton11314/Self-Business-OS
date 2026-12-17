@@ -115,6 +115,7 @@ export type SubId =
   | "invoices"
   | "booking"
   | "bills"
+  | "vendors"
   | "claims"
   | "inbox"
   | "recordMoney"
@@ -170,6 +171,7 @@ const SUB_PATH: Record<SubId, string> = {
   invoices: "/bills?tab=invoices",
   booking: "/booking",
   bills: "/bills?tab=bills",
+  vendors: "/bills?tab=vendors",
   claims: "/expenses",
   inbox: "/bank?tab=inbox",
   recordMoney: "/bank?tab=record",
@@ -209,6 +211,7 @@ const SUB_PATH: Record<SubId, string> = {
 /** Screens a sub-item also stands for, so the menu marks it there: the accountant screens sit under Accountant tools (#642). */
 export const SUB_ALSO: Partial<Record<SubId, string[]>> = {
   accountantTools: ["/books", "/bank?tab=rules", "/bank?tab=import", "/bank?tab=checks"],
+  bills: ["/bills?tab=repeating"],
 };
 
 /** The tab a screen opens on when the address names none, so the menu marks the right item. */
@@ -220,7 +223,7 @@ const SUB_ORDER: Partial<Record<GroupId, SubId[]>> = {
   home: ["homeOverview", "needsYou"],
   // Consumer businesses first (0071): invoicing a business client comes last.
   sales: ["salesToday", "customers", "booking", "invoices"],
-  expenses: ["bills", "claims"],
+  expenses: ["bills", "vendors", "claims"],
   // Bank's four places (#642): rules, imports and checks moved to Accountant tools.
   bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"],
   people: ["team", "joining", "items", "licenses", "documents", "changes", "training", "time", "reviews", "payroll"],
@@ -243,7 +246,7 @@ const MANAGING: Shape = {
   reports: [],
   settings: [],
 };
-const MONEY: Shape = { sales: ["invoices"], expenses: ["bills"], bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"], accounting: ["accountingStart", "accountantTools"] };
+const MONEY: Shape = { sales: ["invoices"], expenses: ["bills", "vendors"], bank: ["inbox", "recordMoney", "reconcile", "bankAccounts"], accounting: ["accountingStart", "accountantTools"] };
 // Settings follow the Admin page's links (adminLinks): who may open each page.
 const ADMIN_SETTINGS: SubId[] = ["setup", "integrations", "invitations", "roles", "dashboardBuilder", "operations", "audit", "ownership"];
 

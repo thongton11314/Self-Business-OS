@@ -1,6 +1,8 @@
 // Repeating bills (#299; board 29): rent, software and other bills entered on
 // schedule and sent for approval. They are never posted on their own.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { ApiFailure, ok, type Api } from "../api/organization";
 import {
   AccountTypeKey,
   RepeatAction,
@@ -274,5 +276,47 @@ function RepeatForm(p: { company: bigint; vendors: VendorView[]; accounts: Accou
         </p>
       )}
     </form>
+  );
+}
+
+/** Repeating bills on their own page (Bills to pay › Repeating bills, board 145): loads what the list needs. */
+export function RepeatingBillsPanel({ api, company, units, canEdit }: { api: Api; company: NodeView; units: NodeView[]; canEdit: boolean }) {
+  const qc = useQueryClient();
+  const entity = company.id;
+  const [error, setError] = useState<string>();
+  const repeats = useQuery({ queryKey: ["list_bill_repeats", String(entity)], queryFn: async () => ok(await api.list_bill_repeats(entity)) });
+  const vendors = useQuery({ queryKey: ["list_vendors", String(entity)], queryFn: async () => ok(await api.list_vendors(entity)) });
+  const accounts = useQuery({ queryKey: ["list_accounts", String(entity)], queryFn: async () => ok(await api.list_accounts(entity)) });
+  const refresh = () => qc.invalidateQueries({ queryKey: ["list_bill_repeats"] });
+  const run = async (f: () => Promise<unknown>) => {
+    setError(undefined);
+    try {
+      await f();
+      await refresh();
+    } catch (e) {
+      setError(e instanceof ApiFailure ? e.message : translate(getLang(), "bill.unreachable"));
+    }
+  };
+  return (
+    <div className="space-y-2">
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <RepeatingBills
+        company={entity}
+        repeats={repeats.data ?? []}
+        vendors={vendors.data ?? []}
+        accounts={accounts.data ?? []}
+        units={units}
+        canEdit={canEdit}
+        onSave={async (r) => {
+          ok(await api.save_bill_repeat(r));
+          await refresh();
+        }}
+        onAction={(id, a) => run(async () => ok(await api.set_bill_repeat_state(id, a)))}
+      />
+    </div>
   );
 }
