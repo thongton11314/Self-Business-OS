@@ -11,7 +11,6 @@ import { Shell, useRoles, useScope } from "./shell/Shell";
 import { PerfReviewsPage } from "./people/PerfReviews";
 import { JoiningLeavingPage } from "./people/JoiningLeaving";
 import { TrainingPage } from "./people/Training";
-import { MyTrainingPage } from "./people/MyTraining";
 // Every screen loads on first visit (#44), so the first page load stays small.
 import {
   AdminPage,
@@ -54,6 +53,7 @@ import {
   ExpensesPage,
   AskPage,
   WelcomePage,
+  MyTrainingPage,
 } from "./pages/lazy";
 
 export const queryClient = new QueryClient({
