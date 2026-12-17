@@ -115,9 +115,10 @@ pub fn pool(place: &str) -> Vec<Regular> {
         .collect()
 }
 
-/// Who of `pool` comes in on `date` (the place is open that day).
-pub fn visitors<'a>(pool: &'a [Regular], date: &str) -> Vec<&'a Regular> {
-    if date < FROM {
+/// Who of `pool` comes in on `date` (the place is open that day), counting from
+/// `from` ([`FROM`] for the quarter; earlier for the years of history).
+pub fn visitors<'a>(pool: &'a [Regular], date: &str, from: &str) -> Vec<&'a Regular> {
+    if date < from {
         return vec![];
     }
     let day = bos_core::localtime::day_number(date).expect("date");
@@ -159,7 +160,8 @@ mod tests {
         }
         assert!(a.iter().any(|r| r.lapses));
         assert!(a.iter().any(|r| r.once.is_some()));
-        assert!(!visitors(&a, "2026-09-15").is_empty());
-        assert!(visitors(&a, "2026-08-31").is_empty());
+        assert!(!visitors(&a, "2026-09-15", FROM).is_empty());
+        assert!(visitors(&a, "2026-08-31", FROM).is_empty());
+        assert!(!visitors(&a, "2024-03-15", "2024-01-01").is_empty());
     }
 }

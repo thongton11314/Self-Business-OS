@@ -103,6 +103,16 @@ cd frontend && E2E_SCENARIO=1 npx playwright test --ui   # or any e2e spec
 
 The replica's clock jumps to the real date when it goes live. To have this week's sales, drawers and clock-ins too, carry the shops' days on to yesterday: `E2E_SCENARIO_UNTIL=2026-12-15` (or `e2e_replica <owner> --scenario --until=2026-12-15`). Only the plain load is pinned and checked.
 
+### Three years of history, on demand (#676)
+
+`scenario_3_years` loads the same business with every shop's sales and regulars from 1 January 2024 to 31 July 2026 before the quarter starts (no drawer counts in the history), then runs the quarter and every check. It feeds the insights' year-on-year view and the loyalty repeat-rate figures. History stops in July so the August to November balance checks read only the quarter.
+
+```sh
+cargo test -p integration-tests --locked --test scenario_3_years -- --ignored --nocapture
+```
+
+It is not in CI: on a local replica it takes about 40 minutes, about 428,000 sales and 54,000 customer visits in about 11,300 update calls. Loading it on staging would spend cycles for every one of those calls, so it needs the owner's go first.
+
 ## On staging (#431)
 
 The same scenario runs on staging from the manual **Scenario on staging** workflow (`.github/workflows/staging-scenario.yml`, `scripts/staging-scenario.sh`, the `scenario_staging` binary). The owner asks for it; it writes to the staging organization and spends about 2 to 3.5T staging cycles (measured 0.85T on PocketIC, which charges like a 13-node subnet; staging's subnet costs 2 to 4 times that, see [hosting-incidents.md](hosting-incidents.md)), and keeps about 170 MB more data, about 10 to 20B cycles a day of storage.
