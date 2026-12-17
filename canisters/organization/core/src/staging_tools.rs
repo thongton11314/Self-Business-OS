@@ -44,8 +44,8 @@ impl Then {
 /// `Then::GlobalAdmin`, `from` (an owner) leaves Owner and becomes a Global
 /// Admin, as a handover with "Stay on as Global Admin" ends. Earlier roles of
 /// whoever changes end (one role per person, 0048); every owner is emailed and
-/// it is audited. Refused while an ownership handover is open, as the app's own
-/// offers are.
+/// it is audited. An open handover from `from` to `to` that ends the same way is
+/// finished now; any other open handover refuses it, as the app's offers do.
 pub fn make_owner_now(
     conn: &Connection,
     ctx: &Ctx,
@@ -77,16 +77,25 @@ pub fn make_owner_now(
             "the new owner must already have access; invite them first".into(),
         ));
     }
-    let open: i64 = conn.query_row(
-        "SELECT count(*) FROM ownership_handover WHERE status IN ('offered', 'accepted')",
-        [],
-        |r| r.get(0),
-    )?;
-    if open > 0 {
-        return Err(CoreError::Invalid(
-            "an ownership handover is open; cancel it in Admin, Owner first".into(),
-        ));
-    }
+    // An open handover that already asks for this very change is finished now;
+    // any other open handover must be cancelled first, as for the app's offers.
+    let open: Vec<(i64, String, String, String)> = {
+        let mut q = conn.prepare(
+            "SELECT id, from_principal, to_principal, keep_as FROM ownership_handover
+             WHERE status IN ('offered', 'accepted')",
+        )?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let finishes = match open.as_slice() {
+        [] => None,
+        [(id, f, t, k)] if f == from && t == to && k == then.key() => Some(*id),
+        _ => {
+            return Err(CoreError::Invalid(
+                "an ownership handover is open; cancel it in Admin, Owner first".into(),
+            ))
+        }
+    };
     let root = root(conn)?;
     let now = ctx.now_ns as i64;
     let end_all = |who: &str| {
@@ -110,6 +119,13 @@ pub fn make_owner_now(
     if then == Then::GlobalAdmin {
         end_all(from)?;
         add(from, Role::Admin)?;
+    }
+    if let Some(h) = finishes {
+        conn.execute(
+            "UPDATE ownership_handover SET status = 'done', closed_at_ns = ?2, closed_by = ?3
+             WHERE id = ?1",
+            (h, now, &ctx.actor),
+        )?;
     }
     audit::record(
         conn,
@@ -216,6 +232,29 @@ mod tests {
         assert!(format!("{e:?}").contains("handover is open"));
         assert!(!is_owner(&s.conn, MANAGER, T0).unwrap());
         assert!(is_owner(&s.conn, OWNER, T0).unwrap());
+    }
+
+    #[test]
+    fn finishes_an_open_handover_that_asks_for_the_same_change() {
+        let s = sample();
+        s.conn
+            .execute(
+                "INSERT INTO ownership_handover
+                     (from_principal, to_principal, keep_as, status, started_at_ns, offer_ends_ns)
+                 VALUES (?1, ?2, 'admin', 'offered', ?3, ?4)",
+                (OWNER, STAFF, T0 as i64, (T0 + 1) as i64),
+            )
+            .unwrap();
+        // A different ending is still refused.
+        assert!(make_owner_now(&s.conn, &ctx(T0), OWNER, STAFF, Then::StayOwner).is_err());
+        make_owner_now(&s.conn, &ctx(T0), OWNER, STAFF, Then::GlobalAdmin).unwrap();
+        assert_eq!(roles(&s, STAFF), vec![Role::Owner]);
+        assert_eq!(roles(&s, OWNER), vec![Role::Admin]);
+        let status: String = s
+            .conn
+            .query_row("SELECT status FROM ownership_handover", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(status, "done");
     }
 
     #[test]

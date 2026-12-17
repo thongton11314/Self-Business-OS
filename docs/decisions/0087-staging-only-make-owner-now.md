@@ -6,7 +6,7 @@
 ## Decision
 
 1. A manual workflow, **Staging: make owner now**, makes someone who already has access an owner of the **staging** organization at once. The current owner either stays an owner too (co-owner) or becomes a Global Admin (as a handover with "Stay on as Global Admin" ends).
-2. It skips what the app's own offers require (authenticator codes, confirmed emails, the 24-hour and 72-hour waits; 0042, 0050, 0051). It keeps: the new owner must already have access, it is refused while a handover is open, earlier roles end (0048), every owner is emailed, and it is audited (`org.owner.staging_make_owner`).
+2. It skips what the app's own offers require (authenticator codes, confirmed emails, the 24-hour and 72-hour waits; 0042, 0050, 0051). It keeps: the new owner must already have access; an open handover between the same two people that ends the same way is finished by it, any other open handover refuses it; earlier roles end (0048), every owner is emailed, and it is audited (`org.owner.staging_make_owner`).
 3. The call (`staging_make_owner`, controllers only) exists only in a **staging-tools** build of the organization canister. The workflow builds that variant from the commit staging runs, upgrades staging to it, makes the one call, and puts back the exact module staging ran before, checking its hash. Staging is therefore on its normal build before and after, and the release gate (staging hashes equal the release's) is unaffected.
 4. **Production never gets it.** Releases and normal deploys build no features; `scripts/build-organization.sh` refuses the variant without the workflow's switch; `scripts/deploy-production.sh` refuses any build feature and checks every module hash against the release.
 5. Production keeps every code, email and wait.

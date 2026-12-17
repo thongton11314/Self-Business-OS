@@ -94,7 +94,7 @@ pub const MIGRATIONS: &[(u32, &str)] = &[
     (82, include_str!("migrations/0082_identity_link.sql")),
     (83, include_str!("migrations/0083_role_change.sql")),
     (84, include_str!("migrations/0084_profile_picture.sql")),
-    (85, include_str!("migrations/0087_pins.sql")),
+    (85, include_str!("migrations/0085_pins.sql")),
     (86, include_str!("migrations/0086_month_review.sql")),
     (87, include_str!("migrations/0087_co_owners.sql")),
     (88, include_str!("migrations/0088_admin_removal.sql")),
