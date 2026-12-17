@@ -10,13 +10,22 @@
 //! granted by the owner, so roles that always wait still wait 24 hours), its
 //! directory link and its open tasks; every old grant is revoked.
 //!
+//! The new sign-in must prove the person's email (decision 0099): its fresh
+//! Google, Apple or Microsoft email must be the person's confirmed or work
+//! email. Otherwise the move is held until the starter, an owner or a Global
+//! Admin lets that sign-in in with an authenticator code, so a forwarded link
+//! can't hand someone's access to another person.
+//!
 //! Only the owner may start one, because the directory link carries the
 //! person's own key for private details (the same rule as relinking). Owners
 //! are never moved this way, and nobody moves themselves.
 
 use crate::access::{self, GrantInput, Mode, Role};
 use crate::mfa::{self, CODE_REQUIRED, SETUP_REQUIRED};
-use crate::{audit, email, email_confirm, invitations, mail_text, CoreError, CoreResult, Ctx};
+use crate::{
+    audit, email, email_confirm, identity_link, invitations, mail_text, tasks, CoreError,
+    CoreResult, Ctx,
+};
 use rusqlite::{Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 
@@ -42,6 +51,30 @@ pub struct Moved {
     pub grants: u32,
     /// Grants that wait before they start (Admin).
     pub waiting: u32,
+    /// The new sign-in didn't prove the person's email, so nothing moved yet:
+    /// someone must let it in (0099).
+    pub held: bool,
+}
+
+/// A move held for someone to let the new sign-in in (0099).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Held {
+    pub id: i64,
+    /// The person whose sign-in is moving.
+    pub name: String,
+    /// The new sign-in that opened the link.
+    pub to: String,
+    pub held_at_ns: u64,
+    pub started_by: String,
+}
+
+/// How long a provider sign-in counts as fresh for proving the email.
+const LINK_FRESH_NS: u64 = 60 * 60 * 1_000_000_000;
+
+/// "abcde": the last five characters of a sign-in ID, as the app shows them.
+pub fn ending(principal: &str) -> String {
+    let flat: Vec<char> = principal.chars().filter(|c| *c != '-').collect();
+    flat[flat.len().saturating_sub(5)..].iter().collect()
 }
 
 fn hash(code: &str) -> [u8; 32] {
@@ -101,7 +134,7 @@ fn email_of(conn: &Connection, principal: &str) -> CoreResult<Option<String>> {
         .filter(|e| !e.trim().is_empty()))
 }
 
-fn require_code(conn: &Connection, ctx: &Ctx) -> CoreResult<()> {
+pub(crate) fn require_code(conn: &Connection, ctx: &Ctx) -> CoreResult<()> {
     let st = mfa::status(conn, ctx)?;
     if !st.enrolled {
         return Err(CoreError::Denied(format!(
@@ -231,17 +264,35 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Moved> {
     if code.trim().len() != CODE_BYTES * 2 {
         return Err(not_valid());
     }
-    let row: Option<(i64, String, String, i64)> = conn
+    type Row = (i64, String, String, i64, Option<String>);
+    let row: Option<Row> = conn
         .query_row(
-            "SELECT id, from_principal, created_by, expires_at_ns FROM signin_move
+            "SELECT id, from_principal, created_by, expires_at_ns, held_by FROM signin_move
              WHERE code_sha256 = ?1 AND status = 'open'",
             [hash(code).as_slice()],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )
         .optional()?;
-    let Some((id, from, by, expires)) = row else {
+    let Some((id, from, by, expires, held_by)) = row else {
         return Err(not_valid());
     };
+    match held_by {
+        // Opening the link again while held: say the same.
+        Some(h) if h == ctx.actor => {
+            return Ok(Moved {
+                organization: org_name(conn)?,
+                grants: 0,
+                waiting: 0,
+                held: true,
+            })
+        }
+        Some(_) => {
+            return Err(CoreError::Invalid(
+                "this link has already been used; ask the owner for a new one".into(),
+            ))
+        }
+        None => {}
+    }
     if ctx.now_ns >= expires as u64 {
         return Err(CoreError::Invalid(
             "this link has expired; ask the owner for a new one".into(),
@@ -277,13 +328,202 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Moved> {
                 .into(),
         ));
     }
-    // Grants are made and revoked by the owner who started the move, under the
-    // usual rules: Admin still waits 24 hours.
-    let owner = Ctx {
-        actor: by.clone(),
+    if !proves_email(conn, &from, &ctx.actor, ctx.now_ns)? {
+        hold(conn, ctx, id, &from, &by)?;
+        return Ok(Moved {
+            organization: org_name(conn)?,
+            grants: 0,
+            waiting: 0,
+            held: true,
+        });
+    }
+    finish(conn, ctx, id, &from, &by, &ctx.actor)
+}
+
+/// Whether `to` just signed in with a provider whose verified email is the
+/// confirmed or work email of the person behind `from` (0099).
+fn proves_email(conn: &Connection, from: &str, to: &str, now_ns: u64) -> CoreResult<bool> {
+    let Some(link) = identity_link::current(conn, to)?
+        .filter(|l| l.verified_at_ns.saturating_add(LINK_FRESH_NS) >= now_ns)
+    else {
+        return Ok(false);
+    };
+    let work: Option<String> = conn
+        .query_row(
+            "SELECT work_email FROM person WHERE principal = ?1",
+            [from],
+            |r| r.get(0),
+        )
+        .optional()?
+        .flatten();
+    Ok([email_confirm::confirmed_email(conn, from)?, work]
+        .into_iter()
+        .flatten()
+        .any(|e| identity_link::same_email(&e, &link.email)))
+}
+
+/// Holds the move for `ctx.actor` and gives the starter a task and an email.
+fn hold(conn: &Connection, ctx: &Ctx, id: i64, from: &str, by: &str) -> CoreResult<()> {
+    conn.execute(
+        "UPDATE signin_move SET held_by = ?2, held_at_ns = ?3 WHERE id = ?1",
+        (id, &ctx.actor, ctx.now_ns as i64),
+    )?;
+    let who = conn
+        .query_row(
+            "SELECT display_name FROM person WHERE principal = ?1",
+            [from],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()?
+        .unwrap_or_else(|| "someone".into());
+    let title = format!(
+        "Let in {who}'s new sign-in: check with them it ends in {}",
+        ending(&ctx.actor)
+    );
+    let system = Ctx {
+        actor: audit::SYSTEM_ACTOR.into(),
         now_ns: ctx.now_ns,
     };
-    let old = access::current_and_future_grants(conn, &from, ctx.now_ns)?;
+    tasks::assign(
+        conn,
+        &system,
+        by,
+        &title,
+        &format!("signin_move:{id}"),
+        Some(root(conn)?),
+        None,
+    )?;
+    if let Some(to) = email_confirm::confirmed_email(conn, by)? {
+        email::enqueue(
+            conn,
+            ctx,
+            "signin_move",
+            &to,
+            "A moved sign-in is waiting for you",
+            &format!(
+                "A new sign-in opened the move link for {who}, but it didn't prove their email, so \
+                 nothing has moved. Check with {who} that their new sign-in ends in {}, then let it \
+                 in on Settings, Access. If it isn't theirs, start a new move instead.",
+                ending(&ctx.actor)
+            ),
+            None,
+        )?;
+    }
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("access.signin_move.hold")
+            .node(root(conn)?)
+            .record(&format!("signin_move:{id}"))
+            .after(format!("{from}|{}", ctx.actor).as_bytes()),
+    )?;
+    Ok(())
+}
+
+/// Moves held for someone to let in, newest first. Owners and Global Admins.
+pub fn held(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Held>> {
+    if !is_owner(conn, &ctx.actor, ctx.now_ns)? {
+        return Err(CoreError::Denied(
+            "only the owner or a Global Admin moves someone's sign-in".into(),
+        ));
+    }
+    let mut st = conn.prepare(
+        "SELECT id, from_principal, held_by, held_at_ns, created_by FROM signin_move
+         WHERE status = 'open' AND held_by IS NOT NULL ORDER BY held_at_ns DESC",
+    )?;
+    let rows: Vec<(i64, String, String, i64, String)> = st
+        .query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (id, from, to, at, by) in rows {
+        out.push(Held {
+            id,
+            name: conn
+                .query_row(
+                    "SELECT display_name FROM person WHERE principal = ?1",
+                    [&from],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .unwrap_or_else(|| from.clone()),
+            to,
+            held_at_ns: at as u64,
+            started_by: name_of(conn, &by)?,
+        });
+    }
+    Ok(out)
+}
+
+/// Lets in the new sign-in a held move waits on (0099): an owner or Global
+/// Admin with a fresh code, never the person moving or the held sign-in.
+pub fn let_in(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<Moved> {
+    if !is_owner(conn, &ctx.actor, ctx.now_ns)? {
+        return Err(CoreError::Denied(
+            "only the owner or a Global Admin moves someone's sign-in".into(),
+        ));
+    }
+    require_code(conn, ctx)?;
+    let row: Option<(String, Option<String>)> = conn
+        .query_row(
+            "SELECT from_principal, held_by FROM signin_move WHERE id = ?1 AND status = 'open'",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((from, Some(to))) = row else {
+        return Err(CoreError::Invalid(
+            "this move isn't waiting to be let in; start a new one".into(),
+        ));
+    };
+    if ctx.actor == to || ctx.actor == from {
+        return Err(CoreError::Denied("someone else must let you in".into()));
+    }
+    if !access::current_and_future_grants(conn, &to, ctx.now_ns)?.is_empty() {
+        return Err(CoreError::Invalid(
+            "that sign-in has access now; start a new move".into(),
+        ));
+    }
+    let linked: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM person WHERE principal = ?1)",
+        [&to],
+        |r| r.get(0),
+    )?;
+    if linked {
+        return Err(CoreError::Invalid(
+            "that sign-in already belongs to someone in the directory".into(),
+        ));
+    }
+    audit::record(
+        conn,
+        ctx,
+        &audit::Event::ok("access.signin_move.let_in")
+            .node(root(conn)?)
+            .record(&format!("signin_move:{id}"))
+            .after(format!("{from}|{to}").as_bytes()),
+    )?;
+    let moved = finish(conn, ctx, id, &from, &ctx.actor, &to)?;
+    tasks::finish_record(conn, ctx, &format!("signin_move:{id}"))?;
+    Ok(moved)
+}
+
+/// Moves `from`'s access, directory link and open tasks to `to`.
+fn finish(
+    conn: &Connection,
+    ctx: &Ctx,
+    id: i64,
+    from: &str,
+    by: &str,
+    to: &str,
+) -> CoreResult<Moved> {
+    // Grants are made and revoked by the owner who started the move (or let it
+    // in), under the usual rules: Admin still waits 24 hours.
+    let owner = Ctx {
+        actor: by.to_string(),
+        now_ns: ctx.now_ns,
+    };
+    let old = access::current_and_future_grants(conn, from, ctx.now_ns)?;
     if old.is_empty() {
         return Err(CoreError::Invalid(
             "there is no access left to move; ask the owner to invite you".into(),
@@ -295,7 +535,7 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Moved> {
             conn,
             &owner,
             &GrantInput {
-                principal: ctx.actor.clone(),
+                principal: to.to_string(),
                 role: g.role,
                 node_id: g.node_id,
                 mode: g.mode,
@@ -316,22 +556,22 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Moved> {
     }
     conn.execute(
         "UPDATE person SET principal = ?2, updated_by = ?3, updated_at_ns = ?4 WHERE principal = ?1",
-        (&from, &ctx.actor, &by, ctx.now_ns as i64),
+        (from, to, by, ctx.now_ns as i64),
     )?;
     conn.execute(
         "INSERT OR IGNORE INTO user_pref (principal, language, theme, time_zone, updated_at_ns)
          SELECT ?2, language, theme, time_zone, ?3 FROM user_pref WHERE principal = ?1",
-        (&from, &ctx.actor, ctx.now_ns as i64),
+        (from, to, ctx.now_ns as i64),
     )?;
     conn.execute(
         "UPDATE task SET assignee = ?2 WHERE assignee = ?1 AND done_at_ns IS NULL",
-        (&from, &ctx.actor),
+        (from, to),
     )?;
     conn.execute(
         "UPDATE signin_move SET status = 'done', code_sha256 = NULL, to_principal = ?2,
              done_at_ns = ?3
          WHERE id = ?1",
-        (id, &ctx.actor, ctx.now_ns as i64),
+        (id, to, ctx.now_ns as i64),
     )?;
     audit::record(
         conn,
@@ -339,26 +579,27 @@ pub fn redeem(conn: &Connection, ctx: &Ctx, code: &str) -> CoreResult<Moved> {
         &audit::Event::ok("access.signin_move.done")
             .node(root(conn)?)
             .record(&format!("signin_move:{id}"))
-            .after(format!("{from}|{}", ctx.actor).as_bytes()),
+            .after(format!("{from}|{to}").as_bytes()),
     )?;
     let org = org_name(conn)?;
-    let lang = mail_text::lang_of(conn, &ctx.actor);
+    let lang = mail_text::lang_of(conn, to);
     let subject = mail_text::t(lang, "move.done.subject", &[]);
     let text = mail_text::t(lang, "move.done.body", &[("org", &org)]);
     let mut sent: Vec<String> = Vec::new();
-    for to in [email_of(conn, &from)?, email::owner_address(conn)?]
+    for addr in [email_of(conn, from)?, email::owner_address(conn)?]
         .into_iter()
         .flatten()
     {
-        if !sent.contains(&to) {
-            email::enqueue(conn, ctx, "signin_move", &to, &subject, &text, None)?;
-            sent.push(to);
+        if !sent.contains(&addr) {
+            email::enqueue(conn, ctx, "signin_move", &addr, &subject, &text, None)?;
+            sent.push(addr);
         }
     }
     Ok(Moved {
         organization: org,
         grants: old.len() as u32,
         waiting,
+        held: false,
     })
 }
 
@@ -399,6 +640,17 @@ mod tests {
         v
     }
 
+    /// `who` just signed in with Google as `email`.
+    fn proves(s: &Sample, who: &str, email: &str, now: u64) {
+        identity_link::record(
+            &s.conn,
+            &at(who, now),
+            identity_link::Provider::Google,
+            email,
+        )
+        .unwrap();
+    }
+
     fn started(s: &Sample, from: &str) -> (String, u64) {
         code_ok(s, OWNER, NOW);
         let t = NOW + 60_000_000_000;
@@ -432,7 +684,9 @@ mod tests {
         assert_eq!(to, "sam@example.com");
         assert!(body.contains(&format!("/move-sign-in#{code}")));
 
+        proves(&s, NEW, "Sam@Example.com", t + 1);
         let moved = redeem(&s.conn, &at(NEW, t + 1), &code).unwrap();
+        assert!(!moved.held, "the work email matches, so it moves at once");
         assert_eq!(moved.grants as usize, before.len());
         assert_eq!(roles(&s, NEW, t + 1), before);
         assert!(
@@ -512,7 +766,9 @@ mod tests {
     #[test]
     fn an_admin_moved_still_waits_24_hours() {
         let s = sample();
+        email_confirm::confirm_for_test(&s.conn, ADMIN, "ada@example.com");
         let (code, t) = started(&s, ADMIN);
+        proves(&s, NEW, "ada@example.com", t);
         let moved = redeem(&s.conn, &at(NEW, t), &code).unwrap();
         assert!(moved.waiting >= 1);
         assert!(access::active_grants(&s.conn, NEW, t)
@@ -525,5 +781,85 @@ mod tests {
                 .iter()
                 .any(|g| g.role == Role::Admin)
         );
+    }
+
+    /// 0099: a sign-in that doesn't prove the person's email is held until
+    /// someone else lets it in with a code; a third sign-in can't take it.
+    #[test]
+    fn a_sign_in_without_the_persons_email_waits_to_be_let_in() {
+        let s = sample();
+        s.conn
+            .execute(
+                "INSERT INTO person (display_name, work_email, principal, updated_by, updated_at_ns)
+                 VALUES ('Sam', 'sam@example.com', ?1, 'test', 0)",
+                [STAFF],
+            )
+            .unwrap();
+        let before = roles(&s, STAFF, NOW);
+        let (code, t) = started(&s, STAFF);
+        // Another Google account: held, nothing moves.
+        proves(&s, NEW, "someone.else@example.com", t + 1);
+        let held = redeem(&s.conn, &at(NEW, t + 1), &code).unwrap();
+        assert!(held.held);
+        assert!(roles(&s, NEW, t + 1).is_empty());
+        assert_eq!(roles(&s, STAFF, t + 1), before);
+        // Opening it again says the same; a third sign-in is refused.
+        assert!(redeem(&s.conn, &at(NEW, t + 2), &code).unwrap().held);
+        assert!(redeem(&s.conn, &at("third", t + 2), &code).is_err());
+        // The starter has a task naming the sign-in's ending.
+        let task: String = s
+            .conn
+            .query_row(
+                "SELECT title FROM task WHERE assignee = ?1 AND record = 'signin_move:1'",
+                [OWNER],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(task.contains(&ending(NEW)), "{task}");
+        let list = held_list(&s, t + 3);
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].to, NEW);
+        // The held sign-in and the old one can't let themselves in; a manager can't.
+        assert!(let_in(&s.conn, &at(NEW, t + 3), 1).is_err());
+        assert!(let_in(&s.conn, &at(MANAGER, t + 3), 1).is_err());
+        // The owner, with a fresh code, lets it in.
+        let moved = let_in(&s.conn, &at(OWNER, t + 3), 1).unwrap();
+        assert!(!moved.held);
+        assert_eq!(roles(&s, NEW, t + 3), before);
+        assert!(roles(&s, STAFF, t + 3).is_empty());
+        assert!(held_list(&s, t + 4).is_empty());
+        assert!(let_in(&s.conn, &at(OWNER, t + 4), 1).is_err(), "only once");
+        let audited: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_event WHERE action IN
+                     ('access.signin_move.hold', 'access.signin_move.let_in')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(audited, 2);
+    }
+
+    #[test]
+    fn letting_in_needs_a_fresh_code_and_a_stale_provider_sign_in_is_held() {
+        let s = sample();
+        email_confirm::confirm_for_test(&s.conn, STAFF, "sam@example.com");
+        let (code, t) = started(&s, STAFF);
+        // The right email, but from a sign-in over an hour old: held.
+        proves(&s, NEW, "sam@example.com", t);
+        let later = t + 2 * 60 * 60 * 1_000_000_000;
+        assert!(redeem(&s.conn, &at(NEW, later), &code).unwrap().held);
+        // By then the owner's code is no longer fresh.
+        let late = later + 1;
+        let e = let_in(&s.conn, &at(OWNER, late), 1).unwrap_err();
+        assert!(
+            matches!(&e, CoreError::Denied(m) if m.starts_with(CODE_REQUIRED)),
+            "{e:?}"
+        );
+    }
+
+    fn held_list(s: &Sample, now: u64) -> Vec<Held> {
+        held(&s.conn, &at(OWNER, now)).unwrap()
     }
 }

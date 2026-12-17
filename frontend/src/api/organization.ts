@@ -203,6 +203,8 @@ export type Api = Pick<
   | "send_email_confirmation"
   | "confirm_email"
   | "start_sign_in_move"
+  | "held_sign_in_moves"
+  | "let_in_sign_in_move"
   | "redeem_sign_in_move"
   | "check_bulk_invites"
   | "send_bulk_invites"

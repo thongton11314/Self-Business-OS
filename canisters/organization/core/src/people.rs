@@ -925,6 +925,19 @@ fn check_link(
             "someone else links a person record to your sign-in".into(),
         ));
     }
+    // Changing or clearing a link needs a fresh authenticator code (#723,
+    // decision 0099); a person who lost their sign-in is moved with Move
+    // sign-in instead. A record's first link is how HR connects a new person.
+    if before.is_some() {
+        crate::signin_move::require_code(conn, ctx)?;
+    }
+    crate::audit::record(
+        conn,
+        ctx,
+        &crate::audit::Event::ok("person.signin_link")
+            .before(before.unwrap_or_default().as_bytes())
+            .after(new.unwrap_or_default().as_bytes()),
+    )?;
     // The owner still hears when a Global Admin does it (0086).
     if !crate::ops::is_owner(conn, ctx)? {
         crate::email::notify_owner(
@@ -1278,10 +1291,18 @@ mod tests {
     use crate::access::{Mode, Role};
     use crate::catalogs::{self, JobTitle};
     use crate::fixture::{
-        ctx, give, sample, Sample, ACCOUNTANT, ADMIN, HR, MANAGER, OWNER, STAFF, STRANGER,
+        ctx, give, sample, Sample, ACCOUNTANT, ADMIN, HR, MANAGER, NOW, OWNER, STAFF, STRANGER,
     };
 
     const STAFF_P: &str = "aaaaa-bbbbb";
+
+    /// Sets up an authenticator for `who`, fresh at `NOW` (changing a link
+    /// needs a code, #723).
+    fn codes(s: &Sample, who: &str) {
+        let secret = [5u8; crate::mfa::SECRET_LEN];
+        let code = format!("{:06}", crate::mfa::hotp(&secret, NOW / 1_000_000_000 / 30));
+        crate::mfa::enroll(&s.conn, &ctx(who), &secret, &code).unwrap();
+    }
 
     fn title(s: &Sample, name: &str) -> i64 {
         catalogs::save_job_title(
@@ -1710,7 +1731,22 @@ mod tests {
             check_link(&s.conn, &ctx(HR), None, Some(HR)),
             Err(CoreError::Denied(_))
         ));
+        // Changing or clearing a link needs the owner's fresh code (#723).
+        assert!(matches!(
+            link_as(OWNER, a, ""),
+            Err(CoreError::Denied(m)) if m.starts_with(crate::mfa::SETUP_REQUIRED)
+        ));
+        codes(&s, OWNER);
         link_as(OWNER, a, "").unwrap();
+        let audited: i64 = s
+            .conn
+            .query_row(
+                "SELECT count(*) FROM audit_event WHERE action = 'person.signin_link' AND actor = ?1",
+                [OWNER],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(audited, 1, "the change is audited");
         assert!(get_person(&s.conn, &ctx(HR), a)
             .unwrap()
             .principal
