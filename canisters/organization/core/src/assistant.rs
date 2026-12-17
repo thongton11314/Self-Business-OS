@@ -1740,12 +1740,22 @@ impl Reply {
     }
 }
 
+/// The most of Anthropic's own error message shown to the person.
+const MAX_SAID: usize = 200;
+
 /// Reads a reply. Errors are plain text for the person (never the request).
 pub fn parse_reply(status: u16, body: &[u8]) -> Result<Reply, String> {
     let v: Value = serde_json::from_slice(body)
         .map_err(|_| "Anthropic sent an answer Business OS couldn't read.".to_string())?;
     if status != 200 {
         let kind = v["error"]["type"].as_str().unwrap_or("");
+        let said: String = v["error"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .chars()
+            .take(MAX_SAID)
+            .collect();
         return Err(match (status, kind) {
             (401, _) | (_, "authentication_error") => {
                 "Anthropic refused the key. The owner can paste a new one in Admin › Integrations."
@@ -1757,6 +1767,14 @@ pub fn parse_reply(status: u16, body: &[u8]) -> Result<Reply, String> {
             (529, _) | (_, "overloaded_error") => {
                 "Anthropic is overloaded. Try again in a minute.".into()
             }
+            (400, _) if said.contains("credit balance") => {
+                "Anthropic says the key's account has no credit left. The owner can add credit in the Anthropic Console (Billing).".into()
+            }
+            // Anthropic's own words name what it refused (a setting, a limit),
+            // never the key: show them so a broken request can be found (#656).
+            (400, _) if !said.is_empty() => format!(
+                "Anthropic couldn't take this question. Anthropic said: {said}"
+            ),
             (400, _) => "Anthropic couldn't take this question. Try asking it another way.".into(),
             _ => format!("Anthropic answered with an error ({status})."),
         });
