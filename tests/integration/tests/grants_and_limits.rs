@@ -186,7 +186,7 @@ fn canister_callers_are_refused_unlogged_and_repeats_are_logged_once_a_minute() 
     let controller = test_controller();
     let id = install(&pic, controller, built_wasm("organization"));
     let owner = user("owner");
-    let root = update::<ApiResult<u64>>(
+    update::<ApiResult<u64>>(
         &pic,
         id,
         controller,

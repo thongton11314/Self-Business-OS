@@ -167,7 +167,7 @@ fn a_co_owner_joins_and_is_removed_after_24_hours() {
     let id = install(&pic, controller, built_wasm("organization"));
     let owner = user("owner");
     let minh = user("minh");
-    let root = update::<ApiResult<u64>>(
+    update::<ApiResult<u64>>(
         &pic,
         id,
         controller,

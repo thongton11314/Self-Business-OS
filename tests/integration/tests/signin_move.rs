@@ -20,7 +20,7 @@ fn a_new_sign_in_takes_over_a_lost_ones_access() {
     let owner = user("owner");
     let sam_old = user("sam-old-phone");
     let sam_new = user("sam-new-phone");
-    let root = update::<ApiResult<u64>>(
+    update::<ApiResult<u64>>(
         &pic,
         id,
         controller,

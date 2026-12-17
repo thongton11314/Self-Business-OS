@@ -19,7 +19,7 @@ fn a_required_code_guards_high_risk_changes() {
     let controller = test_controller();
     let id = install(&pic, controller, built_wasm("organization"));
     let owner = user("owner");
-    let root = update::<ApiResult<u64>>(
+    update::<ApiResult<u64>>(
         &pic,
         id,
         controller,
