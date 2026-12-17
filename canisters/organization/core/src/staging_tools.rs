@@ -14,6 +14,8 @@ use crate::handover::{is_owner, name_of, org_name, root};
 use crate::{email, CoreError, CoreResult, Ctx};
 use rusqlite::Connection;
 
+pub mod assistant;
+
 /// What the current owner becomes when someone else is made an owner now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Then {

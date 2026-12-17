@@ -17,6 +17,8 @@ import { useNodes } from "../shell/data";
 import { HrKeys, Sensitive } from "../people/Sensitive";
 import { getLang, translate, useT } from "../i18n";
 import { Avatar } from "../people/Avatar";
+import { shortId } from "../people/names";
+import { searchPeople, type Matched } from "../people/search";
 import { STATES, WorkStyleKey, ZONES, stateZone, useWorkStyle } from "../setup/workStyle";
 import { FIELD, PRIMARY, SECONDARY } from "../ui/controls";
 
@@ -99,6 +101,7 @@ export function PeoplePage() {
           </>
         )}
         moves={api ? { api, link: moveFromLink(window.location.search) } : undefined}
+        initialQuery={new URLSearchParams(window.location.search).get("q") ?? ""}
         remoteByDefault={style.data === WorkStyleKey.Remote}
         privateDetails={(p) => (
           <>
@@ -126,7 +129,10 @@ export function PeopleScreen({
   privateDetails,
   remoteByDefault = false,
   moves,
+  initialQuery = "",
 }: {
+  /** A search to start with, from `?q=` in the address (#694). */
+  initialQuery?: string;
   /** Moving someone to another place (#524), and an Ask link that opens it filled in. */
   moves?: { api: MoveApi; link?: ReturnType<typeof moveFromLink> };
   people: readonly PersonView[];
@@ -145,11 +151,14 @@ export function PeopleScreen({
   const [former, setFormer] = useState(false);
   const { t } = useT();
   const [place, setPlace] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<PersonView | null>(null);
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
   const places = nodes.filter((n) => n.kind !== NodeKindKey.Organization && !n.archived);
-  const shown = filterPeople(people, former, place ? BigInt(place) : undefined, nodes);
+  const found = searchPeople(filterPeople(people, former, place ? BigInt(place) : undefined, nodes), query);
+  const shown = found.map((f) => f.person);
+  const matchedOn = new Map(found.map((f) => [f.person.id, f.matched]));
   const canAdd = companies.length > 0;
   const link = moves?.link;
   useEffect(() => {
@@ -199,6 +208,10 @@ export function PeopleScreen({
         />
       )}
       <div className="flex flex-wrap items-center gap-4 text-sm">
+        <label className="flex min-w-0 grow items-center gap-2 sm:grow-0">
+          {t("people.search")}
+          <input type="search" className={`${input} min-w-0 grow sm:w-72`} value={query} placeholder={t("people.searchHint")} onChange={(e) => setQuery(e.target.value)} />
+        </label>
         <label className="flex items-center gap-2">
           {t("people.place")}
           <select className={input} value={place} onChange={(e) => setPlace(e.target.value)}>
@@ -215,7 +228,14 @@ export function PeopleScreen({
           {t("people.former")}
         </label>
       </div>
-      {shown.length === 0 ? (
+      {shown.length === 0 && query.trim() !== "" ? (
+        <p className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-400">
+          {t("people.noMatch", { query: query.trim() })}
+          <button type="button" className={button} onClick={() => setQuery("")}>
+            {t("people.clearSearch")}
+          </button>
+        </p>
+      ) : shown.length === 0 ? (
         <p className="text-slate-600 dark:text-slate-400">{t("people.nobody")}</p>
       ) : (
         <div className="overflow-x-auto">
@@ -245,6 +265,7 @@ export function PeopleScreen({
                           {p.display_name}
                         </button>
                       )}
+                      {i === 0 && <MatchedOn person={p} matched={matchedOn.get(p.id)} />}
                     </td>
                     <td>{titleText(j)}</td>
                     <td>
@@ -268,6 +289,20 @@ export function PeopleScreen({
       {/* The directory first; hiring after it (#517). */}
       {hiring}
     </section>
+  );
+}
+
+const MATCHED_LABEL = { email: "people.matched.email", phone: "people.matched.phone", id: "people.matched.id" } as const;
+
+/** Under the name, what a search matched when it wasn't the name (#694). */
+function MatchedOn({ person, matched }: { person: PersonView; matched?: Matched }) {
+  const { t } = useT();
+  const value = matched === "email" ? person.work_email : matched === "phone" ? person.work_phone : matched === "id" && person.principal ? shortId(person.principal) : undefined;
+  if (!value || !matched || matched === "name") return null;
+  return (
+    <span className="block text-xs text-slate-500 dark:text-slate-400" title={matched === "id" ? person.principal : undefined}>
+      {t(MATCHED_LABEL[matched], { value })}
+    </span>
   );
 }
 

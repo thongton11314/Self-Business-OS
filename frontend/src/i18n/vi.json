@@ -4047,6 +4047,34 @@
     "text": "Hiện cả nhân viên cũ",
     "source": "8187111b"
   },
+  "people.search": {
+    "text": "Tìm",
+    "source": "c646a2c9"
+  },
+  "people.searchHint": {
+    "text": "Tên, mã đăng nhập, số điện thoại hoặc email",
+    "source": "c0a20f13"
+  },
+  "people.noMatch": {
+    "text": "Không có ai khớp với “{query}”.",
+    "source": "c9f18270"
+  },
+  "people.clearSearch": {
+    "text": "Xóa tìm kiếm",
+    "source": "5a13e946"
+  },
+  "people.matched.email": {
+    "text": "Email: {value}",
+    "source": "4dde1dba"
+  },
+  "people.matched.phone": {
+    "text": "Điện thoại: {value}",
+    "source": "659fb772"
+  },
+  "people.matched.id": {
+    "text": "Mã đăng nhập: {value}",
+    "source": "b1e7c870"
+  },
   "people.nobody": {
     "text": "Chưa có ai ở đây.",
     "source": "a5b91988"
@@ -6411,126 +6439,6 @@
     "text": "Lập các giả định",
     "source": "bae7d4f3"
   },
-  "home.compare": {
-    "text": "So sánh các địa điểm cạnh nhau",
-    "source": "d02a04f3"
-  },
-  "ov.title": {
-    "text": "So sánh các địa điểm",
-    "source": "5221b4d8"
-  },
-  "ov.group": {
-    "text": "Nhóm:",
-    "source": "ac7ed2a2"
-  },
-  "ov.all": {
-    "text": "Tất cả địa điểm",
-    "source": "e9901428"
-  },
-  "ov.heading": {
-    "text": "{name} · {month} đến nay",
-    "source": "c47fa50c"
-  },
-  "ov.places.one": {
-    "text": "{count} địa điểm",
-    "source": "9d1e6b4b"
-  },
-  "ov.places.other": {
-    "text": "{count} địa điểm",
-    "source": "8ee2c928"
-  },
-  "ov.companies.one": {
-    "text": "{count} công ty",
-    "source": "7587d993"
-  },
-  "ov.companies.other": {
-    "text": "{count} công ty",
-    "source": "e6b154f3"
-  },
-  "ov.empty": {
-    "text": "Nhóm này chưa có địa điểm nào.",
-    "source": "26fa0f3c"
-  },
-  "ov.location": {
-    "text": "Địa điểm",
-    "source": "5bc08dc6"
-  },
-  "ov.company": {
-    "text": "Công ty",
-    "source": "c1bf0f5c"
-  },
-  "ov.sales": {
-    "text": "Doanh thu",
-    "source": "2ed1f157"
-  },
-  "ov.vsBudget": {
-    "text": "so với ngân sách",
-    "source": "184a2bcb"
-  },
-  "ov.margin": {
-    "text": "Biên lợi nhuận",
-    "source": "c4cc799b"
-  },
-  "ov.labor": {
-    "text": "Nhân công",
-    "source": "a0e68da9"
-  },
-  "ov.cash": {
-    "text": "Tiền mặt",
-    "source": "16517cf2"
-  },
-  "ov.health": {
-    "text": "Tình trạng",
-    "source": "986145af"
-  },
-  "ov.open": {
-    "text": "Việc còn mở",
-    "source": "bae0d6cd"
-  },
-  "ov.total": {
-    "text": "Tổng",
-    "source": "ad066d9d"
-  },
-  "ov.good": {
-    "text": "Tốt",
-    "source": "7a8c7df8"
-  },
-  "ov.watch": {
-    "text": "Cần theo dõi",
-    "source": "ec266ec8"
-  },
-  "ov.act": {
-    "text": "Cần xử lý ngay",
-    "source": "ba674c43"
-  },
-  "ov.note": {
-    "text": "Biên lợi nhuận và nhân công tính theo tỷ lệ doanh thu. So với ngân sách là so doanh thu với ngân sách đã duyệt. Tình trạng dùng quy tắc của chủ sở hữu trong Ngân sách so với thực tế. Nhóm là theo hiện tại: một địa điểm chuyển nhóm sẽ mang theo số liệu cũ của nó.",
-    "source": "f77d2e34"
-  },
-  "ov.whoOversees": {
-    "text": "Ai giám sát {name}",
-    "source": "313fc190"
-  },
-  "ov.theOwner": {
-    "text": "Chủ sở hữu",
-    "source": "61ebf3b3"
-  },
-  "ov.nobody": {
-    "text": "Chưa ai có quyền giám sát ở đây. Hãy cấp ở Quản trị.",
-    "source": "06e97bd9"
-  },
-  "ov.overseeMeans": {
-    "text": "Quyền giám sát được xem mọi địa điểm bên dưới và rà soát. Quyền này không bao giờ ghi sổ, chi tiền hay duyệt lương ở một địa điểm.",
-    "source": "a18a0df5"
-  },
-  "ov.needsLook": {
-    "text": "Cần xem lại",
-    "source": "1573224c"
-  },
-  "ov.allGood": {
-    "text": "Mọi địa điểm đều đúng kế hoạch.",
-    "source": "e6c31d6d"
-  },
   "ov.tree": {
     "text": "Vùng và khu vực",
     "source": "d9575074"
@@ -6594,10 +6502,6 @@
   "ov.moveNote": {
     "text": "Người giám sát một nhóm được xem và rà soát các địa điểm của nhóm, nên chủ sở hữu được gửi email khi người khác chuyển một địa điểm.",
     "source": "02de507e"
-  },
-  "ov.cantRead": {
-    "text": "Bạn không thể xem số liệu của nhóm này.",
-    "source": "7f60d638"
   },
   "ov.loading": {
     "text": "Đang tải…",
@@ -11387,19 +11291,7 @@
     "text": "Mở trong Giả định",
     "source": "e61d4606"
   },
-  "ov.tabs": {
-    "text": "Giám sát",
-    "source": "84e3a2c4"
-  },
-  "ov.tabCompare": {
-    "text": "So sánh",
-    "source": "d57a0a54"
-  },
   "ov.tabDirectives": {
-    "text": "Chỉ đạo",
-    "source": "610f862b"
-  },
-  "dir.title": {
     "text": "Chỉ đạo",
     "source": "610f862b"
   },
@@ -11534,10 +11426,6 @@
   "ov.tabReviews": {
     "text": "Rà soát",
     "source": "b9071576"
-  },
-  "rev.title": {
-    "text": "Rà soát định kỳ",
-    "source": "ebdc5be1"
   },
   "rev.heading": {
     "text": "Rà soát địa điểm · {place} · {period}",
@@ -12308,8 +12196,8 @@
     "source": "4f961498"
   },
   "menu.sub.oversight": {
-    "text": "So sánh địa điểm",
-    "source": "5221b4d8"
+    "text": "Chỉ đạo và rà soát",
+    "source": "51efbc0f"
   },
   "menu.sub.map": {
     "text": "Bản đồ",

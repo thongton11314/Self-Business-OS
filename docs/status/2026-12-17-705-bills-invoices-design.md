@@ -1,0 +1,1 @@
+| 2026-12-17 | Bills and invoices redesign approved: two pages (Bills to pay, Invoices) with tiles, grouping by due date and a side panel; build in #711 and #712 | [0098](decisions/0098-bills-and-invoices-easier-to-follow.md), #705 |

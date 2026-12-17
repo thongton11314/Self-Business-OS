@@ -15,7 +15,7 @@ The desktop menu is grouped by the work, as QuickBooks Online and Xero do:
 | Expenses | Bills, Vendors, Claims, Petty cash (managers: Claims, Petty cash) | owner, managers, finance |
 | Bank | Inbox, Accounts and feeds, Reconcile | roles that read the bank |
 | People | Team, Time and schedule, Payroll, Hiring | owner, HR, managers (no Payroll) |
-| Insights | Overview, Dashboards, Compare locations, Map, Plans | owner, managers |
+| Insights | Overview, Dashboards, Compare locations (now Directives and reviews, [0097](0097-insights-without-compare-locations.md)), Map, Plans | owner, managers |
 | Reports | Statements, Month end, CPA package | owner, managers, finance, CPA |
 | Accounting | Accounts, Journals, Periods | finance roles, owner, CPA (Books) |
 | Pinned (bottom) | up to 5 starred screens | everyone |
