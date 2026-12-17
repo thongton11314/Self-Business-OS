@@ -72,6 +72,10 @@ pub fn arm() {
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::shift_swaps::tick(tx, crate::now_ns()))
         });
+        // Weekly "publish next week" reminder per place (#598).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::schedule_plan::tick(tx, crate::now_ns()))
+        });
         // Availability changes: remind the approvers, tell the owner (#597).
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::availability::tick(tx, crate::now_ns()))
