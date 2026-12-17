@@ -151,8 +151,9 @@ fn admin_grants_wait_a_day_expired_grants_stop_and_limits_are_per_company() {
         role: RoleKey::Accountant,
         limit_cents: Some(100_000),
     };
+    // A Global Admin sets limits like the owner (0088).
     let by_admin: ApiResult<()> = update(&pic, id, admin, "set_approval_limit", (change.clone(),));
-    assert!(matches!(by_admin, Err(ApiError::Denied(_))), "{by_admin:?}");
+    assert!(by_admin.is_ok(), "{by_admin:?}");
     update::<ApiResult<()>>(&pic, id, owner, "set_approval_limit", (change,)).unwrap();
     let limits: Vec<ApprovalLimitView> = query::<ApiResult<Vec<ApprovalLimitView>>>(
         &pic,
