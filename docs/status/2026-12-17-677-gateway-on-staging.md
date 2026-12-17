@@ -1,0 +1,1 @@
+| 2026-12-17 | Assistant gateway added to the staging environment (`icp.yaml`, `canisters_for` in `scripts/config.sh` for the smoke test, cycles monitor, controller workflow and canister creation); production unchanged. The owner creates it on staging, then the next deploy installs it | #677, [runbook](hosting-runbook.md#assistant-gateway-522-677-decision-0085) |

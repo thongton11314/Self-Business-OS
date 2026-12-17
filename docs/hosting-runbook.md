@@ -388,9 +388,18 @@ It runs as the CI staging deploy key only to derive the scenario people's keys a
 
 Only when the owner asks, and on staging only. The new owner signs in once and gets access first (for example a Staff invite). An open ownership handover between the same two people that ends the same way is finished by the run; any other open handover is cancelled first (Admin, Owner). Then Actions → **Staging: make owner now** → Run workflow: **from** is the current owner's sign-in ID (on Me), **to** is the new owner's, **then** is `admin` (the current owner becomes a Global Admin) or `owner` (both stay owners). It builds the staging-tools variant from the commit staging runs, upgrades the organization canister to it, makes the call, then puts back the module staging ran before and checks its hash (two upgrades, about 60 to 120B cycles). It needs staging to run a build from after #667; if not, run Deploy staging first. Every owner is emailed and the change is audited. Production has no such call ([0087](decisions/0087-staging-only-make-owner-now.md)).
 
-### Assistant gateway (#522, decision 0085)
+### Assistant gateway (#522, #677, decision 0085)
 
-`canisters/assistant` lets the owner's own Claude or ChatGPT read the app through DFINITY's ICP connector. It is built and tested with the other canisters but is **not yet in any environment**: no canister exists, so the frontend publishes no `/.well-known/ic-architecture` and the connector reaches nothing. Adding it is a separate change to `icp.yaml` and `scripts/config.sh` (deploy list, smoke test, cycles monitor), then the owner creates it with `scripts/create-canisters.sh staging ...` (it creates only what is missing; 1T cycles, approved 2026-12-17 for staging). Production needs the owner's own approval.
+`canisters/assistant` lets the owner's own Claude or ChatGPT read the app through DFINITY's ICP connector ([assistant-notes.md](design/assistant-notes.md#outside-assistants-522)). It is in the **staging** environment only (`icp.yaml`); production and customer installs keep their four canisters until the owner approves it there. `canisters_for <env>` in `scripts/config.sh` reads each environment's list from `icp.yaml`, so the smoke test, cycles monitor, "Add staging controller" and `create-canisters.sh` include it on staging and nowhere else.
+
+**Creating it on staging (Owner, spends cycles; approved 2026-12-17 with a 1T load).** The CI key can't create canisters, so this runs on your computer, from the branch of the PR that adds it (before that PR merges, or the next staging deploy would try to create it and fail):
+
+```bash
+git fetch origin && git checkout <the PR's branch>
+scripts/create-canisters.sh staging owner <backup-principal> <staging-deployer-principal>
+```
+
+It sees the four existing canisters, creates only `assistant` on the confidential subnet with 1T cycles (about $0.70 of it is the creation fee; the rest stays as its balance), and asks you to type `staging` first. Paste the new id into chat (canister ids are public) or commit `.icp/data/mappings/staging.ids.json`. Once that is merged, the next staging deploy installs the gateway with the others and the frontend publishes `/.well-known/ic-architecture` listing only it. Then turn on Admin › Integrations › Outside assistants.
 
 ### Add a staging controller from GitHub (#124)
 
