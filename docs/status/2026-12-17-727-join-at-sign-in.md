@@ -1,0 +1,1 @@
+| 2026-12-17 | Everyone with access is asked for their name and work phone before the app opens if they have no Team record, so owners and admins appear on Team and in its search ([0100](../decisions/0100-everyone-with-access-is-on-team.md)) | #727 |

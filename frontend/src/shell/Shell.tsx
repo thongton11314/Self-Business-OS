@@ -15,7 +15,8 @@ import { settingsHiddenFor, useMe, useNodes, useOwners } from "./data";
 import { SETTINGS_SUBS } from "../nav/menus";
 import { ShellView } from "./ShellView";
 import { CodePrompt } from "../security/CodePrompt";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { JoinDirectory } from "../people/MyPicture";
 import { ok } from "../api/organization";
 import { LanguageKey, RoleKey } from "../bindings/organization/enums";
 import { setLanguage, getLang, useT } from "../i18n";
@@ -172,12 +173,16 @@ export function Shell() {
             needsYou={needsYou}
           >
             {me.data?.frozen && <FrozenBanner reason={me.data.frozen_reason} />}
-            {profile.data && !profile.data.person && <JoinBanner />}
+            {profile.data && !profile.data.person && me.data?.frozen && <JoinBanner />}
             <CodePrompt />
-            {/* Screens load on first visit (#44); the menus stay while one loads. */}
-            <Suspense fallback={<p className="p-4 text-sm text-slate-500">{t("shell.loading")}</p>}>
-              <Outlet />
-            </Suspense>
+            {mustJoin(profile.data, me.data?.frozen) ? (
+              <JoinStep />
+            ) : (
+              /* Screens load on first visit (#44); the menus stay while one loads. */
+              <Suspense fallback={<p className="p-4 text-sm text-slate-500">{t("shell.loading")}</p>}>
+                <Outlet />
+              </Suspense>
+            )}
           </ShellView>
         </SetScopeProvider>
       </ScopeProvider>
@@ -188,6 +193,26 @@ export function Shell() {
 /** A desktop-wide window, where Ask opens as a side panel (the `md` breakpoint). */
 function wide(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches;
+}
+
+/**
+ * Everyone with access is on Team (0100): someone with no directory record adds
+ * their name and work phone before the app opens. While the business is frozen
+ * nothing can be saved, so they get the banner instead and carry on.
+ */
+export function mustJoin(profile: { person?: unknown } | undefined, frozen: boolean | undefined): boolean {
+  return profile !== undefined && !profile.person && !frozen;
+}
+
+/** The step itself: the directory form, then the app opens. */
+export function JoinStep() {
+  const { api, principal } = useAuth();
+  const qc = useQueryClient();
+  const join = async (name: string, phone?: string) => {
+    ok(await api!.join_directory(name, phone ?? null));
+    await Promise.all([qc.invalidateQueries({ queryKey: ["my_profile", principal] }), qc.invalidateQueries({ queryKey: ["people"] })]);
+  };
+  return <JoinDirectory onJoin={join} />;
 }
 
 /** Someone with access but no directory record is asked who they are (#389). */
