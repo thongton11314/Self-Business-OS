@@ -1,0 +1,19 @@
+[package]
+name = "assistant"
+description = "Gateway for outside AI assistants (#522, decision 0085): forwards Ask's read tools to the organization canister as the calling person."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+candid.workspace = true
+ic-cdk.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+# Checks that the organization canister still offers what this gateway calls.
+candid_parser = "0.4.4"

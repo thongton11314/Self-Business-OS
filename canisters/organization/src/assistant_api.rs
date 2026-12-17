@@ -686,3 +686,50 @@ pub async fn write_month_review(
     })?;
     Ok(note(true, ""))
 }
+
+// ------------------------------------------------- outside assistants (#522)
+
+/// A tool call the `assistant` gateway canister forwards (decision 0085).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct GatewayCall {
+    /// The person who called the gateway; the call runs with their access.
+    pub person: candid::Principal,
+    /// The gateway's interface version (`bos_core::outside_assistant::INTERFACE_VERSION`).
+    pub version: u32,
+    pub tool: String,
+    /// A JSON object as text.
+    pub input: String,
+}
+
+/// What the tool returned, already redacted.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct GatewayReply {
+    /// JSON as text.
+    pub content: String,
+    pub is_error: bool,
+    /// The screen that shows the same numbers.
+    pub link: Option<AskLink>,
+}
+
+impl From<bos_core::outside_assistant::Reply> for GatewayReply {
+    fn from(r: bos_core::outside_assistant::Reply) -> Self {
+        GatewayReply {
+            content: r.content,
+            is_error: r.is_error,
+            link: r.link.map(|l| AskLink {
+                label: l.label,
+                path: l.path,
+            }),
+        }
+    }
+}
+
+/// Outside assistants' switch, for Admin › Ask.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct OutsideAssistantStatus {
+    pub enabled: bool,
+    /// The caller is the owner, who alone turns it on or off.
+    pub can_change: bool,
+    /// The gateway exists on this network, so assistants can reach it.
+    pub gateway: Option<candid::Principal>,
+}
