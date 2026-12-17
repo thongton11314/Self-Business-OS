@@ -59,6 +59,7 @@ export type Api = Pick<
   | "licenses"
   | "save_license"
   | "check_license"
+  | "merge_license_types"
   | "my_licenses"
   | "hr_docs"
   | "save_hr_doc"

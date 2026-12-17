@@ -16923,29 +16923,13 @@
     "text": "Chỉ lưu 4 ký tự cuối của số giấy phép.",
     "source": "7731b9c3"
   },
-  "lic.types": {
-    "text": "Loại giấy phép",
-    "source": "64e62915"
-  },
   "lic.typesNone": {
     "text": "Chưa có loại giấy phép. Thêm một loại và các chức danh hoặc nơi cần nó.",
     "source": "17904692"
   },
-  "lic.requiredAt": {
-    "text": "bắt buộc tại {list}",
-    "source": "131513eb"
-  },
   "lic.requiredFor": {
     "text": "bắt buộc cho {list}",
     "source": "5db73509"
-  },
-  "lic.nowhere": {
-    "text": "chưa có nơi nào",
-    "source": "a4e908bf"
-  },
-  "lic.nobody": {
-    "text": "chưa có chức danh nào",
-    "source": "612ab611"
   },
   "lic.addType": {
     "text": "Thêm loại giấy phép",
@@ -16958,10 +16942,6 @@
   "lic.typeName": {
     "text": "Tên",
     "source": "0fe07306"
-  },
-  "lic.forPlace": {
-    "text": "Do một nơi giữ",
-    "source": "70fc7b0b"
   },
   "lic.requiredPlaces": {
     "text": "Các nơi cần",

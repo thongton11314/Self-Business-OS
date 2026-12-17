@@ -6078,6 +6078,17 @@ fn save_license(input: licenses_api::LicenseInput) -> ApiResult<u64> {
     })
 }
 
+/// Folds one license type into another (HR or the owner, #706): its licenses
+/// and requirements move, and it is archived. Returns how many licenses moved.
+#[ic_cdk::update]
+fn merge_license_types(from_type_id: u64, into_type_id: u64) -> ApiResult<u32> {
+    let from = id(from_type_id)?;
+    let into = id(into_type_id)?;
+    guard::update("merge_license_types", None, |c, ctx| {
+        bos_core::licenses::merge_types(c, ctx, from, into)
+    })
+}
+
 /// HR or the owner checked a license against the card.
 #[ic_cdk::update]
 fn check_license(license_id: u64) -> ApiResult<()> {
