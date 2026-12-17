@@ -5950,6 +5950,73 @@ fn answer_training_quiz(
     })
 }
 
+// ---- training progress (#627, boards 112 and 113) ----
+
+/// Places the caller can see training progress for.
+#[ic_cdk::query]
+fn training_places() -> ApiResult<Vec<u64>> {
+    guard::query("training_places", |c, ctx| {
+        Ok(bos_core::training::progress::places(c, ctx)?
+            .into_iter()
+            .map(|p| p as u64)
+            .collect())
+    })
+}
+
+/// Who has done what at a place.
+#[ic_cdk::query]
+fn training_progress(place_id: u64) -> ApiResult<TrainingGridView> {
+    let pid = id(place_id)?;
+    guard::query("training_progress", |c, ctx| {
+        bos_core::training::progress::grid(c, ctx, pid).map(Into::into)
+    })
+}
+
+/// Signs off a Show a manager step, with an optional note.
+#[ic_cdk::update]
+fn sign_off_training(copy_id: u64, step: u32, note: Option<String>) -> ApiResult<()> {
+    let cid = id(copy_id)?;
+    guard::update("sign_off_training", None, |c, ctx| {
+        bos_core::training::progress::sign_off(c, ctx, cid, step, note.as_deref())
+    })
+}
+
+/// Sends a Show a manager step back to the person to show again.
+#[ic_cdk::update]
+fn training_not_yet(copy_id: u64, step: u32) -> ApiResult<()> {
+    let cid = id(copy_id)?;
+    guard::update("training_not_yet", None, |c, ctx| {
+        bos_core::training::progress::not_yet(c, ctx, cid, step)
+    })
+}
+
+/// Lets the person try a locked quiz again.
+#[ic_cdk::update]
+fn reset_training_quiz(copy_id: u64, step: u32) -> ApiResult<()> {
+    let cid = id(copy_id)?;
+    guard::update("reset_training_quiz", None, |c, ctx| {
+        bos_core::training::progress::reset_quiz(c, ctx, cid, step)
+    })
+}
+
+/// Reminds the person about a copy they haven't finished, once a day.
+#[ic_cdk::update]
+fn remind_training(copy_id: u64) -> ApiResult<()> {
+    let cid = id(copy_id)?;
+    guard::update("remind_training", None, |c, ctx| {
+        bos_core::training::progress::remind(c, ctx, cid)
+    })
+}
+
+/// The progress grid as CSV, for an inspector. An update so the export is logged.
+#[ic_cdk::update]
+fn training_progress_csv(place_id: u64) -> ApiResult<String> {
+    let pid = id(place_id)?;
+    guard::update("training_progress_csv", None, |c, ctx| {
+        bos_core::training::progress::csv(c, ctx, pid)
+    })
+}
+
 // ---- directives and correction requests (#316) ----
 
 /// Directives the caller sent, received or had escalated to them.

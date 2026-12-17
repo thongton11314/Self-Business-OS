@@ -415,3 +415,190 @@ impl From<d::QuizResult> for TrainingQuizResult {
         }
     }
 }
+
+// ---- progress for managers (#627, boards 112 and 113) ----
+
+use bos_core::training::progress as pg;
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrainingCellStatus {
+    Done,
+    InProgress,
+    SignOff,
+    Locked,
+    Late,
+    Expired,
+    NotStarted,
+    NotNeeded,
+}
+
+impl From<pg::CellStatus> for TrainingCellStatus {
+    fn from(x: pg::CellStatus) -> Self {
+        match x {
+            pg::CellStatus::Done => TrainingCellStatus::Done,
+            pg::CellStatus::InProgress => TrainingCellStatus::InProgress,
+            pg::CellStatus::SignOff => TrainingCellStatus::SignOff,
+            pg::CellStatus::Locked => TrainingCellStatus::Locked,
+            pg::CellStatus::Late => TrainingCellStatus::Late,
+            pg::CellStatus::Expired => TrainingCellStatus::Expired,
+            pg::CellStatus::NotStarted => TrainingCellStatus::NotStarted,
+            pg::CellStatus::NotNeeded => TrainingCellStatus::NotNeeded,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingCellView {
+    pub program_id: u64,
+    pub copy_id: Option<u64>,
+    pub status: TrainingCellStatus,
+    /// Done: the day finished. Otherwise the due date.
+    pub date: Option<String>,
+    pub steps: u32,
+    pub steps_done: u32,
+    pub late_days: u32,
+    pub version: u32,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingColumnView {
+    pub program_id: u64,
+    pub title: String,
+    pub repeat_months: Option<u32>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingRowView {
+    pub person_id: u64,
+    pub name: String,
+    pub job_title: Option<String>,
+    /// Their job here starts on this date.
+    pub starts: Option<String>,
+    pub cells: Vec<TrainingCellView>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingSignOffView {
+    pub copy_id: u64,
+    pub step: u32,
+    pub person: String,
+    pub program: String,
+    pub step_title: String,
+    pub steps_done: u32,
+    pub steps: u32,
+    pub quiz_score: Option<u32>,
+    pub quiz_questions: Option<u32>,
+    /// False on the caller's own copy.
+    pub can_sign: bool,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingLockedView {
+    pub copy_id: u64,
+    pub step: u32,
+    pub person: String,
+    pub program: String,
+    pub tries: u32,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingLateView {
+    pub copy_id: u64,
+    pub person: String,
+    pub program: String,
+    pub due_date: String,
+    pub expired: bool,
+    pub late_days: u32,
+    pub reminded: bool,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingGridView {
+    pub place_id: u64,
+    pub columns: Vec<TrainingColumnView>,
+    pub rows: Vec<TrainingRowView>,
+    pub sign_offs: Vec<TrainingSignOffView>,
+    pub locked: Vec<TrainingLockedView>,
+    pub late: Vec<TrainingLateView>,
+}
+
+impl From<pg::Grid> for TrainingGridView {
+    fn from(g: pg::Grid) -> Self {
+        TrainingGridView {
+            place_id: g.place_id as u64,
+            columns: g
+                .columns
+                .into_iter()
+                .map(|c| TrainingColumnView {
+                    program_id: c.program_id as u64,
+                    title: c.title,
+                    repeat_months: c.repeat_months,
+                })
+                .collect(),
+            rows: g
+                .rows
+                .into_iter()
+                .map(|r| TrainingRowView {
+                    person_id: r.person_id as u64,
+                    name: r.name,
+                    job_title: r.job_title,
+                    starts: r.starts,
+                    cells: r
+                        .cells
+                        .into_iter()
+                        .map(|c| TrainingCellView {
+                            program_id: c.program_id as u64,
+                            copy_id: c.copy_id.map(|v| v as u64),
+                            status: c.status.into(),
+                            date: c.date,
+                            steps: c.steps,
+                            steps_done: c.steps_done,
+                            late_days: c.late_days,
+                            version: c.version,
+                        })
+                        .collect(),
+                })
+                .collect(),
+            sign_offs: g
+                .sign_offs
+                .into_iter()
+                .map(|s| TrainingSignOffView {
+                    copy_id: s.copy_id as u64,
+                    step: s.step,
+                    person: s.person,
+                    program: s.program,
+                    step_title: s.step_title,
+                    steps_done: s.steps_done,
+                    steps: s.steps,
+                    quiz_score: s.quiz.map(|q| q.0),
+                    quiz_questions: s.quiz.map(|q| q.1),
+                    can_sign: s.can_sign,
+                })
+                .collect(),
+            locked: g
+                .locked
+                .into_iter()
+                .map(|l| TrainingLockedView {
+                    copy_id: l.copy_id as u64,
+                    step: l.step,
+                    person: l.person,
+                    program: l.program,
+                    tries: l.tries,
+                })
+                .collect(),
+            late: g
+                .late
+                .into_iter()
+                .map(|l| TrainingLateView {
+                    copy_id: l.copy_id as u64,
+                    person: l.person,
+                    program: l.program,
+                    due_date: l.due_date,
+                    expired: l.expired,
+                    late_days: l.late_days,
+                    reminded: l.reminded,
+                })
+                .collect(),
+        }
+    }
+}

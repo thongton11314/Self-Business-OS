@@ -46,3 +46,4 @@ export const WelcomePage = lazy(() => import("./WelcomePage").then((m) => ({ def
 export const OnboardingGate = lazy(() => import("../people/Hiring").then((m) => ({ default: m.OnboardingGate })));
 export const AskPanel = lazy(() => import("../assistant/AskPanel").then((m) => ({ default: m.AskPanel })));
 export const MyTrainingPage = lazy(() => import("../people/MyTraining").then((m) => ({ default: m.MyTrainingPage })));
+export const TrainingPage = lazy(() => import("../people/Training").then((m) => ({ default: m.TrainingPage })));

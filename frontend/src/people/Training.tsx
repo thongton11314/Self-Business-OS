@@ -4,6 +4,7 @@
 // a program opens in the builder (steps, who it's for, when it's due), and
 // Publish asks whether it's a small fix or everyone does it again. Who can
 // build what is checked by the canister; the screen only hides what it refuses.
+import { ProgressTab, type ProgressApi } from "./TrainingProgress";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ok, type Api } from "../api/organization";
@@ -762,8 +763,8 @@ export function PublishDialog({ api, id, title, onClose, onPublished }: { api: T
 
 // --- The page ----------------------------------------------------------------
 
-type Tab = "programs" | "announcements";
-const TABS: readonly Tab[] = ["programs", "announcements"];
+type Tab = "programs" | "progress" | "announcements";
+const TABS: readonly Tab[] = ["programs", "progress", "announcements"];
 
 export function TrainingScreen({
   api,
@@ -772,7 +773,7 @@ export function TrainingScreen({
   nowMs,
   principal,
 }: {
-  api: TrainingApi & AnnouncementApi;
+  api: TrainingApi & AnnouncementApi & ProgressApi;
   nodes: readonly NodeView[];
   titles: readonly JobTitleView[];
   nowMs: number;
@@ -805,6 +806,7 @@ export function TrainingScreen({
         label={t("menu.sub.training")}
         tabs={[
           ["programs", t("train.programs")],
+          ["progress", t("prog.tab")],
           ["announcements", t("ann.heading")],
         ]}
         value={tab}
@@ -831,6 +833,7 @@ export function TrainingScreen({
             onClose={() => openProgram(null)}
           />
         ))}
+      {tab === "progress" && <ProgressTab api={api} nodes={nodes} principal={principal} />}
       {tab === "announcements" && <AnnouncementsScreen api={api} nodes={nodes} titles={titles} nowMs={nowMs} principal={principal} />}
     </section>
   );

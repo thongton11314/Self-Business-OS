@@ -1184,6 +1184,7 @@ pub fn list(conn: &Connection, ctx: &Ctx) -> CoreResult<Vec<Summary>> {
 }
 
 pub mod doing;
+pub mod progress;
 
 #[cfg(test)]
 mod tests;
