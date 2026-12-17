@@ -46,7 +46,7 @@ test("hours and lengths read like the boards", () => {
 
 test("staff see who a request waits on, remind them, and ask for an open shift", async () => {
   const api = {
-    my_schedule: okv({ shifts: [], pins: [] }),
+    my_schedule: okv({ shifts: [], pins: [], asks: [] }),
     my_shift_requests: okv([request()]),
     my_open_shifts: okv([open]),
     remind_shift_request: okv(2),
@@ -67,7 +67,7 @@ test("staff see who a request waits on, remind them, and ask for an open shift",
 
 test("Remind rests until the 12 hours are up", async () => {
   const api = {
-    my_schedule: okv({ shifts: [], pins: [] }),
+    my_schedule: okv({ shifts: [], pins: [], asks: [] }),
     my_shift_requests: okv([request({ reminded_at_ns: nsAt(NOW_MS - 3_600_000), remind_from_ns: nsAt(NOW_MS + 11 * 3_600_000) })]),
     my_open_shifts: okv([]),
   };
@@ -78,7 +78,7 @@ test("Remind rests until the 12 hours are up", async () => {
 
 test("staff ask for any day and time at their place", async () => {
   const api = {
-    my_schedule: okv({ shifts: [], pins: [] }),
+    my_schedule: okv({ shifts: [], pins: [], asks: [] }),
     my_shift_requests: okv([]),
     my_open_shifts: okv([]),
     ask_for_shift: okv(9n),
@@ -135,4 +135,16 @@ test("approving tells the planner who got the shift", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
   await waitFor(() => expect(api.decide_shift_request).toHaveBeenCalledWith(5n, true, null));
   expect(await screen.findByText("Approved: Mai Pham has the shift and was told")).toBeInTheDocument();
+});
+
+test("a place whose rules allow only open shifts hides the any-time form (#598)", async () => {
+  const api = {
+    my_schedule: okv({ shifts: [], pins: [], asks: [{ place_id: 3n, open_shifts: true, any_time: false }] }),
+    my_shift_requests: okv([]),
+    my_open_shifts: okv([]),
+  };
+  render(<MyShiftsTab api={api as never} places={places} nodes={nodes} nowMs={NOW_MS} />, { wrapper });
+  await waitFor(() => expect(api.my_schedule).toHaveBeenCalled());
+  await screen.findByRole("region", { name: "Open shifts" });
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Ask for a shift" })).toBeNull());
 });

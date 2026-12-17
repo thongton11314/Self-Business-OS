@@ -10,6 +10,7 @@ import { formatDateTime, longDate, useLang, useT, type MessageKey } from "../i18
 import { minOf, minText } from "./Schedule";
 import { AvailabilityChanges, MyAvailability } from "./Availability";
 import { MySwaps, ShiftMenu, SwapApprovals } from "./ShiftSwaps";
+import { ConfirmWeek } from "./WeekPlanner";
 
 const input = "min-h-11 rounded-md border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900";
 const button = "min-h-11 rounded-md border border-slate-300 px-4 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -103,6 +104,7 @@ export function MyShiftsTab({ api, places, nodes, nowMs }: { api: Api; places: r
 
   return (
     <div className="space-y-6">
+      <ConfirmWeek api={api} shifts={schedule.data?.shifts ?? []} onDone={refresh} />
       <section aria-labelledby="my-shifts" className={card}>
         <h2 id="my-shifts" className="text-lg font-semibold">
           {t("shiftReq.upcoming")}
@@ -232,7 +234,8 @@ export function MyShiftsTab({ api, places, nodes, nowMs }: { api: Api; places: r
         )}
       </section>
 
-      <AskForm api={api} places={places} nodes={nodes} onSent={refresh} />
+      {/* The place's rules can turn "any day and time" off (#598). */}
+      <AskForm api={api} places={places.filter((p) => schedule.data?.asks.find((a) => a.place_id === p.place_id)?.any_time ?? true)} nodes={nodes} onSent={refresh} />
       <MyAvailability api={api} nowMs={nowMs} />
       {notes}
     </div>

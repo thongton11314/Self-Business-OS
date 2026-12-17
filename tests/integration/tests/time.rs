@@ -833,3 +833,170 @@ fn staff_give_a_shift_to_a_coworker_who_accepts_and_the_manager_approves_it() {
         .shifts;
     assert!(hannah_shifts.is_empty());
 }
+
+#[test]
+fn a_manager_plans_repeating_shifts_around_a_closed_day_and_staff_confirm_the_week() {
+    use organization::schedule_api::*;
+    use organization::shift_requests_api::*;
+    let pic = new_pic();
+    let controller = test_controller();
+    let id = install(&pic, controller, built_wasm("organization"));
+    let owner = user("owner");
+    update::<ApiResult<u64>>(
+        &pic,
+        id,
+        controller,
+        "bootstrap_owner",
+        (BootstrapRequest {
+            owner,
+            organization_name: "Sample Org".into(),
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let company = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_legal_entity",
+        (NewLegalEntity {
+            name: "Company A".into(),
+            entity_type: EntityTypeKey::Company,
+            tax_id: None,
+            fiscal_year_start_month: 1,
+            basis: BasisKey::Accrual,
+            time_zone: "America/Chicago".into(),
+        },),
+    )
+    .unwrap();
+    let north = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        owner,
+        "create_unit",
+        (NewUnit {
+            legal_entity_id: company,
+            kind: NodeKindKey::Location,
+            name: "North".into(),
+            time_zone: "America/Chicago".into(),
+            address: None,
+        },),
+    )
+    .unwrap();
+    let (hr, manager, hannah) = (user("hr"), user("manager"), user("hannah"));
+    grant(&pic, id, owner, hr, RoleKey::HrManager, company);
+    grant(&pic, id, owner, manager, RoleKey::LocationManager, north);
+    grant(&pic, id, owner, hannah, RoleKey::Staff, north);
+    let hannah_id = update::<ApiResult<u64>>(
+        &pic,
+        id,
+        hr,
+        "save_person",
+        (person("Hannah", job(company, Some(north)), Some(hannah)),),
+    )
+    .unwrap();
+    let today = (pic.get_time().as_nanos_since_unix_epoch() / 86_400_000_000_000) as i64;
+    let closed = civil(today + 60);
+
+    // The owner closes a day and lets staff ask only for open shifts; the
+    // manager reads the rules but can't change them.
+    let mut rules =
+        query::<ApiResult<ScheduleRulesView>>(&pic, id, manager, "schedule_rules", (north,))
+            .unwrap();
+    assert!(!rules.can_change);
+    rules.rules.any_requests = false;
+    rules.rules.closed = vec![ClosedDayView {
+        day: closed.clone(),
+        name: "Inventory".into(),
+    }];
+    assert!(update::<ApiResult<()>>(
+        &pic,
+        id,
+        manager,
+        "set_schedule_rules",
+        (north, rules.rules.clone()),
+    )
+    .is_err());
+    update::<ApiResult<()>>(&pic, id, owner, "set_schedule_rules", (north, rules.rules)).unwrap();
+
+    // Every day of the closed day's week: the check names the closed day and
+    // adding is refused.
+    let all = AddShiftsInput {
+        place_id: north,
+        person_id: Some(hannah_id),
+        week_of: closed.clone(),
+        weekdays: (0..7).collect(),
+        start_min: 10 * 60,
+        end_min: 18 * 60,
+        break_min: 30,
+        until: None,
+        note: Some("Open the register".into()),
+    };
+    let checks =
+        query::<ApiResult<ShiftChecksView>>(&pic, id, manager, "check_shifts", (all.clone(),))
+            .unwrap();
+    assert_eq!(checks.closed, vec![closed.clone()]);
+    assert_eq!(checks.days.len(), 7);
+    assert!(update::<ApiResult<Vec<u64>>>(&pic, id, manager, "add_shifts", (all, true)).is_err());
+
+    // Tue, Thu and Sat from next week, repeating for three weeks, published.
+    let next = AddShiftsInput {
+        place_id: north,
+        person_id: Some(hannah_id),
+        week_of: civil(today + 7),
+        weekdays: vec![1, 3, 5],
+        start_min: 10 * 60,
+        end_min: 18 * 60,
+        break_min: 30,
+        until: Some(civil(today + 7 + 20)),
+        note: None,
+    };
+    let checks =
+        query::<ApiResult<ShiftChecksView>>(&pic, id, manager, "check_shifts", (next.clone(),))
+            .unwrap();
+    assert!(checks.clashes.is_empty() && checks.closed.is_empty());
+    let ids = update::<ApiResult<Vec<u64>>>(&pic, id, manager, "add_shifts", (next, true)).unwrap();
+    assert_eq!(ids.len(), checks.days.len());
+    assert!(ids.len() >= 9);
+
+    // Hannah confirms her first week; the manager sees it.
+    let first = query::<ApiResult<MyScheduleView>>(&pic, id, hannah, "my_schedule", ()).unwrap();
+    assert_eq!(first.asks.len(), 1);
+    assert!(first.asks[0].open_shifts && !first.asks[0].any_time);
+    let day = first.shifts[0].day.clone();
+    assert_eq!(first.shifts[0].break_min, 30);
+    let n = update::<ApiResult<u32>>(
+        &pic,
+        id,
+        hannah,
+        "confirm_my_week",
+        (day.clone(), true, None::<String>),
+    )
+    .unwrap();
+    assert_eq!(n, 3);
+    let c = query::<ApiResult<ScheduleConfirmationsView>>(
+        &pic,
+        id,
+        manager,
+        "schedule_confirmations",
+        (north, day.clone()),
+    )
+    .unwrap();
+    assert_eq!((c.people, c.confirmed), (1, 1));
+
+    // Asking for any day and time is off at North.
+    assert!(update::<ApiResult<u64>>(
+        &pic,
+        id,
+        hannah,
+        "ask_for_shift",
+        (ShiftAskInput::Slot(ShiftSlotInput {
+            place_id: north,
+            day: civil(today + 30),
+            start_min: 9 * 60,
+            end_min: 17 * 60,
+            note: None,
+        }),),
+    )
+    .is_err());
+}

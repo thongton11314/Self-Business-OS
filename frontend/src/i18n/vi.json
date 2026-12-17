@@ -18110,5 +18110,273 @@
   "swap.offered": {
     "text": "Đã mời mọi người ở nơi làm việc",
     "source": "e28a2473"
+  },
+  "plan.mon": {
+    "text": "T2",
+    "source": "4ea382e1"
+  },
+  "plan.tue": {
+    "text": "T3",
+    "source": "fab4f425"
+  },
+  "plan.wed": {
+    "text": "T4",
+    "source": "74645757"
+  },
+  "plan.thu": {
+    "text": "T5",
+    "source": "0699308c"
+  },
+  "plan.fri": {
+    "text": "T6",
+    "source": "2663fbe8"
+  },
+  "plan.sat": {
+    "text": "T7",
+    "source": "38a72a77"
+  },
+  "plan.sun": {
+    "text": "CN",
+    "source": "42d8d701"
+  },
+  "plan.addShifts": {
+    "text": "Thêm ca",
+    "source": "b34b5991"
+  },
+  "plan.addTitle": {
+    "text": "Thêm ca",
+    "source": "b34b5991"
+  },
+  "plan.openShift": {
+    "text": "Ca trống (ai cũng có thể xin)",
+    "source": "147cb4ef"
+  },
+  "plan.days": {
+    "text": "Ngày",
+    "source": "5d72fcaa"
+  },
+  "plan.closed": {
+    "text": "Đóng cửa",
+    "source": "3201cae5"
+  },
+  "plan.closedNamed": {
+    "text": "Đóng cửa: {name}",
+    "source": "13c3aba6"
+  },
+  "plan.break": {
+    "text": "Nghỉ không lương (phút)",
+    "source": "3146169f"
+  },
+  "plan.breakShort": {
+    "text": "nghỉ {min} phút",
+    "source": "29ffecfa"
+  },
+  "plan.repeat": {
+    "text": "Lặp lại mỗi tuần",
+    "source": "cbce163f"
+  },
+  "plan.until": {
+    "text": "Đến ngày",
+    "source": "62eafbef"
+  },
+  "plan.note": {
+    "text": "Ghi chú cho người làm",
+    "source": "d6b7154a"
+  },
+  "plan.checks": {
+    "text": "Kiểm tra",
+    "source": "f522dffc"
+  },
+  "plan.willAdd": {
+    "text": "Thêm {count} ca trong {weeks} tuần",
+    "source": "d0de538f"
+  },
+  "plan.stopsAfter": {
+    "text": "Lặp lại dừng sau {day}, ngày làm cuối của họ ở đây",
+    "source": "f4672e5c"
+  },
+  "plan.clashes": {
+    "text": "Họ đã có ca vào {days}. Hãy sửa các ca đó trước.",
+    "source": "0b6343f3"
+  },
+  "plan.closedOn": {
+    "text": "Nơi làm việc đóng cửa vào {days}",
+    "source": "94cb8d8d"
+  },
+  "plan.outside": {
+    "text": "Ngoài giờ họ có thể làm vào {days}",
+    "source": "a73eb563"
+  },
+  "plan.timeOff": {
+    "text": "Nghỉ phép vào {days}",
+    "source": "656b0ebb"
+  },
+  "plan.over40": {
+    "text": "Quá 40 giờ: {hours} giờ trong một tuần",
+    "source": "7a0debeb"
+  },
+  "plan.crowded": {
+    "text": "{day}: đã có {people} người, thường cần {usual}",
+    "source": "9fe51665"
+  },
+  "plan.allClear": {
+    "text": "Không thấy vấn đề gì",
+    "source": "c13df462"
+  },
+  "plan.saveDraft": {
+    "text": "Lưu nháp",
+    "source": "89d4b13b"
+  },
+  "plan.savePublish": {
+    "text": "Lưu và đăng",
+    "source": "b7f1ac82"
+  },
+  "plan.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "plan.added": {
+    "text": "Đã thêm {count} ca nháp",
+    "source": "d9b415e3"
+  },
+  "plan.addedPublished": {
+    "text": "Đã thêm và đăng {count} ca",
+    "source": "abd6720e"
+  },
+  "plan.moved": {
+    "text": "Đã chuyển; hãy đăng để báo cho họ",
+    "source": "c1e8bfac"
+  },
+  "plan.confirmedChip": {
+    "text": "Đã xác nhận",
+    "source": "382d99ae"
+  },
+  "plan.problemChip": {
+    "text": "Có vấn đề",
+    "source": "448c5c7c"
+  },
+  "plan.onFloor": {
+    "text": "Số người làm",
+    "source": "2bec7c41"
+  },
+  "plan.floorOf": {
+    "text": "{people}/{usual}",
+    "source": "f9421565"
+  },
+  "plan.confirmedCount": {
+    "text": "Đã xác nhận: {confirmed}/{people}",
+    "source": "3a7b84a7"
+  },
+  "plan.problem": {
+    "text": "Ghi chú: {note}",
+    "source": "9d1a4dc3"
+  },
+  "plan.remind": {
+    "text": "Nhắc {name}",
+    "source": "175f05ad"
+  },
+  "plan.reminded": {
+    "text": "Đã nhắc {name}",
+    "source": "37875cda"
+  },
+  "plan.rulesTitle": {
+    "text": "Quy tắc xếp lịch",
+    "source": "dfcbfaa8"
+  },
+  "plan.rulesReadOnly": {
+    "text": "Chỉ chủ hoặc Quản trị toàn cục mới đổi được.",
+    "source": "16a782c8"
+  },
+  "plan.ruleOpen": {
+    "text": "Nhân viên có thể xin ca trống",
+    "source": "c45ae5e8"
+  },
+  "plan.ruleAny": {
+    "text": "Nhân viên có thể xin bất kỳ ngày giờ nào",
+    "source": "2a279b89"
+  },
+  "plan.ruleSwaps": {
+    "text": "Đổi ca và nhường ca cần quản lý duyệt",
+    "source": "98ecd401"
+  },
+  "plan.ruleClose": {
+    "text": "Ngừng nhận yêu cầu (số giờ trước ca)",
+    "source": "474568cd"
+  },
+  "plan.ruleRemind": {
+    "text": "Nhắc người duyệt sau (giờ)",
+    "source": "9c461d7c"
+  },
+  "plan.rulePublishDay": {
+    "text": "Nhắc tôi đăng lịch tuần sau vào",
+    "source": "fa8d17a4"
+  },
+  "plan.rulePublishOff": {
+    "text": "Không nhắc",
+    "source": "5b9462e0"
+  },
+  "plan.rulePublishTime": {
+    "text": "Lúc",
+    "source": "56d563a8"
+  },
+  "plan.usualNeed": {
+    "text": "Số người thường cần mỗi ngày",
+    "source": "dfb51b0b"
+  },
+  "plan.closedDays": {
+    "text": "Ngày đóng cửa",
+    "source": "2be232d8"
+  },
+  "plan.closedName": {
+    "text": "Tên",
+    "source": "0fe07306"
+  },
+  "plan.addClosed": {
+    "text": "Thêm ngày đóng cửa",
+    "source": "422503de"
+  },
+  "plan.removeClosed": {
+    "text": "Bỏ",
+    "source": "21a5901d"
+  },
+  "plan.rulesSave": {
+    "text": "Lưu quy tắc",
+    "source": "27d7db0f"
+  },
+  "plan.rulesSaved": {
+    "text": "Đã lưu quy tắc",
+    "source": "834bf93b"
+  },
+  "plan.confirmTitle": {
+    "text": "Xác nhận lịch tuần {date}",
+    "source": "19473cb1"
+  },
+  "plan.confirmSummary": {
+    "text": "{count} ca, {hours} giờ có lương",
+    "source": "89afe5ca"
+  },
+  "plan.confirm": {
+    "text": "Xác nhận",
+    "source": "a183c9ef"
+  },
+  "plan.somethingWrong": {
+    "text": "Có vấn đề",
+    "source": "1d76ffc0"
+  },
+  "plan.whatsWrong": {
+    "text": "Có vấn đề gì?",
+    "source": "91639729"
+  },
+  "plan.sendProblem": {
+    "text": "Báo quản lý",
+    "source": "f4297dd7"
+  },
+  "plan.confirmed": {
+    "text": "Đã xác nhận. Cảm ơn bạn!",
+    "source": "74a92f58"
+  },
+  "plan.toldPlanners": {
+    "text": "Đã báo quản lý của bạn",
+    "source": "78d1fce1"
   }
 }
