@@ -10,8 +10,20 @@
 
 use std::process::Command;
 
-use candid::{Decode, Encode, Principal};
-use organization::api::ApiResult;
+use candid::{CandidType, Decode, Deserialize, Encode, Principal};
+
+/// The organization canister's `ApiError`, mirrored here: Candid decodes by
+/// shape, and a release build that compiles the organization crate twice
+/// (the Benchmarks job) can't match its type to this binary's.
+#[derive(CandidType, Deserialize, Debug)]
+#[allow(dead_code)] // the fields are read only through Debug
+enum ApiError {
+    Denied(String),
+    NotFound(String),
+    Invalid(String),
+    Internal,
+}
+type ApiResult<T> = Result<T, ApiError>;
 
 /// The most the owner approved loading (decision 0093); the canister checks too.
 const MAX_CYCLES: u128 = 1_000_000_000_000;
@@ -118,6 +130,18 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn the_error_mirror_decodes_the_canisters_error() {
+        let real: organization::api::ApiResult<Principal> =
+            Err(organization::api::ApiError::Invalid("no".into()));
+        let bytes = Encode!(&real).unwrap();
+        let mine = Decode!(&bytes, ApiResult<Principal>).unwrap();
+        assert!(matches!(mine, Err(ApiError::Invalid(m)) if m == "no"));
+        let ok: organization::api::ApiResult<Principal> = Ok(Principal::anonymous());
+        let mine = Decode!(&Encode!(&ok).unwrap(), ApiResult<Principal>).unwrap();
+        assert_eq!(mine.unwrap(), Principal::anonymous());
     }
 
     #[test]
