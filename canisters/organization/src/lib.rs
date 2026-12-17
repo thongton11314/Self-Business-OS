@@ -5334,15 +5334,27 @@ fn erase_customer(customer_id: u64) -> ApiResult<()> {
 }
 
 /// Imports point-of-sale file lines for a place without Square. The same lines
-/// twice add nothing. Location managers and accountants.
+/// twice add nothing. Lines that name a customer link the sale to a customer
+/// record as a visit (#675). Location managers and accountants.
 #[ic_cdk::update]
-fn import_pos_file(unit_id: u64, rows: Vec<PosFileRow>) -> ApiResult<PosFileResult> {
+async fn import_pos_file(unit_id: u64, rows: Vec<PosFileRow>) -> ApiResult<PosFileResult> {
     let unit = id(unit_id)?;
     let rows: Vec<bos_core::sales::FileRow> = rows.iter().map(Into::into).collect();
+    // Customer matching needs its key; the first file with customers makes it.
+    if rows.iter().any(|r| r.customer.is_some())
+        && db::with_conn(|c| bos_core::customers::index_key(c))
+            .map_err(ApiError::from)?
+            .is_none()
+    {
+        let key = random_code("import_pos_file").await?;
+        db::with_conn(|c| bos_core::customers::set_index_key(c, &key)).map_err(ApiError::from)?;
+    }
     guard::update("import_pos_file", None, |c, ctx| {
         bos_core::sales::import_file_rows(c, ctx, unit, &rows).map(|r| PosFileResult {
             sales_new: r.sales_new,
             sales_seen: r.sales_seen,
+            customers_matched: r.customers_matched,
+            customers_added: r.customers_added,
         })
     })
 }

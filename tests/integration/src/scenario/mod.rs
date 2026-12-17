@@ -1960,6 +1960,10 @@ fn sales_for_day(
                         tender,
                         fee_cents: if i == 0 { fee } else { 0 },
                         refund_cents: 0,
+                        customer_ref: None,
+                        customer_name: None,
+                        customer_email: None,
+                        customer_phone: None,
                     });
                 }
                 e.post(
