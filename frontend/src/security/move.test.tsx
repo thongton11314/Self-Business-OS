@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { takeMoveCode } from "../pages/MoveSignInPage";
-import { MoveSignIn } from "./SignInMove";
+import { HeldMoves, MoveSignIn } from "./SignInMove";
 
 const SAM = "2vxsx-fae";
 const LINK = `https://app.icp0.io/move-sign-in#${"cd".repeat(32)}`;
@@ -43,4 +43,22 @@ test("the move code is read from the link's fragment and kept for this tab", () 
   expect(takeMoveCode()).toBe(code);
   expect(window.location.hash).toBe("");
   expect(takeMoveCode()).toBe(code);
+});
+
+test("held moves list the new sign-in's ending and are let in (0099)", async () => {
+  const api = {
+    held_sign_in_moves: vi.fn(async () => ({
+      __kind__: "Ok",
+      Ok: [{ id: 4n, name: "Sam", to: (await import("@icp-sdk/core/principal")).Principal.fromText("2vxsx-fae"), held_at_ns: 0n, started_by: "Thong" }],
+    })),
+    let_in_sign_in_move: vi.fn(async () => ({ __kind__: "Ok", Ok: { organization: "Org", grants: 1, waiting: 0, held: false } })),
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <HeldMoves api={api as never} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Sam: new sign-in ends in sxfae (move started by Thong)")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Let in" }));
+  await waitFor(() => expect(api.let_in_sign_in_move).toHaveBeenCalledWith(4n));
 });

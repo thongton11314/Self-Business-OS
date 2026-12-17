@@ -733,9 +733,32 @@ function PersonSensitive({ person, nodes }: { person: PersonView; nodes: readonl
 }
 
 /** HR links the person's sign-in so they can see their own profile. */
+/**
+ * The sign-in ID a person record is linked to: read-only until Edit (#723).
+ * Changing or clearing a link needs the owner's or a Global Admin's fresh
+ * authenticator code; a lost sign-in moves with New device on Access instead.
+ */
 function LinkForm({ person, onSave }: { person: PersonView; onSave: (p: PersonInputView) => Promise<void> }) {
   const [principal, setPrincipal] = useState(person.principal ?? "");
+  const [editing, setEditing] = useState(false);
   const { t } = useT();
+  // A saved change comes back as a new record: leave edit mode then.
+  useEffect(() => {
+    setPrincipal(person.principal ?? "");
+    setEditing(false);
+  }, [person.principal]);
+  if (!editing) {
+    return (
+      <div aria-label={t("people.signInLink")} className="flex flex-wrap items-end gap-2">
+        <Field label={t("people.signInId")}>
+          <span className="block w-80 break-all py-1 font-mono text-xs">{person.principal || t("people.notLinked")}</span>
+        </Field>
+        <button type="button" className={button} onClick={() => setEditing(true)}>
+          {t("people.editSignIn")}
+        </button>
+      </div>
+    );
+  }
   return (
     <form
       aria-label={t("people.signInLink")}
@@ -757,6 +780,17 @@ function LinkForm({ person, onSave }: { person: PersonView; onSave: (p: PersonIn
       <button type="submit" className={button}>
         {t("people.saveSignIn")}
       </button>
+      <button
+        type="button"
+        className={button}
+        onClick={() => {
+          setPrincipal(person.principal ?? "");
+          setEditing(false);
+        }}
+      >
+        {t("people.cancelSignIn")}
+      </button>
+      {person.principal && <p className="w-full text-xs text-amber-800 dark:text-amber-300">{t("people.signInEditNote")}</p>}
     </form>
   );
 }

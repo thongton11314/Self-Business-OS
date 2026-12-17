@@ -1,11 +1,14 @@
 // Opening a sign-in move link (#376): /move-sign-in#<code>, signed in on the new
 // device. The code travels in the fragment, so it never reaches a server log or
-// a Referer header.
+// a Referer header. Signing in with Google, Apple or Microsoft shares the
+// verified email; if it isn't the person's, the move waits for the owner or a
+// Global Admin to let the new sign-in in (decision 0099).
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ApiFailure, ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
+import { signInEnding } from "../auth/attributes";
 import type { SignInMoved } from "../bindings/organization/organization";
 import { useT } from "../i18n";
 import { Centered, SignInPage } from "./SignInPage";
@@ -35,13 +38,13 @@ export function MoveSignInPage() {
     );
   }
   if (auth.state !== "signed-in") {
-    return <SignInPage title={t("move.signInTitle")} lead={t("move.signInLead")} />;
+    return <SignInPage title={t("move.signInTitle")} lead={t("move.signInLead")} shareEmail />;
   }
   return <Redeem code={code} />;
 }
 
 function Redeem({ code }: { code: string }) {
-  const { api } = useAuth();
+  const { api, principal } = useAuth();
   const { t } = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -78,6 +81,16 @@ function Redeem({ code }: { code: string }) {
     );
   }
   if (!moved) return <Centered>{t("move.working")}</Centered>;
+  if (moved.held) {
+    return (
+      <Centered>
+        <h1 className="text-2xl font-semibold">{t("move.heldPageTitle")}</h1>
+        <p className="mt-3">{t("move.heldPage")}</p>
+        {principal && <p className="mt-3">{t("move.heldEnding", { ending: signInEnding(principal) })}</p>}
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{t("move.heldThen")}</p>
+      </Centered>
+    );
+  }
   return (
     <Centered>
       <h1 className="text-2xl font-semibold">{t("move.doneTitle", { org: moved.organization })}</h1>

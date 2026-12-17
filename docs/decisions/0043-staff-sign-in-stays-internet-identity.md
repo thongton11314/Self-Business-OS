@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Approved: 2026-12-14 by the owner, on the decision card "Choose how staff with only an email or phone sign in" in the project thread ("Keep Internet Identity, smooth it"), for issues #375 and #376
+- Amended by [0099](0099-sign-in-changes-prove-the-person.md): a move link now needs the person's verified email, or is let in by the owner or a Global Admin with a code
 - Builds on [0001](0001-platform-icp-rust.md) (Internet Identity 2.0 sign-in) and [0042](0042-owners-only-by-handover-with-confirmed-email.md)
 
 ## Decision

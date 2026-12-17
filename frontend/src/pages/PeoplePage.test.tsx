@@ -205,3 +205,20 @@ test("a remote job picks a state, takes its time zone and shows as Remote", asyn
   fireEvent.click(screen.getByRole("radio", { name: "At a location" }));
   expect(screen.queryByLabelText("Works from (state)")).toBeNull();
 });
+
+test("the sign-in ID is read-only until Edit; changing it says a code is needed (#723)", async () => {
+  const linked = person({ principal: "rrkah-fqaaa-aaaaa-aaaaq-cai" });
+  const actions: PeopleActions = { savePerson: vi.fn(async () => {}), saveJob: vi.fn(async () => {}), open: vi.fn(async () => linked) };
+  render(<PeopleScreen people={[linked]} nodes={nodes} titles={[]} actions={actions} />);
+  fireEvent.click(screen.getByRole("button", { name: "Ann" }));
+  expect(await screen.findByText("rrkah-fqaaa-aaaaa-aaaaq-cai")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save sign-in" })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Sign-in ID (from their Me screen)" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  expect(screen.getByText(/needs your authenticator code/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("button", { name: "Save sign-in" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save sign-in" }));
+  await waitFor(() => expect(actions.savePerson).toHaveBeenCalledWith(expect.objectContaining({ id: 1n, principal: "rrkah-fqaaa-aaaaa-aaaaq-cai" })));
+});

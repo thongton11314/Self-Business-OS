@@ -173,6 +173,9 @@ pub struct SignInMoved {
     pub grants: u32,
     /// Grants that wait 24 hours before they start (Admin).
     pub waiting: u32,
+    /// The new sign-in didn't prove the person's email, so nothing moved yet:
+    /// the owner or a Global Admin lets it in (decision 0099).
+    pub held: bool,
 }
 
 impl From<bos_core::signin_move::Moved> for SignInMoved {
@@ -181,6 +184,31 @@ impl From<bos_core::signin_move::Moved> for SignInMoved {
             organization: m.organization,
             grants: m.grants,
             waiting: m.waiting,
+            held: m.held,
+        }
+    }
+}
+
+/// A move waiting for someone to let the new sign-in in (decision 0099).
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct HeldSignInMove {
+    pub id: u64,
+    /// The person whose sign-in is moving.
+    pub name: String,
+    /// The new sign-in that opened the link.
+    pub to: Principal,
+    pub held_at_ns: u64,
+    pub started_by: String,
+}
+
+impl From<bos_core::signin_move::Held> for HeldSignInMove {
+    fn from(h: bos_core::signin_move::Held) -> Self {
+        Self {
+            id: h.id as u64,
+            name: h.name,
+            to: principal(&h.to),
+            held_at_ns: h.held_at_ns,
+            started_by: h.started_by,
         }
     }
 }
