@@ -1,0 +1,1 @@
+| 2026-12-17 | Design for adding owners instead of handing ownership over, and promoting from the Team list: decision 0093 proposed, boards 133 to 136; waits for the owner's answers in #701 | #700, [design](design/add-owner-2026-12-17.md) |
