@@ -4,7 +4,7 @@
 // the person's roles no longer open (the screen checks access again anyway).
 import type { RoleKey } from "../bindings/organization/organization";
 import type { MessageKey } from "../i18n";
-import { ITEMS, menuGroups, phoneBar, splitPath } from "./menus";
+import { ITEMS, menuGroups, phoneBar, splitPath, SUB_ALSO } from "./menus";
 
 export interface Place {
   path: string;
@@ -28,7 +28,11 @@ function named(roles: readonly RoleKey[]): [string, MessageKey][] {
     out.push(tab !== null && screen ? [pathname, `menu.${screen.id}`] : [path, key]);
   };
   for (const g of menuGroups(roles)) {
-    for (const c of g.children) add(c.path, `menu.sub.${c.id}` as MessageKey);
+    for (const c of g.children) {
+      add(c.path, `menu.sub.${c.id}` as MessageKey);
+      // The accountant screens under Accountant tools (#642) keep their own names.
+      for (const also of SUB_ALSO[c.id] ?? []) add(also, `menu.${ITEMS.find((i) => i.path === splitPath(also)[0])?.id}` as MessageKey);
+    }
     add(g.path, `menu.${g.id}` as MessageKey);
   }
   for (const i of phoneBar(roles)) out.push([i.path, `menu.${i.id}` as MessageKey]);

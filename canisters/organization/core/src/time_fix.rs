@@ -451,7 +451,7 @@ fn check_times(ctx: &Ctx, start: u64, end: Option<u64>) -> CoreResult<()> {
 }
 
 /// People who can approve time fixes at the place, other than the caller.
-fn managers(conn: &Connection, ctx: &Ctx, place: i64) -> CoreResult<Vec<String>> {
+pub(crate) fn managers(conn: &Connection, ctx: &Ctx, place: i64) -> CoreResult<Vec<String>> {
     let anc = access::ancestors(conn, place)?;
     let mut stmt = conn.prepare_cached(
         "SELECT DISTINCT principal FROM access_grant

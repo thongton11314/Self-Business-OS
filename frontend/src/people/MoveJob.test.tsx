@@ -46,6 +46,7 @@ const plan: MovePlanView = {
   shifts_removed: 2,
   claims_waiting: 0,
   old_manager_id: 8n,
+  items_held: ["Front door key"],
 };
 
 function fakeApi(over: Partial<MoveApi> = {}): MoveApi {
@@ -82,6 +83,7 @@ test("HR picks the new place and day, sees what happens, and schedules the move"
   expect(screen.getByText("Access that moves: Staff.")).toBeInTheDocument();
   expect(screen.getByText(/Tina stops seeing them in the Plano team/)).toBeInTheDocument();
   expect(screen.getByText(/2 planned shifts at Plano/)).toBeInTheDocument();
+  expect(screen.getByText(/Holds at Plano: Front door key/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "Weekends" } });
   fireEvent.click(screen.getByRole("button", { name: "Schedule move" }));
   await waitFor(() => expect(onChanged).toHaveBeenCalled());

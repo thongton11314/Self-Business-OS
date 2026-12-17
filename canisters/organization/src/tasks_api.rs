@@ -28,6 +28,16 @@ pub fn arm() {
                 bos_core::training::progress::remind_due(tx, crate::now_ns())
             })
         });
+        // Licenses reaching 60, 30 or 7 days before expiry (#587).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::licenses::remind(tx, crate::now_ns()))
+        });
+        // Approved pay and job changes whose date has come (#589).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| {
+                bos_core::job_changes::apply_due(tx, crate::now_ns())
+            })
+        });
         let sent =
             crate::db::with_conn(|c| bos_core::with_tx(c, |tx| t::nudge(tx, crate::now_ns())));
         // Bank accounts' books account changes whose 24 hours passed (#211).
@@ -53,6 +63,10 @@ pub fn arm() {
         // "Still working?" and the automatic clock-out (#460).
         let _ = crate::db::with_conn(|c| {
             bos_core::with_tx(c, |tx| bos_core::time_fix::auto_close(tx, crate::now_ns()))
+        });
+        // Shift requests: expire, remind the approvers, tell the owner (#595).
+        let _ = crate::db::with_conn(|c| {
+            bos_core::with_tx(c, |tx| bos_core::shift_requests::tick(tx, crate::now_ns()))
         });
         crate::push_api::kick();
         // Deposit bags not in the bank 2 days after close (#92).

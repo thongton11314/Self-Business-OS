@@ -11,8 +11,9 @@ import { dateLocale, useT } from "../i18n";
 import { FIELD, PRIMARY, SECONDARY } from "../ui/controls";
 import { StatusChip } from "../ui/StatusChip";
 import { EMAIL_KEY } from "../security/EmailConfirm";
+import { MyHrDocsScreen, type MyDocsApi } from "./HrDocs";
 
-export type NewHireApi = Pick<Api, "send_email_confirmation">;
+export type NewHireApi = Pick<Api, "send_email_confirmation"> & Partial<MyDocsApi>;
 
 const settled = (x: HrTaskView) => x.done || !!x.skip_reason;
 
@@ -169,6 +170,8 @@ export function OnboardingScreen({
         </ul>
         <p className="mt-1 text-xs text-slate-500">{t("hire.forYouHelp")}</p>
       </section>
+
+      {api?.my_hr_docs && api.sign_hr_doc && api.signed_hr_doc_pdf && <MyHrDocsScreen api={api as MyDocsApi} phone />}
 
       {others.length > 0 && (
         <section>

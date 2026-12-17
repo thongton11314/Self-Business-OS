@@ -90,6 +90,38 @@ pub struct Detail {
     pub suggestions: Vec<Candidate>,
     /// Open bills or invoices in the line's direction, for a split.
     pub open: Vec<Candidate>,
+    /// Close matches with the difference to book, and card days that add up
+    /// together (#639), after the exact ones.
+    pub close: Vec<Close>,
+}
+
+/// A close match (#639, board 122): what it pays, the difference to book in
+/// the same step, and the account prefilled for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Close {
+    pub label: String,
+    pub date: String,
+    pub parts: Vec<Part>,
+    /// Positive: a cost (a fee taken from a deposit, a charge added to a
+    /// payment), booked as a debit. Negative: extra money, booked as a credit.
+    /// Zero for card days that add up exactly.
+    pub difference_cents: i64,
+    /// Prefilled account and place for the difference.
+    pub account_id: Option<i64>,
+    pub unit_id: Option<i64>,
+    /// Who usually takes such a fee ("Square", "Stripe"), when the line says.
+    pub processor: Option<String>,
+    /// An approved "do this next time" rule chose the account.
+    pub rule_id: Option<i64>,
+}
+
+/// The difference booked with a close match: where it goes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Difference {
+    pub account_id: i64,
+    pub unit_id: Option<i64>,
+    /// Must equal what the parts and the line leave over (see `Close`).
+    pub cents: i64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,19 +169,22 @@ pub struct Rule {
     /// Someone other than its last editor approved it, so it also files lines
     /// from imported files (#211). Ignored when saving.
     pub approved: bool,
+    /// Books the difference of a close match instead of filing whole lines
+    /// (#639): "do this next time" for a fee. Never files a line by itself.
+    pub for_difference: bool,
 }
 
 // ---- helpers ----
 
-struct Head {
-    line: bank::BankLine,
-    entity: i64,
-    ledger_account: i64,
+pub(crate) struct Head {
+    pub(crate) line: bank::BankLine,
+    pub(crate) entity: i64,
+    pub(crate) ledger_account: i64,
     /// Who imported the file the line came from, if it came from a file.
     imported_by: Option<String>,
 }
 
-fn head(conn: &Connection, line_id: i64) -> CoreResult<Head> {
+pub(crate) fn head(conn: &Connection, line_id: i64) -> CoreResult<Head> {
     let row = conn
         .query_row(
             "SELECT l.id, l.bank_account_id, l.posted_on, l.amount_cents, l.description,
@@ -199,7 +234,7 @@ fn set_status(conn: &Connection, line_id: i64, s: LineStatus) -> CoreResult<()> 
     Ok(())
 }
 
-fn account_code(conn: &Connection, entity: i64, code: &str) -> CoreResult<i64> {
+pub(crate) fn account_code(conn: &Connection, entity: i64, code: &str) -> CoreResult<i64> {
     conn.query_row(
         "SELECT id FROM account WHERE legal_entity_id = ?1 AND code = ?2",
         (entity, code),
@@ -460,7 +495,7 @@ fn bag_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
 
 /// Outstanding paper checks (#302) for the line's amount on its bank account.
 /// A check whose number is in the line's description comes first.
-fn check_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
+pub(crate) fn check_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
     if h.line.amount_cents >= 0 {
         return Ok(vec![]);
     }
@@ -494,7 +529,7 @@ fn check_candidates(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
     Ok(out.into_iter().map(|(_, c)| c).collect())
 }
 
-fn suggestions(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
+pub(crate) fn suggestions(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
     let checks = check_candidates(conn, h)?;
     let mut all = deposit_candidates(conn, h)?;
     all.extend(bag_candidates(conn, h)?);
@@ -561,11 +596,17 @@ pub fn detail(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<Detail> 
     } else {
         (vec![], vec![])
     };
+    let close = if new && operator {
+        close_offers(conn, &h)?
+    } else {
+        vec![]
+    };
     Ok(Detail {
         matches: matches_of(conn, line_id)?,
         line: h.line,
         suggestions,
         open,
+        close,
     })
 }
 
@@ -574,7 +615,16 @@ pub fn detail(conn: &Connection, ctx: &Ctx, line_id: i64) -> CoreResult<Detail> 
 /// owner may file their own imports: in a business with one accountant, the
 /// owner is the second person.
 fn require_second_hand(conn: &Connection, ctx: &Ctx, h: &Head) -> CoreResult<()> {
-    if h.imported_by.as_deref() == Some(ctx.actor.as_str()) && !crate::ops::is_owner(conn, ctx)? {
+    if h.imported_by.as_deref() == Some(ctx.actor.as_str())
+        && !crate::ops::is_owner(conn, ctx)?
+        && !crate::self_approval::allow_own(
+            conn,
+            ctx,
+            h.entity,
+            crate::self_approval::What::ImportedLine,
+            &format!("bank_line:{}", h.line.id),
+        )?
+    {
         return Err(CoreError::Denied(
             "you imported this file, so someone else files its lines".into(),
         ));
@@ -599,6 +649,19 @@ fn require_new(conn: &Connection, h: &Head) -> CoreResult<()> {
 /// payment on the line's date from the bank account; a card deposit moves out of
 /// deposits in transit; a journal is only linked.
 pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) -> CoreResult<()> {
+    match_line_with(conn, ctx, line_id, parts, None)
+}
+
+/// Matches a line like `match_line`, booking a small difference (a card fee, a
+/// wire charge) to an account in the same step (#639). The difference stays
+/// within the close range of what the parts add up to.
+pub fn match_line_with(
+    conn: &Connection,
+    ctx: &Ctx,
+    line_id: i64,
+    parts: &[Part],
+    difference: Option<&Difference>,
+) -> CoreResult<()> {
     let h = head(conn, line_id)?;
     let _step = operate(conn, ctx, h.entity)?;
     require_new(conn, &h)?;
@@ -612,7 +675,23 @@ pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) ->
         return Err(CoreError::Invalid("each part is more than $0".into()));
     }
     let total: i64 = parts.iter().map(|p| p.amount_cents).sum();
-    if total != h.line.amount_cents.abs() {
+    let leftover = leftover(&h, total);
+    let diff = difference.map(|d| d.cents).unwrap_or(0);
+    if diff != 0 && diff.abs() > close_range(total) {
+        return Err(CoreError::Invalid(format!(
+            "a difference of {} is more than a close match allows ({})",
+            invoices::money(diff.abs()),
+            invoices::money(close_range(total))
+        )));
+    }
+    if difference.is_some() && (diff == 0 || diff != leftover) {
+        return Err(CoreError::Invalid(format!(
+            "the difference is {}, not {}",
+            invoices::money(leftover),
+            invoices::money(diff)
+        )));
+    }
+    if difference.is_none() && total != h.line.amount_cents.abs() {
         return Err(CoreError::Invalid(format!(
             "the parts add up to {}, not the line's {}",
             invoices::money(total),
@@ -676,9 +755,13 @@ pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) ->
                 (*id, None, Some(j))
             }
             Target::SalesDeposit { unit_id, day } => {
-                if !money_in || parts.len() != 1 {
+                // One deposit can cover neighbouring days at one place (#639).
+                let one_place = parts.iter().all(|q| {
+                    matches!(&q.target, Target::SalesDeposit { unit_id: u, .. } if u == unit_id)
+                });
+                if !money_in || !one_place || parts.len() > MAX_DEPOSIT_DAYS {
                     return Err(CoreError::Invalid(
-                        "a card deposit matches one whole line of money in".into(),
+                        "a card deposit matches money in for up to 3 days at one place".into(),
                     ));
                 }
                 let expected: Option<i64> = conn
@@ -696,6 +779,15 @@ pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) ->
                 }
                 let transit = account_code(conn, h.entity, DEPOSITS_IN_TRANSIT)?;
                 let mut j = line_journal(&h, transit, *unit_id, &format!("Card deposit for {day}"));
+                // Each day clears its own expected deposit; a fee or a second
+                // day is booked by its own part or the difference.
+                for l in &mut j.lines {
+                    if l.debit_cents > 0 {
+                        l.debit_cents = p.amount_cents;
+                    } else {
+                        l.credit_cents = p.amount_cents;
+                    }
+                }
                 j.lines[0].unit_id = *unit_id;
                 let id = ledger::post_subledger_journal(conn, ctx, &j, "bank_deposit")?;
                 (*unit_id, Some(day.as_str()), Some(id))
@@ -759,6 +851,45 @@ pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) ->
             None,
         )?;
     }
+    if let Some(d) = difference {
+        require_category(conn, &h, d.account_id)?;
+        let unit = unit_for(conn, &h, d.unit_id)?;
+        let amount = d.cents.abs();
+        // A cost is a debit to the account and a credit to the bank.
+        let cost = d.cents > 0;
+        let l = |acct: i64, debit: bool| LineInput {
+            account_id: acct,
+            unit_id: unit,
+            debit_cents: if debit { amount } else { 0 },
+            credit_cents: if debit { 0 } else { amount },
+            memo: format!("Difference on {}", h.line.description),
+            business_line_id: None,
+            program_id: None,
+        };
+        let j = ledger::post_subledger_journal(
+            conn,
+            ctx,
+            &JournalInput {
+                legal_entity_id: h.entity,
+                entry_date: h.line.posted_on.clone(),
+                memo: format!("Difference on {}", h.line.description),
+                lines: vec![l(d.account_id, cost), l(h.ledger_account, !cost)],
+                submit: true,
+            },
+            "bank_line",
+        )?;
+        insert_match(
+            conn,
+            ctx,
+            line_id,
+            "category",
+            d.account_id,
+            None,
+            amount,
+            Some(j),
+            None,
+        )?;
+    }
     set_status(conn, line_id, LineStatus::Matched)?;
     audit::record(
         conn,
@@ -766,9 +897,180 @@ pub fn match_line(conn: &Connection, ctx: &Ctx, line_id: i64, parts: &[Part]) ->
         &audit::Event::ok("bank.match")
             .node(h.entity)
             .record(&format!("bank_line:{line_id}"))
-            .after(format!("parts={}", parts.len()).as_bytes()),
+            .after(format!("parts={} difference={diff}", parts.len()).as_bytes()),
     )?;
     Ok(())
+}
+
+/// Up to this many neighbouring days in one card deposit.
+const MAX_DEPOSIT_DAYS: usize = 3;
+/// A close match is within 5% or $100 of what it pays, whichever is smaller.
+const CLOSE_MAX_CENTS: i64 = 10_000;
+
+pub(crate) fn close_range(cents: i64) -> i64 {
+    (cents.abs() / 20).min(CLOSE_MAX_CENTS)
+}
+
+/// What the parts leave over against the line, as a cost (positive) or extra
+/// money (negative): money in short of an invoice is a fee taken; money out
+/// above a bill is a charge added.
+fn leftover(h: &Head, parts_total: i64) -> i64 {
+    if h.line.amount_cents > 0 {
+        parts_total - h.line.amount_cents
+    } else {
+        -h.line.amount_cents - parts_total
+    }
+}
+
+/// Fee takers a bank line names, and the account their fees go to.
+const PROCESSORS: &[(&str, &str, &str)] = &[
+    ("square", "Square", "5200"),
+    ("sq *", "Square", "5200"),
+    ("stripe", "Stripe", "5200"),
+    ("paypal", "PayPal", "5200"),
+    ("wire", "Bank wire", "6700"),
+];
+
+/// Close matches for a new line, after the exact ones (#639): one open bill,
+/// invoice or card day within the close range, with the difference and a
+/// prefilled account; and 2 or 3 neighbouring card days at one place that add
+/// up to the deposit exactly.
+pub(crate) fn close_offers(conn: &Connection, h: &Head) -> CoreResult<Vec<Close>> {
+    let desc = h.line.description.to_lowercase();
+    let processor = PROCESSORS.iter().find(|(k, _, _)| desc.contains(k));
+    let rule: Option<(i64, i64, Option<i64>)> = conn
+        .query_row(
+            "SELECT id, account_id, unit_id FROM bank_rule
+             WHERE legal_entity_id = ?1 AND for_difference = 1 AND archived = 0
+               AND approved_by IS NOT NULL AND instr(?2, contains) > 0
+               AND (bank_account_id IS NULL OR bank_account_id = ?3)
+             ORDER BY length(contains) DESC LIMIT 1",
+            rusqlite::params![h.entity, desc, h.line.bank_account_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    let fee_account = |cost: bool| -> CoreResult<(Option<i64>, Option<i64>, Option<i64>)> {
+        if let Some((id, acct, unit)) = rule {
+            return Ok((Some(acct), unit, Some(id)));
+        }
+        if !cost {
+            return Ok((None, None, None));
+        }
+        let code = processor.map(|p| p.2).unwrap_or("6700");
+        Ok((account_code(conn, h.entity, code).ok(), None, None))
+    };
+    let mut out = Vec::new();
+    let mut near: Vec<Candidate> = bill_candidates(conn, h, false)?;
+    near.extend(invoice_candidates(conn, h, false)?);
+    near.extend(near_deposit_days(conn, h)?);
+    for c in near {
+        let d = leftover(h, c.open_cents);
+        if d == 0 || d.abs() > close_range(c.open_cents) {
+            continue;
+        }
+        let (account_id, unit_id, rule_id) = fee_account(d > 0)?;
+        out.push(Close {
+            label: c.label,
+            date: c.date,
+            parts: vec![Part {
+                target: c.target,
+                amount_cents: c.open_cents,
+            }],
+            difference_cents: d,
+            account_id,
+            unit_id,
+            processor: processor.map(|p| p.1.to_string()),
+            rule_id,
+        });
+    }
+    out.extend(deposit_runs(conn, h)?);
+    out.truncate(MAX_SUGGESTIONS);
+    Ok(out)
+}
+
+/// Unmatched card days at the company's places in the week before a deposit.
+fn open_days(conn: &Connection, h: &Head) -> CoreResult<Vec<(i64, String, String, i64)>> {
+    let earliest = invoices::add_days(&h.line.posted_on, -WINDOW_DAYS)?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT d.unit_id, n.name, d.business_day, d.expected_deposit_cents
+         FROM pos_day d JOIN node n ON n.id = d.unit_id
+         WHERE n.legal_entity_id = ?1 AND d.business_day BETWEEN ?2 AND ?3
+           AND d.expected_deposit_cents > 0
+           AND NOT EXISTS (SELECT 1 FROM bank_match m WHERE m.kind = 'sales_deposit'
+                           AND m.ref_id = d.unit_id AND m.ref_day = d.business_day)
+         ORDER BY d.unit_id, d.business_day",
+    )?;
+    let rows = stmt.query_map(
+        rusqlite::params![h.entity, earliest, h.line.posted_on],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Single card days close to the deposit (not exact: those are suggestions).
+fn near_deposit_days(conn: &Connection, h: &Head) -> CoreResult<Vec<Candidate>> {
+    if h.line.amount_cents <= 0 {
+        return Ok(vec![]);
+    }
+    Ok(open_days(conn, h)?
+        .into_iter()
+        .filter(|(_, _, _, cents)| *cents != h.line.amount_cents)
+        .map(|(unit_id, name, day, cents)| Candidate {
+            label: format!("Card deposit, {name} sales of {day}"),
+            target: Target::SalesDeposit {
+                unit_id,
+                day: day.clone(),
+            },
+            date: day,
+            open_cents: cents,
+        })
+        .collect())
+}
+
+/// 2 or 3 neighbouring card days at one place that add up to the deposit to
+/// the cent (a deposit covering a weekend).
+fn deposit_runs(conn: &Connection, h: &Head) -> CoreResult<Vec<Close>> {
+    if h.line.amount_cents <= 0 {
+        return Ok(vec![]);
+    }
+    let days = open_days(conn, h)?;
+    let mut out = Vec::new();
+    for start in 0..days.len() {
+        let (unit, name, first, _) = &days[start];
+        let mut total = 0;
+        for end in start..(start + MAX_DEPOSIT_DAYS).min(days.len()) {
+            let (u, _, day, cents) = &days[end];
+            if u != unit || (end > start && days_between(&days[end - 1].2, day)? != 1) {
+                break;
+            }
+            total += cents;
+            if end > start && total == h.line.amount_cents {
+                out.push(Close {
+                    label: format!(
+                        "Card deposit, {name} sales of {first} to {day} ({} days)",
+                        end - start + 1
+                    ),
+                    date: day.clone(),
+                    parts: days[start..=end]
+                        .iter()
+                        .map(|(u, _, d, c)| Part {
+                            target: Target::SalesDeposit {
+                                unit_id: *u,
+                                day: d.clone(),
+                            },
+                            amount_cents: *c,
+                        })
+                        .collect(),
+                    difference_cents: 0,
+                    account_id: None,
+                    unit_id: None,
+                    processor: None,
+                    rule_id: None,
+                });
+            }
+        }
+    }
+    Ok(out)
 }
 
 fn require_category(conn: &Connection, h: &Head, account_id: i64) -> CoreResult<()> {
@@ -1383,8 +1685,9 @@ pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
         None => {
             conn.execute(
                 "INSERT INTO bank_rule (legal_entity_id, bank_account_id, contains, direction,
-                     account_id, unit_id, created_by, created_at_ns, changed_by, approved_by)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?7, ?9)",
+                     account_id, unit_id, created_by, created_at_ns, changed_by, approved_by,
+                     for_difference)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?7, ?9, ?10)",
                 rusqlite::params![
                     r.legal_entity_id,
                     r.bank_account_id,
@@ -1394,7 +1697,8 @@ pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
                     r.unit_id,
                     &ctx.actor,
                     ctx.now_ns as i64,
-                    approved_by
+                    approved_by,
+                    r.for_difference as i64
                 ],
             )?;
             conn.last_insert_rowid()
@@ -1403,7 +1707,7 @@ pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
             let n = conn.execute(
                 "UPDATE bank_rule SET bank_account_id = ?3, contains = ?4, direction = ?5,
                      account_id = ?6, unit_id = ?7, archived = ?8, changed_by = ?9,
-                     approved_by = ?10
+                     approved_by = ?10, for_difference = ?11
                  WHERE id = ?1 AND legal_entity_id = ?2",
                 rusqlite::params![
                     id,
@@ -1415,7 +1719,8 @@ pub fn save_rule(conn: &Connection, ctx: &Ctx, r: &Rule) -> CoreResult<i64> {
                     r.unit_id,
                     r.archived as i64,
                     &ctx.actor,
-                    approved_by
+                    approved_by,
+                    r.for_difference as i64
                 ],
             )?;
             if n == 0 {
@@ -1448,7 +1753,15 @@ pub fn approve_rule(conn: &Connection, ctx: &Ctx, id: i64) -> CoreResult<i64> {
         .optional()?
         .ok_or_else(|| CoreError::NotFound(format!("rule {id}")))?;
     let _step = operate(conn, ctx, entity)?;
-    if changed_by.as_deref() == Some(ctx.actor.as_str()) {
+    if changed_by.as_deref() == Some(ctx.actor.as_str())
+        && !crate::self_approval::allow_own(
+            conn,
+            ctx,
+            entity,
+            crate::self_approval::What::BankRule,
+            &format!("bank_rule:{id}"),
+        )?
+    {
         return Err(CoreError::Denied(
             "you changed this rule last, so someone else approves it".into(),
         ));
@@ -1472,7 +1785,7 @@ pub fn rules(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<Vec<Rule>>
     access::authorize(conn, ctx, cap::BANK_READ, entity)?;
     let mut stmt = conn.prepare_cached(
         "SELECT id, legal_entity_id, bank_account_id, contains, direction, account_id, unit_id,
-                archived, lines_matched, approved_by IS NOT NULL
+                archived, lines_matched, approved_by IS NOT NULL, for_difference
          FROM bank_rule WHERE legal_entity_id = ?1 ORDER BY archived, contains",
     )?;
     let rows = stmt.query_map([entity], |r| {
@@ -1487,6 +1800,7 @@ pub fn rules(conn: &Connection, ctx: &Ctx, entity: i64) -> CoreResult<Vec<Rule>>
             archived: r.get::<_, i64>(7)? != 0,
             lines_matched: r.get::<_, i64>(8)? as u64,
             approved: r.get(9)?,
+            for_difference: r.get::<_, i64>(10)? != 0,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -1499,12 +1813,14 @@ pub fn apply_rules(conn: &Connection, ctx: &Ctx, bank_account_id: i64) -> CoreRe
     if ctx.actor != audit::SYSTEM_ACTOR {
         return Err(CoreError::Denied("only the system applies rules".into()));
     }
+    // Entries recorded in plain words first: their lines match them (#640).
+    crate::record_money::auto_match(conn, ctx, bank_account_id)?;
     let a = bank::account(conn, bank_account_id)?;
     let mut rules: Vec<Rule> = {
         let mut stmt = conn.prepare_cached(
             "SELECT id, bank_account_id, contains, direction, account_id, unit_id,
                     approved_by IS NOT NULL
-             FROM bank_rule WHERE legal_entity_id = ?1 AND archived = 0
+             FROM bank_rule WHERE legal_entity_id = ?1 AND archived = 0 AND for_difference = 0
                AND (bank_account_id IS NULL OR bank_account_id = ?2)",
         )?;
         let rows = stmt.query_map((a.legal_entity_id, bank_account_id), |r| {
@@ -1519,6 +1835,7 @@ pub fn apply_rules(conn: &Connection, ctx: &Ctx, bank_account_id: i64) -> CoreRe
                 archived: false,
                 lines_matched: 0,
                 approved: r.get(6)?,
+                for_difference: false,
             })
         })?;
         rows.collect::<Result<_, _>>()?
@@ -1904,6 +2221,7 @@ mod tests {
             archived: false,
             lines_matched: 0,
             approved: false,
+            for_difference: false,
         };
         assert!(save_rule(&s.conn, &ctx(MANAGER), &rule).is_err());
         let id = save_rule(&s.conn, &ctx(ACCOUNTANT), &rule).unwrap();
@@ -2224,6 +2542,7 @@ mod tests {
             unit_id: None,
             archived: false,
             lines_matched: 0,
+            for_difference: false,
             approved: true, // ignored
         };
         let rule_id = save_rule(&s.conn, &ctx(ACCOUNTANT), &rule).unwrap();
@@ -2517,5 +2836,219 @@ mod tests {
             (LineStatus::New, LineStatus::New)
         );
         assert_eq!(net(&s, s.company_a, "1095"), 0);
+    }
+
+    fn pos_day(s: &Sample, unit: i64, day: &str, cents: i64) {
+        s.conn
+            .execute(
+                "INSERT INTO pos_day (unit_id, business_day, journal_id, entry_date,
+                     expected_deposit_cents, posted_at_ns)
+                 VALUES (?1, ?2, NULL, ?2, ?3, 0)",
+                rusqlite::params![unit, day, cents],
+            )
+            .unwrap();
+    }
+
+    fn net_at(s: &Sample, c: &str) -> i64 {
+        s.conn
+            .query_row(
+                "SELECT coalesce(sum(l.debit_cents - l.credit_cents), 0) FROM journal_line l
+                 JOIN journal j ON j.id = l.journal_id
+                 WHERE l.account_id = ?1 AND j.status = 'posted'",
+                [code(s, c)],
+                |r| r.get(0),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn a_card_deposit_short_by_a_square_fee_is_a_close_match_and_the_fee_is_booked() {
+        let s = sample();
+        let acct = bank_account(&s);
+        pos_day(&s, s.location_2, "2026-12-03", 200_500);
+        let l = line(&s, acct, "2026-12-05", 194_655, "SQUARE INC DEPOSIT");
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert!(d.suggestions.is_empty(), "not exact");
+        assert_eq!(d.close.len(), 1);
+        let c = &d.close[0];
+        assert_eq!(c.difference_cents, 5_845);
+        assert_eq!(c.processor.as_deref(), Some("Square"));
+        assert_eq!(
+            c.account_id,
+            Some(code(&s, "5200")),
+            "card processing fees prefilled"
+        );
+        let before = bank_balance(&s);
+        match_line_with(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            l,
+            &c.parts,
+            Some(&Difference {
+                account_id: c.account_id.unwrap(),
+                unit_id: None,
+                cents: c.difference_cents,
+            }),
+        )
+        .unwrap();
+        assert_eq!(
+            bank_balance(&s) - before,
+            194_655,
+            "the bank moves by the line"
+        );
+        assert_eq!(net_at(&s, "5200"), 5_845, "the fee is an expense");
+        assert_eq!(net_at(&s, "1090"), -200_500, "the whole day leaves transit");
+        // Undo reverses both.
+        undo(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(bank_balance(&s), before);
+        assert_eq!(net_at(&s, "5200"), 0);
+    }
+
+    #[test]
+    fn a_difference_must_fit_the_close_range_and_the_line() {
+        let s = sample();
+        let acct = bank_account(&s);
+        let bill = posted_bill(&s, 40_000, "R1");
+        // $412 against a $400 bill: $12 is within 5% ($20).
+        let l = line(&s, acct, "2026-12-05", -41_200, "WIRE OUT ACME");
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(d.close[0].difference_cents, 1_200);
+        assert_eq!(
+            d.close[0].account_id,
+            Some(code(&s, "6700")),
+            "bank fees for a wire"
+        );
+        let part = Part {
+            target: Target::Bill(bill),
+            amount_cents: 40_000,
+        };
+        let wrong = Difference {
+            account_id: code(&s, "6700"),
+            unit_id: None,
+            cents: 1_100,
+        };
+        assert!(match_line_with(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            l,
+            std::slice::from_ref(&part),
+            Some(&wrong)
+        )
+        .is_err());
+        assert!(match_line(&s.conn, &ctx(ACCOUNTANT), l, std::slice::from_ref(&part)).is_err());
+        match_line_with(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            l,
+            &[part],
+            Some(&Difference {
+                cents: 1_200,
+                ..wrong
+            }),
+        )
+        .unwrap();
+        assert_eq!(net_at(&s, "6700"), 1_200);
+        // Out of range: $40 on $400 is over 5%.
+        let far = posted_bill(&s, 40_000, "R2");
+        let l2 = line(&s, acct, "2026-12-05", -44_000, "ACME");
+        assert!(detail(&s.conn, &ctx(ACCOUNTANT), l2)
+            .unwrap()
+            .close
+            .is_empty());
+        assert!(match_line_with(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            l2,
+            &[Part {
+                target: Target::Bill(far),
+                amount_cents: 40_000
+            }],
+            Some(&Difference {
+                account_id: code(&s, "6700"),
+                unit_id: None,
+                cents: 4_000
+            }),
+        )
+        .is_err());
+        assert_eq!(close_range(1_000_000), 10_000, "never more than $100");
+    }
+
+    #[test]
+    fn neighbouring_card_days_at_one_place_add_up_to_one_deposit() {
+        let s = sample();
+        let acct = bank_account(&s);
+        pos_day(&s, s.location_2, "2026-12-12", 100_000);
+        pos_day(&s, s.location_2, "2026-12-13", 120_007);
+        pos_day(&s, s.location_2, "2026-12-14", 121_200);
+        // Another place's day is never combined.
+        pos_day(&s, s.location_1, "2026-12-13", 1);
+        let l = line(&s, acct, "2026-12-15", 341_207, "SQUARE INC DEPOSIT");
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        let run = d
+            .close
+            .iter()
+            .find(|c| c.parts.len() == 3)
+            .expect("three days offered");
+        assert_eq!(run.difference_cents, 0);
+        match_line(&s.conn, &ctx(ACCOUNTANT), l, &run.parts).unwrap();
+        assert_eq!(net_at(&s, "1090"), -341_207, "each day leaves transit once");
+        let days: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM bank_match WHERE bank_line_id = ?1 AND kind = 'sales_deposit'",
+                [l],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(days, 3);
+        // The days are taken: a second deposit can't use them.
+        let again = line(&s, acct, "2026-12-15", 341_207, "SQUARE INC DEPOSIT 2");
+        assert!(detail(&s.conn, &ctx(ACCOUNTANT), again)
+            .unwrap()
+            .close
+            .is_empty());
+    }
+
+    #[test]
+    fn do_this_next_time_saves_a_difference_rule_that_waits_and_never_files_lines() {
+        let s = sample();
+        let acct = bank_account(&s);
+        let rule = Rule {
+            id: None,
+            legal_entity_id: s.company_a,
+            bank_account_id: None,
+            contains: "acme pay".into(),
+            direction: Direction::Any,
+            account_id: expense(&s),
+            unit_id: None,
+            archived: false,
+            lines_matched: 0,
+            approved: false,
+            for_difference: true,
+        };
+        let id = save_rule(&s.conn, &ctx(ACCOUNTANT), &rule).unwrap();
+        let r = rules(&s.conn, &ctx(ACCOUNTANT), s.company_a).unwrap();
+        assert!(r[0].for_difference && !r[0].approved, "waits for approval");
+        let l = line(&s, acct, "2026-12-08", -12_000, "ACME PAY 123");
+        assert_eq!(
+            apply_rules(&s.conn, &Ctx::system(NOW), acct).unwrap(),
+            0,
+            "never files"
+        );
+        let bill = posted_bill(&s, 11_800, "AP");
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(d.close[0].rule_id, None, "not used before approval");
+        second_accountant(&s);
+        approve_rule(&s.conn, &ctx(MANAGER), id).ok();
+        s.conn
+            .execute(
+                "UPDATE bank_rule SET approved_by = 'someone' WHERE id = ?1",
+                [id],
+            )
+            .unwrap();
+        let d = detail(&s.conn, &ctx(ACCOUNTANT), l).unwrap();
+        assert_eq!(d.close[0].rule_id, Some(id));
+        assert_eq!(d.close[0].account_id, Some(expense(&s)));
+        let _ = bill;
     }
 }

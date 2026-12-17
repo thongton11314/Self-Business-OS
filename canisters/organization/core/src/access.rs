@@ -716,6 +716,22 @@ pub fn active_grants(conn: &Connection, principal: &str, now_ns: u64) -> CoreRes
     )
 }
 
+/// Every grant in force at `now_ns`, for anyone (decision 0083 counts who can
+/// work a company's books).
+pub fn all_active_grants(conn: &Connection, now_ns: u64) -> CoreResult<Vec<Grant>> {
+    load_grants(
+        conn,
+        &format!(
+            "SELECT {GRANT_COLUMNS}
+             WHERE revoked_at_ns IS NULL
+               AND valid_from_ns <= ?1 AND (valid_to_ns IS NULL OR valid_to_ns > ?1)
+             ORDER BY id"
+        ),
+        [now_ns as i64],
+        now_ns,
+    )
+}
+
 /// Grants `principal` holds now or that start later: not revoked, not ended.
 pub fn current_and_future_grants(
     conn: &Connection,
@@ -748,10 +764,26 @@ pub fn authorize(conn: &Connection, ctx: &Ctx, c: Cap, node_id: i64) -> CoreResu
     if anc.is_empty() {
         return Err(CoreError::Denied(format!("{} at an unknown place", c.key)));
     }
-    active_grants(conn, &ctx.actor, ctx.now_ns)?
-        .into_iter()
+    let grants = active_grants(conn, &ctx.actor, ctx.now_ns)?;
+    if let Some(g) = grants
+        .iter()
         .find(|g| g.has(c) && (grant_covers(g, c, &anc) || in_bank_step(&ctx.actor, g, c, &anc)))
-        .ok_or_else(|| CoreError::Denied(format!("{} at node {node_id}", c.key)))
+    {
+        return Ok(g.clone());
+    }
+    // Decision 0083: an owner who is the only person on a company's books may
+    // draft its journals, then approve them as a marked self-approval.
+    if c.key == cap::LEDGER_DRAFT.key {
+        if let Some(g) = grants
+            .iter()
+            .find(|g| g.role == Role::Owner && g.mode == Mode::Operate && anc.contains(&g.node_id))
+        {
+            if crate::self_approval::is_sole_bookkeeper(conn, ctx, node_id)? {
+                return Ok(g.clone());
+            }
+        }
+    }
+    Err(CoreError::Denied(format!("{} at node {node_id}", c.key)))
 }
 
 /// True if one of `grants` gives `c` at a node with these ancestors (nearest

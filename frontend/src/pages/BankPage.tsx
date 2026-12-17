@@ -24,6 +24,8 @@ import {
   type BankRuleView,
   type BankRuleSuggestionView,
   type BankLineView,
+  type BankSureView,
+  type RecordedMoney,
   type BankMappingView,
   type NodeView,
   type SaveBankAccount,
@@ -37,8 +39,11 @@ import { LinePanel, Rules, type MatchActions } from "./BankMatch";
 import { Reconcile, type ReconcileActions } from "./BankReconcile";
 import { Checks, type CheckActions } from "./BankChecks";
 import { uploadFile } from "../api/files";
+import { readReceipt } from "../assistant/drafts";
 import { dateLocale, useT, type MessageKey, shortDate } from "../i18n";
 import { FIELD, PRIMARY, SECONDARY } from "../ui/controls";
+import { RecordMoney, type RecordActions } from "./BankRecord";
+import { ConfirmSure, DoneByItself, GuessActions, useGuessText, type InboxHelp } from "./BankGuess";
 
 const input = FIELD;
 const button = SECONDARY;
@@ -52,9 +57,10 @@ export const KIND_LABEL: Record<BankAccountKind, MessageKey> = {
 
 /** Signed amount as money: "+$250.00" in, "−$12.50" out. */
 /** Which lines the inbox shows; "review" is the new ones, still waiting for a decision (#509). */
-export type LineFilter = "review" | "matched" | "filed" | "excluded" | "all";
+export type LineFilter = "review" | "auto" | "matched" | "filed" | "excluded" | "all";
 const FILTER_STATUS: Record<LineFilter, BankLineStatus | undefined> = {
   review: BankLineStatus.New,
+  auto: undefined,
   matched: BankLineStatus.Matched,
   filed: BankLineStatus.Categorized,
   excluded: BankLineStatus.Excluded,
@@ -62,12 +68,15 @@ const FILTER_STATUS: Record<LineFilter, BankLineStatus | undefined> = {
 };
 const FILTER_LABEL: Record<LineFilter, MessageKey> = {
   review: "bank.filter.review",
+  auto: "bank.filter.auto",
   matched: "bank.filter.matched",
   filed: "bank.filter.filed",
   excluded: "bank.filter.excluded",
   all: "bank.filter.all",
 };
 const LINE_PAGE = 50;
+/** Lines per guesses call: the canister answers up to 50 at a time (#638). */
+const GUESS_PAGE = 50;
 
 /** The inbox's filter and paging, from the screen that loads the lines. */
 export interface InboxPaging {
@@ -75,6 +84,8 @@ export interface InboxPaging {
   onFilter(f: LineFilter): void;
   hasMore: boolean;
   onMore(): void;
+  /** Plain-words guesses, Confirm sure matches and Done by itself (#638). */
+  help?: InboxHelp;
 }
 
 const STATUS_LABEL: Record<BankLineStatus, MessageKey> = {
@@ -122,10 +133,28 @@ export function BankPage() {
   const [lineFilter, setLineFilter] = useState<LineFilter>("review");
   const lines = useInfiniteQuery({
     queryKey: ["bank-lines", principal, company?.toString(), lineFilter],
-    enabled,
+    enabled: enabled && lineFilter !== "auto",
     initialPageParam: undefined as bigint | undefined,
     queryFn: async ({ pageParam }) => ok(await api!.list_bank_lines(company!, { status: FILTER_STATUS[lineFilter], before_id: pageParam, limit: LINE_PAGE })),
     getNextPageParam: (last) => (last.length < LINE_PAGE ? undefined : last[last.length - 1].id),
+  });
+  // What each waiting line probably is and why, for people who file lines (#638).
+  const reviewIds = lineFilter === "review" ? (lines.data?.pages.flat() ?? []).filter((l) => l.status === BankLineStatus.New).map((l) => l.id) : [];
+  const guesses = useQuery({
+    queryKey: ["bank-guesses", principal, reviewIds.map(String).join(",")],
+    enabled: enabled && !ledger.error && reviewIds.length > 0,
+    retry: false,
+    queryFn: async () => {
+      const out = [];
+      for (let i = 0; i < reviewIds.length; i += GUESS_PAGE) out.push(...ok(await api!.bank_inbox_guesses(BigUint64Array.from(reviewIds.slice(i, i + GUESS_PAGE)))));
+      return out;
+    },
+  });
+  const done = useQuery({
+    queryKey: ["bank-done", principal, company?.toString()],
+    enabled,
+    retry: false,
+    queryFn: async () => ok(await api!.bank_done_by_itself(company!, LINE_PAGE)),
   });
   const feeds = useQuery({
     queryKey: ["bank-feeds", principal, company?.toString()],
@@ -150,6 +179,8 @@ export function BankPage() {
     qc.invalidateQueries({ queryKey: ["bank-feeds"] });
     qc.invalidateQueries({ queryKey: ["bank-accounts"] });
     qc.invalidateQueries({ queryKey: ["bank-lines"] });
+    qc.invalidateQueries({ queryKey: ["bank-guesses"] });
+    qc.invalidateQueries({ queryKey: ["bank-done"] });
   };
   const m = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: refresh });
   const actions: BankActions = {
@@ -194,8 +225,15 @@ export function BankPage() {
     transferCandidates: async (id) => ok(await api!.bank_transfer_candidates(id)),
     matchTransfer: (id, other) => m.mutateAsync(async () => ok(await api!.match_bank_transfer(id, other))),
     fileInTransit: (id) => m.mutateAsync(async () => ok(await api!.file_bank_line_in_transit(id))),
+    matchWith: (id, parts, d) => m.mutateAsync(async () => ok(await api!.match_bank_line_with(id, parts, d))),
     acceptSuggestion: (s) => m.mutateAsync(async () => ok(await api!.accept_bank_rule_suggestion(s))),
     dismissSuggestion: (s) => m.mutateAsync(async () => ok(await api!.dismiss_bank_rule_suggestion(s))),
+  };
+  const recordActions: RecordActions = {
+    preview: async (input) => ok(await api!.preview_record_money(input)),
+    record: (input) => m.mutateAsync(async () => ok(await api!.record_money(input))) as Promise<RecordedMoney>,
+    upload: files && company !== undefined ? async (f) => (await uploadFile(api!, files, f, company, FileKind.Receipt)).fileId : undefined,
+    readReceipt: (f, unit) => readReceipt(api!, f, unit),
   };
   const reconcileActions: ReconcileActions = {
     load: async (id, month) => ok(await api!.bank_reconciliation(id, month)),
@@ -205,6 +243,8 @@ export function BankPage() {
       return v;
     },
     signOff: async (id, month) => ok(await api!.sign_off_bank_reconciliation(id, month)),
+    work: async (id, month) => ok(await api!.bank_reconcile_work(id, month)),
+    tick: async (id, month, journal, on) => ok(await api!.tick_bank_reconcile(id, month, journal, on)),
     upload: files && company !== undefined ? async (f) => (await uploadFile(api!, files, f, company, FileKind.Document)).fileId : undefined,
   };
   const checkActions: CheckActions = {
@@ -241,7 +281,17 @@ export function BankPage() {
           ledgerAccounts={ledger.data ?? []}
           units={nodes.filter((n) => n.legal_entity_id === company && n.kind !== NodeKindKey.LegalEntity && !n.archived)}
           lines={lines.data?.pages.flat() ?? []}
-          inbox={{ filter: lineFilter, onFilter: setLineFilter, hasMore: !!lines.hasNextPage, onMore: () => void lines.fetchNextPage() }}
+          inbox={{
+            filter: lineFilter,
+            onFilter: setLineFilter,
+            hasMore: lineFilter !== "auto" && !!lines.hasNextPage,
+            onMore: () => void lines.fetchNextPage(),
+            help: {
+              guesses: guesses.data,
+              done: done.data,
+              confirmSure: ledger.error ? undefined : (ids) => m.mutateAsync(async () => ok(await api!.confirm_sure_bank_lines(BigUint64Array.from(ids)))) as Promise<BankSureView>,
+            },
+          }}
           canOperate={!ledger.error}
           actions={actions}
           feeds={feeds.data && <BankFeeds accounts={accounts.data ?? []} view={feeds.data} canOperate={!ledger.error} actions={feedActions} />}
@@ -249,6 +299,7 @@ export function BankPage() {
           suggestions={suggestions.data}
           openLine={async (id) => ok(await api!.bank_line_detail(id))}
           matchActions={matchActions}
+          record={ledger.error ? undefined : recordActions}
           checks={
             <Checks
               accounts={(accounts.data ?? []).filter((a) => !a.archived)}
@@ -284,30 +335,59 @@ export function BankScreen(p: {
   reconcile?: ReactNode;
   /** The check register (#302). */
   checks?: ReactNode;
+  /** Record money in plain words (#640), for people who can make journals. */
+  record?: RecordActions;
 }) {
   const { t } = useT();
-  type BankTab = "inbox" | "import" | "feeds" | "rules" | "reconcile" | "checks" | "accounts";
+  type BankTab = "inbox" | "record" | "import" | "feeds" | "rules" | "reconcile" | "checks" | "accounts";
   const waiting = p.accounts.reduce((n, a) => n + Number(a.new_lines), 0);
+  // Four tabs (#642, board 126). Rules, imports, checks and feeds keep their
+  // addresses (/bank?tab=rules still opens) and are linked from the inbox and
+  // from Accounting › Accountant tools.
   const tabs: [BankTab, string][] = [
     ["inbox", waiting ? t("bank.tab.inboxCount", { n: waiting }) : t("bank.tab.inbox")],
-    ["import", t("bank.tab.import")],
-    ...(p.feeds ? ([["feeds", t("bank.bankFeeds")]] as [BankTab, string][]) : []),
-    ...(p.rules && p.matchActions ? ([["rules", t("bank.tab.rules")]] as [BankTab, string][]) : []),
+    ...(p.record ? ([["record", t("record.title")]] as [BankTab, string][]) : []),
     ...(p.reconcile && p.accounts.length > 0 ? ([["reconcile", t("bank.reconcile")]] as [BankTab, string][]) : []),
+    ["accounts", t("menu.sub.bankAccounts")],
+  ];
+  const more: [BankTab, string][] = [
+    ...(p.rules && p.matchActions ? ([["rules", t("bank.tab.rules")]] as [BankTab, string][]) : []),
+    ["import", t("bank.tab.import")],
     ...(p.checks && p.accounts.length > 0 ? ([["checks", t("bank.tab.checks")]] as [BankTab, string][]) : []),
-    ["accounts", t("bank.tab.accounts")],
+    ...(p.feeds ? ([["feeds", t("bank.bankFeeds")]] as [BankTab, string][]) : []),
   ];
   const [tab, setTab] = useTabParam<BankTab>(
-    tabs.map(([id]) => id),
+    [...tabs, ...more].map(([id]) => id),
     p.accounts.length === 0 ? "accounts" : "inbox",
   );
+  const away = more.find(([id]) => id === tab);
   return (
     <div className="mt-4">
       <Tabs tabs={tabs} value={tab} onChange={setTab} label={t("menu.bank")} />
+      {away && (
+        <div className="mt-3 flex flex-wrap items-baseline gap-2">
+          <button type="button" className="text-sm text-teal-700 underline-offset-2 hover:underline dark:text-teal-400" onClick={() => setTab("inbox")}>
+            {t("bank.backToInbox")}
+          </button>
+          <h2 className="text-lg font-medium">{away[1]}</h2>
+        </div>
+      )}
+      {tab === "inbox" && more.some(([id]) => id !== "feeds") && (
+        <nav aria-label={t("bank.moreTools")} className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          {more
+            .filter(([id]) => id !== "feeds")
+            .map(([id, label]) => (
+              <button key={id} type="button" className="text-teal-700 underline-offset-2 hover:underline dark:text-teal-400" onClick={() => setTab(id)}>
+                {label}
+              </button>
+            ))}
+        </nav>
+      )}
       <div className="mt-4">
         {tab === "inbox" && (
           <Inbox accounts={p.accounts} lines={p.lines} paging={p.inbox} ledgerAccounts={p.ledgerAccounts} units={p.units} canOperate={p.canOperate} openLine={p.openLine} actions={p.matchActions} />
         )}
+        {tab === "record" && p.record && <RecordMoney company={p.company} accounts={p.accounts} ledgerAccounts={p.ledgerAccounts} units={p.units} actions={p.record} />}
         {tab === "reconcile" && p.reconcile}
         {tab === "checks" && p.checks}
         {tab === "rules" && p.rules && p.matchActions && (
@@ -329,7 +409,12 @@ export function BankScreen(p: {
             <p className="text-sm text-slate-500">{t("bank.addABankAccount")}</p>
           ))}
         {tab === "feeds" && p.feeds}
-        {tab === "accounts" && <Accounts {...p} />}
+        {tab === "accounts" && (
+          <>
+            <Accounts {...p} />
+            {p.feeds && <div className="mt-6">{p.feeds}</div>}
+          </>
+        )}
       </div>
     </div>
   );
@@ -375,6 +460,11 @@ function Inbox({
   }
   const name = (id: bigint) => accounts.find((a) => a.id === id)?.name ?? "";
   const shown = lines.filter((l) => account === "" || l.bank_account_id.toString() === account);
+  const help = paging?.help;
+  const guessText = useGuessText();
+  const reviewing = paging?.filter === "review" && !!help?.guesses && !!actions;
+  const guessOf = (id: bigint) => (reviewing ? help?.guesses?.find((g) => g.line_id === id) : undefined);
+  const shownGuesses = (help?.guesses ?? []).filter((g) => shown.some((l) => l.id === g.line_id));
   return (
     <section aria-label={t("bank.bankInbox")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -394,6 +484,7 @@ function Inbox({
             ))}
           </div>
         )}
+        {reviewing && help?.confirmSure && <ConfirmSure guesses={shownGuesses} confirmSure={help.confirmSure} />}
         <select aria-label={t("bank.account")} className={input} value={account} onChange={(e) => setAccount(e.target.value)}>
           <option value="">{t("bank.allAccounts")}</option>
           {accounts.map((a) => (
@@ -411,45 +502,80 @@ function Inbox({
       {detail && actions && (
         <LinePanel detail={detail} canOperate={canOperate} categories={categoriesOf(ledgerAccounts, accounts)} units={units} actions={actions} close={() => setDetail(undefined)} />
       )}
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="text-slate-500">
-            <tr>
-              {(["bank.col.date", "bank.col.description", "bank.account", "bank.col.amount", "bank.status"] as const).map((h) => (
-                <th key={h} className={`py-1 pr-3 font-normal ${h === "bank.col.amount" ? "text-right" : ""}`}>
-                  {t(h)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-            {shown.map((l) => (
-              <tr key={l.id.toString()}>
-                <td className="whitespace-nowrap py-2 pr-3">{shortDate(l.posted_on)}</td>
-                <td className="py-2 pr-3">
-                  {openLine ? (
-                    <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => open(l.id)}>
-                      {l.description}
-                    </button>
-                  ) : (
-                    l.description
-                  )}
-                </td>
-                <td className="py-2 pr-3">{name(l.bank_account_id)}</td>
-                <td className={`whitespace-nowrap py-2 pr-3 text-right tabular-nums ${l.amount_cents > 0n ? "text-teal-700 dark:text-teal-400" : ""}`}>{signed(l.amount_cents)}</td>
-                <td className="py-2 pr-3">{t(STATUS_LABEL[l.status])}</td>
-              </tr>
-            ))}
-            {shown.length === 0 && (
+      {reviewing && <p className="mt-3 text-sm text-slate-500">{t("bank.guess.help")}</p>}
+      {paging?.filter === "auto" ? (
+        help?.done ? (
+          <DoneByItself
+            done={{ ...help.done, lines: help.done.lines.filter((a) => account === "" || a.line.bank_account_id.toString() === account) }}
+            accountName={name}
+            signed={signed}
+            undo={actions && canOperate ? actions.undo : undefined}
+          />
+        ) : (
+          <p className="mt-3 text-sm">{t("bank.loading")}</p>
+        )
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-slate-500">
               <tr>
-                <td colSpan={5} className="py-3 text-slate-500">
-                  {paging?.filter === "review" && accounts.length > 0 ? t("bank.nothingToReview") : t("bank.noLinesYetImport")}
-                </td>
+                {(["bank.col.date", "bank.col.description", "bank.account", "bank.col.amount", "bank.status"] as const).map((h) => (
+                  <th key={h} className={`py-1 pr-3 font-normal ${h === "bank.col.amount" ? "text-right" : ""}`}>
+                    {t(h)}
+                  </th>
+                ))}
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {shown.map((l) => {
+                const g = guessOf(l.id);
+                const said = g && guessText(g);
+                return (
+                  <tr key={l.id.toString()}>
+                    <td className="whitespace-nowrap py-2 pr-3 align-top">{shortDate(l.posted_on)}</td>
+                    <td className="py-2 pr-3">
+                      {said && <p className="font-medium">{said.what}</p>}
+                      {said && <p className="text-slate-500">{said.why}</p>}
+                      {openLine ? (
+                        <button
+                          type="button"
+                          className={`text-left underline-offset-2 hover:underline ${said ? "mt-0.5 rounded bg-slate-100 px-1.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300" : ""}`}
+                          onClick={() => open(l.id)}
+                        >
+                          {l.description}
+                        </button>
+                      ) : (
+                        l.description
+                      )}
+                    </td>
+                    <td className="py-2 pr-3">{name(l.bank_account_id)}</td>
+                    <td className={`whitespace-nowrap py-2 pr-3 text-right tabular-nums ${l.amount_cents > 0n ? "text-teal-700 dark:text-teal-400" : ""}`}>{signed(l.amount_cents)}</td>
+                    <td className="py-2 pr-3">{g && actions ? <GuessActions guess={g} line={l} actions={actions} open={() => open(l.id)} /> : t(STATUS_LABEL[l.status])}</td>
+                  </tr>
+                );
+              })}
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-3 text-slate-500">
+                    {paging?.filter === "review" && accounts.length > 0 ? t("bank.nothingToReview") : t("bank.noLinesYetImport")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {paging?.filter === "review" && help?.done && help.done.this_week > 0 && (
+        <p className="mt-3 text-sm text-slate-500">
+          <button
+            type="button"
+            className="rounded-full bg-teal-50 px-2 py-0.5 text-teal-800 underline-offset-2 hover:underline dark:bg-teal-950 dark:text-teal-300"
+            onClick={() => paging.onFilter("auto")}
+          >
+            {t("bank.done.week", { n: help.done.this_week })}
+          </button>
+        </p>
+      )}
       {paging?.hasMore && (
         <button type="button" className={`${button} mt-3`} onClick={paging.onMore}>
           {t("ui.showMore")}

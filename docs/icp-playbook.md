@@ -86,6 +86,7 @@ A checklist for the next project:
 - **Timers that sleep.** A timer re-arms only when it has work; long jobs run in bounded steps; CI checks idle burn.
 - **Deploy less.** Validate every merge on a local replica; deploy to the real subnet for big updates. A deploy costs more than a busy day of users.
 - **Small Wasm and small assets.** Upload cost scales with size; strip debug info, compress, load each screen's code on first visit.
+- **No giant functions.** The IC refuses a module with any function over 1,000,000 complexity (`CanisterInvalidWasm`). The Candid builder from `export_candid!()` grew past it at about 470 methods, so the organization canister compiles it only for native builds (the `.did` test uses it; the deployed module gets `candid:service` from the committed `.did`), which also saves ~480 KB (#591, #595; finding the culprit: [testing.md](testing.md)). Split any big `json!` or match the same way.
 - **Subnet choice by need, not price.** By the price list a 7-node confidential subnet costs the same per operation as a 13-node standard one, and a 34-node fiduciary subnet ~2.6×. Put canisters that hold private data on a confidential subnet; a public website or file canister can go on a standard subnet for capacity, but don't expect it to be cheaper. Moving canisters is the owner's call.
 - **Measure on the real subnet early.** PocketIC is close for instructions but not for deploys on real data.
 - **Know the hybrid option** (below) before volume or AI features grow.
