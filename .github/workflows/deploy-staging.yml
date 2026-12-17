@@ -36,7 +36,9 @@ concurrency:
 jobs:
   gate:
     name: Decide whether to deploy
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    # A CI run on main after a merge: a push, or the merge train's dispatch on
+    # main (its GITHUB_TOKEN merge starts no push run; decision 0085).
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-24.04
     permissions:
       contents: read

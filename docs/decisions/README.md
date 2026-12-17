@@ -88,6 +88,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0082](0082-a-role-for-each-place.md) | A role for each place: person + role + place, company roles cover their locations, roles add up, no switching; one role per place; Owner, Global Admin and CPA stay one role only; HR may give Staff when adding a job; boards 115 to 120 (#630). Supersedes 0048 | 2026-12-16 | Accepted |
 | [0083](0083-second-person-only-when-there-is-one.md) | A second person checks journals, bank rules, imported bank lines and reconciliations only while a company has two or more people who can work its books; a sole bookkeeper approves their own, marked Self-approved in the audit trail and the CPA package; limits and 24-hour waits stay; board 127 | 2026-12-16 | Accepted |
 | [0084](0084-easy-bookkeeping-for-owners.md) | Bookkeeping made easy for owners: inbox lines explained with Confirm or Change, close matches with the fee booked in one step, Record money in plain words, a live reconcile, Accounting opens on Start here; boards 121 to 128 (#638 to #643) | 2026-12-16 | Accepted |
+| [0085](0085-merge-train.md) | Merge train: PRs labeled `queue` are updated, checked and squash-merged one at a time, CI dispatched on `main` counts as post-merge; new migrations named `YYYYMMDDHHMM_slug.sql`, built from the folder, applied in one order (#662) | 2026-12-17 | Accepted |
 
 ## Adding or changing a decision
 

@@ -1,0 +1,58 @@
+# Merge train (decision 0085, #662): merges PRs labeled `queue` one at a time,
+# each brought up to date with main and passing every required check on that
+# exact head before it merges. GitHub's own merge queue needs an organization-
+# owned repo, so this does the same job here. The steps are in
+# scripts/merge-train.sh; branch protection still decides what can merge.
+#
+# It runs when a PR gets the `queue` label, when CI or the Metadata check
+# finishes, every 15 minutes as a backstop, and by hand.
+name: Merge train
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_run:
+    workflows: [CI, PR and issue metadata]
+    types: [completed]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+# One train: a run waits for the one before it, so two never merge at once.
+concurrency:
+  group: merge-train
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    name: Merge train
+    # Only this repo's own events: a fork's label event can't start it.
+    if: >-
+      github.repository == 'thongton11314/Self-Business-OS' && (
+      (github.event_name == 'pull_request' && github.event.label.name == 'queue' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      github.event_name != 'pull_request')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write       # update a PR branch from main; squash merge
+      pull-requests: write  # comment and remove the label when a PR leaves
+      issues: write         # labels live on the issue side of a PR
+      actions: write        # start CI and the Metadata check
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The script from main, never from a PR branch.
+          ref: main
+          sparse-checkout: scripts/merge-train.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Take the next step
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: scripts/merge-train.sh

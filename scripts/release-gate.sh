@@ -25,8 +25,9 @@ fail() {
 short="${SHA:0:7}"
 
 # 1. CI on main for this commit, with Reproducible build.
-runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&per_page=20" \
-  --jq '[.workflow_runs[] | select(.conclusion == "success") | .id] | .[]')"
+# A push to main, or the merge train's dispatch on main after its merge (0085).
+runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&per_page=20" \
+  --jq '[.workflow_runs[] | select(.conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")) | .id] | .[]')"
 [[ -n "$runs" ]] || fail "Commit $short has no successful CI run on main. Release only a commit that merged to main and passed CI."
 built=""
 for run in $runs; do
