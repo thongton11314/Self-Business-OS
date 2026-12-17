@@ -20,6 +20,11 @@ export type PosMapping = {
   tender?: string;
   fee?: string;
   refund?: string;
+  /** The customer on the sale (#675): any of id, email or phone links it as a visit. */
+  customer_ref?: string;
+  customer_name?: string;
+  customer_email?: string;
+  customer_phone?: string;
 };
 
 export type PosMapped = { rows: PosFileRow[]; bad: { line: number; reason: string }[] };
@@ -33,6 +38,12 @@ export function tenderOf(text: string | undefined): PosTender {
   if (t === "" || /card|visa|master|amex|discover|debit|credit/.test(t)) return PosTender.Card;
   return PosTender.Other;
 }
+
+/** A trimmed cell, or nothing when the column isn't mapped or the cell is empty. */
+const text = (row: Row, col: string | undefined): string | undefined => {
+  const v = col ? (row[col] ?? "").trim() : "";
+  return v || undefined;
+};
 
 const cents = (row: Row, col: string | undefined): bigint | undefined => {
   if (!col) return 0n;
@@ -62,6 +73,10 @@ export function applyPosMapping(rows: Row[], m: PosMapping): PosMapped {
       tender: tenderOf(m.tender ? row[m.tender] : undefined),
       fee_cents: fee,
       refund_cents: refund,
+      customer_ref: text(row, m.customer_ref),
+      customer_name: text(row, m.customer_name),
+      customer_email: text(row, m.customer_email),
+      customer_phone: text(row, m.customer_phone),
     });
   });
   return { rows: out, bad };
@@ -99,5 +114,9 @@ export function guessPosMapping(headers: string[]): PosMapping {
     tender: opt("tender", "payment", "method"),
     fee: opt("fee"),
     refund: opt("refund"),
+    customer_ref: opt("customer id", "client id", "customer number", "guest id"),
+    customer_name: opt("customer name", "client name", "guest name"),
+    customer_email: opt("email", "e-mail"),
+    customer_phone: opt("phone", "mobile", "cell"),
   };
 }

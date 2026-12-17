@@ -28,6 +28,10 @@ const FIELDS: [keyof PosMapping, string, boolean][] = [
   ["tender", "Paid by (card, cash...)", false],
   ["fee", "Card fee", false],
   ["refund", "Refund", false],
+  ["customer_ref", "Customer id", false],
+  ["customer_name", "Customer name", false],
+  ["customer_email", "Customer email", false],
+  ["customer_phone", "Customer phone", false],
 ];
 
 export function PosImport({ places, actions }: { places: PosConnectionView[]; actions: PosImportActions }) {
@@ -84,13 +88,16 @@ export function PosImport({ places, actions }: { places: PosConnectionView[]; ac
       const calls = posCalls(mapped.rows);
       let seen = 0;
       let added = 0;
+      let people = 0;
       for (let i = 0; i < calls.length; i++) {
         setStatus(`Sending part ${i + 1} of ${calls.length}…`);
         const r = await actions.importLines(unit, calls[i]);
         seen += r.sales_seen;
         added += r.sales_new;
+        people += r.customers_added + r.customers_matched;
       }
-      setStatus(`Done: ${seen} sales read, ${added} new${seen > added ? `, ${seen - added} already imported` : ""}. Each day posts to the books after it closes.`);
+      const who = people ? ` ${people} customer${people === 1 ? "" : "s"} linked to their visits.` : "";
+      setStatus(`Done: ${seen} sales read, ${added} new${seen > added ? `, ${seen - added} already imported` : ""}.${who} Each day posts to the books after it closes.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
