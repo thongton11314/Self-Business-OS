@@ -25,7 +25,8 @@ import type { SensitiveFields } from "../people/vault";
 import { AppLink } from "../nav/AppLink";
 import { useNodes } from "../shell/data";
 import { dateLocale, useT } from "../i18n";
-import { WorkSwitch } from "../home/WorkSwitch";
+import { WorkSwitch, isTop } from "../home/WorkSwitch";
+import { useRoles } from "../shell/Shell";
 import { UndoBar } from "../time/UndoBar";
 import { MyShifts, NearWork } from "../time/Schedule";
 import { ClockCheckMode } from "../bindings/organization/enums";
@@ -119,6 +120,7 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.task_inbox()), retry: false });
   const shifts = useQuery({ queryKey: ["my_schedule", principal], enabled: !!api && inDir, queryFn: async () => ok(await api!.my_schedule()), retry: false });
   const { actions, queued } = useClock();
+  const roles = useRoles();
 
   if (mine.isLoading || nodes.isLoading) return <p>{t("time.loading")}</p>;
   if (mine.error) return <p role="alert">{mine.error.message}</p>;
@@ -149,7 +151,7 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
           }}
         />
       )}
-      <ClockCard my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} />
+      <ClockCard my={mine.data!} nodes={nodes.data ?? []} actions={actions} nowMs={now} addJob={isTop(roles) && person ? `/admin/people?person=${person.id}` : undefined} />
       {inDir && week.data && <WeekCard week={week.data} nowMs={now} />}
       {inDir && stubs.data && api && person && <PaydayCard api={api} vault={vault} personId={person.id} stubs={stubs.data} nowMs={now} />}
       {inDir && off.data && <TimeOffCard requests={off.data} today={today} />}
@@ -160,7 +162,20 @@ export function TodayPage({ vault = realVault }: { vault?: Vault }) {
   );
 }
 
-export function ClockCard({ my, nodes, actions, nowMs }: { my: MyTimeView; nodes: readonly NodeView[]; actions: ClockActions; nowMs: number }) {
+export function ClockCard({
+  my,
+  nodes,
+  actions,
+  nowMs,
+  addJob,
+}: {
+  my: MyTimeView;
+  nodes: readonly NodeView[];
+  actions: ClockActions;
+  nowMs: number;
+  /** Owners and Global Admins with no job add their own on Team (#731): where to go. */
+  addJob?: string;
+}) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -180,6 +195,16 @@ export function ClockCard({ my, nodes, actions, nowMs }: { my: MyTimeView; nodes
     return (
       <div className={card}>
         <p className="text-slate-600 dark:text-slate-400">{t("time.notInDirectory")}</p>
+      </div>
+    );
+  if (my.places.length === 0 && !my.open && addJob)
+    return (
+      <div className={card} aria-label={t("today.clock")} role="region">
+        <p className="font-medium">{t("today.noJobTitle")}</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t("today.noJobWhy")}</p>
+        <AppLink path={addJob} className={`${big} flex items-center justify-center`}>
+          {t("today.addMyJob")}
+        </AppLink>
       </div>
     );
   const open = my.open;

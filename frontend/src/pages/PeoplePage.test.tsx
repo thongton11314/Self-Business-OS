@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NodeKindKey, PayTypeKey, type JobView, type NodeView, type PersonView } from "../bindings/organization/organization";
-import { PeopleScreen, filterPeople, placeName, titleText, type PeopleActions } from "./PeoplePage";
+import { PeopleScreen, filterPeople, personFromLink, placeName, titleText, type PeopleActions } from "./PeoplePage";
 import { loadVietnamese, setLanguage } from "../i18n";
 import { pressable } from "../test-utils";
 
@@ -134,6 +134,16 @@ test("people with access but no job, like the owner, are listed and searchable (
   fireEvent.change(screen.getByLabelText("Search"), { target: { value: "bbbbb-ccccc" } });
   expect(screen.getByRole("button", { name: "Thanh" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Ann" })).toBeNull();
+});
+
+test("?person= opens that person, for Add my job from My work (#731)", async () => {
+  expect(personFromLink("?person=12")).toBe(12n);
+  expect(personFromLink("?person=x")).toBeUndefined();
+  expect(personFromLink("")).toBeUndefined();
+  const actions: PeopleActions = { savePerson: vi.fn(), saveJob: vi.fn(), open: vi.fn(async (id: bigint) => people.find((p) => p.id === id)!) };
+  render(<PeopleScreen people={people} nodes={nodes} titles={[]} actions={actions} openPerson={2n} />);
+  expect(await screen.findByRole("heading", { name: "Bao" })).toBeInTheDocument();
+  expect(actions.open).toHaveBeenCalledWith(2n);
 });
 
 test("opens already searched from ?q= (#694)", () => {

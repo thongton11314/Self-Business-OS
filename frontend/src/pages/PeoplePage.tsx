@@ -70,6 +70,12 @@ export function filterPeople(people: readonly PersonView[], former: boolean, pla
   return out;
 }
 
+/** `?person=<id>` opens that person (#731), for example "Add my job" from My work. */
+export function personFromLink(search: string): bigint | undefined {
+  const v = new URLSearchParams(search).get("person") ?? "";
+  return /^\d+$/.test(v) ? BigInt(v) : undefined;
+}
+
 export type PeopleActions = {
   savePerson: (p: PersonInputView) => Promise<unknown>;
   saveJob: (j: JobInputView) => Promise<unknown>;
@@ -114,6 +120,7 @@ export function PeoplePage() {
         )}
         moves={api ? { api, link: moveFromLink(window.location.search) } : undefined}
         initialQuery={new URLSearchParams(window.location.search).get("q") ?? ""}
+        openPerson={personFromLink(window.location.search)}
         remoteByDefault={style.data === WorkStyleKey.Remote}
         privateDetails={(p) => (
           <>
@@ -142,7 +149,10 @@ export function PeopleScreen({
   remoteByDefault = false,
   moves,
   initialQuery = "",
+  openPerson,
 }: {
+  /** A person to open first, from `?person=` in the address (#731). */
+  openPerson?: bigint;
   /** A search to start with, from `?q=` in the address (#694). */
   initialQuery?: string;
   /** Moving someone to another place (#524), and an Ask link that opens it filled in. */
@@ -173,10 +183,11 @@ export function PeopleScreen({
   const matchedOn = new Map(found.map((f) => [f.person.id, f.matched]));
   const canAdd = companies.length > 0;
   const link = moves?.link;
+  const first = link?.person ?? openPerson;
   useEffect(() => {
-    if (link) void actions.open(link.person).then(setOpen, () => undefined);
+    if (first !== undefined) void actions.open(first).then(setOpen, () => undefined);
     // Opens the linked person once, when the page loads.
-  }, [link?.person]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [first]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (open) {
     return (

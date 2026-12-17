@@ -356,11 +356,19 @@ impl<'c> Reach<'c> {
     /// Someone in the directory with no job, like the owner (#389), is seen by
     /// people who read the directory where that person has access.
     fn sees_member(&mut self, row: &Row, ctx: &Ctx) -> CoreResult<bool> {
+        self.reaches_member(row, ctx, cap::PEOPLE_READ)
+    }
+
+    /// Whether the caller holds `cap` at a place where this person has access.
+    /// For someone with no job, like the owner, HR (or the owner themselves)
+    /// managing people there may give them their first job (#731); `save_job`
+    /// still checks the job's own place.
+    fn reaches_member(&mut self, row: &Row, ctx: &Ctx, cap: Cap) -> CoreResult<bool> {
         let Some(p) = row.principal.as_deref() else {
             return Ok(false);
         };
         for g in access::active_grants(self.conn, p, ctx.now_ns)? {
-            if self.allows(cap::PEOPLE_READ, g.node_id)? {
+            if self.allows(cap, g.node_id)? {
                 return Ok(true);
             }
         }
@@ -485,6 +493,9 @@ fn view(reach: &mut Reach<'_>, ctx: &Ctx, row: Row, jobs: Vec<Job>) -> CoreResul
     }
     if visible.is_empty() && !me && (any_jobs || !reach.sees_member(&row, ctx)?) {
         return Ok(None);
+    }
+    if !any_jobs && !manage_ok {
+        manage_ok = reach.reaches_member(&row, ctx, cap::PEOPLE_MANAGE)?;
     }
     Ok(Some(Person {
         id: row.id,
@@ -1797,6 +1808,10 @@ mod tests {
         assert!(get_person(&s.conn, &ctx(ADMIN), owner).is_ok());
         assert!(get_person(&s.conn, &ctx(MANAGER), owner).is_err());
         assert!(get_person(&s.conn, &ctx(STAFF), owner).is_err());
+        // With no job yet, whoever manages people where they have access may
+        // give them one (#731): the owner themselves and the Global Admin.
+        assert!(get_person(&s.conn, &ctx(OWNER), owner).unwrap().can_manage);
+        assert!(get_person(&s.conn, &ctx(ADMIN), owner).unwrap().can_manage);
 
         // Staff join too; their manager sees them, the accountant doesn't.
         let staff = join_directory(&s.conn, &ctx(STAFF), "Ann", &None).unwrap();

@@ -122,6 +122,13 @@ test("someone not on the team yet is told why they can't clock in", () => {
   expect(screen.getByText(/once HR adds you to the team/)).toBeInTheDocument();
 });
 
+test("an owner or Global Admin with no job is offered to add their own on Team (#731)", () => {
+  render(<ClockCard my={my({ places: [] })} nodes={nodes} actions={actions()} nowMs={0} addJob="/admin/people?person=7" />);
+  expect(screen.getByText("No job on file yet")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Add my job" })).toHaveAttribute("href", expect.stringContaining("/admin/people?person=7"));
+  expect(screen.queryByText(/Ask HR/)).toBeNull();
+});
+
 test("the week chart reads out each day's hours", () => {
   render(<WeekCard week={{ week_start: "2026-12-14", entries: [entry("2026-12-14T09:00", "2026-12-14T17:00")], sheets: [], minutes: 480n, overtime_minutes: 0n }} nowMs={at("2026-12-14T18:00")} />);
   expect(screen.getByText("8h 00m of 40 h")).toBeInTheDocument();
@@ -201,4 +208,13 @@ test("a shift clocked out automatically asks the person to fix the time they lef
   render(<ClockCard my={my({ recent: [auto] })} nodes={nodes} actions={actions()} nowMs={at("2026-12-08T09:00")} />);
   expect(screen.getByRole("status")).toHaveTextContent(/clocked out automatically after 12 hours/);
   expect(screen.getByRole("link", { name: "Fix the time I left" })).toHaveAttribute("href", "/time");
+});
+
+test("owners and Global Admins get My work even with no job (#731)", async () => {
+  const { isTop } = await import("../home/WorkSwitch");
+  const { RoleKey } = await import("../bindings/organization/enums");
+  expect(isTop([RoleKey.Owner])).toBe(true);
+  expect(isTop([RoleKey.Admin])).toBe(true);
+  expect(isTop([RoleKey.LocationManager])).toBe(false);
+  expect(isTop([RoleKey.Staff])).toBe(false);
 });
