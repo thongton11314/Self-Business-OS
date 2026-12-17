@@ -43,16 +43,34 @@ export function dueLabel(date: string): string {
 const APPROVALS = new Set<TaskKindKey>([TaskKindKey.Claim, TaskKindKey.Timesheet, TaskKindKey.Bill, TaskKindKey.InvoiceCredit, TaskKindKey.Budget]);
 
 /** The filter chips over the list (board 102): every item belongs to one group. */
-export const KIND_GROUPS = ["all", "approvals", "reminders"] as const;
+export const KIND_GROUPS = ["all", "approvals", "requests", "reminders"] as const;
 export type KindGroup = (typeof KIND_GROUPS)[number];
-const GROUP_LABEL: Record<KindGroup, MessageKey> = { all: "needs.all", approvals: "needs.approvals", reminders: "needs.reminders" };
-export function groupOf(kind: TaskKindKey): Exclude<KindGroup, "all"> {
-  return APPROVALS.has(kind) ? "approvals" : "reminders";
+const GROUP_LABEL: Record<KindGroup, MessageKey> = { all: "needs.all", approvals: "needs.approvals", requests: "needs.requests", reminders: "needs.reminders" };
+/** The shift request an approver's item stands for (#595, #617), from its record. */
+export function shiftRequestOf(record?: string): bigint | null {
+  const m = /^shift_review:(\d+)$/.exec(record ?? "");
+  return m ? BigInt(m[1]) : null;
+}
+export function groupOf(kind: TaskKindKey, record?: string): Exclude<KindGroup, "all"> {
+  if (APPROVALS.has(kind)) return "approvals";
+  return shiftRequestOf(record) !== null ? "requests" : "reminders";
 }
 /** Rows that may be approved together (board 104): timesheets, each still decided on its own by the canister. */
+/** Only timesheets that match the published schedule with no overtime (board 104, #617). */
 export function bulkable(task: TaskView): boolean {
-  return task.kind === TaskKindKey.Timesheet;
+  return task.kind === TaskKindKey.Timesheet && !!task.sheet?.matches;
 }
+const hoursOf = (min: number) => String(Math.round((min / 60) * 100) / 100);
+/** "38.5 h · matches the schedule", or how far off it is. */
+export function sheetLine(sheet: NonNullable<TaskView["sheet"]>, t: ReturnType<typeof useT>["t"]): string {
+  const worked = t("needs.sheet.hours", { hours: hoursOf(sheet.worked_min) });
+  if (sheet.scheduled_min === 0) return `${worked} · ${t("needs.sheet.noSchedule")}`;
+  const diff = sheet.worked_min - sheet.scheduled_min;
+  if (Math.abs(diff) <= SCHEDULE_TOLERANCE_MIN) return `${worked} · ${t("needs.sheet.matches")}`;
+  return `${worked} · ${t(diff > 0 ? "needs.sheet.over" : "needs.sheet.under", { hours: hoursOf(Math.abs(diff)) })}`;
+}
+/** Same as the canister's `MATCH_TOLERANCE_MIN`. */
+const SCHEDULE_TOLERANCE_MIN = 15;
 /** How long a decision waits behind its Undo before it is saved. */
 export const UNDO_MS = 5_000;
 /** How far a card is swiped before it counts. */
@@ -64,17 +82,50 @@ export function TasksPage() {
   const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api, queryFn: async () => ok(await api!.task_inbox()), retry: false });
   const { t } = useT();
   const [kind, setKind] = useTabParam<KindGroup>(KIND_GROUPS, "all");
+  const [place, setPlace] = usePlaceParam();
+  const nodes = useQuery({ queryKey: ["list_nodes_needs"], enabled: !!api, queryFn: async () => ok(await api!.list_nodes()), retry: false });
+  const placeName = (id: bigint) => nodes.data?.find((n) => n.id === id)?.name ?? id.toString();
   return (
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold">{t("needs.title")}</h1>
       {tasks.isLoading && <p className="text-slate-500">{t("tasks.loading")}</p>}
       {tasks.isError && <p className="text-slate-500">{t("tasks.loadError")}</p>}
       {tasks.data && api && (
-        <TaskList api={api} tasks={tasks.data} kind={kind} onKind={setKind} bulk receipt={files ? async (fileId) => blobToDataUrl(await downloadFile(api, files, fileId)) : undefined} />
+        <TaskList
+          api={api}
+          tasks={tasks.data}
+          place={{ id: place, set: setPlace, name: placeName }}
+          kind={kind}
+          onKind={setKind}
+          bulk
+          receipt={files ? async (fileId) => blobToDataUrl(await downloadFile(api, files, fileId)) : undefined}
+        />
       )}
       {api && <AddReminder api={api} />}
     </section>
   );
+}
+
+/** The place filter in the address (`?place=<id>`), kept with the kind tab. */
+function usePlaceParam(): [string, (id: string) => void] {
+  const read = () => new URLSearchParams(window.location.search).get("place") ?? "";
+  const [place, set] = useState(read);
+  useEffect(() => {
+    const onPop = () => set(read());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  return [
+    place,
+    (id: string) => {
+      set(id);
+      const q = new URLSearchParams(window.location.search);
+      if (id) q.set("place", id);
+      else q.delete("place");
+      const qs = q.toString();
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
+    },
+  ];
 }
 
 type Held = { task: TaskView; approve: boolean; note: string };
@@ -87,8 +138,9 @@ export function TaskList({
   onKind,
   bulk = false,
   compact,
+  place,
 }: {
-  api: Pick<Api, "finish_task" | "decide_task">;
+  api: Pick<Api, "finish_task" | "decide_task"> & Partial<Pick<Api, "decide_shift_request">>;
   tasks: readonly TaskView[];
   receipt?: (fileId: bigint) => Promise<string>;
   /** The kind chip that is on; kept inside the list when no `onKind` is given. */
@@ -98,6 +150,8 @@ export function TaskList({
   bulk?: boolean;
   /** Home's card: this many rows, no frame, and a link to the full list for the rest. */
   compact?: number;
+  /** The place filter (Home › Needs you, board 104): "" for every place. */
+  place?: { id: string; set: (id: string) => void; name: (id: bigint) => string };
 }) {
   // Done takes the task off the list at once; it comes back if the save fails (#44).
   // A grouped row of late reviews (#518) finishes every reminder it stands for.
@@ -112,16 +166,29 @@ export function TaskList({
   const decisions = useDecisions(api);
   const { t } = useT();
   const [today] = useState(() => localToday());
+  const placeIds = [...new Set(tasks.flatMap((x) => (x.node_id === undefined ? [] : [x.node_id])))];
+  const atPlace = place?.id ? tasks.filter((x) => x.node_id?.toString() === place.id) : tasks;
   const all: ShownTask[] = groupReviewReminders(
-    tasks.filter((x) => !decisions.hidden.has(x.key)),
+    atPlace.filter((x) => !decisions.hidden.has(x.key)),
     today,
   );
   const [ownKind, setOwnKind] = useState<KindGroup>("all");
   const kind = kindProp ?? ownKind;
   const pickKind = onKind ?? setOwnKind;
-  const counts = { all: all.length, approvals: 0, reminders: 0 };
-  for (const x of all) counts[groupOf(x.kind)]++;
-  const shown = kind === "all" ? all : all.filter((x) => groupOf(x.kind) === kind);
+  const counts = { all: all.length, approvals: 0, requests: 0, reminders: 0 };
+  for (const x of all) counts[groupOf(x.kind, x.record)]++;
+  const shown = kind === "all" ? all : all.filter((x) => groupOf(x.kind, x.record) === kind);
+  // Shift requests are answered here with the Schedule's own rules (#595, #617).
+  const qc = useQueryClient();
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const answer = useMutation({
+    mutationFn: async ({ id, approve, note }: { id: bigint; approve: boolean; note: string }) => ok(await api.decide_shift_request!(id, approve, note ? note : null)),
+    onSuccess: () => {
+      setRequestError(null);
+      void qc.invalidateQueries({ queryKey: ["tasks"] });
+    },
+    onError: (e: Error) => setRequestError(e.message),
+  });
   // 20 at a time (#509); Home's card shows a few and links to the rest.
   const [limit, setLimit] = useState(compact ?? TASK_PAGE);
   const late = shown.filter((x) => x.late).length;
@@ -135,8 +202,23 @@ export function TaskList({
       else next.add(key);
       return next;
     });
-  const chips = all.length > 0 && (
-    <div role="group" aria-label={t("needs.kinds")} className="flex flex-wrap gap-2">
+  const placePicker = place && placeIds.length > 1 && (
+    <select
+      className="ml-auto min-h-11 rounded border border-slate-300 px-2 text-sm md:min-h-9 dark:border-slate-700 dark:bg-slate-900"
+      aria-label={t("needs.place")}
+      value={place.id}
+      onChange={(e) => place.set(e.target.value)}
+    >
+      <option value="">{t("needs.allPlaces")}</option>
+      {placeIds.map((id) => (
+        <option key={id.toString()} value={id.toString()}>
+          {place.name(id)}
+        </option>
+      ))}
+    </select>
+  );
+  const chips = (all.length > 0 || placePicker) && (
+    <div role="group" aria-label={t("needs.kinds")} className="flex flex-wrap items-center gap-2">
       {KIND_GROUPS.filter((g) => g === "all" || counts[g] > 0).map((g) => (
         <button
           key={g}
@@ -150,12 +232,15 @@ export function TaskList({
           {t(GROUP_LABEL[g])} <b>{counts[g]}</b>
         </button>
       ))}
+      {placePicker}
     </div>
   );
   const rows = (
     <ul className="mt-2 divide-y divide-slate-200 overflow-hidden dark:divide-slate-800">
       {shown.slice(0, limit).map((task) =>
-        APPROVALS.has(task.kind) ? (
+        api.decide_shift_request && shiftRequestOf(task.record) !== null ? (
+          <ApprovalRow key={task.key} task={task} onDecide={(approve, note) => answer.mutate({ id: shiftRequestOf(task.record)!, approve, note })} />
+        ) : APPROVALS.has(task.kind) ? (
           <ApprovalRow
             key={task.key}
             task={task}
@@ -204,6 +289,11 @@ export function TaskList({
     <div className="space-y-3">
       {undoBar}
       {chips}
+      {requestError && (
+        <p role="alert" className="text-sm text-red-700">
+          {t("tasks.decideFailed", { error: requestError })}
+        </p>
+      )}
       {decisions.error && (
         <p role="alert" className="text-sm text-red-700">
           {t("tasks.decideFailed", { error: decisions.error })}
@@ -262,7 +352,7 @@ function TaskText({ task }: { task: TaskView }) {
   const { t } = useT();
   return (
     <div className="min-w-0">
-      <p className="text-xs uppercase tracking-wide text-slate-500">{t(KIND[task.kind].label)}</p>
+      <p className="text-xs uppercase tracking-wide text-slate-500">{t(shiftRequestOf(task.record) !== null ? "needs.kind.shift" : KIND[task.kind].label)}</p>
       {task.path ? (
         // The canister names where each task is acted on (#365).
         <AppLink path={task.path} className="font-medium underline-offset-2 hover:underline">
@@ -407,6 +497,7 @@ function ApprovalRow({
         )}
         <div className="min-w-0 flex-1">
           <TaskText task={task} />
+          {task.sheet && <p className={task.sheet.matches ? "text-sm text-slate-600 dark:text-slate-400" : "text-sm font-medium text-amber-800 dark:text-amber-300"}>{sheetLine(task.sheet, t)}</p>}
         </div>
         {sending ? (
           <form

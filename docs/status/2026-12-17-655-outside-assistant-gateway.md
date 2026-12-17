@@ -1,0 +1,1 @@
+| 2026-12-17 | Outside assistants decided: DFINITY's ICP connector through a small gateway canister that offers only Ask's reads and drafts; build in #522 | #655, [0085](decisions/0085-outside-assistants-through-a-gateway.md) |

@@ -5531,6 +5531,47 @@ fn set_assistant_settings(settings: AssistantSettings) -> ApiResult<()> {
     })
 }
 
+// ------------------------------------------------- outside assistants (#522)
+
+/// A tool call forwarded by this install's `assistant` gateway canister for
+/// the person who called it (decision 0085). Only the gateway may call this;
+/// the tool runs with that person's access. Audited.
+#[ic_cdk::update]
+fn gateway_call(call: assistant_api::GatewayCall) -> ApiResult<assistant_api::GatewayReply> {
+    guard::gateway("gateway_call", call.person, |c, ctx| {
+        bos_core::outside_assistant::call(c, ctx, call.version, &call.tool, &call.input)
+            .map(Into::into)
+    })
+}
+
+/// The guide the gateway's `get_api_doc` shows assistants, built from Ask's
+/// tool definitions. Holds no data.
+#[ic_cdk::query]
+fn gateway_doc() -> String {
+    guard::public("gateway_doc", bos_core::outside_assistant::api_doc)
+}
+
+/// Whether outside assistants are on, and whether the caller may change it.
+#[ic_cdk::query]
+fn outside_assistant() -> ApiResult<assistant_api::OutsideAssistantStatus> {
+    guard::query("outside_assistant", |c, ctx| {
+        let s = bos_core::outside_assistant::status(c, ctx)?;
+        Ok(assistant_api::OutsideAssistantStatus {
+            enabled: s.enabled,
+            can_change: s.can_change,
+            gateway: guard::assistant_gateway().and_then(|t| Principal::from_text(t).ok()),
+        })
+    })
+}
+
+/// Turns outside assistants on or off. Owner only; audited.
+#[ic_cdk::update]
+fn set_outside_assistant(enabled: bool) -> ApiResult<()> {
+    guard::update("set_outside_assistant", None, |c, ctx| {
+        bos_core::outside_assistant::set_enabled(c, ctx, enabled)
+    })
+}
+
 // ---------------------------------------------------------------- hiring (#77)
 
 /// Opens a hire request at a location (managers) or company (HR). The pay is
@@ -6828,6 +6869,9 @@ mod tests {
                 }
                 Some(guard::Access::FilesCanister) => {
                     body.contains(&format!("guard::files(\"{name}\""))
+                }
+                Some(guard::Access::AssistantGateway) => {
+                    body.contains(&format!("guard::gateway(\"{name}\""))
                 }
                 Some(guard::Access::InvoiceLink) => {
                     body.contains(&format!("guard::invoice_link(\"{name}\""))

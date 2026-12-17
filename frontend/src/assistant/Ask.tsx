@@ -71,6 +71,7 @@ const STEP_KEYS: Record<string, MessageKey> = {
   team_hours: "ask.step.team_hours",
   shift_requests: "ask.step.shift_requests",
   joining_and_leaving: "ask.step.joining_and_leaving",
+  training_progress: "ask.step.training_progress",
   bills_and_invoices_due: "ask.step.bills_and_invoices_due",
   bank_inbox: "ask.step.bank_inbox",
   budget_vs_actual: "ask.step.budget_vs_actual",
