@@ -4,6 +4,8 @@
 // authenticator code; the new owner accepts with their own code and is an owner
 // at once. Handing over is adding the new owner, then stepping down. A full
 // handover opened before 0094 still shows here and finishes under its 72 hours.
+// Someone not in the app yet is invited as Owner on Invitations (0095); the
+// invite waits under "Being added" until they accept.
 // The canister refuses with "code-required:" when a fresh code is needed and
 // the shell asks for one, then the person presses again.
 //
@@ -17,10 +19,21 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { HandoverKeepAs, HandoverStatus, RoleKey, type HandoverCandidate, type HandoverView, type OwnerRemovalView, type OwnersView } from "../bindings/organization/organization";
+import {
+  HandoverKeepAs,
+  HandoverStatus,
+  InviteStatus,
+  NodeKindKey,
+  RoleKey,
+  type HandoverCandidate,
+  type HandoverView,
+  type InviteView,
+  type OwnerRemovalView,
+  type OwnersView,
+} from "../bindings/organization/organization";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { EMAIL_KEY } from "../security/EmailConfirm";
-import { useMe, useOwners } from "../shell/data";
+import { useMe, useNodes, useOwners } from "../shell/data";
 
 const when = (ns: bigint) => new Date(Number(ns / 1_000_000n)).toLocaleString(dateLocale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -205,6 +218,12 @@ export function OwnerHandoverScreen({
           <p className="text-xs text-slate-500">{t("owner.addNote")}</p>
           <p className="text-xs text-slate-500">{t("owner.needsConfirmed")}</p>
           <p className="text-xs text-slate-500">{t("owner.separate")}</p>
+          <p className="text-xs text-slate-500">
+            {t("owner.inviteNew")}{" "}
+            <a href="/admin/invitations" className="font-semibold underline">
+              {t("owner.inviteNewLink")}
+            </a>
+          </p>
           <button type="submit" disabled={!to || act.isPending} className="min-h-11 self-start rounded-md bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
             {t("owner.addButton")}
           </button>
@@ -222,6 +241,50 @@ export function OwnerHandoverScreen({
         <h2 className="font-semibold">{t("owner.whyTitle")}</h2>
         <p className="mt-1 text-slate-600 dark:text-slate-400">{t("owner.why")}</p>
       </div>
+    </section>
+  );
+}
+
+/**
+ * Owner invites not used yet, under "Being added" (decision 0095). The inviter,
+ * any owner or any Global Admin can cancel one.
+ */
+export function OwnerInvites({ invites, now, onCancel }: { invites: readonly InviteView[]; now: bigint; onCancel: (id: bigint) => Promise<unknown> }) {
+  const { t } = useT();
+  const [error, setError] = useState<string>();
+  const cancel = useMutation({
+    mutationFn: (id: bigint) => onCancel(id),
+    onMutate: () => setError(undefined),
+    onError: (e) => setError(message(e)),
+  });
+  const waiting = invites.filter((i) => i.role === RoleKey.Owner && i.status === InviteStatus.Open && i.expires_at_ns > now);
+  if (waiting.length === 0) return null;
+  return (
+    <section className="mt-6 max-w-3xl rounded-xl border border-slate-200 p-5 dark:border-slate-800">
+      <h2 className="font-semibold">{t("owners.beingAdded")}</h2>
+      <ul className="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
+        {waiting.map((i) => (
+          <li key={i.id.toString()} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <span>
+              <span className="font-semibold">{i.email}</span>
+              <span className="block text-slate-600 dark:text-slate-400">{t("owners.invited", { when: when(i.expires_at_ns) })}</span>
+            </span>
+            <button
+              type="button"
+              disabled={cancel.isPending}
+              className="min-h-11 rounded-md border border-slate-300 px-3 py-1 font-semibold text-amber-800 disabled:opacity-50 dark:border-slate-700 dark:text-amber-300"
+              onClick={() => cancel.mutate(i.id)}
+            >
+              {t("owners.cancelInvite")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-amber-800 dark:text-amber-300">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
@@ -408,6 +471,14 @@ export function OwnerHandoverPage() {
   const initialTo = new URLSearchParams(window.location.search).get("to") ?? "";
   const candidates = useQuery({ queryKey: ["handover-candidates", principal], enabled: !!api && (isOwner || isAdmin), queryFn: async () => ok(await api!.handover_candidates()) });
   const owners = useOwners(isOwner || isAdmin);
+  const nodes = useNodes(isOwner || isAdmin);
+  const root = nodes.data?.find((n) => n.kind === NodeKindKey.Organization)?.id;
+  const invites = useQuery({
+    queryKey: ["invites", principal, root?.toString()],
+    enabled: !!api && root !== undefined,
+    queryFn: async () => ok(await api!.list_invites(root!)),
+    retry: false,
+  });
   const email = useQuery({ queryKey: EMAIL_KEY, enabled: !!api, queryFn: async () => ok(await api!.my_email_status()), retry: false });
   const after = async <T,>(p: Promise<T>) => {
     const r = await p;
@@ -434,6 +505,16 @@ export function OwnerHandoverPage() {
           cancel: (id) => after((async () => ok(await api!.cancel_ownership_handover(id)))()),
         }}
       />
+      {invites.data && (
+        <OwnerInvites
+          invites={invites.data}
+          now={now}
+          onCancel={async (id) => {
+            ok(await api!.revoke_invite(id));
+            await qc.invalidateQueries({ queryKey: ["invites"] });
+          }}
+        />
+      )}
       {owners.data && (
         <section className="max-w-3xl">
           <OwnersPanel

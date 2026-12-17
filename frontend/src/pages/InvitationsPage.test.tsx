@@ -2,7 +2,7 @@ import { Principal } from "@icp-sdk/core/principal";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AccessMode, InviteEmail, InviteStatus, NodeKindKey, RoleKey, type InviteView, type NodeView } from "../bindings/organization/organization";
-import { assignableRoles } from "../nav/roles-label";
+import { assignableRoles, inviteRoles } from "../nav/roles-label";
 import { InvitationsScreen, inviteLine, placesFor, qrDataUrl } from "./InvitationsPage";
 import { loadVietnamese, setLanguage } from "../i18n";
 
@@ -23,7 +23,7 @@ const invite = (v: Partial<InviteView>): InviteView => ({
   ...v,
 });
 
-function show(held: RoleKey[], invites: InviteView[] = []) {
+function show(held: RoleKey[], invites: InviteView[] = [], adminsExist = false) {
   const actions = {
     create: vi.fn(async () => ({ id: 9n, status: InviteStatus.Open, code: "c".repeat(64), link: `https://x.icp0.io/join#${"c".repeat(64)}`, expires_at_ns: 0n, emailed: false })),
     approve: vi.fn(async () => ({ id: 1n, status: InviteStatus.Open, expires_at_ns: 0n, emailed: true, link: "https://x.icp0.io/join#abc" })),
@@ -33,7 +33,7 @@ function show(held: RoleKey[], invites: InviteView[] = []) {
   };
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <InvitationsScreen me={me.toText()} held={held} nodes={NODES} invites={invites} listAt={3n} onListAt={() => {}} actions={actions} />
+      <InvitationsScreen me={me.toText()} held={held} adminsExist={adminsExist} nodes={NODES} invites={invites} listAt={3n} onListAt={() => {}} actions={actions} />
     </QueryClientProvider>,
   );
   return actions;
@@ -42,7 +42,7 @@ function show(held: RoleKey[], invites: InviteView[] = []) {
 test("roles you can invite follow the delegation rule", () => {
   expect(assignableRoles([RoleKey.LocationManager])).toEqual([RoleKey.Staff]);
   expect(assignableRoles([RoleKey.Admin])).not.toContain(RoleKey.Admin);
-  // Nobody is invited as Owner; a new owner comes only by handover (decision 0042).
+  // Owner is added on top of these by `inviteRoles` (decision 0095).
   expect(assignableRoles([RoleKey.Owner])).not.toContain(RoleKey.Owner);
   expect(assignableRoles([RoleKey.Owner])).toContain(RoleKey.Admin);
   expect(assignableRoles([RoleKey.Staff])).toEqual([]);
@@ -124,4 +124,41 @@ test("someone waiting on a link with no email is let in, and a used invite says 
   expect(screen.getByText(/joined with Google/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Let in" }));
   await waitFor(() => expect(actions.letIn).toHaveBeenCalledWith(4n));
+});
+
+test("Owner is under Role for owners and Global Admins only, with the safeguard note (0095)", () => {
+  expect(inviteRoles([RoleKey.Owner], false)).toEqual(expect.arrayContaining([RoleKey.Owner, RoleKey.Admin]));
+  // An owner chooses Global Admin only while there is none.
+  expect(inviteRoles([RoleKey.Owner], true)).not.toContain(RoleKey.Admin);
+  expect(inviteRoles([RoleKey.Owner], true)).toContain(RoleKey.Owner);
+  expect(inviteRoles([RoleKey.Admin], true)).toEqual(expect.arrayContaining([RoleKey.Owner, RoleKey.Admin]));
+  expect(inviteRoles([RoleKey.LocationManager], false)).toEqual([RoleKey.Staff]);
+  expect(inviteRoles([RoleKey.HrManager], false)).not.toContain(RoleKey.Owner);
+  show([RoleKey.Owner]);
+  expect(screen.getByText(/only an owner or a Global Admin can choose Owner/)).toBeInTheDocument();
+});
+
+test("a manager sees no safeguard note and no Owner", () => {
+  show([RoleKey.LocationManager]);
+  expect(screen.queryByText(/can choose Owner/)).toBeNull();
+});
+
+test("inviting an owner: the whole business, an email, no end date or approval", async () => {
+  const actions = show([RoleKey.Owner], [], true);
+  fireEvent.change(screen.getByLabelText("Role"), { target: { value: RoleKey.Owner } });
+  expect(screen.getByText(/This adds an owner/)).toBeInTheDocument();
+  expect(
+    within(screen.getByLabelText("Place"))
+      .getAllByRole("option")
+      .map((o) => o.textContent),
+  ).toEqual(["Sample Org"]);
+  expect(screen.queryByText(/Ask someone else to approve/)).toBeNull();
+  const email = screen.getByPlaceholderText("name@example.com");
+  expect(email).toBeRequired();
+  fireEvent.change(email, { target: { value: "lan@example.com" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+  await waitFor(() => expect(actions.create).toHaveBeenCalled());
+  const req = (actions.create.mock.calls[0] as unknown[])[0] as { role: RoleKey; node_id: bigint; needs_approval: boolean; grant_valid_to_ns?: bigint; email?: string };
+  expect(req).toMatchObject({ role: RoleKey.Owner, node_id: 1n, needs_approval: false, email: "lan@example.com" });
+  expect(req.grant_valid_to_ns).toBeUndefined();
 });

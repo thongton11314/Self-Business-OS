@@ -12,8 +12,8 @@ const ORDER: RoleKey[] = [RoleKey.Staff, RoleKey.LocationManager, RoleKey.Accoun
 
 /**
  * Roles someone holding `held` may invite people as: Owner any but Owner, Admin
- * all but Owner and Admin, Location manager Staff. Nobody is invited as Owner; a
- * new owner comes in only by the ownership handover (decision 0042).
+ * all but Owner and Admin, Location manager Staff. Invitations adds Owner and
+ * Global Admin by `inviteRoles` (decision 0095).
  */
 export function assignableRoles(held: readonly RoleKey[]): RoleKey[] {
   return ORDER.filter(
@@ -26,6 +26,23 @@ export function assignableRoles(held: readonly RoleKey[]): RoleKey[] {
         return false;
       }),
   );
+}
+
+/**
+ * Roles shown under Role on Invitations (decision 0095): Owner for owners and
+ * Global Admins (it runs Add owner for someone new), Global Admin for a Global
+ * Admin or, while there is none, an owner, and the rest by `assignableRoles`.
+ * The canister checks the same.
+ */
+export function inviteRoles(held: readonly RoleKey[], adminsExist: boolean): RoleKey[] {
+  const owner = held.includes(RoleKey.Owner);
+  const admin = held.includes(RoleKey.Admin);
+  const rest = assignableRoles(held);
+  return ORDER.filter((r) => {
+    if (r === RoleKey.Owner) return owner || admin;
+    if (r === RoleKey.Admin) return admin || (owner && !adminsExist);
+    return rest.includes(r);
+  });
 }
 
 /** The mode a role is given in: finance controller and CPA oversee; the rest operate. */
