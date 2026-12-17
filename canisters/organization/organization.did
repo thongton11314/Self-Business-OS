@@ -4407,6 +4407,14 @@ type SharedFilesView = record {
   label : text;
   expires_at_ns : nat64;
 };
+// A timesheet's hours against the schedule; `matches` is what bulk approve
+// requires (#617, board 104).
+type SheetCheckView = record {
+  scheduled_min : nat32;
+  matches : bool;
+  overtime_min : nat32;
+  worked_min : nat32;
+};
 // What a person asks for: an open shift, or a slot of their own.
 type ShiftAskInput = variant {
   Open : record { note : opt text; open_shift_id : nat64 };
@@ -4605,6 +4613,8 @@ type TaskView = record {
   late : bool;
   // Where it is acted on: an app path with the tab, such as `/bills?tab=bills&bill=4`.
   path : opt text;
+  // Timesheets only: hours against the published schedule (#617).
+  sheet : opt SheetCheckView;
   due_date : opt text;
   "record" : opt text;
   since_ns : nat64;
