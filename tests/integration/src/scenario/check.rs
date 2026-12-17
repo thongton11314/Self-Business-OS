@@ -473,6 +473,43 @@ fn version_4(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
                     .collect::<Vec<_>>())
             ),
         );
+        use organization::training_api::{MyTrainingView, TrainingCopyView, TrainingStepState};
+        let jessica: ApiResult<Vec<MyTrainingView>> = read(d, "jessica-lam", "my_training", ());
+        let tool = jessica.as_ref().ok().and_then(|v| {
+            v.iter()
+                .find(|c| c.title.starts_with("Tool cleaning"))
+                .map(|c| c.id)
+        });
+        push(
+            out,
+            "Jessica has tool cleaning to do on her phone".into(),
+            jessica.as_ref().is_ok_and(|v| {
+                tool.is_some()
+                    && v.iter()
+                        .all(|c| c.completed_at_ns.is_none() && c.steps_done == 0)
+            }),
+            format!(
+                "{:?}",
+                jessica.map(|v| v.into_iter().map(|c| c.title).collect::<Vec<_>>())
+            ),
+        );
+        let first: Option<ApiResult<TrainingCopyView>> =
+            tool.map(|id| read(d, "jessica-lam", "training_copy", (id,)));
+        let theirs: Option<ApiResult<TrainingCopyView>> =
+            tool.map(|id| read(d, "tina-vo", "training_copy", (id,)));
+        push(
+            out,
+            "only Jessica opens her copy, at its first step".into(),
+            first.as_ref().is_some_and(|r| {
+                r.as_ref()
+                    .is_ok_and(|c| c.steps[0].state == TrainingStepState::Now)
+            }) && theirs.as_ref().is_some_and(|r| r.is_err()),
+            format!(
+                "{:?} / {:?}",
+                first.map(|r| r.is_ok()),
+                theirs.map(|r| r.is_ok())
+            ),
+        );
     }
     let mut wrong = Vec::new();
     for c in o.loading() {

@@ -1,6 +1,8 @@
 //! Training programs through the canister (#625, decision 0081): a location
 //! manager builds and publishes for their own place only, can't edit the
 //! owner's program, and a hire at that place gets the program by itself.
+//! Staff do it on their phone (#626): steps in order, quiz tries scored by the
+//! canister without ever sending the right answers.
 #![cfg(not(target_arch = "wasm32"))]
 
 use candid::Principal;
@@ -82,8 +84,16 @@ fn plan(title: &str, places: Vec<u64>) -> TrainingPlanView {
     }
 }
 
-#[test]
-fn a_manager_publishes_for_their_place_and_new_hires_get_it() {
+struct World {
+    pic: PocketIc,
+    id: Principal,
+    owner: Principal,
+    company: u64,
+    plano: u64,
+    frisco: u64,
+}
+
+fn world() -> World {
     let pic = new_pic();
     pic.set_time(pocket_ic::Time::from_nanos_since_unix_epoch(NOON_DEC_16));
     let controller = test_controller();
@@ -133,6 +143,26 @@ fn a_manager_publishes_for_their_place_and_new_hires_get_it() {
         .unwrap()
     };
     let (plano, frisco) = (loc("Plano"), loc("Frisco"));
+    World {
+        pic,
+        id,
+        owner,
+        company,
+        plano,
+        frisco,
+    }
+}
+
+#[test]
+fn a_manager_publishes_for_their_place_and_new_hires_get_it() {
+    let World {
+        pic,
+        id,
+        owner,
+        company,
+        plano,
+        frisco,
+    } = world();
     let manager = user("manager");
     grant(&pic, id, owner, manager, RoleKey::LocationManager, plano);
     for (name, place) in [("Ann", plano), ("Bao", plano), ("Cam", frisco)] {
@@ -236,4 +266,105 @@ fn a_manager_publishes_for_their_place_and_new_hires_get_it() {
         query::<ApiResult<Vec<TrainingSummaryView>>>(&pic, id, owner, "training_programs", ())
             .unwrap();
     assert!(list.iter().all(|s| s.assigned == 3), "{list:?}");
+}
+
+#[test]
+fn staff_do_their_training_and_the_canister_scores_the_quiz() {
+    let World {
+        pic,
+        id,
+        owner,
+        company,
+        plano,
+        ..
+    } = world();
+    let ann = user("ann");
+    let mut input = person("Ann", company, plano, "2026-01-05");
+    input.principal = Some(ann.to_string());
+    update::<ApiResult<u64>>(&pic, id, owner, "save_person", (input,)).unwrap();
+    grant(&pic, id, owner, ann, RoleKey::Staff, plano);
+    let mut p = plan("Tool cleaning", vec![plano]);
+    p.due_fixed = Some("2026-12-18".into());
+    p.steps.push(TrainingStepView {
+        kind: TrainingStepKind::Quiz,
+        title: "Check what you learned".into(),
+        body: String::new(),
+        file_id: None,
+        url: None,
+        minutes: 5,
+        pass_mark: 1,
+        max_tries: 2,
+        questions: vec![TrainingQuestionView {
+            prompt: "Used file?".into(),
+            answers: vec!["Reuse".into(), "Throw away".into()],
+            right: 1,
+        }],
+    });
+    let program =
+        update::<ApiResult<u64>>(&pic, id, owner, "save_training_program", (None::<u64>, p))
+            .unwrap();
+    update::<ApiResult<u32>>(
+        &pic,
+        id,
+        owner,
+        "publish_training_program",
+        (program, false, false),
+    )
+    .unwrap();
+
+    // Six days on, Ann is four days late.
+    pic.advance_time(std::time::Duration::from_secs(6 * 86_400));
+    pic.tick();
+    let mine = query::<ApiResult<Vec<MyTrainingView>>>(&pic, id, ann, "my_training", ()).unwrap();
+    assert_eq!(mine.len(), 1);
+    assert_eq!(
+        (mine[0].steps, mine[0].steps_done, mine[0].late_days),
+        (2, 0, 4)
+    );
+    let copy = mine[0].id;
+    // Nobody else opens Ann's copy, not even the owner from the staff side.
+    assert!(
+        query::<ApiResult<TrainingCopyView>>(&pic, id, owner, "training_copy", (copy,)).is_err()
+    );
+    let c = query::<ApiResult<TrainingCopyView>>(&pic, id, ann, "training_copy", (copy,)).unwrap();
+    assert_eq!(c.steps[0].state, TrainingStepState::Now);
+    assert_eq!(c.steps[1].questions[0].answers.len(), 2);
+    // The quiz waits for the reading step.
+    assert!(update::<ApiResult<TrainingQuizResult>>(
+        &pic,
+        id,
+        ann,
+        "answer_training_quiz",
+        (copy, 1u32, vec![1u32])
+    )
+    .is_err());
+    update::<ApiResult<TrainingCopyView>>(&pic, id, ann, "training_step_done", (copy, 0u32))
+        .unwrap();
+    let r = update::<ApiResult<TrainingQuizResult>>(
+        &pic,
+        id,
+        ann,
+        "answer_training_quiz",
+        (copy, 1u32, vec![0u32]),
+    )
+    .unwrap();
+    assert_eq!((r.score, r.passed, r.tries_left), (0, false, Some(1)));
+    let r = update::<ApiResult<TrainingQuizResult>>(
+        &pic,
+        id,
+        ann,
+        "answer_training_quiz",
+        (copy, 1u32, vec![1u32]),
+    )
+    .unwrap();
+    assert!(r.passed);
+    assert!(r.copy.completed_at_ns.is_some());
+    // Not clocked in: the 10 minutes wait for the manager as a time fix.
+    let list =
+        query::<ApiResult<Vec<TrainingSummaryView>>>(&pic, id, owner, "training_programs", ())
+            .unwrap();
+    assert!(
+        list.iter().any(|s| s.id == program && s.done == 1),
+        "{list:?}"
+    );
 }

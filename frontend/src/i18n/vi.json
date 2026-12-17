@@ -15298,5 +15298,169 @@
   "train.publishTo": {
     "text": "Công bố cho {n} người",
     "source": "8f28ca9c"
+  },
+  "myTrain.title": {
+    "text": "Đào tạo của tôi",
+    "source": "828b7d4b"
+  },
+  "myTrain.dueTitle": {
+    "text": "Đào tạo cần làm",
+    "source": "fcc79605"
+  },
+  "myTrain.lateCount": {
+    "text": "{n} trễ hạn",
+    "source": "d3480add"
+  },
+  "myTrain.late": {
+    "text": "Hạn {date} · trễ {days} ngày",
+    "source": "07a10806"
+  },
+  "myTrain.due": {
+    "text": "Hạn {date}",
+    "source": "58d8853f"
+  },
+  "myTrain.stepsDone": {
+    "text": "Đã xong {done}/{total} bước",
+    "source": "ec6b671f"
+  },
+  "myTrain.start": {
+    "text": "Bắt đầu",
+    "source": "0ae8097f"
+  },
+  "myTrain.continue": {
+    "text": "Tiếp tục",
+    "source": "ab43d664"
+  },
+  "myTrain.paid": {
+    "text": "Làm trong giờ đã chấm công. Thời gian làm được tính là giờ làm việc.",
+    "source": "71b7d6f5"
+  },
+  "myTrain.paidLater": {
+    "text": "Bạn chưa chấm công vào. Khi xong, số phút được thêm vào bảng công để quản lý duyệt.",
+    "source": "417fae0a"
+  },
+  "myTrain.seeAll": {
+    "text": "Xem tất cả",
+    "source": "a475d9f3"
+  },
+  "myTrain.none": {
+    "text": "Hiện bạn không có bài đào tạo nào.",
+    "source": "1ddb6450"
+  },
+  "myTrain.finished": {
+    "text": "Đã hoàn thành",
+    "source": "a7b2cec3"
+  },
+  "myTrain.cantOpen": {
+    "text": "Không mở được bài đào tạo này. Có thể nó không phải của bạn, hoặc đã bị gỡ.",
+    "source": "3a415015"
+  },
+  "myTrain.stepOf": {
+    "text": "Bước {n}/{total} · bạn có thể dừng và quay lại sau",
+    "source": "e78ae855"
+  },
+  "myTrain.allDone": {
+    "text": "Đã xong hết. Cảm ơn bạn!",
+    "source": "8a8ae554"
+  },
+  "myTrain.allSteps": {
+    "text": "Tất cả các bước",
+    "source": "9032d857"
+  },
+  "myTrain.state.done": {
+    "text": "xong",
+    "source": "26f38071"
+  },
+  "myTrain.state.now": {
+    "text": "đang làm",
+    "source": "28b19af7"
+  },
+  "myTrain.state.waiting": {
+    "text": "chờ ký xác nhận",
+    "source": "50f8cc68"
+  },
+  "myTrain.state.locked": {
+    "text": "chờ quản lý",
+    "source": "a2528b0d"
+  },
+  "myTrain.state.later": {
+    "text": "sau",
+    "source": "523ab9a9"
+  },
+  "myTrain.signsOff": {
+    "text": "{names} ký xác nhận khi hai người cùng ca",
+    "source": "fc9d8e8e"
+  },
+  "myTrain.minutes": {
+    "text": "{n} phút",
+    "source": "0a374e03"
+  },
+  "myTrain.openVideo": {
+    "text": "Mở video",
+    "source": "341e6de1"
+  },
+  "myTrain.markDone": {
+    "text": "Tôi đã làm xong bước này",
+    "source": "e1501516"
+  },
+  "myTrain.showDone": {
+    "text": "Tôi đã làm cho quản lý xem",
+    "source": "585c1c19"
+  },
+  "myTrain.waitingNote": {
+    "text": "Đang chờ {names} ký xác nhận. Bạn có thể làm tiếp các bước sau.",
+    "source": "cfdf79cd"
+  },
+  "myTrain.yourManager": {
+    "text": "quản lý của bạn",
+    "source": "e77fdacd"
+  },
+  "myTrain.lockedNote": {
+    "text": "Bạn đã hết lượt thử. Quản lý đã được nhờ cho bạn thử lại.",
+    "source": "7f681ce4"
+  },
+  "myTrain.questionOf": {
+    "text": "Câu {n}/{total}",
+    "source": "62f43c62"
+  },
+  "myTrain.tryOf": {
+    "text": "lần thử {n}/{total}",
+    "source": "98f06cf7"
+  },
+  "myTrain.back": {
+    "text": "Quay lại",
+    "source": "c2954bc2"
+  },
+  "myTrain.next": {
+    "text": "Câu tiếp theo",
+    "source": "55b72024"
+  },
+  "myTrain.check": {
+    "text": "Kiểm tra đáp án",
+    "source": "06400d44"
+  },
+  "myTrain.passNote": {
+    "text": "Cần đúng {pass}/{total} câu để đạt.",
+    "source": "94d04428"
+  },
+  "myTrain.triesNote": {
+    "text": "Sau {n} lần thử, quản lý có thể cho bạn thử lại.",
+    "source": "e28eaa2d"
+  },
+  "myTrain.quizPassed": {
+    "text": "Đạt, đúng {score} câu.",
+    "source": "4b8a41c5"
+  },
+  "myTrain.quizLocked": {
+    "text": "Đúng {score} câu. Đó là lần thử cuối, quản lý đã được nhờ cho bạn thử lại.",
+    "source": "0de726bb"
+  },
+  "myTrain.quizAgain": {
+    "text": "Đúng {score} câu. Chưa đủ để đạt, hãy thử lại.",
+    "source": "2bab0519"
+  },
+  "myTrain.quizTriesLeft": {
+    "text": "Đúng {score} câu. Chưa đủ để đạt. Còn {n} lần thử.",
+    "source": "bcadf842"
   }
 }

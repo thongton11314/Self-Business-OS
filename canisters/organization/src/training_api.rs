@@ -258,3 +258,160 @@ pub struct TrainingTemplateView {
     pub key: String,
     pub title: String,
 }
+
+// ---- staff side (#626, boards 110 and 111) ----
+
+use bos_core::training::doing as d;
+
+#[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrainingStepState {
+    Done,
+    Now,
+    Waiting,
+    Locked,
+    Later,
+}
+
+impl From<d::StepState> for TrainingStepState {
+    fn from(x: d::StepState) -> Self {
+        match x {
+            d::StepState::Done => TrainingStepState::Done,
+            d::StepState::Now => TrainingStepState::Now,
+            d::StepState::Waiting => TrainingStepState::Waiting,
+            d::StepState::Locked => TrainingStepState::Locked,
+            d::StepState::Later => TrainingStepState::Later,
+        }
+    }
+}
+
+/// One of the caller's training copies, for Today and Me › Training.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct MyTrainingView {
+    pub id: u64,
+    pub program_id: u64,
+    pub title: String,
+    pub due_date: String,
+    /// Days past the due date; 0 when not late.
+    pub late_days: u32,
+    pub steps: u32,
+    pub steps_done: u32,
+    pub minutes: u32,
+    pub completed_at_ns: Option<u64>,
+}
+
+impl From<d::MyCopy> for MyTrainingView {
+    fn from(x: d::MyCopy) -> Self {
+        MyTrainingView {
+            id: x.id as u64,
+            program_id: x.program_id as u64,
+            title: x.title,
+            due_date: x.due_date,
+            late_days: x.late_days,
+            steps: x.steps,
+            steps_done: x.steps_done,
+            minutes: x.minutes,
+            completed_at_ns: x.completed_at_ns,
+        }
+    }
+}
+
+/// A quiz question as staff see it: no right answer.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingStaffQuestion {
+    pub prompt: String,
+    pub answers: Vec<String>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingStaffStep {
+    pub kind: TrainingStepKind,
+    pub title: String,
+    pub body: String,
+    pub file_id: Option<u64>,
+    pub url: Option<String>,
+    pub minutes: u32,
+    pub pass_mark: u32,
+    pub max_tries: u32,
+    pub questions: Vec<TrainingStaffQuestion>,
+    pub state: TrainingStepState,
+    pub tries: u32,
+    pub score: Option<u32>,
+}
+
+/// One training copy opened on the phone.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingCopyView {
+    pub id: u64,
+    pub title: String,
+    pub version: u32,
+    pub due_date: String,
+    pub late_days: u32,
+    pub steps: Vec<TrainingStaffStep>,
+    /// Who can sign off Show a manager steps.
+    pub sign_off_by: Vec<String>,
+    /// Clocked in now, so the minutes already count as work.
+    pub on_clock: bool,
+    pub completed_at_ns: Option<u64>,
+}
+
+impl From<d::Copy> for TrainingCopyView {
+    fn from(x: d::Copy) -> Self {
+        TrainingCopyView {
+            id: x.id as u64,
+            title: x.title,
+            version: x.version,
+            due_date: x.due_date,
+            late_days: x.late_days,
+            steps: x
+                .steps
+                .into_iter()
+                .map(|s| TrainingStaffStep {
+                    kind: s.kind.into(),
+                    title: s.title,
+                    body: s.body,
+                    file_id: s.file_id.map(|v| v as u64),
+                    url: s.url,
+                    minutes: s.minutes,
+                    pass_mark: s.pass_mark,
+                    max_tries: s.max_tries,
+                    questions: s
+                        .questions
+                        .into_iter()
+                        .map(|q| TrainingStaffQuestion {
+                            prompt: q.prompt,
+                            answers: q.answers,
+                        })
+                        .collect(),
+                    state: s.state.into(),
+                    tries: s.tries,
+                    score: s.score,
+                })
+                .collect(),
+            sign_off_by: x.sign_off_by,
+            on_clock: x.on_clock,
+            completed_at_ns: x.completed_at_ns,
+        }
+    }
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TrainingQuizResult {
+    pub score: u32,
+    pub passed: bool,
+    /// Tries left; none when there's no limit.
+    pub tries_left: Option<u32>,
+    pub locked: bool,
+    pub copy: TrainingCopyView,
+}
+
+impl From<d::QuizResult> for TrainingQuizResult {
+    fn from(x: d::QuizResult) -> Self {
+        TrainingQuizResult {
+            score: x.score,
+            passed: x.passed,
+            tries_left: x.tries_left,
+            locked: x.locked,
+            copy: x.copy.into(),
+        }
+    }
+}
