@@ -250,6 +250,7 @@ Releases 1 and 2 are built, merged and running on staging, with the Vietnamese i
 | Plaid keys | Owner (#176) | Plaid is the bank feed ([0065](decisions/0065-plaid-is-the-bank-feed.md)). A Plaid account and its sandbox key for the staging check; then the free Trial key (10 banks) for real banks. Plaid Production (billing) is the owner's call ([integrations.md](integrations.md)) |
 | Google Maps key | Locations map feature | Owner created the key (2026-12-12, staging address only); paste it into the staging Integrations page when the map ships ([integrations.md](integrations.md)) |
 | Email sending domain | Owner, before invitations ship | Resend needs a domain the owner controls |
+| Add owners instead of handing ownership over, promote from the Team list (#700) | Ready to build | Approved [0094](decisions/0094-add-owner-instead-of-handover.md), boards 133 to 136 ([design](design/add-owner-2026-12-17.md)) |
 
 ## Next
 
