@@ -25,6 +25,7 @@ OWNER_IDENTITY="${2:?name of your icp identity, e.g. owner}"
 BACKUP_PRINCIPAL="${3:?principal of your offline backup identity}"
 DEPLOYER_PRINCIPAL="${4:-}"
 MAPPING=".icp/data/mappings/${ENV}.ids.json"
+canisters_for "$ENV"
 
 case "$ENV" in
   staging)

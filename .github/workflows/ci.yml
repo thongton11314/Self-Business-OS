@@ -291,6 +291,48 @@ jobs:
           echo "::error::PocketIC tests: $TESTS"
           exit 1
 
+  report:
+    # GitHub counts only checks from pull_request, push and similar events toward
+    # branch protection; checks from a dispatched run never satisfy a required
+    # check, so a non-admin merge (the merge train) got "4 of 4 required status
+    # checks are expected" (#696). This posts each required result as a commit
+    # status of the same name on the commit the run tested, which does count.
+    # A cancelled run posts nothing; the run that replaced it reports.
+    name: Report required checks
+    needs: [changes, rust, frontend, security]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    steps:
+      - name: Post Rust, Frontend and Security as commit statuses
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CODE: ${{ needs.changes.outputs.code }}
+          RUST: ${{ needs.rust.result }}
+          FRONTEND: ${{ needs.frontend.result }}
+          SECURITY: ${{ needs.security.result }}
+        run: |
+          set -euo pipefail
+          post() { # post <context> <job result> [skipped-is-ok]
+            local state=failure
+            case "$2" in
+              success) state=success ;;
+              skipped) [[ "${3:-}" == ok ]] && state=success ;;
+              cancelled) echo "$1 was cancelled: no status"; return 0 ;;
+            esac
+            echo "$1: job $2 -> status $state"
+            gh api "repos/$REPO/statuses/$SHA" -f state="$state" -f context="$1" \
+              -f target_url="$RUN_URL" -f description="CI job: $2" >/dev/null
+          }
+          # Rust is skipped, by design, for a docs-only change.
+          post Rust "$RUST" "$([[ "$CODE" == false ]] && echo ok || true)"
+          post Frontend "$FRONTEND"
+          post Security "$SECURITY"
+
   benchmarks:
     # Instruction counts on the year-three dataset (issue #38). Fails when a
     # screen or write goes over its budget; the table is in the job summary.

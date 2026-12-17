@@ -1,0 +1,1 @@
+| 2026-12-17 | Scenario version 11: new hires and a leaver, licenses and permits, keys and equipment at every place, repeating bills (#676) | `tests/integration/src/scenario/upkeep.rs`, [scenario.md](../scenario.md) |

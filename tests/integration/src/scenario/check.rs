@@ -193,6 +193,8 @@ pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) 
     // Home works for every role.
     let failed: Vec<String> = people
         .iter()
+        // The server who resigned has no access once her last day passes.
+        .filter(|p| p.slug != super::upkeep::LEAVER)
         .filter_map(|p| {
             let home: ApiResult<organization::home_api::HomeView> =
                 read(d, p.slug, "home_view", ());
@@ -208,6 +210,7 @@ pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) 
     version_3(d, o, &mut out);
     version_4(d, o, &mut out);
     version_10(d, o, &mut out);
+    version_11(d, o, &mut out);
     out
 }
 
@@ -274,6 +277,108 @@ fn version_10(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
                 ),
             );
         }
+    }
+}
+
+/// Version 11 (#676): every place hands out keys, uniforms or equipment; every
+/// company keeps license types, licenses and repeating bills; the new hires
+/// and the server who resigned show on Joining and leaving.
+fn version_11(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
+    use super::upkeep::{HIRES, LEAVER, LICENSE_MISSING};
+    use organization::bills_api::BillRepeatView;
+    use organization::hiring_api::JoinLeaveView;
+    use organization::holdings_api::HeldItemView;
+    use organization::licenses_api::{LicenseTypeView, LicensesView};
+    for c in o.loading() {
+        let Some(&company) = o.companies.get(c.key) else {
+            continue;
+        };
+        let types: ApiResult<Vec<LicenseTypeView>> =
+            read(d, "linh-tran", "license_types", (company,));
+        let repeats: ApiResult<Vec<BillRepeatView>> =
+            read(d, "priya-nair", "list_bill_repeats", (company,));
+        let empty: Vec<&str> = c
+            .places
+            .iter()
+            .filter(|p| {
+                let items: ApiResult<Vec<HeldItemView>> = read(
+                    d,
+                    data::manager_of(p.key),
+                    "held_items",
+                    (o.places[p.key], false),
+                );
+                !items.is_ok_and(|v| v.iter().any(|i| i.holding.is_some()))
+            })
+            .map(|p| p.name)
+            .collect();
+        push(
+            out,
+            format!(
+                "{} keeps licenses, repeating bills and handed-out items",
+                c.name
+            ),
+            types.as_ref().is_ok_and(|t| !t.is_empty())
+                && repeats.as_ref().is_ok_and(|r| r.len() >= c.places.len())
+                && empty.is_empty(),
+            format!(
+                "types {:?}, repeats {:?}, places with nothing handed out {:?}",
+                types.map(|t| t.len()),
+                repeats.map(|r| r.len()),
+                empty
+            ),
+        );
+    }
+    let licenses: ApiResult<LicensesView> = read(d, "linh-tran", "licenses", (None::<u64>,));
+    if o.counts.contains_key("licenses") {
+        let missing_one = o.loading().any(|c| c.key == "taproom");
+        push(
+            out,
+            "licenses are on file, with one missing where expected".into(),
+            licenses.as_ref().is_ok_and(|l| {
+                l.licenses.len() >= 10
+                    && (!missing_one
+                        || l.missing
+                            .iter()
+                            .any(|m| m.holder == data::person(LICENSE_MISSING).name))
+            }),
+            format!(
+                "{:?}",
+                licenses.map(|l| (l.licenses.len(), l.missing.len()))
+            ),
+        );
+    }
+    let people: ApiResult<Vec<JoinLeaveView>> =
+        read(d, "linh-tran", "joining_leaving", (None::<u64>,));
+    if o.counts.contains_key("hires asked") {
+        let names: Vec<&str> = HIRES
+            .iter()
+            .filter(|h| {
+                o.loading()
+                    .any(|c| c.key == data::company_of_place(h.0).key)
+            })
+            .map(|h| h.1)
+            .collect();
+        let leaving = o.counts.contains_key("last days recorded");
+        push(
+            out,
+            "Joining and leaving shows the new hires and the server who resigned".into(),
+            people.as_ref().is_ok_and(|v| {
+                names
+                    .iter()
+                    .filter(|n| HIRES.iter().any(|h| h.1 == **n && h.4))
+                    .all(|n| v.iter().any(|p| !p.leaving && p.name == *n))
+                    && (!leaving
+                        || v.iter()
+                            .any(|p| p.leaving && p.name == data::person(LEAVER).name))
+            }),
+            format!(
+                "{:?}",
+                people.map(|v| v
+                    .iter()
+                    .map(|p| (p.name.clone(), p.leaving))
+                    .collect::<Vec<_>>())
+            ),
+        );
     }
 }
 

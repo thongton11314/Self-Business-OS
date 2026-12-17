@@ -224,6 +224,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("licenses", Access::Guarded),
     ("save_license", Access::Guarded),
     ("check_license", Access::Guarded),
+    ("merge_license_types", Access::Guarded),
     ("my_licenses", Access::Guarded),
     ("job_change_band", Access::Guarded),
     ("request_job_change", Access::Guarded),
@@ -529,6 +530,7 @@ pub const METHODS: &[(&str, Access)] = &[
     ("owners_overview", Access::Guarded),
     ("start_owner_removal", Access::Guarded),
     ("cancel_owner_removal", Access::Guarded),
+    ("object_to_owner_removal", Access::Guarded),
     ("start_admin_removal", Access::Guarded),
     ("step_down_admin", Access::Guarded),
     // A new hire confirms their email before day one (#592, board 92).

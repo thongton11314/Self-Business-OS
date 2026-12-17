@@ -9,6 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/config.sh
+canisters_for staging
 
 principal="${1:?usage: $0 <principal>}"
 # A textual principal: lowercase base32 groups of up to 5, separated by dashes.

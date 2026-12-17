@@ -20,6 +20,7 @@ cd "$(dirname "$0")/.."
 source scripts/config.sh
 
 ENV="${1:?environment}"; shift || true
+canisters_for "$ENV"
 STATE_DIR="${MONITOR_STATE_DIR:-.monitor}"
 REPORT="${MONITOR_REPORT:-/dev/null}"
 SPIKE="${MONITOR_SPIKE_FACTOR:-5}"
