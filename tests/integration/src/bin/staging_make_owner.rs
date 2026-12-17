@@ -1,4 +1,4 @@
-//! Calls the staging-only `staging_make_owner` method (decision 0085) as the
+//! Calls the staging-only `staging_make_owner` method (decision 0087) as the
 //! staging controller, through icp-cli. Used only by
 //! `scripts/staging-make-owner.sh`, while staging runs the `staging-tools`
 //! build; the method doesn't exist in any other build.

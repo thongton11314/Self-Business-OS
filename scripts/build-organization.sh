@@ -8,7 +8,7 @@
 # ORGANIZATION_FEATURES=bench builds the benchmark variant (CI only; set
 # CARGO_TARGET_DIR too so it doesn't replace the normal build).
 # ORGANIZATION_FEATURES=staging-tools builds the staging-only variant (decision
-# 0085), and only with BOS_STAGING_TOOLS=1, which only the manual "Staging: make
+# 0087), and only with BOS_STAGING_TOOLS=1, which only the manual "Staging: make
 # owner now" workflow sets. Releases and normal deploys never set either.
 #
 # Needs: scripts/install-wasi-sdk.sh (WASI_SDK_PATH, default /opt/wasi-sdk) and
@@ -18,7 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [[ ",${ORGANIZATION_FEATURES:-}," == *",staging-tools,"* && "${BOS_STAGING_TOOLS:-}" != "1" ]]; then
-  echo "The staging-tools variant is for scripts/staging-make-owner.sh only (decision 0085)." >&2
+  echo "The staging-tools variant is for scripts/staging-make-owner.sh only (decision 0087)." >&2
   exit 1
 fi
 

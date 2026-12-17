@@ -1,4 +1,4 @@
-# 0085. Staging only: make someone an owner at once
+# 0087. Staging only: make someone an owner at once
 
 - Status: Accepted
 - Approved: 2026-12-17 by the owner, in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdUVb547Aq9EeH4MkvmwZLCy): decision card "Choose how to make Thanh co-owner instantly on staging" (option "Staging-only build switch"), after choosing "Staging only, instant" for "Skip the wait so Thanh becomes co-owner right away?"; then "Yes" to making the new person Owner and the owner's own account Global Admin. Tracked in [#667](https://github.com/thongton11314/Self-Business-OS/issues/667).
@@ -26,4 +26,4 @@ The owner wanted their partner made an owner on staging without waiting two days
 - Code: `bos_core::staging_tools` and the canister's `staging_tools` module (feature `staging-tools`, not in the `.did`); `tests/integration/src/bin/staging_make_owner.rs` makes the call; `scripts/staging-make-owner.sh` and `.github/workflows/staging-make-owner.yml` run it.
 - It works only once staging runs a build that contains these files (the next Deploy staging after the merge).
 - Each run costs about two organization upgrades on staging (roughly 60 to 120B cycles) and is under the staging monthly cap.
-- Runbook: [hosting-runbook.md](../hosting-runbook.md#staging-make-someone-an-owner-at-once-0085).
+- Runbook: [hosting-runbook.md](../hosting-runbook.md#staging-make-someone-an-owner-at-once-0087).

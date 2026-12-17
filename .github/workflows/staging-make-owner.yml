@@ -1,4 +1,4 @@
-# Manual only (decision 0085): on staging, makes someone who already has access
+# Manual only (decision 0087): on staging, makes someone who already has access
 # an owner at once, skipping the app's codes, emails and waits. Owner asks only.
 # It builds the staging-tools variant of the organization canister from the
 # commit staging runs, upgrades staging to it, makes the one call, and puts back
@@ -68,7 +68,7 @@ jobs:
       - name: Check this build has the staging tools
         run: |
           [[ -f canisters/organization/src/staging_tools.rs ]] || {
-            echo "::error::Staging runs a build from before the staging tools (decision 0085). Deploy staging first."; exit 1; }
+            echo "::error::Staging runs a build from before the staging tools (decision 0087). Deploy staging first."; exit 1; }
       - name: Build the staging-tools variant in the pinned image
         run: |
           set -euo pipefail

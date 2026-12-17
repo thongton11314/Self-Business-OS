@@ -1,5 +1,5 @@
 //! Staging-only methods, built only with the `staging-tools` feature (decision
-//! 0085). Never part of a release or a normal staging deploy: only the manual
+//! 0087). Never part of a release or a normal staging deploy: only the manual
 //! "Staging: make owner now" workflow builds this variant, calls it, and puts
 //! back the module staging ran before. The Candid file doesn't list these.
 

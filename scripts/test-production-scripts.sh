@@ -396,11 +396,11 @@ check "the invite code is never printed" bash -c "! grep -qE '[0-9a-f]{64}' $wor
 check "an install with no canisters can't be invited to" \
   bash -c "! $r/scripts/install-owner-invite.sh gamma owner >/dev/null 2>&1"
 
-# --- Staging-only builds never reach production (decision 0085) -------------
+# --- Staging-only builds never reach production (decision 0087) -------------
 check "the production deploy refuses a build feature" \
   bash -c "! ORGANIZATION_FEATURES=staging-tools $r/scripts/deploy-production.sh v0.1.0 owner </dev/null >$work/out 2>&1 && grep -q 'production builds use no features' $work/out"
 check "the staging-tools variant isn't built without the workflow's switch" \
-  bash -c "! ORGANIZATION_FEATURES=staging-tools $r/scripts/build-organization.sh >$work/out 2>&1 && grep -q 'decision 0085' $work/out"
+  bash -c "! ORGANIZATION_FEATURES=staging-tools $r/scripts/build-organization.sh >$work/out 2>&1 && grep -q 'decision 0087' $work/out"
 
 if ((failures)); then echo "$failures failed"; exit 1; fi
 echo "All production script tests passed."

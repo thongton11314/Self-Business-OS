@@ -1,4 +1,4 @@
-//! Staging-only shortcuts (decision 0085), built only with the `staging-tools`
+//! Staging-only shortcuts (decision 0087), built only with the `staging-tools`
 //! feature. Never in a release: `scripts/build-organization.sh` refuses the
 //! feature unless `BOS_STAGING_TOOLS=1`, which only the manual "Staging: add
 //! owner now" workflow sets, and the owner's production deploy checks its
@@ -131,7 +131,7 @@ pub fn make_owner_now(
         &format!("{to_name} is now an owner of {org} (staging)"),
         &format!(
             "{to_name} was made an owner of {org} at once with the staging-only tool \
-             (decision 0085); {rest} This tool doesn't exist in production."
+             (decision 0087); {rest} This tool doesn't exist in production."
         ),
     )?;
     Ok(())

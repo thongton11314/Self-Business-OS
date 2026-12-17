@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI only (decision 0085): the manual "Staging: make owner now" workflow.
+# CI only (decision 0087): the manual "Staging: make owner now" workflow.
 # Makes someone who already has access an owner of the staging organization at
 # once, skipping the codes, emails and waits of the app's own offers, then puts
 # back exactly the module staging ran before. Staging only: it uses the CI
