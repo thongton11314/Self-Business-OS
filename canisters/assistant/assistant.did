@@ -1,0 +1,31 @@
+// One tool call: a tool from `get_api_doc` and its input, a JSON object as text.
+type CallTool = record { tool : text; input : text };
+type Health = record {
+  version : text;
+  canister : text;
+  // Wasm heap in use, in bytes (#40); absent outside a canister.
+  heap_bytes : opt nat64;
+};
+type Result = variant { Ok : ToolReply; Err : text };
+type ToolLink = record {
+  // A path in the app; prefix the app's address.
+  path : text;
+  label : text;
+};
+type ToolReply = record {
+  // JSON as text, with personal details replaced by placeholders.
+  content : text;
+  // The screen that shows the same numbers.
+  link : opt ToolLink;
+  is_error : bool;
+};
+service : {
+  // Runs one read tool as you, with your access in Business OS. Nothing it does
+  // approves, pays, posts, saves or changes access.
+  call_tool : (CallTool) -> (Result);
+  // How to use this canister: the calling conventions and every tool with its
+  // input schema, in markdown. Read it first.
+  get_api_doc : () -> (text) composite_query;
+  // Liveness check used by the deploy pipeline's smoke test.
+  health : () -> (Health) query;
+}

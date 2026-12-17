@@ -16475,6 +16475,42 @@
     "text": "Đã nhắc hôm nay",
     "source": "a8c16404"
   },
+  "needs.requests": {
+    "text": "Yêu cầu",
+    "source": "340586f3"
+  },
+  "needs.kind.shift": {
+    "text": "Ca làm",
+    "source": "f9bd04e7"
+  },
+  "needs.place": {
+    "text": "Địa điểm",
+    "source": "9ad2489c"
+  },
+  "needs.allPlaces": {
+    "text": "Tất cả địa điểm",
+    "source": "a52efdbc"
+  },
+  "needs.sheet.hours": {
+    "text": "{hours} giờ",
+    "source": "8b8e1b5c"
+  },
+  "needs.sheet.matches": {
+    "text": "khớp với lịch làm",
+    "source": "cc4fbdb2"
+  },
+  "needs.sheet.over": {
+    "text": "nhiều hơn lịch {hours} giờ",
+    "source": "8c8bce6a"
+  },
+  "needs.sheet.under": {
+    "text": "ít hơn lịch {hours} giờ",
+    "source": "619f4de6"
+  },
+  "needs.sheet.noSchedule": {
+    "text": "tuần đó không có lịch",
+    "source": "026e3ff4"
+  },
   "schedule.trainingLate": {
     "text": "Đào tạo trễ hạn: {programs}",
     "source": "043aa5c8"
@@ -17454,5 +17490,29 @@
   "myTrain.alreadySigned": {
     "text": "Bạn đã ký phiên bản này của {name} vào {date}.",
     "source": "e0ab7fb5"
+  },
+  "outside.title": {
+    "text": "Trợ lý bên ngoài",
+    "source": "15567bbd"
+  },
+  "outside.what": {
+    "text": "Cho phép Claude hoặc ChatGPT của bạn đọc Business OS với tư cách của bạn, qua trình kết nối Internet Computer của DFINITY. Trợ lý chỉ được đọc: không bao giờ duyệt, thanh toán, ghi sổ, lưu hay thay đổi quyền truy cập, và tên cùng thông tin liên hệ được ẩn như với Hỏi.",
+    "source": "275a4bab"
+  },
+  "outside.on": {
+    "text": "Trợ lý bên ngoài đang bật",
+    "source": "08fc8d38"
+  },
+  "outside.ownerOnly": {
+    "text": "Chỉ chủ sở hữu mới bật hoặc tắt mục này.",
+    "source": "26b56584"
+  },
+  "outside.how": {
+    "text": "Trong Claude hoặc ChatGPT, thêm trình kết nối tùy chỉnh với địa chỉ {url}, đăng nhập bằng Internet Identity và chọn \"Actions & questions\", rồi yêu cầu trợ lý mở ứng dụng này theo địa chỉ của nó.",
+    "source": "3db67a25"
+  },
+  "outside.notYet": {
+    "text": "Cổng trợ lý chưa được cài trên bản ứng dụng này nên trợ lý chưa truy cập được. Cổng sẽ được thêm trong một lần triển khai.",
+    "source": "d1ac14ba"
   }
 }

@@ -1,6 +1,6 @@
 // Each install's Internet Identity alternative origins (#252, #37): written by
 // frontend/scripts/ii-origins.mjs at build time, never another install's.
-import { APP_METADATA, MAX_ORIGINS, WAYS as SCRIPT_WAYS, callbacksFor, originsFor, parseDomains } from "../scripts/ii-origins.mjs";
+import { APP_METADATA, MAX_ORIGINS, WAYS as SCRIPT_WAYS, architectureFor, callbacksFor, originsFor, parseDomains } from "../scripts/ii-origins.mjs";
 import { WAYS } from "./auth/ways";
 import headersFile from "../public/_headers?raw";
 
@@ -68,4 +68,16 @@ test("the app metadata and its logo are readable by Internet Identity", () => {
   }
   const doc = headersFile.split(/\n(?=\S)/).find((b) => b.startsWith("/.well-known/ii-app-metadata"));
   expect(doc).toMatch(/^\s+Content-Type: application\/json$/m);
+});
+
+test("the agent manifest lists only the assistant gateway, and only once it exists (#522)", () => {
+  expect(architectureFor(undefined)).toBeNull();
+  const m = architectureFor("aaaaa-bbbbb-ccccc-ddddd-cai");
+  expect(m?.version).toBe("1.0.0");
+  expect(m?.canisters.map((c) => [c.id, c.name])).toEqual([["aaaaa-bbbbb-ccccc-ddddd-cai", "assistant"]]);
+  expect(m?.canisters[0].description).toMatch(/get_api_doc/);
+  expect(() => architectureFor("not-a-canister")).toThrow(/canister id/);
+  const block = headersFile.split(/\n(?=\S)/).find((b) => b.startsWith("/.well-known/ic-architecture"));
+  expect(block).toMatch(/^\s+Content-Type: application\/json$/m);
+  expect(block).toMatch(/^\s+Access-Control-Allow-Origin: \*$/m);
 });

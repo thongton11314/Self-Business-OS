@@ -29,6 +29,8 @@ export type Api = Pick<
   | "draft_claim_from_receipt"
   | "assistant_overview"
   | "set_assistant_settings"
+  | "outside_assistant"
+  | "set_outside_assistant"
   | "request_hire"
   | "hire_requests"
   | "approve_hire"

@@ -19,6 +19,9 @@
 #   - Rust is the required check: it passes when "Rust build, unit and browser
 #     tests" and the three "PocketIC tests" shards, which run side by side, all
 #     passed (0076, #557).
+#   - The merge train (merge-train.yml, decision 0086) merges with GITHUB_TOKEN,
+#     which starts no push run, so it dispatches this workflow on main: a
+#     dispatch on main runs exactly like a push to main.
 #   - Every Monday a scheduled run repeats Rust on main without the build cache,
 #     so a stale cache can't hide a broken build (#557).
 # See docs/testing.md#ci-minutes.
@@ -86,11 +89,12 @@ jobs:
              && [[ $'\n'"$changed" != *$'\n'frontend/* ]]; then
             frontend=false
           fi
-          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+          if [[ "$EVENT" == "workflow_dispatch" && "$GITHUB_REF" != refs/heads/main ]]; then
             # A PR branch: everything it changes since it left main (fetch-depth 0 has origin/main).
             base=$(git merge-base origin/main HEAD || true)
           else
-            # Push to main, the weekly run: no base, so every job runs.
+            # main (a push, the merge train's dispatch after a merge, or the
+            # weekly run): no base, so every job runs.
             base=""
           fi
           if [[ -n "$base" && ! "$base" =~ ^0+$ ]] \
@@ -100,7 +104,7 @@ jobs:
             if ! grep -qvE "$docs" <<<"$files"; then
               code=false
             fi
-            if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            if [[ "$EVENT" == "workflow_dispatch" && "$GITHUB_REF" != refs/heads/main ]]; then
               # Plain bash, no pipes: an error can't turn into a skip.
               others=0
               while IFS= read -r f; do
@@ -176,7 +180,7 @@ jobs:
       - name: Browser tests on a local replica (Playwright, axe)
         env:
           # On main, keep a screenshot of every test for the owner to look at.
-          E2E_SCREENSHOTS: ${{ github.event_name == 'push' && '1' || '' }}
+          E2E_SCREENSHOTS: ${{ github.ref == 'refs/heads/main' && github.event_name != 'schedule' && '1' || '' }}
           # iPhone Safari's engine (WebKit) only when frontend/ changed (#648).
           E2E_IPHONE: ${{ needs.changes.outputs.frontend == 'false' && '0' || '1' }}
         run: |
@@ -199,7 +203,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Upload screenshots
-        if: ${{ !cancelled() && (github.event_name == 'push' || failure()) }}
+        if: ${{ !cancelled() && ((github.ref == 'refs/heads/main' && github.event_name != 'schedule') || failure()) }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots-${{ github.sha }}
@@ -293,7 +297,7 @@ jobs:
     name: Benchmarks
     needs: changes
     # main only (0025): a budget miss shows up after merge, as an issue to fix next.
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'schedule' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -317,7 +321,7 @@ jobs:
 
   frontend:
     name: Frontend
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -350,7 +354,7 @@ jobs:
 
   security:
     name: Security
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -396,7 +400,7 @@ jobs:
     name: Reproducible build
     needs: changes
     # main only (0025): not a required check; keeps the image cache and release artifact.
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'schedule' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -425,11 +429,11 @@ jobs:
           cp artifacts/SHA256SUMS "$RUNNER_TEMP/first-build.SHA256SUMS"
           REUSE_BUILD_IMAGE=1 scripts/reproducible-build.sh --verify "$RUNNER_TEMP/first-build.SHA256SUMS"
       - name: Pack the build image for later runs
-        if: steps.image-cache.outputs.cache-hit != 'true' && github.event_name == 'push'
+        if: steps.image-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'schedule'
         run: |
           docker save "$(scripts/build-image.sh --tag-only)" | zstd -T0 -3 -q -o "$RUNNER_TEMP/build-image.tar.zst"
       - name: Save the build image
-        if: steps.image-cache.outputs.cache-hit != 'true' && github.event_name == 'push'
+        if: steps.image-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'schedule'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/build-image.tar.zst

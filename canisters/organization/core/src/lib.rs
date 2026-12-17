@@ -76,6 +76,7 @@ pub mod month_review;
 pub mod moves;
 pub mod ops;
 pub mod org;
+pub mod outside_assistant;
 pub mod owners;
 pub mod package;
 pub mod past_years;

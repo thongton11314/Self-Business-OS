@@ -12,7 +12,7 @@
 | Who | **Everyone in Release 1**: owner, managers, accountant, HR and staff. Each person's assistant sees and does only what that person's role grants, through the same canister methods and the same central guard as the screens. |
 | Manual | Every screen and action works without the assistant. The admin can turn it off for the whole business or for one role. |
 | Audit | Every assistant draft is logged as "prepared by the assistant for <person>", and the save is logged under the person who pressed the button. |
-| Outside assistants | **Release 2**: a connector (MCP) so the owner's own Claude or ChatGPT can read and draft in Business OS with their Internet Identity sign-in, under the same role limits and confirm rules. Off until the admin turns it on. |
+| Outside assistants | **Release 2**: a connector (MCP) so the owner's own Claude or ChatGPT can read and draft in Business OS with their Internet Identity sign-in, under the same role limits and confirm rules. Off until the admin turns it on. Built through DFINITY's ICP connector and a gateway canister ([0085](0085-outside-assistants-through-a-gateway.md)). |
 
 ## Why
 

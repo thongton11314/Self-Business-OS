@@ -4118,6 +4118,15 @@
   "prog.expiredLine": "{program} expired {date}",
   "prog.remind": "Remind",
   "prog.reminded": "Reminded today",
+  "needs.requests": "Requests",
+  "needs.kind.shift": "Shift",
+  "needs.place": "Place",
+  "needs.allPlaces": "All places",
+  "needs.sheet.hours": "{hours} h",
+  "needs.sheet.matches": "matches the schedule",
+  "needs.sheet.over": "{hours} h over the schedule",
+  "needs.sheet.under": "{hours} h under the schedule",
+  "needs.sheet.noSchedule": "no schedule that week",
   "schedule.trainingLate": "Training late: {programs}",
   "schedule.trainingExpired": "Training expired: {programs}",
   "schedule.trainingConfirm": "They can still clock in. Add the shift anyway?",
@@ -4362,5 +4371,11 @@
   "myTrain.signedOn": "signed {date}",
   "myTrain.signedCopy": "Open signed copy",
   "myTrain.noDoc": "This document isn't available. Ask HR.",
-  "myTrain.alreadySigned": "You already signed this version of {name} on {date}."
+  "myTrain.alreadySigned": "You already signed this version of {name} on {date}.",
+  "outside.title": "Outside assistants",
+  "outside.what": "Let your own Claude or ChatGPT read Business OS as you, through DFINITY's Internet Computer connector. It can only read: it never approves, pays, posts, saves or changes access, and names and contact details are hidden from it as they are from Ask.",
+  "outside.on": "Outside assistants are on",
+  "outside.ownerOnly": "Only the owner turns this on or off.",
+  "outside.how": "In Claude or ChatGPT, add a custom connector with the address {url}, sign in with Internet Identity and choose \"Actions & questions\", then ask it to open this app by its address.",
+  "outside.notYet": "The gateway isn't set up on this copy of the app yet, so assistants can't reach it. It's added with a deploy."
 }
