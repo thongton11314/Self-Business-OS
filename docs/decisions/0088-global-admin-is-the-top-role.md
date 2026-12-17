@@ -1,10 +1,12 @@
 # 0088. Global Admin is the top role and holds every Owner permission
 
 - Status: Accepted
-- Approved: 2026-12-17 by the owner, in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdJzoL9PiX79DVTur7MV4kK6): "I want Global Admin can inherit all permission from owner", and the decision card "Should Global Admin include every Owner permission (money, people, approvals) as the top role?", option "Yes, for the whole product" (money actions still ask for an authenticator code); issue [#666](https://github.com/thongton11314/Self-Business-OS/issues/666)
+- Approved: 2026-12-17 by the owner, in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdJzoL9PiX79DVTur7MV4kK6): "I want Global Admin can inherit all permission from owner", and the decision card "Should Global Admin include every Owner permission (money, people, approvals) as the top role?", option "Yes, for the whole product" (money actions still ask for an authenticator code); then, asked about the side effects: "1. Right away. 2. Owner has mostly everything, except setting, setting requires understanding technology. Global admin have all permissions."; issue [#666](https://github.com/thongton11314/Self-Business-OS/issues/666)
 - Supersedes [0051](0051-admins-above-owners-for-access-and-setup.md) (its points 1 to 6 carry over below; point 7 is dropped)
 
 ## Decision
+
+**The role model in the owner's words:** Global Admin has all permissions. The Owner has almost everything, except the technical settings, which need someone who understands the technology.
 
 1. **Global Admin holds every Owner permission.** Money, people, approvals, payroll, budgets, reviews, access review, bank and card accounts, freeze, the export key, Ask's spend limit, automatic top-up, authenticator settings and resets, sign-in moves and owner-only role permissions: whatever the owner may do in the app, a Global Admin may do too. Approval limits don't apply to them, as for the owner. Their own access grants start at once, as the owner's do (0063).
 2. **Global Admins control who is in** (0051 point 1, unchanged). They add and remove Global Admins and owners, give Global Admin on Access or by invite, add co-owners through the co-owner offer (0050), and remove an owner or another Global Admin with an authenticator code and a 24-hour wait that any other Global Admin, or whoever started it, can cancel.
@@ -28,7 +30,8 @@ The owner wants the person who runs the app to be able to do everything, without
 ## Consequences
 
 - Code: `Role::Admin.caps()` is every capability; `Role::is_top()`; an Admin grant (given in operate mode) covers both modes in `access::grant_covers`, standing for the owner's oversee and operate pair. Owner powers go through `ops::has_owner_powers`; `ops::is_owner` stays for ownership and for who is emailed. Owner-approval tasks (cash closes over the allowance, hires outside the pay range, access left after a move or a leaver) go to owners and Global Admins (`ops::top_principals`). `mfa::needs_code` treats a Global Admin as needing a code when the Owner role does. No migration, no Candid change.
-- 0083: a Global Admin can work every company's books, so they count as a second bookkeeper. A company whose owner was its only bookkeeper turns checks on once a Global Admin exists.
+- 0083: a Global Admin may approve any company's books but doesn't count as a second bookkeeper (`self_approval::bookkeepers` skips Admin grants), so a solo owner keeps self-approving. The owner chose this on the decision card "Should a Global Admin count as a second person on the books?" (option "No, owner still self-approves", 2026-12-17).
+- What the Owner doesn't have today, checked against the role model: only the technical settings hidden while a Global Admin exists (Roles and Operations, point 6) and the access powers in point 2 (giving or removing Global Admins, adding co-owners, removing other owners). Every capability is the Owner's (`cap::ALL`).
 - Screens: a Global Admin sees the Owner's menus (Money, Payroll, Access review) and owner-only buttons. No new screens.
 - Hosting controllers and the backup identity outside the app stay with the original owner (hosting runbook); unchanged.
 - Production gets this only with the next deploy the owner approves.

@@ -52,31 +52,9 @@ fn admin_grants_wait_a_day_expired_grants_stop_and_limits_are_per_company() {
     let me: Me = query::<ApiResult<Me>>(&pic, id, admin, "whoami", ()).unwrap();
     assert_eq!(me.grants.len(), 1, "the owner's grant is in force at once");
 
-    // An Admin's grant of another Admin is pending for 24 hours, and an Admin
-    // can cancel it (0051).
+    // A Global Admin's own grant of another Global Admin starts at once too,
+    // like the owner's (0088). Invites and grants by others still wait.
     let second = user("second-admin");
-    let g = update::<ApiResult<u64>>(
-        &pic,
-        id,
-        admin,
-        "grant_access",
-        (grant(RoleKey::Admin, second, root, None),),
-    )
-    .unwrap();
-    let pending: Vec<GrantView> =
-        query::<ApiResult<Vec<GrantView>>>(&pic, id, owner, "list_pending_grants", (root,))
-            .unwrap();
-    assert_eq!(pending.iter().map(|p| p.id).collect::<Vec<_>>(), vec![g]);
-    let me: Me = query::<ApiResult<Me>>(&pic, id, second, "whoami", ()).unwrap();
-    assert!(me.grants.is_empty(), "not in force yet");
-    update::<ApiResult<()>>(&pic, id, admin, "revoke_access", (g,)).unwrap();
-    assert!(
-        query::<ApiResult<Vec<GrantView>>>(&pic, id, owner, "list_pending_grants", (root,))
-            .unwrap()
-            .is_empty()
-    );
-
-    // Another one, left alone, applies after a day.
     update::<ApiResult<u64>>(
         &pic,
         id,
@@ -85,10 +63,15 @@ fn admin_grants_wait_a_day_expired_grants_stop_and_limits_are_per_company() {
         (grant(RoleKey::Admin, second, root, None),),
     )
     .unwrap();
-    pic.advance_time(Duration::from_secs(24 * 3600 + 1));
-    pic.tick();
+    assert!(
+        query::<ApiResult<Vec<GrantView>>>(&pic, id, owner, "list_pending_grants", (root,))
+            .unwrap()
+            .is_empty()
+    );
     let me: Me = query::<ApiResult<Me>>(&pic, id, second, "whoami", ()).unwrap();
     assert_eq!(me.grants.len(), 1);
+    pic.advance_time(Duration::from_secs(24 * 3600 + 1));
+    pic.tick();
 
     // A dated grant: the first call after its end is denied.
     let now = pic.get_time().as_nanos_since_unix_epoch();

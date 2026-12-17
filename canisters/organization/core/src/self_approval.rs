@@ -59,7 +59,9 @@ fn period_of(now_ns: u64) -> u32 {
     (y as u32) * 100 + m
 }
 
-/// People who can work the books of `entity` now, sorted, each once.
+/// People who can work the books of `entity` now, sorted, each once. A Global
+/// Admin can approve the books (0088) but doesn't count: they set the app up
+/// rather than keep the books, so they don't stop a solo owner self-approving.
 pub fn bookkeepers(conn: &Connection, entity: i64, now_ns: u64) -> CoreResult<Vec<String>> {
     let anc = access::ancestors(conn, entity)?;
     if anc.is_empty() {
@@ -68,7 +70,8 @@ pub fn bookkeepers(conn: &Connection, entity: i64, now_ns: u64) -> CoreResult<Ve
     let mut out: Vec<String> = access::all_active_grants(conn, now_ns)?
         .into_iter()
         .filter(|g| {
-            BOOK_CAPS
+            g.role != Role::Admin
+                && BOOK_CAPS
                 .iter()
                 .any(|c| g.has(*c) && access::grant_covers(g, *c, &anc))
         })
@@ -331,26 +334,20 @@ mod tests {
     use crate::access::Mode;
     use crate::fixture::*;
 
-    /// The fixture without its Global Admin: since 0088 a Global Admin works
-    /// every company's books, so they would count as a second person.
-    fn sample() -> Sample {
-        let s = crate::fixture::sample();
-        s.conn
-            .execute("DELETE FROM access_grant WHERE principal = ?1", [ADMIN])
-            .unwrap();
-        s
+    #[test]
+    fn a_global_admin_does_not_count_as_a_second_person_on_the_books() {
+        // 0088: they may approve, but a solo owner still self-approves.
+        let s = sample();
+        assert!(authorize_ok(&s, ADMIN, s.company_b));
+        assert_eq!(
+            bookkeepers(&s.conn, s.company_b, NOW).unwrap(),
+            vec![OWNER.to_string()]
+        );
+        assert!(is_sole_bookkeeper(&s.conn, &ctx(OWNER), s.company_b).unwrap());
     }
 
-    #[test]
-    fn a_global_admin_counts_as_a_second_person_on_the_books() {
-        let s = crate::fixture::sample();
-        let b = bookkeepers(&s.conn, s.company_b, NOW).unwrap();
-        assert_eq!(b, {
-            let mut v = vec![ADMIN.to_string(), OWNER.to_string()];
-            v.sort();
-            v
-        });
-        assert!(!is_sole_bookkeeper(&s.conn, &ctx(OWNER), s.company_b).unwrap());
+    fn authorize_ok(s: &Sample, who: &str, entity: i64) -> bool {
+        crate::access::authorize(&s.conn, &ctx(who), cap::LEDGER_APPROVE, entity).is_ok()
     }
 
     #[test]
