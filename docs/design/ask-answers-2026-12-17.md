@@ -46,4 +46,4 @@ The sample business, amounts and names are made up for the boards. The "today" p
 - `SYSTEM` gains the formatting rule and one sample answer; the YYYYMM rule stays for tool arguments only.
 - Copy, thumbs, Ask again, follow-up questions, growing box. Vietnamese strings for all new text.
 
-Owner questions are in the decision issue.
+Approved by the owner on 2026-12-17 with the recommended picks: [0090](../decisions/0090-ask-answers-like-claude-chat.md), decision issue #671, build issue #672.
