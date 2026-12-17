@@ -555,10 +555,12 @@ pub fn ask(conn: &Connection, ctx: &Ctx, input: &Input) -> CoreResult<i64> {
         .ok_or_else(|| CoreError::NotFound("that shift isn't one of yours".into()))?;
     let place = mine.place_id;
     let from = slot_of(&mine);
-    if from.start_ns < ctx.now_ns.saturating_add(sr::CLOSE_BEFORE_NS) {
-        return Err(CoreError::Invalid(
-            "swaps close 24 hours before the shift; ask your manager directly".into(),
-        ));
+    let rules = crate::schedule_plan::rules_of(conn, place)?;
+    if from.start_ns < ctx.now_ns.saturating_add(rules.close_before_ns()) {
+        return Err(CoreError::Invalid(format!(
+            "swaps close {} hours before the shift; ask your manager directly",
+            rules.close_hours
+        )));
     }
     if locked(conn, me, place, &from)? {
         return Err(CoreError::Invalid(
@@ -619,10 +621,11 @@ pub fn ask(conn: &Connection, ctx: &Ctx, input: &Input) -> CoreResult<i64> {
         }
     }
     if let Some(t) = &to {
-        if t.start_ns < ctx.now_ns.saturating_add(sr::CLOSE_BEFORE_NS) {
-            return Err(CoreError::Invalid(
-                "their shift starts within 24 hours; pick another".into(),
-            ));
+        if t.start_ns < ctx.now_ns.saturating_add(rules.close_before_ns()) {
+            return Err(CoreError::Invalid(format!(
+                "their shift starts within {} hours; pick another",
+                rules.close_hours
+            )));
         }
         if !works_at(conn, me, place, &t.day)? {
             return Err(CoreError::Invalid(
@@ -737,6 +740,9 @@ pub fn answer(conn: &Connection, ctx: &Ctx, id: i64, accept: bool) -> CoreResult
             rusqlite::params![id, ctx.now_ns as i64],
         )?;
         event(conn, ctx, "schedule.shift_swap_accept", w.place_id, id)?;
+        if !crate::schedule_plan::rules_of(conn, w.place_id)?.swaps_need_ok {
+            return approve(conn, ctx, &w);
+        }
         tell_approvers(
             conn,
             ctx,
@@ -761,6 +767,52 @@ pub fn answer(conn: &Connection, ctx: &Ctx, id: i64, accept: bool) -> CoreResult
     Ok(Outcome::Done)
 }
 
+/// Moves the shifts once nothing stands in the way (a manager's approval, or
+/// the coworker's yes where the place's swaps don't need a manager).
+fn approve(conn: &Connection, ctx: &Ctx, w: &Swap) -> CoreResult<Outcome> {
+    let id = w.id;
+    let to_person = w.to_person.unwrap_or_default();
+    // Still allowed: both work there, no new overlap, no sheet in.
+    if !works_at(conn, to_person, w.place_id, &w.from.day)?
+        || w.to
+            .as_ref()
+            .map(|t| works_at(conn, w.from_person, w.place_id, &t.day))
+            .transpose()?
+            == Some(false)
+    {
+        return close_out_of_date(conn, ctx, w);
+    }
+    if overlaps(conn, to_person, &w.from, w.to.as_ref().map(|t| t.shift_id))?
+        || w.to
+            .as_ref()
+            .map(|t| overlaps(conn, w.from_person, t, Some(w.from.shift_id)))
+            .transpose()?
+            == Some(true)
+    {
+        return Err(CoreError::Invalid(
+            "someone now has another shift at that time".into(),
+        ));
+    }
+    if locked(conn, to_person, w.place_id, &w.from)?
+        || locked(conn, w.from_person, w.place_id, &w.from)?
+    {
+        return Err(CoreError::Invalid(
+            "that week's timesheet is already in".into(),
+        ));
+    }
+    move_shift(conn, ctx, w.from.shift_id, to_person)?;
+    if let Some(t) = &w.to {
+        move_shift(conn, ctx, t.shift_id, w.from_person)?;
+    }
+    set_status(conn, ctx, id, Status::Approved, None)?;
+    finish_tasks(conn, ctx, id)?;
+    event(conn, ctx, "schedule.shift_swap_approve", w.place_id, id)?;
+    let title = format!("Approved: {}", summary(w));
+    tell(conn, ctx, w.from_person, w.place_id, &record(id), &title)?;
+    tell(conn, ctx, to_person, w.place_id, &record(id), &title)?;
+    Ok(Outcome::Done)
+}
+
 /// An approver approves (the shifts move in one step), sends it back with a
 /// note, or offers the person's shift to everyone at the place.
 pub fn decide(conn: &Connection, ctx: &Ctx, id: i64, decision: &Decision) -> CoreResult<Outcome> {
@@ -782,44 +834,10 @@ pub fn decide(conn: &Connection, ctx: &Ctx, id: i64, decision: &Decision) -> Cor
     let to_person = w.to_person.unwrap_or_default();
     match decision {
         Decision::Approve => {
-            // Still allowed: both work there, no new overlap, no sheet in.
-            if !works_at(conn, to_person, w.place_id, &w.from.day)?
-                || w.to
-                    .as_ref()
-                    .map(|t| works_at(conn, w.from_person, w.place_id, &t.day))
-                    .transpose()?
-                    == Some(false)
-            {
-                return close_out_of_date(conn, ctx, &w);
+            let o = approve(conn, ctx, &w)?;
+            if o != Outcome::Done {
+                return Ok(o);
             }
-            if overlaps(conn, to_person, &w.from, w.to.as_ref().map(|t| t.shift_id))?
-                || w.to
-                    .as_ref()
-                    .map(|t| overlaps(conn, w.from_person, t, Some(w.from.shift_id)))
-                    .transpose()?
-                    == Some(true)
-            {
-                return Err(CoreError::Invalid(
-                    "someone now has another shift at that time".into(),
-                ));
-            }
-            if locked(conn, to_person, w.place_id, &w.from)?
-                || locked(conn, w.from_person, w.place_id, &w.from)?
-            {
-                return Err(CoreError::Invalid(
-                    "that week's timesheet is already in".into(),
-                ));
-            }
-            move_shift(conn, ctx, w.from.shift_id, to_person)?;
-            if let Some(t) = &w.to {
-                move_shift(conn, ctx, t.shift_id, w.from_person)?;
-            }
-            set_status(conn, ctx, id, Status::Approved, None)?;
-            finish_tasks(conn, ctx, id)?;
-            event(conn, ctx, "schedule.shift_swap_approve", w.place_id, id)?;
-            let title = format!("Approved: {}", summary(&w));
-            tell(conn, ctx, w.from_person, w.place_id, &record(id), &title)?;
-            tell(conn, ctx, to_person, w.place_id, &record(id), &title)?;
         }
         Decision::SendBack(note) => {
             let note = note_text(Some(note))
@@ -1100,7 +1118,8 @@ pub fn options(conn: &Connection, ctx: &Ctx, shift_id: i64) -> CoreResult<Vec<Co
         .ok_or_else(|| CoreError::NotFound("that shift isn't one of yours".into()))?;
     let week = schedule::monday(&mine.day)?;
     let end = localtime::add_days(&week, 6).unwrap_or_default();
-    let close = ctx.now_ns.saturating_add(sr::CLOSE_BEFORE_NS) as i64;
+    let rules = crate::schedule_plan::rules_of(conn, mine.place_id)?;
+    let close = ctx.now_ns.saturating_add(rules.close_before_ns()) as i64;
     let mut stmt = conn.prepare_cached(
         "SELECT id, day, start_min, end_min, start_ns, end_ns FROM shift
          WHERE person_id = ?1 AND place_id = ?2 AND published = 1 AND day >= ?3 AND day <= ?4
@@ -1168,7 +1187,8 @@ pub fn tick(conn: &Connection, now_ns: u64) -> CoreResult<Tick> {
         let first =
             w.to.as_ref()
                 .map_or(w.from.start_ns, |t| t.start_ns.min(w.from.start_ns));
-        if first < now_ns.saturating_add(sr::CLOSE_BEFORE_NS) {
+        let rules = crate::schedule_plan::rules_of(conn, w.place_id)?;
+        if first < now_ns.saturating_add(rules.close_before_ns()) {
             set_status(conn, &ctx, id, Status::Expired, None)?;
             finish_tasks(conn, &ctx, id)?;
             if let Some(open) = w.open_shift_id {
@@ -1194,7 +1214,7 @@ pub fn tick(conn: &Connection, now_ns: u64) -> CoreResult<Tick> {
             continue;
         }
         let since = w.accepted_at_ns.unwrap_or(w.created_at_ns);
-        if !auto_reminded && now_ns >= since + sr::AUTO_REMIND_NS {
+        if !auto_reminded && now_ns >= since + rules.remind_after_ns() {
             conn.execute(
                 "UPDATE shift_swap SET auto_reminded = 1 WHERE id = ?1",
                 [id],

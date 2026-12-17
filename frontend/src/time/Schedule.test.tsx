@@ -25,6 +25,7 @@ const shift = (over: Partial<ShiftView> = {}): ShiftView => ({
   start_ns: 10n,
   end_ns: 20n,
   published: true,
+  break_min: 0,
   ...over,
 });
 
@@ -49,6 +50,8 @@ test("a manager adds a shift, sees the draft and publishes the week", async () =
     time_zone: "America/Chicago",
     people: [{ id: 7n, name: "Alex", training_late: [], training_expired: false }],
     shifts: [shift({ published: false })],
+    closed: [],
+    usual_need: new Uint16Array(7),
   };
   const api = {
     schedule_week: vi.fn(async () => ({ __kind__: "Ok", Ok: week })),
@@ -76,6 +79,8 @@ test("an expired license warns on the shift and asks before scheduling, never bl
     time_zone: "America/Chicago",
     people: [{ id: 7n, name: "Alex", training_late: [], training_expired: false }],
     shifts: [shift({ license_warning: "Nail technician (TDLR) license expired on 2026-12-15" })],
+    closed: [],
+    usual_need: new Uint16Array(7),
   };
   let calls = 0;
   const api = {
@@ -104,6 +109,8 @@ test("scheduling someone whose training expired asks to confirm first (board 113
     time_zone: "America/Chicago",
     people: [{ id: 8n, name: "Kim Ngo", training_late: ["Tool cleaning"], training_expired: true }],
     shifts: [],
+    closed: [],
+    usual_need: new Uint16Array(7),
   };
   const api = {
     schedule_week: vi.fn(async () => ({ __kind__: "Ok", Ok: week })),
@@ -122,7 +129,7 @@ test("scheduling someone whose training expired asks to confirm first (board 113
 });
 
 test("Today shows the shift now and the one after", () => {
-  render(<MyShifts data={{ shifts: [shift(), shift({ id: 2n, day: "2026-12-22" })], pins: [] }} nodes={nodes} nowMs={0} />);
+  render(<MyShifts data={{ shifts: [shift(), shift({ id: 2n, day: "2026-12-22" })], pins: [], asks: [] }} nodes={nodes} nowMs={0} />);
   expect(screen.getByRole("region", { name: "My shifts" })).toHaveTextContent("Next shift: 2026-12-21, 9:00 AM – 5:00 PM at Austin");
   expect(screen.getByText("Then: 2026-12-22, 9:00 AM – 5:00 PM")).toBeInTheDocument();
 });
@@ -151,6 +158,8 @@ test("the planner marks days a person can't work and flags shifts outside availa
     time_zone: "America/Chicago",
     people: [{ id: 7n, name: "Alex", training_late: [], training_expired: false }],
     shifts: [shift({ published: true })],
+    closed: [],
+    usual_need: new Uint16Array(7),
   };
   const off = { __kind__: "Off" as const, Off: null };
   const api = {
@@ -163,4 +172,34 @@ test("the planner marks days a person can't work and flags shifts outside availa
   render(<SchedulePlanner api={api as never} nodes={nodes} />, { wrapper });
   expect(await screen.findByText("Can't work")).toBeInTheDocument();
   expect(screen.getByText("Outside availability")).toBeInTheDocument();
+});
+
+test("the week shows closed days, confirmations, problems and who's on the floor (#598)", async () => {
+  const week: ScheduleWeekView = {
+    place_id: 3n,
+    week_start: "2026-12-21",
+    time_zone: "America/Chicago",
+    people: [{ id: 7n, name: "Alex", training_late: [], training_expired: false }],
+    shifts: [shift({ confirmed_at_ns: 5n }), shift({ id: 2n, day: "2026-12-22", problem: "Class until 1" })],
+    closed: [{ day: "2026-12-25", name: "Christmas" }],
+    usual_need: Uint16Array.from([2, 1, 0, 0, 0, 0, 0]),
+  };
+  const api = {
+    schedule_week: vi.fn(async () => ({ __kind__: "Ok", Ok: week })),
+    save_shift: vi.fn(async () => ({ __kind__: "Ok", Ok: 1n })),
+  };
+  render(<SchedulePlanner api={api as never} nodes={nodes} />, { wrapper });
+  expect(await screen.findByRole("columnheader", { name: /Closed: Christmas/ })).toBeInTheDocument();
+  const row = screen.getByRole("row", { name: /Alex/ });
+  expect(row).toHaveTextContent("Confirmed");
+  expect(row).toHaveTextContent("Problem: Class until 1");
+  expect(screen.getByRole("row", { name: /On the floor/ })).toHaveTextContent("1 of 2");
+  // Drag Monday's shift to Wednesday: saved with the same id and times.
+  const cells = row.querySelectorAll("td");
+  const chip = cells[0].querySelector("[draggable]")!;
+  fireEvent.dragStart(chip);
+  fireEvent.dragOver(cells[2]);
+  fireEvent.drop(cells[2]);
+  await waitFor(() => expect(api.save_shift).toHaveBeenCalledWith({ id: 1n, place_id: 3n, person_id: 7n, day: "2026-12-23", start_min: 540, end_min: 1020, confirm_license: undefined }));
+  expect(await screen.findByText("Moved; publish to tell them")).toBeInTheDocument();
 });

@@ -29,6 +29,8 @@ const wed: ShiftView = {
   start_ns: nsAt(NOW_MS + 7 * 86_400_000),
   end_ns: nsAt(NOW_MS + 7 * 86_400_000 + 8 * 3_600_000),
   published: true,
+  break_min: 0,
+  confirmed_at_ns: 1n,
 };
 const slot = { shift_id: 21n, day: "2026-12-23", start_min: 540, end_min: 1020, start_ns: 1n, end_ns: 2n };
 const swap = (over: Partial<ShiftSwapView> = {}): ShiftSwapView => ({
@@ -56,7 +58,7 @@ const base = {
 test("the ⋯ menu gives a shift to a coworker", async () => {
   const api = {
     ...base,
-    my_schedule: okv({ shifts: [wed], pins: [] }),
+    my_schedule: okv({ shifts: [wed], pins: [], asks: [] }),
     my_shift_swaps: okv({ asked: [], to_answer: [] }),
     shift_swap_options: okv([{ person_id: 8n, name: "Lily", shifts: [] }]),
     ask_shift_swap: okv(5n),
@@ -76,7 +78,7 @@ test("the ⋯ menu gives a shift to a coworker", async () => {
 test("Can't make it offers the shift to everyone", async () => {
   const api = {
     ...base,
-    my_schedule: okv({ shifts: [wed], pins: [] }),
+    my_schedule: okv({ shifts: [wed], pins: [], asks: [] }),
     my_shift_swaps: okv({ asked: [], to_answer: [] }),
     ask_shift_swap: okv(6n),
   };
@@ -90,7 +92,7 @@ test("Can't make it offers the shift to everyone", async () => {
 test("the coworker accepts and the person sees who it waits on", async () => {
   const api = {
     ...base,
-    my_schedule: okv({ shifts: [wed], pins: [] }),
+    my_schedule: okv({ shifts: [wed], pins: [], asks: [] }),
     my_shift_swaps: okv({ asked: [swap({ id: 6n })], to_answer: [swap({ id: 7n, status: ShiftSwapStatus.Asking, from_name: "Mai" })] }),
     answer_shift_swap: okv(ShiftSwapOutcome.Done),
   };

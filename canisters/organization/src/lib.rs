@@ -1009,6 +1009,78 @@ fn publish_schedule(place_id: u64, date: String) -> ApiResult<u32> {
     })
 }
 
+/// What adding shifts would do: the days, and warnings or refusals (#598).
+#[ic_cdk::query]
+fn check_shifts(input: AddShiftsInput) -> ApiResult<ShiftChecksView> {
+    let core = input.to_core()?;
+    guard::query("check_shifts", |c, ctx| {
+        Ok(bos_core::schedule_plan::check(c, ctx, &core)?.into())
+    })
+}
+
+/// Adds shifts on several days, repeating weekly, as drafts or open shifts;
+/// `publish` publishes the weeks they fall in. All or nothing (#598).
+#[ic_cdk::update]
+fn add_shifts(input: AddShiftsInput, publish: bool) -> ApiResult<Vec<u64>> {
+    let core = input.to_core()?;
+    let ids = guard::update("add_shifts", None, |c, ctx| {
+        bos_core::schedule_plan::add(c, ctx, &core, publish)
+            .map(|v| v.into_iter().map(|i| i as u64).collect())
+    })?;
+    push_api::kick();
+    Ok(ids)
+}
+
+/// The caller confirms their published week, or says what's wrong (#598).
+#[ic_cdk::update]
+fn confirm_my_week(date: String, ok: bool, note: Option<String>) -> ApiResult<u32> {
+    let n = guard::update("confirm_my_week", None, |c, ctx| {
+        bos_core::schedule_plan::confirm_week(c, ctx, &date, ok, note.as_deref())
+    })?;
+    push_api::kick();
+    Ok(n)
+}
+
+/// Who confirmed their published shifts at a place that week (#598).
+#[ic_cdk::query]
+fn schedule_confirmations(place_id: u64, date: String) -> ApiResult<ScheduleConfirmationsView> {
+    let place = id(place_id)?;
+    guard::query("schedule_confirmations", |c, ctx| {
+        Ok(bos_core::schedule_plan::confirmations(c, ctx, place, &date)?.into())
+    })
+}
+
+/// Reminds one person to confirm their week, at most every 12 hours (#598).
+#[ic_cdk::update]
+fn remind_to_confirm(place_id: u64, date: String, person_id: u64) -> ApiResult<()> {
+    let place = id(place_id)?;
+    let person = id(person_id)?;
+    guard::update("remind_to_confirm", None, |c, ctx| {
+        bos_core::schedule_plan::remind_to_confirm(c, ctx, place, &date, person)
+    })?;
+    push_api::kick();
+    Ok(())
+}
+
+/// A place's scheduling rules and closed days (#598).
+#[ic_cdk::query]
+fn schedule_rules(place_id: u64) -> ApiResult<ScheduleRulesView> {
+    let place = id(place_id)?;
+    guard::query("schedule_rules", |c, ctx| {
+        Ok(bos_core::schedule_plan::rules(c, ctx, place)?.into())
+    })
+}
+
+/// Sets a place's scheduling rules and closed days (Owners and Global Admins).
+#[ic_cdk::update]
+fn set_schedule_rules(place_id: u64, input: ScheduleRulesInput) -> ApiResult<()> {
+    let place = id(place_id)?;
+    let (rules, closed) = input.to_core()?;
+    guard::update("set_schedule_rules", None, |c, ctx| {
+        bos_core::schedule_plan::set_rules(c, ctx, place, &rules, &closed)
+    })
+}
+
 /// The caller's published shifts ahead.
 #[ic_cdk::query]
 fn my_schedule() -> ApiResult<MyScheduleView> {
