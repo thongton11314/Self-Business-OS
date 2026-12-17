@@ -1,7 +1,7 @@
-// Insights › Directives and reviews (#315, decision 0035; #703, decision 0095).
+// Insights › Directives and reviews (#315, decision 0035; #703, decision 0097).
 // Directives go out to locations and come back answered; periodic reviews are
 // signed off each month. Compare locations was taken out at the owner's request
-// (0095): Insights › Overview already sets locations side by side. The tab bar
+// (0097): Insights › Overview already sets locations side by side. The tab bar
 // sits under the title, from the left, as on every other screen (#371).
 import { Crumbs } from "../nav/Crumbs";
 import { Tabs } from "../nav/Tabs";

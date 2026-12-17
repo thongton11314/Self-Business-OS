@@ -6439,6 +6439,70 @@
     "text": "Lập các giả định",
     "source": "bae7d4f3"
   },
+  "ov.tree": {
+    "text": "Vùng và khu vực",
+    "source": "d9575074"
+  },
+  "ov.noGroups": {
+    "text": "Chưa có vùng hay khu vực nào.",
+    "source": "01916c9d"
+  },
+  "ov.treeNote": {
+    "text": "Vùng và khu vực chỉ nhóm các địa điểm để giám sát và báo cáo. Chúng không giữ tiền; mỗi địa điểm vẫn nằm trong sổ sách của công ty mình.",
+    "source": "17cbd280"
+  },
+  "ov.kindRegion": {
+    "text": "Vùng",
+    "source": "492e789d"
+  },
+  "ov.kindDistrict": {
+    "text": "Khu vực",
+    "source": "66e75fcf"
+  },
+  "ov.kindLocation": {
+    "text": "Địa điểm",
+    "source": "5bc08dc6"
+  },
+  "ov.remove": {
+    "text": "Xóa {name}",
+    "source": "feab7316"
+  },
+  "ov.addKind": {
+    "text": "Thêm",
+    "source": "e1c56687"
+  },
+  "ov.name": {
+    "text": "tên",
+    "source": "d3e553a6"
+  },
+  "ov.underRegion": {
+    "text": "thuộc",
+    "source": "89193acd"
+  },
+  "ov.noRegion": {
+    "text": "Không thuộc vùng nào",
+    "source": "2e13a91a"
+  },
+  "ov.add": {
+    "text": "Thêm",
+    "source": "9dc3aa14"
+  },
+  "ov.placeLocations": {
+    "text": "Mỗi địa điểm thuộc nhóm nào",
+    "source": "f6ca90ca"
+  },
+  "ov.groupFor": {
+    "text": "Nhóm cho {name}",
+    "source": "eb7c7fd0"
+  },
+  "ov.noGroup": {
+    "text": "Không có",
+    "source": "304ff7fb"
+  },
+  "ov.moveNote": {
+    "text": "Người giám sát một nhóm được xem và rà soát các địa điểm của nhóm, nên chủ sở hữu được gửi email khi người khác chuyển một địa điểm.",
+    "source": "02de507e"
+  },
   "ov.loading": {
     "text": "Đang tải…",
     "source": "2e7e4ae3"
