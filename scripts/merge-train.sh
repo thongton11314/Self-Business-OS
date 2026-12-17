@@ -46,12 +46,26 @@ dispatch() { # dispatch <workflow file> <branch> [pr]
   fi
 }
 
-# Newest check run per required name on a commit: "name conclusion-or-status".
+# Newest check run per name on a commit: "name<TAB>conclusion-or-status".
+# A tab, because names have spaces ("Rust build, unit and browser tests" must
+# not be read as "Rust").
 checks() {
   gh api "repos/$REPO/commits/$1/check-runs?per_page=100" --jq '
     [.check_runs[] | {name, s: (.conclusion // .status), t: .started_at}]
-    | group_by(.name)[] | max_by(.t) | "\(.name) \(.s)"'
+    | group_by(.name)[] | max_by(.t) | "\(.name)\t\(.s)"'
 }
+
+# Reads checks() output on stdin into the associative array named $1.
+read_checks() {
+  local -n into="$1"
+  local name s
+  # shellcheck disable=SC2034 # into is a nameref to the caller's array
+  while IFS=$'\t' read -r name s; do [[ -n "$name" ]] && into["$name"]="$s"; done
+  return 0
+}
+
+# MERGE_TRAIN_LIB=1 loads the functions only (scripts/test-merge-train.sh).
+[[ -n "${MERGE_TRAIN_LIB:-}" ]] && return 0
 
 # QUEUE="n1 n2" overrides the label lookup (for DRY_RUN checks).
 queue="${QUEUE:-$(gh api "repos/$REPO/issues?state=open&labels=$label&per_page=100&sort=created&direction=asc" \
@@ -99,7 +113,7 @@ for n in $queue; do
   fi
 
   declare -A got=()
-  while read -r name s; do [[ -n "$name" ]] && got[$name]="$s"; done < <(checks "$head")
+  read_checks got < <(checks "$head")
   failed="" waiting=""
   for c in "${required[@]}"; do
     case "${got[$c]:-missing}" in
