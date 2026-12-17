@@ -3,6 +3,7 @@
 // caller's own (`list_people`), so nobody sees a name or email they couldn't
 // already see on the Team screen; without that access the short ID stays.
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import type { Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import type { PersonView } from "../bindings/organization/organization";
@@ -62,6 +63,35 @@ export function PersonLabel({ principal, names, me }: { principal: string; names
     <span className="inline-flex items-center gap-2">
       <Avatar name={n.name} fileId={n.picture} size="sm" />
       {label}
+    </span>
+  );
+}
+
+/** The full sign-in ID with a Copy button (#692), for screens that manage access. */
+export function SignInId({ principal }: { principal: string }) {
+  const { t } = useT();
+  const [copied, setCopied] = useState(false);
+  return (
+    <span className="mt-0.5 flex flex-wrap items-center gap-2">
+      <code className="break-all font-mono text-xs text-slate-500" data-testid="sign-in-id">
+        {principal}
+      </code>
+      <button
+        type="button"
+        className="rounded border border-slate-300 px-1.5 text-xs dark:border-slate-700"
+        aria-label={t("people.copyIdFor", { id: shortId(principal) })}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(principal);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          } catch {
+            // No clipboard access: the ID above can still be selected by hand.
+          }
+        }}
+      >
+        {copied ? t("people.copied") : t("people.copyId")}
+      </button>
     </span>
   );
 }
