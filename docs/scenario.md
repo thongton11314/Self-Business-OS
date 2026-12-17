@@ -121,6 +121,7 @@ The same scenario runs on staging from the manual **Scenario on staging** workfl
 1. Run the workflow with stage **principal**. Its summary shows the runner's sign-in ID. The owner gives it the Admin role at the organization in the app (People, Access). That starts 24 hours later.
 2. Run stage **setup**: Avery adds the companies, places, titles and business lines and invites everyone. HR and posting roles given by an Admin start 24 hours later.
 3. Run stage **quarter** a day later (about 3 hours; the first run took 3 h 11 min): directory records, vendors, clients and banks, then September to November, then today's clock-ins, then the catch-up below, then the checks above. The summary lists every check and the invariants; the run fails if any fails.
+4. Optional, stage **history** (#676): the shops' sales files and their made-up regulars for 1 January to 31 July 2026, so Insights and loyalty have the year behind them. It skips any day a company already has sales for, so a stopped run can be started again. The owner approved loading 2026 only on 2026-12-17 (about 2T cycles, about $3, plus about 160 MB, about $0.20 a month); the full three years stay a local test.
 
 Each person signs their own calls through icp-cli with a key derived from the staging deploy key ([0062](decisions/0062-staging-scenario-keys-from-the-deploy-key.md)), so the same people come back each stage and nothing is stored in between. The keys are app sign-ins only, never canister controllers; taking the runner's Admin role away in the app stops it.
 

@@ -9,11 +9,11 @@
 # runner's Admin role away in the app at any time.
 #
 # Needs: ICP_STAGING_DEPLOYER_PEM (GitHub secret in the staging environment).
-# Usage: scripts/staging-scenario.sh <principal|setup|quarter>
+# Usage: scripts/staging-scenario.sh <principal|setup|quarter|history>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-stage="${1:?usage: $0 <principal|setup|quarter>}"
+stage="${1:?usage: $0 <principal|setup|quarter|history>}"
 : "${ICP_STAGING_DEPLOYER_PEM:?missing secret ICP_STAGING_DEPLOYER_PEM}"
 # shellcheck source=scripts/invariants.sh
 source scripts/invariants.sh
@@ -37,7 +37,7 @@ cargo build -q -p integration-tests --bin scenario_staging --locked
 SCENARIO_SECRET="$secret" ICP_BIN="$(command -v icp)" \
   target/debug/scenario_staging "$stage"
 
-if [[ "$stage" == "quarter" ]]; then
+if [[ "$stage" == "quarter" || "$stage" == "history" ]]; then
   reply="$(icp canister call organization invariants '()' -e staging --identity ci-deployer --query)"
   if books_balance <<<"$reply"; then
     echo "| Every company's books balance (invariants) | passed | |" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

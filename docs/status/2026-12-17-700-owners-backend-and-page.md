@@ -1,0 +1,1 @@
+| 2026-12-17 | Several owners (decision 0094): owners and Global Admins add and remove owners; a new owner is an owner as soon as they accept; new full handovers refused (add, then step down); the owner being removed can object, which emails everyone; Admin › Owner is now Owners with one Add owner form | #700 |

@@ -198,6 +198,10 @@ fn the_staging_run_works_without_moving_the_clock() {
         "bank months signed off",
         "sales",
         "sales days this month",
+        "hires asked",
+        "license types",
+        "repeating bills",
+        "last days recorded",
     ] {
         assert_eq!(
             again.counts.get(what),
@@ -206,6 +210,22 @@ fn the_staging_run_works_without_moving_the_clock() {
             again.counts
         );
     }
+
+    // The history stage (#676), here only its last few days: the shops' files
+    // load once, and a second run finds every day in and adds nothing.
+    let history = scenario::history_live(&d, "2026-07-29");
+    assert!(
+        history.counts.get("history sales").is_some_and(|n| *n > 0),
+        "{:?}",
+        history.counts
+    );
+    let again = scenario::history_live(&d, "2026-07-29");
+    assert_eq!(
+        again.counts.get("history sales"),
+        Some(&0),
+        "{:?}",
+        again.counts
+    );
 
     let inv: InvariantsView =
         call_query::<ApiResult<InvariantsView>>(&pic, id, controller, "invariants", ()).unwrap();
