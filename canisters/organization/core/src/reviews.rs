@@ -131,9 +131,9 @@ fn signed_in(ctx: &Ctx) -> CoreResult<()> {
 }
 
 fn owner_only(conn: &Connection, ctx: &Ctx) -> CoreResult<()> {
-    if !crate::ops::is_owner(conn, ctx).unwrap_or(false) {
+    if !crate::ops::has_owner_powers(conn, ctx).unwrap_or(false) {
         return Err(CoreError::Denied(
-            "only the owner sets the review checklist".into(),
+            "only the owner or a Global Admin sets the review checklist".into(),
         ));
     }
     Ok(())

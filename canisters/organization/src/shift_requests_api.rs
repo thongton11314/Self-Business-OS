@@ -111,6 +111,8 @@ pub struct ShiftRequestView {
     pub week_min: u32,
     /// Another of their shifts overlaps it (approvers).
     pub clash: bool,
+    /// Outside when they said they can work (approvers, #597); a warning only.
+    pub outside_availability: bool,
 }
 
 impl From<r::Request> for ShiftRequestView {
@@ -137,6 +139,7 @@ impl From<r::Request> for ShiftRequestView {
             waiting_on: q.waiting_on,
             week_min: q.week_min,
             clash: q.clash,
+            outside_availability: q.outside_availability,
         }
     }
 }

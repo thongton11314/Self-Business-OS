@@ -9,6 +9,10 @@ import { NodeKindKey } from "../bindings/organization/enums";
 import { ApiFailure, ok, type Api } from "../api/organization";
 import { longDate, useT } from "../i18n";
 import { ShiftRequestsPanel } from "./ShiftRequests";
+import { fitsDay, useDayText } from "./Availability";
+import { AddShiftsDialog, Confirmations, onFloor, ScheduleRulesCard } from "./WeekPlanner";
+
+const hatch = "bg-[repeating-linear-gradient(45deg,transparent,transparent_6px,rgba(148,163,184,0.25)_6px,rgba(148,163,184,0.25)_12px)]";
 
 const input = "min-h-11 rounded-md border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900";
 const button = "min-h-11 rounded-md border border-slate-300 px-4 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -54,6 +58,14 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
     enabled: place !== "",
     queryFn: async () => ok(await api.schedule_week(BigInt(place), date)),
   });
+  // When each person can work, for "Can't work" cells and warnings (#597).
+  const avail = useQuery({
+    queryKey: ["availability_at", place, date],
+    enabled: place !== "",
+    queryFn: async () => ok(await api.availability_at(BigInt(place), date)),
+  });
+  const dayText = useDayText();
+  const availOf = (person: bigint, i: number) => avail.data?.find((a) => a.person_id === person)?.days[i] ?? undefined;
   const [person, setPerson] = useState("");
   const [day, setDay] = useState("");
   const [start, setStart] = useState("09:00");
@@ -65,7 +77,31 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
   const [licenseAsk, setLicenseAsk] = useState("");
   // Board 113: scheduling someone whose training is late or expired asks once to confirm.
   const [confirmFor, setConfirmFor] = useState("");
+  // Board 98: the "Add shifts" dialog with repeats and checks (#598).
+  const [adding, setAdding] = useState(false);
+  const [nowMs] = useState(() => Date.now());
+  // Drag a shift to another person or day (#598): the canister re-checks it.
+  const [dragging, setDragging] = useState<ShiftView>();
   const w = week.data;
+  const closedOn = (d: string) => w?.closed.find((c) => c.day === d);
+  const move = (s: ShiftView, personId: bigint, d: string) => {
+    setDragging(undefined);
+    if (s.person_id === personId && s.day === d) return;
+    void act(async () => {
+      ok(
+        await api.save_shift({
+          id: s.id,
+          place_id: s.place_id,
+          person_id: personId,
+          day: d,
+          start_min: s.start_min,
+          end_min: s.end_min,
+          confirm_license: undefined,
+        }),
+      );
+      return t("plan.moved");
+    });
+  };
   const days = w ? Array.from({ length: 7 }, (_, i) => addDays(w.week_start, i)) : [];
   const drafts = w?.shifts.filter((s) => !s.published).length ?? 0;
   const act = async (f: () => Promise<string>) => {
@@ -155,8 +191,9 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
                       {t("schedule.person")}
                     </th>
                     {days.map((d) => (
-                      <th key={d} scope="col" className="p-1 text-left whitespace-nowrap">
+                      <th key={d} scope="col" className={`p-1 text-left whitespace-nowrap ${closedOn(d) ? hatch : ""}`}>
                         {d.slice(5)}
+                        {closedOn(d) && <span className="block text-xs font-normal text-slate-600 dark:text-slate-400">{t("plan.closedNamed", { name: closedOn(d)!.name })}</span>}
                       </th>
                     ))}
                   </tr>
@@ -168,17 +205,49 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
                         {p.name}
                         {p.training_late.length > 0 && <span className="block text-xs font-normal text-red-700 dark:text-red-400">{warning(p)}</span>}
                       </th>
-                      {days.map((d) => (
-                        <td key={d} className="p-1 align-top">
+                      {days.map((d, i) => (
+                        <td
+                          key={d}
+                          className={`p-1 align-top ${availOf(p.id, i)?.__kind__ === "Off" || closedOn(d) ? hatch : ""} ${dragging && !closedOn(d) ? "outline-1 outline-dashed outline-teal-600" : ""}`}
+                          onDragOver={(e) => {
+                            if (dragging && !closedOn(d)) e.preventDefault();
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (dragging) move(dragging, p.id, d);
+                          }}
+                        >
+                          {closedOn(d) && <span className="block text-xs text-slate-500">{t("plan.closed")}</span>}
+                          {!closedOn(d) && availOf(p.id, i)?.__kind__ === "Off" && <span className="block text-xs text-slate-500">{t("avail.cantWork")}</span>}
+                          {availOf(p.id, i)?.__kind__ === "Hours" && <span className="block text-xs text-slate-500">{t("avail.canWork", { hours: dayText(availOf(p.id, i)) })}</span>}
                           {w.shifts
                             .filter((s) => s.person_id === p.id && s.day === d)
                             .map((s) => (
                               <span
                                 key={s.id.toString()}
-                                className={`mb-1 block rounded px-1 whitespace-nowrap ${s.published ? "bg-teal-50 dark:bg-teal-950" : "border border-dashed border-amber-500"}`}
+                                draggable
+                                onDragStart={() => setDragging(s)}
+                                onDragEnd={() => setDragging(undefined)}
+                                title={s.note ?? undefined}
+                                className={`mb-1 block cursor-grab rounded px-1 whitespace-nowrap ${s.published ? "bg-teal-50 dark:bg-teal-950" : "border border-dashed border-amber-500"}`}
                               >
                                 {span(s)}
+                                {s.break_min > 0 && <span className="ml-1 text-xs text-slate-500">{t("plan.breakShort", { min: s.break_min })}</span>}
                                 {!s.published && <span className="sr-only"> {t("schedule.draft")}</span>}
+                                {s.published && s.confirmed_at_ns !== undefined && (
+                                  <span className="ml-1 text-xs font-semibold text-teal-800 dark:text-teal-300" title={t("plan.confirmedChip")}>
+                                    ✓<span className="sr-only"> {t("plan.confirmedChip")}</span>
+                                  </span>
+                                )}
+                                {s.problem && (
+                                  <span className="ml-1 rounded bg-red-100 px-1 text-xs font-medium text-red-900 dark:bg-red-950 dark:text-red-200" title={s.problem}>
+                                    {t("plan.problemChip")}
+                                    <span className="sr-only">: {s.problem}</span>
+                                  </span>
+                                )}
+                                {!fitsDay(availOf(p.id, i), s.start_min, s.end_min) && (
+                                  <span className="ml-1 rounded bg-amber-100 px-1 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t("avail.outsideShort")}</span>
+                                )}
                                 {s.license_warning && (
                                   <span className="ml-1 text-xs font-semibold text-rose-700 dark:text-rose-400" title={s.license_warning}>
                                     {t("schedule.licenseFlag")}
@@ -206,6 +275,18 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-slate-300 dark:border-slate-700">
+                    <th scope="row" className="p-1 text-left font-medium">
+                      {t("plan.onFloor")}
+                    </th>
+                    {onFloor(w, days).map((f) => (
+                      <td key={f.day} className={`p-1 text-xs ${f.usual > 0 && f.people < f.usual ? "font-semibold text-amber-800 dark:text-amber-300" : "text-slate-600 dark:text-slate-400"}`}>
+                        {f.usual > 0 ? t("plan.floorOf", { people: f.people, usual: f.usual }) : f.people}
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
               </table>
             </div>
             {w.people.length === 0 && <p className="text-sm text-slate-600 dark:text-slate-400">{t("schedule.nobody")}</p>}
@@ -249,7 +330,20 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
                 {warning(chosen)} {t("schedule.trainingConfirm")}
               </p>
             )}
+            {adding && (
+              <AddShiftsDialog
+                api={api}
+                week={w}
+                onDone={async () => {
+                  await week.refetch();
+                }}
+                onClose={() => setAdding(false)}
+              />
+            )}
             <div className="flex flex-wrap gap-2">
+              <button type="button" className={button} disabled={busy || adding} onClick={() => setAdding(true)}>
+                {t("plan.addShifts")}
+              </button>
               <button
                 type="button"
                 className={button}
@@ -301,6 +395,8 @@ export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly Node
           </div>
         )}
       </section>
+      {w && <Confirmations api={api} place={place} weekStart={w.week_start} zone={w.time_zone} nowMs={nowMs} />}
+      <ScheduleRulesCard api={api} place={place} />
       {/* Its own section, beside the plan: requests and open shifts (#595). */}
       <ShiftRequestsPanel api={api} place={place} />
     </div>

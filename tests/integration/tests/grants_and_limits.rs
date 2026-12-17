@@ -52,31 +52,9 @@ fn admin_grants_wait_a_day_expired_grants_stop_and_limits_are_per_company() {
     let me: Me = query::<ApiResult<Me>>(&pic, id, admin, "whoami", ()).unwrap();
     assert_eq!(me.grants.len(), 1, "the owner's grant is in force at once");
 
-    // An Admin's grant of another Admin is pending for 24 hours, and an Admin
-    // can cancel it (0051).
+    // A Global Admin's own grant of another Global Admin starts at once too,
+    // like the owner's (0088). Invites and grants by others still wait.
     let second = user("second-admin");
-    let g = update::<ApiResult<u64>>(
-        &pic,
-        id,
-        admin,
-        "grant_access",
-        (grant(RoleKey::Admin, second, root, None),),
-    )
-    .unwrap();
-    let pending: Vec<GrantView> =
-        query::<ApiResult<Vec<GrantView>>>(&pic, id, owner, "list_pending_grants", (root,))
-            .unwrap();
-    assert_eq!(pending.iter().map(|p| p.id).collect::<Vec<_>>(), vec![g]);
-    let me: Me = query::<ApiResult<Me>>(&pic, id, second, "whoami", ()).unwrap();
-    assert!(me.grants.is_empty(), "not in force yet");
-    update::<ApiResult<()>>(&pic, id, admin, "revoke_access", (g,)).unwrap();
-    assert!(
-        query::<ApiResult<Vec<GrantView>>>(&pic, id, owner, "list_pending_grants", (root,))
-            .unwrap()
-            .is_empty()
-    );
-
-    // Another one, left alone, applies after a day.
     update::<ApiResult<u64>>(
         &pic,
         id,
@@ -85,10 +63,15 @@ fn admin_grants_wait_a_day_expired_grants_stop_and_limits_are_per_company() {
         (grant(RoleKey::Admin, second, root, None),),
     )
     .unwrap();
-    pic.advance_time(Duration::from_secs(24 * 3600 + 1));
-    pic.tick();
+    assert!(
+        query::<ApiResult<Vec<GrantView>>>(&pic, id, owner, "list_pending_grants", (root,))
+            .unwrap()
+            .is_empty()
+    );
     let me: Me = query::<ApiResult<Me>>(&pic, id, second, "whoami", ()).unwrap();
     assert_eq!(me.grants.len(), 1);
+    pic.advance_time(Duration::from_secs(24 * 3600 + 1));
+    pic.tick();
 
     // A dated grant: the first call after its end is denied.
     let now = pic.get_time().as_nanos_since_unix_epoch();
@@ -151,8 +134,9 @@ fn admin_grants_wait_a_day_expired_grants_stop_and_limits_are_per_company() {
         role: RoleKey::Accountant,
         limit_cents: Some(100_000),
     };
+    // A Global Admin sets limits like the owner (0088).
     let by_admin: ApiResult<()> = update(&pic, id, admin, "set_approval_limit", (change.clone(),));
-    assert!(matches!(by_admin, Err(ApiError::Denied(_))), "{by_admin:?}");
+    assert!(by_admin.is_ok(), "{by_admin:?}");
     update::<ApiResult<()>>(&pic, id, owner, "set_approval_limit", (change,)).unwrap();
     let limits: Vec<ApprovalLimitView> = query::<ApiResult<Vec<ApprovalLimitView>>>(
         &pic,
@@ -186,7 +170,7 @@ fn canister_callers_are_refused_unlogged_and_repeats_are_logged_once_a_minute() 
     let controller = test_controller();
     let id = install(&pic, controller, built_wasm("organization"));
     let owner = user("owner");
-    let root = update::<ApiResult<u64>>(
+    update::<ApiResult<u64>>(
         &pic,
         id,
         controller,
@@ -199,12 +183,13 @@ fn canister_callers_are_refused_unlogged_and_repeats_are_logged_once_a_minute() 
     )
     .unwrap();
     let staff = user("staff");
+    let location = first_location(&pic, id, owner);
     update::<ApiResult<u64>>(
         &pic,
         id,
         owner,
         "grant_access",
-        (grant(RoleKey::Staff, staff, root, None),),
+        (grant(RoleKey::Staff, staff, location, None),),
     )
     .unwrap();
     let other_grant = update::<ApiResult<u64>>(
@@ -212,7 +197,7 @@ fn canister_callers_are_refused_unlogged_and_repeats_are_logged_once_a_minute() 
         id,
         owner,
         "grant_access",
-        (grant(RoleKey::Staff, user("other"), root, None),),
+        (grant(RoleKey::Staff, user("other"), location, None),),
     )
     .unwrap();
     // A canister id, even one given a grant, never reaches a user method.
@@ -222,7 +207,7 @@ fn canister_callers_are_refused_unlogged_and_repeats_are_logged_once_a_minute() 
         id,
         owner,
         "grant_access",
-        (grant(RoleKey::Staff, canister, root, None),),
+        (grant(RoleKey::Staff, canister, location, None),),
     );
     let before = audit_events(&pic, id);
     let call = |who: Principal| {

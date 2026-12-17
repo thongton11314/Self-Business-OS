@@ -207,7 +207,74 @@ pub fn check(d: &dyn Driver, o: &Outcome, own: Option<u64>, people: &[&Person]) 
     );
     version_3(d, o, &mut out);
     version_4(d, o, &mut out);
+    version_10(d, o, &mut out);
     out
+}
+
+/// Version 10 (#676): the regulars on the sales files fill each salon's and
+/// bakery's loyalty screen: customers, visits, and someone at risk.
+fn version_10(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
+    use super::data::Sells;
+    use organization::customers_api::{CustomerFilter, CustomerSummaryView};
+    use organization::loyalty_api::LoyaltyView;
+    if !o.counts.contains_key("customer visits") {
+        return;
+    }
+    for c in o
+        .loading()
+        .filter(|c| matches!(c.sells, Sells::Salon | Sells::Bakery))
+    {
+        for p in c.places {
+            let Some(unit) = o.places.get(p.key) else {
+                continue;
+            };
+            // On the network the loyalty figures refresh once a day (the timer),
+            // so there the check reads the customer list instead.
+            if !d.moves_clock() {
+                let list: ApiResult<Vec<CustomerSummaryView>> = read(
+                    d,
+                    super::OWNER,
+                    "list_customers",
+                    (CustomerFilter {
+                        name: None,
+                        offset: 0,
+                        limit: 500,
+                        home_unit_id: Some(*unit),
+                    },),
+                );
+                push(
+                    out,
+                    format!("{} has regulars with visits", p.name),
+                    list.as_ref()
+                        .is_ok_and(|v| v.len() >= 100 && v.iter().any(|c| c.visits > 1)),
+                    format!("{:?}", list.map(|v| v.len())),
+                );
+                continue;
+            }
+            let l: ApiResult<LoyaltyView> = read(
+                d,
+                super::OWNER,
+                "customer_loyalty",
+                (ReportScopeKey::Unit(*unit),),
+            );
+            push(
+                out,
+                format!("{} has regulars, visits and someone at risk", p.name),
+                l.as_ref().is_ok_and(|v| {
+                    v.customers_all >= 100 && v.visits_12m > v.customers_12m && v.at_risk_total >= 1
+                }),
+                format!(
+                    "{:?}",
+                    l.map(|v| (
+                        v.customers_all,
+                        v.customers_12m,
+                        v.visits_12m,
+                        v.at_risk_total
+                    ))
+                ),
+            );
+        }
+    }
 }
 
 /// Version 3 (#555): pins, Team hours, the move, drawers and budgets.
@@ -454,9 +521,9 @@ fn version_4(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
         let mine: ApiResult<Vec<TrainingSummaryView>> = read(d, "tina-vo", "training_programs", ());
         push(
             out,
-            "the Plano manager sees both programs and edits only her own".into(),
+            "the Plano manager sees the three programs and edits only her own".into(),
             mine.as_ref().is_ok_and(|v| {
-                v.len() == 2
+                v.len() == 3
                     && v.iter().any(|s| {
                         s.title.starts_with("Front desk")
                             && s.can_edit
@@ -480,18 +547,41 @@ fn version_4(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
                 .find(|c| c.title.starts_with("Tool cleaning"))
                 .map(|c| c.id)
         });
+        let rules = jessica.as_ref().ok().and_then(|v| {
+            v.iter()
+                .find(|c| c.title.starts_with("Company rules"))
+                .map(|c| c.id)
+        });
         push(
             out,
             "Jessica has tool cleaning to do on her phone".into(),
             jessica.as_ref().is_ok_and(|v| {
                 tool.is_some()
                     && v.iter()
+                        .filter(|c| !c.title.starts_with("Company rules"))
                         .all(|c| c.completed_at_ns.is_none() && c.steps_done == 0)
             }),
             format!(
                 "{:?}",
                 jessica.map(|v| v.into_iter().map(|c| c.title).collect::<Vec<_>>())
             ),
+        );
+        let signed: Option<ApiResult<TrainingCopyView>> =
+            rules.map(|id| read(d, "jessica-lam", "training_copy", (id,)));
+        push(
+            out,
+            "Jessica finished the company rules by signing the tips policy (#645)".into(),
+            signed.as_ref().is_some_and(|r| {
+                r.as_ref().is_ok_and(|c| {
+                    c.completed_at_ns.is_some()
+                        && c.steps[1].state == TrainingStepState::Done
+                        && c.steps[1]
+                            .doc
+                            .as_ref()
+                            .is_some_and(|x| x.signed_latest && x.signature_id.is_some())
+                })
+            }),
+            format!("{:?}", signed.map(|r| r.map(|c| c.completed_at_ns))),
         );
         let first: Option<ApiResult<TrainingCopyView>> =
             tool.map(|id| read(d, "jessica-lam", "training_copy", (id,)));

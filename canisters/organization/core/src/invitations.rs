@@ -1305,6 +1305,28 @@ mod tests {
     }
 
     #[test]
+    fn staff_invites_are_for_a_location_or_office() {
+        // #673: an invite can't give Staff for a whole company.
+        let s = sample();
+        let r = create(
+            &s.conn,
+            &ctx(ADMIN),
+            &input(&s, Role::Staff, s.company_a),
+            [7; CODE_BYTES],
+        );
+        assert!(
+            matches!(r, Err(CoreError::Invalid(m)) if m == "staff is given at a location or office")
+        );
+        assert!(create(
+            &s.conn,
+            &ctx(ADMIN),
+            &input(&s, Role::Staff, s.location_2),
+            [6; CODE_BYTES]
+        )
+        .is_ok());
+    }
+
+    #[test]
     fn an_invite_marked_vietnamese_is_emailed_in_vietnamese() {
         let s = sample();
         let mut i = input(&s, Role::Staff, s.location_1);

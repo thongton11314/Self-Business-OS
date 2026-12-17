@@ -522,6 +522,13 @@ pub struct PosFileRow {
     pub tender: PosTender,
     pub fee_cents: i64,
     pub refund_cents: i64,
+    /// The customer on the sale, if the file has them (#675): the file's own
+    /// customer id, the full name, email and phone. Any one of id, email or phone
+    /// is enough to link the sale as a visit.
+    pub customer_ref: Option<String>,
+    pub customer_name: Option<String>,
+    pub customer_email: Option<String>,
+    pub customer_phone: Option<String>,
 }
 
 impl From<&PosFileRow> for sales::FileRow {
@@ -540,6 +547,15 @@ impl From<&PosFileRow> for sales::FileRow {
             },
             fee_cents: r.fee_cents,
             refund_cents: r.refund_cents,
+            customer: (r.customer_ref.is_some()
+                || r.customer_email.is_some()
+                || r.customer_phone.is_some())
+            .then(|| sales::FileCustomer {
+                reference: r.customer_ref.clone(),
+                name: r.customer_name.clone().unwrap_or_default(),
+                email: r.customer_email.clone(),
+                phone: r.customer_phone.clone(),
+            }),
         }
     }
 }
@@ -548,6 +564,9 @@ impl From<&PosFileRow> for sales::FileRow {
 pub struct PosFileResult {
     pub sales_new: u32,
     pub sales_seen: u32,
+    /// Customers named in the file matched to existing records, and added (#675).
+    pub customers_matched: u32,
+    pub customers_added: u32,
 }
 
 // ---- bank feeds (#88) ----

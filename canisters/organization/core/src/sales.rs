@@ -19,7 +19,7 @@
 use crate::access::{self, cap};
 use crate::ledger::{self, JournalInput, LineInput};
 use crate::square::{self, Order, TenderKind};
-use crate::{audit, localtime, org, sync, CoreError, CoreResult, Ctx};
+use crate::{audit, customers, localtime, org, sync, CoreError, CoreResult, Ctx};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::BTreeMap;
 
@@ -629,6 +629,19 @@ pub struct FileRow {
     pub fee_cents: i64,
     /// Refunded on the same day.
     pub refund_cents: i64,
+    /// The customer on the sale, when the file has them (#675): the file's own
+    /// customer id, the name, email and phone. Lines of one sale name the same
+    /// customer; the first line that names one counts.
+    pub customer: Option<FileCustomer>,
+}
+
+/// A customer named on a file line (#675).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FileCustomer {
+    pub reference: Option<String>,
+    pub name: String,
+    pub email: Option<String>,
+    pub phone: Option<String>,
 }
 
 /// What one import call did.
@@ -636,6 +649,10 @@ pub struct FileRow {
 pub struct FileResult {
     pub sales_new: u32,
     pub sales_seen: u32,
+    /// Customers named in the file and matched to an existing record (#675).
+    pub customers_matched: u32,
+    /// Customers named in the file and added.
+    pub customers_added: u32,
 }
 
 /// Holds `c` at the place, its company or the organization.
@@ -731,6 +748,17 @@ pub fn import_file_rows(
     })?;
     let today = localtime::local_date(ctx.now_ns, &tz);
     let mut sales: BTreeMap<String, Order> = BTreeMap::new();
+    // Customers named in the file, by their point-of-sale reference.
+    let mut people: BTreeMap<String, customers::PosCustomer> = BTreeMap::new();
+    let key = if rows.iter().any(|r| r.customer.is_some()) {
+        Some(customers::index_key(conn)?.ok_or_else(|| {
+            CoreError::Invalid(
+                "customer matching is not ready yet; try the file again in a few minutes".into(),
+            )
+        })?)
+    } else {
+        None
+    };
     for (i, r) in rows.iter().enumerate() {
         let line = |m: &str| CoreError::Invalid(format!("line {}: {m}", i + 1));
         let id = r.sale_id.trim();
@@ -784,6 +812,36 @@ pub fn import_file_rows(
         if o.closed_at_ns != closed {
             return Err(line("lines of one sale have different dates"));
         }
+        if let (Some(c), Some(key), None) = (&r.customer, &key, &o.customer_id) {
+            if c.reference.as_deref().is_some_and(|x| x.trim().len() > 64)
+                || c.name.len() > 200
+                || c.email.as_deref().is_some_and(|x| x.len() > 254)
+                || c.phone.as_deref().is_some_and(|x| x.len() > 40)
+            {
+                return Err(line("a customer detail is too long"));
+            }
+            let mut words = c.name.split_whitespace();
+            let first = words.next().unwrap_or("").to_string();
+            let last = words.collect::<Vec<_>>().join(" ");
+            if let Some(cref) = customers::file_customer_ref(
+                key,
+                c.reference.as_deref(),
+                &first,
+                c.email.as_deref(),
+                c.phone.as_deref(),
+            ) {
+                people
+                    .entry(cref.clone())
+                    .or_insert(customers::PosCustomer {
+                        customer_ref: cref.clone(),
+                        given_name: first,
+                        family_name: last,
+                        phone: c.phone.clone(),
+                        email: c.email.clone(),
+                    });
+                o.customer_id = Some(cref);
+            }
+        }
         o.tax_cents += r.tax_cents;
         o.tip_cents += r.tip_cents;
         o.tenders[0].amount_cents += r.net_cents + r.tax_cents + r.tip_cents;
@@ -806,6 +864,12 @@ pub fn import_file_rows(
     for o in sales.values() {
         out.sales_seen += 1;
         out.sales_new += u32::from(record_order(conn, ctx, unit, default_line, o)?);
+    }
+    if !people.is_empty() {
+        let found: Vec<customers::PosCustomer> = people.into_values().collect();
+        let (matched, added) = customers::link_customers(conn, ctx, &found)?;
+        out.customers_matched = matched;
+        out.customers_added = added;
     }
     audit::record(
         conn,
@@ -1466,7 +1530,7 @@ mod tests {
         let mut s = sample();
         connect(&s);
         sync_fixture(&mut s, "2026-05-02T20:00:00Z");
-        for who in [OWNER, ACCOUNTANT, CONTROLLER, MANAGER] {
+        for who in [OWNER, ADMIN, ACCOUNTANT, CONTROLLER, MANAGER] {
             assert_eq!(
                 day_summaries(&s.conn, &ctx(who), "2026-05-01", None)
                     .unwrap()
@@ -1475,15 +1539,10 @@ mod tests {
                 "{who}"
             );
         }
-        for who in [STAFF, ADMIN] {
-            assert!(
-                day_summaries(&s.conn, &ctx(who), "2026-05-01", None)
-                    .unwrap()
-                    .is_empty(),
-                "{who}"
-            );
-            assert!(day_summaries(&s.conn, &ctx(who), "2026-05-01", Some(s.location_1)).is_err());
-        }
+        assert!(day_summaries(&s.conn, &ctx(STAFF), "2026-05-01", None)
+            .unwrap()
+            .is_empty());
+        assert!(day_summaries(&s.conn, &ctx(STAFF), "2026-05-01", Some(s.location_1)).is_err());
         assert!(
             post_day(&s.conn, &ctx(OWNER), s.location_1, "2026-05-01").is_err(),
             "people can't post days"
@@ -1511,6 +1570,7 @@ mod tests {
             tender,
             fee_cents: if tender == TenderKind::Card { 30 } else { 0 },
             refund_cents: 0,
+            customer: None,
         }
     }
 
@@ -1616,6 +1676,142 @@ mod tests {
             )
             .unwrap();
         assert_eq!(refunded, 2_200);
+    }
+
+    fn with_customer(
+        mut r: FileRow,
+        name: &str,
+        email: Option<&str>,
+        phone: Option<&str>,
+    ) -> FileRow {
+        r.customer = Some(FileCustomer {
+            reference: None,
+            name: name.into(),
+            email: email.map(Into::into),
+            phone: phone.map(Into::into),
+        });
+        r
+    }
+
+    #[test]
+    fn customers_in_a_file_become_visits_without_doubling() {
+        let s = sample();
+        file_place(&s);
+        let mgr = Ctx {
+            now_ns: at("2026-05-04T20:00:00Z"),
+            ..ctx(MANAGER)
+        };
+        let ana = |id: &str, day: &str, email: &str| {
+            with_customer(
+                file_row(id, day, "Haircut", 5_000, TenderKind::Card),
+                "Ana Lopez",
+                Some(email),
+                None,
+            )
+        };
+        let rows = vec![
+            ana("A1", "2026-05-01", "ana@example.com"),
+            ana("A2", "2026-05-02", " ANA@example.com "),
+            with_customer(
+                file_row("A3", "2026-05-02", "Trim", 2_000, TenderKind::Cash),
+                "Bao Tran",
+                None,
+                Some("(214) 555-0101"),
+            ),
+            // A shared family phone with another first name is another person.
+            with_customer(
+                file_row("A4", "2026-05-03", "Trim", 2_000, TenderKind::Cash),
+                "Cam Tran",
+                None,
+                Some("214-555-0101"),
+            ),
+            // A walk-in with no customer.
+            file_row("A5", "2026-05-03", "Polish", 1_500, TenderKind::Card),
+        ];
+        // Customer matching needs its key first; a file without customers doesn't.
+        assert!(matches!(
+            import_file_rows(&s.conn, &mgr, s.location_1, &rows),
+            Err(CoreError::Invalid(m)) if m.contains("not ready")
+        ));
+        import_file_rows(&s.conn, &mgr, s.location_1, &rows[4..]).unwrap();
+        customers::set_index_key(&s.conn, &[7u8; 32]).unwrap();
+        let r = import_file_rows(&s.conn, &mgr, s.location_1, &rows).unwrap();
+        assert_eq!((r.customers_matched, r.customers_added), (0, 3));
+        let visits = |first: &str| -> i64 {
+            s.conn
+                .query_row(
+                    "SELECT COUNT(DISTINCT o.business_day) FROM pos_order o
+                     JOIN customer_link l ON l.customer_ref = o.customer_ref
+                     JOIN customer c ON c.id = l.customer_id WHERE c.first_name = ?1",
+                    [first],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        assert_eq!((visits("Ana"), visits("Bao"), visits("Cam")), (2, 1, 1));
+        let stored: Option<String> = s
+            .conn
+            .query_row(
+                "SELECT customer_ref FROM pos_order WHERE external_id = 'file:A1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(stored.is_some_and(|x| x.starts_with("file:") && !x.contains("ana")));
+        // The same file again adds nobody.
+        let again = import_file_rows(&s.conn, &mgr, s.location_1, &rows).unwrap();
+        assert_eq!((again.customers_matched, again.customers_added), (0, 0));
+        let count = || -> i64 {
+            s.conn
+                .query_row("SELECT COUNT(*) FROM customer", [], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(count(), 3);
+        // Someone staff added by hand is matched by email, not added twice.
+        s.conn
+            .execute(
+                "INSERT INTO customer (first_name, last_name, email, email_index, home_unit_id, created_at_ns, updated_at_ns)
+                 VALUES ('Dee', 'Park', 'dee@example.com', ?1, ?2, 0, 0)",
+                (
+                    customers::test_email_index(&[7u8; 32], "dee@example.com"),
+                    s.location_1,
+                ),
+            )
+            .unwrap();
+        let dee = vec![with_customer(
+            file_row("A6", "2026-05-04", "Color", 9_000, TenderKind::Card),
+            "Dee Park",
+            Some("Dee@Example.com"),
+            None,
+        )];
+        let r = import_file_rows(&s.conn, &mgr, s.location_1, &dee).unwrap();
+        assert_eq!((r.customers_matched, r.customers_added), (1, 0));
+        assert_eq!(visits("Dee"), 1);
+        // Deleted on request: a later file with her email doesn't bring her back.
+        let ana_id: i64 = s
+            .conn
+            .query_row(
+                "SELECT id FROM customer WHERE first_name = 'Ana'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        customers::erase(&s.conn, &ctx(OWNER), ana_id).unwrap();
+        let later = vec![ana("A7", "2026-05-04", "ana@example.com")];
+        let r = import_file_rows(&s.conn, &mgr, s.location_1, &later).unwrap();
+        assert_eq!((r.customers_matched, r.customers_added), (0, 0));
+        assert_eq!(count(), 4);
+        // Too long a detail names the line.
+        let long = vec![with_customer(
+            file_row("A8", "2026-05-04", "Trim", 2_000, TenderKind::Cash),
+            &"x".repeat(201),
+            None,
+            Some("214-555-0102"),
+        )];
+        assert!(matches!(
+            import_file_rows(&s.conn, &mgr, s.location_1, &long),
+            Err(CoreError::Invalid(m)) if m.starts_with("line 1")
+        ));
     }
 
     #[test]

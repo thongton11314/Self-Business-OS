@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { JobTitleView, NodeView, TrainingProgramView, TrainingSummaryView } from "../bindings/organization/organization";
-import { NodeKindKey, TrainingStepKind } from "../bindings/organization/enums";
+import { HrDocKind, NodeKindKey, TrainingStepKind } from "../bindings/organization/enums";
 import { blankStep, ProgramBuilder, ProgramsTab, PublishDialog, totalMinutes, videoLinkOk, type TrainingApi } from "./Training";
 
 const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
@@ -84,6 +84,23 @@ function fakeApi(over: Record<string, unknown> = {}) {
     ),
     publish_training_program: vi.fn(async () => okv(21)),
     archive_training_program: vi.fn(async () => okv(null)),
+    hr_docs: vi.fn(async () =>
+      okv([
+        {
+          id: 11n,
+          company_id: 2n,
+          name: "Cleaning rules",
+          kind: HrDocKind.Sign,
+          archived: false,
+          title_ids: new BigUint64Array(),
+          latest: { id: 21n, version: 1n, body: "I follow the cleaning rules.", sha256: "a".repeat(64), published_at_ns: 1n },
+          people: 3,
+          done: 1,
+        },
+        { id: 12n, company_id: 2n, name: "Photo ID", kind: HrDocKind.Upload, archived: false, title_ids: new BigUint64Array(), latest: undefined, people: 3, done: 0 },
+        { id: 13n, company_id: 2n, name: "Draft policy", kind: HrDocKind.Sign, archived: false, title_ids: new BigUint64Array(), latest: undefined, people: 0, done: 0 },
+      ]),
+    ),
   };
   return { ...base, ...over } as typeof base;
 }
@@ -135,7 +152,6 @@ test("building a new program: steps, a quiz, who it's for, then save", async () 
   fireEvent.change(screen.getByLabelText("Answer 1"), { target: { value: "On the label" } });
   fireEvent.change(screen.getByLabelText("Answer 2"), { target: { value: "Nowhere" } });
   fireEvent.click(screen.getByLabelText("Plano"));
-  expect(screen.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
   await waitFor(() => expect(api.training_reach).toHaveBeenLastCalledWith(expect.objectContaining({ places: BigUint64Array.from([3n]) })));
   expect(await screen.findByText("21 people today.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -145,6 +161,30 @@ test("building a new program: steps, a quiz, who it's for, then save", async () 
   expect(plan.title).toBe("Chemical safety");
   expect(plan.steps.map((s) => s.kind)).toEqual([TrainingStepKind.Read, TrainingStepKind.Quiz]);
   expect(plan.steps[1].questions[0]).toEqual(expect.objectContaining({ prompt: "Where is first aid?", right: 0 }));
+});
+
+test("a Sign step picks a published onboarding document and shows its text (#645)", async () => {
+  const api = fakeApi();
+  const onSaved = vi.fn();
+  wrap(<ProgramBuilder api={asApi(api)} id={null} nodes={nodes} titles={titles} nowMs={NOW} onSaved={onSaved} onClose={() => {}} />);
+  fireEvent.change(screen.getByLabelText("Program name"), { target: { value: "Cleaning rules" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+  await waitFor(() => expect(api.hr_docs).toHaveBeenCalledWith(2n));
+  const pick = screen.getByLabelText("Document to sign") as HTMLSelectElement;
+  await waitFor(() =>
+    expect(
+      within(pick)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Pick a document", "Cleaning rules"]),
+  );
+  fireEvent.change(pick, { target: { value: "11" } });
+  expect(screen.getByText("I follow the cleaning rules.")).toBeTruthy();
+  expect((screen.getByLabelText("Step title") as HTMLInputElement).value).toBe("Sign Cleaning rules");
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  const [, plan] = api.save_training_program.mock.calls[0] as unknown as [null, { steps: { kind: TrainingStepKind; doc_id?: bigint }[] }];
+  expect(plan.steps[0]).toEqual(expect.objectContaining({ kind: TrainingStepKind.Read, doc_id: 11n }));
 });
 
 test("a Watch step warns about links that aren't YouTube or Vimeo", () => {

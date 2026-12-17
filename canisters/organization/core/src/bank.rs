@@ -1125,12 +1125,11 @@ mod tests {
         assert_eq!(list[0].units[0].unit_id, s.location_1);
         assert!(list_accounts(&s.conn, &ctx(CPA), s.company_a).is_ok());
         assert!(list_accounts(&s.conn, &ctx(OWNER), s.company_a).is_ok());
-        for who in [ADMIN, MANAGER] {
-            assert!(matches!(
-                list_accounts(&s.conn, &ctx(who), s.company_a),
-                Err(CoreError::Denied(_))
-            ));
-        }
+        assert!(list_accounts(&s.conn, &ctx(ADMIN), s.company_a).is_ok());
+        assert!(matches!(
+            list_accounts(&s.conn, &ctx(MANAGER), s.company_a),
+            Err(CoreError::Denied(_))
+        ));
         // Readers can't change anything.
         assert!(matches!(
             set_archived(&s.conn, &ctx(CONTROLLER), id, true),

@@ -81,6 +81,7 @@ fn a_real_quarter_runs_end_to_end() {
         ("claims approved", 63),
         ("clock-ins", 130),
         ("companies", 4),
+        ("customer visits", 4_905),
         ("customers", 9),
         ("directives answered", 1),
         ("directives sent", 2),
@@ -108,8 +109,9 @@ fn a_real_quarter_runs_end_to_end() {
         ("time off approved", 2),
         ("time off asked", 3),
         ("timesheets approved", 28),
-        ("training copies", 8),
-        ("training programs published", 2),
+        ("training copies", 14),
+        ("training programs published", 3),
+        ("training steps signed", 1),
         ("what-ifs saved", 1),
     ]
     .into_iter()

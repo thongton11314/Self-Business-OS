@@ -43,7 +43,8 @@ impl LimitKind {
 /// The suggested defaults in cents. `None` means no limit.
 pub fn default_cents(kind: LimitKind, role: Role) -> Option<i64> {
     match (kind, role) {
-        (_, Role::Owner) => None,
+        // The owner and Global Admins approve any amount (0086).
+        (_, Role::Owner | Role::Admin) => None,
         (LimitKind::Journal, Role::FinanceController) => Some(2_500_000),
         (LimitKind::Journal, Role::Accountant) => Some(500_000),
         (LimitKind::Expense, Role::FinanceController) => Some(1_000_000),
@@ -73,7 +74,7 @@ pub fn limit_for(
     kind: LimitKind,
     role: Role,
 ) -> CoreResult<Option<i64>> {
-    if role == Role::Owner || !kind.settable_roles().contains(&role) {
+    if role.is_top() || !kind.settable_roles().contains(&role) {
         return Ok(default_cents(kind, role));
     }
     let row: Option<Option<i64>> = conn
@@ -225,7 +226,7 @@ mod tests {
     #[test]
     fn only_the_owner_changes_limits_and_it_is_audited() {
         let s = sample();
-        for who in [ADMIN, ACCOUNTANT, CONTROLLER, MANAGER] {
+        for who in [ACCOUNTANT, CONTROLLER, MANAGER] {
             assert!(denied(set(
                 &s.conn,
                 &ctx(who),
