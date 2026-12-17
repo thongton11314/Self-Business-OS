@@ -3363,16 +3363,17 @@ type Result_204 = variant { Ok : vec TimesheetDetailView; Err : ApiError };
 type Result_205 = variant { Ok : TrainingCopyView; Err : ApiError };
 type Result_206 = variant { Ok : TrainingProgramView; Err : ApiError };
 type Result_207 = variant { Ok : vec TrainingSummaryView; Err : ApiError };
-type Result_208 = variant { Ok : TrainingPublishPreview; Err : ApiError };
-type Result_209 = variant { Ok : vec TrainingTemplateView; Err : ApiError };
+type Result_208 = variant { Ok : TrainingGridView; Err : ApiError };
+type Result_209 = variant { Ok : TrainingPublishPreview; Err : ApiError };
 type Result_21 = variant { Ok : vec TransferCandidateView; Err : ApiError };
-type Result_210 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
-type Result_211 = variant { Ok : UndoneKind; Err : ApiError };
-type Result_212 = variant { Ok : SharedFilesView; Err : ApiError };
-type Result_213 = variant { Ok : vec WaitingBudgetView; Err : ApiError };
-type Result_214 = variant { Ok : Me; Err : ApiError };
-type Result_215 = variant { Ok : opt WorkStyleKey; Err : ApiError };
-type Result_216 = variant { Ok : MonthReviewOutcome; Err : ApiError };
+type Result_210 = variant { Ok : vec TrainingTemplateView; Err : ApiError };
+type Result_211 = variant { Ok : vec TrialBalanceRow; Err : ApiError };
+type Result_212 = variant { Ok : UndoneKind; Err : ApiError };
+type Result_213 = variant { Ok : SharedFilesView; Err : ApiError };
+type Result_214 = variant { Ok : vec WaitingBudgetView; Err : ApiError };
+type Result_215 = variant { Ok : Me; Err : ApiError };
+type Result_216 = variant { Ok : opt WorkStyleKey; Err : ApiError };
+type Result_217 = variant { Ok : MonthReviewOutcome; Err : ApiError };
 type Result_22 = variant { Ok : vec BillAgingRow; Err : ApiError };
 type Result_23 = variant { Ok : vec BookkeepingChecksView; Err : ApiError };
 type Result_24 = variant { Ok : BudgetView; Err : ApiError };
@@ -4269,6 +4270,32 @@ type TopUpView = record {
   // The account the owner sends ICP to: this canister's principal.
   account : principal;
 };
+type TrainingCellStatus = variant {
+  SignOff;
+  Done;
+  Late;
+  NotNeeded;
+  Locked;
+  InProgress;
+  Expired;
+  NotStarted;
+};
+type TrainingCellView = record {
+  status : TrainingCellStatus;
+  // Done: the day finished. Otherwise the due date.
+  date : opt text;
+  copy_id : opt nat64;
+  program_id : nat64;
+  version : nat32;
+  steps : nat32;
+  steps_done : nat32;
+  late_days : nat32;
+};
+type TrainingColumnView = record {
+  title : text;
+  repeat_months : opt nat32;
+  program_id : nat64;
+};
 // One training copy opened on the phone.
 type TrainingCopyView = record {
   id : nat64;
@@ -4283,7 +4310,31 @@ type TrainingCopyView = record {
   // Clocked in now, so the minutes already count as work.
   on_clock : bool;
 };
+type TrainingGridView = record {
+  late : vec TrainingLateView;
+  rows : vec TrainingRowView;
+  locked : vec TrainingLockedView;
+  place_id : nat64;
+  sign_offs : vec TrainingSignOffView;
+  columns : vec TrainingColumnView;
+};
 type TrainingGroupCount = record { count : nat32; label : text };
+type TrainingLateView = record {
+  expired : bool;
+  reminded : bool;
+  person : text;
+  copy_id : nat64;
+  due_date : text;
+  late_days : nat32;
+  program : text;
+};
+type TrainingLockedView = record {
+  tries : nat32;
+  person : text;
+  copy_id : nat64;
+  step : nat32;
+  program : text;
+};
 type TrainingPlanView = record {
   title : text;
   // New people: due this many days after their start date.
@@ -4330,6 +4381,27 @@ type TrainingQuizResult = record {
   // Tries left; none when there's no limit.
   tries_left : opt nat32;
   passed : bool;
+};
+type TrainingRowView = record {
+  // Their job here starts on this date.
+  starts : opt text;
+  job_title : opt text;
+  cells : vec TrainingCellView;
+  name : text;
+  person_id : nat64;
+};
+type TrainingSignOffView = record {
+  quiz_score : opt nat32;
+  person : text;
+  quiz_questions : opt nat32;
+  copy_id : nat64;
+  step : nat32;
+  steps : nat32;
+  steps_done : nat32;
+  step_title : text;
+  // False on the caller's own copy.
+  can_sign : bool;
+  program : text;
 };
 // A quiz question as staff see it: no right answer.
 type TrainingStaffQuestion = record { answers : vec text; prompt : text };
@@ -5205,6 +5277,8 @@ service : () -> {
   reject_journal : (nat64, text) -> (Result_5);
   // Reminds everyone who hasn't read it, at most once a day.
   remind_announcement : (nat64) -> (Result_7);
+  // Reminds the person about a copy they haven't finished, once a day.
+  remind_training : (nat64) -> (Result_5);
   // Removes an empty region or district.
   remove_group : (nat64) -> (Result_5);
   // Removes a Plaid bank and its feeds; lines already in the inbox stay. Plaid is
@@ -5258,6 +5332,8 @@ service : () -> {
   reset_codes_by_controller : (text) -> (Result_5);
   // Puts a role back to its defaults; returns how many permissions changed.
   reset_role : (RoleRefArg) -> (Result_7);
+  // Lets the person try a locked quiz again.
+  reset_training_quiz : (nat64, nat32) -> (Result_5);
   // Restores an archived account.
   restore_account : (nat64) -> (Result_5);
   // Restores an archived company or location.
@@ -5501,6 +5577,8 @@ service : () -> {
   sign_off_bank_reconciliation : (nat64, text) -> (Result_19);
   // Signs off a review; it locks.
   sign_off_review : (nat64) -> (Result_5);
+  // Signs off a Show a manager step, with an optional note.
+  sign_off_training : (nat64, nat32, opt text) -> (Result_5);
   // Skips a checklist item that isn't needed for this person, with a reason.
   skip_hr_task : (nat64, text) -> (Result_5);
   // Soft closes a month once the checklist is done: only manual entries go in. Accountant.
@@ -5599,24 +5677,32 @@ service : () -> {
   training_copy : (nat64) -> (Result_205) query;
   // Starts a draft from a starter template.
   training_from_template : (text) -> (Result_2);
+  // Sends a Show a manager step back to the person to show again.
+  training_not_yet : (nat64, nat32) -> (Result_5);
+  // Places the caller can see training progress for.
+  training_places : () -> (Result_131) query;
   // One program for the builder: the draft when there is one.
   training_program : (nat64) -> (Result_206) query;
   // The Programs list: what the caller may see, with done and late counts.
   training_programs : () -> (Result_207) query;
+  // Who has done what at a place.
+  training_progress : (nat64) -> (Result_208) query;
+  // The progress grid as CSV, for an inspector. An update so the export is logged.
+  training_progress_csv : (nat64) -> (Result_48);
   // What publishing the draft would do: who it goes to and who keeps it.
-  training_publish_preview : (nat64) -> (Result_208) query;
+  training_publish_preview : (nat64) -> (Result_209) query;
   // How many people an audience reaches today, current and upcoming jobs.
   training_reach : (AudienceView) -> (Result_7) query;
   // Marks a Read, Watch or Show a manager step done.
   training_step_done : (nat64, nat32) -> (Result_205);
   // The starter templates.
-  training_templates : () -> (Result_209) query;
+  training_templates : () -> (Result_210) query;
   // Account totals for a company or one of its locations, periods YYYYMM to YYYYMM.
-  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_210) query;
+  trial_balance : (nat64, opt nat64, nat32, nat32) -> (Result_211) query;
   // Puts a line back in the inbox, reversing what its match posted.
   undo_bank_line : (nat64) -> (Result_5);
   // Takes back the caller's clock-in or clock-out from the last minute (#459).
-  undo_punch : () -> (Result_211);
+  undo_punch : () -> (Result_212);
   // Takes back a soft close. Accountant.
   undo_soft_close : (nat64, nat32) -> (Result_5);
   // Stops a bank account's feed; lines already in the inbox stay.
@@ -5630,7 +5716,7 @@ service : () -> {
   // Changes a company's or location's name, time zone, tax id, fiscal year or basis.
   update_node : (nat64, NodeChanges) -> (Result_5);
   // The files behind a share link, for whoever holds it.
-  view_shared_files : (text) -> (Result_212) query;
+  view_shared_files : (text) -> (Result_213) query;
   // Replaced by `open_shared_invoice`, which records each view (#212). Kept so
   // a page loaded before the change gets a clear answer instead of a missing method.
   view_shared_invoice : (text) -> (Result_152) query;
@@ -5642,13 +5728,13 @@ service : () -> {
   // Voids a draft that was never sent.
   void_invoice_draft : (nat64) -> (Result_5);
   // Budgets waiting for the caller's approval.
-  waiting_budgets : () -> (Result_213) query;
+  waiting_budgets : () -> (Result_214) query;
   // Who you are and the access you have now.
-  whoami : () -> (Result_214) query;
+  whoami : () -> (Result_215) query;
   // How the business works (0056): at its places, remote, or a mix. None until
   // the owner or an admin picks, which behaves as at its places.
-  work_style : () -> (Result_215) query;
+  work_style : () -> (Result_216) query;
   // Writes the Month in review for a signed-off version, once, within the
   // owner's Ask limits. A note instead when Ask can't go ahead.
-  write_month_review : (nat64) -> (Result_216);
+  write_month_review : (nat64) -> (Result_217);
 }
