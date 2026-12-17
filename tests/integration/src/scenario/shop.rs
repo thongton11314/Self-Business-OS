@@ -222,6 +222,27 @@ pub(super) fn job_at(
     job
 }
 
+/// The manager plans a shift. A missing or expired license (version 11) is
+/// a warning the manager confirms, as on the schedule screen.
+pub(super) fn plan_shift(d: &dyn Driver, manager: &str, shift: ShiftInputView) -> u64 {
+    let first: ApiResult<u64> = call(d, manager, "save_shift", (shift.clone(),));
+    match first {
+        Err(ApiError::Invalid(m)) if m.starts_with("license:") => ok(
+            "manager confirms a shift past a license warning",
+            call(
+                d,
+                manager,
+                "save_shift",
+                (ShiftInputView {
+                    confirm_license: Some(true),
+                    ..shift
+                },),
+            ),
+        ),
+        r => ok("manager plans a shift", r),
+    }
+}
+
 /// Friday: each shop manager plans next week's shifts and publishes them.
 pub fn plan_week(d: &dyn Driver, o: &mut Outcome, monday: &str, until: &str) {
     for c in COMPANIES.iter().filter(|c| c.sells.is_shop()) {
@@ -237,22 +258,18 @@ pub fn plan_week(d: &dyn Driver, o: &mut Outcome, monday: &str, until: &str) {
                     let Some((start, end)) = shift_for(person, c.sells, i) else {
                         continue;
                     };
-                    ok::<u64>(
-                        "manager plans a shift",
-                        call(
-                            d,
-                            manager,
-                            "save_shift",
-                            (ShiftInputView {
-                                id: None,
-                                place_id: o.places[p.key],
-                                person_id: o.people[person.slug],
-                                day: date.clone(),
-                                start_min: start,
-                                end_min: end,
-                                confirm_license: None,
-                            },),
-                        ),
+                    plan_shift(
+                        d,
+                        manager,
+                        ShiftInputView {
+                            id: None,
+                            place_id: o.places[p.key],
+                            person_id: o.people[person.slug],
+                            day: date.clone(),
+                            start_min: start,
+                            end_min: end,
+                            confirm_license: None,
+                        },
                     );
                     planned += 1;
                 }
@@ -311,18 +328,14 @@ pub fn add_drawers(d: &dyn Driver, o: &mut Outcome) {
     }
 }
 
-/// Keys and aprons at the Lotus Petal salons (#586, version 5): each salon
-/// manager adds a front door key and an apron per technician and hands them
-/// out; the manager keeps the supplies card. Skipped where a salon already has
-/// items, so a later run adds nothing.
+/// Keys, uniforms, cards and equipment (#586, version 5 at the salons;
+/// version 11 everywhere): each manager adds what their place hands out and
+/// gives it to whoever has it; the manager keeps the supplies card. Skipped
+/// where a place already has items, so a later run adds nothing.
 pub fn hand_out_items(d: &dyn Driver, o: &mut Outcome) {
     use organization::holdings_api::{HeldItemInput, HeldItemKind, HeldItemView};
-    for c in o
-        .loading()
-        .filter(|c| c.sells == Sells::Salon)
-        .collect::<Vec<_>>()
-    {
-        for p in c.places {
+    for c in o.loading().collect::<Vec<_>>() {
+        for (n_place, p) in c.places.iter().enumerate() {
             let manager = manager_of(p.key);
             let place = o.places[p.key];
             let have: Vec<HeldItemView> =
@@ -330,7 +343,13 @@ pub fn hand_out_items(d: &dyn Driver, o: &mut Outcome) {
             if !have.is_empty() {
                 continue;
             }
-            let give = |kind: HeldItemKind, label: String, last4: Option<&str>, to: &str| {
+            let mut given = 0;
+            let mut give = |kind: HeldItemKind,
+                            label: String,
+                            value_cents: u64,
+                            serial: Option<String>,
+                            last4: Option<&str>,
+                            to: &str| {
                 let item: u64 = ok(
                     "manager adds an item",
                     call(
@@ -342,8 +361,8 @@ pub fn hand_out_items(d: &dyn Driver, o: &mut Outcome) {
                             place_id: place,
                             kind,
                             label,
-                            value_cents: Some(2_500),
-                            serial: None,
+                            value_cents: Some(value_cents),
+                            serial,
                             card_last4: last4.map(str::to_string),
                         },),
                     ),
@@ -352,29 +371,155 @@ pub fn hand_out_items(d: &dyn Driver, o: &mut Outcome) {
                     "manager hands it out",
                     call(d, manager, "give_held_item", (item, o.people[to])),
                 );
+                given += 1;
             };
-            give(
-                HeldItemKind::Card,
-                "Supplies card".into(),
-                Some("4821"),
-                manager,
-            );
             let staff = staff_at(p.key);
-            for (n, s) in staff.iter().enumerate() {
-                if n == 0 {
-                    give(HeldItemKind::Key, "Front door key".into(), None, s.slug);
+            let serial = |tag: &str, n: usize| Some(format!("{tag}-{}{:02}", p.key.len() * 7, n));
+            match c.sells {
+                Sells::Salon => {
+                    give(
+                        HeldItemKind::Card,
+                        "Supplies card".into(),
+                        2_500,
+                        None,
+                        Some("4821"),
+                        manager,
+                    );
+                    for (n, s) in staff.iter().enumerate() {
+                        if n == 0 {
+                            give(
+                                HeldItemKind::Key,
+                                "Front door key".into(),
+                                2_500,
+                                None,
+                                None,
+                                s.slug,
+                            );
+                        }
+                        give(
+                            HeldItemKind::Uniform,
+                            format!("Apron ({})", s.name),
+                            2_500,
+                            None,
+                            None,
+                            s.slug,
+                        );
+                    }
                 }
-                give(
-                    HeldItemKind::Uniform,
-                    format!("Apron ({})", s.name),
-                    None,
-                    s.slug,
-                );
+                Sells::Bakery => {
+                    give(
+                        HeldItemKind::Card,
+                        "Supplies card".into(),
+                        2_500,
+                        None,
+                        Some(["3307", "5590"][n_place % 2]),
+                        manager,
+                    );
+                    give(
+                        HeldItemKind::Key,
+                        "Walk-in cooler key".into(),
+                        1_500,
+                        None,
+                        None,
+                        manager,
+                    );
+                    give(
+                        HeldItemKind::Equipment,
+                        "Stand mixer, 20 quart".into(),
+                        465_000,
+                        serial("HM20", 1),
+                        None,
+                        manager,
+                    );
+                    for (n, s) in staff.iter().enumerate() {
+                        if n == 0 {
+                            give(
+                                HeldItemKind::Key,
+                                "Back door key".into(),
+                                1_500,
+                                None,
+                                None,
+                                s.slug,
+                            );
+                        }
+                        give(
+                            HeldItemKind::Uniform,
+                            format!("Chef coat ({})", s.name),
+                            4_200,
+                            None,
+                            None,
+                            s.slug,
+                        );
+                    }
+                }
+                Sells::Bar => {
+                    give(
+                        HeldItemKind::Key,
+                        "Liquor cage key".into(),
+                        1_500,
+                        None,
+                        None,
+                        manager,
+                    );
+                    give(
+                        HeldItemKind::Equipment,
+                        "Card reader".into(),
+                        29_900,
+                        serial("CR", 1),
+                        None,
+                        manager,
+                    );
+                    for (n, s) in staff.iter().enumerate() {
+                        if n == 0 {
+                            give(
+                                HeldItemKind::Key,
+                                "Front door key".into(),
+                                1_500,
+                                None,
+                                None,
+                                s.slug,
+                            );
+                        }
+                        give(
+                            HeldItemKind::Uniform,
+                            format!("Bar apron ({})", s.name),
+                            2_800,
+                            None,
+                            None,
+                            s.slug,
+                        );
+                    }
+                }
+                Sells::Services => {
+                    give(
+                        HeldItemKind::Card,
+                        "Company card".into(),
+                        0,
+                        None,
+                        Some("7716"),
+                        manager,
+                    );
+                    for (n, s) in staff.iter().enumerate() {
+                        give(
+                            HeldItemKind::Key,
+                            format!("Office key fob ({})", s.name),
+                            3_500,
+                            None,
+                            None,
+                            s.slug,
+                        );
+                        give(
+                            HeldItemKind::Equipment,
+                            format!("Laptop ({})", s.name),
+                            149_900,
+                            serial("LT", n + 1),
+                            None,
+                            s.slug,
+                        );
+                    }
+                }
             }
-            o.count(
-                "items handed out",
-                1 + staff.len() as u64 + u64::from(!staff.is_empty()),
-            );
+            o.count("items handed out", given);
         }
     }
 }

@@ -615,6 +615,12 @@ pub fn staff_on(place: &str, date: &str) -> Vec<&'static Person> {
     PEOPLE
         .iter()
         .filter(|p| p.role == RoleKey::Staff && place_on(p, date) == Some(place))
+        // The server who resigns at 18:00 on the run's last day (version 11).
+        .filter(|p| {
+            p.slug != super::upkeep::LEAVER
+                || date
+                    <= super::add_days(super::END_DAY, super::upkeep::LEAVER_NOTICE_DAYS).as_str()
+        })
         .collect()
 }
 
