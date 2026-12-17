@@ -1475,15 +1475,10 @@ mod tests {
                 "{who}"
             );
         }
-        for who in [STAFF] {
-            assert!(
-                day_summaries(&s.conn, &ctx(who), "2026-05-01", None)
-                    .unwrap()
-                    .is_empty(),
-                "{who}"
-            );
-            assert!(day_summaries(&s.conn, &ctx(who), "2026-05-01", Some(s.location_1)).is_err());
-        }
+        assert!(day_summaries(&s.conn, &ctx(STAFF), "2026-05-01", None)
+            .unwrap()
+            .is_empty());
+        assert!(day_summaries(&s.conn, &ctx(STAFF), "2026-05-01", Some(s.location_1)).is_err());
         assert!(
             post_day(&s.conn, &ctx(OWNER), s.location_1, "2026-05-01").is_err(),
             "people can't post days"
