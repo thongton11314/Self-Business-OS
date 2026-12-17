@@ -13644,8 +13644,12 @@
     "source": "92899c2e"
   },
   "perf.startHelp": {
-    "text": "Mọi người làm việc trong kỳ sẽ có một đánh giá, người quản lý là người đánh giá. Mỗi người và người đánh giá nhận một việc cần làm.",
-    "source": "136a554d"
+    "text": "Mọi người làm việc tại công ty trong kỳ sẽ có một đánh giá, người quản lý tại đó là người đánh giá. Mỗi người và người đánh giá nhận một việc cần làm. Ai làm thêm ở công ty khác sẽ có đánh giá riêng khi công ty đó bắt đầu kỳ của mình.",
+    "source": "3d424996"
+  },
+  "perf.f.company": {
+    "text": "Công ty",
+    "source": "c1bf0f5c"
   },
   "perf.startGo": {
     "text": "Bắt đầu",
