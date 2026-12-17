@@ -315,11 +315,6 @@ export function Places({ places, tag }: { places: readonly PlaceHealthView[]; ta
         </h2>
         <span className="text-xs text-slate-500">{summary}</span>
       </div>
-      {places.length > 1 && (
-        <Link to="/oversight" className="text-sm underline">
-          {t("home.compare")}
-        </Link>
-      )}
       <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
         {places.map((p, i) => {
           const s = shown[i];
