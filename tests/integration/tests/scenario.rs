@@ -69,6 +69,8 @@ fn a_real_quarter_runs_end_to_end() {
     // The same seed makes the same quarter: these numbers change only when the
     // scenario does (bump SCENARIO_VERSION and docs/scenario.md with them).
     let pinned: BTreeMap<&str, u64> = [
+        ("announcements read", 3),
+        ("announcements sent", 2),
         ("bank lines filed by a rule", 12),
         ("bank lines matched", 1_352),
         ("bank months signed off", 4),
@@ -104,6 +106,8 @@ fn a_real_quarter_runs_end_to_end() {
         ("time off approved", 2),
         ("time off asked", 3),
         ("timesheets approved", 28),
+        ("training copies", 8),
+        ("training programs published", 2),
         ("what-ifs saved", 1),
     ]
     .into_iter()

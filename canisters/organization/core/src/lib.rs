@@ -11,6 +11,7 @@
 pub mod access;
 pub mod access_review;
 pub mod age;
+pub mod announcements;
 pub mod assistant;
 pub mod audit;
 pub mod backup;
@@ -113,6 +114,7 @@ pub mod time_fix;
 pub mod time_off;
 pub mod timeline;
 pub mod timesheet;
+pub mod training;
 pub mod work_style;
 
 #[cfg(any(test, feature = "test-util"))]

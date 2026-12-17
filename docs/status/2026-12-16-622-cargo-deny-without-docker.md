@@ -1,0 +1,1 @@
+| 2026-12-16 | Security check no longer depends on Docker Hub: cargo-deny 0.22.2 runs from its checksum-verified release binary instead of the cargo-deny Docker action, whose image pull failed with 401 and 429 on some GitHub runners | #622; [testing.md](testing.md) |

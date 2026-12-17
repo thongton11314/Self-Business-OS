@@ -14710,5 +14710,621 @@
   "menu.sub.needsYou": {
     "text": "Việc cần bạn",
     "source": "eb883ee1"
+  },
+  "menu.sub.training": {
+    "text": "Đào tạo",
+    "source": "885f2857"
+  },
+  "ann.crumb": {
+    "text": "Nhân sự",
+    "source": "8390060e"
+  },
+  "ann.heading": {
+    "text": "Thông báo",
+    "source": "3f2266eb"
+  },
+  "ann.new": {
+    "text": "Thông báo mới",
+    "source": "6618cef0"
+  },
+  "ann.edit": {
+    "text": "Sửa thông báo",
+    "source": "0b0d6bf0"
+  },
+  "ann.editSentNote": {
+    "text": "Đã gửi. Lưu sẽ đổi nội dung mọi người thấy, nhưng không gửi lại và không xóa danh sách người đã đọc.",
+    "source": "a5eef1e5"
+  },
+  "ann.formTitle": {
+    "text": "Thông báo",
+    "source": "bb5ebc3a"
+  },
+  "ann.title": {
+    "text": "Tiêu đề",
+    "source": "24d471a9"
+  },
+  "ann.message": {
+    "text": "Nội dung",
+    "source": "ae0ed984"
+  },
+  "ann.companies": {
+    "text": "Công ty",
+    "source": "58434b48"
+  },
+  "ann.places": {
+    "text": "Địa điểm",
+    "source": "a808d03d"
+  },
+  "ann.titles": {
+    "text": "Chức danh",
+    "source": "e0959943"
+  },
+  "ann.reach": {
+    "text": "Hôm nay gửi tới {n} người",
+    "source": "4133ce0e"
+  },
+  "ann.reachNone": {
+    "text": "Đang tính số người nhận…",
+    "source": "6482920f"
+  },
+  "ann.noneMeansAll": {
+    "text": "Để trống một danh sách để gồm tất cả.",
+    "source": "29071c40"
+  },
+  "ann.askRead": {
+    "text": "Yêu cầu mọi người xác nhận đã đọc",
+    "source": "21ae08e1"
+  },
+  "ann.notify": {
+    "text": "Gửi thêm thông báo điện thoại và email",
+    "source": "227f4780"
+  },
+  "ann.showUntil": {
+    "text": "Hiển thị đến (không bắt buộc)",
+    "source": "af8c981b"
+  },
+  "ann.cancel": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "ann.saveDraft": {
+    "text": "Lưu nháp",
+    "source": "193e264b"
+  },
+  "ann.save": {
+    "text": "Lưu",
+    "source": "4d2d5d68"
+  },
+  "ann.sendTo": {
+    "text": "Gửi tới {n} người",
+    "source": "194cb407"
+  },
+  "ann.sentTo": {
+    "text": "Đã gửi tới {n} người",
+    "source": "d49dd277"
+  },
+  "ann.reminded": {
+    "text": "Đã nhắc {n} người",
+    "source": "1e05f964"
+  },
+  "ann.draft": {
+    "text": "Nháp",
+    "source": "89eb712c"
+  },
+  "ann.readOf": {
+    "text": "{read}/{total} đã đọc",
+    "source": "670eda92"
+  },
+  "ann.reachedN": {
+    "text": "{n} người",
+    "source": "33b81462"
+  },
+  "ann.editShort": {
+    "text": "Sửa",
+    "source": "c2c76cb1"
+  },
+  "ann.send": {
+    "text": "Gửi",
+    "source": "f28e14cf"
+  },
+  "ann.delete": {
+    "text": "Xóa",
+    "source": "5797ea6a"
+  },
+  "ann.remind": {
+    "text": "Nhắc {n} người",
+    "source": "db885168"
+  },
+  "ann.loading": {
+    "text": "Đang tải thông báo…",
+    "source": "b93bbb07"
+  },
+  "ann.empty": {
+    "text": "Chưa có thông báo. Viết một thông báo để báo nhân viên về quy định mới, sự kiện hoặc thay đổi.",
+    "source": "79f27dfc"
+  },
+  "ann.colTitle": {
+    "text": "Tiêu đề",
+    "source": "24d471a9"
+  },
+  "ann.colWho": {
+    "text": "Gửi tới",
+    "source": "8d80552f"
+  },
+  "ann.colSent": {
+    "text": "Ngày gửi",
+    "source": "e28dfb9f"
+  },
+  "ann.colRead": {
+    "text": "Đã đọc",
+    "source": "4f0befe5"
+  },
+  "ann.colUntil": {
+    "text": "Hiển thị đến",
+    "source": "a247fe71"
+  },
+  "ann.colActions": {
+    "text": "Thao tác",
+    "source": "e65fb504"
+  },
+  "ann.badge": {
+    "text": "Thông báo",
+    "source": "bb5ebc3a"
+  },
+  "ann.iveRead": {
+    "text": "Tôi đã đọc",
+    "source": "5d447fb9"
+  },
+  "ann.gotIt": {
+    "text": "Đã hiểu",
+    "source": "4c891c6a"
+  },
+  "train.sub": {
+    "text": "Chương trình nhân viên học trên điện thoại, và thông báo họ xác nhận đã đọc",
+    "source": "5d4c444d"
+  },
+  "train.programs": {
+    "text": "Chương trình",
+    "source": "de9c06c8"
+  },
+  "train.newProgram": {
+    "text": "Chương trình mới",
+    "source": "34b4db75"
+  },
+  "train.loading": {
+    "text": "Đang tải đào tạo…",
+    "source": "a31a4733"
+  },
+  "train.empty": {
+    "text": "Chưa có chương trình. Bắt đầu từ mẫu, hoặc tạo chương trình mới.",
+    "source": "9e4ae480"
+  },
+  "train.tilePublished": {
+    "text": "Chương trình đã công bố",
+    "source": "73b312da"
+  },
+  "train.tileDrafts": {
+    "text": "{n} bản nháp",
+    "source": "7d136049"
+  },
+  "train.tileLate": {
+    "text": "Trễ hạn",
+    "source": "03079941"
+  },
+  "train.tileLateSub": {
+    "text": "Người đã quá hạn",
+    "source": "38282705"
+  },
+  "train.tileWorking": {
+    "text": "Còn phải làm",
+    "source": "2fbfc23f"
+  },
+  "train.tileWorkingSub": {
+    "text": "Số bài mọi người chưa hoàn thành",
+    "source": "adbdb706"
+  },
+  "train.colProgram": {
+    "text": "Chương trình",
+    "source": "c4253b6b"
+  },
+  "train.colWho": {
+    "text": "Dành cho",
+    "source": "43697fc5"
+  },
+  "train.colSteps": {
+    "text": "Bước",
+    "source": "d46b8bd4"
+  },
+  "train.colStatus": {
+    "text": "Trạng thái",
+    "source": "005ef20f"
+  },
+  "train.colDone": {
+    "text": "Đã xong",
+    "source": "8dd31791"
+  },
+  "train.colDue": {
+    "text": "Hạn",
+    "source": "4d37a6d5"
+  },
+  "train.colActions": {
+    "text": "Thao tác",
+    "source": "e65fb504"
+  },
+  "train.version": {
+    "text": "v{n}",
+    "source": "7b1457af"
+  },
+  "train.stepsMinutes": {
+    "text": "{n} bước · {minutes} phút",
+    "source": "a3066c5c"
+  },
+  "train.published": {
+    "text": "Đã công bố",
+    "source": "19c90329"
+  },
+  "train.draft": {
+    "text": "Nháp",
+    "source": "89eb712c"
+  },
+  "train.unpublishedChanges": {
+    "text": "Có thay đổi chưa công bố",
+    "source": "55e8aebb"
+  },
+  "train.byManager": {
+    "text": "của {name}",
+    "source": "20d61021"
+  },
+  "train.notPublished": {
+    "text": "Chưa công bố",
+    "source": "d945d814"
+  },
+  "train.doneOf": {
+    "text": "{done}/{total}",
+    "source": "e654802e"
+  },
+  "train.lateN": {
+    "text": "{n} trễ hạn",
+    "source": "d3480add"
+  },
+  "train.dueAfterStart": {
+    "text": "{n} ngày sau khi bắt đầu",
+    "source": "1c6adb94"
+  },
+  "train.dueBy": {
+    "text": "nhân viên hiện tại trước {date}",
+    "source": "1150a34b"
+  },
+  "train.repeatEvery": {
+    "text": "mỗi {n} tháng",
+    "source": "83248363"
+  },
+  "train.edit": {
+    "text": "Sửa",
+    "source": "c2c76cb1"
+  },
+  "train.view": {
+    "text": "Xem",
+    "source": "5e4baa18"
+  },
+  "train.autoAssignNote": {
+    "text": "Người mới, người chuyển đến địa điểm và người có chức danh mới sẽ tự nhận các chương trình phù hợp, không cần ai giao.",
+    "source": "6077037d"
+  },
+  "train.templates": {
+    "text": "Bắt đầu từ mẫu",
+    "source": "2d8287a8"
+  },
+  "train.use": {
+    "text": "Dùng",
+    "source": "ba1c5c94"
+  },
+  "train.useTemplate": {
+    "text": "Dùng mẫu {name}",
+    "source": "be550fe8"
+  },
+  "train.templatesNote": {
+    "text": "Mẫu là bản nháp để bạn sửa. Hãy kiểm tra quy định của tiểu bang trước khi công bố.",
+    "source": "5ad25c30"
+  },
+  "train.whoCanPublish": {
+    "text": "Ai được công bố",
+    "source": "2b25862e"
+  },
+  "train.whoAdmin": {
+    "text": "Quản trị viên, chủ",
+    "source": "9b02210c"
+  },
+  "train.whoAdminText": {
+    "text": "Mọi công ty, địa điểm hoặc chức danh, hoặc tất cả cùng lúc",
+    "source": "d80939b3"
+  },
+  "train.whoHr": {
+    "text": "Nhân sự",
+    "source": "6eeb4fbf"
+  },
+  "train.whoHrText": {
+    "text": "Trong các công ty họ phụ trách",
+    "source": "2c37dccb"
+  },
+  "train.whoManager": {
+    "text": "Quản lý",
+    "source": "edf9006c"
+  },
+  "train.whoManagerText": {
+    "text": "Chỉ địa điểm của mình",
+    "source": "337ec906"
+  },
+  "train.whoStaff": {
+    "text": "Nhân viên",
+    "source": "0d19a971"
+  },
+  "train.whoStaffText": {
+    "text": "Làm bài được giao, ở trang Hôm nay",
+    "source": "53e58478"
+  },
+  "train.builder": {
+    "text": "Soạn chương trình",
+    "source": "e2327924"
+  },
+  "train.backToPrograms": {
+    "text": "Quay lại chương trình",
+    "source": "3c189e5c"
+  },
+  "train.draftOfLive": {
+    "text": "Bản nháp phiên bản {next} · phiên bản {live} đang áp dụng cho {n} người",
+    "source": "7f052fcb"
+  },
+  "train.notYetPublished": {
+    "text": "Chưa công bố",
+    "source": "b17ad0ae"
+  },
+  "train.saveDraft": {
+    "text": "Lưu nháp",
+    "source": "193e264b"
+  },
+  "train.savedDraft": {
+    "text": "Đã lưu nháp.",
+    "source": "3205e703"
+  },
+  "train.publishDots": {
+    "text": "Công bố…",
+    "source": "2c550a8a"
+  },
+  "train.readOnly": {
+    "text": "Bạn xem được chương trình này nhưng không sửa được. Nó dành cho nhiều người hơn bạn phụ trách, hoặc do cấp trên tạo.",
+    "source": "50f61497"
+  },
+  "train.programTitle": {
+    "text": "Tên chương trình",
+    "source": "2972d4ca"
+  },
+  "train.stepsHeading": {
+    "text": "Các bước, theo thứ tự mọi người làm",
+    "source": "6910dad6"
+  },
+  "train.aboutMinutes": {
+    "text": "Khoảng {n} phút",
+    "source": "5af30467"
+  },
+  "train.untitledStep": {
+    "text": "Bước chưa đặt tên",
+    "source": "43c9a9aa"
+  },
+  "train.moveUp": {
+    "text": "Chuyển bước {n} lên",
+    "source": "2fe16b17"
+  },
+  "train.moveDown": {
+    "text": "Chuyển bước {n} xuống",
+    "source": "b147a5b2"
+  },
+  "train.removeStep": {
+    "text": "Xóa bước {n}",
+    "source": "5fc280d1"
+  },
+  "train.addStep": {
+    "text": "Thêm bước",
+    "source": "501aa42f"
+  },
+  "train.kindRead": {
+    "text": "Đọc",
+    "source": "4f0befe5"
+  },
+  "train.kindWatch": {
+    "text": "Xem video",
+    "source": "ec266ec8"
+  },
+  "train.kindQuiz": {
+    "text": "Câu hỏi",
+    "source": "d1b3e314"
+  },
+  "train.kindShow": {
+    "text": "Làm cho quản lý xem",
+    "source": "5c34ca94"
+  },
+  "train.kindSign": {
+    "text": "Ký",
+    "source": "8f6340c4"
+  },
+  "train.signLater": {
+    "text": "Bước ký sẽ có cùng tính năng ký tài liệu khi vào làm.",
+    "source": "8ab0b680"
+  },
+  "train.stepTitle": {
+    "text": "Tên bước",
+    "source": "8b25f6d1"
+  },
+  "train.videoLink": {
+    "text": "Liên kết YouTube hoặc Vimeo",
+    "source": "dc728d35"
+  },
+  "train.videoOnly": {
+    "text": "Dùng liên kết YouTube hoặc Vimeo bắt đầu bằng https://",
+    "source": "6ecbf668"
+  },
+  "train.whatToShow": {
+    "text": "Cần làm gì cho quản lý xem",
+    "source": "ed961c85"
+  },
+  "train.text": {
+    "text": "Nội dung",
+    "source": "3e142d5e"
+  },
+  "train.note": {
+    "text": "Ghi chú (không bắt buộc)",
+    "source": "5b254838"
+  },
+  "train.questionN": {
+    "text": "Câu hỏi {n}/{total}",
+    "source": "62f43c62"
+  },
+  "train.questionText": {
+    "text": "Câu hỏi {n}",
+    "source": "2c2bf6c1"
+  },
+  "train.rightAnswer": {
+    "text": "Đáp án {n} đúng",
+    "source": "634f0567"
+  },
+  "train.answerN": {
+    "text": "Đáp án {n}",
+    "source": "bb8c833b"
+  },
+  "train.removeAnswer": {
+    "text": "Xóa đáp án {n}",
+    "source": "fe3ebd6d"
+  },
+  "train.addAnswer": {
+    "text": "Thêm đáp án",
+    "source": "415d5103"
+  },
+  "train.removeQuestion": {
+    "text": "Xóa câu hỏi",
+    "source": "c02ce913"
+  },
+  "train.addQuestion": {
+    "text": "Thêm câu hỏi",
+    "source": "79ef5b65"
+  },
+  "train.passMark": {
+    "text": "Số câu đúng để đạt",
+    "source": "844563f0"
+  },
+  "train.maxTries": {
+    "text": "Số lần thử (0 là không giới hạn)",
+    "source": "037abf82"
+  },
+  "train.minutes": {
+    "text": "Số phút",
+    "source": "36d9968e"
+  },
+  "train.minutesN": {
+    "text": "{n} phút",
+    "source": "0a374e03"
+  },
+  "train.quizSub": {
+    "text": "{n} câu · đạt khi đúng {pass} · {tries} lần thử",
+    "source": "e65fdbba"
+  },
+  "train.watchSub": {
+    "text": "Liên kết video · {minutes} phút",
+    "source": "064b59d8"
+  },
+  "train.whoFor": {
+    "text": "Dành cho",
+    "source": "43697fc5"
+  },
+  "train.peopleToday": {
+    "text": "Hôm nay có {n} người.",
+    "source": "e8868e4b"
+  },
+  "train.whoForNote": {
+    "text": "Người mới, người chuyển đến đây và người có một trong các chức danh này sẽ tự nhận.",
+    "source": "10cdcccc"
+  },
+  "train.whenDue": {
+    "text": "Khi nào đến hạn",
+    "source": "5ca0845a"
+  },
+  "train.newPeopleDays": {
+    "text": "Người mới: số ngày sau ngày bắt đầu",
+    "source": "a0abba5d"
+  },
+  "train.peopleHereNow": {
+    "text": "Người hiện có: hạn hoàn thành (không bắt buộc)",
+    "source": "34ea2fcf"
+  },
+  "train.repeatMonths": {
+    "text": "Làm lại mỗi … tháng (0 là không lặp)",
+    "source": "7326dc7f"
+  },
+  "train.ifNotDone": {
+    "text": "Nếu ai đó chưa xong",
+    "source": "e5b002b9"
+  },
+  "train.ifNotDoneText": {
+    "text": "Trễ hạn hiện màu đỏ ở đây và báo cho quản lý của họ. Khi xếp lịch sẽ cảnh báo nhưng không chặn chấm công.",
+    "source": "f5edf116"
+  },
+  "train.publish": {
+    "text": "Công bố",
+    "source": "6c6229a8"
+  },
+  "train.publishVersion": {
+    "text": "Công bố phiên bản {n}",
+    "source": "f9b41cb4"
+  },
+  "train.goesTo": {
+    "text": "Gửi tới {n} người",
+    "source": "789b4b63"
+  },
+  "train.whatChanged": {
+    "text": "Thay đổi so với phiên bản {n}",
+    "source": "ccc7fc31"
+  },
+  "train.smallFix": {
+    "text": "Sửa nhỏ",
+    "source": "7dc85abf"
+  },
+  "train.smallFixText": {
+    "text": "{done} người đã xong vẫn giữ kết quả. {working} người đang làm sẽ thấy nội dung mới.",
+    "source": "b7604d8b"
+  },
+  "train.everyoneAgain": {
+    "text": "Mọi người làm lại",
+    "source": "a97685f6"
+  },
+  "train.everyoneAgainText": {
+    "text": "Cả {n} người nhận lại, hạn {date}. Kết quả trước vẫn được lưu.",
+    "source": "1e0b4df3"
+  },
+  "train.firstDue": {
+    "text": "Người hiện có phải xong trước {date}; người mới có số ngày sau khi bắt đầu.",
+    "source": "570b4e38"
+  },
+  "train.howTheyHear": {
+    "text": "Họ được báo thế nào",
+    "source": "e716847f"
+  },
+  "train.notifyEmailPhone": {
+    "text": "Mỗi người một email và một thông báo điện thoại",
+    "source": "bdfec002"
+  },
+  "train.todayCardNote": {
+    "text": "Chương trình cũng hiện ở trang Hôm nay của họ đến khi xong.",
+    "source": "4eec23a4"
+  },
+  "train.timeSpent": {
+    "text": "Thời gian làm",
+    "source": "7dfe9824"
+  },
+  "train.timeSpentText": {
+    "text": "Đào tạo bắt buộc là giờ làm việc: làm trong giờ đã chấm công, hoặc số phút được thêm vào bảng công để quản lý duyệt.",
+    "source": "b15c537c"
+  },
+  "train.publishTo": {
+    "text": "Công bố cho {n} người",
+    "source": "8f28ca9c"
   }
 }
