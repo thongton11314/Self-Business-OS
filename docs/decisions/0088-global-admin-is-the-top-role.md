@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Approved: 2026-12-17 by the owner, in the [project thread](https://claude.ai/code/project/chan_01J8fZ5sNX2g3d8Gyj3PLRSd?thread=cmsg_01J8fZ5sNX2g3d8Gyj3PLRSdJzoL9PiX79DVTur7MV4kK6): "I want Global Admin can inherit all permission from owner", and the decision card "Should Global Admin include every Owner permission (money, people, approvals) as the top role?", option "Yes, for the whole product" (money actions still ask for an authenticator code); then, asked about the side effects: "1. Right away. 2. Owner has mostly everything, except setting, setting requires understanding technology. Global admin have all permissions."; issue [#666](https://github.com/thongton11314/Self-Business-OS/issues/666)
-- Supersedes [0051](0051-admins-above-owners-for-access-and-setup.md) (its points 1 to 6 carry over below; point 7 is dropped)
+- Later the same night, decision card "Let one person be both Owner and Global Admin, so Thanh holds both?", option "Yes, allow Owner + Global Admin" (point 9)
+- Supersedes [0051](0051-admins-above-owners-for-access-and-setup.md) (its points 1 to 6 carry over below; point 7 is dropped); amends [0082](0082-a-role-for-each-place.md) point 4
 
 ## Decision
 
@@ -15,7 +16,9 @@
 5. **At least one owner and one Global Admin** (0051 point 4). Once there is a Global Admin, the last one is never removed and can't step down.
 6. **Settings hidden from owners while a Global Admin exists** (0051 point 5, as amended by 0066: owners always see Integrations). Started Owner and Global Admin grants end only by the 24-hour removal or a step-down (0051 point 6).
 7. **Money actions still ask for an authenticator code.** A Global Admin needs a fresh code before a high-risk action whenever the Owner role requires codes, even if the Global Admin role's own setting is off.
-8. **Unchanged for everyone:** nobody approves their own items (except 0083's marked self-approval for a company's only bookkeeper); nobody changes their own roles; Owner and Global Admin are a person's only role (0082 point 4); the owner is still emailed about Global Admin grants, role permission changes and turned-off codes.
+8. **Unchanged for everyone:** nobody approves their own items (except 0083's marked self-approval for a company's only bookkeeper); nobody changes their own roles; the owner is still emailed about Global Admin grants, role permission changes and turned-off codes.
+
+9. **Owner and Global Admin may be held together.** One person can be both, for example the legal owner who also runs the settings. Apart from that pair, Owner, Global Admin and CPA stay a person's only role (0082 point 4); no other role is stacked on them. Holding both adds no permission beyond Global Admin's; the person is an Owner for handover, co-owner and removal rules and a Global Admin for access and settings. A Global Admin gives Global Admin to an owner on Access, as for anyone else; nobody gives it to themselves.
 
 ## Why
 
