@@ -141,6 +141,10 @@ fn items(
          FROM journal_line l JOIN journal j ON j.id = l.journal_id
          WHERE l.account_id = ?1 AND j.status = 'posted' AND j.source != 'opening'
            AND j.entry_date BETWEEN ?3 AND ?4
+           -- Money in the account before its bank history starts (an owner's
+           -- opening contribution, say) cleared before any statement here.
+           AND j.entry_date >= coalesce((SELECT min(b.posted_on) FROM bank_line b
+                                         WHERE b.bank_account_id = ?2), '')
          GROUP BY j.id HAVING sum(l.debit_cents - l.credit_cents) != 0
          ORDER BY j.entry_date, j.id LIMIT ?6",
     )?;
@@ -714,6 +718,27 @@ mod tests {
             .any(|i| i.journal_id == check && !i.cleared()));
         let d = tick(&s.conn, &ctx(ACCOUNTANT), acct, "2026-12", check, true).unwrap();
         assert_eq!(d.month.outstanding_cents, 0);
+    }
+
+    #[test]
+    fn money_from_before_the_bank_history_counts_as_cleared() {
+        let s = sample();
+        let (acct, line) = setup(&s);
+        matching::categorize(&s.conn, &ctx(ACCOUNTANT), line, expense(&s), None, "").unwrap();
+        // The owner's opening money, before the first bank line (Nov 20).
+        hand(&s, "2026-10-31", 2_000_000, "Owner contribution");
+        let w = workbench(&s.conn, &ctx(ACCOUNTANT), acct, "2026-11").unwrap();
+        assert_eq!(w.month.outstanding_cents, 0);
+        assert_eq!(w.month.cleared_cents(), w.month.book_end_cents);
+        prepare(
+            &s.conn,
+            &ctx(ACCOUNTANT),
+            acct,
+            "2026-11",
+            w.month.book_end_cents,
+            None,
+        )
+        .unwrap();
     }
 
     #[test]
