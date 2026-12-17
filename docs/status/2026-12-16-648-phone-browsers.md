@@ -1,0 +1,1 @@
+| 2026-12-16 | Every frontend PR runs the phone browser tests in iPhone Safari's engine (WebKit) as well as Android Chrome, with screenshots of key screens on both phones uploaded as `phone-screens-<sha>`; skipped when `frontend/` is untouched | #648; [testing.md](testing.md#test-layers) |

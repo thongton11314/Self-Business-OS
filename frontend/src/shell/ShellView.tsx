@@ -178,7 +178,12 @@ export function ShellView({ roles, scopes, scope, onScope, onSignOut, askOpen, o
         <ul className="grid grid-cols-5">
           {bar.map((i) => (
             <li key={i.id}>
-              <Link to={i.path} className="block py-3 text-center text-xs text-slate-600 dark:text-slate-300" activeProps={{ className: "font-semibold text-teal-700 dark:text-teal-300" }}>
+              {/* At least 44 px tall to tap (#648: was 40 px in iPhone Safari and Android Chrome). */}
+              <Link
+                to={i.path}
+                className="flex min-h-11 items-center justify-center py-3 text-center text-xs text-slate-600 dark:text-slate-300"
+                activeProps={{ className: "font-semibold text-teal-700 dark:text-teal-300" }}
+              >
                 {label(i.id)}
                 {/* The count rides on Needs you, or on Home where Home carries the list (owners, board 103). */}
                 {(i.id === "tasks" || (i.id === "home" && !bar.some((b) => b.id === "tasks"))) && <Count n={needsYou} />}

@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 const SCREENS = ["/home", "/tasks", "/bills", "/bank", "/books", "/sales", "/dashboards", "/admin", "/admin/business", "/admin/roles"];
 
 test("tap targets are big enough on a phone", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "phone only");
+  test.skip(!info.project.use.isMobile, "phone only");
   test.setTimeout(180_000);
   await page.goto("/");
   await page.getByRole("button", { name: "I joined with a passkey" }).click();

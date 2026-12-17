@@ -57,7 +57,7 @@ async function overflow(page: Page) {
 }
 
 test("no screen scrolls sideways on a phone", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "phone widths only");
+  test.skip(!info.project.use.isMobile, "phone widths only");
   test.setTimeout(240_000);
   await page.goto("/");
   await page.getByRole("button", { name: "I joined with a passkey" }).click();
@@ -108,7 +108,7 @@ test("no screen scrolls sideways on a tablet", async ({ page }, info) => {
 
 // Tab rows are one line on a phone and scroll sideways (#511).
 test("tab rows stay on one line on a phone", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "phone widths only");
+  test.skip(!info.project.use.isMobile, "phone widths only");
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
   await page.getByRole("button", { name: "I joined with a passkey" }).click();
