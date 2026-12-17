@@ -2077,7 +2077,7 @@ mod tests {
             migrate::current(&conn).unwrap();
             conn.execute(
                 "INSERT INTO schema_migration (version, applied_at_ns) VALUES (?1, 0)",
-                [v],
+                [*v as i64],
             )
             .unwrap();
         }
