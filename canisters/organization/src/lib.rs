@@ -4250,6 +4250,30 @@ fn redeem_sign_in_move(code: String) -> ApiResult<SignInMoved> {
     out
 }
 
+/// Moves waiting for someone to let the new sign-in in (decision 0099).
+/// Owners and Global Admins.
+#[ic_cdk::query]
+fn held_sign_in_moves() -> ApiResult<Vec<HeldSignInMove>> {
+    guard::query("held_sign_in_moves", |c, ctx| {
+        Ok(bos_core::signin_move::held(c, ctx)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+}
+
+/// Lets in the new sign-in a held move waits on, with a fresh authenticator
+/// code; the person's access and directory record then move (decision 0099).
+#[ic_cdk::update]
+fn let_in_sign_in_move(move_id: u64) -> ApiResult<SignInMoved> {
+    let move_id = id(move_id)?;
+    let out = guard::update("let_in_sign_in_move", None, |c, ctx| {
+        bos_core::signin_move::let_in(c, ctx, move_id).map(Into::into)
+    });
+    mailer::kick();
+    out
+}
+
 /// Invites at a place and everything under it, newest first.
 #[ic_cdk::query]
 fn list_invites(node_id: u64) -> ApiResult<Vec<InviteView>> {

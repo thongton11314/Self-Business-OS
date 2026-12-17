@@ -4223,6 +4223,18 @@
     "text": "Lưu đăng nhập",
     "source": "08390483"
   },
+  "people.editSignIn": {
+    "text": "Sửa",
+    "source": "c2c76cb1"
+  },
+  "people.cancelSignIn": {
+    "text": "Hủy",
+    "source": "35afca3b"
+  },
+  "people.signInEditNote": {
+    "text": "Đổi hoặc xóa mục này cần mã xác thực của bạn và được ghi nhật ký. Nếu họ mất lần đăng nhập, hãy dùng Thiết bị mới ở Cài đặt, Quyền truy cập: cách đó chuyển cả quyền truy cập của họ.",
+    "source": "a71fcf3e"
+  },
   "hire.status.submitted": {
     "text": "Đang chờ duyệt",
     "source": "92a54e06"
@@ -12018,6 +12030,38 @@
   "move.close": {
     "text": "Xong",
     "source": "8dd31791"
+  },
+  "move.heldTitle": {
+    "text": "Lần đăng nhập mới đang chờ được cho vào",
+    "source": "b757000a"
+  },
+  "move.heldHelp": {
+    "text": "Các lần đăng nhập này đã mở liên kết chuyển nhưng chưa chứng minh được email của người đó. Hãy kiểm tra phần cuối với người đó trước khi cho vào. Nếu không phải của họ, hãy tạo liên kết chuyển mới.",
+    "source": "43bc7ead"
+  },
+  "move.heldRow": {
+    "text": "{name}: lần đăng nhập mới kết thúc bằng {ending} (do {by} tạo liên kết)",
+    "source": "1df5263a"
+  },
+  "move.letIn": {
+    "text": "Cho vào",
+    "source": "fa9279d1"
+  },
+  "move.heldPageTitle": {
+    "text": "Sắp xong",
+    "source": "a550a6a9"
+  },
+  "move.heldPage": {
+    "text": "Lần đăng nhập này chưa cho thấy email chúng tôi có cho bạn, nên chủ sở hữu hoặc Quản trị viên toàn cầu cần cho nó vào. Họ đã có việc cần làm cho việc này. Chưa có gì được chuyển.",
+    "source": "b14ae5cb"
+  },
+  "move.heldEnding": {
+    "text": "Nếu họ hỏi, lần đăng nhập của bạn kết thúc bằng {ending}.",
+    "source": "7a0e3f75"
+  },
+  "move.heldThen": {
+    "text": "Khi họ làm xong, hãy mở lại ứng dụng và quyền truy cập của bạn sẽ ở đây.",
+    "source": "1f67ac0f"
   },
   "move.smsBody": {
     "text": "Để vào lại Business OS trên điện thoại mới: đăng nhập bằng Google, Apple, Microsoft hoặc Face ID, rồi mở liên kết này: {link}",

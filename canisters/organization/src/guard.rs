@@ -539,6 +539,8 @@ pub const METHODS: &[(&str, Access)] = &[
     ("confirm_email", Access::NewHire),
     ("start_sign_in_move", Access::Guarded),
     ("redeem_sign_in_move", Access::Invite),
+    ("held_sign_in_moves", Access::Guarded),
+    ("let_in_sign_in_move", Access::Guarded),
     ("redeem_invite", Access::Invite),
     ("list_bank_accounts", Access::Guarded),
     ("save_bank_account", Access::Guarded),
@@ -684,6 +686,7 @@ pub const STAGING_METHODS: &[(&str, Access)] = &[];
 /// one is dropped in `inspect_message`: the reply is the same, the canister
 /// would pay for it. Must match the Candid file (test in lib.rs).
 pub const QUERIES: &[&str] = &[
+    "held_sign_in_moves",
     "my_shift_swaps",
     "shift_swaps_to_approve",
     "shift_swap_options",
