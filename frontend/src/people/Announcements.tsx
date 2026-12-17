@@ -10,8 +10,6 @@ import { useState } from "react";
 import { ok, type Api } from "../api/organization";
 import type { AnnouncementDraft, AnnouncementView, AudienceView, JobTitleView, NodeView } from "../bindings/organization/organization";
 import { NodeKindKey } from "../bindings/organization/enums";
-import { useAuth } from "../auth/auth";
-import { useNodes } from "../shell/data";
 import { shortDate, useT } from "../i18n";
 import { button, input, primary } from "../books/style";
 
@@ -45,7 +43,7 @@ export function toggle(list: BigUint64Array, id: bigint): BigUint64Array {
   return list.includes(id) ? list.filter((x) => x !== id) : BigUint64Array.from([...list, id]);
 }
 
-function Picks({ legend, items, picked, onChange }: { legend: string; items: readonly { id: bigint; name: string }[]; picked: BigUint64Array; onChange: (ids: BigUint64Array) => void }) {
+export function Picks({ legend, items, picked, onChange }: { legend: string; items: readonly { id: bigint; name: string }[]; picked: BigUint64Array; onChange: (ids: BigUint64Array) => void }) {
   if (items.length === 0) return null;
   return (
     <fieldset className="space-y-1">
@@ -251,19 +249,14 @@ export function AnnouncementsScreen({
   const [editing, setEditing] = useState<{ draft: AnnouncementDraft; sent: boolean } | null>(null);
   return (
     <section className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-600 dark:text-slate-400">{t("ann.crumb")}</p>
-          <h1 className="text-2xl font-semibold">{t("menu.sub.training")}</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">{t("ann.sub")}</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{t("ann.heading")}</h2>
         {!editing && (
           <button type="button" className={primary} onClick={() => setEditing({ draft: blankDraft(nowMs), sent: false })}>
             {t("ann.new")}
           </button>
         )}
-      </header>
-      <h2 className="text-lg font-semibold">{t("ann.heading")}</h2>
+      </div>
       {editing && <AnnouncementForm key={String(editing.draft.id ?? "new")} api={api} nodes={nodes} titles={titles} initial={editing.draft} sent={editing.sent} onDone={() => setEditing(null)} />}
       {list.isLoading && <p>{t("ann.loading")}</p>}
       {list.error && <p role="alert">{list.error.message}</p>}
@@ -303,13 +296,4 @@ export function AnnouncementsScreen({
       )}
     </section>
   );
-}
-
-export function TrainingPage() {
-  const { api, principal } = useAuth();
-  const nodes = useNodes(true);
-  const [nowMs] = useState(() => Date.now());
-  const catalogs = useQuery({ queryKey: ["catalogs", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.list_catalogs()) });
-  if (!api) return null;
-  return <AnnouncementsScreen api={api} nodes={nodes.data ?? []} titles={catalogs.data?.job_titles ?? []} nowMs={nowMs} principal={principal} />;
 }

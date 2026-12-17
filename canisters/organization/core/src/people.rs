@@ -1085,6 +1085,8 @@ pub fn save_job(conn: &Connection, ctx: &Ctx, j: &JobInput) -> CoreResult<i64> {
         before.as_ref().map(job_digest),
         job_digest(&job(conn, id, &today)?),
     )?;
+    // New hires, moves and new titles get the training that matches (#625).
+    crate::training::assign_person(conn, ctx, j.person_id)?;
     Ok(id)
 }
 
