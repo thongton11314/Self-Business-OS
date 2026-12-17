@@ -219,7 +219,10 @@ fn version_10(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
     if !o.counts.contains_key("customer visits") {
         return;
     }
-    for c in o.loading().filter(|c| matches!(c.sells, Sells::Salon | Sells::Bakery)) {
+    for c in o
+        .loading()
+        .filter(|c| matches!(c.sells, Sells::Salon | Sells::Bakery))
+    {
         for p in c.places {
             let Some(unit) = o.places.get(p.key) else {
                 continue;
@@ -238,7 +241,12 @@ fn version_10(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
                 }),
                 format!(
                     "{:?}",
-                    l.map(|v| (v.customers_all, v.customers_12m, v.visits_12m, v.at_risk_total))
+                    l.map(|v| (
+                        v.customers_all,
+                        v.customers_12m,
+                        v.visits_12m,
+                        v.at_risk_total
+                    ))
                 ),
             );
         }

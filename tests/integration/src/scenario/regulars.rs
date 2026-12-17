@@ -15,13 +15,34 @@ use organization::money_in::PosFileRow;
 const FIRST: &[&str] = &[
     "Ana", "Bao", "Cam", "Dee", "Eli", "Fay", "Gus", "Hana", "Ivy", "Jae", "Kai", "Lena", "Mia",
     "Noor", "Omar", "Pia", "Quinn", "Rae", "Sol", "Tess", "Uma", "Vic", "Wren", "Xena", "Yuki",
-    "Zane", "Abe", "Bea", "Cy", "Dora", "Emil", "Fern", "Gia", "Hal", "Iris", "Jude", "Kit",
-    "Lou", "Max", "Nell",
+    "Zane", "Abe", "Bea", "Cy", "Dora", "Emil", "Fern", "Gia", "Hal", "Iris", "Jude", "Kit", "Lou",
+    "Max", "Nell",
 ];
 const LAST: &[&str] = &[
-    "Abbot", "Brill", "Calder", "Dunmore", "Ellery", "Fairley", "Gant", "Hollis", "Ingram",
-    "Jessop", "Kittredge", "Lowell", "Marchetti", "Nakamura", "Okonjo", "Pruitt", "Quill",
-    "Renwick", "Stroud", "Thackery", "Underhill", "Vance", "Whitlock", "Yarrow",
+    "Abbot",
+    "Brill",
+    "Calder",
+    "Dunmore",
+    "Ellery",
+    "Fairley",
+    "Gant",
+    "Hollis",
+    "Ingram",
+    "Jessop",
+    "Kittredge",
+    "Lowell",
+    "Marchetti",
+    "Nakamura",
+    "Okonjo",
+    "Pruitt",
+    "Quill",
+    "Renwick",
+    "Stroud",
+    "Thackery",
+    "Underhill",
+    "Vance",
+    "Whitlock",
+    "Yarrow",
 ];
 
 /// The first day customers are on the files: the quarter's first day.
@@ -44,8 +65,9 @@ pub struct Regular {
 }
 
 fn seed_of(text: &str) -> u64 {
-    text.bytes()
-        .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+    text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 /// A place's customers, the same every run.
@@ -77,7 +99,11 @@ pub fn pool(place: &str) -> Vec<Regular> {
                 .then(|| format!("214-555-01{:02}", rng.range(0, 99)));
             Regular {
                 once: (every == 0).then(|| add_days(FROM, rng.range(0, 89) as i64)),
-                phase: if every > 0 { rng.range(0, every as u64 - 1) as i64 } else { 0 },
+                phase: if every > 0 {
+                    rng.range(0, every as u64 - 1) as i64
+                } else {
+                    0
+                },
                 lapses: (every == 7 || every == 14) && rng.chance(15),
                 first,
                 last,
@@ -123,7 +149,10 @@ mod tests {
         assert_eq!(a.len(), pool("plano").len());
         for r in &a {
             assert!(r.email.is_some() || r.phone.is_some());
-            assert!(r.email.as_deref().is_none_or(|e| e.ends_with("@example.com")));
+            assert!(r
+                .email
+                .as_deref()
+                .is_none_or(|e| e.ends_with("@example.com")));
             assert!(r.phone.as_deref().is_none_or(|p| {
                 p.starts_with("214-555-01") && p[10..].parse::<u32>().is_ok_and(|n| n < 100)
             }));
