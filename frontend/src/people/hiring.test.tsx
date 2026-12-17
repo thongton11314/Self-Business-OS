@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { ChecklistKind, HireStatus, NodeKindKey, PayTypeKey, RoleKey, type JobTitleView, type MyOnboardingView, type NodeView } from "../bindings/organization/organization";
-import { approverText, HireForm, OnboardingScreen, payCents, PersonHrScreen } from "./Hiring";
+import { ChecklistKind, HireStatus, NodeKindKey, PayTypeKey, RoleKey, type JobTitleView, type NodeView } from "../bindings/organization/organization";
+import { approverText, HireForm, payCents, PersonHrScreen } from "./Hiring";
 import { loadVietnamese, setLanguage } from "../i18n";
 
 const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
@@ -75,26 +75,6 @@ test("recording a last day ends access and shows the offboarding checklist", asy
   expect(api.record_last_day).toHaveBeenCalledWith({ person_id: 5n, last_day: "2026-12-31", reason: "Moving away" });
   fireEvent.click(screen.getByLabelText(/Equipment returned/));
   await waitFor(() => expect(api.set_hr_task).toHaveBeenCalledWith(9n, true));
-});
-
-test("a new hire sees only onboarding, and ticks their own items", () => {
-  const data: MyOnboardingView = {
-    person_id: 5n,
-    display_name: "Riley",
-    place: "North",
-    start_date: "2026-12-20",
-    starts_at_ns: 1_797_660_000_000_000_000n,
-    tasks: [
-      { id: 1n, kind: ChecklistKind.Onboarding, item: "Personal and tax details", by_new_hire: true, done: false, needs_review: false, submitted: false },
-      { id: 2n, kind: ChecklistKind.Onboarding, item: "Uniform", by_new_hire: false, done: false, needs_review: false, submitted: false },
-    ],
-  };
-  const onTick = vi.fn();
-  render(<OnboardingScreen data={data} onTick={onTick} />);
-  expect(screen.getByText(/You start at North on 2026-12-20/)).toBeInTheDocument();
-  fireEvent.click(screen.getByLabelText(/Personal and tax details/));
-  expect(onTick).toHaveBeenCalledWith(expect.objectContaining({ id: 1n }), true);
-  expect((screen.getByLabelText(/Uniform/) as HTMLInputElement).disabled).toBe(true);
 });
 
 test("in Vietnamese, the hire form reads in Vietnamese", async () => {

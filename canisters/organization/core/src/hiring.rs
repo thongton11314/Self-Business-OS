@@ -161,6 +161,13 @@ pub struct MyOnboarding {
     pub start_date: String,
     pub starts_at_ns: u64,
     pub tasks: Vec<Task>,
+    /// The company, for the page's header (#592, board 92).
+    pub company: String,
+    pub job_title: Option<String>,
+    /// The manager on the job, or whoever asked for the hire.
+    pub manager: Option<String>,
+    /// When they first signed in with the invite.
+    pub signed_in_at_ns: Option<u64>,
 }
 
 fn invalid(m: impl Into<String>) -> CoreError {
@@ -905,35 +912,94 @@ pub fn my_onboarding(conn: &Connection, ctx: &Ctx) -> CoreResult<Option<MyOnboar
     let Some((person, name)) = my_person(conn, ctx)? else {
         return Ok(None);
     };
-    let hire: Option<(String, i64)> = conn
+    type Hire = (
+        String,
+        i64,
+        i64,
+        Option<i64>,
+        Option<i64>,
+        Option<i64>,
+        String,
+    );
+    let hire: Option<Hire> = conn
         .query_row(
-            "SELECT start_date, COALESCE(location_id, company_id) FROM hire_request
+            "SELECT start_date, COALESCE(location_id, company_id), company_id, job_title_id,
+                    job_id, invite_id, requested_by
+             FROM hire_request
              WHERE person_id = ?1 AND status = 'approved' ORDER BY id DESC LIMIT 1",
             [person],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
         )
         .optional()?;
-    let Some((start_date, place)) = hire else {
+    let Some((start_date, place, company, title, job, invite, requested_by)) = hire else {
         return Ok(None);
     };
+    let node = org::get(conn, place)?;
+    // Board 92 (#592): the page stays until the start date's local midnight,
+    // even once the hire's own items are done; then the full app opens.
+    let starts_at_ns = local_midnight_ns(&start_date, &node.time_zone)?;
+    if ctx.now_ns >= starts_at_ns {
+        return Ok(None);
+    }
     let tasks: Vec<Task> = tasks_of(conn, person)?
         .into_iter()
         .filter(|t| t.kind == "onboarding")
         .collect();
-    if tasks
-        .iter()
-        .all(|t| t.done_at_ns.is_some() || t.skip_reason.is_some())
-    {
-        return Ok(None);
-    }
-    let node = org::get(conn, place)?;
+    let job_title: Option<String> = match title {
+        Some(t) => conn
+            .query_row("SELECT name FROM job_title WHERE id = ?1", [t], |r| {
+                r.get(0)
+            })
+            .optional()?,
+        None => None,
+    };
+    let manager: Option<String> = match job {
+        Some(j) => conn
+            .query_row(
+                "SELECT m.display_name FROM job j JOIN person m ON m.id = j.manager_id WHERE j.id = ?1",
+                [j],
+                |r| r.get(0),
+            )
+            .optional()?,
+        None => None,
+    };
+    let manager = match manager {
+        Some(m) => Some(m),
+        None => Some(crate::handover::name_of(conn, &requested_by)?),
+    };
+    let signed_in_at_ns: Option<u64> = match invite {
+        Some(i) => conn
+            .query_row(
+                "SELECT COALESCE(joined_at_ns, redeemed_at_ns) FROM staff_invite WHERE id = ?1",
+                [i],
+                |r| r.get::<_, Option<i64>>(0),
+            )
+            .optional()?
+            .flatten()
+            .map(|v| v as u64),
+        None => None,
+    };
     Ok(Some(MyOnboarding {
         person_id: person,
         display_name: name,
         place: node.name,
-        starts_at_ns: local_midnight_ns(&start_date, &node.time_zone)?,
+        starts_at_ns,
         start_date,
         tasks,
+        company: org::get(conn, company)?.name,
+        job_title,
+        manager,
+        signed_in_at_ns,
     }))
 }
 

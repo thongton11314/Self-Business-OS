@@ -2257,12 +2257,17 @@ type MyEmailView = record {
 // What a new hire sees until their onboarding items are done.
 type MyOnboardingView = record {
   tasks : vec HrTaskView;
+  manager : opt text;
+  job_title : opt text;
   // Access to the rest of the app starts here.
   starts_at_ns : nat64;
   display_name : text;
   start_date : text;
+  // Board 92 (#592): the company, job title, manager and first sign-in.
+  company : text;
   person_id : nat64;
   place : text;
+  signed_in_at_ns : opt nat64;
 };
 // What the caller may change about themselves.
 type MyProfileUpdate = record {
