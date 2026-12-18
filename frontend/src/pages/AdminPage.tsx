@@ -1,18 +1,23 @@
-// Admin: people's access at the current scope, and approval limits per company
-// (#75). The canister decides every rule; this screen only reflects them.
+// Settings home and the People tabs (0102): people's access at the current scope,
+// and approval limits per company (#75). The canister decides every rule; these
+// screens only reflect them.
 import { PersonLabel, SignInId, usePeopleNames } from "../people/names";
 import { DigestSection } from "./DigestSection";
 import { HeldMoves, MoveSignIn } from "../security/SignInMove";
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { AccessMode, LimitKindKey, NodeKindKey, RoleKey, type ApprovalLimitView, type GrantView, type NodeView } from "../bindings/organization/organization";
-import { ROLE_LABEL, assignableAt, assignableRoles, grantableAt, isDelayed, modesFor } from "../nav/roles";
+import { ROLE_LABEL, assignableAt, assignableRoles, grantableAt, hasOwnerPowers, isDelayed, modesFor } from "../nav/roles";
 import { isStaffPlace } from "../nav/roles-label";
 import { settingsHiddenFor, useMe, useNodes, useOwners } from "../shell/data";
+import { useRoles, useScope } from "../shell/Shell";
+import { SETTINGS_SECTION, SETTINGS_SUBS, menuGroups, type MenuSub, type SettingsSection } from "../nav/menus";
+import { InvitationsPage } from "./InvitationsPage";
+import { OwnerAlerts } from "./IntegrationsPage";
 import { rolesAt } from "../nav/scope";
 import { dateLocale, getLang, translate, useT, type MessageKey } from "../i18n";
 import { FIELD } from "../ui/controls";
@@ -46,88 +51,163 @@ export function parseDollars(text: string): bigint | undefined | null {
 const input = FIELD;
 const button = "rounded-md border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800";
 
-export function AdminPage({ scope }: { roles?: readonly RoleKey[]; scope?: bigint }) {
+/**
+ * Settings home (0102, board 2 of the Settings mockup): every tab this person can
+ * open, under Your business, People and The app, with one line on what each does.
+ * The cards come from the same list as the menu, so the two never disagree.
+ */
+export function AdminPage() {
+  const roles = useRoles();
+  const { t } = useT();
+  const owners = useOwners(roles.some(isDelayed));
+  const tabs = settingsTabs(roles, settingsHiddenFor(roles, owners.data?.admins.length));
+  return (
+    <section className="max-w-5xl space-y-8">
+      <div>
+        <h1 className="text-2xl font-semibold">{t("admin.title")}</h1>
+        <p className="mt-1 text-slate-600 dark:text-slate-400">{t("settings.intro")}</p>
+      </div>
+      {SECTIONS.map((section) => {
+        const list = tabs.filter((tab) => SETTINGS_SECTION[tab.id] === section);
+        if (list.length === 0) return null;
+        return (
+          <section key={section} aria-labelledby={`settings-${section}`}>
+            <h2 id={`settings-${section}`} className="text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+              {t(`settings.section.${section}`)}
+            </h2>
+            <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((tab) => (
+                <li key={tab.id}>
+                  <Link
+                    to={tab.path}
+                    className="flex h-full flex-col gap-1 rounded-lg border border-slate-200 p-4 hover:border-teal-600 focus-visible:border-teal-600 dark:border-slate-800 dark:hover:border-teal-400"
+                  >
+                    <span className="font-semibold">{t(`menu.sub.${tab.id}` as MessageKey)}</span>
+                    <span className="text-sm text-slate-600 dark:text-slate-400">{t(`settings.job.${tab.id}` as MessageKey)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      {roles.some(isDelayed) && (
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          <Link to="/setup" className="text-teal-700 underline-offset-2 hover:underline dark:text-teal-400">
+            {t("admin.link.setup")}
+          </Link>
+        </p>
+      )}
+    </section>
+  );
+}
+
+const SECTIONS: SettingsSection[] = ["business", "people", "app"];
+
+/** The Settings tabs these roles open, in menu order, less the technical ones an owner doesn't see while there is a Global Admin (0088). */
+export function settingsTabs(roles: readonly RoleKey[], settingsHidden = false): MenuSub[] {
+  return menuGroups(roles, undefined, settingsHidden ? SETTINGS_SUBS : []).find((g) => g.id === "settings")?.children ?? [];
+}
+
+/** People and access (0102): who has access, adding someone, and the 90-day review, on one tab. */
+export function AccessPage() {
+  const scope = useScope();
   const nodes = useNodes(true).data ?? [];
-  // Managing access and limits needs operate mode (oversee only reads), so offer
-  // actions from the operate grants that apply here. The canister still decides.
+  const mine = useMe().data?.grants ?? [];
+  const held = mine.filter((g) => g.mode === AccessMode.Operate).map((g) => g.role);
+  const { t } = useT();
+  const qc = useQueryClient();
+  // Old invitation links arrive as ?add=new and open on the invite form.
+  const search = useSearch({ strict: false }) as { add?: string };
+  const [add, setAdd] = useState<"existing" | "new" | undefined>(() => (search.add === "new" ? "new" : undefined));
+  const places = nodes.filter((n) => !n.archived && grantableAt(mine, nodes, n.id).length > 0);
+  const canGive = scope !== undefined && places.length > 0;
+  const canInvite = assignableRoles(held).length > 0;
+  const refresh = () => qc.invalidateQueries({ predicate: (q) => ["grants", "pending", "whoami"].includes(q.queryKey[0] as string) });
+  const pick = "rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-700";
+  return (
+    <section className="max-w-4xl space-y-8">
+      <div>
+        <h1 className="text-2xl font-semibold">{t("menu.sub.access")}</h1>
+        <p className="mt-1 text-slate-600 dark:text-slate-400">{t("settings.job.access")}</p>
+      </div>
+      {hasOwnerPowers(held) && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950">
+          <p className="min-w-0 flex-1 text-sm">
+            <span className="font-semibold">{t("access.reviewTitle")}</span> {t("access.reviewHelp")}
+          </p>
+          <Link to="/admin/access-review" className="rounded-md border border-amber-700 bg-white px-3 py-2 text-sm font-medium text-amber-900 dark:bg-slate-900 dark:text-amber-200">
+            {t("access.reviewOpen")}
+          </Link>
+        </div>
+      )}
+      {scope !== undefined && <AccessSection mine={mine} scope={scope} nodes={nodes} />}
+      {(canGive || canInvite) && (
+        <section aria-labelledby="add-someone">
+          <h2 id="add-someone" className="text-lg font-semibold">
+            {t("access.add")}
+          </h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t("access.addHelp")}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {canGive && (
+              <button type="button" aria-pressed={add === "existing"} className={`${pick} ${add === "existing" ? "bg-teal-50 font-semibold dark:bg-teal-950" : ""}`} onClick={() => setAdd("existing")}>
+                {t("access.addExisting")}
+              </button>
+            )}
+            {canInvite && (
+              <button type="button" aria-pressed={add === "new"} className={`${pick} ${add === "new" ? "bg-teal-50 font-semibold dark:bg-teal-950" : ""}`} onClick={() => setAdd("new")}>
+                {t("access.addNew")}
+              </button>
+            )}
+          </div>
+          {add === "existing" && canGive && <GrantForm key={scope!.toString()} mine={mine} nodes={nodes} places={places} scope={scope!} onDone={refresh} />}
+          {add === "new" && canInvite && (
+            <div className="mt-4">
+              <InvitationsPage embedded />
+            </div>
+          )}
+        </section>
+      )}
+    </section>
+  );
+}
+
+/** Approval rules (0102): amount limits, and who checks bookkeeping entries. */
+export function ApprovalsPage() {
+  const scope = useScope();
+  const nodes = useNodes(true).data ?? [];
   const grants = useMe().data?.grants ?? [];
   const roles = rolesAt(
     grants.filter((g) => g.mode === AccessMode.Operate),
     nodes,
     scope,
   );
-  const mine = grants;
   const { t } = useT();
   return (
     <section className="max-w-4xl space-y-10">
-      <h1 className="text-2xl font-semibold">{t("admin.title")}</h1>
-      <AdminLinks roles={grants.filter((g) => g.mode === AccessMode.Operate).map((g) => g.role)} />
-      {scope !== undefined && <AccessSection mine={mine} scope={scope} nodes={nodes} />}
+      <div>
+        <h1 className="text-2xl font-semibold">{t("menu.sub.approvals")}</h1>
+        <p className="mt-1 text-slate-600 dark:text-slate-400">{t("settings.job.approvals")}</p>
+      </div>
       <LimitsSection roles={roles} nodes={nodes} scope={scope} />
       {roles.includes(RoleKey.Owner) && <ChecksSection />}
-      {grants.some((g) => g.mode === AccessMode.Operate && isDelayed(g.role)) && <DigestSection />}
     </section>
   );
 }
 
-/** The other admin screens this person can open: invitations for anyone who
- * manages access, integrations for owners and admins (the canister checks both). */
-type AdminPath =
-  | "/admin/business"
-  | "/setup"
-  | "/admin/people"
-  | "/time"
-  | "/admin/invitations"
-  | "/admin/roles"
-  | "/admin/access-review"
-  | "/admin/owner"
-  | "/admin/integrations"
-  | "/admin/dashboards"
-  | "/admin/audit"
-  | "/admin/operations"
-  | "/admin/payroll";
-
-export function adminLinks(roles: readonly RoleKey[], settingsHidden = false): { to: AdminPath; label: string }[] {
-  const links: { to: AdminPath; label: string }[] = [];
-  // Technical settings an owner doesn't see while there is an Admin (0051).
-  const settings = roles.some(isDelayed) && !settingsHidden;
-  // Owner and Admin manage the organization: business setup and the setup checklist.
-  if (roles.some(isDelayed)) links.push({ to: "/admin/business", label: translate(getLang(), "admin.link.business") }, { to: "/setup", label: translate(getLang(), "admin.link.setup") });
-  // The team directory: HR, location managers and admins (the canister filters who they see).
-  if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/admin/people", label: translate(getLang(), "admin.link.team") });
-  // Who is clocked in, forgotten clock-outs and tag rules.
-  if (roles.some((r) => isDelayed(r) || r === RoleKey.HrManager || r === RoleKey.LocationManager)) links.push({ to: "/time", label: translate(getLang(), "admin.link.time") });
-  // Pay periods: the owner approves, HR managers review (#259).
-  if (roles.some((r) => r === RoleKey.Owner || r === RoleKey.HrManager)) links.push({ to: "/admin/payroll", label: translate(getLang(), "admin.link.payroll") });
-  if (assignableRoles(roles).length > 0) links.push({ to: "/admin/invitations", label: translate(getLang(), "admin.link.invitations") });
-  // What each role can do (#246): owners and admins (org.manage).
-  if (settings) links.push({ to: "/admin/roles", label: translate(getLang(), "admin.link.roles") });
-  // The quarterly access review (#289): the owner only.
-  if (roles.includes(RoleKey.Owner)) links.push({ to: "/admin/access-review", label: translate(getLang(), "admin.link.accessReview") });
-  // Owners and admins (#326, 0050, 0051): handovers, co-owners and removals; the new owner arrives from their task.
-  if (roles.some(isDelayed)) links.push({ to: "/admin/owner", label: translate(getLang(), "admin.link.owner") });
-  // Integrations stays for owners even with an Admin: they paste the outside keys (0066).
-  if (roles.some(isDelayed)) links.push({ to: "/admin/integrations", label: translate(getLang(), "admin.link.integrations") });
-  if (roles.some(isDelayed)) links.push({ to: "/admin/dashboards", label: translate(getLang(), "admin.link.dashboards") });
-  if (settings) links.push({ to: "/admin/operations", label: translate(getLang(), "admin.link.operations") });
-  // The audit trail: everyone who holds audit.read (the CPA also reaches it from Reports).
-  if (roles.some((r) => isDelayed(r) || r === RoleKey.FinanceController)) links.push({ to: "/admin/audit", label: translate(getLang(), "admin.link.audit") });
-  return links;
-}
-
-function AdminLinks({ roles }: { roles: readonly RoleKey[] }) {
+/** Alerts and emails (0102): where owner alerts go, and the weekly digest. */
+export function AlertsPage() {
+  const grants = useMe().data?.grants ?? [];
   const { t } = useT();
-  const owners = useOwners(roles.some(isDelayed));
-  const links = adminLinks(roles, settingsHiddenFor(roles, owners.data?.admins.length));
-  if (links.length === 0) return null;
   return (
-    <nav aria-label={t("admin.screens")} className="flex flex-wrap gap-3">
-      {links.map((l) => (
-        <Link key={l.to} to={l.to} className={button}>
-          {l.label}
-        </Link>
-      ))}
-    </nav>
+    <section className="max-w-3xl space-y-10">
+      <div>
+        <h1 className="text-2xl font-semibold">{t("menu.sub.alerts")}</h1>
+        <p className="mt-1 text-slate-600 dark:text-slate-400">{t("settings.job.alerts")}</p>
+      </div>
+      <OwnerAlerts />
+      {grants.some((g) => g.mode === AccessMode.Operate && isDelayed(g.role)) && <DigestSection />}
+    </section>
   );
 }
 
@@ -168,8 +248,6 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
   // Only the owner or a Global Admin moves a lost sign-in to a new device (#376, 0088).
   const isOwner = mine.some((g) => (g.role === RoleKey.Owner || g.role === RoleKey.Admin) && g.mode === AccessMode.Operate && g.valid_to_ns === undefined);
   const mayChange = (g: GrantView) => assignableAt(mine, nodes, g.node_id).includes(g.role);
-  // Places where this person can give at least one role.
-  const places = nodes.filter((n) => !n.archived && grantableAt(mine, nodes, n.id).length > 0);
 
   const row = (group: readonly GrantView[], pendingRow: boolean) => {
     const g = group[0];
@@ -293,7 +371,6 @@ function AccessSection({ mine, scope, nodes }: { mine: readonly GrantView[]; sco
           </ul>
         </section>
       )}
-      {places.length > 0 && <GrantForm key={scope.toString()} mine={mine} nodes={nodes} places={places} scope={scope} onDone={refresh} />}
     </div>
   );
 }

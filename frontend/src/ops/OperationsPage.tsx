@@ -1,4 +1,4 @@
-// Admin operations (#73; design doc "Admin portal" and "Incident response";
+// Settings › App health and Security (#73, split by 0102; design doc "Admin portal" and "Incident response";
 // decisions 0002 #5 to #7, 0003 #8 and #22). Hosting health, the read-only
 // freeze (the owner only), retention per record type and session lengths.
 // The canister checks every change; this page only hides what can't be done.
@@ -47,14 +47,28 @@ export const RECORD_LABEL: Record<RecordTypeKey, { label: MessageKey; detail: Me
   [RecordTypeKey.Documents]: { label: "ops.rec.documents", detail: "ops.rec.documentsDetail" },
 };
 
+/** Settings › App health (0102): hosting, top-up, the freeze and backups. */
 export function OperationsPage() {
+  return <OpsTab part="health" />;
+}
+
+/** Settings › Security (0102): authenticator codes, session length and how long data is kept. */
+export function SecurityPage() {
+  return <OpsTab part="security" />;
+}
+
+function OpsTab({ part }: { part: "health" | "security" }) {
   const { api } = useAuth();
   const roles = useRoles();
   const { t } = useT();
+  const id = part === "health" ? "operations" : "security";
   return (
     <section className="max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold">{t("ops.title")}</h1>
-      {api ? <Operations api={api} isOwner={hasOwnerPowers(roles)} /> : <p className="text-slate-500">{t("ops.loading")}</p>}
+      <div>
+        <h1 className="text-2xl font-semibold">{t(`menu.sub.${id}`)}</h1>
+        <p className="mt-1 text-slate-600 dark:text-slate-400">{t(`settings.job.${id}`)}</p>
+      </div>
+      {api ? <Operations api={api} isOwner={hasOwnerPowers(roles)} part={part} /> : <p className="text-slate-500">{t("ops.loading")}</p>}
     </section>
   );
 }
@@ -78,21 +92,24 @@ type OpsApi = Pick<
   | "save_cycle_topup"
 >;
 
-export function Operations({ api, isOwner }: { api: OpsApi; isOwner: boolean }) {
+/** Both tabs, or one of them (`part`): App health, then Security (0102). */
+export function Operations({ api, isOwner, part }: { api: OpsApi; isOwner: boolean; part?: "health" | "security" }) {
   const hosting = useQuery({ queryKey: ["hosting_health"], queryFn: async () => ok(await api.hosting_health()), retry: false });
   const retention = useQuery({ queryKey: ["retention"], queryFn: async () => ok(await api.retention()), retry: false });
   const sessions = useQuery({ queryKey: ["session_lengths"], queryFn: async () => ok(await api.session_lengths()), retry: false });
   const { t } = useT();
   if (hosting.isError) return <p className="text-slate-500">{t("ops.adminsOnly")}</p>;
+  const health = part !== "security";
+  const security = part !== "health";
   return (
     <>
-      {hosting.data && <Hosting h={hosting.data} />}
-      {hosting.data && isOwner && <TopUpCard api={api} />}
-      {hosting.data && <FreezeCard api={api} frozen={hosting.data.freeze.frozen} reason={hosting.data.freeze.reason} isOwner={isOwner} />}
-      <Backups api={api} isOwner={isOwner} />
-      {retention.data && <RetentionCard api={api} rows={retention.data} />}
-      {sessions.data && <SessionsCard api={api} rows={sessions.data} />}
-      <CodeRequirementsCard api={api} isOwner={isOwner} />
+      {health && hosting.data && <Hosting h={hosting.data} />}
+      {health && hosting.data && isOwner && <TopUpCard api={api} />}
+      {health && hosting.data && <FreezeCard api={api} frozen={hosting.data.freeze.frozen} reason={hosting.data.freeze.reason} isOwner={isOwner} />}
+      {health && <Backups api={api} isOwner={isOwner} />}
+      {security && <CodeRequirementsCard api={api} isOwner={isOwner} />}
+      {security && sessions.data && <SessionsCard api={api} rows={sessions.data} />}
+      {security && retention.data && <RetentionCard api={api} rows={retention.data} />}
     </>
   );
 }

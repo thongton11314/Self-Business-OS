@@ -106,10 +106,42 @@ test("on Settings only Settings is open, under Pinned at the bottom of the menu 
   // Pinned screens sit above Settings.
   expect(await within(menu).findByRole("link", { name: "Bank · Inbox" })).toHaveAttribute("href", "/bank?tab=inbox");
   const links = items(menu);
-  expect(links.slice(-10)).toEqual(["Settings", "Business setup", "Integrations", "Invitations", "Roles and access", "Access review", "Dashboards builder", "Operations", "Audit trail", "Owners"]);
+  expect(links.slice(-13)).toEqual([
+    "Settings",
+    "Business profile",
+    "Lists",
+    "People and access",
+    "Owners and Global Admins",
+    "Roles",
+    "Approval rules",
+    "Connections",
+    "Ask assistant",
+    "Alerts and emails",
+    "Security",
+    "App health",
+    "Audit trail",
+  ]);
   expect(links).not.toContain("Invoices");
+  // One job per tab, under three headings (0102).
+  for (const heading of ["Your business", "People", "The app"]) expect(within(menu).getAllByText(heading).length).toBeGreaterThan(0);
   expect(within(menu).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/admin");
   expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+});
+
+test("the Settings home lists every tab with what it does (0102)", async () => {
+  renderApp({ api: fakeApi([RoleKey.Owner]) }, "/admin");
+  const people = await screen.findByRole("region", { name: "People" });
+  const card = within(people).getByRole("link", { name: /People and access/ });
+  expect(card).toHaveAttribute("href", "/admin/access");
+  expect(card).toHaveTextContent(/review it every 90 days/);
+  expect(within(screen.getByRole("region", { name: "The app" })).getByRole("link", { name: /Security/ })).toHaveAttribute("href", "/admin/security");
+  expect(within(screen.getByRole("region", { name: "Your business" })).getByRole("link", { name: /Lists/ })).toHaveAttribute("href", "/admin/lists");
+});
+
+test("old invitation links open People and access on the invite form (0102)", async () => {
+  renderApp({ api: fakeApi([RoleKey.Owner]) }, "/admin/invitations");
+  expect(await screen.findByRole("heading", { level: 1, name: "People and access" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "They're new: send an invite" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the welcome link asks the owner to sign in first", async () => {
@@ -141,16 +173,22 @@ test("the welcome form offers a retry when time zones fail to load", async () =>
   expect(await screen.findByRole("option", { name: "America/Chicago" })).toBeInTheDocument();
 });
 
-test("the owner gives Admin access, which waits 24 hours, and edits limits", async () => {
-  renderApp({ api: fakeApi([RoleKey.Owner]) }, "/admin");
-  expect(await screen.findByRole("heading", { name: "People and access" })).toBeInTheDocument();
+test("the owner gives Admin access, which waits 24 hours", async () => {
+  renderApp({ api: fakeApi([RoleKey.Owner]) }, "/admin/access");
+  expect(await screen.findByRole("heading", { name: "Who has access" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open the review" })).toHaveAttribute("href", "/admin/access-review");
+  fireEvent.click(screen.getByRole("button", { name: "They already use Business OS" }));
   fireEvent.change(screen.getByLabelText("Sign-in ID"), { target: { value: "2vxsx-fae" } });
   fireEvent.change(screen.getByLabelText("Role"), { target: { value: RoleKey.Admin } });
   fireEvent.click(screen.getByRole("button", { name: "Give access" }));
   expect(await screen.findByText(/starts in 24 hours/)).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: "Waiting to start" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+});
 
+test("the owner edits approval limits on Approval rules (0102)", async () => {
+  renderApp({ api: fakeApi([RoleKey.Owner]) }, "/admin/approvals");
+  expect(await screen.findByRole("heading", { level: 1, name: "Approval rules" })).toBeInTheDocument();
   const field = await screen.findByLabelText("Manual journals, Accountant");
   expect(field).toHaveValue("5000.00");
   fireEvent.change(field, { target: { value: "1,000" } });
@@ -159,9 +197,12 @@ test("the owner gives Admin access, which waits 24 hours, and edits limits", asy
 });
 
 test("an admin sees limits but can't change them, and can't hand out Admin", async () => {
-  renderApp({ api: fakeApi([RoleKey.Admin]) }, "/admin");
+  renderApp({ api: fakeApi([RoleKey.Admin]) }, "/admin/approvals");
   expect(await screen.findByText("$5,000.00")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  cleanup();
+  renderApp({ api: fakeApi([RoleKey.Admin]) }, "/admin/access");
+  fireEvent.click(await screen.findByRole("button", { name: "They already use Business OS" }));
   const roleOptions = within(screen.getByLabelText("Role"))
     .getAllByRole("option")
     .map((o) => o.textContent);
@@ -174,15 +215,19 @@ test("a failed pending-grants load is shown, not hidden", async () => {
   api.list_pending_grants = async () => {
     throw new Error("offline");
   };
-  renderApp({ api }, "/admin");
+  renderApp({ api }, "/admin/access");
   expect(await screen.findByText(/Couldn't load the grants waiting to start/)).toBeInTheDocument();
 });
 
 test("an owner in oversee mode reads access and limits but gets no actions", async () => {
-  renderApp({ api: fakeApi([RoleKey.Owner], AccessMode.Oversee) }, "/admin");
+  renderApp({ api: fakeApi([RoleKey.Owner], AccessMode.Oversee) }, "/admin/approvals");
   expect(await screen.findByText("$5,000.00")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Give access" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  cleanup();
+  renderApp({ api: fakeApi([RoleKey.Owner], AccessMode.Oversee) }, "/admin/access");
+  expect(await screen.findByRole("heading", { name: "Who has access" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "They already use Business OS" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Give access" })).not.toBeInTheDocument();
 });
 
 test("the owner changes someone's role instead of a second invite, and sees anyone with two roles", async () => {
@@ -196,7 +241,7 @@ test("the owner changes someone's role instead of a second invite, and sees anyo
   api.list_grants = async () => ({ __kind__: "Ok", Ok: [...own.Ok.grants, ...theirs] });
   const change = vi.fn(async () => ({ __kind__: "Ok" as const, Ok: 9n }));
   (api as unknown as { change_role: typeof change }).change_role = change;
-  renderApp({ api }, "/admin");
+  renderApp({ api }, "/admin/access");
   const stacked = await screen.findByRole("region", { name: "More than one role" });
   expect(stacked).toHaveTextContent(/Staff, Accountant/);
   fireEvent.click(screen.getAllByRole("button", { name: "Change role" })[0]);

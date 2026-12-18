@@ -73,7 +73,8 @@ type Actions = {
   bulk: BulkActions;
 };
 
-export function InvitationsPage() {
+/** Inviting someone new; `embedded` on Settings › People and access, which gives the heading (0102). */
+export function InvitationsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { api, principal } = useAuth();
   const me = useMe();
   const grants = me.data?.grants ?? [];
@@ -130,6 +131,7 @@ export function InvitationsPage() {
       listAt={listNode}
       onListAt={setListAt}
       actions={actions}
+      embedded={embedded}
     />
   );
 }
@@ -144,6 +146,7 @@ export function InvitationsScreen({
   listAt,
   onListAt,
   actions,
+  embedded = false,
 }: {
   me: string;
   held: readonly RoleKey[];
@@ -155,6 +158,8 @@ export function InvitationsScreen({
   listAt?: bigint;
   onListAt: (id: bigint) => void;
   actions: Actions;
+  /** Inside People and access: no page title of its own. */
+  embedded?: boolean;
 }) {
   const roles = inviteRoles(held, adminsExist);
   const places = useMemo(() => new Map(nodes.map((n) => [n.id, n.name])), [nodes]);
@@ -175,6 +180,7 @@ export function InvitationsScreen({
     window.history.replaceState(window.history.state, "", url);
   };
   if (roles.length === 0) {
+    if (embedded) return null;
     return (
       <section>
         <h1 className="text-2xl font-semibold">{t("invite.title")}</h1>
@@ -184,8 +190,14 @@ export function InvitationsScreen({
   }
   return (
     <section className="max-w-2xl">
-      <h1 className="text-2xl font-semibold">{t("invite.title")}</h1>
-      <p className="mt-1 text-slate-600 dark:text-slate-400">{t("invite.help")}</p>
+      {embedded ? (
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t("invite.help")}</p>
+      ) : (
+        <>
+          <h1 className="text-2xl font-semibold">{t("invite.title")}</h1>
+          <p className="mt-1 text-slate-600 dark:text-slate-400">{t("invite.help")}</p>
+        </>
+      )}
       <nav className="mt-4 flex gap-1" aria-label={t("bulk.how")}>
         {(["one", "spreadsheet"] as const).map((k) => (
           <button key={k} type="button" aria-pressed={tab === k} className={`rounded-md px-3 py-2 text-sm ${tab === k ? "bg-teal-50 font-semibold dark:bg-teal-950" : ""}`} onClick={() => pickTab(k)}>

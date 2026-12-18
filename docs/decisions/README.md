@@ -105,6 +105,7 @@ Each file records one approved decision: what was decided, why, and what it rule
 | [0099](0099-sign-in-changes-prove-the-person.md) | Moving or changing a sign-in proves the person: a move link needs the person's verified email or is let in with a code; the sign-in ID on a person's page is read-only until Edit and needs a code to change | 2026-12-17 | Accepted (#723) |
 | [0100](0100-everyone-with-access-is-on-team.md) | Everyone with access is on Team: anyone without a directory record adds their name at sign-in (#727) | 2026-12-17 | Accepted |
 | [0101](0101-my-work-for-owners-without-a-job.md) | My work shows for every Owner and Global Admin, job or not; with no job it offers Add my job on Team (#731) | 2026-12-17 | Accepted |
+| [0102](0102-settings-one-job-per-tab.md) | Settings: one job per tab. A Settings home and 12 tabs under Your business, People and The app; Dashboards builder and Loans and past years move out (#733) | 2026-12-17 | Accepted |
 
 ## Adding or changing a decision
 
