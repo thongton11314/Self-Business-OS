@@ -219,6 +219,8 @@ fn the_staging_run_works_without_moving_the_clock() {
         "home targets",
         "loans",
         "pay periods posted",
+        "open shifts posted",
+        "availability set",
     ] {
         assert_eq!(
             again.counts.get(what),

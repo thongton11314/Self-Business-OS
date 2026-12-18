@@ -128,6 +128,92 @@ pub(super) fn fill(d: &dyn Driver, o: &mut Outcome) {
     licenses(d, o, &mut rng, &today);
     repeating_bills(d, o, &today);
     loans(d, o, &today);
+    shifts_ahead(d, o, &today);
+}
+
+/// Open shifts and availability (#676; the screens #596 and #597 added): at
+/// each shop, the manager posts an open Saturday shift and one of their staff
+/// asks for it, and the manager sets that person's availability (Sundays off,
+/// at most 32 hours a week). Skipped at a place that has an open shift ahead.
+fn shifts_ahead(d: &dyn Driver, o: &mut Outcome, today: &str) {
+    use organization::availability_api::{AvailabilityDay, AvailabilityInput};
+    use organization::shift_requests_api::{OpenShiftView, ShiftAskInput, ShiftSlotInput};
+    // The Saturday at least two days out (Monday is 0).
+    let mut day = add_days(today, 2);
+    while super::day_of_week(&day) != 5 {
+        day = add_days(&day, 1);
+    }
+    for c in o.loading().filter(|c| c.sells.is_shop()).collect::<Vec<_>>() {
+        let (start_min, end_min): (u16, u16) = match c.sells {
+            Sells::Salon => (600, 1080),
+            Sells::Bakery => (390, 750),
+            _ => (960, 1410),
+        };
+        for p in c.places {
+            let place = o.places[p.key];
+            let manager = manager_of(p.key);
+            let open: Vec<OpenShiftView> =
+                ok("open shifts", read(d, manager, "open_shifts_at", (place,)));
+            if !open.is_empty() {
+                continue;
+            }
+            let id: u64 = ok(
+                "the manager posts an open shift",
+                call(
+                    d,
+                    manager,
+                    "post_open_shift",
+                    (ShiftSlotInput {
+                        place_id: place,
+                        day: day.clone(),
+                        start_min,
+                        end_min,
+                        note: Some("Busy Saturday: one more pair of hands".into()),
+                    },),
+                ),
+            );
+            o.count("open shifts posted", 1);
+            let Some(s) = staff_at(p.key).into_iter().find(|s| s.slug != LEAVER) else {
+                continue;
+            };
+            let asked: ApiResult<u64> = call(
+                d,
+                s.slug,
+                "ask_for_shift",
+                (ShiftAskInput::Open {
+                    open_shift_id: id,
+                    note: Some("I can take it".into()),
+                },),
+            );
+            // On staging someone whose directory record isn't linked to their
+            // sign-in can't ask; locally everyone can.
+            if asked.is_ok() || d.moves_clock() {
+                ok::<u64>("staff ask for the open shift", asked);
+                o.count("open shifts asked for", 1);
+            }
+            let mut days = vec![AvailabilityDay::Any; 6];
+            days.push(AvailabilityDay::Off);
+            ok::<u64>(
+                "the manager sets when they can work",
+                call(
+                    d,
+                    manager,
+                    "set_availability",
+                    (
+                        o.people[s.slug],
+                        AvailabilityInput {
+                            effective_from: today.into(),
+                            days,
+                            max_week_min: Some(32 * 60),
+                            open_alerts: true,
+                            note: Some("School on Sundays".into()),
+                        },
+                    ),
+                ),
+            );
+            o.count("availability set", 1);
+        }
+    }
 }
 
 /// The business's loans (Accounting › Loans, #676): an equipment loan for the
