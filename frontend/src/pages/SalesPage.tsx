@@ -26,6 +26,8 @@ import {
 } from "../bindings/organization/organization";
 import { uploadFile } from "../api/files";
 import { useMe, useNodes } from "../shell/data";
+import { useScope } from "../shell/Shell";
+import { underScope } from "../shell/company";
 import { CashDrawers, type CashActions } from "./CashDrawer";
 import { CustomersSection } from "./CustomersSection";
 import { PosImport, type PosImportActions } from "./PosImport";
@@ -128,8 +130,13 @@ export function SalesPage() {
   const connections = useQuery({ queryKey: ["pos-connections", principal], enabled: !!api, queryFn: async () => ok(await api!.list_pos_connections()) });
   const items = useQuery({ queryKey: ["pos-items", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.list_pos_items()) });
   const catalogs = useQuery({ queryKey: ["catalogs", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.list_catalogs()) });
-  const drawers = useQuery({ queryKey: ["cash-drawers", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.list_cash_drawers(null)) });
-  const toReview = useQuery({ queryKey: ["cash-review", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.cash_closes_to_review()) });
+  const allDrawers = useQuery({ queryKey: ["cash-drawers", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.list_cash_drawers(null)) });
+  const allToReview = useQuery({ queryKey: ["cash-review", principal], enabled: !!api, retry: false, queryFn: async () => ok(await api!.cash_closes_to_review()) });
+  // Drawers follow the top bar: a company picked there shows only its drawers (#743).
+  const scope = useScope();
+  const here = (unit: bigint) => underScope(nodes, scope, unit);
+  const drawers = { data: allDrawers.data?.filter((d) => here(d.unit_id)) };
+  const toReview = { data: allToReview.data?.filter((c) => here(c.unit_id)) };
   const yesterday = periodRanges("yesterday", now).range.from;
   // A drawer the person can close that has no count for yesterday goes to Needs you.
   const uncounted = useQuery({
@@ -170,7 +177,7 @@ export function SalesPage() {
   // canister decides, this only hides a tab nobody else could use.
   const grants = useMe().data?.grants ?? [];
   const runsDrawers = grants.some((g) => g.mode === AccessMode.Operate && (g.role === RoleKey.Owner || g.role === RoleKey.Admin || g.role === RoleKey.LocationManager));
-  const places = nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived);
+  const places = nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived && here(n.id));
   const canManage = items.data !== undefined;
   const nothingConnected = connections.data !== undefined && connections.data.connections.length === 0;
   const needs = needsYou(

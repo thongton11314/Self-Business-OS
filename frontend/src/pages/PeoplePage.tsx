@@ -15,6 +15,7 @@ import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { NodeKindKey, PayTypeKey, type JobInputView, type JobTitleView, type JobView, type NodeView, type PersonInputView, type PersonView } from "../bindings/organization/organization";
 import { useNodes } from "../shell/data";
+import { useScope } from "../shell/Shell";
 import { HrKeys, Sensitive } from "../people/Sensitive";
 import { getLang, translate, useT } from "../i18n";
 import { Avatar } from "../people/Avatar";
@@ -87,6 +88,7 @@ export function PeoplePage() {
   const qc = useQueryClient();
   const people = useQuery({ queryKey: ["people", principal], enabled: !!api, queryFn: async () => ok(await api!.list_people(null)) });
   const nodes = useNodes(true);
+  const scope = useScope();
   const { t } = useT();
   const catalogs = useQuery({ queryKey: ["catalogs", principal], enabled: !!api, queryFn: async () => ok(await api!.list_catalogs()) });
   const style = useWorkStyle();
@@ -121,6 +123,7 @@ export function PeoplePage() {
         moves={api ? { api, link: moveFromLink(window.location.search) } : undefined}
         initialQuery={new URLSearchParams(window.location.search).get("q") ?? ""}
         openPerson={personFromLink(window.location.search)}
+        startPlace={scope}
         remoteByDefault={style.data === WorkStyleKey.Remote}
         privateDetails={(p) => (
           <>
@@ -150,7 +153,10 @@ export function PeopleScreen({
   moves,
   initialQuery = "",
   openPerson,
+  startPlace,
 }: {
+  /** The top bar's company or place, which the place filter starts on (#743). */
+  startPlace?: bigint;
   /** A person to open first, from `?person=` in the address (#731). */
   openPerson?: bigint;
   /** A search to start with, from `?q=` in the address (#694). */
@@ -172,7 +178,8 @@ export function PeopleScreen({
 }) {
   const [former, setFormer] = useState(false);
   const { t } = useT();
-  const [place, setPlace] = useState("");
+  const [picked, setPlace] = useState<string>();
+  const place = picked ?? (startPlace !== undefined && nodes.some((n) => n.id === startPlace && n.kind !== NodeKindKey.Organization) ? String(startPlace) : "");
   const [query, setQuery] = useState(initialQuery);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<PersonView | null>(null);

@@ -7,6 +7,7 @@ import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import { NodeKindKey, type NodeView } from "../bindings/organization/organization";
 import { input } from "../books/style";
+import { pathToRoot } from "../nav/scope";
 import { useScope, useSetScope } from "./Shell";
 import { useT } from "../i18n";
 
@@ -46,6 +47,30 @@ export function chooseCompany(companies: readonly NodeView[], fromScope?: bigint
   return companies[0]?.id;
 }
 
+/** A company with a location or office under it; a holding company with none is empty (#743). */
+function hasPlaces(nodes: readonly NodeView[], company: bigint): boolean {
+  return nodes.some((n) => !n.archived && n.id !== company && n.legal_entity_id === company && n.kind !== NodeKindKey.LegalEntity);
+}
+
+/** Whether a place sits under the top bar's scope; the whole organization holds everything. */
+export function underScope(nodes: readonly NodeView[], scope: bigint | undefined, place: bigint): boolean {
+  const at = nodes.find((n) => n.id === scope);
+  if (!at || at.kind === NodeKindKey.Organization) return true;
+  return pathToRoot(nodes, place).includes(at.id);
+}
+
+/**
+ * Where a page's own place picker starts (#743): the top-bar place when the
+ * list has it, else the first place in the company the money screens show (a
+ * location before the company itself), else the first in the list.
+ */
+export function startPlace(places: readonly NodeView[], nodes: readonly NodeView[], scope: bigint | undefined, company: bigint | undefined): bigint | undefined {
+  const atScope = places.find((p) => p.id === scope);
+  if (atScope && atScope.kind !== NodeKindKey.LegalEntity) return atScope.id;
+  const inCompany = places.filter((p) => companyAt(nodes, p.id) === company);
+  return (inCompany.find((p) => p.kind !== NodeKindKey.LegalEntity) ?? inCompany[0] ?? places[0])?.id;
+}
+
 function readRemembered(): bigint | undefined {
   try {
     const v = localStorage.getItem(COMPANY_KEY);
@@ -72,7 +97,9 @@ export function useCompany(nodes: readonly NodeView[]) {
     queryFn: async () => ok(await api!.home_view()),
     retry: false,
   });
-  const company = chooseCompany(companies, fromScope, remembered, busiestCompany(home.data?.places ?? []));
+  // Last resort, the first company with places: never an empty holding company (#743).
+  const ordered = [...companies.filter((c) => hasPlaces(nodes, c.id)), ...companies.filter((c) => !hasPlaces(nodes, c.id))];
+  const company = chooseCompany(ordered, fromScope, remembered, busiestCompany(home.data?.places ?? []));
   return {
     company,
     companies,
@@ -87,6 +114,13 @@ export function useCompany(nodes: readonly NodeView[]) {
       setScope(id);
     },
   };
+}
+
+/** The start of a page's own place picker, from the top bar (#743). */
+export function useStartPlace(places: readonly NodeView[], nodes: readonly NodeView[]): bigint | undefined {
+  const scope = useScope();
+  const { company } = useCompany(nodes);
+  return startPlace(places, nodes, scope, company);
 }
 
 /** The inline question shown only while the top bar is on the whole organization. */

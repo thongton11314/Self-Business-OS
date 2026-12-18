@@ -5,6 +5,7 @@
 // every grant at local midnight after it.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useCompany } from "../shell/company";
 import { ok, type Api } from "../api/organization";
 import { useAuth } from "../auth/auth";
 import {
@@ -63,7 +64,10 @@ const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function HiringPanel({ nodes, titles }: { nodes: readonly NodeView[]; titles: readonly JobTitleView[] }) {
   const { api, principal } = useAuth();
   const companies = nodes.filter((n) => n.kind === NodeKindKey.LegalEntity && !n.archived);
-  const [company, setCompany] = useState(companies[0]?.id);
+  // Starts on the top bar's company, never an empty holding company (#743).
+  const fromTopBar = useCompany(nodes).company;
+  const [picked, setCompany] = useState<bigint>();
+  const company = picked ?? fromTopBar ?? companies[0]?.id;
   if (!api || company === undefined) return null;
   return <HiringScreen api={api} principal={String(principal ?? "")} company={company} companies={companies} setCompany={setCompany} nodes={nodes} titles={titles} />;
 }

@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { NodeKindKey, type NodeView } from "../bindings/organization/organization";
-import { busiestCompany, chooseCompany, companyAt, CompanyAsk, COMPANY_KEY, useCompany } from "./company";
+import { busiestCompany, chooseCompany, companyAt, CompanyAsk, COMPANY_KEY, startPlace, underScope, useCompany } from "./company";
 import { ScopeProvider, SetScopeProvider } from "./Shell";
 
 vi.mock("../auth/auth", () => ({ useAuth: () => ({ api: undefined, principal: undefined }) }));
@@ -94,5 +94,34 @@ describe("the inline company question", () => {
     localStorage.setItem(COMPANY_KEY, "3");
     render(wrap(ORG.id, vi.fn(), <Probe />));
     expect(screen.getByRole("status").textContent).toBe("3");
+  });
+});
+
+// #743: page place pickers start on the top bar, and never on an empty holding company.
+describe("where a page's own place picker starts", () => {
+  const OFFICE = node(5n, NodeKindKey.Location, "Quiet Nails Elm St", 2n, 2n);
+  const ALL = [...NODES, OFFICE];
+  const places = ALL.filter((n) => n.kind !== NodeKindKey.Organization);
+
+  it("starts on the top bar's place, or the first location in the top bar's company", () => {
+    expect(startPlace(places, ALL, SHOP.id, LOTUS.id)).toBe(SHOP.id);
+    expect(startPlace(places, ALL, LOTUS.id, LOTUS.id)).toBe(SHOP.id);
+    expect(startPlace(places, ALL, NAIL.id, NAIL.id)).toBe(OFFICE.id);
+    // A list of companies only: the company itself.
+    expect(startPlace([NAIL, LOTUS], ALL, LOTUS.id, LOTUS.id)).toBe(LOTUS.id);
+    expect(startPlace(places, ALL, ORG.id, undefined)).toBe(NAIL.id);
+  });
+
+  it("on the whole organization, a company with places comes before an empty one", () => {
+    render(wrap(ORG.id, vi.fn(), <Probe />));
+    expect(screen.getByRole("status").textContent).toBe("3");
+  });
+
+  it("knows which places sit under the top bar", () => {
+    expect(underScope(ALL, ORG.id, OFFICE.id)).toBe(true);
+    expect(underScope(ALL, undefined, OFFICE.id)).toBe(true);
+    expect(underScope(ALL, LOTUS.id, SHOP.id)).toBe(true);
+    expect(underScope(ALL, LOTUS.id, OFFICE.id)).toBe(false);
+    expect(underScope(ALL, SHOP.id, SHOP.id)).toBe(true);
   });
 });
