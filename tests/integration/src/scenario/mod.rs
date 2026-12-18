@@ -454,7 +454,14 @@ fn access_report(d: &dyn Driver, grants: &[GrantView]) {
             .collect();
         eprintln!("access: {} ({}): {:?}", p.slug, d.principal(p.slug), mine);
     }
-    for action in ["access.", "owner", "handover", "signin_move", "person."] {
+    for action in [
+        "access.",
+        "role.",
+        "owner",
+        "handover",
+        "signin_move",
+        "person.",
+    ] {
         let page: ApiResult<AuditPageView> = read(
             d,
             RUNNER,
@@ -484,8 +491,9 @@ fn access_report(d: &dyn Driver, grants: &[GrantView]) {
                         .map(|(_, slug)| *slug)
                         .collect();
                     let by = names.get(&r.actor).copied();
-                    // "grant:N" names no one, so those rows always print.
-                    if by.is_none() && about.is_empty() && !record.starts_with("grant:") {
+                    // "grant:N" and "role:key" name no one, so those rows always print.
+                    let plain = record.starts_with("grant:") || record.starts_with("role:");
+                    if by.is_none() && about.is_empty() && !plain {
                         continue;
                     }
                     eprintln!(
