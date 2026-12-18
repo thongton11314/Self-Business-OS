@@ -15,7 +15,7 @@ pocket-ic = "16.1.0"
 organization = { path = "../../canisters/organization" }
 serde.workspace = true
 # SHA-256 of test files (#79).
-sha2 = "0.10"
+sha2 = "0.11"
 # Benchmark scenarios and budgets (tests/benchmarks.rs).
 bos-core = { path = "../../canisters/organization/core", features = ["bench"] }
 
