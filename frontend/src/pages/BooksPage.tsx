@@ -9,7 +9,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useEffect, useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { NodeKindKey, RecordKind, RoleKey, type CloseCheckState, type CloseItem, type NodeView } from "../bindings/organization/organization";
+import { NodeKindKey, RecordKind, type CloseCheckState, type CloseItem, type NodeView } from "../bindings/organization/organization";
 import { AccountsTab, JournalsTab, LedgerTab, OpeningTab, PeriodDetail, PeriodsList, TrialBalanceTab } from "../books/BooksTabs";
 import { JournalForm } from "../books/JournalForm";
 import { IntercompanyForm } from "../books/IntercompanyForm";
@@ -22,6 +22,7 @@ import { useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
 import { useT, type MessageKey } from "../i18n";
 import { withRequestKey } from "../api/requestKey";
+import { pageRights } from "../nav/rights";
 
 export const TABS = ["Accounts", "New entry", "Journals", "Trial balance", "General ledger", "Periods", "Opening balances", "Share files", "Between companies"] as const;
 export type Tab = (typeof TABS)[number];
@@ -67,11 +68,11 @@ export function BooksPage() {
   const [glUnit, setGlUnit] = useState<bigint | undefined>();
   const [month, setMonth] = useState<number | undefined>();
 
-  const has = (...r: RoleKey[]) => r.some((x) => roles.includes(x));
-  const canDraft = has(RoleKey.Accountant);
-  const canShare = has(RoleKey.Accountant, RoleKey.Owner, RoleKey.Cpa);
-  const canApprove = has(RoleKey.Accountant, RoleKey.FinanceController, RoleKey.Owner);
-  const rights = { close: has(RoleKey.Accountant), signOff: has(RoleKey.FinanceController, RoleKey.Owner), reopen: has(RoleKey.Owner) };
+  const books = pageRights(roles).books;
+  const canDraft = books.draft;
+  const canShare = books.share;
+  const canApprove = books.approve;
+  const rights = { close: books.close, signOff: books.signOff, reopen: books.reopen };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -198,7 +199,7 @@ export function BooksPage() {
             add: (code, name, account_type, bank) => run(async () => ok(await api!.create_account({ legal_entity_id: entity!, code, name, account_type, bank }))),
             rename: (id, name) => run(async () => ok(await api!.rename_account(id, name))),
             setArchived: (id, a) => run(async () => ok(await (a ? api!.archive_account(id) : api!.restore_account(id)))),
-            setBank: has(RoleKey.Owner) ? (id, b) => run(async () => ok(await api!.set_bank_ledger_account(id, b))) : undefined,
+            setBank: books.setBank ? (id, b) => run(async () => ok(await api!.set_bank_ledger_account(id, b))) : undefined,
           }}
         />
       )}

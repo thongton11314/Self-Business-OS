@@ -196,10 +196,11 @@ test("the owner edits approval limits on Approval rules (0102)", async () => {
   expect(await screen.findByLabelText("Manual journals, Accountant")).toBeInTheDocument();
 });
 
-test("an admin sees limits but can't change them, and can't hand out Admin", async () => {
+// A Global Admin holds every Owner permission, approval limits included (0088, #739).
+test("an admin changes limits as the owner does, and can't hand out Admin", async () => {
   renderApp({ api: fakeApi([RoleKey.Admin]) }, "/admin/approvals");
-  expect(await screen.findByText("$5,000.00")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  expect((await screen.findAllByRole("button", { name: "Save" })).length).toBeGreaterThan(0);
+  expect(screen.queryByText("$5,000.00")).not.toBeInTheDocument();
   cleanup();
   renderApp({ api: fakeApi([RoleKey.Admin]) }, "/admin/access");
   fireEvent.click(await screen.findByRole("button", { name: "They already use Business OS" }));

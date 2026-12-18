@@ -125,7 +125,7 @@ export function OwnerHandoverScreen({
         { done: false, title: t(co ? "owner.step.becomesCo" : "owner.step.becomes", { name: open.to_name }), detail: t("owner.step.becomesDetail") },
       ]
     : [];
-  const endedKey = !open && handover ? ENDED[handover.status] : undefined;
+  const endedKey = !open && handover && endedRecently(handover, now) ? ENDED[handover.status] : undefined;
   return (
     <section className="max-w-3xl">
       <h1 className="text-2xl font-semibold">{t("owner.title")}</h1>
@@ -457,6 +457,17 @@ export function OwnersPanel({ me, overview, now, actions }: { me: string; overvi
       )}
     </div>
   );
+}
+
+/** A week after it closed, how the last handover ended is old news (#744). */
+const ENDED_SHOWN_NS = 7n * 24n * 3_600_000_000_000n;
+
+/**
+ * Whether to say how the last handover ended: only a co-owner add (0094 ended
+ * full handovers) that closed in the last week.
+ */
+export function endedRecently(h: Pick<HandoverView, "co_owner" | "closed_at_ns">, now: bigint): boolean {
+  return !!h.co_owner && h.closed_at_ns !== undefined && now - h.closed_at_ns < ENDED_SHOWN_NS;
 }
 
 export function OwnerHandoverPage() {

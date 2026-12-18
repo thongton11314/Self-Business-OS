@@ -5,7 +5,6 @@
 // tab bar between money going out and money coming in.
 import type { ReactNode } from "react";
 import { useTabParam } from "../nav/tabs";
-import { RoleKey } from "../bindings/organization/organization";
 import { peekDraft } from "../assistant/drafts";
 import { useAuth } from "../auth/auth";
 import { ClientsList, InvoicesTab } from "../invoices/InvoicesTab";
@@ -17,6 +16,7 @@ import { CompanyAsk, useCompany } from "../shell/company";
 import { unitsOf } from "./BooksPage";
 import { useT, type MessageKey } from "../i18n";
 import { button } from "../books/style";
+import { pageRights } from "../nav/rights";
 
 type Tab = "bills" | "vendors" | "repeating" | "invoices" | "clients";
 const TITLE: Record<Tab, MessageKey> = { bills: "bill.tab.bills", vendors: "bill.vendors", repeating: "bill.repeatingBills", invoices: "bill.invoices", clients: "bill.clients" };
@@ -29,16 +29,9 @@ export function BillsPage() {
   const nodes = useNodes(true).data ?? [];
   const pick = useCompany(nodes);
   const company = pick.companies.find((c) => c.id === pick.company);
-  const has = (...r: RoleKey[]) => r.some((x) => roles.includes(x));
-  const rights = {
-    work: has(RoleKey.Accountant),
-    approveCredits: has(RoleKey.Owner),
-  };
-  const billRights = {
-    enter: has(RoleKey.Accountant, RoleKey.FinanceController, RoleKey.Owner),
-    approve: has(RoleKey.Accountant, RoleKey.FinanceController, RoleKey.LocationManager, RoleKey.Owner),
-    pay: has(RoleKey.Accountant, RoleKey.FinanceController, RoleKey.Owner),
-  };
+  const allRights = pageRights(roles);
+  const rights = allRights.invoices;
+  const billRights = allRights.bills;
   const [tab, setTab] = useTabParam<Tab>(["bills", "vendors", "repeating", "invoices", "clients"], peekDraft("Invoice") ? "invoices" : "bills");
 
   const header = (extra: ReactNode) => (

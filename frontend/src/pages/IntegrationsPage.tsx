@@ -5,8 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { IntegrationStatus, RoleKey, type ConnectIntegration, type IntegrationCard, type IntegrationsView } from "../bindings/organization/organization";
+import { IntegrationStatus, type ConnectIntegration, type IntegrationCard, type IntegrationsView } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
+import { hasOwnerPowers } from "../nav/roles";
 import { AskSettingsCard } from "../assistant/AskSettings";
 import { OutsideAssistantCard } from "../assistant/OutsideAssistant";
 import { FeedAccounts } from "./FeedAccounts";
@@ -166,7 +167,7 @@ export function OwnerAlerts() {
       await qc.invalidateQueries({ queryKey: key });
     },
   };
-  return <AlertAddress view={page.data} isOwner={roles.includes(RoleKey.Owner)} actions={actions} />;
+  return <AlertAddress view={page.data} isOwner={hasOwnerPowers(roles)} actions={actions} />;
 }
 
 /** Settings › Ask assistant (0102): the model, spend limit and outside assistants, moved from Connections. */

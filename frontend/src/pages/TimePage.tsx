@@ -16,17 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import {
-  RoleKey,
-  TagRuleScope,
-  type ClockOutRequest,
-  type ClockProof,
-  type MyTimeView,
-  type NodeView,
-  type TagRuleView,
-  type TimeEntryView,
-  type TimeTag,
-} from "../bindings/organization/organization";
+import { TagRuleScope, type ClockOutRequest, type ClockProof, type MyTimeView, type NodeView, type TagRuleView, type TimeEntryView, type TimeTag } from "../bindings/organization/organization";
 import { useMe, useNodes } from "../shell/data";
 import { dollars, parseDollars } from "./AdminPage";
 import { TimeOffSection } from "./TimeOffScreens";
@@ -39,6 +29,7 @@ import { useScope } from "../shell/Shell";
 import { TimelineTab } from "../time/Timeline";
 import { TeamHoursTab } from "../time/TeamHours";
 import { FIELD, SECONDARY } from "../ui/controls";
+import { pageRights } from "../nav/rights";
 
 const input = FIELD;
 const button = SECONDARY;
@@ -106,8 +97,9 @@ export function TimePage() {
   const { api, principal } = useAuth();
   const me = useMe();
   const roles = new Set((me.data?.grants ?? []).map((g) => g.role));
-  const sees = [RoleKey.Owner, RoleKey.LocationManager, RoleKey.HrManager].some((r) => roles.has(r));
-  const manages = [RoleKey.Owner, RoleKey.Admin].some((r) => roles.has(r));
+  const timeRights = pageRights([...roles]).time;
+  const sees = timeRights.sees;
+  const manages = timeRights.manages;
   const nodes = useNodes(true);
   const [now] = useState(() => Date.now());
   const mine = useQuery({
@@ -118,7 +110,7 @@ export function TimePage() {
   const team = useQuery({ queryKey: ["clocked_in", principal], enabled: !!api && sees, queryFn: async () => ok(await api!.clocked_in()) });
   const rules = useQuery({ queryKey: ["time_tag_rules", principal], enabled: !!api && manages, queryFn: async () => ok(await api!.time_tag_rules()) });
   const checks = useQuery({ queryKey: ["clock_check_settings", principal], enabled: !!api && manages, queryFn: async () => ok(await api!.clock_check_settings()) });
-  const approves = [RoleKey.Owner, RoleKey.LocationManager].some((r) => roles.has(r));
+  const approves = timeRights.approves;
   const clockRules = useQuery({ queryKey: ["clock_rules", principal], enabled: !!api && manages, queryFn: async () => ok(await api!.clock_rules()) });
   const fixes = useQuery({ queryKey: ["time_fixes_to_approve", principal], enabled: !!api && approves, queryFn: async () => ok(await api!.time_fixes_to_approve()) });
   const [weeksBack, setWeeksBack] = useState(0);
@@ -134,9 +126,9 @@ export function TimePage() {
   const { t, tn } = useT();
   const plans = sees || manages;
   // Owners and admins rarely clock in: Team hours opens first for them (#535).
-  const leads = [RoleKey.Owner, RoleKey.Admin].some((r) => roles.has(r));
+  const leads = timeRights.leads;
   // Labor cost on Team hours: the roles that read the books (#547).
-  const readsBooks = [RoleKey.Owner, RoleKey.FinanceController, RoleKey.Accountant, RoleKey.Cpa].some((r) => roles.has(r));
+  const readsBooks = timeRights.readsBooks;
   const [tab, setTab] = useTabParam(plans ? (["clock", "shifts", "hours", "timeline", "schedule"] as const) : (["clock", "shifts", "timeline"] as const), leads ? "hours" : "clock");
   // Shift requests (#595): for people on the team list.
   const onTeam = !!mine.data?.in_directory;
