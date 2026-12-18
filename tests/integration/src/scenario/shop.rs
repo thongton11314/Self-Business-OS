@@ -536,7 +536,8 @@ pub fn sign_documents(d: &dyn Driver, o: &mut Outcome) {
         .collect::<Vec<_>>()
     {
         let company = o.companies[c.key];
-        let have: Vec<HrDocView> = ok("documents", read(d, OWNER, "hr_docs", (company,)));
+        // HR looks: on staging nobody signs as the owner (#676).
+        let have: Vec<HrDocView> = ok("documents", read(d, "linh-tran", "hr_docs", (company,)));
         if !have.is_empty() {
             continue;
         }

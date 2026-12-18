@@ -236,7 +236,7 @@ fn version_10(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
             if !d.moves_clock() {
                 let list: ApiResult<Vec<CustomerSummaryView>> = read(
                     d,
-                    super::OWNER,
+                    data::manager_of(p.key),
                     "list_customers",
                     (CustomerFilter {
                         name: None,
