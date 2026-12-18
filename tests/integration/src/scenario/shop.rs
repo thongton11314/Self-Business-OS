@@ -536,16 +536,16 @@ pub fn sign_documents(d: &dyn Driver, o: &mut Outcome) {
         .collect::<Vec<_>>()
     {
         let company = o.companies[c.key];
-        // HR looks: on staging nobody signs as the owner (#676).
+        // HR looks and writes: on staging nobody signs as the owner (#676).
         let have: Vec<HrDocView> = ok("documents", read(d, "linh-tran", "hr_docs", (company,)));
         if !have.is_empty() {
             continue;
         }
         let doc: u64 = ok(
-            "owner adds the tips policy",
+            "HR adds the tips policy",
             call(
                 d,
-                OWNER,
+                "linh-tran",
                 "save_hr_doc",
                 (HrDocInput {
                     id: None,
@@ -558,10 +558,10 @@ pub fn sign_documents(d: &dyn Driver, o: &mut Outcome) {
             ),
         );
         ok::<u64>(
-            "owner publishes the tips policy",
+            "HR publishes the tips policy",
             call(
                 d,
-                OWNER,
+                "linh-tran",
                 "publish_hr_doc",
                 (
                     doc,

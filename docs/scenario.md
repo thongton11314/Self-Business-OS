@@ -146,7 +146,7 @@ A company whose people's access hasn't started yet (the runner's grants start 24
 | Ethan and Sofia clock in every weekday; Monday timesheets; hourly invoices from approved hours | Clock times can be at most 24 hours old, so they clock in and out once, on the run's day; no timesheets or invoices from hours |
 | The owner asks to hire managers and matches bank lines (0054) | Nobody signs as the owner: Avery invites everyone, and a second accountant (Hoa Bui) matches the bank lines |
 | HR's own record is linked by the owner | HR's record stays unlinked until the owner links it |
-| The owner reads the tips policies and the regulars | HR reads the tips policies and each manager their place's regulars: the scenario's owner sign-in has no access on staging (2026-12-18) |
+| The owner reads the tips policies and the regulars | HR writes and reads the tips policies (locally too) and each manager reads their place's regulars: the scenario's owner sign-in has no access on staging (2026-12-18) |
 | The sales timer runs as the clock jumps | The runner waits for the 15-minute timer to post the month's sales days before it matches card deposits |
 
 `tests/scenario_live.rs` rehearses this on a replica that never jumps its clock (each call takes 2 seconds, and only the real 24-hour waits pass between stages), with every check and the invariants, in the Rust job. `tests/scenario_net.rs` runs the setup stage through icp-cli over HTTP against a local replica in live mode; it needs icp-cli, so run it by hand before a staging run:
