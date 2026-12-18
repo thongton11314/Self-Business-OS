@@ -246,7 +246,7 @@ dependencies = [
  "aes-gcm",
  "bech32",
  "chacha20poly1305",
- "hkdf 0.12.4",
+ "hkdf 0.13.0",
  "hmac 0.12.1",
  "p256",
  "rusqlite",
