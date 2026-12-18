@@ -97,6 +97,7 @@ fn a_real_quarter_runs_end_to_end() {
         ("license types", 9),
         ("licenses", 25),
         ("repeating bills", 11),
+        ("loans", 2),
         ("journals", 4),
         ("locations", 8),
         ("map pins", 8),

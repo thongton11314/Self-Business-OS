@@ -127,6 +127,92 @@ pub(super) fn fill(d: &dyn Driver, o: &mut Outcome) {
     leaving(d, o, &today);
     licenses(d, o, &mut rng, &today);
     repeating_bills(d, o, &today);
+    loans(d, o, &today);
+}
+
+/// The business's loans (Accounting › Loans, #676): an equipment loan for the
+/// taproom's draft system and a bank line of credit, entered by the owner. Skipped once any loan is there. (name, lender, balance, limit,
+/// rate in basis points, monthly payment, pays for, years left.)
+pub type Loan = (
+    &'static str,
+    &'static str,
+    u64,
+    Option<u64>,
+    u32,
+    u64,
+    &'static str,
+    i64,
+);
+pub const LOANS: &[Loan] = &[
+    (
+        "Draft system equipment loan",
+        "Trinity Valley Bank",
+        4_200_000,
+        None,
+        725,
+        131_000,
+        "Lone Star Taproom's draft lines and walk-in cooler",
+        3,
+    ),
+    (
+        "Business line of credit",
+        "Prairie Commercial Bank",
+        1_500_000,
+        Some(5_000_000),
+        950,
+        25_000,
+        "Seasonal inventory and payroll gaps",
+        1,
+    ),
+];
+
+fn loans(d: &dyn Driver, o: &mut Outcome, today: &str) {
+    if !o.loading().any(|c| c.key == "taproom") {
+        return;
+    }
+    // Loans are the business's (planning at the top): the owner locally, the
+    // runner (a Global Admin) on staging.
+    let by = if d.moves_clock() {
+        super::OWNER
+    } else {
+        RUNNER
+    };
+    let have: Vec<LoanView> = ok("loans", read(d, by, "list_loans", ()));
+    if !have.is_empty() {
+        return;
+    }
+    for &(name, lender, balance, limit, rate_bp, payment, pays_for, years) in LOANS {
+        let ends = format!(
+            "{}{}",
+            today[0..4].parse::<i64>().expect("year") + years,
+            &today[4..]
+        );
+        ok::<u64>(
+            "the owner adds a loan",
+            call(
+                d,
+                by,
+                "save_loan",
+                (LoanView {
+                    id: None,
+                    name: name.into(),
+                    lender: lender.into(),
+                    balance_cents: balance,
+                    credit_limit_cents: limit,
+                    variable_rate: limit.is_some(),
+                    ends_on: Some(ends),
+                    pays_for: pays_for.into(),
+                    archived: false,
+                    terms: vec![LoanTermsView {
+                        effective_on: today.into(),
+                        rate_bp,
+                        payment_cents: Some(payment),
+                    }],
+                },),
+            ),
+        );
+        o.count("loans", 1);
+    }
 }
 
 fn joining(d: &dyn Driver, o: &mut Outcome, today: &str) {

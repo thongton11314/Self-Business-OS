@@ -38,7 +38,7 @@ use data::*;
 use driver::{call, read, Driver};
 
 /// Version of the generated data. Bump it when the scenario changes.
-pub const SCENARIO_VERSION: u32 = 11;
+pub const SCENARIO_VERSION: u32 = 12;
 /// Seed of the day-by-day activity.
 pub const SEED: u64 = 0x0431_2026_0901;
 /// The organization's owner (the bootstrap identity, not a scenario key).
@@ -239,6 +239,14 @@ pub fn load_with_history(d: &dyn Driver, from: Option<&str>, until: &str) -> Out
 /// day a company has sales for already, so a stopped or second run adds
 /// nothing twice. The owner approved 2026 only on staging (about $3).
 pub fn history_live(d: &dyn Driver, from: &str) -> Outcome {
+    history_live_until(d, from, HISTORY_UNTIL)
+}
+
+/// [`history_live`] to `until`. Staging also runs it for August to November
+/// (#676): August had no sales anywhere, and the bar company's first load
+/// stopped after September, so its October and November are filled the same
+/// way; every day that has sales already is skipped.
+pub fn history_live_until(d: &dyn Driver, from: &str, until: &str) -> Outcome {
     let mut o = Outcome::default();
     find_places(d, &mut o);
     let not_yet = not_loaded_yet(d, &o);
@@ -250,7 +258,7 @@ pub fn history_live(d: &dyn Driver, from: &str) -> Outcome {
     let mut rng = Rng::new(SEED ^ 0x4849_5354);
     let mut b = Books::default();
     let mut date = from.to_string();
-    while date.as_str() <= HISTORY_UNTIL {
+    while date.as_str() <= until {
         let missing: Vec<&'static str> = shops
             .iter()
             .copied()

@@ -67,6 +67,7 @@ pub(super) fn catch_up(d: &dyn Driver, o: &mut Outcome, b: &mut Books, origin: &
     budgets(d, o);
     reconcile_last_month(d, o, &today);
     super::upkeep::fill(d, o);
+    super::extras::fill_live(d, o);
     o.only = saved;
 }
 
@@ -590,6 +591,60 @@ fn budgets(d: &dyn Driver, o: &mut Outcome) {
             );
             o.count("budgets submitted", 1);
         }
+    }
+    decide_budgets(d, o);
+    what_if(d, o);
+}
+
+/// The owner's part, by the runner (a Global Admin has every owner power,
+/// decision 0086): every submitted 2027 budget approved, Richardson's sent
+/// back, as in the local run (#676).
+fn decide_budgets(d: &dyn Driver, o: &mut Outcome) {
+    use organization::budgets_api::{BudgetStatus, BudgetVersionsView};
+    let back = super::shop::BUDGET_SENT_BACK;
+    for c in o
+        .loading()
+        .filter(|c| c.sells.is_shop())
+        .collect::<Vec<_>>()
+    {
+        for p in c.places {
+            let v: BudgetVersionsView = ok(
+                "budget versions",
+                read(d, RUNNER, "budget_versions", (o.places[p.key], 2027u32)),
+            );
+            for b in v
+                .versions
+                .iter()
+                .filter(|b| b.status == BudgetStatus::Submitted)
+            {
+                let approve = p.key != back.0;
+                ok::<()>(
+                    "the owner decides a budget",
+                    call(
+                        d,
+                        RUNNER,
+                        "decide_budget",
+                        (b.id, approve, if approve { "" } else { back.1 }.to_string()),
+                    ),
+                );
+                o.count("budgets decided", 1);
+            }
+        }
+    }
+}
+
+/// The finance controller's what-if, once.
+fn what_if(d: &dyn Driver, o: &mut Outcome) {
+    use organization::scenarios_api::SavedScenarioView;
+    if !o.loading().any(|c| c.key == "crumb") {
+        return;
+    }
+    let saved: Vec<SavedScenarioView> = ok(
+        "what-ifs",
+        read(d, "morgan-ellis", "scenarios", (o.companies["crumb"],)),
+    );
+    if saved.is_empty() {
+        super::shop::save_what_if(d, o);
     }
 }
 
