@@ -1,0 +1,1 @@
+| 2026-12-18 | Staging catch-up brings the owner-only screens (directives, announcements, training, rules, Home targets, payroll, 2027 decisions, what-if) by the runner; loans in both runs (scenario v12); the history stage also fills August and the bar company's October and November | #676; [scenario.md](../scenario.md) |

@@ -29,7 +29,9 @@ use super::driver::{call, read, Driver};
 use super::extras::{CUSTOMERS, PETTY_CASH};
 use super::shop::{job_at, open_on, plan_shift, REVIEW_CYCLE};
 use super::upkeep::LEAVER;
-use super::{accounts, add_days, at, day_of_week, line, ok, Books, Outcome, Rng, SEED};
+use super::{
+    accounts, add_days, all_went, at, day_of_week, keep_going, line, ok, Books, Outcome, Rng, SEED,
+};
 
 /// The reason on every time fix entered from the paper sheet; also how a
 /// second run knows a person's week is in already.
@@ -53,21 +55,31 @@ pub(super) fn catch_up(d: &dyn Driver, o: &mut Outcome, b: &mut Books, origin: &
         return;
     }
     let mut rng = Rng::new(SEED ^ 0x0571);
-    super::shop::add_drawers(d, o);
-    super::shop::hand_out_items(d, o);
-    super::shop::sign_documents(d, o);
-    shifts_and_hours(d, o, b, &today);
-    sales_this_month(d, o, &mut rng, b, &today);
-    wages_this_month(d, o, &today);
-    bluebonnet_invoices(d, o, &today, origin);
-    customers(d, o);
-    petty_cash(d, o);
-    time_off(d, o, &today);
-    reviews(d, o, &today);
-    budgets(d, o);
-    reconcile_last_month(d, o, &today);
-    super::upkeep::fill(d, o);
+    let mut s = Vec::new();
+    let st = &mut s;
+    keep_going(d, st, "drawers", || super::shop::add_drawers(d, o));
+    keep_going(d, st, "items", || super::shop::hand_out_items(d, o));
+    keep_going(d, st, "documents", || super::shop::sign_documents(d, o));
+    keep_going(d, st, "shifts and hours", || {
+        shifts_and_hours(d, o, b, &today)
+    });
+    keep_going(d, st, "sales", || {
+        sales_this_month(d, o, &mut rng, b, &today)
+    });
+    keep_going(d, st, "wages", || wages_this_month(d, o, &today));
+    keep_going(d, st, "invoices", || {
+        bluebonnet_invoices(d, o, &today, origin)
+    });
+    keep_going(d, st, "customers", || customers(d, o));
+    keep_going(d, st, "petty cash", || petty_cash(d, o));
+    keep_going(d, st, "time off", || time_off(d, o, &today));
+    keep_going(d, st, "reviews", || reviews(d, o, &today));
+    keep_going(d, st, "budgets", || budgets(d, o));
+    keep_going(d, st, "reconcile", || reconcile_last_month(d, o, &today));
+    keep_going(d, st, "upkeep", || super::upkeep::fill(d, o));
+    keep_going(d, st, "owner's screens", || super::extras::fill_live(d, o));
     o.only = saved;
+    all_went(s);
 }
 
 /// Whether `place` belongs to a company this catch-up covers.
@@ -590,6 +602,60 @@ fn budgets(d: &dyn Driver, o: &mut Outcome) {
             );
             o.count("budgets submitted", 1);
         }
+    }
+    decide_budgets(d, o);
+    what_if(d, o);
+}
+
+/// The owner's part, by the runner (a Global Admin has every owner power,
+/// decision 0086): every submitted 2027 budget approved, Richardson's sent
+/// back, as in the local run (#676).
+fn decide_budgets(d: &dyn Driver, o: &mut Outcome) {
+    use organization::budgets_api::{BudgetStatus, BudgetVersionsView};
+    let back = super::shop::BUDGET_SENT_BACK;
+    for c in o
+        .loading()
+        .filter(|c| c.sells.is_shop())
+        .collect::<Vec<_>>()
+    {
+        for p in c.places {
+            let v: BudgetVersionsView = ok(
+                "budget versions",
+                read(d, RUNNER, "budget_versions", (o.places[p.key], 2027u32)),
+            );
+            for b in v
+                .versions
+                .iter()
+                .filter(|b| b.status == BudgetStatus::Submitted)
+            {
+                let approve = p.key != back.0;
+                ok::<()>(
+                    "the owner decides a budget",
+                    call(
+                        d,
+                        RUNNER,
+                        "decide_budget",
+                        (b.id, approve, if approve { "" } else { back.1 }.to_string()),
+                    ),
+                );
+                o.count("budgets decided", 1);
+            }
+        }
+    }
+}
+
+/// The finance controller's what-if, once.
+fn what_if(d: &dyn Driver, o: &mut Outcome) {
+    use organization::scenarios_api::SavedScenarioView;
+    if !o.loading().any(|c| c.key == "crumb") {
+        return;
+    }
+    let saved: Vec<SavedScenarioView> = ok(
+        "what-ifs",
+        read(d, "morgan-ellis", "scenarios", (o.companies["crumb"],)),
+    );
+    if saved.is_empty() {
+        super::shop::save_what_if(d, o);
     }
 }
 
