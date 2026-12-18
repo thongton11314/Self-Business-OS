@@ -367,6 +367,37 @@ fn errors_read_plainly() {
     assert!(parse_reply(400, br#"{"error":{}}"#)
         .unwrap_err()
         .contains("another way"));
+    // #740: a 403 says what Anthropic refused and where the owner fixes it.
+    let e = parse_reply(
+        403,
+        br#"{"type":"error","error":{"type":"permission_error","message":"This organization does not have access to claude-opus-5-5."}}"#,
+    )
+    .unwrap_err();
+    assert!(
+        e.contains("Anthropic said: This organization does not have access to claude-opus-5-5."),
+        "{e}"
+    );
+    assert!(e.contains("Anthropic Console"), "{e}");
+    let e = parse_reply(403, br#"{"error":{}}"#).unwrap_err();
+    assert!(
+        e.contains("(403)") && e.contains("Anthropic Console"),
+        "{e}"
+    );
+    let e = parse_reply(
+        401,
+        br#"{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"#,
+    )
+    .unwrap_err();
+    assert!(e.contains("Anthropic said: invalid x-api-key"), "{e}");
+}
+
+#[test]
+fn test_body_asks_the_smallest_question_with_the_chosen_model() {
+    let v: Value = serde_json::from_slice(&test_body("claude-haiku-5-5")).unwrap();
+    assert_eq!(v["model"], "claude-haiku-5-5");
+    assert_eq!(v["max_tokens"], 16);
+    assert_eq!(v["fallbacks"], "default");
+    assert!(v.get("tools").is_none());
 }
 
 /// The API refuses, with a 400 on every question, a request whose strict tool

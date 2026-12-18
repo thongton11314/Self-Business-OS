@@ -372,29 +372,26 @@ pub fn request(key: &str, body: Vec<u8>) -> Request {
     }
 }
 
-/// The free check behind Test connection: lists models with the key.
-pub fn test_request(key: &str) -> Request {
-    Request {
-        url: "https://api.anthropic.com/v1/models?limit=1".into(),
-        post_body: None,
-        headers: vec![
-            ("x-api-key".into(), key.into()),
-            ("anthropic-version".into(), a::API_VERSION.into()),
-        ],
-        mode: Mode::NonReplicated,
-        max_response_bytes: 16 * 1024,
-        expected_ms: 10_000,
-    }
+/// Test connection: a tiny Messages call with the model and headers Ask uses
+/// (#740). Listing models passed for a key whose questions Anthropic refused.
+pub fn test_request(key: &str, model: &str) -> Request {
+    let mut r = request(key, a::test_body(model));
+    r.max_response_bytes = 16 * 1024;
+    r.expected_ms = 10_000;
+    r
 }
 
-/// Tests the Anthropic key (no tokens are used).
-pub async fn test_key(key: &str) -> Result<String, String> {
-    let (resp, _) = outcall::send(&test_request(key)).await?;
-    match resp.status {
-        200 => Ok("Anthropic accepted the key.".into()),
-        401 | 403 => Err("Anthropic refused the key.".into()),
-        s => Err(format!("Anthropic answered with an error ({s}).")),
-    }
+/// Tests the Anthropic key with a question of a few tokens; a refusal comes
+/// back in Anthropic's words, as Ask would show it.
+pub async fn test_key(key: &str, model: &str) -> Result<String, String> {
+    let (resp, _) = outcall::send(&test_request(key, model)).await?;
+    test_outcome(resp.status, &resp.body, model)
+}
+
+/// What Test connection says for Anthropic's answer.
+pub fn test_outcome(status: u16, body: &[u8], model: &str) -> Result<String, String> {
+    a::parse_reply(status, body)
+        .map(|_| format!("Anthropic answered a test question with {model}."))
 }
 
 /// The question, trimmed, if it can be asked.
@@ -628,8 +625,34 @@ mod tests {
         assert!(!String::from_utf8(r.post_body.unwrap())
             .unwrap()
             .contains("sk-ant"));
-        let t = test_request("k");
-        assert!(t.post_body.is_none() && t.url.contains("/v1/models"));
+        // #740: Test connection asks a tiny question with Ask's model and headers.
+        let t = test_request("k", "claude-haiku-5-5");
+        assert_eq!(t.url, "https://api.anthropic.com/v1/messages");
+        assert_eq!(t.headers, request("k", Vec::new()).headers);
+        let body = String::from_utf8(t.post_body.unwrap()).unwrap();
+        assert!(
+            body.contains("\"model\":\"claude-haiku-5-5\"") && body.contains("\"max_tokens\":16")
+        );
+        // A refusal reads as Ask would show it, so "working" means Ask works.
+        let refused = test_outcome(
+            403,
+            br#"{"error":{"type":"permission_error","message":"No access to this model."}}"#,
+            "claude-opus-5-5",
+        )
+        .unwrap_err();
+        assert!(
+            refused.contains("Anthropic said: No access to this model."),
+            "{refused}"
+        );
+        let ok = test_outcome(
+            200,
+            br#"{"content":[{"type":"text","text":"OK"}],"stop_reason":"end_turn","usage":{}}"#,
+            "claude-opus-5-5",
+        );
+        assert_eq!(
+            ok.unwrap(),
+            "Anthropic answered a test question with claude-opus-5-5."
+        );
     }
 
     #[test]

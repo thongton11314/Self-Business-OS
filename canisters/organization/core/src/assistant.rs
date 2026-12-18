@@ -2060,6 +2060,20 @@ pub fn first_messages(question: &str, today: &str, roles: &[String]) -> Vec<Valu
     })]
 }
 
+/// Test connection's request (#740): the smallest question, with the model and
+/// headers Ask uses, so "working" means Ask works. A few tokens, not recorded.
+pub fn test_body(model: &str) -> Vec<u8> {
+    json!({
+        "model": model,
+        "max_tokens": 16,
+        "output_config": {"effort": "low"},
+        "fallbacks": "default",
+        "messages": [{"role": "user", "content": "Reply with OK."}],
+    })
+    .to_string()
+    .into_bytes()
+}
+
 /// The request body for one call.
 pub fn request_body(model: &str, messages: &[Value]) -> Vec<u8> {
     json!({
@@ -2143,9 +2157,21 @@ pub fn parse_reply(status: u16, body: &[u8]) -> Result<Reply, String> {
             .take(MAX_SAID)
             .collect();
         return Err(match (status, kind) {
+            (401, _) | (_, "authentication_error") if !said.is_empty() => format!(
+                "Anthropic refused the key. Anthropic said: {said} The owner can paste a new one in Settings › Integrations."
+            ),
             (401, _) | (_, "authentication_error") => {
-                "Anthropic refused the key. The owner can paste a new one in Admin › Integrations."
+                "Anthropic refused the key. The owner can paste a new one in Settings › Integrations."
                     .into()
+            }
+            // A permission refusal names what the key's organization or
+            // workspace may not do (a model, a region, a verification): show
+            // Anthropic's words and where the owner fixes it (#740).
+            (403, _) | (_, "permission_error") if !said.is_empty() => format!(
+                "Anthropic doesn't allow this key to ask. Anthropic said: {said} The owner can check the key's workspace and model access in the Anthropic Console, or pick another model in Settings › Ask."
+            ),
+            (403, _) | (_, "permission_error") => {
+                "Anthropic doesn't allow this key to ask (403). The owner can check the key's workspace and model access in the Anthropic Console, or pick another model in Settings › Ask.".into()
             }
             (429, _) | (_, "rate_limit_error") => {
                 "Anthropic is busy. Try again in a minute.".into()
