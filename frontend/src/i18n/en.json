@@ -3824,7 +3824,6 @@
   "home.moneyOutTile": "Money out",
   "home.health.noData": "no data yet",
   "home.health.noTarget": "no target set",
-  "home.someNoData": "{ok} on track · {none} with no data yet",
   "home.noSalesYet": "No sales recorded this month yet",
   "home.setTarget": "Set a target",
   "dash.chartTools": "Chart options for {title}",
@@ -4784,5 +4783,10 @@
   "owner.addButton": "Send owner offer",
   "owners.objected": "{name} objected · {when}",
   "owners.object": "I object",
-  "owners.objectHelp": "Objecting tells every owner and Global Admin. Any of them can cancel; if nobody does, it goes ahead."
+  "owners.objectHelp": "Objecting tells every owner and Global Admin. Any of them can cancel; if nobody does, it goes ahead.",
+  "home.toDo.one": "{count} to do",
+  "home.toDo.other": "{count} to do",
+  "home.onTrackCount": "{ok} on track",
+  "home.placesNoTarget": "{count} with no target",
+  "home.placesNoSales": "{count} with no sales"
 }

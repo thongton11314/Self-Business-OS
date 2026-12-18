@@ -1,0 +1,1 @@
+| 2026-12-18 | Home: the Needs you card counts the same task list as the Needs you page and the menu badge (budget approvals included), and the Locations header tells places with no target apart from places with no sales | #742 |

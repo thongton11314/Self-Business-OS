@@ -203,6 +203,17 @@ test("a place with no sales has no color and says so; one without a target offer
     expect(screen.getByLabelText("Bluebonnet Houston Office, no data yet")).toBeInTheDocument();
     expect(screen.getByLabelText("Golden Crumb South Congress, no target set")).toBeInTheDocument();
     expect(screen.getByText("Set a target")).toBeInTheDocument();
-    expect(screen.getByText("0 on track · 2 with no data yet")).toBeInTheDocument();
+    expect(screen.getByText("0 on track · 1 with no target · 1 with no sales")).toBeInTheDocument();
   });
+});
+
+// #742: the card counts the task list (budget approvals included), as the Needs you page and menu badge do.
+test("Needs you counts every open task, not only claims, timesheets and bills", async () => {
+  withRouter(
+    <HomeBody roles={[RoleKey.Admin]} home={{ ...empty, needs_you: [], alerts: [{ kind: AlertKindKey.OverdueClient, level: HealthKey.Amber, text: "Pay is late", path: "/bills" }] }} taskCount={20} />,
+  );
+  const card = await screen.findByLabelText("Needs you");
+  expect(card.textContent).toContain("21");
+  expect(card.textContent).toContain("20 to do");
+  expect(card.textContent).not.toContain("0 approvals");
 });

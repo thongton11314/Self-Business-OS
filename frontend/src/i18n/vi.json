@@ -15299,10 +15299,6 @@
     "text": "chưa đặt mục tiêu",
     "source": "54aaab5b"
   },
-  "home.someNoData": {
-    "text": "{ok} đúng hướng · {none} chưa có dữ liệu",
-    "source": "8fb1a2bf"
-  },
   "home.noSalesYet": {
     "text": "Tháng này chưa ghi nhận doanh thu",
     "source": "2aaad5ee"
@@ -18754,5 +18750,25 @@
   "owners.objectHelp": {
     "text": "Phản đối sẽ báo cho mọi chủ sở hữu và Quản trị viên toàn cầu. Ai trong số họ cũng có thể hủy; nếu không ai hủy, việc gỡ vẫn diễn ra.",
     "source": "cfc81b44"
+  },
+  "home.toDo.one": {
+    "text": "{count} việc cần làm",
+    "source": "8d3a1dea"
+  },
+  "home.toDo.other": {
+    "text": "{count} việc cần làm",
+    "source": "8d3a1dea"
+  },
+  "home.onTrackCount": {
+    "text": "{ok} đúng hướng",
+    "source": "2702da63"
+  },
+  "home.placesNoTarget": {
+    "text": "{count} chưa đặt mục tiêu",
+    "source": "8a9e48c4"
+  },
+  "home.placesNoSales": {
+    "text": "{count} chưa có doanh thu",
+    "source": "6d1ab83b"
   }
 }

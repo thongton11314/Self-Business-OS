@@ -5,7 +5,7 @@
 // alerts and location health; a manager their location and approvals; staff
 // their shortcuts; the accountant the bank inbox.
 import { AppLink } from "../nav/AppLink";
-import { DOT_CLASS, SHOWN_WORD, isColored, shownHealth } from "../home/health";
+import { DOT_CLASS, SHOWN_WORD, shownHealth } from "../home/health";
 import { OwnerBoard } from "../home/OwnerBoard";
 import { DESKTOP, useMedia } from "../ui/useMedia";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,6 +38,7 @@ import { useMe, useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
 import { hasOwnerPowers } from "../nav/roles";
 import { MyPlaces } from "../nav/Pinned";
+import { groupReviewReminders, localToday } from "../tasks/reviewReminders";
 import { MonthReviews } from "../reports/MonthReview";
 import { OnTheClock, WorkSwitch } from "../home/WorkSwitch";
 import { WorkStyleKey, stateName, useTeamByState, useWorkStyle } from "../setup/workStyle";
@@ -60,6 +61,10 @@ export function HomePage() {
   const { t } = useT();
   // The owner's desktop dashboard from 1024 px (#515, board 7); phones keep the stack.
   const board = useMedia(DESKTOP) && hasOwnerPowers(roles);
+  // The same task list the menu badge and Needs you page count (#742).
+  const listsTasks = roles.some((r) => r !== RoleKey.Staff);
+  const tasks = useQuery({ queryKey: ["tasks", principal], enabled: !!api && listsTasks, retry: false, queryFn: async () => ok(await api!.task_inbox()) });
+  const taskCount = tasks.data ? groupReviewReminders(tasks.data, localToday()).length : undefined;
   return (
     <section className="space-y-6">
       <WorkSwitch side="business" />
@@ -74,7 +79,7 @@ export function HomePage() {
       <MyPlaces roles={roles} />
       {home.isLoading && <p className="text-slate-500">{t("home.loading")}</p>}
       {home.isError && <p className="text-slate-500">{t("home.error")}</p>}
-      {home.data && (board ? <OwnerBoard home={home.data} /> : <HomeBody home={home.data} roles={roles} style={style.data ?? null} team={teamWanted ? team.data : undefined} />)}
+      {home.data && (board ? <OwnerBoard home={home.data} /> : <HomeBody home={home.data} roles={roles} style={style.data ?? null} team={teamWanted ? team.data : undefined} taskCount={taskCount} />)}
       {api && <MonthReviews api={api} write />}
       {api && hasOwnerPowers(roles) && <Targets api={api} nodes={nodes} />}
     </section>
@@ -87,8 +92,11 @@ export function HomeBody({
   roles,
   style = null,
   team,
+  taskCount,
 }: {
   home: HomeView;
+  /** Open tasks as the Needs you page groups them; undefined until loaded. */
+  taskCount?: number;
   roles: readonly RoleKey[];
   /** How the business works (0056); a remote business has no location health. */
   style?: WorkStyleKey | null;
@@ -99,7 +107,7 @@ export function HomeBody({
     // Two columns on a wide screen (#512), one stack on phones and tablets.
     <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0 space-y-4">
-        <NeedsYou waiting={home.needs_you} alerts={home.alerts.length} />
+        <NeedsYou waiting={home.needs_you} alerts={home.alerts.length} tasks={taskCount} />
         {home.alerts.length > 0 && <Alerts alerts={home.alerts} />}
         {home.cash && <CashCard cash={home.cash} />}
         {home.month && <MonthCards month={home.month} />}
@@ -158,9 +166,15 @@ const WAITING: Record<WaitingKindKey, { key: string; to: string }> = {
   [WaitingKindKey.InvoiceCredits]: { key: "home.waiting.credits", to: "/bills" },
 };
 
-export function NeedsYou({ waiting, alerts }: { waiting: readonly WaitingView[]; alerts: number }) {
+/**
+ * The Needs you card. With `tasks` (the task list, which holds budget
+ * approvals, owner tasks and reminders too) it counts what the Needs you page
+ * and the menu badge count (#742); before that loads, the approvals waiting.
+ */
+export function NeedsYou({ waiting, alerts, tasks }: { waiting: readonly WaitingView[]; alerts: number; tasks?: number }) {
   const { t, tn } = useT();
-  const total = waiting.reduce((n, w) => n + w.count, 0);
+  const approvals = waiting.reduce((n, w) => n + w.count, 0);
+  const total = tasks ?? approvals;
   if (total === 0 && alerts === 0) {
     return (
       <div className={card}>
@@ -176,7 +190,7 @@ export function NeedsYou({ waiting, alerts }: { waiting: readonly WaitingView[];
       </h2>
       <p className="text-sm opacity-90">
         <Link to="/home/needs-you" className="underline-offset-2 hover:underline">
-          {tn("home.approvals", total)}
+          {tasks === undefined ? tn("home.approvals", total) : tn("home.toDo", total)}
         </Link>
         {" · "}
         {alerts > 0 ? (
@@ -304,9 +318,13 @@ export function Places({ places, tag }: { places: readonly PlaceHealthView[]; ta
   const { t, tn } = useT();
   const shown = places.map((p) => shownHealth(p.health, p.revenue_cents, p.target_margin_bp));
   const troubled = shown.filter((s) => s === "watch" || s === "act").length;
-  const blank = shown.filter((s) => !isColored(s)).length;
+  // Places with sales but no target aren't "no data" (#742, board 83's hollow dot).
+  const noTarget = shown.filter((s) => s === "notarget").length;
+  const noSales = shown.filter((s) => s === "nodata").length;
+  const blank = noTarget + noSales;
   const good = places.length - troubled - blank;
-  const summary = troubled > 0 ? tn("home.someTroubled", troubled, { ok: good }) : blank > 0 ? t("home.someNoData", { ok: good, none: blank }) : t("home.allOnTrack", { count: places.length });
+  const base = troubled > 0 ? tn("home.someTroubled", troubled, { ok: good }) : blank > 0 ? t("home.onTrackCount", { ok: good }) : t("home.allOnTrack", { count: places.length });
+  const summary = [base, noTarget > 0 ? t("home.placesNoTarget", { count: noTarget }) : "", noSales > 0 ? t("home.placesNoSales", { count: noSales }) : ""].filter(Boolean).join(" · ");
   return (
     <div className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
