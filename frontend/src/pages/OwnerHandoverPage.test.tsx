@@ -14,7 +14,7 @@ import {
   type OwnerRemovalView,
   type OwnersView,
 } from "../bindings/organization/organization";
-import { OwnerHandoverScreen, OwnerInvites, OwnersPanel, timeLeft, type HandoverActions, type OwnersActions } from "./OwnerHandoverPage";
+import { OwnerHandoverScreen, OwnerInvites, OwnersPanel, endedRecently, timeLeft, type HandoverActions, type OwnersActions } from "./OwnerHandoverPage";
 
 const owner = Principal.fromText("aaaaa-aa");
 const minh = Principal.fromText("2vxsx-fae");
@@ -124,6 +124,16 @@ test("a refusal asking for a code shows its words without the prefix", async () 
 test("a finished offer says so", () => {
   show(minh, false, view({ co_owner: true, status: HandoverStatus.Done, closed_at_ns: T0 }));
   expect(screen.getByText("Done: Minh Do is now an owner.")).toBeTruthy();
+});
+
+// #744: a handover from before 0094, or an offer that closed weeks ago, is old news.
+test("an old or full handover shows no banner", () => {
+  show(owner, true, view({ status: HandoverStatus.Done, closed_at_ns: T0 }));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByText(/The handover is done/)).toBeNull();
+  expect(endedRecently({ co_owner: true, closed_at_ns: T0 }, T0 + 8n * 24n * HOUR)).toBe(false);
+  expect(endedRecently({ co_owner: true, closed_at_ns: T0 }, T0 + 6n * 24n * HOUR)).toBe(true);
+  expect(endedRecently({ co_owner: true, closed_at_ns: undefined }, T0)).toBe(false);
 });
 
 const panelActions = (): OwnersActions => ({

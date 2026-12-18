@@ -1,0 +1,1 @@
+| 2026-12-18 | Owners no longer shows the old "handover is done" banner: only a co-owner add that closed in the last week says how it ended | #744; [0094](decisions/0094-add-owner-instead-of-handover.md) |
