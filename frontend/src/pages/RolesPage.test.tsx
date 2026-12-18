@@ -191,7 +191,7 @@ test("in Vietnamese, the Roles screen reads in Vietnamese", async () => {
   setLanguage("vi");
   try {
     show(data(), true);
-    expect(screen.getByRole("heading", { name: "Vai trò và quyền hạn" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Vai trò", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Vai trò" })).toHaveTextContent("Nhân viên");
   } finally {
     setLanguage("en");

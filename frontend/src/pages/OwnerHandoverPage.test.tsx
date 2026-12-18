@@ -66,7 +66,7 @@ test("time left is days and hours", () => {
 
 test("an owner adds an owner; there is no handover choice any more (0094)", async () => {
   const a = show(owner, true);
-  expect(screen.getByRole("heading", { name: "Owners" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Owners and Global Admins", level: 1 })).toBeTruthy();
   expect(screen.queryByLabelText("You after the handover")).toBeNull();
   fireEvent.change(screen.getByLabelText("New owner"), { target: { value: minh.toText() } });
   fireEvent.click(screen.getByRole("button", { name: "Send owner offer" }));

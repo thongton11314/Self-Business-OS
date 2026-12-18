@@ -2,7 +2,7 @@ import { settingsHiddenFor } from "../shell/data";
 import { AccessMode, NodeKindKey, RoleKey } from "../bindings/organization/organization";
 import { Principal } from "@icp-sdk/core/principal";
 import { assignableAt, assignableRoles, modesFor } from "../nav/roles";
-import { adminLinks, dollars, endOfDayNs, groupGrants, parseDollars, staffAboveAPlace } from "./AdminPage";
+import { dollars, settingsTabs, endOfDayNs, groupGrants, parseDollars, staffAboveAPlace } from "./AdminPage";
 import { namesByPrincipal, shortId } from "../people/names";
 
 test("dollar amounts parse to cents", () => {
@@ -76,51 +76,37 @@ test("the owner role fits only the organization and a location manager only a lo
   expect(fitsPlace(RoleKey.Staff, NodeKindKey.Organization)).toBe(false);
 });
 
-test("an owner doesn't see Roles or Operations while there is an Admin, but keeps Integrations (0051, 0066)", () => {
-  const labels = adminLinks([RoleKey.Owner], true).map((l) => l.label);
-  for (const hidden of ["Roles", "Operations"]) expect(labels).not.toContain(hidden);
-  expect(labels).toContain("Integrations");
-  expect(adminLinks([RoleKey.Admin]).map((l) => l.label)).toContain("Integrations");
-  expect(adminLinks([RoleKey.Accountant]).map((l) => l.label)).not.toContain("Integrations");
-  expect(labels).toContain("Owners");
+test("an owner doesn't see Roles, Security or App health while there is a Global Admin, but keeps Connections (0088, 0066, 0102)", () => {
+  const ids = settingsTabs([RoleKey.Owner], true).map((tab) => tab.id);
+  for (const hidden of ["roles", "security", "operations"]) expect(ids).not.toContain(hidden);
+  expect(ids).toContain("integrations");
+  expect(ids).toContain("ownership");
+  expect(settingsTabs([RoleKey.Admin]).map((tab) => tab.id)).toContain("integrations");
+  expect(settingsTabs([RoleKey.Accountant])).toEqual([]);
   expect(settingsHiddenFor([RoleKey.Admin], 1)).toBe(false);
   expect(settingsHiddenFor([RoleKey.Owner], 0)).toBe(false);
   expect(settingsHiddenFor([RoleKey.Owner], 2)).toBe(true);
 });
 
-test("admin links follow the roles held", () => {
-  expect(adminLinks([RoleKey.Owner]).map((l) => l.label)).toEqual([
-    "Business setup",
-    "Guided setup",
-    "Team",
-    "Team time",
-    "Payroll",
-    "Invitations",
-    "Roles",
-    "Access review",
-    "Owners",
-    "Integrations",
-    "Dashboards",
-    "Operations",
-    "Audit trail",
-  ]);
-  expect(adminLinks([RoleKey.Admin]).map((l) => l.to)).toEqual([
+test("Settings tabs follow the roles held, one job each (0102)", () => {
+  expect(settingsTabs([RoleKey.Owner]).map((tab) => tab.path)).toEqual([
     "/admin/business",
-    "/setup",
-    "/admin/people",
-    "/time",
-    "/admin/invitations",
-    "/admin/roles",
+    "/admin/lists",
+    "/admin/access",
     "/admin/owner",
+    "/admin/roles",
+    "/admin/approvals",
     "/admin/integrations",
-    "/admin/dashboards",
+    "/admin/ask",
+    "/admin/alerts",
+    "/admin/security",
     "/admin/operations",
     "/admin/audit",
   ]);
-  expect(adminLinks([RoleKey.LocationManager]).map((l) => l.label)).toEqual(["Team", "Team time", "Invitations"]);
-  expect(adminLinks([RoleKey.HrManager]).map((l) => l.label)).toEqual(["Team", "Team time", "Payroll"]);
-  expect(adminLinks([RoleKey.Accountant])).toEqual([]);
-  expect(adminLinks([RoleKey.FinanceController]).map((l) => l.label)).toContain("Audit trail");
+  expect(settingsTabs([RoleKey.Admin])).toEqual(settingsTabs([RoleKey.Owner]));
+  expect(settingsTabs([RoleKey.LocationManager]).map((tab) => tab.id)).toEqual(["access"]);
+  expect(settingsTabs([RoleKey.FinanceController]).map((tab) => tab.id)).toEqual(["audit"]);
+  expect(settingsTabs([RoleKey.HrManager])).toEqual([]);
 });
 
 test("one row per person, role, place and dates, Operate first (#366)", () => {

@@ -101,6 +101,20 @@ test("session length changes per role", async () => {
   await waitFor(() => expect(a.set_session_length).toHaveBeenCalledWith(RoleKey.Owner, 4));
 });
 
+test("App health and Security each hold their own cards (0102)", async () => {
+  const { unmount } = wrap(<Operations api={api()} isOwner part="health" />);
+  expect(await screen.findByRole("heading", { name: "Read-only freeze" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Hosting health" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Session length" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Authenticator codes" })).not.toBeInTheDocument();
+  unmount();
+  wrap(<Operations api={api()} isOwner part="security" />);
+  expect(await screen.findByRole("heading", { name: "Session length" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Authenticator codes" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Read-only freeze" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Hosting health" })).not.toBeInTheDocument();
+});
+
 test("without admin access the page says so", async () => {
   wrap(<Operations api={api({ hosting_health: vi.fn().mockResolvedValue({ __kind__: "Err", Err: { __kind__: "Denied", Denied: "org.manage" } }) })} isOwner={false} />);
   expect(await screen.findByText("Operations are for admins and the owner.")).toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { RoleKey } from "../bindings/organization/organization";
-import { SETTINGS_SUBS, currentPlace, desktopMenu, homePath, isStaffOnly, menuGroups, moreGroups, moreMenu, phoneBar, splitPath } from "./menus";
+import { SETTINGS_SUBS, currentPlace, desktopMenu, homePath, isStaffOnly, menuGroups, moreGroups, moreMenu, phoneBar, sectionHeadings, splitPath } from "./menus";
 
 const labels = (items: { label: string }[]) => items.map((i) => i.label);
 
@@ -62,8 +62,8 @@ describe("menus grouped by the work (0067, board 60)", () => {
       "people(team,joining,items,licenses,documents,changes,training,time,reviews,payroll)",
       "insights(overview,dashboards,oversight,map,plans)",
       "reports",
-      "accounting(accountingStart,accountantTools)",
-      "settings(setup,integrations,invitations,roles,accessReview,dashboardBuilder,operations,audit,ownership)",
+      "accounting(accountingStart,accountantTools,ownerMoney)",
+      "settings(setup,lists,access,ownership,roles,approvals,integrations,askSettings,alerts,security,operations,audit)",
     ]);
   });
 
@@ -75,7 +75,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
     ).toEqual(["salesToday", "customers", "booking", "invoices", "clients"]);
   });
 
-  test("a location manager gets claims, no Bank, Accounting or Payroll, and can invite staff", () => {
+  test("a location manager gets claims, no Bank, Accounting or Payroll, and can add people (0102)", () => {
     expect(shape(menuGroups([RoleKey.LocationManager]))).toEqual([
       "home(homeOverview,needsYou)",
       "sales(salesToday,customers)",
@@ -83,7 +83,7 @@ describe("menus grouped by the work (0067, board 60)", () => {
       "people(team,joining,items,licenses,training,time,reviews)",
       "insights(overview,dashboards,oversight,map,plans)",
       "reports",
-      "settings(invitations)",
+      "settings(access)",
     ]);
   });
 
@@ -97,11 +97,11 @@ describe("menus grouped by the work (0067, board 60)", () => {
     expect(fc).toEqual(expect.arrayContaining(["bank(inbox,recordMoney,reconcile,bankAccounts)", "accounting(accountingStart,accountantTools)", "settings(audit)"]));
   });
 
-  test("a Global Admin gets the owner's menu, money and access review included (0088)", () => {
+  test("a Global Admin gets the owner's menu, money and People and access included (0088, 0102)", () => {
     expect(menuGroups([RoleKey.Admin])).toEqual(menuGroups([RoleKey.Owner]));
     const settings = menuGroups([RoleKey.Admin]).find((g) => g.id === "settings")!;
-    expect(settings.children.map((c) => c.id)).toContain("accessReview");
-    expect(settings.children).toHaveLength(9);
+    expect(settings.children.map((c) => c.id)).toContain("access");
+    expect(settings.children).toHaveLength(12);
     expect(settings.path).toBe("/admin");
   });
 
@@ -160,16 +160,20 @@ describe("menus grouped by the work (0067, board 60)", () => {
         "/reports",
         "/accounting",
         "/accounting/tools",
+        "/accounting/loans",
         "/admin",
         "/admin/business",
-        "/admin/integrations",
-        "/admin/invitations",
+        "/admin/lists",
+        "/admin/access",
+        "/admin/owner",
         "/admin/roles",
-        "/admin/access-review",
-        "/admin/dashboards",
+        "/admin/approvals",
+        "/admin/integrations",
+        "/admin/ask",
+        "/admin/alerts",
+        "/admin/security",
         "/admin/operations",
         "/admin/audit",
-        "/admin/owner",
       ]),
     );
   });
@@ -198,6 +202,10 @@ describe("menus grouped by the work (0067, board 60)", () => {
       ["/admin/people", "", "people", "team"],
       ["/admin/audit", "", "settings", "audit"],
       ["/admin", "", "settings", undefined],
+      ["/admin/invitations", "", "settings", "access"],
+      ["/admin/access-review", "", "settings", "access"],
+      ["/admin/dashboards", "", "insights", "dashboards"],
+      ["/accounting/loans", "", "accounting", "ownerMoney"],
       ["/locations/4", "", "insights", "map"],
       ["/home", "", "home", "homeOverview"],
       ["/home/needs-you", "", "home", "needsYou"],
@@ -211,7 +219,20 @@ describe("menus grouped by the work (0067, board 60)", () => {
   });
 });
 
-test("an owner's menu leaves out Operations and Roles but keeps Integrations while there is an Admin (0051, 0066)", () => {
+test("an owner's menu leaves out Roles, Security and App health but keeps Connections while there is a Global Admin (0088, 0066, 0102)", () => {
   const settings = menuGroups([RoleKey.Owner], undefined, SETTINGS_SUBS).find((g) => g.id === "settings");
-  expect(settings?.children.map((c) => c.id)).toEqual(["setup", "integrations", "invitations", "accessReview", "dashboardBuilder", "audit", "ownership"]);
+  expect(settings?.children.map((c) => c.id)).toEqual(["setup", "lists", "access", "ownership", "approvals", "integrations", "askSettings", "alerts", "audit"]);
+});
+
+test("Settings items sit under three headings, shown only when they span two or more (0102)", () => {
+  const owner = menuGroups([RoleKey.Owner]).find((g) => g.id === "settings")!;
+  expect([...sectionHeadings(owner.children)]).toEqual([
+    ["setup", "business"],
+    ["access", "people"],
+    ["integrations", "app"],
+  ]);
+  const manager = menuGroups([RoleKey.LocationManager]).find((g) => g.id === "settings")!;
+  expect(sectionHeadings(manager.children).size).toBe(0);
+  const people = menuGroups([RoleKey.Owner]).find((g) => g.id === "people")!;
+  expect(sectionHeadings(people.children).size).toBe(0);
 });

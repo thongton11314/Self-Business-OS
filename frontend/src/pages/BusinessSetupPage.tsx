@@ -87,24 +87,52 @@ export function BusinessSetupPage() {
   if (nodes.error) return <p role="alert">{nodes.error.message}</p>;
   const canEdit = managesOrganization(me.data?.grants ?? [], nodes.data ?? []);
   const google = map.data?.provider === MapProviderKey.Google ? map.data.google_key : undefined;
-  // Loans and past years are for the owner and Global Admins (0088); others never call for them.
-  const rootId = nodes.data?.find((n) => n.kind === NodeKindKey.Organization)?.id;
-  const isOwner = (me.data?.grants ?? []).some((g) => (g.role === RoleKey.Owner || g.role === RoleKey.Admin) && g.mode === AccessMode.Operate && g.node_id === rootId);
   return (
     <>
       <BusinessSetupScreen nodes={nodes.data ?? []} zones={zones.data ?? []} actions={actions} google={google ? () => loadGoogleMaps(google) : undefined} />
       <RegionsSection nodes={nodes.data ?? []} manages={canEdit} />
       {canEdit && <WorkStyleSection />}
-      <div className="mt-10 max-w-5xl">
-        <CatalogsSection canEdit={canEdit} />
+    </>
+  );
+}
+
+/** Settings › Lists (0102): business lines, job titles and programs, moved from Business profile. */
+export function ListsPage() {
+  const nodes = useNodes(true);
+  const me = useMe();
+  const { t } = useT();
+  const canEdit = managesOrganization(me.data?.grants ?? [], nodes.data ?? []);
+  return (
+    <section className="max-w-5xl">
+      <h1 className="text-2xl font-semibold">{t("menu.sub.lists")}</h1>
+      <p className="mt-1 mb-6 text-slate-600 dark:text-slate-400">{t("settings.job.lists")}</p>
+      <CatalogsSection canEdit={canEdit} />
+    </section>
+  );
+}
+
+/** Accounting › Loans and past years (0102): money records for the owner and Global Admins, moved out of Settings. */
+export function OwnerMoneyPage() {
+  const nodes = useNodes(true);
+  const me = useMe();
+  const { t } = useT();
+  const rootId = nodes.data?.find((n) => n.kind === NodeKindKey.Organization)?.id;
+  const isOwner = (me.data?.grants ?? []).some((g) => (g.role === RoleKey.Owner || g.role === RoleKey.Admin) && g.mode === AccessMode.Operate && g.node_id === rootId);
+  return (
+    <section className="max-w-5xl space-y-10">
+      <div>
+        <h1 className="text-2xl font-semibold">{t("menu.sub.ownerMoney")}</h1>
+        <p className="mt-1 text-slate-600 dark:text-slate-400">{t("ownerMoney.help")}</p>
       </div>
-      {isOwner && (
-        <div className="mt-10 max-w-5xl space-y-10">
+      {isOwner ? (
+        <>
           <LoansSection />
           <PastYearsSection nodes={nodes.data ?? []} />
-        </div>
+        </>
+      ) : (
+        <p className="text-slate-600 dark:text-slate-400">{t("ownerMoney.ownersOnly")}</p>
       )}
-    </>
+    </section>
   );
 }
 
