@@ -20,7 +20,9 @@ use organization::training_api::*;
 use super::data::*;
 use super::driver::{call, read, Driver};
 use super::shop::job_at;
-use super::{at, ok, Books, Outcome, BANK_FEE_CENTS, OPENING_CAPITAL_CENTS, OWNER};
+use super::{
+    all_went, at, keep_going, ok, Books, Outcome, BANK_FEE_CENTS, OPENING_CAPITAL_CENTS, OWNER,
+};
 
 /// Time off: (person, kind, first day, last day, hours a day, note, approved).
 pub const TIME_OFF: &[(&str, TimeOffRequestKind, &str, &str, u32, &str, bool)] = &[
@@ -264,32 +266,50 @@ pub(super) fn fill_live(d: &dyn Driver, o: &mut Outcome) {
     if !o.loading().any(|c| c.key == "lotus") {
         return;
     }
-    let sent: Vec<DirectiveView> = ok("directives", read(d, boss(d), "directives", ()));
-    if !sent.iter().any(|x| x.text == DIRECTIVES[0].2) {
-        directives(d, o);
-    }
-    let said: Vec<AnnouncementView> = ok("announcements", read(d, boss(d), "announcements", ()));
-    if !said.iter().any(|x| x.title == ANNOUNCEMENTS[0].2) {
-        announcements(d, o);
-    }
-    let programs: Vec<TrainingSummaryView> = ok(
-        "training programs",
-        read(d, boss(d), "training_programs", ()),
-    );
-    if !programs.iter().any(|x| x.title == PROGRAMS[0].2) {
-        training(d, o);
-    }
-    if !programs
-        .iter()
-        .any(|x| x.title == "Company rules and tips policy")
-    {
-        company_rules(d, o);
-    }
-    let targets_set: Vec<HomeTargetView> = ok("home targets", read(d, boss(d), "home_targets", ()));
-    if targets_set.is_empty() {
-        targets(d, o);
-    }
-    if o.loading().any(|c| c.key == PAY_COMPANY) {
+    let mut s = Vec::new();
+    let st = &mut s;
+    keep_going(d, st, "directives", || {
+        let sent: Vec<DirectiveView> = ok("directives", read(d, boss(d), "directives", ()));
+        if !sent.iter().any(|x| x.text == DIRECTIVES[0].2) {
+            directives(d, o);
+        }
+    });
+    keep_going(d, st, "announcements", || {
+        let said: Vec<AnnouncementView> =
+            ok("announcements", read(d, boss(d), "announcements", ()));
+        if !said.iter().any(|x| x.title == ANNOUNCEMENTS[0].2) {
+            announcements(d, o);
+        }
+    });
+    let programs = || -> Vec<TrainingSummaryView> {
+        ok(
+            "training programs",
+            read(d, boss(d), "training_programs", ()),
+        )
+    };
+    keep_going(d, st, "training", || {
+        if !programs().iter().any(|x| x.title == PROGRAMS[0].2) {
+            training(d, o);
+        }
+    });
+    keep_going(d, st, "company rules", || {
+        if !programs()
+            .iter()
+            .any(|x| x.title == "Company rules and tips policy")
+        {
+            company_rules(d, o);
+        }
+    });
+    keep_going(d, st, "Home targets", || {
+        let set: Vec<HomeTargetView> = ok("home targets", read(d, boss(d), "home_targets", ()));
+        if set.is_empty() {
+            targets(d, o);
+        }
+    });
+    keep_going(d, st, "payroll", || {
+        if !o.loading().any(|c| c.key == PAY_COMPANY) {
+            return;
+        }
         let company = o.companies[PAY_COMPANY];
         let look = |d: &dyn Driver| -> ApiResult<PayrollDashboardView> {
             read(
@@ -307,11 +327,11 @@ pub(super) fn fill_live(d: &dyn Driver, o: &mut Outcome) {
                 ok("payroll dashboard", look(d))
             }
         };
-        let has_time = !dash.lines.is_empty();
-        if dash.status.is_none() && has_time {
+        if dash.status.is_none() && !dash.lines.is_empty() {
             payroll(d, o);
         }
-    }
+    });
+    all_went(s);
 }
 
 pub(super) fn fill(d: &dyn Driver, o: &mut Outcome, b: &mut Books) {

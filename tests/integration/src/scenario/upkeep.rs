@@ -28,7 +28,7 @@ use organization::licenses_api::*;
 
 use super::data::*;
 use super::driver::{call, read, Driver};
-use super::{accounts, add_days, job_titles, ok, Outcome, Rng, SEED};
+use super::{accounts, add_days, all_went, job_titles, keep_going, ok, Outcome, Rng, SEED};
 
 /// The server who resigns, and how many days after the run her last day is.
 pub const LEAVER: &str = "kayla-moss";
@@ -123,12 +123,15 @@ pub const PERMIT_EXPIRED: &str = "richardson";
 pub(super) fn fill(d: &dyn Driver, o: &mut Outcome) {
     let today = localtime::local_date(d.now_ns(), TZ);
     let mut rng = Rng::new(SEED ^ 0x0676);
-    joining(d, o, &today);
-    leaving(d, o, &today);
-    licenses(d, o, &mut rng, &today);
-    repeating_bills(d, o, &today);
-    loans(d, o, &today);
-    shifts_ahead(d, o, &today);
+    let mut s = Vec::new();
+    let st = &mut s;
+    keep_going(d, st, "joining", || joining(d, o, &today));
+    keep_going(d, st, "leaving", || leaving(d, o, &today));
+    keep_going(d, st, "licenses", || licenses(d, o, &mut rng, &today));
+    keep_going(d, st, "repeating bills", || repeating_bills(d, o, &today));
+    keep_going(d, st, "loans", || loans(d, o, &today));
+    keep_going(d, st, "open shifts", || shifts_ahead(d, o, &today));
+    all_went(s);
 }
 
 /// Open shifts and availability (#676; the screens #596 and #597 added): at
@@ -143,7 +146,11 @@ fn shifts_ahead(d: &dyn Driver, o: &mut Outcome, today: &str) {
     while super::day_of_week(&day) != 5 {
         day = add_days(&day, 1);
     }
-    for c in o.loading().filter(|c| c.sells.is_shop()).collect::<Vec<_>>() {
+    for c in o
+        .loading()
+        .filter(|c| c.sells.is_shop())
+        .collect::<Vec<_>>()
+    {
         let (start_min, end_min): (u16, u16) = match c.sells {
             Sells::Salon => (600, 1080),
             Sells::Bakery => (390, 750),
@@ -313,7 +320,11 @@ fn joining(d: &dyn Driver, o: &mut Outcome, today: &str) {
             "hire requests",
             read(d, "linh-tran", "hire_requests", (o.companies[company.key],)),
         );
-        if have.iter().any(|h| h.display_name == name) {
+        if let Some(h) = have.iter().find(|h| h.display_name == name) {
+            // A stopped run may have asked but not approved yet.
+            if approve && h.status == HireStatus::Submitted {
+                approve_hire(d, o, name, h.id, &origin);
+            }
             continue;
         }
         let manager = manager_of(place);
@@ -339,13 +350,25 @@ fn joining(d: &dyn Driver, o: &mut Outcome, today: &str) {
         );
         o.count("hires asked", 1);
         if approve {
-            ok::<HireApproved>(
-                &format!("HR approves hiring {name}"),
-                call(d, "linh-tran", "approve_hire", (hire, origin.clone())),
-            );
-            o.count("hires approved", 1);
+            approve_hire(d, o, name, hire, &origin);
         }
     }
+}
+
+/// HR approves; on staging, where the job titles may be the owner's own with
+/// other pay ranges, pay outside the range goes to the runner, a Global Admin
+/// with the owner's powers (0086), as it would go to the owner.
+fn approve_hire(d: &dyn Driver, o: &mut Outcome, name: &str, hire: u64, origin: &str) {
+    let r: ApiResult<HireApproved> =
+        call(d, "linh-tran", "approve_hire", (hire, origin.to_string()));
+    let r = match r {
+        Err(ApiError::Denied(m)) if !d.moves_clock() && m.contains("owner approves") => {
+            call(d, RUNNER, "approve_hire", (hire, origin.to_string()))
+        }
+        other => other,
+    };
+    ok::<HireApproved>(&format!("HR approves hiring {name}"), r);
+    o.count("hires approved", 1);
 }
 
 fn leaving(d: &dyn Driver, o: &mut Outcome, today: &str) {

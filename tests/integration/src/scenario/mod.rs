@@ -145,6 +145,32 @@ pub fn at(date: &str, hour: u64, minute: u64) -> u64 {
     midnight + (hour * 3600 + minute * 60) * 1_000_000_000
 }
 
+/// Staging (#676): runs one step and, if it stops, notes why and lets the
+/// next step run, so one run loads everything it can and names every step
+/// that stopped. Locally a stop fails the test at once.
+pub(crate) fn keep_going(d: &dyn Driver, stopped: &mut Vec<String>, name: &str, f: impl FnOnce()) {
+    if d.moves_clock() {
+        f();
+        return;
+    }
+    if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        let msg = e
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
+            .unwrap_or_default();
+        eprintln!("step stopped: {name}: {msg}");
+        stopped.push(format!("{name}: {msg}"));
+    }
+}
+
+/// Fails the run after [`keep_going`] steps if any stopped.
+pub(crate) fn all_went(stopped: Vec<String>) {
+    if !stopped.is_empty() {
+        panic!("steps stopped: {}", stopped.join("; "));
+    }
+}
+
 pub(crate) fn day_of_week(date: &str) -> i64 {
     // 0 = Monday ... 6 = Sunday.
     localtime::weekday(localtime::day_number(date).expect("date"))

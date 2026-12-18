@@ -29,7 +29,9 @@ use super::driver::{call, read, Driver};
 use super::extras::{CUSTOMERS, PETTY_CASH};
 use super::shop::{job_at, open_on, plan_shift, REVIEW_CYCLE};
 use super::upkeep::LEAVER;
-use super::{accounts, add_days, at, day_of_week, line, ok, Books, Outcome, Rng, SEED};
+use super::{
+    accounts, add_days, all_went, at, day_of_week, keep_going, line, ok, Books, Outcome, Rng, SEED,
+};
 
 /// The reason on every time fix entered from the paper sheet; also how a
 /// second run knows a person's week is in already.
@@ -53,22 +55,31 @@ pub(super) fn catch_up(d: &dyn Driver, o: &mut Outcome, b: &mut Books, origin: &
         return;
     }
     let mut rng = Rng::new(SEED ^ 0x0571);
-    super::shop::add_drawers(d, o);
-    super::shop::hand_out_items(d, o);
-    super::shop::sign_documents(d, o);
-    shifts_and_hours(d, o, b, &today);
-    sales_this_month(d, o, &mut rng, b, &today);
-    wages_this_month(d, o, &today);
-    bluebonnet_invoices(d, o, &today, origin);
-    customers(d, o);
-    petty_cash(d, o);
-    time_off(d, o, &today);
-    reviews(d, o, &today);
-    budgets(d, o);
-    reconcile_last_month(d, o, &today);
-    super::upkeep::fill(d, o);
-    super::extras::fill_live(d, o);
+    let mut s = Vec::new();
+    let st = &mut s;
+    keep_going(d, st, "drawers", || super::shop::add_drawers(d, o));
+    keep_going(d, st, "items", || super::shop::hand_out_items(d, o));
+    keep_going(d, st, "documents", || super::shop::sign_documents(d, o));
+    keep_going(d, st, "shifts and hours", || {
+        shifts_and_hours(d, o, b, &today)
+    });
+    keep_going(d, st, "sales", || {
+        sales_this_month(d, o, &mut rng, b, &today)
+    });
+    keep_going(d, st, "wages", || wages_this_month(d, o, &today));
+    keep_going(d, st, "invoices", || {
+        bluebonnet_invoices(d, o, &today, origin)
+    });
+    keep_going(d, st, "customers", || customers(d, o));
+    keep_going(d, st, "petty cash", || petty_cash(d, o));
+    keep_going(d, st, "time off", || time_off(d, o, &today));
+    keep_going(d, st, "reviews", || reviews(d, o, &today));
+    keep_going(d, st, "budgets", || budgets(d, o));
+    keep_going(d, st, "reconcile", || reconcile_last_month(d, o, &today));
+    keep_going(d, st, "upkeep", || super::upkeep::fill(d, o));
+    keep_going(d, st, "owner's screens", || super::extras::fill_live(d, o));
     o.only = saved;
+    all_went(s);
 }
 
 /// Whether `place` belongs to a company this catch-up covers.
