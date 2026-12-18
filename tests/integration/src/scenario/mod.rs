@@ -429,6 +429,63 @@ pub fn live_people() -> Vec<&'static Person> {
         .collect()
 }
 
+/// Staging: prints each scenario person's grants and the access changes in
+/// the audit log since `ACCESS_REPORT_FROM`, so a lost grant shows who ended
+/// it (#676: the finance controller's access went missing on 17 December).
+/// Read-only.
+fn access_report(d: &dyn Driver, grants: &[GrantView]) {
+    use organization::search_api::{AuditPageView, AuditSearch};
+    const ACCESS_REPORT_FROM: &str = "2026-12-16";
+    if d.moves_clock() {
+        return;
+    }
+    let mut names: BTreeMap<String, &str> = BTreeMap::new();
+    for p in live_people() {
+        names.insert(d.principal(p.slug).to_text(), p.slug);
+        let mine: Vec<String> = grants
+            .iter()
+            .filter(|g| g.principal == d.principal(p.slug))
+            .map(|g| {
+                format!(
+                    "{:?} at {} from {} to {:?}",
+                    g.role, g.node_id, g.valid_from_ns, g.valid_to_ns
+                )
+            })
+            .collect();
+        eprintln!("access: {} ({}): {:?}", p.slug, d.principal(p.slug), mine);
+    }
+    for action in ["access.", "owner", "handover", "signin_move", "person."] {
+        let page: ApiResult<AuditPageView> = read(
+            d,
+            RUNNER,
+            "audit_search",
+            (AuditSearch {
+                node_id: None,
+                actor: None,
+                action: Some(action.into()),
+                record: None,
+                from_ns: Some(at(ACCESS_REPORT_FROM, 0, 0)),
+                to_ns: None,
+                denied_only: false,
+                before_id: None,
+                limit: 200,
+            },),
+        );
+        match page {
+            Ok(p) => {
+                for r in p.rows.iter().filter(|r| !r.denied) {
+                    let who = names.get(&r.actor).copied().unwrap_or("?");
+                    eprintln!(
+                        "audit: {} {} by {} ({who}, {:?}) at {:?}: {:?}",
+                        r.at_ns, r.action, r.actor, r.actor_name, r.node_name, r.record
+                    );
+                }
+            }
+            Err(e) => eprintln!("audit {action}: {e:?}"),
+        }
+    }
+}
+
 /// Staging: the runner invites everyone, since only the owner may ask to hire
 /// managers and nobody can sign as the owner there. Staff and managers start at
 /// once; HR and posting roles start 24 hours later.
@@ -439,6 +496,7 @@ fn invite_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str) {
         let list: Vec<GrantView> = ok(method, read(d, RUNNER, method, (o.root,)));
         grants.extend(list);
     }
+    access_report(d, &grants);
     let joined: Vec<candid::Principal> = grants.iter().map(|g| g.principal).collect();
     for p in live_people().into_iter().filter(|p| p.slug != RUNNER) {
         if joined.contains(&d.principal(p.slug)) {
