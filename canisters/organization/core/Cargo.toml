@@ -8,7 +8,7 @@ publish.workspace = true
 
 [dependencies]
 rusqlite = { version = "0.41", features = ["bundled"] }
-sha2 = "0.10"
+sha2 = "0.11"
 # Outside services' JSON (email requests and replies).
 serde = { workspace = true }
 serde_json = "1"

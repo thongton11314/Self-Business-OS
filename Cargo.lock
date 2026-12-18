@@ -253,7 +253,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "x25519-dalek",
 ]
 
@@ -960,7 +960,7 @@ dependencies = [
  "ic-cdk-timers",
  "ic-stable-structures",
  "serde",
- "sha2 0.10.9",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -1791,7 +1791,7 @@ dependencies = [
  "organization",
  "pocket-ic",
  "serde",
- "sha2 0.10.9",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2186,7 +2186,7 @@ dependencies = [
  "ic-stable-structures",
  "ic-wasi-polyfill",
  "serde",
- "sha2 0.10.9",
+ "sha2 0.11.3",
 ]
 
 [[package]]

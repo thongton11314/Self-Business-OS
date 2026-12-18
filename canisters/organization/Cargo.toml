@@ -29,7 +29,7 @@ ic-cdk-management-canister = "0.3.0"
 ic-cdk-timers = "1.0.1"
 # Signed sign-in nonces (#454) and request digests for safe retries (#456).
 hmac = "0.12"
-sha2 = "0.10"
+sha2 = "0.11"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 ic-stable-structures = "0.7.2"

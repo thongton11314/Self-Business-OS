@@ -14,6 +14,6 @@ ic-cdk.workspace = true
 serde.workspace = true
 # Chunks and file records in stable memory, so they survive upgrades.
 ic-stable-structures = "0.7.2"
-sha2 = "0.10"
+sha2 = "0.11"
 # Hourly removal of uploads left unfinished (#200).
 ic-cdk-timers = "1.0.1"
