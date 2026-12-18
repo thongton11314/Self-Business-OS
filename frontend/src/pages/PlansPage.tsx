@@ -16,7 +16,7 @@ import { button, input, primary } from "../books/style";
 import { dateLocale, useT, type MessageKey } from "../i18n";
 import { useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
-import { RoleKey } from "../bindings/organization/organization";
+import { hasOwnerPowers } from "../nav/roles";
 import { BudgetVsActual } from "./BudgetVsActual";
 import { CashForecast } from "./CashForecast";
 import { WhatIf } from "./WhatIf";
@@ -416,7 +416,7 @@ function ActualTab() {
           ))}
         </select>
       </label>
-      {company !== undefined && <BudgetVsActual key={choice} company={company} unit={unit?.id} fyStartMonth={fy} isOwner={roles.includes(RoleKey.Owner)} />}
+      {company !== undefined && <BudgetVsActual key={choice} company={company} unit={unit?.id} fyStartMonth={fy} isOwner={hasOwnerPowers(roles)} />}
     </div>
   );
 }
@@ -443,7 +443,7 @@ function ForecastTab() {
           </select>
         </label>
       )}
-      <CashForecast company={company} isOwner={roles.includes(RoleKey.Owner)} />
+      <CashForecast company={company} isOwner={hasOwnerPowers(roles)} />
     </div>
   );
 }

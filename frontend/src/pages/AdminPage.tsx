@@ -190,7 +190,7 @@ export function ApprovalsPage() {
         <p className="mt-1 text-slate-600 dark:text-slate-400">{t("settings.job.approvals")}</p>
       </div>
       <LimitsSection roles={roles} nodes={nodes} scope={scope} />
-      {roles.includes(RoleKey.Owner) && <ChecksSection />}
+      {hasOwnerPowers(roles) && <ChecksSection />}
     </section>
   );
 }
@@ -606,7 +606,7 @@ function LimitsSection({ roles, nodes, scope }: { roles: readonly RoleKey[]; nod
           ))}
         </select>
       </label>
-      {company && <LimitsTable entity={BigInt(company)} canEdit={roles.includes(RoleKey.Owner)} />}
+      {company && <LimitsTable entity={BigInt(company)} canEdit={hasOwnerPowers(roles)} />}
     </div>
   );
 }

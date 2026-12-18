@@ -36,6 +36,7 @@ import { useSetup } from "../setup/data";
 import { getLang, translate, useT, type MessageKey, shortDate, localizeDates } from "../i18n";
 import { useMe, useNodes } from "../shell/data";
 import { useRoles } from "../shell/Shell";
+import { hasOwnerPowers } from "../nav/roles";
 import { MyPlaces } from "../nav/Pinned";
 import { MonthReviews } from "../reports/MonthReview";
 import { OnTheClock, WorkSwitch } from "../home/WorkSwitch";
@@ -58,7 +59,7 @@ export function HomePage() {
   const team = useTeamByState(teamWanted);
   const { t } = useT();
   // The owner's desktop dashboard from 1024 px (#515, board 7); phones keep the stack.
-  const board = useMedia(DESKTOP) && roles.includes(RoleKey.Owner);
+  const board = useMedia(DESKTOP) && hasOwnerPowers(roles);
   return (
     <section className="space-y-6">
       <WorkSwitch side="business" />
@@ -75,7 +76,7 @@ export function HomePage() {
       {home.isError && <p className="text-slate-500">{t("home.error")}</p>}
       {home.data && (board ? <OwnerBoard home={home.data} /> : <HomeBody home={home.data} roles={roles} style={style.data ?? null} team={teamWanted ? team.data : undefined} />)}
       {api && <MonthReviews api={api} write />}
-      {api && roles.includes(RoleKey.Owner) && <Targets api={api} nodes={nodes} />}
+      {api && hasOwnerPowers(roles) && <Targets api={api} nodes={nodes} />}
     </section>
   );
 }

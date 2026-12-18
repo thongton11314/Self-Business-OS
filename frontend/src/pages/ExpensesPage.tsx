@@ -75,7 +75,7 @@ export function ExpensesPage() {
   // Accountants and the owner set up and top up petty cash (operate mode); the
   // canister decides, this only hides a form nobody else could use.
   const grants = useMe().data?.grants ?? [];
-  const managesPetty = grants.some((g) => g.mode === AccessMode.Operate && (g.role === RoleKey.Owner || g.role === RoleKey.Accountant));
+  const managesPetty = grants.some((g) => g.mode === AccessMode.Operate && (g.role === RoleKey.Owner || g.role === RoleKey.Admin || g.role === RoleKey.Accountant));
   const allNodes = nodes.data ?? [];
   const pettyPlaces = managesPetty ? allNodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived) : [];
   const pettyActions: PettyCashActions = {

@@ -20,7 +20,6 @@ import {
   PayWaitReason,
   PayrollImportStatus,
   PayrollLayout,
-  RoleKey,
   TimeOffKind,
   type PayLineView,
   type PaySchedule,
@@ -37,6 +36,7 @@ import { dollars } from "./AdminPage";
 import { openPayDetails, PeriodChanges, type OpenedPay } from "./PayChanges";
 import { PayMethods, PeriodCashReceipts } from "./CashPay";
 import { FIELD } from "../ui/controls";
+import { pageRights } from "../nav/rights";
 
 const input = FIELD;
 const button = "rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
@@ -822,8 +822,9 @@ export function PayrollPage() {
     queryFn: async () => ok(await api!.payroll_dashboard(company!, shown!)),
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["payroll-overview"] }).then(() => qc.invalidateQueries({ queryKey: ["payroll-dashboard"] }));
-  const canApprove = grants.some((g) => g.role === RoleKey.Owner);
-  const canTimeOff = canApprove || grants.some((g) => g.role === RoleKey.HrManager);
+  const payroll = pageRights(grants.map((g) => g.role)).payroll;
+  const canApprove = payroll.approve;
+  const canTimeOff = payroll.timeOff;
   const directory = useQuery({
     queryKey: ["people", principal],
     enabled: !!api && canTimeOff,

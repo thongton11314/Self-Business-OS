@@ -1,0 +1,1 @@
+| 2026-12-18 | Global Admins see and act on Bills to pay, invoices, books sign-off, payroll approval, pay stubs, petty cash, cash drawers, Time approvals, budgets and Home targets as the owner does; screen rights now come from one place (`nav/rights.ts`) | #739; [0088](decisions/0088-global-admin-is-the-top-role.md) |
