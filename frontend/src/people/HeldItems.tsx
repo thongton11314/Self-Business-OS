@@ -13,6 +13,7 @@ import { Button, FIELD } from "../ui/controls";
 import { RowActions } from "../ui/RowActions";
 import { StatusChip, type Tone } from "../ui/StatusChip";
 import { useNodes } from "../shell/data";
+import { useStartPlace } from "../shell/company";
 
 export type HoldApi = Pick<Api, "held_items" | "save_held_item" | "give_held_item" | "close_holding" | "person_holdings">;
 type CloseApi = Pick<Api, "close_holding">;
@@ -283,9 +284,10 @@ export function holderText(i: HeldItemView, t: ReturnType<typeof useT>["t"]): st
 }
 
 /** A place's keys, cards and equipment and who holds each (People › Keys and equipment). */
-export function HeldItemsScreen({ api, places }: { api: HoldApi; places: readonly NodeView[] }) {
+export function HeldItemsScreen({ api, places, start }: { api: HoldApi; places: readonly NodeView[]; /** The top bar's place or company (#743). */ start?: bigint }) {
   const { t } = useT();
-  const [place, setPlace] = useState<string>(places[0] ? String(places[0].id) : "");
+  const [picked, setPlace] = useState<string>();
+  const place = picked ?? (places.some((p) => p.id === start) ? String(start) : places[0] ? String(places[0].id) : "");
   const [adding, setAdding] = useState(false);
   const [gone, setGone] = useState(false);
   const items = useQuery({
@@ -353,9 +355,10 @@ export function HeldItemsScreen({ api, places }: { api: HoldApi; places: readonl
 export function HeldItemsPage() {
   const { api } = useAuth();
   const nodes = useNodes(true);
+  const places = (nodes.data ?? []).filter((n) => !n.archived && [NodeKindKey.LegalEntity, NodeKindKey.Location, NodeKindKey.HeadOffice].includes(n.kind));
+  const start = useStartPlace(places, nodes.data ?? []);
   if (!api || !nodes.data) return null;
-  const places = nodes.data.filter((n) => !n.archived && [NodeKindKey.LegalEntity, NodeKindKey.Location, NodeKindKey.HeadOffice].includes(n.kind));
-  return <HeldItemsScreen api={api} places={places} />;
+  return <HeldItemsScreen api={api} places={places} start={start} />;
 }
 
 /** Me: the items you hold, and "I have it". */

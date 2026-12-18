@@ -26,6 +26,7 @@ import { Tabs } from "../nav/Tabs";
 import { NodeKindKey } from "../bindings/organization/enums";
 import { useTabParam } from "../nav/tabs";
 import { useScope } from "../shell/Shell";
+import { useStartPlace } from "../shell/company";
 import { TimelineTab } from "../time/Timeline";
 import { TeamHoursTab } from "../time/TeamHours";
 import { FIELD, SECONDARY } from "../ui/controls";
@@ -101,6 +102,11 @@ export function TimePage() {
   const sees = timeRights.sees;
   const manages = timeRights.manages;
   const nodes = useNodes(true);
+  // The schedule opens on the top bar's place or company (#743).
+  const scheduleStart = useStartPlace(
+    (nodes.data ?? []).filter((n) => !n.archived && n.kind !== NodeKindKey.Organization),
+    nodes.data ?? [],
+  );
   const [now] = useState(() => Date.now());
   const mine = useQuery({
     queryKey: ["my_time", principal],
@@ -158,7 +164,7 @@ export function TimePage() {
       />
       {tab === "hours" && api && <TeamHoursTab api={api} nodes={(nodes.data ?? []).filter((n) => n.kind !== NodeKindKey.Organization)} scope={sees ? scope : undefined} labor={readsBooks} />}
       {tab === "timeline" && api && <TimelineTab api={api} nodes={(nodes.data ?? []).filter((n) => n.kind !== NodeKindKey.Organization)} scope={sees ? scope : undefined} />}
-      {tab === "schedule" && api && <SchedulePlanner api={api} nodes={nodes.data ?? []} />}
+      {tab === "schedule" && api && <SchedulePlanner api={api} nodes={nodes.data ?? []} startPlace={scheduleStart} />}
       {tab === "shifts" && api && onTeam && <MyShiftsTab api={api} places={mine.data!.places} nodes={nodes.data ?? []} nowMs={now} />}
       {tab === "clock" && (
         <>

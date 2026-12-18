@@ -1,0 +1,1 @@
+| 2026-12-18 | Page place pickers (Time › Schedule, People › Keys and equipment, the Hiring card, the Team filter) start on the top bar's company or place; cash drawers follow the top bar; at organization scope screens skip an empty holding company | #743; [0074](decisions/0074-interface-polish.md) |

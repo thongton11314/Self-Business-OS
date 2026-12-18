@@ -48,10 +48,11 @@ const today = () => {
 
 const span = (s: ShiftView) => `${minText(s.start_min)} – ${minText(s.end_min)}`;
 
-export function SchedulePlanner({ api, nodes }: { api: Api; nodes: readonly NodeView[] }) {
+export function SchedulePlanner({ api, nodes, startPlace }: { api: Api; nodes: readonly NodeView[]; /** Where the picker starts: the top bar's place or company (#743). */ startPlace?: bigint }) {
   const { t } = useT();
   const places = nodes.filter((n) => !n.archived && n.kind !== NodeKindKey.Organization);
-  const [place, setPlace] = useState(places[0]?.id.toString() ?? "");
+  const [picked, setPlace] = useState<string>();
+  const place = picked ?? (places.some((p) => p.id === startPlace) ? String(startPlace) : (places[0]?.id.toString() ?? ""));
   const [date, setDate] = useState(today);
   const week = useQuery({
     queryKey: ["schedule_week", place, date],
