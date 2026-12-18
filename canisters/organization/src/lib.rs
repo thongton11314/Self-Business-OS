@@ -3873,8 +3873,9 @@ async fn connect_integration(req: ConnectIntegration) -> ApiResult<IntegrationCa
 /// inbox) and shows the result on the card. Owner and admins.
 #[ic_cdk::update]
 async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
-    let (key, sender) = guard::update("test_integration", None, |c, ctx| {
-        bos_core::integrations::begin_test(c, ctx, &service)
+    let (key, sender, model) = guard::update("test_integration", None, |c, ctx| {
+        let (key, sender) = bos_core::integrations::begin_test(c, ctx, &service)?;
+        Ok((key, sender, bos_core::assistant::settings(c)?.model))
     })?;
     let ok_detail = match service.as_str() {
         "resend" => {
@@ -3900,7 +3901,7 @@ async fn test_integration(service: String) -> ApiResult<IntegrationCard> {
                 | bos_core::email::resend::Outcome::Retry(m) => Err(m),
             }
         }
-        "anthropic" => assistant_api::test_key(&key).await,
+        "anthropic" => assistant_api::test_key(&key, &model).await,
         "square" | "square-sandbox" => {
             match pos_sync::locations(&key, service == "square-sandbox").await {
                 Ok(l) => Ok(format!(
