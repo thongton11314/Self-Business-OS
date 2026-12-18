@@ -5,7 +5,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { NodeKindKey, type NodeView } from "../bindings/organization/organization";
+import { NodeKindKey } from "../bindings/organization/enums";
+import type { NodeView } from "../bindings/organization/organization";
 import { input } from "../books/style";
 import { pathToRoot } from "../nav/scope";
 import { useScope, useSetScope } from "./Shell";
