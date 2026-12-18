@@ -516,6 +516,54 @@ fn access_report(d: &dyn Driver, grants: &[GrantView]) {
     }
 }
 
+/// Staging: puts back any default permission a built-in role the scenario
+/// uses has lost (#676: the Finance controller role lost `sales.read` on 17
+/// December, so the finance controller couldn't read sales; the owner said to
+/// go ahead on 18 December). Only missing defaults are given back; anything
+/// the owner added stays. Prints what it changes.
+fn restore_roles(d: &dyn Driver) {
+    use organization::roles_api::{
+        RoleChangeView, RoleRefArg, RolesPage, SetRolePermissionRequest,
+    };
+    if d.moves_clock() {
+        return;
+    }
+    let used: Vec<RoleKey> = live_people().iter().map(|p| p.role).collect();
+    let page: RolesPage = ok("roles", read(d, RUNNER, "list_roles", ()));
+    for r in page.roles.iter().filter(|r| !r.fixed) {
+        let RoleRefArg::BuiltIn(key) = &r.role else {
+            continue;
+        };
+        if !used.contains(key) {
+            continue;
+        }
+        let missing: Vec<&String> = r
+            .defaults
+            .iter()
+            .filter(|k| !r.permissions.contains(k))
+            .collect();
+        let extra: Vec<&String> = r
+            .permissions
+            .iter()
+            .filter(|k| !r.defaults.contains(k))
+            .collect();
+        eprintln!("role {}: missing {missing:?}, added {extra:?}", r.name);
+        for k in missing {
+            let c: ApiResult<RoleChangeView> = call(
+                d,
+                RUNNER,
+                "set_role_permission",
+                (SetRolePermissionRequest {
+                    role: RoleRefArg::BuiltIn(*key),
+                    permission: k.clone(),
+                    allowed: true,
+                },),
+            );
+            eprintln!("role {}: gave back {k}: {c:?}", r.name);
+        }
+    }
+}
+
 /// Staging: the runner invites everyone, since only the owner may ask to hire
 /// managers and nobody can sign as the owner there. Staff and managers start at
 /// once; HR and posting roles start 24 hours later.
@@ -527,6 +575,7 @@ fn invite_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str) {
         grants.extend(list);
     }
     access_report(d, &grants);
+    restore_roles(d);
     let joined: Vec<candid::Principal> = grants.iter().map(|g| g.principal).collect();
     for p in live_people().into_iter().filter(|p| p.slug != RUNNER) {
         if joined.contains(&d.principal(p.slug)) {
