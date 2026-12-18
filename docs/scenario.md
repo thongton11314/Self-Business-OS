@@ -156,7 +156,7 @@ npm i -g @icp-sdk/icp-cli@1.10.0
 ICP_BIN=$(command -v icp) cargo test -p integration-tests --test scenario_net -- --ignored
 ```
 
-If a stage stops partway (a network error, say), its records stay; the summary names the step. Run the setup stage again after a stop: it reuses the companies, places, job titles and business lines already there by name (including the owner's own titles of the same name) and skips people who already have access. The first staging run (Dec 15) stopped this way on a job title name staging already had.
+If a stage stops partway (a network error, say), its records stay; the summary names the step. Run the setup stage again after a stop: it reuses the companies, places, job titles and business lines already there by name (including the owner's own titles of the same name) and skips people who already have access. The first staging run (Dec 15) stopped this way on a job title name staging already had. The setup stage also prints each scenario person's grants and the audit log's access, owner, handover, sign-in move and person changes since 16 December (read-only; real people show as "a real person", since the logs are public), so someone who lost access shows who ended it; it re-invites them, and their access starts 24 hours later (#676: the finance controller's access went missing on 17 December).
 
 ### First staging run (2026-12-15)
 
