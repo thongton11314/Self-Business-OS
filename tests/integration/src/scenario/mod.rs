@@ -38,7 +38,7 @@ use data::*;
 use driver::{call, read, Driver};
 
 /// Version of the generated data. Bump it when the scenario changes.
-pub const SCENARIO_VERSION: u32 = 11;
+pub const SCENARIO_VERSION: u32 = 12;
 /// Seed of the day-by-day activity.
 pub const SEED: u64 = 0x0431_2026_0901;
 /// The organization's owner (the bootstrap identity, not a scenario key).
@@ -145,6 +145,32 @@ pub fn at(date: &str, hour: u64, minute: u64) -> u64 {
     midnight + (hour * 3600 + minute * 60) * 1_000_000_000
 }
 
+/// Staging (#676): runs one step and, if it stops, notes why and lets the
+/// next step run, so one run loads everything it can and names every step
+/// that stopped. Locally a stop fails the test at once.
+pub(crate) fn keep_going(d: &dyn Driver, stopped: &mut Vec<String>, name: &str, f: impl FnOnce()) {
+    if d.moves_clock() {
+        f();
+        return;
+    }
+    if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        let msg = e
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
+            .unwrap_or_default();
+        eprintln!("step stopped: {name}: {msg}");
+        stopped.push(format!("{name}: {msg}"));
+    }
+}
+
+/// Fails the run after [`keep_going`] steps if any stopped.
+pub(crate) fn all_went(stopped: Vec<String>) {
+    if !stopped.is_empty() {
+        panic!("steps stopped: {}", stopped.join("; "));
+    }
+}
+
 pub(crate) fn day_of_week(date: &str) -> i64 {
     // 0 = Monday ... 6 = Sunday.
     localtime::weekday(localtime::day_number(date).expect("date"))
@@ -239,6 +265,14 @@ pub fn load_with_history(d: &dyn Driver, from: Option<&str>, until: &str) -> Out
 /// day a company has sales for already, so a stopped or second run adds
 /// nothing twice. The owner approved 2026 only on staging (about $3).
 pub fn history_live(d: &dyn Driver, from: &str) -> Outcome {
+    history_live_until(d, from, HISTORY_UNTIL)
+}
+
+/// [`history_live`] to `until`. Staging also runs it for August to November
+/// (#676): August had no sales anywhere, and the bar company's first load
+/// stopped after September, so its October and November are filled the same
+/// way; every day that has sales already is skipped.
+pub fn history_live_until(d: &dyn Driver, from: &str, until: &str) -> Outcome {
     let mut o = Outcome::default();
     find_places(d, &mut o);
     let not_yet = not_loaded_yet(d, &o);
@@ -250,7 +284,7 @@ pub fn history_live(d: &dyn Driver, from: &str) -> Outcome {
     let mut rng = Rng::new(SEED ^ 0x4849_5354);
     let mut b = Books::default();
     let mut date = from.to_string();
-    while date.as_str() <= HISTORY_UNTIL {
+    while date.as_str() <= until {
         let missing: Vec<&'static str> = shops
             .iter()
             .copied()
@@ -516,6 +550,54 @@ fn access_report(d: &dyn Driver, grants: &[GrantView]) {
     }
 }
 
+/// Staging: puts back any default permission a built-in role the scenario
+/// uses has lost (#676: the Finance controller role lost `sales.read` on 17
+/// December, so the finance controller couldn't read sales; the owner said to
+/// go ahead on 18 December). Only missing defaults are given back; anything
+/// the owner added stays. Prints what it changes.
+fn restore_roles(d: &dyn Driver) {
+    use organization::roles_api::{
+        RoleChangeView, RoleRefArg, RolesPage, SetRolePermissionRequest,
+    };
+    if d.moves_clock() {
+        return;
+    }
+    let used: Vec<RoleKey> = live_people().iter().map(|p| p.role).collect();
+    let page: RolesPage = ok("roles", read(d, RUNNER, "list_roles", ()));
+    for r in page.roles.iter().filter(|r| !r.fixed) {
+        let RoleRefArg::BuiltIn(key) = &r.role else {
+            continue;
+        };
+        if !used.contains(key) {
+            continue;
+        }
+        let missing: Vec<&String> = r
+            .defaults
+            .iter()
+            .filter(|k| !r.permissions.contains(k))
+            .collect();
+        let extra: Vec<&String> = r
+            .permissions
+            .iter()
+            .filter(|k| !r.defaults.contains(k))
+            .collect();
+        eprintln!("role {}: missing {missing:?}, added {extra:?}", r.name);
+        for k in missing {
+            let c: ApiResult<RoleChangeView> = call(
+                d,
+                RUNNER,
+                "set_role_permission",
+                (SetRolePermissionRequest {
+                    role: RoleRefArg::BuiltIn(*key),
+                    permission: k.clone(),
+                    allowed: true,
+                },),
+            );
+            eprintln!("role {}: gave back {k}: {c:?}", r.name);
+        }
+    }
+}
+
 /// Staging: the runner invites everyone, since only the owner may ask to hire
 /// managers and nobody can sign as the owner there. Staff and managers start at
 /// once; HR and posting roles start 24 hours later.
@@ -527,6 +609,7 @@ fn invite_everyone(d: &dyn Driver, o: &mut Outcome, origin: &str) {
         grants.extend(list);
     }
     access_report(d, &grants);
+    restore_roles(d);
     let joined: Vec<candid::Principal> = grants.iter().map(|g| g.principal).collect();
     for p in live_people().into_iter().filter(|p| p.slug != RUNNER) {
         if joined.contains(&d.principal(p.slug)) {

@@ -143,6 +143,8 @@ fn the_staging_run_works_without_moving_the_clock() {
     let o = load_live(&d, Stage::Quarter);
     eprintln!("quarter: {:#?}", o.counts);
     assert_eq!(o.only, Some(vec!["taproom"]));
+    // The loans are entered with the bar's draft system (#676).
+    assert_eq!(o.counts.get("loans"), Some(&2), "{:?}", o.counts);
     let failed: Vec<_> = check::check(&d, &o, Some(own), &scenario::live_people())
         .into_iter()
         .filter(|c| !c.passed)
@@ -160,6 +162,13 @@ fn the_staging_run_works_without_moving_the_clock() {
         "petty cash funds",
         "budgets submitted",
         "time off asked",
+        // #676: the owner's part by the runner, and loans.
+        "budgets decided",
+        "what-ifs saved",
+        "directives sent",
+        "announcements sent",
+        "training programs published",
+        "home targets",
     ] {
         assert!(
             old.counts.get(what).is_some_and(|n| *n > 0),
@@ -202,6 +211,16 @@ fn the_staging_run_works_without_moving_the_clock() {
         "license types",
         "repeating bills",
         "last days recorded",
+        "budgets decided",
+        "what-ifs saved",
+        "directives sent",
+        "announcements sent",
+        "training programs published",
+        "home targets",
+        "loans",
+        "pay periods posted",
+        "open shifts posted",
+        "availability set",
     ] {
         assert_eq!(
             again.counts.get(what),

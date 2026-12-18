@@ -20,7 +20,9 @@ use organization::training_api::*;
 use super::data::*;
 use super::driver::{call, read, Driver};
 use super::shop::job_at;
-use super::{at, ok, Books, Outcome, BANK_FEE_CENTS, OPENING_CAPITAL_CENTS, OWNER};
+use super::{
+    all_went, at, keep_going, ok, Books, Outcome, BANK_FEE_CENTS, OPENING_CAPITAL_CENTS, OWNER,
+};
 
 /// Time off: (person, kind, first day, last day, hours a day, note, approved).
 pub const TIME_OFF: &[(&str, TimeOffRequestKind, &str, &str, u32, &str, bool)] = &[
@@ -236,6 +238,102 @@ pub const PAY_START: &str = "2026-11-16";
 pub const PAY_DATE: &str = "2026-12-04";
 
 /// Runs it all, at 18:00 on the scenario's last day (local replica only).
+/// Who does the owner's part: the owner locally; on staging, where nobody
+/// signs as the owner, the runner, a Global Admin with every owner power
+/// (decision 0086, #676).
+fn boss(d: &dyn Driver) -> &'static str {
+    if d.moves_clock() {
+        OWNER
+    } else {
+        RUNNER
+    }
+}
+
+/// `slug`, with the owner standing in as [`boss`].
+fn who<'a>(d: &dyn Driver, slug: &'a str) -> &'a str {
+    if slug == OWNER {
+        boss(d)
+    } else {
+        slug
+    }
+}
+
+/// Staging (#676): the parts of [`fill`] the staging catch-up has no copy of,
+/// each skipped once it is there, so the catch-up can run again. Petty cash,
+/// customers, time off and the reconciliation have their own catch-up steps;
+/// time fixes need the local run's punches.
+pub(super) fn fill_live(d: &dyn Driver, o: &mut Outcome) {
+    if !o.loading().any(|c| c.key == "lotus") {
+        return;
+    }
+    let mut s = Vec::new();
+    let st = &mut s;
+    keep_going(d, st, "directives", || {
+        let sent: Vec<DirectiveView> = ok("directives", read(d, boss(d), "directives", ()));
+        if !sent.iter().any(|x| x.text == DIRECTIVES[0].2) {
+            directives(d, o);
+        }
+    });
+    keep_going(d, st, "announcements", || {
+        let said: Vec<AnnouncementView> =
+            ok("announcements", read(d, boss(d), "announcements", ()));
+        if !said.iter().any(|x| x.title == ANNOUNCEMENTS[0].2) {
+            announcements(d, o);
+        }
+    });
+    let programs = || -> Vec<TrainingSummaryView> {
+        ok(
+            "training programs",
+            read(d, boss(d), "training_programs", ()),
+        )
+    };
+    keep_going(d, st, "training", || {
+        if !programs().iter().any(|x| x.title == PROGRAMS[0].2) {
+            training(d, o);
+        }
+    });
+    keep_going(d, st, "company rules", || {
+        if !programs()
+            .iter()
+            .any(|x| x.title == "Company rules and tips policy")
+        {
+            company_rules(d, o);
+        }
+    });
+    keep_going(d, st, "Home targets", || {
+        let set: Vec<HomeTargetView> = ok("home targets", read(d, boss(d), "home_targets", ()));
+        if set.is_empty() {
+            targets(d, o);
+        }
+    });
+    keep_going(d, st, "payroll", || {
+        if !o.loading().any(|c| c.key == PAY_COMPANY) {
+            return;
+        }
+        let company = o.companies[PAY_COMPANY];
+        let look = |d: &dyn Driver| -> ApiResult<PayrollDashboardView> {
+            read(
+                d,
+                boss(d),
+                "payroll_dashboard",
+                (company, PAY_START.to_string()),
+            )
+        };
+        // No pay schedule yet: set them, as the local run does first.
+        let dash = match look(d) {
+            Ok(v) => v,
+            Err(_) => {
+                pay_schedules(d, o);
+                ok("payroll dashboard", look(d))
+            }
+        };
+        if dash.status.is_none() && !dash.lines.is_empty() {
+            payroll(d, o);
+        }
+    });
+    all_went(s);
+}
+
 pub(super) fn fill(d: &dyn Driver, o: &mut Outcome, b: &mut Books) {
     pay_schedules(d, o);
     time_off(d, o);
@@ -259,7 +357,7 @@ fn pay_schedules(d: &dyn Driver, o: &mut Outcome) {
             "the owner sets the pay schedule",
             call(
                 d,
-                OWNER,
+                boss(d),
                 "set_pay_schedule",
                 (SetPayScheduleRequest {
                     company_id: o.companies[c.key],
@@ -342,12 +440,19 @@ fn time_fixes(d: &dyn Driver, o: &mut Outcome, b: &mut Books) {
 }
 
 fn directives(d: &dyn Driver, o: &mut Outcome) {
+    // On staging the run's day moves on: a due date already past is a week out.
+    let today = bos_core::localtime::local_date(d.now_ns(), TZ);
     for &(place, to, text, due, answer) in DIRECTIVES {
+        let due = if due < today.as_str() {
+            super::add_days(&today, 7)
+        } else {
+            due.to_string()
+        };
         let id: u64 = ok(
             "the owner sends a manager a directive",
             call(
                 d,
-                OWNER,
+                boss(d),
                 "send_directive",
                 (NewDirectiveRequest {
                     kind: DirectiveKind::Directive,
@@ -355,7 +460,7 @@ fn directives(d: &dyn Driver, o: &mut Outcome) {
                     node_id: o.places[place],
                     record: None,
                     text: text.into(),
-                    due_date: due.into(),
+                    due_date: due,
                 },),
             ),
         );
@@ -388,18 +493,21 @@ fn announcements(d: &dyn Driver, o: &mut Outcome) {
         };
         let id: u64 = ok(
             "an announcement is saved",
-            call(d, from, "save_announcement", (draft,)),
+            call(d, who(d, from), "save_announcement", (draft,)),
         );
         ok::<u32>(
             "the announcement is sent",
-            call(d, from, "send_announcement", (id,)),
+            call(d, who(d, from), "send_announcement", (id,)),
         );
         o.count("announcements sent", 1);
         for &who in readers {
-            ok::<()>(
-                "someone confirms they read it",
-                call(d, who, "read_announcement", (id,)),
-            );
+            let r: ApiResult<()> = call(d, who, "read_announcement", (id,));
+            // On staging a reader whose directory record isn't linked to
+            // their sign-in has no copy to confirm; locally everyone does.
+            if r.is_err() && !d.moves_clock() {
+                continue;
+            }
+            ok::<()>("someone confirms they read it", r);
             o.count("announcements read", 1);
         }
     }
@@ -448,12 +556,22 @@ fn training(d: &dyn Driver, o: &mut Outcome) {
         };
         let id: u64 = ok(
             "a training program is saved",
-            call(d, from, "save_training_program", (None::<u64>, plan)),
+            call(
+                d,
+                who(d, from),
+                "save_training_program",
+                (None::<u64>, plan),
+            ),
         );
         // No email or phone here: the run has no mail service.
         let n: u32 = ok(
             "the training program is published",
-            call(d, from, "publish_training_program", (id, false, false)),
+            call(
+                d,
+                who(d, from),
+                "publish_training_program",
+                (id, false, false),
+            ),
         );
         o.count("training programs published", 1);
         o.count("training copies", n as u64);
@@ -467,7 +585,7 @@ fn company_rules(d: &dyn Driver, o: &mut Outcome) {
     use organization::hr_docs_api::HrDocView;
     let docs: Vec<HrDocView> = ok(
         "documents",
-        read(d, OWNER, "hr_docs", (o.companies["lotus"],)),
+        read(d, boss(d), "hr_docs", (o.companies["lotus"],)),
     );
     let Some(tips) = docs.iter().find(|x| x.name == "Tips policy") else {
         return;
@@ -511,11 +629,11 @@ fn company_rules(d: &dyn Driver, o: &mut Outcome) {
     };
     let id: u64 = ok(
         "the owner saves the company rules",
-        call(d, OWNER, "save_training_program", (None::<u64>, plan)),
+        call(d, boss(d), "save_training_program", (None::<u64>, plan)),
     );
     let n: u32 = ok(
         "the company rules are published",
-        call(d, OWNER, "publish_training_program", (id, false, false)),
+        call(d, boss(d), "publish_training_program", (id, false, false)),
     );
     o.count("training programs published", 1);
     o.count("training copies", n as u64);
@@ -665,7 +783,7 @@ fn targets(d: &dyn Driver, o: &mut Outcome) {
             "the owner sets a margin target and cash floor",
             call(
                 d,
-                OWNER,
+                boss(d),
                 "set_home_target",
                 (HomeTargetView {
                     node_id: o.companies[company],
@@ -687,7 +805,7 @@ fn payroll(d: &dyn Driver, o: &mut Outcome) {
         "the owner approves the pay period",
         call(
             d,
-            OWNER,
+            boss(d),
             "approve_pay_period",
             (ApprovePayPeriodRequest {
                 company_id: company,
@@ -700,7 +818,7 @@ fn payroll(d: &dyn Driver, o: &mut Outcome) {
         "the owner marks payroll submitted",
         call(
             d,
-            OWNER,
+            boss(d),
             "mark_pay_period_submitted",
             (company, PAY_START.to_string()),
         ),
@@ -709,7 +827,7 @@ fn payroll(d: &dyn Driver, o: &mut Outcome) {
         "payroll dashboard",
         read(
             d,
-            OWNER,
+            boss(d),
             "payroll_dashboard",
             (company, PAY_START.to_string()),
         ),
@@ -733,7 +851,7 @@ fn payroll(d: &dyn Driver, o: &mut Outcome) {
             "the owner sets the person's payroll employee ID",
             call(
                 d,
-                OWNER,
+                boss(d),
                 "set_payroll_provider_id",
                 (SetPayrollProviderIdRequest {
                     company_id: company,
@@ -767,7 +885,7 @@ fn payroll(d: &dyn Driver, o: &mut Outcome) {
         "the owner imports the provider's register",
         call(
             d,
-            OWNER,
+            boss(d),
             "import_payroll_register",
             (ImportPayrollRegisterRequest {
                 company_id: company,
@@ -782,7 +900,7 @@ fn payroll(d: &dyn Driver, o: &mut Outcome) {
         "the owner posts payroll",
         call(
             d,
-            OWNER,
+            boss(d),
             "post_payroll_register",
             (PostPayrollRegisterRequest {
                 company_id: company,

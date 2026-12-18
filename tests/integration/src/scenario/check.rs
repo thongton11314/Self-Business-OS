@@ -564,7 +564,9 @@ fn version_4(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
     use organization::directives_api::{DirectiveStatus, DirectiveView};
     use organization::payroll_api::PayStubView;
     use organization::time_api::{TimeFixView, TimeOffRequestView};
-    if !o.counts.contains_key("directives sent") {
+    // The local run's last day only: staging loads these screens without the
+    // time fixes, the move or linked pay stubs these checks read (#676).
+    if !o.counts.contains_key("directives sent") || !d.moves_clock() {
         return;
     }
     let off: ApiResult<Vec<TimeOffRequestView>> =

@@ -28,7 +28,7 @@ use integration_tests::scenario::data::RUNNER;
 use integration_tests::scenario::driver::{read, Driver};
 use integration_tests::scenario::net::{NetConfig, NetDriver};
 use integration_tests::scenario::{
-    find_places, history_live, live_people, load_live, Outcome, Stage,
+    find_places, history_live, history_live_until, live_people, load_live, Outcome, Stage, LAST_DAY,
 };
 use organization::api::{ApiError, ApiResult, NodeView};
 
@@ -113,6 +113,8 @@ fn report(o: &Outcome, checks: &[Check], calls: u32) {
 }
 
 /// The first day of history on staging: the owner approved 2026 only (#676).
+/// The first day of the August to November gap fill (#676).
+const GAPS_FROM: &str = "2026-08-01";
 const HISTORY_FROM: &str = "2026-01-01";
 
 fn main() {
@@ -150,7 +152,19 @@ fn main() {
         // shop companies already in; days with sales are skipped.
         "history" => {
             assert!(already, "run the setup and quarter stages first");
-            (history_live(&d, HISTORY_FROM), Vec::new())
+            let mut o = history_live(&d, HISTORY_FROM);
+            // August, and any day September to November without sales (the
+            // bar company's October and November), #676.
+            let gaps = history_live_until(&d, GAPS_FROM, LAST_DAY);
+            for (k, v) in gaps.counts {
+                let k = match k {
+                    "history sales" => "gap sales (August to November)",
+                    "history customer visits" => "gap customer visits (August to November)",
+                    other => other,
+                };
+                *o.counts.entry(k).or_default() += v;
+            }
+            (o, Vec::new())
         }
         _ => {
             assert!(already, "run the setup stage first, and wait 24 hours");
