@@ -447,8 +447,8 @@ fn access_report(d: &dyn Driver, grants: &[GrantView]) {
             .filter(|g| g.principal == d.principal(p.slug))
             .map(|g| {
                 format!(
-                    "{:?} at {} from {} to {:?}",
-                    g.role, g.node_id, g.valid_from_ns, g.valid_to_ns
+                    "grant:{} {:?} at {} from {} to {:?}",
+                    g.id, g.role, g.node_id, g.valid_from_ns, g.valid_to_ns
                 )
             })
             .collect();
@@ -473,11 +473,33 @@ fn access_report(d: &dyn Driver, grants: &[GrantView]) {
         );
         match page {
             Ok(p) => {
+                // The repo's logs are public: only scenario people are named;
+                // anyone else (the owner, a real tester) shows as "a real person",
+                // and a record that names nobody from the scenario is left out.
                 for r in p.rows.iter().filter(|r| !r.denied) {
-                    let who = names.get(&r.actor).copied().unwrap_or("?");
+                    let record = r.record.clone().unwrap_or_default();
+                    let about: Vec<&str> = names
+                        .iter()
+                        .filter(|(id, _)| record.contains(id.as_str()))
+                        .map(|(_, slug)| *slug)
+                        .collect();
+                    let by = names.get(&r.actor).copied();
+                    // "grant:N" names no one, so those rows always print.
+                    if by.is_none() && about.is_empty() && !record.starts_with("grant:") {
+                        continue;
+                    }
                     eprintln!(
-                        "audit: {} {} by {} ({who}, {:?}) at {:?}: {:?}",
-                        r.at_ns, r.action, r.actor, r.actor_name, r.node_name, r.record
+                        "audit: {} {} by {} about {:?} at node {:?} {}",
+                        r.at_ns,
+                        r.action,
+                        by.unwrap_or("a real person"),
+                        about,
+                        r.node_id,
+                        if record.starts_with("grant:") {
+                            &record
+                        } else {
+                            ""
+                        }
                     );
                 }
             }
