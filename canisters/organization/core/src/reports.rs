@@ -554,7 +554,9 @@ fn balance_sheet(
     )?;
     let mut lines = merge(&r, |x| section_of(x.kind), |x| natural(x.kind, x.net));
     // Earnings not yet closed to retained earnings: this fiscal year, and before.
+    // Each company's share too, so its column on a combined sheet balances (#741).
     let (mut this_year, mut before) = (0i64, 0i64);
+    let (mut this_year_by, mut before_by) = (Vec::new(), Vec::new());
     for &e in entities {
         let fy = first_period_of_fiscal_year(conn, e, to)?;
         let pl = |a: u32, b: u32| -> CoreResult<i64> {
@@ -566,18 +568,25 @@ fn balance_sheet(
                 .map(|x| x.net)
                 .sum::<i64>())
         };
-        this_year += pl(fy, to)?;
-        before += pl(BEGINNING, crate::period::previous(fy))?;
+        let (now, earlier) = (pl(fy, to)?, pl(BEGINNING, crate::period::previous(fy))?);
+        this_year += now;
+        before += earlier;
+        if now != 0 {
+            this_year_by.push((e, now));
+        }
+        if earlier != 0 {
+            before_by.push((e, earlier));
+        }
     }
-    if before != 0 {
-        lines.push(computed(
-            Section::Equity,
-            "Earnings from earlier years",
-            before,
-        ));
+    if before != 0 || !before_by.is_empty() {
+        let mut l = computed(Section::Equity, "Earnings from earlier years", before);
+        l.by_entity = before_by;
+        lines.push(l);
     }
-    if this_year != 0 {
-        lines.push(computed(Section::Equity, "Earnings this year", this_year));
+    if this_year != 0 || !this_year_by.is_empty() {
+        let mut l = computed(Section::Equity, "Earnings this year", this_year);
+        l.by_entity = this_year_by;
+        lines.push(l);
     }
     let totals = vec![
         ("assets".into(), sum(&lines, Section::Asset)),
@@ -597,13 +606,23 @@ fn cash_flow(
     use AccountType::*;
     let pl = rows(conn, entities, unit, from, to, &[Revenue, Expense])?;
     let net_income = -pl.iter().map(|x| x.net).sum::<i64>();
+    let mut net_by: Vec<(i64, i64)> = Vec::new();
+    for x in &pl {
+        match net_by.iter_mut().find(|(e, _)| *e == x.entity) {
+            Some((_, v)) => *v -= x.net,
+            None => net_by.push((x.entity, -x.net)),
+        }
+    }
+    net_by.retain(|(_, v)| *v != 0);
     let bs = rows(conn, entities, unit, from, to, &[Asset, Liability, Equity])?;
     let non_cash: Vec<Row> = bs
         .into_iter()
         .filter(|x| !(x.kind == Asset && is_cash(&x.code)))
         .collect();
     // Indirect method: a rise in an asset uses cash; a rise in a liability or equity provides it.
-    let mut lines = vec![computed(Section::Operating, "Net income", net_income)];
+    let mut net_line = computed(Section::Operating, "Net income", net_income);
+    net_line.by_entity = net_by;
+    let mut lines = vec![net_line];
     lines.extend(merge(
         &non_cash,
         |x| flow_section(x.kind, &x.code),
@@ -867,6 +886,56 @@ mod tests {
             .lines
             .iter()
             .any(|l| l.name == "Earnings this year" && l.amount_cents == 60_000));
+    }
+
+    // #741: each company's column on the combined sheet balances on its own,
+    // with its own earnings, and the columns add up to the combined amounts.
+    #[test]
+    fn each_company_column_balances_on_the_combined_sheet() {
+        let s = books();
+        let bs = statement(
+            &s.conn,
+            &ctx(OWNER),
+            Scope::Organization,
+            Kind::BalanceSheet,
+            Basis::Accrual,
+            0,
+            202611,
+        )
+        .unwrap();
+        let col = |e: i64, sec: Section| -> i64 {
+            bs.lines
+                .iter()
+                .filter(|l| l.section == sec)
+                .flat_map(|l| l.by_entity.iter())
+                .filter(|(x, _)| *x == e)
+                .map(|(_, v)| v)
+                .sum()
+        };
+        for e in [s.company_a, s.company_b] {
+            assert_eq!(
+                col(e, Section::Asset),
+                col(e, Section::Liability) + col(e, Section::Equity),
+                "company {e}"
+            );
+        }
+        let earnings = bs
+            .lines
+            .iter()
+            .find(|l| l.name == "Earnings this year")
+            .expect("earnings line");
+        assert_eq!(
+            earnings.by_entity.iter().find(|(e, _)| *e == s.company_a),
+            Some(&(s.company_a, 60_000))
+        );
+        for l in &bs.lines {
+            assert_eq!(
+                l.by_entity.iter().map(|(_, v)| v).sum::<i64>(),
+                l.amount_cents,
+                "{}",
+                l.name
+            );
+        }
     }
 
     #[test]
