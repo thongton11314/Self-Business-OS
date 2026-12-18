@@ -7,12 +7,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ok } from "../api/organization";
 import { useAuth } from "../auth/auth";
-import { NodeKindKey, RoleKey, type NodeView, type PayStubView, type PersonView } from "../bindings/organization/organization";
+import { NodeKindKey, type NodeView, type PayStubView, type PersonView } from "../bindings/organization/organization";
 import { useRoles } from "../shell/Shell";
 import { MyCashReceipts } from "./CashPay";
 import { dollars } from "./AdminPage";
 import { shortDate } from "./PayrollPage";
 import { getLang, translate, useT, type MessageKey } from "../i18n";
+import { pageRights } from "../nav/rights";
 
 const button = "rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
 
@@ -132,7 +133,7 @@ export function PersonPay({ person, nodes }: { person: PersonView; nodes: readon
   const load = useMutation({
     mutationFn: async (company: bigint) => ok(await api!.person_pay_stubs(company, person.id)),
   });
-  if (!roles.includes(RoleKey.Owner) && !roles.includes(RoleKey.HrManager)) return null;
+  if (!pageRights(roles).payStubs) return null;
   return (
     <section aria-label={t("stub.stubs")} className="space-y-2">
       <h3 className="font-semibold">{t("stub.stubs")}</h3>

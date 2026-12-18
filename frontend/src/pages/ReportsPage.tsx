@@ -17,10 +17,10 @@ import { useNodes } from "../shell/data";
 import { MonthPicker } from "./BooksPage";
 import { MonthEndVersions, SalesTaxReport } from "../reports/MonthEnd";
 import { useRoles } from "../shell/Shell";
-import { RoleKey } from "../bindings/organization/organization";
 import { useT, type MessageKey } from "../i18n";
 import { Tabs } from "../nav/Tabs";
 import { useTabParam } from "../nav/tabs";
+import { pageRights } from "../nav/rights";
 
 type View = StatementKind | "TrialBalance" | "SalesTax" | "MonthEnd";
 
@@ -53,7 +53,7 @@ export function ReportsPage() {
   const { t } = useT();
   const { api, principal, files } = useAuth();
   const roles = useRoles();
-  const canShare = [RoleKey.Accountant, RoleKey.Owner, RoleKey.Cpa].some((r) => roles.includes(r));
+  const canShare = pageRights(roles).reports.share;
   const nodes = useNodes(true).data ?? [];
   const scopes = useQuery({ queryKey: ["report_scopes", principal], enabled: !!api, queryFn: async () => ok(await api!.report_scopes()) });
   const [link] = useState(() => linkFilters(window.location.search));
@@ -136,7 +136,7 @@ export function ReportsPage() {
         <Link to="/plans" className={`${button} ml-auto`}>
           {t("report.budgets")}
         </Link>
-        {[RoleKey.Owner, RoleKey.Admin, RoleKey.FinanceController, RoleKey.Cpa].some((r) => roles.includes(r)) && (
+        {pageRights(roles).reports.audit && (
           <Link to="/admin/audit" className={button}>
             {t("report.auditTrail")}
           </Link>

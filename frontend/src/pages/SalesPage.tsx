@@ -169,7 +169,7 @@ export function SalesPage() {
   // Drawers are run by location managers and the owner (operate mode); the
   // canister decides, this only hides a tab nobody else could use.
   const grants = useMe().data?.grants ?? [];
-  const runsDrawers = grants.some((g) => g.mode === AccessMode.Operate && (g.role === RoleKey.Owner || g.role === RoleKey.LocationManager));
+  const runsDrawers = grants.some((g) => g.mode === AccessMode.Operate && (g.role === RoleKey.Owner || g.role === RoleKey.Admin || g.role === RoleKey.LocationManager));
   const places = nodes.filter((n) => n.kind !== NodeKindKey.LegalEntity && n.kind !== NodeKindKey.Organization && !n.archived);
   const canManage = items.data !== undefined;
   const nothingConnected = connections.data !== undefined && connections.data.connections.length === 0;
