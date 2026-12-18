@@ -518,9 +518,10 @@ fn version_3(d: &dyn Driver, o: &Outcome, out: &mut Vec<Check>) {
     let mut wrong = Vec::new();
     for c in data::COMPANIES.iter().filter(|c| c.sells.is_shop()) {
         for p in c.places {
+            // The place's manager reads it: staging has no owner sign-in (#676).
             let v: ApiResult<BudgetVersionsView> = read(
                 d,
-                super::OWNER,
+                data::manager_of(p.key),
                 "budget_versions",
                 (o.places[p.key], 2027u32),
             );
