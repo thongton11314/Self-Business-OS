@@ -33,6 +33,8 @@ refresh it with `UPDATE_BENCHMARKS=1` when a change moves the numbers on purpose
 | `loyalty.organization` | 91,752,080 | query, under 1B |
 | `loyalty.location` | 56,127,497 | query, under 1B |
 | `loyalty.refresh.organization` | 10,100,031,981 | timer step, under 20B |
+| `sales_range.organization.day` | 100,802,648 | query, under 1B |
+| `sales_range.organization.month` | 462,784,137 | query, under 1B |
 | `create_journal` | 45,022,199 | write, under 4B |
 | `approve_journal.posts` | 37,768,047 | write, under 4B |
 | `grant_access` | 31,954,243 | write, under 4B |

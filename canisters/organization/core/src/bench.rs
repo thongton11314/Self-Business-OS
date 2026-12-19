@@ -341,6 +341,26 @@ fn orders(conn: &Connection, plan: &Plan, shape: &Shape, from: u64, to: u64) -> 
             1_000 + rng.below(20_000) as i64
         ])?;
     }
+    // Each sale's ledger-ready amounts, as a Square day leaves them: sales, tax,
+    // card or cash, and the card fee (#763). Orders are inserted in order, so
+    // sale `n` is row `n + 1`.
+    conn.execute(
+        "INSERT INTO pos_entry (unit_id, external_id, bucket, for_day, business_day,
+                                amount_cents, posted, created_at_ns)
+         SELECT o.unit_id, o.external_id, b.column1, o.business_day, o.business_day,
+                CASE b.column1
+                    WHEN 'sales' THEN o.total_cents * 92 / 100
+                    WHEN 'tax' THEN o.total_cents - o.total_cents * 92 / 100
+                    WHEN 'fees' THEN o.total_cents * 3 / 100
+                    ELSE o.total_cents END,
+                1, ?3
+         FROM pos_order o
+         JOIN (VALUES ('sales'), ('tax'), ('card'), ('cash'), ('fees')) b
+           ON b.column1 IN ('sales', 'tax')
+           OR (b.column1 IN ('card', 'fees')) = (o.rowid % 3 != 0)
+         WHERE o.rowid > ?1 AND o.rowid <= ?2",
+        params![from as i64, to as i64, START_NS as i64],
+    )?;
     Ok(())
 }
 
@@ -558,6 +578,8 @@ pub const SCENARIOS: &[(&str, Budget)] = &[
     ("loyalty.organization", Budget::Query),
     ("loyalty.location", Budget::Query),
     ("loyalty.refresh.organization", Budget::Timer),
+    ("sales_range.organization.day", Budget::Query),
+    ("sales_range.organization.month", Budget::Query),
     ("create_journal", Budget::Write),
     ("approve_journal.posts", Budget::Write),
     ("grant_access", Budget::Write),
@@ -638,6 +660,22 @@ pub fn run(conn: &Connection, plan: &Plan, prepared: &Prepared, name: &str) -> C
             use crate::reports::Scope;
             let scope = Scope::Unit(c.locations[0]);
             crate::insights::insights(conn, &as_actor(OWNER), scope, last_period)?;
+        }
+        "sales_range.organization.day" | "sales_range.organization.month" => {
+            // The Sales page's totals for the plan's last full month, or its
+            // last day: every location, as the owner (#763).
+            let p = if last_period % 100 == 1 {
+                last_period - 89
+            } else {
+                last_period - 1
+            };
+            let (y, m) = (p / 100, p % 100);
+            let (from, to) = if name.ends_with("day") {
+                (format!("{y}-{m:02}-28"), format!("{y}-{m:02}-28"))
+            } else {
+                (format!("{y}-{m:02}-01"), format!("{y}-{m:02}-28"))
+            };
+            crate::sales::range_summaries(conn, &as_actor(OWNER), &from, &to, None)?;
         }
         "tasks.inbox" => {
             crate::tasks::inbox(conn, &as_actor(OWNER))?;
@@ -878,6 +916,11 @@ mod tests {
             .unwrap();
         assert_eq!(lines as u64, plan.journals * 3);
         assert!(crate::audit::count(&conn).unwrap() >= plan.audit_events);
+        // Every sale has its sales and tax amounts, and card or cash (#763).
+        let entries: i64 = conn
+            .query_row("SELECT COUNT(*) FROM pos_entry", [], |r| r.get(0))
+            .unwrap();
+        assert!(entries as u64 >= plan.orders * 3);
     }
 
     #[test]
