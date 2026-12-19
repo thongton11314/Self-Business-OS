@@ -1132,6 +1132,11 @@ pub fn day_summaries(
 /// comparison).
 pub const MAX_RANGE_DAYS: i64 = 92;
 
+/// One place's amounts for a period, by bucket and business line. It searches
+/// the `pos_entry_for_day` index, so a day reads only that day (#763).
+const RANGE_TOTALS_SQL: &str = "SELECT bucket, business_line_id, SUM(amount_cents) FROM pos_entry
+     WHERE unit_id = ?1 AND for_day BETWEEN ?2 AND ?3 GROUP BY bucket, business_line_id";
+
 /// Sales from `from` to `to` (both included, YYYY-MM-DD) at every location
 /// the caller may read, or one location: each place's days added up, for the
 /// simpler Sales screen's week and month (decision 0070, #540). `day` is
@@ -1167,7 +1172,8 @@ pub fn range_summaries(
     let mut stmt = conn.prepare_cached(
         "SELECT id, name FROM node WHERE kind NOT IN ('organization', 'legal_entity')
            AND (?1 IS NULL OR id = ?1)
-           AND (id IN (SELECT unit_id FROM pos_connection) OR id IN (SELECT unit_id FROM pos_order WHERE business_day BETWEEN ?2 AND ?3))
+           AND (id IN (SELECT unit_id FROM pos_connection)
+                OR EXISTS (SELECT 1 FROM pos_order o WHERE o.unit_id = node.id AND o.business_day BETWEEN ?2 AND ?3))
          ORDER BY lower(name)",
     )?;
     let units = stmt
@@ -1186,10 +1192,7 @@ pub fn range_summaries(
             day: from.into(),
             ..Default::default()
         };
-        let mut stmt = conn.prepare_cached(
-            "SELECT bucket, business_line_id, SUM(amount_cents) FROM pos_entry
-             WHERE unit_id = ?1 AND for_day BETWEEN ?2 AND ?3 GROUP BY bucket, business_line_id",
-        )?;
+        let mut stmt = conn.prepare_cached(RANGE_TOTALS_SQL)?;
         let rows = stmt.query_map((u, from, to), |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -1197,8 +1200,12 @@ pub fn range_summaries(
                 r.get::<_, i64>(2)?,
             ))
         })?;
+        let mut refunds_card = 0;
         for row in rows {
             let (b, line, v) = row?;
+            if b == "refunds_card" {
+                refunds_card += v;
+            }
             match b.as_str() {
                 "sales" => {
                     s.sales_cents += v;
@@ -1230,12 +1237,6 @@ pub fn range_summaries(
         )?;
         s.visits = visits;
         s.new_customers = new;
-        let refunds_card: i64 = conn.query_row(
-            "SELECT COALESCE(SUM(amount_cents), 0) FROM pos_entry
-             WHERE unit_id = ?1 AND for_day BETWEEN ?2 AND ?3 AND bucket = 'refunds_card'",
-            (u, from, to),
-            |r| r.get(0),
-        )?;
         s.expected_deposit_cents = s.card_cents - s.fees_cents - refunds_card;
         if single {
             s.journal_id = conn
@@ -1272,6 +1273,24 @@ mod tests {
             },
         )
         .unwrap();
+    }
+
+    /// #763: a day's or month's totals read only that period's amounts, not
+    /// every amount the place ever had.
+    #[test]
+    fn range_totals_read_only_the_period() {
+        let conn = crate::test_db();
+        let plan: Vec<String> = conn
+            .prepare(&format!("EXPLAIN QUERY PLAN {RANGE_TOTALS_SQL}"))
+            .unwrap()
+            .query_map((1, "2026-12-01", "2026-12-31"), |r| r.get::<_, String>(3))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert!(
+            plan.iter().any(|p| p.contains("pos_entry_for_day")),
+            "should search by place and day: {plan:?}"
+        );
     }
 
     fn at(t: &str) -> u64 {

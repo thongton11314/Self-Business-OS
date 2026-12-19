@@ -1,0 +1,1 @@
+| 2026-12-19 | Sales page fixed on staging: totals for a day or month went over the 5B query limit once 2026 history was loaded (7.2B for one day on the benchmark dataset); an index on the day an amount belongs to and a lighter place list bring a day to 0.10B and a month to 0.46B. New benchmark scenarios for the Sales page, with point-of-sale amounts in the dataset | #763 |
