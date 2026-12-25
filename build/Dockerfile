@@ -4,7 +4,7 @@
 # Wasm module hash on ICP can be matched to a tagged release. Every input is pinned:
 # base images by digest, npm tools by exact version, Rust by rust-toolchain.toml,
 # crates by Cargo.lock and frontend packages by package-lock.json.
-FROM node:22.24.0-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS node
 
 FROM rust:1.97.1-slim-bookworm@sha256:2775a09d208ff0d7c1f50490c45b62db929e87ba1dcbc3f2132ac71a704bcdd3
 
